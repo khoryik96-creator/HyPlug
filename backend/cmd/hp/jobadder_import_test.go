@@ -41,6 +41,23 @@ func TestJobAdderRunSaysWhatIsLeftOutForHyPlugsBin(t *testing.T) {
 			"                  (archive only: restore it from the Bin and run the import again to bring them in)\n")
 }
 
+func TestJobAdderRunsSayWhatWasLeftOutOfMakeLive(t *testing.T) {
+	var c jobadder.ImportCounts
+	var out bytes.Buffer
+	printJobAdderCounts(&out, true, c)
+	assert.NotContains(t, out.String(), "left out  ", "said only when some are")
+	c.Companies.LeftOut, c.Contacts.LeftOut, c.Jobs.LeftOut, c.Placements.LeftOut = 1, 2, 3, 4
+	printJobAdderCounts(&out, true, c)
+	assert.Contains(t, out.String(), "left out          1 companies, 2 contacts, 3 jobs, 4 placements left out of Make live, or waiting for what is\n"+
+		"                  (archive only: put them back in Settings > JobAdder import, then make live again)\n")
+
+	out.Reset()
+	c.Companies.LeftOut = 0
+	printJobAdderReleased(&out, false, false, jobadder.Released{LeftOut: [4]int{1, 0, 0, 0}, Counts: c})
+	assert.Contains(t, out.String(), "left out          1 companies, 0 contacts, 0 jobs, 0 placements by someone on the Waiting list\n")
+	assert.Contains(t, out.String(), "left out          0 companies, 2 contacts, 3 jobs, 4 placements waiting with the company or job left out\n")
+}
+
 func TestJobAdderHeldRunSaysHowToReleaseIt(t *testing.T) {
 	var c jobadder.ImportCounts
 	var out bytes.Buffer

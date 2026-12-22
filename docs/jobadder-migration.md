@@ -466,13 +466,68 @@ time (`409 JOBADDER_TRANSFER_BUSY`). The run reads the parts its manifest
 lists from the folder and imports them as `hp jobadder-import` does, held in
 the archive (archive only) when no import has finished before. **Sort
 contacts** and **Make live** (with the contact buckets ticked) queue the same
-job for `hp jobadder-contacts` and `hp jobadder-release`. Before that, the page's Waiting list (1.254.0, `GET /v1/jobadder/transfer/waiting` and `/waiting/{recordId}`, `jobadder.transfer:manage`) reads what is held (and the contacts a triage kept back) a kind and a page at a time, contacts with their bucket of the record as it is now (else not sorted yet) and its reasons, and a record's fields; never `jobadder_record_pay`, and an amount of money in any other field is taken out of its text. The list is read from keys kept with each record (00340), not from its JSON: 80,000 contacts take under a second a page. Each record says whether it would stay in the archive (`stays`: `in_bin`, `no_company`, `no_job`, `no_start_date`): the release's own rules read ahead with the same duplicate rules, making nothing (`waiting_stays.go`; a test compares it with what a release does). A placement of a candidate deleted for good in HyPlug shows as `JobAdder <id>`, without what the record says about them. Make live with buckets ticked is refused while none of the contacts waiting is sorted (`422 JOBADDER_CONTACTS_NOT_SORTED`): such a release would make every contact live. The run keeps its
+job for `hp jobadder-contacts` and `hp jobadder-release`. Before that, the page's Waiting list (1.254.0, `GET /v1/jobadder/transfer/waiting` and `/waiting/{recordId}`, `jobadder.transfer:manage`) reads what is held (and the contacts a triage kept back) a kind and a page at a time, contacts with their bucket of the record as it is now (else not sorted yet) and its reasons, and a record's fields; never `jobadder_record_pay`, and an amount of money in any other field is taken out of its text. The list is read from keys kept with each record (00340), not from its JSON: 80,000 contacts take under a second a page. Each record says whether it would stay in the archive (`stays`: `in_bin`, `no_company`, `no_job`, `no_start_date`): the release's own rules read ahead with the same duplicate rules, making nothing (`waiting_stays.go`; a test compares it with what a release does). A placement of a candidate deleted for good in HyPlug shows as `JobAdder <id>`, without what the record says about them. Make live with buckets ticked is refused while a contact waiting is not sorted (`422 JOBADDER_CONTACTS_NOT_SORTED`). The run keeps its
 lease while it works (`jobqueue.KeepLease`), writes its progress at most every
 two seconds, records its counts or its error, and is retried if the server
 stops. After a successful import, the files an older manifest needed and this
 one does not are deleted (only those whole before the run was asked for: an
 export sent while it ran is kept). A file sent again from the start with
 another size (packed by another MigratorX) starts afresh.
+
+### Changing the Waiting list before Make live
+
+`waiting_aside.go`, `waiting_edit.go` and migration 00341: a record waiting can
+be left out of Make live, and what Make live writes of it can be edited. Both
+stay beside JobAdder's own record in `jobadder_record`, which is never changed.
+
+**Left out** (`POST .../waiting/leave-out`, `/put-back`, `/leave-out/check`).
+`set_aside_at`, `_by` and `_change` are set beside `left_out`, which stays, so a
+record put back waits as it did. A change is for some records (`ids`) or for all
+that match a search and bucket (`match`), which HyPlug finds again itself: when
+another number matches than the page showed, or a record is not waiting any
+more, nothing is changed (`409 JOBADDER_WAITING_CHANGED`,
+`JOBADDER_NOT_WAITING`). Undo puts back all that one leave-out took.
+
+What Make live and `hp jobadder-release` then do:
+
+| Left out | What stays in the archive with it | What does not |
+| --- | --- | --- |
+| A company | Its contacts, its jobs, their placements and invoices, also when JobAdder gave no record of the company and they only name it: it is never made by its name. | HyPlug's own company of that name or website is not touched, and gets nothing from JobAdder. To bring one contact or job anyway, edit it and choose the company in HyPlug. |
+| A contact | Nothing. | Their jobs go live without them. |
+| A job | Its placements and invoices. | Its company and contact go live. |
+| A placement | Nothing. | |
+
+What stays with something left out is itself not left out: the release leaves it
+`held` (`stays` says `company_left_out` or `job_left_out`), so it goes live with
+the next Make live after that is put back, and a job made live without its
+contact is then given them (unless the job was changed in HyPlug since).
+Make live ends the hold all the same, but an import never makes live what still
+waits: only a release does. A company or contact live already is not waiting, so
+it cannot be left out.
+
+**Edited** (`PATCH .../waiting/{recordId}`, with the version read; a stale one is
+`409 CONFLICT_STALE_VERSION`). `edits` keeps the fields changed, and
+`edited_record` the record with them put in. `ApplyEdits` (`domain_edits.go`) is
+the only code that does that: the list, its search and order, the duplicate
+rules, the sorting into buckets and the release all read its result, so none can
+forget an edit (a test refuses a query that reads `record` alone). A company or
+contact is chosen by its archive id or its HyPlug id
+(`GET .../waiting/choices`). A field emptied stays empty: JobAdder's other
+places for it (a company's website in its address) go too. A value that is what
+JobAdder sent is no edit. Texts with an amount of money are shown without it, and
+a job description with one cannot be edited here, as saving would lose it. When
+the record matches a company or contact in HyPlug (`inHyplug`), Make live uses
+that one as it is, and the edit only helps decide which one matches. Editing a
+contact's name, email or company makes them not sorted again; Sort contacts
+skips those left out.
+
+A newer export brings the record up to date, its edits stay (each changed field
+wins, the others are new) and it stays left out. `hp jobadder-clear` removes both
+with the record. A change waits for the one before it, is refused while an
+import, sorting or release is queued or running (`409 JOBADDER_TRANSFER_BUSY`),
+and none of these starts until it is kept. Each is one audit entry
+(`jobadder.waiting_edited`, `_left_out`, `_put_back`) with counts and field
+names, never a value or the words of a search.
 
 ## Remaining projection, import and reconciliation
 

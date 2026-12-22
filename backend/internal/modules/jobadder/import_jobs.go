@@ -7,11 +7,14 @@ package jobadder
 // in), with its salary and fee in HyPlug's placement tables, behind the fee
 // and salary permissions. Nothing is queued, sent or reminded for either.
 // Neither is put on a company, contact or job in HyPlug's Bin: it stays in
-// the archive until that is restored.
+// the archive until that is restored. One whose company or job is left out
+// of Make live waits with it (held); a job goes live without a contact left
+// out, and is given them once a release makes them live.
 
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -32,14 +35,16 @@ func (im *importer) jobs(ctx context.Context) error {
 func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error {
 	q := store.New(tx)
 	read := make([]Job, len(batch))
-	var contactIDs []string
+	var contactIDs, chosen []string // chosen: contacts in HyPlug someone put a waiting job on
 	for i, r := range batch {
-		read[i] = ReadJob(r.raw)
+		read[i] = ReadJob(r.read)
 		read[i].CreatedAt = im.local(read[i].CreatedAt) // its intake day and year are the agency's
 		if !r.again {
 			im.counts.year(read[i].CreatedAt).Jobs++
 		}
-		if read[i].Contact.ID != "" {
+		if read[i].Contact.InHyPlug() {
+			chosen = append(chosen, read[i].Contact.ID)
+		} else if read[i].Contact.ID != "" {
 			contactIDs = append(contactIDs, read[i].Contact.ID)
 		}
 	}
@@ -47,7 +52,17 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 	if err != nil {
 		return err
 	}
-	known := map[string]string{}
+	binned, err := im.s.deps.Bin.InBin(ctx, tx, chosen)
+	if err != nil {
+		return err
+	}
+	for _, id := range chosen { // one gone since: the job is made without them
+		if contacts[id] = id; binned[id] {
+			delete(contacts, id)
+			contactInBin[id] = true
+		}
+	}
+	known := map[string]atCompany{}
 	var added, updated []string
 	c := &im.counts.Jobs
 	for i, r := range batch {
@@ -69,8 +84,8 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 			}
 			im.releasedJobs[r.jobadderID] = true
 		}
-		if im.hold { // nothing live made or changed: one live already keeps its archive row too, for a run after the release
-			c.Held++
+		if im.hold || id == "" && r.waitsStill(im) { // nothing live made or changed: one live already keeps its archive row too, for a run after the release
+			r.countWaiting(&c.Held, &c.LeftOut)
 			if id == "" {
 				if _, err := im.keep(ctx, q, "jobs", r, outcome{leftOut: Held}); err != nil {
 					return err
@@ -78,23 +93,32 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 			}
 			continue
 		}
-		companyID, companyInBin, err := im.companyOf(ctx, tx, q, j.Company, known)
+		at, err := im.companyOf(ctx, tx, q, j.Company, known)
 		if err != nil {
 			return err
 		}
-		inBin := companyInBin || contactInBin[j.Contact.ID]
+		if at.waits { // its company is left out: it waits with it (made by an earlier run: left as it is)
+			c.LeftOut++
+			if id == "" {
+				if _, err := im.keep(ctx, q, "jobs", r, outcome{leftOut: Held}); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		inBin := at.inBin || contactInBin[j.Contact.ID]
 		if inBin && id != "" { // made by an earlier run: left as it is, its newer extraction for a run after the restore
 			c.InBin++
 			continue
 		}
 		out := outcome{}
 		newID, newVersion, changed := id, version, false
-		if companyID != "" && !inBin {
+		if at.id != "" && !inBin {
 			title := "JobAdder job " + r.jobadderID // a job must have a title
 			if j.Title != nil {
 				title = cut(*j.Title, 200)
 			}
-			in := JobIn{CompanyID: companyID, ContactID: opt(contacts[j.Contact.ID]), Title: title, Status: j.Status,
+			in := JobIn{CompanyID: at.id, ContactID: opt(contacts[j.Contact.ID]), Title: title, Status: j.Status,
 				SourceStatus: j.SourceStatus, Location: j.Location, Description: j.Description, CreatedAt: j.CreatedAt}
 			if newID, newVersion, changed, err = im.importJob(ctx, tx, id, version, in); err != nil {
 				return fmt.Errorf("job %s: %w", r.jobadderID, err)
@@ -172,7 +196,7 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 	read := make([]Placement, len(batch))
 	var jobIDs, personIDs []string
 	for i, r := range batch {
-		p := ReadPlacement(r.raw)
+		p := ReadPlacement(r.read)
 		read[i] = p
 		y := im.counts.year(p.StartDate)
 		y.Placements++
@@ -185,6 +209,10 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 		jobIDs, personIDs = append(jobIDs, p.Job.ID), append(personIDs, p.Person.ID)
 	}
 	jobs, jobInBin, err := im.targets(ctx, tx, q, "jobs", jobIDs)
+	if err != nil {
+		return err
+	}
+	waiting, err := q.JobadderStillWaiting(ctx, store.JobadderStillWaitingParams{Entity: "jobs", JobadderIds: jobIDs})
 	if err != nil {
 		return err
 	}
@@ -208,8 +236,8 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 		if r.old != nil {
 			old = r.old.TargetID
 		}
-		if im.hold { // nothing live made or changed: one live already keeps its archive row too, for a run after the release
-			c.Held++
+		if im.hold || old == nil && r.waitsStill(im) { // nothing live made or changed: one live already keeps its archive row too, for a run after the release
+			r.countWaiting(&c.Held, &c.LeftOut)
 			if old == nil {
 				if _, err := im.keep(ctx, q, "placements", r, outcome{leftOut: Held}); err != nil {
 					return err
@@ -223,6 +251,9 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 		case jobID == "" && old != nil: // its job left as it was: so is it
 			out.target = old
 			c.Unchanged++
+		case slices.Contains(waiting, p.Job.ID): // its job is left out, or waits: it waits with it
+			out.leftOut = Held
+			c.LeftOut++
 		case jobInBin[p.Job.ID]:
 			out.leftOut = InBin
 			c.InBin++

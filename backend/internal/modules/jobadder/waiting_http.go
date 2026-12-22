@@ -2,7 +2,6 @@ package jobadder
 
 import (
 	"context"
-	"time"
 
 	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -42,13 +41,21 @@ func (h *HTTP) ListJobadderWaiting(ctx context.Context, req api.ListJobadderWait
 
 // GetJobadderWaiting handles GET /v1/jobadder/transfer/waiting/{recordId}.
 func (h *HTTP) GetJobadderWaiting(ctx context.Context, req api.GetJobadderWaitingRequestObject) (api.GetJobadderWaitingResponseObject, error) {
-	w, fields, err := h.svc.WaitingRecord(ctx, authz.MustFromContext(ctx), req.RecordId)
+	w, err := h.svc.WaitingRecord(ctx, authz.MustFromContext(ctx), req.RecordId)
 	if err != nil {
 		return nil, err
 	}
-	return api.GetJobadderWaiting200JSONResponse{Item: waitingToAPI(w), Fields: fieldsToAPI(fields),
-		Editable: []api.JobadderWaitingField{}, InHyplug: nullable.NewNullNullable[api.JobadderWaitingInHyplug](),
-		EditedBy: orNull[string](nil), EditedAt: orNull[time.Time](nil)}, nil
+	out := api.GetJobadderWaiting200JSONResponse{Item: waitingToAPI(w.Waiting), Fields: fieldsToAPI(w.Fields), Version: w.Version,
+		Editable: make([]api.JobadderWaitingField, len(w.Form)), InHyplug: nullable.NewNullNullable[api.JobadderWaitingInHyplug](),
+		EditedBy: orNull(w.EditedBy), EditedAt: orNull(w.EditedAt)}
+	for i, f := range w.Form {
+		out.Editable[i] = api.JobadderWaitingField{Field: api.JobadderWaitingFieldName(f.Name), Value: orNull(f.Value), Sent: orNull(f.Sent),
+			Shown: orNull(f.Shown), SentShown: orNull(f.SentShown), Changed: f.Changed, Required: f.Required, HidesMoney: f.HidesMoney, Locked: f.Locked}
+	}
+	if m := w.InHyPlug; m != nil {
+		out.InHyplug = nullable.NewNullableWithValue(api.JobadderWaitingInHyplug{Id: m.ID, By: api.JobadderWaitingInHyplugBy(m.By)})
+	}
+	return out, nil
 }
 
 func waitingCounts(n map[string]int) api.JobadderWaitingCounts {

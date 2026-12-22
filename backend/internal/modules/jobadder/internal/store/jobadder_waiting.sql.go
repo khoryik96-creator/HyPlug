@@ -86,7 +86,7 @@ func (q *Queries) CountJobadderWaitingBuckets(ctx context.Context, setAside bool
 }
 
 const getJobadderWaiting = `-- name: GetJobadderWaiting :one
-SELECT r.id, r.entity, r.jobadder_id, r.record AS sent, coalesce(r.edited_record, r.record)::text AS record, r.left_out,
+SELECT r.id, r.entity, r.jobadder_id, r.record AS sent, coalesce(r.edited_record, r.record)::text AS record, r.record_sha256, r.left_out,
        r.edits, r.edit_version, r.edited_by, r.edited_at, r.set_aside_by, r.set_aside_at,
        h.bucket, h.score, h.reasons, h.last_active,
        h.jobs, h.placements
@@ -96,24 +96,25 @@ WHERE r.id = $1 AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_ou
 `
 
 type GetJobadderWaitingRow struct {
-	ID          string
-	Entity      string
-	JobadderID  string
-	Sent        string
-	Record      string
-	LeftOut     *string
-	Edits       *string
-	EditVersion int32
-	EditedBy    *string
-	EditedAt    *time.Time
-	SetAsideBy  *string
-	SetAsideAt  *time.Time
-	Bucket      *string
-	Score       *int16
-	Reasons     []string
-	LastActive  pgtype.Date
-	Jobs        *int32
-	Placements  *int32
+	ID           string
+	Entity       string
+	JobadderID   string
+	Sent         string
+	Record       string
+	RecordSha256 string
+	LeftOut      *string
+	Edits        *string
+	EditVersion  int32
+	EditedBy     *string
+	EditedAt     *time.Time
+	SetAsideBy   *string
+	SetAsideAt   *time.Time
+	Bucket       *string
+	Score        *int16
+	Reasons      []string
+	LastActive   pgtype.Date
+	Jobs         *int32
+	Placements   *int32
 }
 
 // One waiting or left out record as JobAdder sent it and as edited, with
@@ -127,6 +128,7 @@ func (q *Queries) GetJobadderWaiting(ctx context.Context, id string) (GetJobadde
 		&i.JobadderID,
 		&i.Sent,
 		&i.Record,
+		&i.RecordSha256,
 		&i.LeftOut,
 		&i.Edits,
 		&i.EditVersion,
@@ -184,7 +186,7 @@ func (q *Queries) JobadderPeopleNamed(ctx context.Context, jobadderIds []string)
 }
 
 const jobadderRecordsNamed = `-- name: JobadderRecordsNamed :many
-SELECT r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id, r.left_out, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id, r.left_out, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
 FROM jobadder_record r
 WHERE r.entity = $1 AND r.jobadder_id = ANY($2::text[])
 `
@@ -195,6 +197,7 @@ type JobadderRecordsNamedParams struct {
 }
 
 type JobadderRecordsNamedRow struct {
+	ID         string
 	JobadderID string
 	Record     string
 	TargetID   *string
@@ -215,6 +218,7 @@ func (q *Queries) JobadderRecordsNamed(ctx context.Context, arg JobadderRecordsN
 	for rows.Next() {
 		var i JobadderRecordsNamedRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.JobadderID,
 			&i.Record,
 			&i.TargetID,

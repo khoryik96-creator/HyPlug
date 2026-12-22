@@ -421,3 +421,12 @@ RETURNING b.asked_by, old.read_key::text AS read_key;
 -- name: ForgetOldBenefitReadings :many
 DELETE FROM company_benefit_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
 RETURNING coalesce(storage_key, '')::text AS storage_key;
+
+-- The companies a record waiting in the JobAdder archive can be put on
+-- (1.254.0's Waiting list, edited): these ids, or by every word of a search
+-- in the name. Never one in the Bin.
+-- name: CompaniesToPutOn :many
+SELECT id, name, website FROM company
+WHERE binned_at IS NULL AND CASE WHEN @by_id::boolean THEN id = ANY(@ids::text[])
+  ELSE name_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w)) END
+ORDER BY name_key, id LIMIT @max_rows;

@@ -510,6 +510,52 @@ func (q *Queries) ContactsLike(ctx context.Context, arg ContactsLikeParams) ([]C
 	return items, nil
 }
 
+const contactsToName = `-- name: ContactsToName :many
+SELECT id, first_name, last_name, title FROM contact WHERE company_id = $1 AND binned_at IS NULL
+  AND name_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($2::text[]) AS w))
+ORDER BY name_text, id LIMIT $3
+`
+
+type ContactsToNameParams struct {
+	CompanyID string
+	Words     []string
+	MaxRows   int32
+}
+
+type ContactsToNameRow struct {
+	ID        string
+	FirstName string
+	LastName  string
+	Title     *string
+}
+
+// A company's contacts a job waiting in the JobAdder archive can name, by
+// every word of a search in the name. Never one in the Bin.
+func (q *Queries) ContactsToName(ctx context.Context, arg ContactsToNameParams) ([]ContactsToNameRow, error) {
+	rows, err := q.db.Query(ctx, contactsToName, arg.CompanyID, arg.Words, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ContactsToNameRow
+	for rows.Next() {
+		var i ContactsToNameRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Title,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countContactsWithRole = `-- name: CountContactsWithRole :one
 SELECT count(*) FROM contact WHERE role = $1
 `

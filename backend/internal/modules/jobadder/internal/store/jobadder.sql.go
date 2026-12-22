@@ -959,6 +959,31 @@ func (q *Queries) NewJobadderFileID(ctx context.Context) (string, error) {
 	return column_1, err
 }
 
+const putJobadderRecordLive = `-- name: PutJobadderRecordLive :exec
+UPDATE jobadder_record SET target_id = $1::text, matched_by = $2, left_out = NULL, import_id = $3,
+  imported_at = now()
+WHERE id = $4
+`
+
+type PutJobadderRecordLiveParams struct {
+	TargetID  string
+	MatchedBy *string
+	ImportID  string
+	ID        string
+}
+
+// A record found in HyPlug's Bin before, made live since by what hangs off
+// it (its record as it was kept).
+func (q *Queries) PutJobadderRecordLive(ctx context.Context, arg PutJobadderRecordLiveParams) error {
+	_, err := q.db.Exec(ctx, putJobadderRecordLive,
+		arg.TargetID,
+		arg.MatchedBy,
+		arg.ImportID,
+		arg.ID,
+	)
+	return err
+}
+
 const setJobadderCompensation = `-- name: SetJobadderCompensation :exec
 INSERT INTO jobadder_person_compensation (person_id, tenant_id, fields, original)
 VALUES ($1, app_current_tenant(), $2, $3)

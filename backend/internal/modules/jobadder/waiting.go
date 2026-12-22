@@ -2,9 +2,9 @@ package jobadder
 
 // Settings › JobAdder import's Waiting list (1.254.0): the companies,
 // contacts, jobs and placements waiting in the archive until Make live (held,
-// and the contacts an earlier triage kept back), a kind and a page at a time,
-// contacts with their bucket and its reasons, and one record's every field.
-// Reading it changes nothing (no audit entry; waiting_edit.go and
+// and the contacts an earlier triage kept back), or left out of it, a kind
+// and a page at a time, contacts with their bucket and its reasons (one
+// record's every field: waiting_form.go). Reading it changes nothing (no audit entry; waiting_edit.go and
 // waiting_aside.go do), jobadder.transfer:manage, and never pay or fees:
 // jobadder_record_pay is not read.
 
@@ -110,34 +110,6 @@ func (s *Service) Waiting(ctx context.Context, p authz.Principal, wq WaitingQuer
 		return s.lookAround(ctx, tx, q, out.Items)
 	})
 	return out, err
-}
-
-// WaitingRecord is one record of the Waiting list and its every field (pay
-// and fees left out).
-func (s *Service) WaitingRecord(ctx context.Context, p authz.Principal, id string) (Waiting, []Field, error) {
-	var w Waiting
-	var fields []Field
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		r, err := q.GetJobadderWaiting(ctx, id)
-		if database.IsNoRows(err) {
-			return apperr.NotFound("JobAdder record waiting")
-		}
-		if err != nil {
-			return err
-		}
-		w = waitingOf(r.Entity, scored{bucket: r.Bucket, score: r.Score, reasons: r.Reasons, lastActive: r.LastActive,
-			jobs: r.Jobs, placements: r.Placements, leftOut: r.LeftOut, edited: r.Edits != nil, setBy: r.SetAsideBy, setAt: r.SetAsideAt,
-			id: r.ID, jobadderID: r.JobadderID, record: r.Record})
-		items := []Waiting{w}
-		if err := s.lookAround(ctx, tx, q, items); err != nil {
-			return err
-		}
-		w = items[0]
-		fields, err = WaitingFields([]byte(r.Sent), w.Forgotten)
-		return err
-	})
-	return w, fields, err
 }
 
 func waitingOf(entity string, r scored) Waiting {

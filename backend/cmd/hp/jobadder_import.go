@@ -111,6 +111,7 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 			co.InBin, ct.InBin, j.InBin, pl.InBin, inv.InBin)
 		_, _ = fmt.Fprintf(w, "                  (archive only: restore it from the Bin and run the import again to bring them in)\n")
 	}
+	printJobAdderLeftOut(w, "left out of Make live, or waiting for what is", [4]int{co.LeftOut, ct.LeftOut, j.LeftOut, pl.LeftOut})
 	if pl.FeesUnread > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d with a salary or fee HyPlug cannot hold as written (kept in the archive, not counted)\n", pl.FeesUnread)
 	}
@@ -119,6 +120,17 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 		_, _ = fmt.Fprintf(w, "                  %d with no amount and currency to add up (not counted)\n", inv.AmountsUnread)
 	}
 	printJobAdderYears(w, c.Years)
+}
+
+// printJobAdderLeftOut says how many companies, contacts, jobs and
+// placements someone left out on the Waiting list, or wait for one that is
+// (nothing when none).
+func printJobAdderLeftOut(w io.Writer, what string, n [4]int) {
+	if n == [4]int{} {
+		return
+	}
+	_, _ = fmt.Fprintf(w, "left out          %d companies, %d contacts, %d jobs, %d placements %s\n", n[0], n[1], n[2], n[3], what)
+	_, _ = fmt.Fprintf(w, "                  (archive only: put them back in Settings > JobAdder import, then make live again)\n")
 }
 
 // printJobAdderYears is the export's jobs, placements and invoices per

@@ -134,6 +134,13 @@ UPDATE jobadder_record SET record = @record, record_sha256 = @record_sha256, tar
   edited_record = sqlc.narg(edited_record), scored_as = sqlc.narg(scored_as), import_id = @import_id, imported_at = now()
 WHERE id = @id;
 
+-- A record found in HyPlug's Bin before, made live since by what hangs off
+-- it (its record as it was kept).
+-- name: PutJobadderRecordLive :exec
+UPDATE jobadder_record SET target_id = @target_id::text, matched_by = sqlc.narg(matched_by), left_out = NULL, import_id = @import_id,
+  imported_at = now()
+WHERE id = @id;
+
 -- name: SetJobadderRecordPay :exec
 INSERT INTO jobadder_record_pay (record_id, tenant_id, fields, original)
 VALUES (@record_id, app_current_tenant(), @fields, @original)

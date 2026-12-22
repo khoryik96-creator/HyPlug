@@ -49,6 +49,22 @@ WHERE r.id = ANY(@ids::text[]) AND r.entity = @entity
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND (r.set_aside_at IS NOT NULL) = @set_aside::boolean;
 
+-- A leave-out's id (Undo puts back all it took).
+-- name: NewJobadderLeaveOutID :one
+SELECT new_id('jlo')::text;
+
+-- A company's or contact's archive record by its own id, any state, as
+-- edited (what a waiting record is put on).
+-- name: JobadderRecordChosen :one
+SELECT r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id,
+       (r.left_out IS NOT NULL AND r.left_out IN ('held', 'triaged') AND r.set_aside_at IS NULL)::boolean AS waits
+FROM jobadder_record r WHERE r.id = @id AND r.entity = @entity;
+
+-- Whether the archive has the record at all (one that is not waiting any
+-- more is refused as that, not as unknown).
+-- name: JobadderRecordKept :one
+SELECT EXISTS (SELECT 1 FROM jobadder_record WHERE id = @id)::boolean;
+
 -- Fewer rows than ids: some changed in between (the caller refuses).
 -- name: SetJobadderAside :execrows
 UPDATE jobadder_record SET set_aside_at = now(), set_aside_by = @set_by::text, set_aside_change = @change_id::text
@@ -67,19 +83,34 @@ WITH back AS (
 SELECT entity, count(*)::int AS n FROM back GROUP BY entity;
 
 -- What stays in the archive with these companies when they are left out:
--- their waiting contacts and jobs, the waiting placements of those jobs, and
--- those jobs' invoices.
+-- their waiting contacts and jobs (also those of a company JobAdder gives no
+-- record of, with a name of one of these: never made by its name), the
+-- waiting placements of those jobs, and those jobs' invoices. Each such
+-- record is read once (said) and as json, not jsonb: 10,000 of them take a
+-- fraction of a second.
 -- name: JobadderWithCompanies :one
 WITH waiting AS MATERIALIZED (
   SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
   WHERE r.entity <> 'companies' AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
     AND r.set_aside_at IS NULL
 ), chosen AS MATERIALIZED (
-  SELECT jobadder_id FROM jobadder_record WHERE entity = 'companies' AND id = ANY(@ids::text[])
+  SELECT jobadder_id, list_name FROM jobadder_record WHERE entity = 'companies' AND id = ANY(@ids::text[])
+), unknown AS MATERIALIZED (
+  SELECT w.id, w.company_ref FROM waiting w
+  WHERE w.entity <> 'placements' AND w.company_ref IS NOT NULL AND w.company_ref NOT LIKE 'comp\_%'
+    AND (w.company_ref IN (SELECT c.jobadder_id FROM jobadder_record c WHERE c.entity = 'companies')) IS NOT TRUE
+), named AS MATERIALIZED (
+  SELECT DISTINCT n.company_ref AS jobadder_id FROM (
+    SELECT DISTINCT u.company_ref, CASE WHEN pg_input_is_valid(t.said, 'json') THEN t.said::json -> 'company' ->> 'name' END AS name
+    FROM unknown u JOIN jobadder_record r ON r.id = u.id,
+         LATERAL (SELECT coalesce(r.edited_record, r.record) || '' AS said OFFSET 0) t
+  ) n WHERE (app_normalize_text(n.name) IN (SELECT list_name FROM chosen WHERE list_name <> '')) IS TRUE
+), gone AS MATERIALIZED (
+  SELECT jobadder_id FROM chosen UNION SELECT jobadder_id FROM named
 ), stay AS MATERIALIZED (
-  SELECT w.jobadder_id FROM waiting w WHERE w.entity = 'jobs' AND (w.company_ref IN (SELECT jobadder_id FROM chosen)) IS TRUE
+  SELECT w.jobadder_id FROM waiting w WHERE w.entity = 'jobs' AND (w.company_ref IN (SELECT jobadder_id FROM gone)) IS TRUE
 )
-SELECT (SELECT count(*) FROM waiting w WHERE w.entity = 'contacts' AND (w.company_ref IN (SELECT jobadder_id FROM chosen)) IS TRUE)::int AS contacts,
+SELECT (SELECT count(*) FROM waiting w WHERE w.entity = 'contacts' AND (w.company_ref IN (SELECT jobadder_id FROM gone)) IS TRUE)::int AS contacts,
        (SELECT count(*) FROM stay)::int AS jobs,
        (SELECT count(*) FROM waiting w WHERE w.entity = 'placements' AND (w.job_ref IN (SELECT jobadder_id FROM stay)) IS TRUE)::int AS placements,
        (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM stay)) IS TRUE)::int AS invoices;

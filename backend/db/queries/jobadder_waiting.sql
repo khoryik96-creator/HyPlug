@@ -65,7 +65,7 @@ ORDER BY page.place;
 -- One waiting or left out record as JobAdder sent it and as edited, with
 -- its contact's score (never its pay).
 -- name: GetJobadderWaiting :one
-SELECT r.id, r.entity, r.jobadder_id, r.record AS sent, coalesce(r.edited_record, r.record)::text AS record, r.left_out,
+SELECT r.id, r.entity, r.jobadder_id, r.record AS sent, coalesce(r.edited_record, r.record)::text AS record, r.record_sha256, r.left_out,
        r.edits, r.edit_version, r.edited_by, r.edited_at, r.set_aside_by, r.set_aside_at,
        h.bucket, h.score, h.reasons, h.last_active,
        h.jobs, h.placements
@@ -77,7 +77,7 @@ WHERE r.id = @id AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_o
 -- company, job or contact: its name, and whether it goes live), any state,
 -- as edited; set_aside: left out of Make live.
 -- name: JobadderRecordsNamed :many
-SELECT r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id, r.left_out, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id, r.left_out, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
 FROM jobadder_record r
 WHERE r.entity = @entity AND r.jobadder_id = ANY(@jobadder_ids::text[]);
 
