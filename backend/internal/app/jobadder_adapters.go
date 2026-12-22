@@ -19,6 +19,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
@@ -54,12 +55,14 @@ type jobadderDocuments struct{ d *documents.Module }
 
 // AddCV keeps a file as one of the candidate's CVs (its document id); one
 // the profile has no room for, of a kind HyPlug does not take, too large to
-// upload, or with a virus in it stays on the archive page ("").
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (string, func(), error) {
+// upload, or with a virus in it stays on the archive page (""). It came
+// with an import: no paid AI reads it (documents.AddImported).
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known jobadder.Answered) (string, func(), error) {
 	if int64(len(data)) > j.d.MaxUploadBytes() {
 		return "", nil, nil
 	}
-	id, undo, err := j.d.AddFileAs(ctx, tx, tenantID, candidateID, "original", fileName, data)
+	id, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", fileName, data,
+		documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {
@@ -164,11 +167,20 @@ func (b jobadderBin) InBin(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 	return out, nil
 }
 
-type jobadderJobs struct{ j *jobs.Module }
+type jobadderJobs struct {
+	j        *jobs.Module
+	matching *matching.Module
+}
 
+// ImportJob writes the job, and notes it as it reads now: thousands made
+// live at once never each have the AI check their possible candidates.
 func (j jobadderJobs) ImportJob(ctx context.Context, tx pgx.Tx, id string, version int, in jobadder.JobIn) (string, int, bool, error) {
-	return j.j.ImportJob(ctx, tx, id, version, jobs.ImportedJob{CompanyID: in.CompanyID, ContactID: in.ContactID, Title: in.Title,
+	newID, v, changed, err := j.j.ImportJob(ctx, tx, id, version, jobs.ImportedJob{CompanyID: in.CompanyID, ContactID: in.ContactID, Title: in.Title,
 		Status: in.Status, SourceStatus: in.SourceStatus, Location: in.Location, Description: in.Description, CreatedAt: in.CreatedAt})
+	if err == nil && (changed || id == "") {
+		err = j.matching.NoteImported(ctx, tx, newID)
+	}
+	return newID, v, changed, err
 }
 
 type jobadderPlacements struct{ p *placements.Module }

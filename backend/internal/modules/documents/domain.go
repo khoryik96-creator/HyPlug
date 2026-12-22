@@ -62,6 +62,7 @@ type Document struct {
 	ParseStatus   *string  // queued, parsed, failed; nil when never parsed
 	ParseError    *string  // why the details could not be read (failed only)
 	ReadOutdated  bool     // a candidate's CV read by older CV-reading rules than CVReader
+	FreeReading   bool     // it came with an import: read by the free rules until a person asks (imported.go)
 	ParsedProfile []byte   // JSON (api.ParsedProfile); only loaded for single-document reads
 	ReadWrong     *bool    // flagged "This was read wrong"; only loaded for single-document reads
 	PdfStatus     *string  // a Word CV's PDF copy: queued, ready, failed

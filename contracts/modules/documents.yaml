@@ -266,8 +266,17 @@ paths:
         (status `queued`). Asked while a reading of its details is under way,
         it queues nothing more and returns the document as it is. If the new reading
         fails for good, the details read before are kept (parseStatus `parsed`
-        with a parseError warning).
+        with a parseError warning). A CV read by the free rules alone
+        (freeReading: it came with an import) is read with the company's AI
+        from now on, unless automatic.
       x-permission: documents:create
+      parameters:
+        - name: automatic
+          in: query
+          description: >-
+            HyPlug asks by itself (an older reading brought up to date before its review), not a person:
+            a CV read by the free rules stays so (1.254.5).
+          schema: { type: boolean, default: false }
       responses:
         '202':
           description: Accepted
@@ -623,6 +632,11 @@ components:
           description: >-
             A CV the candidate sent, read by older CV-reading rules than this server's: reading it again
             (POST .../parse) may find more. Reviewing its details reads it again first.
+        freeReading:
+          type: boolean
+          description: >-
+            It came with an import (JobAdder, or many files at once), so the free rules alone read it and
+            nothing paid starts by itself from it, until a person reads it again (1.254.5).
         readWrong:
           type: boolean
           description: >-

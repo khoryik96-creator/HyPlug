@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.5
+
+- Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.
+- Archive CV check: owners and admins can have the AI read some of the CVs too, within a budget they choose. Import profiles asks first when very many CVs would take over a quarter of what is left of the month's AI. A CV you upload is read at once, even while thousands wait.
+
 ## 1.254.0
 
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.

@@ -92,7 +92,8 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 		if err := s.queueParse(ctx, tx, tenantID, row); err != nil {
 			return err
 		}
-		if row.Source != "formatted" {
+		// Nothing paid starts by itself from a CV that came with an import.
+		if row.Source != "formatted" && !row.ReadFree {
 			for _, hook := range s.whenRead {
 				if err := hook(ctx, tx, tenantID, row.CandidateID); err != nil {
 					return err
@@ -118,25 +119,16 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 }
 
 // queueParse asks the AI worker to parse a document's saved text; the AI may
-// fill in what the rules leave empty when it is on and allowance is left.
+// fill in what the rules leave empty when it is on and allowance is left
+// (never for a CV that came with an import, until a person asks).
 func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document) error {
-	useAI, on := false, false
-	var ai *api.AiAccess
-	if s.ai != nil {
-		var err error
-		if ai, useAI, err = s.ai.Allowed(ctx, tx, tenantID, "cv_reading"); err != nil {
-			return err
-		}
-		if on = useAI; !useAI { // on, with the allowance used up: what it answered before still serves
-			if ai, on, err = s.ai.Access(ctx, tx); err != nil {
-				return err
-			}
-		}
+	ai, useAI, on, err := s.mayAsk(ctx, tx, tenantID, !row.ReadFree)
+	if err != nil {
+		return err
 	}
 	// The same text read before: the AI's answers then are given back (never asked, never paid, again).
 	var kept []api.AiAnswer
 	if on {
-		var err error
 		if kept, err = keptAnswers(ctx, store.New(tx), row.ID, *row.ExtractedText); err != nil {
 			return err
 		}
@@ -171,7 +163,7 @@ func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, ro
 			job.Industries = &labels
 		}
 	}
-	if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentParseCv, job); err != nil {
+	if _, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindDocumentParseCv, job, rankOf(row.ReadFree)); err != nil {
 		return err
 	}
 	_, err = store.New(tx).QueueParse(ctx, row.ID)

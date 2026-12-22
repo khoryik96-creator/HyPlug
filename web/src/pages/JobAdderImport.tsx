@@ -14,6 +14,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { BUCKET, BUCKETS } from "../components/jobadder/buckets";
 import { MakeLive } from "../components/jobadder/MakeLive";
+import { NoPaidAi } from "../components/jobadder/NoPaidAi";
 import { WaitingList } from "../components/jobadder/WaitingList";
 import { formatWhen } from "../labels";
 import { fileSize } from "./Backups";
@@ -127,6 +128,7 @@ export function JobAdderImport() {
 
           <section className="panel" aria-label="Make it live">
             <h3>Make it live</h3>
+            <NoPaidAi />
             <MakeLive holding={t.holding} busy={running || start.isPending} onStart={(run) => { start.mutate(run); }} />
             <ErrorMessage error={start.error ?? drop.error} />
           </section>

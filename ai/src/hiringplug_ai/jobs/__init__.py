@@ -297,6 +297,11 @@ class Deps:
     # the worker per job, that of this job's company and feature.
     allowance_of: Callable[[str, str], str | None] = lambda tenant, feature: None
     allowance: Callable[[], str | None] = lambda: None
+    # Takes tokens from the budget the AI was given for the archive's CVs
+    # (cv_budget.CvBudget.take), and, set by the worker per job, that of this
+    # job's company: person, run key, tokens. False: the rules alone read.
+    cv_budget_of: Callable[[str, str, str, int], bool] = lambda tenant, person, run, tokens: False
+    cv_budget: Callable[[str, str, int], bool] = lambda person, run, tokens: False
 
     def _chosen(self, access: AiAccess | None) -> Provider | None:
         if access is None:

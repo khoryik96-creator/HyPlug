@@ -5,8 +5,9 @@ package matching
 // the scope check, 20 of them in one answer, during the hourly check as the
 // job's owner (who it finds is who they may see), once per version of the
 // job's text, as soon as there is room (on, under the day's cap and the
-// month's AI limit). A job open before 1.252.0 is noted, not checked, until
-// its text changes.
+// month's AI limit). A job open before 1.252.0, or written by an import
+// (1.254.5: thousands made live at once), is noted, not checked, until its
+// text changes.
 
 import (
 	"context"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
 // openBefore is what the migration noted for each job open before 1.252.0.
@@ -34,6 +36,20 @@ func AutoJobDue(noted, current string) (check, note bool) {
 	default:
 		return true, false
 	}
+}
+
+// NoteImported notes a job an import just wrote (made, or brought up to
+// date) as it reads now, in the caller's transaction: the AI does not check
+// its top possible candidates by itself, until a person changes its text.
+// They are found by meaning all the same (free), and a person can ask for
+// the AI scope check there.
+func (m *Module) NoteImported(ctx context.Context, tx pgx.Tx, jobID string) error {
+	// As the system: only its permissions are read here, the company is the transaction's.
+	j, err := m.service.deps.Jobs.ForMatching(ctx, tx, authz.System(""), jobID)
+	if err != nil {
+		return err
+	}
+	return store.New(tx).SetAutoJobHash(ctx, store.SetAutoJobHashParams{JobID: jobID, JobHash: JobVersion(j)})
 }
 
 func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {

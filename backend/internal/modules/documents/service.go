@@ -106,7 +106,7 @@ func (s *Service) Upload(ctx context.Context, p authz.Principal, candidateID, so
 			return duplicateError(*same)
 		}
 		var err error
-		doc, storedKey, err = s.addRead(ctx, tx, p.TenantID, p.UserID, candidateID, source, fileName, contentType, read, data, replace)
+		doc, storedKey, err = s.addRead(ctx, tx, p.TenantID, p.UserID, candidateID, source, fileName, contentType, read, data, replace, nil)
 		return err
 	})
 	if err != nil && storedKey != "" {
@@ -119,12 +119,13 @@ func (s *Service) Upload(ctx context.Context, p authz.Principal, candidateID, so
 // add stores a file for a candidate, records it and queues its text
 // extraction, in the caller's transaction. storedKey is set once the file is
 // written, so the caller can remove it if the transaction rolls back.
-func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, source, fileName, contentType string, data []byte, replace []string) (doc Document, storedKey string, err error) {
+// imported (nil: not) says it came with an import.
+func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, source, fileName, contentType string, data []byte, replace []string, imported *Imported) (doc Document, storedKey string, err error) {
 	read, err := readFirst(contentType, data)
 	if err != nil {
 		return Document{}, "", err
 	}
-	return s.addRead(ctx, tx, tenantID, actorID, candidateID, source, fileName, contentType, read, data, replace)
+	return s.addRead(ctx, tx, tenantID, actorID, candidateID, source, fileName, contentType, read, data, replace, imported)
 }
 
 // readFirst reads a text, RTF or ODT file here (nil for other kinds, read by
@@ -143,7 +144,7 @@ func readFirst(contentType string, data []byte) (*api.DocumentTextExtractedJob, 
 }
 
 // addRead is add for a file read already (readFirst), in the caller's transaction.
-func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, source, fileName, contentType string, read *api.DocumentTextExtractedJob, data []byte, replace []string) (doc Document, storedKey string, err error) {
+func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, source, fileName, contentType string, read *api.DocumentTextExtractedJob, data []byte, replace []string, imported *Imported) (doc Document, storedKey string, err error) {
 	exists, err := s.candidates.Exists(ctx, tx, candidateID)
 	if err != nil {
 		return Document{}, "", err
@@ -180,8 +181,12 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	row, err := q.InsertDocument(ctx, store.InsertDocumentParams{
 		ID: id, CandidateID: candidateID, Source: source, FileName: CleanFileName(fileName),
 		ContentType: contentType, SizeBytes: int64(len(data)), Sha256: SumOf(data), StorageKey: key, CreatedBy: addedBy(actorID),
+		ReadFree: imported != nil,
 	})
 	if err != nil {
+		return Document{}, key, err
+	}
+	if err := imported.keep(ctx, q, id); err != nil { // before it is read: what the AI answered about it already
 		return Document{}, key, err
 	}
 	if read != nil {
@@ -193,25 +198,22 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 		if row, err = q.GetDocument(ctx, id); err != nil {
 			return Document{}, key, err
 		}
-	} else if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentExtractText, api.DocumentExtractTextJob{
-		DocumentId:  id,
-		DownloadUrl: s.files.SignedURL(key, downloadLinkTTL),
-		ContentType: contentType,
-		FileName:    row.FileName,
-		SizeBytes:   row.SizeBytes,
-	}); err != nil {
+	} else if err := s.queueExtraction(ctx, tx, tenantID, row); err != nil {
 		return Document{}, key, err
 	}
 	// A Word, RTF or ODT CV also gets a PDF copy, so it can be previewed as it
 	// looks and sent as a PDF: a formatted CV too, made here or uploaded (1.227.1).
 	if filekind.Office(contentType) {
-		if err := s.queuePdf(ctx, tx, tenantID, Document{ID: id}, key); err != nil {
+		if err := s.queuePdf(ctx, tx, tenantID, Document{ID: id, FreeReading: row.ReadFree}, key); err != nil {
 			return Document{}, key, err
 		}
 		queued := string(api.PdfStatusQueued)
 		row.PdfStatus = &queued
 	}
 	uploaded := map[string]any{"candidateId": candidateID, "source": source, "fileName": row.FileName}
+	if row.ReadFree {
+		uploaded["readFree"] = true
+	}
 	if !IsCV(source) {
 		delete(uploaded, "fileName") // ids only: a referee's file name may say who they are
 	}
@@ -283,7 +285,9 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Docume
 // after the reader improved): its text is taken out of the file again (a
 // newer reader sees more, such as tables), then its details are read. A file
 // whose text is read here (text, RTF, ODT) only has its details read again.
-func (s *Service) Parse(ctx context.Context, p authz.Principal, id string) (Document, error) {
+// One that came with an import is read by the free rules until a person asks
+// (automatic: HyPlug does, so it stays so).
+func (s *Service) Parse(ctx context.Context, p authz.Principal, id string, automatic bool) (Document, error) {
 	var doc Document
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -304,6 +308,12 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string) (Docu
 		retryText := row.Status == string(api.DocumentStatusFailed) && !filekind.ReadHere(row.ContentType)
 		if !hasText(row.ExtractedText) && !retryText {
 			return apperr.New(api.ErrorCodeDOCUMENTHASNOTEXT, "This document has no text to read yet.")
+		}
+		if row.ReadFree && !automatic { // even while it waits its turn: read with the AI once its text is out
+			if err := q.ReadWithAI(ctx, id); err != nil {
+				return err
+			}
+			row.ReadFree = false
 		}
 		// Asked again while it is read (a second click, two people): the
 		// reading under way answers both, never a second job.
@@ -345,10 +355,10 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string) (Docu
 // read, as after an upload), with a link signed now: one in an old job may
 // have expired, or come from another server.
 func (s *Service) queueExtraction(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document) error {
-	_, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentExtractText, api.DocumentExtractTextJob{
+	_, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindDocumentExtractText, api.DocumentExtractTextJob{
 		DocumentId: row.ID, DownloadUrl: s.files.SignedURL(row.StorageKey, downloadLinkTTL),
 		ContentType: row.ContentType, FileName: row.FileName, SizeBytes: row.SizeBytes,
-	})
+	}, rankOf(row.ReadFree))
 	return err
 }
 
@@ -358,7 +368,7 @@ func fromRow(r store.Document) Document {
 		ContentType: r.ContentType, SizeBytes: r.SizeBytes, SHA256: r.Sha256, Status: r.Status,
 		Extractor: r.Extractor, ErrorMessage: r.ErrorMessage, Warnings: r.ExtractionWarnings,
 		ParseStatus: r.ParseStatus, ParseError: r.ParseError, PdfStatus: r.PdfStatus, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		Main: r.IsMain, UploadedAs: r.Source,
+		Main: r.IsMain, UploadedAs: r.Source, FreeReading: r.ReadFree,
 		ReadOutdated: r.Source != "formatted" && r.ParseStatus != nil && *r.ParseStatus == string(api.DocumentParseStatusParsed) &&
 			ReadByOlderRules(r.Parser),
 	}

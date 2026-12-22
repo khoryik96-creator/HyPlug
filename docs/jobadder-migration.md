@@ -271,16 +271,15 @@ the whole name, or a job title years old. Before anyone is brought in, the
 résumés are read and what they say is compared with JobAdder's fields.
 
 **Reading.** `hp jobadder-read-cvs -company tnt_... [-limit N] [-again]
-[-dry-run] [-wait 10m]`, or **Read the archive's CVs** on the Archive CV check
+[-ai N] [-dry-run] [-wait 10m]`, or **Read the archive's CVs** on the Archive CV check
 page (`#/jobadder/cv-check`, owners and admins: `jobadder.cv_check:manage`),
 queues each archive person's newest résumé (a file JobAdder typed as a résumé
 first, else their newest file of their own, by JobAdder's date; one larger
 than an upload is left out and counted). A text, RTF or ODT file is read on
 the server; others are read by the AI worker (`jobadder.cv_extract`). The
-text is then read exactly as a CV uploaded to HyPlug is (`jobadder.cv_read`:
-the rules first, the learned scorer, and the AI only where a CV's reading
-would use it, with the company's provider and allowance, counted as CV
-reading; the AI gets the text with salary figures taken out). What it read is
+text is then read as a CV uploaded to HyPlug is (`jobadder.cv_read`: the
+rules and the learned scorer), but with no paid AI unless an owner or admin
+chose it for some of them ([below](#the-paid-ai-for-some-of-them-12545)). What it read is
 checked against the text (values not found in it are dropped) and kept beside
 the archive person (`jobadder_cv_reading`, migration 00312, row-level security:
 `documents:read` and candidate scope All, as their files). Nobody becomes a
@@ -356,6 +355,52 @@ the CV reader learns from, 1.194.0).
 
 Audited with ids, counts and field names only (`jobadder.cvs_queued`,
 `jobadder.cv_read`, `jobadder.cv_fixes_decided`): no names, values or salary.
+
+### The paid AI for some of them (1.254.5)
+
+What the AI adds to the rules is chiefly a cleaner work history. An owner or
+admin may have it read some of the archive's résumés too: a tick on the
+Archive CV check page, or `-ai N` (default 0; with `-dry-run` it prints the
+sums and queues nothing). `GET /v1/jobadder/cv-check/ai` says what one résumé
+takes (the average of the company's own last 200 readings within 90 days when
+it has 20 or more, else worked out from the length of the archive's texts and
+the prompts, `aiusage.CVTokens`), what is left of the month for reading CVs
+(after what an earlier budget may still use), how many are offered (at most a
+quarter of what is left) and the most what is left covers; asking for more is
+refused. Those chosen are the people most recently active in JobAdder whose
+résumé the AI has not read, also when the rules read it before.
+
+The budget (`jobadder_cv_ai_budget`, migration 00341) is that many times what
+one takes, and 30,000 tokens to spare. Before a résumé's paid calls the AI
+worker takes the most they could use from it (`jobadder_cv_ai_take`: one
+UPDATE that only succeeds while the budget covers it, so several workers and a
+job tried again share it; a failed attempt stays counted, since it may have
+been charged), and Go puts back what was not spent. Past the budget, or past
+the month's, day's or the feature's own limit, the rules alone read.
+
+## Nothing an import does asks the paid AI (1.254.5)
+
+A migration of 80,000 people would otherwise have used up the month's AI many
+times over. Each way an import could cause a paid call, and what stops it (each
+has a test with a counting fake provider or on the queued work itself,
+`internal/app/import_no_ai_*_test.go`):
+
+| Path | Before 1.254.5 | Now |
+| --- | --- | --- |
+| Reading the archive's CVs (page, `hp jobadder-read-cvs`) | the AI for every résumé until the month's limit | the free rules; the AI only for a chosen number, within a budget |
+| Bringing in one, many or a group of duplicates, or joining a candidate here | the AI again for each résumé | the free rules (`document.read_free`); an answer paid for in the archive is given back |
+| Fit scores on the open jobs of a candidate joined | started by the CV read | not started by a CV that came with an import |
+| The new-CV check (200 pairs in 24 hours) | took the places of real new CVs | never queued for them |
+| Jobs made live (page, `hp jobadder-release`) or changed by a later import | each new open job's top 20 by the hourly match watch | noted as they read (`matching.NoteImported`), checked only once a person changes their text |
+| Companies, contacts, placements, notes made live or brought in | none | none (no industry pick, no call summary is queued) |
+| Read again: a CV read by older rules, when its details are opened | the AI | the free rules (`automatic`); a person pressing Read again has it read with the AI, one at a time |
+| Stuck readings, `hp cv-recheck` | none (the first only ends them, the second is the rules alone) | none |
+| Emails, automations, Bola's nudges, the Lead finder's morning search | none: the AI there is only ever asked by a person | none |
+| Very many files dropped on Import profiles | the AI, unasked | asked first when it is over a quarter of what is left, with the free rules offered |
+
+**The queue.** An import's jobs (its files' text, details, PDF copies and
+meaning) run at the lowest priority, so a CV uploaded meanwhile is read next,
+not after 80,000 others.
 
 ## Implemented: cleaning up the contacts before they go live (1.226.0)
 

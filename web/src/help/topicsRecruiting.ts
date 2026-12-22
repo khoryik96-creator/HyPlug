@@ -51,7 +51,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "PDF, Word (.docx and .doc), text, RTF, OpenDocument and photos or scans of a CV are read; scans are read with OCR.",
           "Each CV becomes a candidate owned by you, filled in from the CV: name, email, phone, location, nationality, current job, skills, work history and education.",
           "One check for duplicates, every way a candidate comes in (CVs, spreadsheets, applications, WhatsApp, Outlook, the LinkedIn companion): the same email, the same LinkedIn profile, or the same phone number with a name that agrees means someone already there, and the CV is added to them instead, filling only their empty fields. The same phone number with another name makes a new candidate, and the two are put on a list of possible duplicates to review. From a WhatsApp chat or an email, the chat's number or the sender's address fills an empty phone or email when their name agrees with the CV's.",
-          "Choose the source first: click its logo beside Source (hover over a logo to see its name), e.g. LinkedIn or JobStreet. The import shows each file's progress with a link to each candidate.",
+          "Choose the source first: click its logo beside Source (hover over a logo to see its name), e.g. LinkedIn or JobStreet. The import shows each file's progress with a link to each candidate. Very many files at once: when reading them would take more than a quarter of what is left of this month's AI, HyPlug says so first and offers its free rules instead.",
         ],
       },
       {

@@ -4,8 +4,8 @@ package documents
 // archive's, read before anyone is brought in, 1.206.0): the same reading a
 // CV gets, in the caller's transaction. The caller keeps the text and what
 // was read, and queues the reading as its own job; this module decides the
-// reading as it does for a CV (the rules, the AI only when the company has
-// it on and allowance left, salary taken out of what the AI reads, the
+// reading as it does for a CV (the rules, the AI only when it was chosen,
+// the company has it on and allowance left, salary taken out of what the AI reads, the
 // learned scorer when in use), grounds what comes back in the text, counts
 // the AI's tokens once, and keeps a person's correction of a name it read
 // once that résumé is a candidate's CV.
@@ -24,21 +24,13 @@ import (
 
 // ReadingOf is how a CV's text would be read now, as document.parse_cv's
 // payload (no document id: the caller's job names what it reads), with the
-// AI's answers kept for this same text given back (kept).
-func (m *Module) ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer) (api.DocumentParseCvJob, error) {
+// AI's answers kept for this same text given back (kept). The paid AI only
+// where ask says so (1.254.5: an owner or admin chose it for this one).
+func (m *Module) ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer, ask bool) (api.DocumentParseCvJob, error) {
 	s := m.service
-	useAI, on := false, false
-	var ai *api.AiAccess
-	if s.ai != nil {
-		var err error
-		if ai, useAI, err = s.ai.Allowed(ctx, tx, tenantID, "cv_reading"); err != nil {
-			return api.DocumentParseCvJob{}, err
-		}
-		if on = useAI; !useAI { // on, with the allowance used up: what it answered before still serves
-			if ai, on, err = s.ai.Access(ctx, tx); err != nil {
-				return api.DocumentParseCvJob{}, err
-			}
-		}
+	ai, useAI, on, err := s.mayAsk(ctx, tx, tenantID, ask)
+	if err != nil {
+		return api.DocumentParseCvJob{}, err
 	}
 	if !on {
 		kept = nil

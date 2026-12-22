@@ -1,7 +1,7 @@
 -- Queries owned by the intake module. Run inside a tenant-scoped transaction.
 
 -- name: InsertImport :one
-INSERT INTO cv_import (tenant_id, source, created_by) VALUES (app_current_tenant(), @source, app_current_user())
+INSERT INTO cv_import (tenant_id, source, read_free, created_by) VALUES (app_current_tenant(), @source, @read_free, app_current_user())
 RETURNING *;
 
 -- name: GetImport :one

@@ -38,6 +38,12 @@
 .badge.archive-here a, .badge.archive-possible a { margin-left: 0.3em; }
 .badge.archive-here, .badge.archive-possible { display: inline-block; white-space: normal; max-width: 100%; overflow-wrap: anywhere; border-radius: 0.75rem; }
 
+/* The paid AI for some of the archive's résumés (1.254.5). */
+.cv-ai { margin-top: 0.6rem; }
+.cv-ai p { margin: 0.35rem 0; }
+.cv-ai-budget { border-left: 3px solid var(--line); padding-left: 0.75rem; margin: 0.35rem 0 0.35rem 0.35rem; }
+.cv-ai-budget input[type="number"] { width: 7rem; margin-left: 0.3rem; }
+
 /* The archive's CV check (1.206.0): groups of fixes, JobAdder's value beside the CV's. */
 .cv-check-group > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; cursor: pointer; }
 .cv-check-group > summary strong { flex: 1 1 16rem; }

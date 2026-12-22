@@ -76,7 +76,7 @@ func (s *Service) bring(ctx context.Context, p authz.Principal, id string, done 
 			return err
 		}
 		docs := map[string]string{} // the CVs the files became, by file
-		if out.FilesAdded, out.FilesLeft, err = s.bringFiles(ctx, tx, p, out.CandidateID, files, docs, &undo); err != nil {
+		if out.FilesAdded, out.FilesLeft, err = s.bringFiles(ctx, tx, p, id, out.CandidateID, files, docs, &undo); err != nil {
 			return err
 		}
 		if err := s.nameCorrected(ctx, tx, p, id, out.CandidateID, docs); err != nil {
@@ -147,9 +147,21 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 }
 
 // bringFiles keeps the person's résumés as the candidate's CVs; the rest
-// (and any the profile has no room for) stay on the archive page.
-func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string,
+// (and any the profile has no room for) stay on the archive page. The free
+// rules read them (1.254.5: bringing people over uses no paid AI); what the
+// AI answered about the one read in the archive is given back.
+func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, personID, candidateID string,
 	files []store.JobadderPersonFilesRow, docs map[string]string, undo *[]func()) (added, left int, err error) {
+	var answered store.JobadderCvAnswersOfRow
+	if err := database.AsSystem(ctx, tx, p.TenantID, func() error { // kept with a CV's text, which not everyone may read
+		answered, err = store.New(tx).JobadderCvAnswersOf(ctx, personID)
+		if database.IsNoRows(err) {
+			return nil
+		}
+		return err
+	}); err != nil {
+		return 0, 0, err
+	}
 	for _, f := range files {
 		if f.NoteID != nil {
 			continue // a note's: stays with the note, on the archive page
@@ -166,7 +178,11 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if err != nil {
 			return 0, 0, err
 		}
-		doc, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, f.FileName, data)
+		var known Answered
+		if f.ID == answered.FileID {
+			known = Answered{TextSHA256: answered.TextSha256, Answers: answered.AiAnswers}
+		}
+		doc, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, f.FileName, data, known)
 		if u != nil {
 			*undo = append(*undo, u)
 		}

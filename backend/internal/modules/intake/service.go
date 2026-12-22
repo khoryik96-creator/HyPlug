@@ -38,8 +38,21 @@ type Import struct {
 	Items      []Item
 }
 
-// Create starts an import whose candidates get source.
-func (s *Service) Create(ctx context.Context, p authz.Principal, source string) (Import, error) {
+// AIUse is about what reading files files would take of the month's AI, for
+// the page to say before they start (aiuse.go).
+func (s *Service) AIUse(ctx context.Context, p authz.Principal, files int) (AIUse, error) {
+	var out AIUse
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		cost, err := s.deps.Cost.ReadingCVs(ctx, tx, p.TenantID)
+		out = UseOf(files, cost)
+		return err
+	})
+	return out, err
+}
+
+// Create starts an import whose candidates get source; free: the free rules
+// alone read its files (1.254.5).
+func (s *Service) Create(ctx context.Context, p authz.Principal, source string, free bool) (Import, error) {
 	var out Import
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		ok, err := s.deps.Sources.HasOption(ctx, tx, "candidate_source", source)
@@ -49,12 +62,12 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, source string) 
 		if !ok {
 			return apperr.Validation(apperr.FieldErrors{{Field: "source", Message: "is not one of your company's sources (Settings)"}})
 		}
-		row, err := store.New(tx).InsertImport(ctx, source)
+		row, err := store.New(tx).InsertImport(ctx, store.InsertImportParams{Source: source, ReadFree: free})
 		if err != nil {
 			return err
 		}
 		out = Import{ID: row.ID, Source: row.Source, CreatedAt: row.CreatedAt, Items: []Item{}}
-		return audit.Record(ctx, tx, audit.Entry{Action: "cv_import.started", EntityType: "cv_import", EntityID: row.ID, Changes: map[string]any{"source": source}})
+		return audit.Record(ctx, tx, audit.Entry{Action: "cv_import.started", EntityType: "cv_import", EntityID: row.ID, Changes: map[string]any{"source": source, "readFree": free}})
 	})
 	return out, err
 }
@@ -116,7 +129,11 @@ func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, file
 			if err != nil {
 				return err
 			}
-			docID, u, err := s.deps.Documents.AddFileAs(ctx, tx, p.TenantID, candidateID, documentSource(imp.Source), fileName, data)
+			add := s.deps.Documents.AddFileAs
+			if imp.ReadFree {
+				add = s.deps.Documents.AddFree
+			}
+			docID, u, err := add(ctx, tx, p.TenantID, candidateID, documentSource(imp.Source), fileName, data)
 			undo = u
 			if err != nil {
 				return err

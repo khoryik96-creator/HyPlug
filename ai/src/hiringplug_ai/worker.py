@@ -26,6 +26,7 @@ from . import logs
 from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
+from .cv_budget import CvBudget
 from .dictation import check as dictation_check
 from .dictation import cpp as dictation_cpp
 from .dictation import engine as dictation_engine
@@ -68,7 +69,12 @@ def process(
             feature = FEATURE_OF_KIND.get(job.kind)
             if feature is not None:
                 of = deps.allowance_of
-                deps = dataclasses.replace(deps, allowance=lambda: of(job.tenant_id, feature))
+                budget_of = deps.cv_budget_of
+                deps = dataclasses.replace(
+                    deps,
+                    allowance=lambda: of(job.tenant_id, feature),
+                    cv_budget=lambda person, run, tokens: budget_of(job.tenant_id, person, run, tokens),
+                )
             if lease_seconds:
                 deps = dataclasses.replace(deps, keep_alive=lambda: queue.extend(job, lease_seconds))
             follow_ups = handler.run(payload, deps)
@@ -152,6 +158,7 @@ def main() -> None:
         allowance_of=Allowance(
             config.database_url, default_tokens=config.monthly_tokens, time_zone=config.time_zone
         ).reached,
+        cv_budget_of=CvBudget(config.database_url).take,
     )
     if not meaning_model.installed(config.meaning_model_dir):
         log.warning(

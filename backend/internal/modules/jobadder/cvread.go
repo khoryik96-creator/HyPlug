@@ -6,7 +6,8 @@ package jobadder
 // résumé is queued for HyPlug's CV reader: its text taken out by the AI
 // worker (a text, RTF or ODT file here), then read as a CV is (cvread_jobs.go).
 // Someone already read (their newest résumé, read or being read) is left
-// unless asked to read again. Nobody becomes a candidate.
+// unless asked to read again. Nobody becomes a candidate. The free rules
+// read them; the paid AI only as many as were chosen (cvai.go).
 
 import (
 	"context"
@@ -38,16 +39,21 @@ const (
 )
 
 // ReadOptions are a run's: at most Limit people (0: all), Again to read
-// again those read before, DryRun to count only.
+// again those read before, DryRun to count only, AICVs how many the paid AI
+// reads too (0: none), the most recently active first.
 type ReadOptions struct {
 	Limit  int
 	Again  bool
 	DryRun bool
+	AICVs  int
 }
 
-// ReadCounts are what a run queued and left.
+// ReadCounts are what a run queued (WithAI of them for the AI too) and left.
 type ReadCounts struct {
-	Queued, AlreadyRead, NoResume, TooLarge int
+	Queued, AlreadyRead, NoResume, TooLarge, WithAI int
+	// About how many tokens those WithAI take together, the most they may
+	// (their budget), and what was left of the month before.
+	AITokens, AIMost, AILeft int64
 }
 
 // toRead is an archive person with their own files, and what was read of them.
@@ -63,6 +69,13 @@ type toRead struct {
 // transaction, one audit entry a batch (ids and counts).
 func (s *Service) ReadCVs(ctx context.Context, p authz.Principal, opts ReadOptions) (ReadCounts, error) {
 	var c ReadCounts
+	withAI := map[string]bool{}
+	if opts.AICVs > 0 {
+		var err error
+		if withAI, c, err = s.readWithAI(ctx, p, opts); err != nil {
+			return c, err
+		}
+	}
 	after := ""
 	for {
 		done := false
@@ -83,6 +96,9 @@ func (s *Service) ReadCVs(ctx context.Context, p authz.Principal, opts ReadOptio
 					break
 				}
 				after = person.id
+				if withAI[person.id] {
+					continue // queued just now
+				}
 				f, ok := s.resumeOf(person, &c, opts.Again)
 				if !ok {
 					continue
@@ -91,7 +107,7 @@ func (s *Service) ReadCVs(ctx context.Context, p authz.Principal, opts ReadOptio
 				if opts.DryRun {
 					continue
 				}
-				if err := s.queueRead(ctx, tx, q, p, person.id, f); err != nil {
+				if err := s.queueRead(ctx, tx, q, p, person.id, f, nil); err != nil {
 					return err
 				}
 				queued = append(queued, person.id)
@@ -164,15 +180,12 @@ func readAlready(person toRead, fileID string, again bool, now time.Time) bool {
 }
 
 // queueRead starts a person's reading: their résumé's text taken out by the
-// AI worker, or read here (a text, RTF or ODT file), then read.
-func (s *Service) queueRead(ctx context.Context, tx pgx.Tx, q *store.Queries, p authz.Principal, personID string, f store.JobadderPeopleToReadRow) error {
-	var by *string
-	if p.UserID != "" && p.UserID != authz.SystemUserID {
-		by = &p.UserID
-	}
+// AI worker, or read here (a text, RTF or ODT file), then read: by the free
+// rules, and by the paid AI from budget (nil: not).
+func (s *Service) queueRead(ctx context.Context, tx pgx.Tx, q *store.Queries, p authz.Principal, personID string, f store.JobadderPeopleToReadRow, budget *string) error {
 	run := rand.Text()
 	if err := q.StartJobadderCvReading(ctx, store.StartJobadderCvReadingParams{PersonID: personID, FileID: *f.FileID,
-		Status: "extracting", RunKey: run, RequestedBy: by}); err != nil {
+		Status: "extracting", RunKey: run, RequestedBy: requestedBy(p), AiBudgetID: budget}); err != nil {
 		return err
 	}
 	name, ctype := ptr(f.FileName), ptr(f.ContentType)

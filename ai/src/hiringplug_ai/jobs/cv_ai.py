@@ -11,6 +11,7 @@ from ..parsing.location import reads_as_place
 from ..providers import Provider, ProviderError
 
 MAX_CV_CHARS = 12000
+MAX_ANSWER_TOKENS = 700
 
 FULL_SYSTEM = """You read CVs for a recruitment agency in Malaysia. Return ONLY valid JSON.
 For each field give {"value": ..., "quote": ...} where quote is copied exactly from the CV text,
@@ -66,7 +67,7 @@ def fill(profile: ParsedProfile, text: str, ai: Provider) -> Filled:
     if core_found(profile):
         return Filled(profile, 0)  # nothing to ask
     try:
-        done = ai.complete(FULL_SYSTEM, f"CV:\n{snippet}", max_tokens=700)
+        done = ai.complete(FULL_SYSTEM, f"CV:\n{snippet}", max_tokens=MAX_ANSWER_TOKENS)
     except ProviderError:
         return Filled(profile, 0)  # the rules' reading stands
     data = _json(done.text)

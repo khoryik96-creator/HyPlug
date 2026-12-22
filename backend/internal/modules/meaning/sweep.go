@@ -99,7 +99,7 @@ func (s *Service) sweep(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error 
 		}
 		return s.next(ctx, tx, job.TenantID, row.Chain, "", true, now.Add(sweepRest))
 	}
-	if _, err := s.queueStale(ctx, tx, job.TenantID, sources, row.Model); err != nil {
+	if _, err := s.queueStale(ctx, tx, job.TenantID, sources, row.Model, jobqueue.RankLow); err != nil {
 		return err
 	}
 	return s.next(ctx, tx, job.TenantID, row.Chain, sources[len(sources)-1].CandidateID, false, now.Add(sweepSoon))
@@ -160,13 +160,22 @@ func (s *Service) ensureRunning(ctx context.Context, tx pgx.Tx, tenantID string)
 	return row, err
 }
 
-// cvRead queues the candidate whose CV was just read, at once.
+// cvRead queues the candidate whose CV was just read, at once. A CV that
+// came with an import (1.254.5: 80,000 of them) waits behind, and when many
+// wait already the read-through takes its candidate in turn: queued all at
+// once they would be forgotten as stale after half an hour, and queued again.
 func (s *Service) cvRead(ctx context.Context, tx pgx.Tx, tenantID, documentID string) error {
-	candidateID, err := s.deps.CVs.CandidateOf(ctx, tx, documentID)
+	candidateID, imported, err := s.deps.CVs.CandidateOf(ctx, tx, documentID)
 	if err != nil || candidateID == "" {
 		return err
 	}
-	return s.cvChanged(ctx, tx, tenantID, candidateID, documentID, false)
+	if !imported {
+		return s.cvChanged(ctx, tx, tenantID, candidateID, documentID, false)
+	}
+	if n, err := store.New(tx).CountPending(ctx); err != nil || n >= maxPending {
+		return err
+	}
+	return s.changed(ctx, tx, tenantID, candidateID, jobqueue.RankLow)
 }
 
 // cvChanged queues, at once, a candidate whose CV was just read, or moved to
@@ -178,6 +187,11 @@ func (s *Service) cvChanged(ctx context.Context, tx pgx.Tx, tenantID, candidateI
 			return err
 		}
 	}
+	return s.changed(ctx, tx, tenantID, candidateID, jobqueue.RankNormal)
+}
+
+// changed queues a candidate to be read again, at rank in the queue.
+func (s *Service) changed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, rank int) error {
 	// In a savepoint: the CV's own change is kept even if queueing this fails.
 	sp, err := tx.Begin(ctx)
 	if err != nil {
@@ -187,7 +201,7 @@ func (s *Service) cvChanged(ctx context.Context, tx pgx.Tx, tenantID, candidateI
 	if err == nil && (row.UnavailableUntil == nil || !row.UnavailableUntil.After(s.now())) { // no model: nothing to queue
 		var sources []Source
 		if sources, err = s.deps.Candidates.Sources(ctx, sp, []string{candidateID}); err == nil {
-			_, err = s.queueStale(ctx, sp, tenantID, sources, row.Model)
+			_, err = s.queueStale(ctx, sp, tenantID, sources, row.Model, rank)
 		}
 	}
 	if err != nil {
@@ -200,7 +214,8 @@ func (s *Service) cvChanged(ctx context.Context, tx pgx.Tx, tenantID, candidateI
 // queueStale queues the candidates whose fingerprint (or the model that
 // read them) changed, and not already queued; it returns how many. Only
 // their CVs' texts are loaded: those up to date are told by their CV's key.
-func (s *Service) queueStale(ctx context.Context, tx pgx.Tx, tenantID string, sources []Source, model *string) (int, error) {
+// rank: their place in the queue.
+func (s *Service) queueStale(ctx context.Context, tx pgx.Tx, tenantID string, sources []Source, model *string, rank int) (int, error) {
 	sources, err := s.withCVKeys(ctx, tx, sources)
 	if err != nil {
 		return 0, err
@@ -256,7 +271,7 @@ func (s *Service) queueStale(ctx context.Context, tx pgx.Tx, tenantID string, so
 	}
 	for start := 0; start < len(stale); start += readBatch {
 		batch := stale[start:min(start+readBatch, len(stale))]
-		if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindMeaningReadCandidates, api.MeaningReadCandidatesJob{Candidates: batch}); err != nil {
+		if _, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindMeaningReadCandidates, api.MeaningReadCandidatesJob{Candidates: batch}, rank); err != nil {
 			return 0, err
 		}
 		ids, fps := make([]string, len(batch)), make([]string, len(batch))

@@ -890,6 +890,13 @@ feature's own limit is reached meanwhile. A reached limit raises
 `AllowanceReachedError`, a `PaidAIPausedError`, handled as paid AI paused
 below (the rules alone, or an answer saying which limit).
 
+The JobAdder archive's résumés are read by the rules; where an owner or admin
+gave the AI a budget for some of them (1.254.5), the worker first takes the
+most a résumé's calls could use from it (`jobadder_cv_ai_take()`, migration
+00341, `cv_budget.py`), and reads by the rules alone when it is not covered or
+cannot be asked. Besides the queue, the paid-AI switch, the heartbeat and
+`ai_allowance_reached()`, it is the only thing the worker's role may call.
+
 What a failed attempt spent is reported (`ai.attempt_spent`, with the
 attempt's own `attemptId`, so a job tried again from attempt 1 counts each
 attempt once): its answered calls' tokens, and for a call that timed out

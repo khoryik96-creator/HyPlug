@@ -971,6 +971,7 @@ type CvImport struct {
 	Source    string
 	CreatedBy string
 	CreatedAt time.Time
+	ReadFree  bool
 }
 
 type CvImportItem struct {
@@ -1110,6 +1111,7 @@ type Document struct {
 	BinnedAt           *time.Time
 	IsMain             bool
 	FirstSource        *string
+	ReadFree           bool
 }
 
 type DocumentAiUse struct {
@@ -1915,6 +1917,16 @@ type JobadderContactHealth struct {
 	RecordSha256 *string
 }
 
+type JobadderCvAiBudget struct {
+	ID          string
+	TenantID    string
+	Cvs         int32
+	Tokens      int64
+	TokensUsed  int64
+	RequestedBy *string
+	CreatedAt   time.Time
+}
+
 type JobadderCvFix struct {
 	TenantID      string
 	PersonID      string
@@ -1930,20 +1942,22 @@ type JobadderCvFix struct {
 }
 
 type JobadderCvReading struct {
-	PersonID    string
-	TenantID    string
-	FileID      string
-	Status      string
-	RunKey      string
-	Text        *string
-	TextSha256  *string
-	Profile     []byte
-	Reader      *string
-	AiAnswers   []byte
-	Error       *string
-	RequestedBy *string
-	QueuedAt    time.Time
-	ReadAt      *time.Time
+	PersonID     string
+	TenantID     string
+	FileID       string
+	Status       string
+	RunKey       string
+	Text         *string
+	TextSha256   *string
+	Profile      []byte
+	Reader       *string
+	AiAnswers    []byte
+	Error        *string
+	RequestedBy  *string
+	QueuedAt     time.Time
+	ReadAt       *time.Time
+	AiBudgetID   *string
+	AiTokensHeld int64
 }
 
 type JobadderFile struct {

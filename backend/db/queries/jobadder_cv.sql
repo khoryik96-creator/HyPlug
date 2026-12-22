@@ -15,13 +15,33 @@ WHERE p.id IN (SELECT q.id FROM jobadder_person q WHERE q.candidate_id IS NULL A
                ORDER BY q.id LIMIT @people)
 ORDER BY p.id, f.id;
 
+-- Those the paid AI may read, the most recently active in JobAdder first:
+-- everyone still in the archive with files of their own that it has not read.
+-- name: JobadderPeopleForAI :many
+SELECT p.id FROM jobadder_person p LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
+WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND (r.person_id IS NULL OR r.ai_answers = '[]'::jsonb)
+  AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL)
+ORDER BY p.last_active_at DESC NULLS LAST, p.id;
+
+-- JobadderPeopleToRead for these people.
+-- name: JobadderPeopleToReadOf :many
+SELECT p.id AS person_id, f.id AS file_id, f.file_name, f.content_type, f.size_bytes, f.storage_key, f.meta,
+       r.file_id AS read_file_id, r.status AS read_status, r.queued_at AS read_queued_at
+FROM jobadder_person p
+LEFT JOIN jobadder_file f ON f.person_id = p.id AND f.note_id IS NULL
+LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
+WHERE p.id = ANY(@people::text[]) AND p.candidate_id IS NULL AND p.erased_at IS NULL
+ORDER BY p.last_active_at DESC NULLS LAST, p.id, f.id;
+
 -- Read again from the start, as a new run (the text and the AI's answers
 -- for it kept until the new text is in; what the last run read is not).
+-- ai_budget_id: the budget the AI may read it from (null: the free rules).
 -- name: StartJobadderCvReading :exec
-INSERT INTO jobadder_cv_reading (person_id, tenant_id, file_id, status, run_key, requested_by)
-VALUES (@person_id, app_current_tenant(), @file_id, @status, @run_key, sqlc.narg(requested_by))
+INSERT INTO jobadder_cv_reading (person_id, tenant_id, file_id, status, run_key, requested_by, ai_budget_id)
+VALUES (@person_id, app_current_tenant(), @file_id, @status, @run_key, sqlc.narg(requested_by), sqlc.narg(ai_budget_id))
 ON CONFLICT (person_id) DO UPDATE SET file_id = excluded.file_id, status = excluded.status, run_key = excluded.run_key,
-  requested_by = excluded.requested_by, profile = NULL, reader = NULL, error = NULL, queued_at = now(), read_at = NULL;
+  requested_by = excluded.requested_by, profile = NULL, reader = NULL, error = NULL, queued_at = now(), read_at = NULL,
+  ai_budget_id = excluded.ai_budget_id, ai_tokens_held = 0;
 
 -- name: GetJobadderCvReading :one
 SELECT r.*, f.file_name, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id WHERE r.person_id = @person_id;
@@ -128,3 +148,51 @@ WHERE f.person_id = @person_id AND f.field = 'name' AND f.kind = 'fix' AND f.sta
 -- name: AcceptedJobadderCvContacts :many
 SELECT person_id, field, cv_value FROM jobadder_cv_fix
 WHERE person_id = ANY(@person_ids::text[]) AND state = 'accepted' AND field IN ('name', 'email', 'phone');
+
+-- What the AI answered about a person's résumé (paid for already), with the
+-- file and the text it was about: given back when they are brought in.
+-- name: JobadderCvAnswersOf :one
+SELECT file_id, text_sha256::text AS text_sha256, ai_answers FROM jobadder_cv_reading
+WHERE person_id = @person_id AND text_sha256 IS NOT NULL AND ai_answers <> '[]'::jsonb;
+
+-- The AI budget of a reading of the archive (1.254.5).
+-- name: InsertJobadderCvAIBudget :one
+INSERT INTO jobadder_cv_ai_budget (tenant_id, cvs, tokens, requested_by)
+VALUES (app_current_tenant(), @cvs, @tokens, sqlc.narg(requested_by)) RETURNING id;
+
+-- Fewer were found to read than asked for: the budget is theirs only.
+-- name: SetJobadderCvAIBudget :exec
+UPDATE jobadder_cv_ai_budget SET cvs = @cvs, tokens = @tokens WHERE id = @id;
+
+-- name: DeleteJobadderCvAIBudget :exec
+DELETE FROM jobadder_cv_ai_budget WHERE id = @id;
+
+-- The last budget given, and how far it is.
+-- name: LastJobadderCvAIBudget :one
+SELECT b.cvs, b.tokens, b.tokens_used, b.created_at,
+  (SELECT count(*) FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id AND r.status = 'read' AND r.ai_answers <> '[]'::jsonb)::int AS read,
+  (SELECT count(*) FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id AND r.status IN ('extracting', 'reading'))::int AS waiting
+FROM jobadder_cv_ai_budget b ORDER BY b.created_at DESC, b.id DESC LIMIT 1;
+
+-- What budgets still being read have left: spoken for (also one just given,
+-- whose résumés are being queued).
+-- name: JobadderCvAIPromised :one
+SELECT coalesce(sum(greatest(b.tokens - b.tokens_used, 0)), 0)::bigint FROM jobadder_cv_ai_budget b
+WHERE EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id AND r.status IN ('extracting', 'reading'))
+  OR (b.created_at > now() - interval '5 minutes' AND NOT EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id));
+
+-- A reading's result is in: what it spent, in place of what it held.
+-- name: SettleJobadderCvAI :exec
+WITH held AS (
+  UPDATE jobadder_cv_ai_budget b SET tokens_used = greatest(b.tokens_used - r.ai_tokens_held + @spent::bigint, 0)
+  FROM jobadder_cv_reading r WHERE r.person_id = @person_id AND r.ai_budget_id = b.id RETURNING b.id)
+UPDATE jobadder_cv_reading c SET ai_tokens_held = 0 WHERE c.person_id = @person_id AND EXISTS (SELECT 1 FROM held);
+
+-- The people the AI has not read, and how long their résumés are (of those
+-- whose text is known: a sample).
+-- name: JobadderCvAINeed :one
+SELECT
+  (SELECT count(*) FROM jobadder_person p LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
+     WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND (r.person_id IS NULL OR r.ai_answers = '[]'::jsonb)
+       AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL))::int AS people,
+  (SELECT coalesce(avg(length(t.text)), 0) FROM (SELECT text FROM jobadder_cv_reading WHERE text IS NOT NULL LIMIT 500) t)::int AS text_length;

@@ -31,11 +31,14 @@ func (h *HTTP) ReadJobadderCvs(ctx context.Context, req api.ReadJobadderCvsReque
 	if req.Body.Again != nil {
 		opts.Again = *req.Body.Again
 	}
+	if req.Body.AiCvs != nil {
+		opts.AICVs = *req.Body.AiCvs
+	}
 	c, err := h.svc.ReadCVs(ctx, authz.MustFromContext(ctx), opts)
 	if err != nil {
 		return nil, err
 	}
-	return api.ReadJobadderCvs200JSONResponse{Queued: c.Queued, AlreadyRead: c.AlreadyRead, NoResume: c.NoResume, TooLarge: c.TooLarge}, nil
+	return api.ReadJobadderCvs200JSONResponse{Queued: c.Queued, AlreadyRead: c.AlreadyRead, NoResume: c.NoResume, TooLarge: c.TooLarge, WithAi: c.WithAI}, nil
 }
 
 // ListJobadderCvFixes handles GET /v1/jobadder/cv-check/fixes.

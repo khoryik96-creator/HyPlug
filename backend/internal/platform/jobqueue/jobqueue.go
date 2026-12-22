@@ -84,6 +84,24 @@ func Enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, 
 // EnqueueAt queues a job inside tx that runs no earlier than runAfter (now
 // when zero), e.g. a reminder the day before an interview.
 func EnqueueAt(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, runAfter time.Time) (string, error) {
+	return enqueue(ctx, tx, tenantID, kind, payload, runAfter, 0)
+}
+
+// Ranks for EnqueueRanked: lower runs first (KindInfo.Rank).
+const (
+	RankNormal = 5 // someone's own work: a CV just uploaded
+	RankLow    = 9 // what came with an import: after everyone's own work
+)
+
+// EnqueueRanked is Enqueue with a rank of its own, for a kind whose jobs
+// are not all as urgent (an import's 80,000 CVs never hold up one uploaded
+// now). The results the AI worker queues for it keep its rank.
+func EnqueueRanked(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, rank int) (string, error) {
+	return enqueue(ctx, tx, tenantID, kind, payload, time.Time{}, rank)
+}
+
+// enqueue queues a job at rank (0: its kind's).
+func enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, runAfter time.Time, rank int) (string, error) {
 	info, ok := Kinds()[kind]
 	if !ok {
 		return "", fmt.Errorf("jobqueue: job kind %q is not declared in the contract (x-jobs)", kind)
@@ -104,8 +122,11 @@ func EnqueueAt(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind
 	if !runAfter.IsZero() {
 		after = &runAfter
 	}
+	if rank == 0 {
+		rank = info.Rank()
+	}
 	err = tx.QueryRow(ctx, `SELECT job_enqueue($1, $2, $3, $4::jsonb, $5, coalesce($6, now()), p_priority => $7::smallint)`,
-		tenantID, info.Queue, string(kind), string(data), reqID, after, info.Rank()).Scan(&id)
+		tenantID, info.Queue, string(kind), string(data), reqID, after, rank).Scan(&id)
 	if err != nil {
 		return "", fmt.Errorf("jobqueue: enqueue %s: %w", kind, err)
 	}

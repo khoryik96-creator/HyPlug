@@ -59,8 +59,9 @@ export async function getCvCheck(): Promise<Schemas["JobadderCvCheck"]> {
   return unwrap(await api.GET("/v1/jobadder/cv-check"));
 }
 
-export async function readArchiveCvs(again: boolean): Promise<Schemas["JobadderCvReadQueued"]> {
-  return unwrap(await api.POST("/v1/jobadder/cv-check/read", { body: { again } }));
+/** Queues reading the archive: the free rules, and the paid AI for aiCvs of them (none unless given). */
+export async function readArchiveCvs(again: boolean, aiCvs?: number): Promise<Schemas["JobadderCvReadQueued"]> {
+  return unwrap(await api.POST("/v1/jobadder/cv-check/read", { body: aiCvs === undefined ? { again } : { again, aiCvs } }));
 }
 
 export async function listCvFixes(g: Pick<CvGroup, "field" | "kind" | "state">, after?: string): Promise<Schemas["JobadderCvFixList"]> {

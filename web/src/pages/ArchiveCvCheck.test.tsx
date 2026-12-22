@@ -18,8 +18,12 @@ const CHECK: Schemas["JobadderCvCheck"] = { people: 1200, withResume: 950, read:
 const conflict = (id: string, ja: string, cv: string): Schemas["JobadderCvFix"] => ({ personId: id, jobadderName: ja, field: "name", kind: "conflict",
   reason: "mismatch", jobadderValue: ja, cvValue: cv, state: "pending", decidedAt: null });
 
-function serve(check = CHECK) {
+const AI: Schemas["JobadderCvAi"] = { on: true, people: 1100, tokensPerCv: 3400, measured: "text", leftTokens: 1_600_000, offerCvs: 108, maxCvs: 461,
+  spareTokens: 30_000, pricePerCv: null, currency: "MYR", budget: null };
+
+function serve(check = CHECK, ai = AI) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobadder/cv-check" ? check
+    : path === "/v1/jobadder/cv-check/ai" ? ai
     : { more: false, items: [conflict("jap_1", "Tan Wei Ming", "Lim Kok Seng"), conflict("jap_2", "Siti Aisyah", "Kavitha a/p Raman")] }))) as never);
 }
 
@@ -40,9 +44,10 @@ describe("the archive's CV check words", () => {
 
   it("says how far the reading is and what a run queued", () => {
     expect(progressText({ ...CHECK, reading: 50 })).toBe("1,200 people in the archive, 950 with files of their own · 900 résumés read · 50 being read · 4 could not be read");
-    expect(queuedText({ queued: 120, alreadyRead: 30, noResume: 1, tooLarge: 0 }))
+    expect(queuedText({ queued: 120, alreadyRead: 30, noResume: 1, tooLarge: 0, withAi: 0 }))
       .toBe("120 résumés queued to be read. 30 people read before are left as read; 1 person has no résumé.");
-    expect(queuedText({ queued: 0, alreadyRead: 0, noResume: 0, tooLarge: 0 })).toBe("Nothing new to read.");
+    expect(queuedText({ queued: 0, alreadyRead: 0, noResume: 0, tooLarge: 0, withAi: 0 })).toBe("Nothing new to read.");
+    expect(queuedText({ queued: 950, alreadyRead: 0, noResume: 0, tooLarge: 0, withAi: 108 })).toBe("950 résumés queued to be read, 108 of them by the AI too.");
   });
 });
 
@@ -72,12 +77,51 @@ describe("the archive's CV check page", () => {
 
   it("reads the archive's CVs, again when asked, and says what was queued", async () => {
     serve({ ...CHECK, groups: [] });
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ queued: 5, alreadyRead: 0, noResume: 2, tooLarge: 0 }));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ queued: 5, alreadyRead: 0, noResume: 2, tooLarge: 0, withAi: 0 }));
     renderWithClient(<ArchiveCvCheck />);
     expect(await screen.findByText("Every résumé read agrees with JobAdder: nothing to fix.")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "Read again those read before" }));
     fireEvent.click(screen.getByRole("button", { name: "Read the archive's CVs" }));
     expect((await screen.findByRole("status")).textContent).toBe("5 résumés queued to be read. 2 people have no résumé.");
     expect(post).toHaveBeenCalledWith("/v1/jobadder/cv-check/read", { body: { again: true } });
+  });
+
+  it("uses no paid AI unless it is chosen, with what it takes and where it stops", async () => {
+    serve();
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ queued: 950, alreadyRead: 0, noResume: 0, tooLarge: 0, withAi: 50 }));
+    renderWithClient(<ArchiveCvCheck />);
+    expect(await screen.findByText("HyPlug's free rules read them: no paid AI is used unless you choose it here.")).toBeTruthy();
+    const read = screen.getByRole("button", { name: "Read the archive's CVs" });
+    fireEvent.click(read);
+    await vi.waitFor(() => { expect(post).toHaveBeenLastCalledWith("/v1/jobadder/cv-check/read", { body: { again: false } }); });
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Have the paid AI read some of them too" }));
+    const many = screen.getByRole("spinbutton", { name: "How many résumés" });
+    expect((many as HTMLInputElement).value).toBe("108"); // at most a quarter of what is left
+    expect(screen.getByText("About 367,200 tokens, of 1,600,000 left this month. It stops at 397,200; the free rules read the rest.")).toBeTruthy();
+    expect(screen.getByText(/most recently active in JobAdder come first\. About 3,400 tokens a résumé, worked out from how long they are\./)).toBeTruthy();
+    fireEvent.change(many, { target: { value: "5000" } });
+    expect(screen.getByText("Between 1 and 461: that is what is left of this month's AI.")).toBeTruthy();
+    expect(read).toHaveProperty("disabled", true);
+    fireEvent.change(many, { target: { value: "50" } });
+    fireEvent.click(read);
+    await vi.waitFor(() => { expect(post).toHaveBeenLastCalledWith("/v1/jobadder/cv-check/read", { body: { again: false, aiCvs: 50 } }); });
+  });
+
+  it("says the money and how far the last budget is, and offers nothing once the month's AI is used up", async () => {
+    serve(CHECK, { ...AI, measured: "company", tokensPerCv: 5000, pricePerCv: "0.0800", budget: { cvs: 200, tokens: 1_030_000, usedTokens: 412_500, read: 81, waiting: 119, startedAt: "2026-12-22T02:00:00Z" } });
+    renderWithClient(<ArchiveCvCheck />);
+    expect(await screen.findByText("The AI has read 81 of the 200 résumés chosen, using 412,500 of 1,030,000 tokens; 119 waiting.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Have the paid AI read some of them too" }));
+    expect(screen.getByText(/About 540,000 tokens \(about MYR 8\.64\)/)).toBeTruthy();
+    expect(screen.getByText(/your company's own average/)).toBeTruthy();
+    cleanup();
+
+    serve(CHECK, { ...AI, leftTokens: 9_000, offerCvs: 0, maxCvs: 0 });
+    renderWithClient(<ArchiveCvCheck />);
+    expect(await screen.findByText("Too little of this month's AI is left for it to read any of them.")).toBeTruthy();
+    expect(screen.getByText("HyPlug's free rules read them: no paid AI is used.")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /paid AI/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Read the archive's CVs" })).toHaveProperty("disabled", false);
   });
 });

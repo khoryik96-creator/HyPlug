@@ -234,15 +234,17 @@ func TestTheArchivesResumesAreReadSortedReviewedAndUsedWhenBroughtIn(t *testing.
 
 func TestReadingAnArchiveResumeWithTheAIKeepsSalaryOutAndCountsOnce(t *testing.T) {
 	t.Parallel()
-	a := newTestApp(t, assistantOn)
+	a := newTestApp(t, bigAllowance)
 	conn := aiConnection(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
 	admin := tenant.Users[api.RoleAdmin].Token
 	_, err := a.importJobAdder(tenant.ID, archiveWithResumes(), false)
 	require.NoError(t, err)
 	tan := archivePerson(t, tenant.ID, "32")
+	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1, WithAi: 1}, a.readArchiveCVs(admin, map[string]any{"limit": 1, "aiCvs": 1}),
+		"the AI was chosen for one: Tan, the most recently active")
 	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1}, a.readArchiveCVs(admin, map[string]any{"limit": 1}))
-	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1, AlreadyRead: 1}, a.readArchiveCVs(admin, map[string]any{"limit": 1}),
+	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1, AlreadyRead: 2}, a.readArchiveCVs(admin, map[string]any{"limit": 1}),
 		"the next one")
 	spent := 900
 	job := answerCVRead(t, a, conn, tan, readProfile("Lim Kok Seng", "lim.ks@example.test"), spent)

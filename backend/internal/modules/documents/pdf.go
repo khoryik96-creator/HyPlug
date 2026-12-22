@@ -28,9 +28,9 @@ func (s *Service) queuePdf(ctx context.Context, tx pgx.Tx, tenantID string, doc 
 	if err := store.New(tx).QueuePdf(ctx, doc.ID); err != nil {
 		return err
 	}
-	_, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentRenderPdf, api.DocumentRenderPdfJob{
+	_, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindDocumentRenderPdf, api.DocumentRenderPdfJob{
 		DocumentId: doc.ID, DownloadUrl: s.files.SignedURL(key, downloadLinkTTL),
-	})
+	}, rankOf(doc.FreeReading))
 	return err
 }
 
