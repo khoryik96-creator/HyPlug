@@ -106,10 +106,12 @@ export interface CallParts {
 }
 
 /**
- * A call's note read back into its sections, the reverse of callNote: "RFL: …" lines in the list's
- * order, up to the first empty line, then the other notes. A line that starts no section (one hidden
- * or renamed since) stays with the one before it; a note not written in sections is all other notes.
- * callNote(items, answers, other) gives back the note as it was.
+ * A call's note read back into its sections, the reverse of callNote: "RFL: …" lines, up to the first
+ * empty line, then the other notes. Each section's answer is its own wherever its line stands: the
+ * company may have moved its sections since, or whoever wrote it not see its order (no settings:read).
+ * A line that starts no section (one hidden or renamed since), or one already read, stays with the one
+ * before it; a note not written in sections is all other notes. callNote(items, answers, other) gives
+ * back the note as it was, its sections in the list's order.
  */
 export function callPartsOf(body: string, items: readonly { key: string; label: string }[]): CallParts {
   const held = HELD.exec(body)?.[0] ?? "";
@@ -117,17 +119,14 @@ export function callPartsOf(body: string, items: readonly { key: string; label: 
   const lines = rest.split("\n");
   const answers: CallAnswers = {};
   let current: string | null = null;
-  let next = 0;
   let i = 0;
   for (; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
     if (line === "") break;
-    const k = items.findIndex((item, at) => at >= next && line.startsWith(`${item.label}: `));
-    const item = items[k];
+    const item = items.find((it) => answers[it.key] === undefined && line.startsWith(`${it.label}: `));
     if (item) {
       current = item.key;
       answers[current] = line.slice(item.label.length + 2);
-      next = k + 1;
     } else if (current !== null) {
       answers[current] = `${answers[current] ?? ""}\n${line}`;
     } else {
@@ -138,21 +137,35 @@ export function callPartsOf(body: string, items: readonly { key: string; label: 
   return { held, answers, other: lines.slice(i).join("\n").replace(/^\n+/, "") };
 }
 
-/** A section's name as a call's note starts a line with it ("RFL: …"): short, starting with a letter. */
-const SECTION_LINE = /^([A-Za-z][^:\n]{0,39}): /;
+/**
+ * A company's section as a call's note starts a line with it ("RFL: …"), when its name is not known: up
+ * to 100 characters, as Settings takes, before the line's first ": ". Never a point in a list ("- Pay: …").
+ */
+const SECTION_LINE = /^(?![\s*•–-])((?:(?!: ).){1,100}): /u;
+
+/** The section a line of a call's note starts: HyPlug's own by its name whatever it is, else a company's. */
+function sectionOfLine(line: string, builtIn: readonly { label: string }[]): string | undefined {
+  return builtIn.find((b) => line.startsWith(`${b.label}: `))?.label ?? SECTION_LINE.exec(line)?.[1];
+}
 
 /**
  * The sections to edit a call in when the company's are not known (not read): those the note was written
- * in, read off its first lines ("RFL: …", in their order), then HyPlug's own it has not, to fill in. A
- * line that starts no section stays with the one before it, so callNote gives the note back as it was.
+ * in, read off its first lines ("RFL: …") in their order, and HyPlug's own it has not, to fill in, each
+ * just before the next of HyPlug's own it has: filled in, the note is as if written so at once, and no
+ * line under the section before it moves. callNote gives the note back as it was.
  */
 export function sectionsOfNote(body: string, builtIn: readonly { key: string; label: string }[]): { key: string; label: string }[] {
   const lines = body.slice(HELD.exec(body)?.[0].length ?? 0).split("\n");
   const end = lines.indexOf("");
-  const labels = [...new Set((end < 0 ? lines : lines.slice(0, end)).flatMap((l) => SECTION_LINE.exec(l)?.[1] ?? []))];
-  const known = (label: string) => builtIn.find((b) => b.label === label);
-  const written = labels.map((label) => known(label) ?? { key: `written:${label}`, label });
-  return [...written, ...builtIn.filter((b) => !labels.includes(b.label))];
+  const labels = [...new Set((end < 0 ? lines : lines.slice(0, end)).flatMap((l) => sectionOfLine(l, builtIn) ?? []))];
+  const sections = labels.map((label) => builtIn.find((b) => b.label === label) ?? { key: `written:${label}`, label });
+  let at = sections.length; // from the last of HyPlug's own back: one the note has not goes before the one after it
+  for (const own of [...builtIn].reverse()) {
+    const has = sections.findIndex((s) => s.key === own.key);
+    if (has < 0) sections.splice(at, 0, own);
+    else at = has;
+  }
+  return sections;
 }
 
 /** "Call on 8 Nov 2026 by Hafiz", without the blank line. */

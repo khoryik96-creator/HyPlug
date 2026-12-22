@@ -408,7 +408,10 @@ class Error1(BaseModel):
     message: Annotated[str, Field(description="Human-readable explanation. Do not parse it; use `code`.")]
     requestId: Annotated[str, Field(description="Quote this when reporting a problem.")]
     details: Annotated[
-        dict[str, Any] | None, Field(description="Extra context, e.g. `fields` for VALIDATION_FAILED.")
+        dict[str, Any] | None,
+        Field(
+            description="Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list."
+        ),
     ] = None
 
 

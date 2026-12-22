@@ -79,6 +79,28 @@ describe("a role with Edit notes but not settings:read", () => {
     expect(sentBody(patch)).toEqual({ body: "Reason for leaving: no growth since the merger\nLooking for: a regional payroll role\n\nOpen to Penang", version: 1 });
   });
 
+  it("opens a business development call with each answer in its own box, and saves one filled in later in its place", async () => {
+    const contactId = "cont_01jbz6w0m0k8q9x2r3s4t5v6w7"; // Mei Tan, at Northwind Trading
+    const bd: Note = { ...screening, id: "note_01bd", subjectType: "contact", subjectId: contactId, kind: "bd_call",
+      body: "Hiring needs (roles, headcount, seniority): two payroll leads\nHow they hire now (in-house, agencies): in-house\nTiming: from March\n\nMet at the fair" };
+    serve([bd], refused());
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...bd, version: 2 }));
+    renderWithClient(<Timeline subjectType="contact" subjectId={contactId} permissions={[...RECRUITER, "contacts:read"]} />);
+    const reader = await screen.findByRole("article", { name: "Note" });
+    fireEvent.click(await within(reader).findByRole("button", { name: "Edit" }));
+    const form = await within(reader).findByRole("form", { name: /^Edit the / });
+    const boxes = within(form).getAllByRole<HTMLTextAreaElement>("textbox").map((b) => [b.labels[0]?.textContent, b.value]);
+    expect(boxes).toEqual([
+      ["Hiring needs (roles, headcount, seniority)", "two payroll leads"], ["How they hire now (in-house, agencies)", "in-house"], ["Challenges", ""],
+      ["Fees and terms", ""], ["Decision makers", ""], ["Timing", "from March"], ["Next steps", ""], ["Other notes", "Met at the fair"],
+    ]);
+    fireEvent.change(within(form).getByLabelText("Challenges"), { target: { value: "slow offers" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toEqual({ version: 1, body: "Hiring needs (roles, headcount, seniority): two payroll leads\n"
+      + "How they hire now (in-house, agencies): in-house\nChallenges: slow offers\nTiming: from March\n\nMet at the fair" });
+  });
+
   it("opens an update call when the company's sections did not load, saying so", async () => {
     const call = { ...screening, id: "note_01upd", kind: "update_call" as const, body: "Next steps: Call back on Monday" };
     serve([call], failure("INTERNAL", "Something went wrong.", undefined, 500));

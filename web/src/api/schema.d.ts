@@ -8589,7 +8589,7 @@ export interface components {
                 message: string;
                 /** @description Quote this when reporting a problem. */
                 requestId: string;
-                /** @description Extra context, e.g. `fields` for VALIDATION_FAILED. */
+                /** @description Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list. */
                 details?: {
                     [key: string]: unknown;
                 };

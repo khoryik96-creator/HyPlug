@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { ApiError, type Note } from "../api/client";
 import { describe as sentence } from "./activityText";
-import { callNote } from "./CallItems";
+import { type CallList, callNote } from "./CallItems";
 import {
   callListOf, callPartsOf, editedLine, lacks, mayDelete, mayEdit, refusedTip, sectionsNotReadText, sectionsOfNote, writtenAsText,
 } from "./noteEditing";
+import { fieldHelpers } from "./useFieldSettings";
 
 const items = [{ key: "interest", label: "Interest and motivation" }, { key: "interviews", label: "Interviews and offers elsewhere" },
   { key: "next_steps", label: "Next steps" }];
@@ -31,8 +32,14 @@ describe("a call's note read back into its sections", () => {
       .toEqual({ held: "", answers: { interest: "Keen", next_steps: "Call back\non Monday" }, other: "Asked about Penang" });
     expect(callPartsOf("Call on 8 Dec 2026 by Hafiz\n\nNext steps: Monday", items))
       .toEqual({ held: "Call on 8 Dec 2026 by Hafiz\n\n", answers: { next_steps: "Monday" }, other: "" });
-    expect(callPartsOf("Next steps: Monday\nInterest and motivation: out of order", items).answers,
-      "sections in the list's order only").toEqual({ next_steps: "Monday\nInterest and motivation: out of order" });
+  });
+
+  it("finds each section's answer wherever it stands: the company moved its sections, or the writer does not see its order", () => {
+    const body = "Next steps: Monday\nat 10\nInterest and motivation: Keen\nNext steps: said again\n\nAsked about Penang";
+    const parts = callPartsOf(body, items);
+    expect(parts).toEqual({ held: "", answers: { next_steps: "Monday\nat 10", interest: "Keen\nNext steps: said again" }, other: "Asked about Penang" });
+    expect(callNote(items, parts.answers, parts.other), "saved in the list's order, nothing lost")
+      .toBe("Interest and motivation: Keen\nNext steps: said again\nNext steps: Monday\nat 10\n\nAsked about Penang");
   });
 });
 
@@ -91,6 +98,48 @@ describe("who may edit which note", () => {
     expect(parts.other).toBe("Open to Penang");
     expect(parts.held + callNote(sections, parts.answers, parts.other), "nothing lost or moved").toBe(body);
     expect(sectionsOfNote("Wants a team of 4, at 10:30 we spoke", builtIn), "no sections: HyPlug's own").toEqual(builtIn);
+    expect(sectionsOfNote("RFL: two reasons\n- Pay: too low\n• Team: too small", builtIn), "points in a list are no sections").toEqual(builtIn);
+  });
+
+  describe.each<CallList>(["screening_call", "reference_check", "contact_bd_call", "contact_update_call", "candidate_update_call",
+    "candidate_internal_interview", "contact_client_meeting"])("%s in HyPlug's own sections, the company's not read", (list) => {
+    const own = fieldHelpers(undefined).options(list);
+    const all = Object.fromEntries(own.map((o, i) => [o.key, `answer ${String(i + 1)}`]));
+
+    it("opens each answer in its own box, however long the section's name", () => {
+      const body = callNote(own, all, "Open to Penang");
+      expect(sectionsOfNote(body, own)).toEqual(own);
+      expect(callPartsOf(body, sectionsOfNote(body, own))).toEqual({ held: "", answers: all, other: "Open to Penang" });
+    });
+
+    it("keeps HyPlug's order when only some are filled in, so one added later saves as if written so at once", () => {
+      for (const only of own) {
+        const written = callNote(own, { [only.key]: "answer" }, "");
+        const sections = sectionsOfNote(written, own);
+        expect(sections, only.label).toEqual(own);
+        const saved = callNote(sections, { ...callPartsOf(written, sections).answers, ...Object.fromEntries(own.filter((o) => o !== only).map((o) => [o.key, "added"])) }, "");
+        expect(callPartsOf(saved, own).answers, "as someone who sees the company's sections opens it").toEqual(
+          Object.fromEntries(own.map((o) => [o.key, o === only ? "answer" : "added"])));
+      }
+    });
+  });
+
+  it("reads the company's own names up to the 100 characters Settings takes, starting with anything", () => {
+    const names = ["What they want in the next role (scope, team, place)", "2. Notice and start date", "薪资期望", "N".repeat(100)];
+    const theirs = names.map((label, i) => ({ key: `written:${label}`, label, answer: `answer ${String(i + 1)}` }));
+    const body = theirs.map((s) => `${s.label}: ${s.answer}`).join("\n");
+    const sections = sectionsOfNote(body, []);
+    expect(sections.map((s) => s.label)).toEqual(names);
+    expect(callPartsOf(body, sections).answers).toEqual(Object.fromEntries(theirs.map((s) => [s.key, s.answer])));
+    expect(sectionsOfNote(`RFL: pay\n${"N".repeat(101)}: a long line`, []).map((s) => s.label), "no name is longer").toEqual(["RFL"]);
+  });
+
+  it("puts one to fill in after every line of the section before it, so none moves under it", () => {
+    const body = "Interest and motivation: Keen\nPay now: 1 bonus a year\nNext steps: Monday";
+    const sections = sectionsOfNote(body, items);
+    expect(sections.map((s) => s.label)).toEqual(["Interest and motivation", "Pay now", "Interviews and offers elsewhere", "Next steps"]);
+    const saved = callNote(sections, { ...callPartsOf(body, sections).answers, interviews: "None" }, "");
+    expect(callPartsOf(saved, items).answers).toEqual({ interest: "Keen\nPay now: 1 bonus a year", interviews: "None", next_steps: "Monday" });
   });
 
   it("opens each call in the sections it was written in", () => {

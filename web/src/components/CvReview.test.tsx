@@ -186,12 +186,49 @@ describe("reviewing a CV", () => {
     expect((sentBody(patch) as { skills: string[] }).skills).toEqual(["sap fico"]);
   });
 
-  it("opens for a role that may not read the company's lists (no settings:read), never Loading… for ever", async () => {
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
-      ? failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403)
-      : ok({ id: "doc_1", parsedProfile: profile }))) as never);
-    renderWithClient(<CvReview documentId="doc_1" candidate={testCandidate({ phone: null })} onDone={vi.fn()} />);
-    expect(await screen.findByLabelText("Use Phone")).toBeTruthy();
-    expect(screen.queryByText("Loading…")).toBeNull();
+  describe("for a role that may not read the company's lists (no settings:read)", () => {
+    const history = [{ title: "Clerk", company: "Kept Co", startDate: null, endDate: null, current: true, description: null }];
+    const open = (skills: Schemas["SourcedText"][], onDone = vi.fn()) => {
+      vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
+        ? failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403)
+        : ok({ id: "doc_1", parsedProfile: { ...profile, skills } }))) as never);
+      renderWithClient(<CvReview documentId="doc_1" candidate={testCandidate({ phone: null, skills: [], experience: history, version: 3 })} onDone={onDone} />);
+      return onDone;
+    };
+    const use = () => { fireEvent.click(screen.getByRole("button", { name: "Use ticked details" })); };
+
+    it("opens, never Loading… for ever, offering every skill the CV says, and saves them", async () => {
+      const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate({ version: 4 })));
+      const onDone = open([s("Java"), s("Python"), s("Led the payroll system change in four countries, from vendor choice to go-live")]);
+      expect(await screen.findByLabelText("Use Phone")).toBeTruthy();
+      expect(screen.queryByText("Loading…")).toBeNull();
+      expect(screen.getByLabelText<HTMLInputElement>("Java").checked).toBe(true);
+      expect(screen.getByLabelText<HTMLInputElement>("Python").checked).toBe(true);
+      expect(screen.queryByLabelText(/Led the payroll/), "longer than a skill may be: never in a list").toBeNull();
+      expect(screen.queryByText(/not in your IT skills list/), "it was not read: nothing is known to be missing from it").toBeNull();
+      expect(screen.getByText(/list could not be read here, so these are all the CV says/)).toBeTruthy();
+      use();
+      await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+      expect((sentBody(patch) as { skills: string[] }).skills).toEqual(["Java", "Python"]);
+    });
+
+    it("takes out those the server says are not in the list, saying which, and saves the rest on the next press", async () => {
+      const patch = vi.spyOn(api, "PATCH")
+        .mockResolvedValueOnce(failure("VALIDATION_FAILED", "Some fields are invalid.", { fields: [
+          { field: "skills", message: '"SAP FICO", "Excel" are not in your company\'s IT skills list (Settings)', values: ["SAP FICO", "Excel"] }] }, 400))
+        .mockResolvedValueOnce(ok(testCandidate({ version: 4 })));
+      const onDone = open([s("Java"), s("SAP  FICO"), s("Excel")]);
+      expect(await screen.findByLabelText("Java")).toBeTruthy();
+      use();
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Not in your company's IT skills list, so taken out: SAP FICO, Excel. Nothing is saved yet: press Use ticked details again to save the rest.");
+      expect(onDone).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText("Excel")).toBeNull();
+      expect(screen.getByText("2 skills not in your IT skills list")).toBeTruthy();
+      expect(screen.getByLabelText<HTMLInputElement>("Use Phone").checked, "the rest stays ticked").toBe(true);
+      use();
+      await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+      expect(sentBody(patch, 1)).toMatchObject({ skills: ["Java"], phone: "+60 12-345 6789", version: 3 });
+    });
   });
 });

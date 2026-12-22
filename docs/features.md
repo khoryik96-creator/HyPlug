@@ -683,7 +683,10 @@ only if the profile has none; existing history is replaced only when asked).
 Each detail is a card (1.104.0): a click anywhere on it ticks or unticks it,
 **Select all** and **Unselect all** tick everything or nothing, the count of
 ticked details shows at the top, skills not in the company's IT skills list
-fold away, and the buttons sit at the bottom.
+fold away, and the buttons sit at the bottom. For a role that can't see that
+list (no `settings:read`) every skill the CV says is offered; saving takes out
+those not in the list, says which, and saves the rest on the next press (a
+refused save names all of them at once, in `details.fields[].values`).
 **Read two ways: check** ✅ (1.183.0): when the AI reads a CV it is asked for
 the name, email and phone too, in the same question as the work history (no
 extra AI call), and its reading is compared with the rules'. The same reading
@@ -3434,9 +3437,14 @@ greyed on its own notes, saying which permission to ask an admin for, and so
 does the editor were it opened anyway; if the role changes while it is open,
 the form says so and keeps what was typed.
 A call opens to edit even for a role without **See dropdowns and fields**
-(`settings:read`): in the sections it was written in, read off the note, then
-HyPlug's own, saying so (it said *Loading…* for ever before); it keeps the
-sections it opened with while the form is open. Nothing else a role may do
+(`settings:read`): in the sections it was written in, read off the note
+(HyPlug's own by name, a company's up to the 100 characters Settings takes),
+with HyPlug's own it has not in their usual places, saying so (it said
+*Loading…* for ever before); it keeps the sections it opened with while the
+form is open. Every section's answer opens in its own box wherever its line
+stands in the note, so a note written before the company moved its sections,
+or by someone who does not see its order, reads right; saved again, it is in
+the company's order. Nothing else a role may do
 waits on that read either: importing a CV from WhatsApp, a LinkedIn message
 or profile, Outlook or a file dropped on Bola takes HyPlug's own source
 (*Direct*, or *LinkedIn*), and reviewing a CV, a client's benefits, Leads ›
