@@ -19,10 +19,14 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.1
+## 1.253.2
 
 - Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.
 - A new key the provider refuses no longer switches the AI on: it goes back to what you had. When the key in use is refused, Bola, benefits reading and the other AI features say so plainly, with a link to Settings › AI provider.
+
+## 1.253.1
+
+- A company's Terms of business card is tidier: the two explanation lines under its title are gone, so it shows just the terms (or the + to add them) and the documents.
 
 ## 1.253.0
 

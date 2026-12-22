@@ -187,7 +187,7 @@ describe("a client's benefits given to Bola", () => {
     expect(within(chat).queryByText("Dropped: benefits.pdf")).toBeNull();
   });
 
-  // 1.253.1: the company's AI key refused: said plainly, with a link to where it is fixed.
+  // 1.253.2: the company's AI key refused: said plainly, with a link to where it is fixed.
   it("says a refused AI key stopped the reading, linking Settings > AI provider", async () => {
     serve({ read: reading({ status: "failed", found: 0, error: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)" }) });
     posting();

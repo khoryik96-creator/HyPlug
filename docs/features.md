@@ -1075,7 +1075,7 @@ the panel takes the whole width).
   provider, or off. Each provider keeps its key and model, so switching back
   and forth needs no retyping; saving a key sends the provider a tiny request
   and shows whether it works (key refused, no credit, unknown model...).
-  Guardrails (1.253.1): a key that cannot be the provider's is refused when
+  Guardrails (1.253.2): a key that cannot be the provider's is refused when
   saved, before any AI call (`AI_PROVIDER_KEY_FORMAT`: DeepSeek, ChatGPT and
   Qwen keys start with `sk-`, Claude's with `sk-ant-`; letters, digits, `-`
   and `_` only, at least 20 characters; another provider's key or an admin
