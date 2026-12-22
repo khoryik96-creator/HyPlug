@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.18
+
+- Save on any call saves it once: Save turns off and says what it is doing, then you are back at the top of the candidate's or contact's profile, which says the call is saved. The call page no longer comes back empty. If you moved to another page meanwhile, you stay there.
+- If the connection drops or the page is reloaded while a call is being saved, press Save again: it is never saved twice.
+
 ## 1.253.17
 
 - Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.

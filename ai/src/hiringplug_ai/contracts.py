@@ -160,6 +160,7 @@ class ErrorCode(StrEnum):
     BOOKING_TOO_MANY_TRIES = "BOOKING_TOO_MANY_TRIES"
     CALENDAR_EVENT_READ_ONLY = "CALENDAR_EVENT_READ_ONLY"
     CALENDAR_NOT_CONNECTED = "CALENDAR_NOT_CONNECTED"
+    CALL_SAVED_ALREADY = "CALL_SAVED_ALREADY"
     CALL_SUMMARY_AI_OFF = "CALL_SUMMARY_AI_OFF"
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
     CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
@@ -9547,10 +9548,21 @@ class MentionableList(BaseModel):
     items: list[Mentionable]
 
 
+class SaveKey(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Names one call for every try at saving it, made up by the form it is written in: sent again under it (its answer never came, or the page was reloaded meanwhile), what was kept the first time is answered, never a second one kept; with something changed since, CALL_SAVED_ALREADY. Yours only: another person's is another call.\n",
+            pattern="^[0-9a-zA-Z-]{16,64}$",
+        ),
+    ]
+
+
 class NoteCreate(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    saveKey: SaveKey | None = None
     subjectType: NoteSubjectType
     subjectId: Annotated[str, Field(max_length=40, min_length=1)]
     kind: Annotated[NoteKind | None, Field(description="Defaults to general.")] = None
@@ -12727,6 +12739,7 @@ class ScreeningCallInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    saveKey: SaveKey | None = None
     industrySelections: IndustrySelections | None = None
     version: Annotated[int, Field(description="The candidate's version you loaded.", ge=1)]
     notes: Annotated[str | None, Field(description="What was said; empty for no note.", max_length=10000)] = (

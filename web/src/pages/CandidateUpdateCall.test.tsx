@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { A_SAVE_KEY, ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { CandidateCall } from "./ReferenceCheck";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; });
@@ -19,11 +19,11 @@ it("writes a candidate's update call in its own sections, saved on the candidate
   fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
   fireEvent.click(screen.getByRole("button", { name: "Save the update call" }));
   await waitFor(() => { expect(post).toHaveBeenCalled(); });
-  expect(sentBody(post)).toEqual({
+  expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY,
     subjectType: "candidate", subjectId: candidate.id, kind: "update_call", sensitive: false,
     body: "Interviews and offers elsewhere: Final round at a bank on Friday\nNext steps: Call back on Monday",
   });
-  await waitFor(() => { expect(window.location.hash, "back to the candidate, the call on their Activity").toBe(`#/candidates/${candidate.id}?tab=activity`); });
+  await waitFor(() => { expect(window.location.hash, "back to the candidate's profile").toBe(`#/candidates/${candidate.id}`); });
 });
 
 it("shows the CV beside an update call, as on the screening call (a reference check has none)", async () => {
@@ -59,7 +59,7 @@ it("writes an internal interview in its own sections, beside the CV, saved on th
   fireEvent.change(screen.getByLabelText("Fit for the role and culture"), { target: { value: "Strong fit for a regional role" } });
   fireEvent.click(screen.getByRole("button", { name: "Save the internal interview" }));
   await waitFor(() => { expect(post).toHaveBeenCalled(); });
-  expect(sentBody(post)).toEqual({
+  expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY,
     subjectType: "candidate", subjectId: candidate.id, kind: "internal_interview", sensitive: false,
     body: "Fit for the role and culture: Strong fit for a regional role",
   });

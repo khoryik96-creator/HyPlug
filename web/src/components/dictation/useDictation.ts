@@ -19,6 +19,9 @@ const ASK_EVERY_MS = 400; // a piece is read in a few seconds: its words show at
 const GIVE_UP_MS = 3 * 60 * 1000; // a recording takes seconds to read: the worker is likely down
 /** Every piece of a recording was silent. */
 export const NOTHING_HEARD_MIC = "Nothing was heard: check the microphone and speak again.";
+/** Why a page is held while words are said into the mic on it, then read (keptPages). */
+export const WORDS_SPOKEN = "Your words are being recorded";
+export const WORDS_READ = "Your words are being read";
 const LANGUAGE_KEY = "hyplug.dictation.language";
 export const LANGUAGES: { code: DictationLanguage; short: string; name: string }[] = [
   { code: "en", short: "EN", name: "English" },
@@ -182,7 +185,7 @@ type Run = { sent: number; next: number; texts: Map<number, string>; said: strin
 export function useDictation(onText: (text: string) => void, onPiece?: (text: string) => void) {
   const [state, setState] = useState<DictationState>("idle");
   // Going elsewhere keeps the page while the words are recorded or read (kept until looked at).
-  useHoldPage(state === "recording" ? "Your words are being recorded" : state === "reading" ? "Your words are being read" : null);
+  useHoldPage(state === "recording" ? WORDS_SPOKEN : state === "reading" ? WORDS_READ : null);
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [language, setLanguage] = useState<DictationLanguage>(savedLanguage);

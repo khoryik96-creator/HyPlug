@@ -173,9 +173,10 @@ export interface ReferenceFields { refereeName: string; refereeRole: string; not
  * the candidate's CV and files as a reference, and its (sensitive) note, in
  * one action; if either fails, neither is kept.
  */
-export async function recordReferenceFile(candidateId: string, file: File, fields: ReferenceFields): Promise<Schemas["Note"]> {
+export async function recordReferenceFile(candidateId: string, file: File, fields: ReferenceFields, saveKey: string): Promise<Schemas["Note"]> {
   const body = new FormData();
   body.append("candidateId", candidateId);
+  body.append("saveKey", saveKey); // sent again, kept once
   const add = (name: string, value: string) => { if (value.trim()) body.append(name, value.trim()); };
   add("refereeName", fields.refereeName);
   add("refereeRole", fields.refereeRole);

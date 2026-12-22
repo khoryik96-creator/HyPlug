@@ -51,7 +51,7 @@ describe("reference check from a file", () => {
     expect(screen.queryByRole("button", { name: "Upload a file instead" })).toBeNull();
   });
 
-  it("sends the file with who gave it and a note, in one request, then shows the record's activity", async () => {
+  it("sends the file with who gave it and a note, in one request, then goes back to the profile", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(note(undefined)), { status: 201 }));
     renderWithClient(<ReferenceFileForm candidateId="cand_1" />);
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save the reference check" });
@@ -68,7 +68,7 @@ describe("reference check from a file", () => {
     expect(sent.get("candidateId")).toBe("cand_1");
     expect((sent.get("file") as File).name).toBe("Reference - Tan Mei Ling.pdf");
     expect([sent.get("refereeName"), sent.get("refereeRole"), sent.get("note")]).toEqual(["Tan Mei Ling", "Former manager", "Would rehire."]);
-    await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_1?tab=activity"); });
+    await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_1"); });
   });
 
   it("says why it was not saved, and stays on the form", async () => {
