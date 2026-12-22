@@ -3,10 +3,7 @@ package today
 // Making the list: every kind of row from the records read for the user.
 
 import (
-	"cmp"
-	"fmt"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -21,7 +18,6 @@ type Inputs struct {
 	Arranged                                 map[string]time.Time // application -> an interview last arranged
 	NoContact                                map[string]bool      // candidates who withdrew consent: not told the client's answer
 	Applicants, Submitted                    []Sitting
-	Waiting                                  []JobWaiting
 	Interviews, FeedbackDue, QuietInterviews []Interview
 	Links                                    []Link
 	Mentions                                 []Mention
@@ -53,7 +49,6 @@ func Build(in Inputs, now time.Time, loc *time.Location) []Item {
 	out = append(out, quietRows(in, now, loc)...)
 	out = append(out, noteRows(in, now, loc)...)
 	out = append(out, taskRows(in, now, loc)...)
-	out = append(out, waitingRows(in, now)...)
 	out = append(out, matchRows(in)...)
 	return out
 }
@@ -263,52 +258,4 @@ func interviewRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		})
 	}
 	return out
-}
-
-var stageWords = []struct{ key, word string }{
-	{"applied", "Applied"}, {"screening", "Screening"}, {"submitted", "Submitted"}, {"interview", "Interview"}, {"offer", "Offer"},
-}
-
-// waitingRows: per job of the user's, who waits over 7 days in one stage
-// (but Submitted, which has its own row, with a chaser).
-func waitingRows(in Inputs, now time.Time) []Item {
-	var out []Item
-	counts := make([]int, 0, len(in.Waiting))
-	for _, w := range in.Waiting {
-		j, ok := in.Jobs[w.JobID]
-		if !ok {
-			continue
-		}
-		n, parts := 0, []string{}
-		for _, st := range stageWords {
-			if st.key == "submitted" { // a no_feedback row
-				continue
-			}
-			if c := w.InStage[st.key]; c > 0 {
-				n += c
-				parts = append(parts, fmt.Sprintf("%s %d", st.word, c))
-			}
-		}
-		if n == 0 {
-			continue
-		}
-		out = append(out, Item{
-			Key: KindWaiting + ":" + w.JobID, Kind: KindWaiting, Category: CatCandidates, Label: "Waiting",
-			Title: []Text{strong(plural(n, "candidate")), plain(" waiting over 7 days on " + jobAt(j.Title, j.Company))},
-			Why:   strings.Join(parts, ", "), At: now, Action: Action{Kind: "open", Label: "Open job", Href: jobHref(w.JobID)},
-			Choices: []string{Later}, Refs: Refs{JobID: w.JobID, CompanyID: j.CompanyID},
-		})
-		counts = append(counts, n)
-	}
-	// The jobs with most people waiting first.
-	order := make([]int, len(out))
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(x, y int) int { return cmp.Compare(counts[y], counts[x]) })
-	sorted := make([]Item, len(out))
-	for i, k := range order {
-		sorted[i] = out[k]
-	}
-	return sorted
 }

@@ -644,6 +644,18 @@
       } catch { return null; }
     }).filter(Boolean);
   }
+  // A company page's name and its own header (companion 1.25.3). The older pages head the page with an h1; LinkedIn's
+  // newer ones have none: the name is an h2 in the page's top card (componentkey "pages.topCard.<number>"), and the
+  // section around it holds the whole page, so the header is the card alone. Never a heading in the side column.
+  const topCard = '[componentkey^="pages.topCard"]';
+  function companyHeading() {
+    return [...document.querySelectorAll('main h1, h1')].find(visible) ||
+      [...document.querySelectorAll(topCard + ' h2')].find(node=>visible(node) && text(node) && !node.closest('aside, nav, header, [role="complementary"], [role="navigation"]'));
+  }
+  const companyHeader = heading => heading.closest(topCard) || heading.closest(css('company.header')) || heading.parentElement?.parentElement;
+  // The number in the top card's own key. LinkedIn does not say what it numbers, so it never stands alone: it only
+  // says which of the pages the company's own people links are for is this one.
+  const topCardNumber = header => header?.getAttribute('componentkey')?.match(/^pages\.topCard\.([0-9]{1,24})$/)?.[1] || '';
   // A company page's "<Person> & 1 other connection work here" link: the recruiter's connections there.
   const connectionsLink = item => item.u.searchParams.get('origin') === 'COMPANY_PAGE_CANNED_SEARCH' &&
     item.u.searchParams.getAll('network').length === 1 && item.u.searchParams.get('network') === '["F"]';
@@ -674,7 +686,9 @@
   function companyPeopleEvidence(header, expected, own) {
     const below = peopleSearchLinks(document.querySelector('main')).filter(item=>!header?.contains(item.link) &&
       countLabel(item.label) && companyOwnPart(item.link, header, expected));
-    const more = [...peopleSearchLinks(header).filter(connectionsLink), ...below];
+    // LinkedIn's newer top card holds nothing but the company's own, so each people link in it counts, however LinkedIn
+    // marks where it is from (companion 1.25.3).
+    const inHeader = peopleSearchLinks(header), more = [...(header?.matches(topCard) ? inHeader : inHeader.filter(connectionsLink)), ...below];
     const ids = [...new Set([...own.ids, ...more.filter(item=>item.ids.length === 1).map(item=>item.ids[0])])];
     return {ids, groups:[...own.groups, ...more.filter(item=>item.ids.length > 1)]};
   }
@@ -696,13 +710,14 @@
   }
   // The People page has drawn its members card ("477 associated members") below the header, outside the side column
   // and navigation: what it shows then is all it will show. People highlights, drawn before it, are not enough.
+  // With no header (its name nowhere HyPlug knows), whether the card is drawn all the same (companion 1.25.3).
   function peoplePageDrawn(header) {
     const main = document.querySelector('main');
-    if (!main || !header || !main.contains(header)) return false;
+    if (!main || header && !main.contains(header)) return false;
     const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement;
-      if (!el || header.contains(el) || el.closest('aside, nav, header, [role="complementary"], [role="navigation"], script, style, template') || !visible(el)) continue;
+      if (!el || header?.contains(el) || el.closest('aside, nav, header, [role="complementary"], [role="navigation"], script, style, template') || !visible(el)) continue;
       if (/\bassociated members?\b/i.test(node.nodeValue)) return true;
     }
     return false;
@@ -750,10 +765,10 @@
   function readCompanyJobsID(expected) {
     const problem=issue();if(problem)throw Error(problem);
     if(companyURL(location.href)!==expected || !/\/jobs\/?$/.test(location.pathname))throw Error('The company page changed.');
-    const main=document.querySelector('main'),heading=[...document.querySelectorAll('main h1, h1')].find(visible);
+    const main=document.querySelector('main'),heading=companyHeading();
     if(!main || !heading)return {loading:true};
     const ids=new Set(),groups=[];
-    const header=heading.closest(css('company.header')) || heading.parentElement?.parentElement;
+    const header=companyHeader(heading);
     for(const link of [...(main.querySelectorAll('a[href]') || [])].filter(link=>visible(link) && companyJobsOwnControl(link,expected))) {
       try {
         const u=new URL(link.href);
@@ -790,14 +805,15 @@
   function readHRCompany(expected, company, sourceConfirmed=false, expectedId='') {
     const problem = issue(); if (problem) throw Error(problem);
     if (companyURL(location.href) !== expected || !/\/people\/?$/.test(location.pathname)) throw Error('The company page changed.');
-    const heading = [...document.querySelectorAll('main h1, h1')].find(visible);
-    if (!heading) return {loading:true,...(document.body && !text(document.body)?{blank_document:true}:{})};
+    const heading = companyHeading();
+    // Its members card drawn and no company name where HyPlug looks: LinkedIn changed the page, it is not loading.
+    if (!heading) return {loading:true,...(document.body && !text(document.body)?{blank_document:true}:peoplePageDrawn(null)?{changed:true}:{})};
     const pinned=typeof expectedId==='string' && /^[0-9]{1,24}$/.test(expectedId);
     if(expectedId && !pinned)throw Error('The previous company identity is invalid.');
     if (normalized(text(heading)) !== normalized(company) && sourceConfirmed!==true && !pinned) throw Error('The company page does not match the saved ad company.');
     const identity=sourceConfirmed===true || pinned?{company_name:text(heading).slice(0,200)}:{};
     // Scope to the company header, excluding suggested/affiliated companies.
-    const scope = heading.closest(css('company.header')) || heading.parentElement?.parentElement;
+    const scope = companyHeader(heading);
     const header = companyHeaderEvidence(scope);
     // The header's own evidence first, as before 1.25.1; the newer layout's sources only when it names no one number.
     const {ids,groups} = header.ids.length === 1 ? header : companyPeopleEvidence(scope, expected, header);
@@ -805,6 +821,9 @@
       const error=Error('The company link points to a different company.');error.cvstudioHRIdentity=true;throw error;
     }
     if (ids.length === 1 && (ids === header.ids || groups.every(group=>group.ids.includes(ids[0])))) return {...identity,company_id:ids[0]};
+    // Every people link is for the company with its related pages: the one its own top card is numbered as.
+    const own = topCardNumber(scope);
+    if (own && !ids.length && groups.length && groups.every(group=>group.ids.includes(own))) return {...identity,company_id:own};
     // With its members card drawn, the page shows all it will: no number there is said as such (the worker stops once
     // it stays so), not as a page that did not load (companion 1.25.1).
     const drawn = peoplePageDrawn(scope) ? {no_number:true} : {};

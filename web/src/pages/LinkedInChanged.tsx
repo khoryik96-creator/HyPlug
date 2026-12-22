@@ -5,11 +5,14 @@
 // HyPlug checks against the sample before showing them ("Find HR result
 // cards: 0 found → 10 found in the sample"). Apply puts them over the
 // server's page locations for every companion of the agency; Undo takes them
-// back. When no selector can fix it, it says so.
+// back. When no selector can fix it, it says so. The newest failure comes first,
+// marked Latest; those of companions older than this HyPlug's are folded below:
+// updating the companion comes before copying or fixing them (1.254.1).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { companionAtLeast } from "../companion";
 import { copyText } from "../components/CopyButton";
 import { formatWhen, timeAgo } from "../labels";
 import { companionActionsKey, companionActionsQuery, placeName, readName, sampleHtml } from "./companionReads";
@@ -25,7 +28,10 @@ const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.
 
 interface Changed { read: string; version: string; count?: Read; fixes: Fix[] }
 
-/** Each read and companion version that failed with a sample kept, or has a fix to show, newest fix first. */
+/** When it last failed, or a fix for it was last asked for. */
+const lastSeen = (c: Changed) => Date.parse(c.count?.lastFailedAt ?? c.count?.sampleAt ?? c.fixes[0]?.askedAt ?? "") || 0;
+
+/** Each read and companion version that failed with a sample kept, or has a fix to show: the latest failure first, each with its newest fix first. */
 export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
   const byKey = new Map<string, Changed>();
   const of = (read: string, version: string) => {
@@ -40,15 +46,17 @@ export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
     c.count ??= data.reads.find((r) => r.read === c.read && r.companionVersion === c.version);
     c.fixes.sort((a, b) => b.askedAt.localeCompare(a.askedAt));
   }
-  return [...byKey.values()];
+  return [...byKey.values()].sort((a, b) => lastSeen(b) - lastSeen(a));
 }
 
 /** The panel, or nothing when LinkedIn changed nothing lately. */
-export function LinkedInChanged() {
+export function LinkedInChanged({ latest = __COMPANION_VERSION__ }: { latest?: string }) {
   const overview = useQuery(companionActionsQuery);
   if (!overview.data) return null;
   const changed = changedReads(overview.data);
   if (changed.length === 0) return null;
+  const old = changed.filter((c) => !companionAtLeast(c.version, latest));
+  const current = changed.filter((c) => !old.includes(c));
   return (
     <section className="panel linkedin-changed" aria-labelledby="linkedin-changed">
       <h3 id="linkedin-changed">LinkedIn changed a page</h3>
@@ -56,12 +64,22 @@ export function LinkedInChanged() {
         A read that failed sent a private sample of the page: no names, no numbers, only LinkedIn&apos;s own words and the page&apos;s
         shape. The AI can suggest new places to look, checked against the sample before you see them.
       </p>
-      {changed.map((c) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} />)}
+      {current.length === 0 && <p className="small">Nothing has failed on the newest companion ({latest}).</p>}
+      {current.map((c, i) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} first={i === 0} />)}
+      {old.length > 0 && (
+        <details className="linkedin-changed-old">
+          <summary>From older companions ({old.length})</summary>
+          <p className="muted small">
+            Update the companion to {latest} first (Settings › LinkedIn companion), then try again: it may be fixed already, so these need no copying.
+          </p>
+          {old.map((c) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} />)}
+        </details>
+      )}
     </section>
   );
 }
 
-function ChangedRead({ changed }: { changed: Changed }) {
+function ChangedRead({ changed, first = false }: { changed: Changed; first?: boolean }) {
   const queryClient = useQueryClient();
   const [said, setSaid] = useState<string | null>(null);
   const { read, version, count, fixes } = changed;
@@ -81,10 +99,13 @@ function ChangedRead({ changed }: { changed: Changed }) {
   const hasSample = Boolean(count?.sampleAt);
   return (
     <article className="linkedin-changed-read" aria-label={`LinkedIn changed ${readName(read)}`}>
-      <h4>LinkedIn changed {readName(read)} <span className="muted small">companion {version}</span></h4>
+      <h4>
+        {first && <span className="badge latest">Latest</span>}LinkedIn changed {readName(read)} <span className="muted small">companion {version}</span>
+      </h4>
       {count && (
         <p className="small">
           {count.failed} of the last {count.worked + count.failed} reads failed
+          {count.lastFailedAt && <>, the last on {formatWhen(count.lastFailedAt)}</>}
           {count.sampleAt && <>; page sample kept <span title={formatWhen(count.sampleAt)}>{timeAgo(count.sampleAt)}</span></>}.
         </p>
       )}

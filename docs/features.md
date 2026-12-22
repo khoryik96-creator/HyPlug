@@ -4537,9 +4537,10 @@ yours. In order:
   them who may approve emails; only when neither may, every approver's),
   follow-ups due of the leads you follow up (you marked the lead contacted
   or following up, or sent its last follow-up; with their own Done, Later and Stop, as on
-  Leads › Today, which still lists everyone's) and your open jobs where
-  someone has waited over 7 days (how many and at which stage; Submitted is
-  its chaser row above).
+  Leads › Today, which still lists everyone's).
+
+Who has waited over 7 days on a job has no row (it had until 1.254.1): the
+Open jobs table on the same page marks it with an amber ring at its stage.
 
 Your notes, applicants, interviews, links and tasks were already yours: a
 note tags you (written by someone else, or you tagging yourself as a
