@@ -94,3 +94,10 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
 
+### JobAdder: bring in everyone in one press (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bring-in-all (stands on claude/tonight-dec-23, PR 253)
+- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: finish the build, review, PR and merge after PR 253 (migration 00350).
