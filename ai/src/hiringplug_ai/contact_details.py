@@ -240,12 +240,22 @@ class Known:
         return any(len(n) > 3 and re.search(rf"(?<![a-z]){n}(?![a-z])", page) for n in inside)
 
     def spans(self, text: str) -> list[Span]:
-        """Where the text shows a way to reach them, or anyone, in order, none within another."""
+        """Where the text shows a way to reach them, or anyone, in order, none within another.
+
+        One of several lines is read whole (a number may be cut over two) and
+        line by line (a reader sees "019-876 5432" by itself under "PO Number:"),
+        so that whoever reads it either way finds nothing left in it."""
         plain, at = folded(text)
         if not _WORTH_A_LOOK.search(plain):
             return []
+        found_in = list(self._found(plain))
+        if "\n" in plain:
+            begins = 0
+            for line in plain.split("\n"):
+                found_in += [(a + begins, b + begins, kind) for a, b, kind in self._found(line)]
+                begins += len(line) + 1
         out: list[Span] = []
-        for start, end, kind in sorted(self._found(plain), key=lambda s: (s[0], -s[1])):
+        for start, end, kind in sorted(found_in, key=lambda s: (s[0], -s[1])):
             end = start + len(plain[start:end].rstrip(" \t\n.,:;-/"))  # noqa: PLW2901
             found = plain[start:end].lstrip()
             if found.startswith("(") and ")" not in found:  # its closing one comes after the number

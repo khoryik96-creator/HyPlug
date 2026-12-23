@@ -61,7 +61,7 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
             else:
                 result.docxBase64 = base64.b64encode(docx).decode("ascii")
                 clean = cvstudio.without_contacts(cv, identity=reach)
-                if clean != payload.cv:
+                if clean != cv:  # none sent back: nothing was taken out
                     result.cv = clean  # what the file says, for HyPlug to keep in the edit's place
     log.info(
         "studio cv laid out", extra={"studio_cv_id": payload.studioCvId.root, "ok": result.error is None}

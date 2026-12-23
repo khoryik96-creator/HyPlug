@@ -79,6 +79,53 @@ def test_other_lines_read_as_a_job_are_found_and_taken_out(job: dict[str, Any], 
     assert shows(clean) == []
 
 
+@pytest.mark.parametrize(
+    ("dates", "company", "kinds"),
+    [
+        # What a blind CV kept of it: a number no rule blanked, an identity number, nothing but blanks.
+        ("03 to 8090 7060 ext 1234", "[Email Redacted]", ["phone"]),
+        ("Tel: 03 to 1234 5678 (H) 012 to [Phone Redacted] (M)", "[Email Redacted]", ["phone"]),
+        ("IC: 900101 to 14 to 5678", "[Company]", ["personal"]),
+        ("Blk 1234 Contoh Avenue 4 #12 to 34 Singapore 560123", "[Company]", ["personal"]),
+        ("+60 12 to [Phone Redacted]", "[Email Redacted]", ["personal"]),
+    ],
+)
+def test_a_blind_cvs_false_first_job_is_found_and_taken_out(
+    dates: str, company: str, kinds: list[str]
+) -> None:
+    false = {
+        "date_range": dates,
+        "company": company,
+        "roles": [{"title": "[Link Redacted]", "bullets": []}],
+    }
+    cv = leaked(false)
+    cv["candidate"] |= {"name": "CANDIDATE", "email": "", "phone": "", "current_company": company}
+    assert shows(cv) == kinds
+    clean = contacts.swept(cv, identity=DANA)
+    assert clean["work_experiences"] == answer()["work_experiences"]
+    assert clean["candidate"]["current_company"] == "Contoh Logistik Sdn Bhd"
+    assert shows(clean) == []
+
+
+@pytest.mark.parametrize(
+    "point",
+    [
+        "PO Number:\n019-876 5432",  # by itself on its line it reads as a number to call
+        "Ordered under PO Number:\r\n019-876 5432 in 2019 to 2021",
+        "Ran the stores, dana.lim@example.com+60 19-876 5432",  # it does once the email before it is gone
+    ],
+)
+def test_what_is_found_is_gone_once_it_is_cleaned(point: str) -> None:
+    """Else HyPlug would find its own clean copy again, and clean it again, without end."""
+    cv = answer()
+    cv["summary_bullets"] = [point, "Engineer with five years in banking systems."]
+    assert shows(cv) in (["phone"], ["email"])
+    clean = contacts.swept(cv, identity=DANA)
+    assert shows(clean) == []
+    assert contacts.swept(clean, identity=DANA) == clean
+    assert "5432" not in str(clean["summary_bullets"])
+
+
 def test_a_header_read_as_a_job_with_another_jobs_bullets_goes_whole() -> None:
     real = answer()["work_experiences"]
     bullets = [b for job in real for b in job["roles"][0]["bullets"]]

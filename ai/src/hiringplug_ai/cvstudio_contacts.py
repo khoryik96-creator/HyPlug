@@ -313,8 +313,22 @@ def _box_from_jobs(cv: dict[str, Any], before: dict[str, Any]) -> None:
 
 def swept(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None) -> dict[str, Any]:
     """A copy of the CV without the candidate's contact details in anything
-    the Word template prints. Sweeping it again changes nothing."""
+    the Word template prints. Sweeping it again changes nothing: what is left
+    beside a detail taken out may read as one too, so it is until it does."""
     known = known_of(cv, source, identity)
+    out = _sweep(cv, known, cv)
+    for _ in range(_SWEEPS):
+        again = _sweep(out, known, cv)
+        if again == out:
+            break
+        out = again
+    return out
+
+
+_SWEEPS = 5  # more than any text needs (each takes something out): only so that it always ends
+
+
+def _sweep(cv: dict[str, Any], known: Known, before: dict[str, Any]) -> dict[str, Any]:
     out = copy.deepcopy(cv)
     gone: set[str] = set()
     for key in ("work_experiences", "education"):
@@ -344,7 +358,7 @@ def swept(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None 
                     value[name] = "" if given in gone and given else _walk(given, known)
         elif not str(key).startswith("_"):
             out[key] = _walk(value, known)
-    _box_from_jobs(out, cv)
+    _box_from_jobs(out, before)
     return out
 
 
@@ -372,33 +386,43 @@ def _kind(kind: str, said: str) -> str:
 
 
 def _printed(value: Any, *, candidate: bool = False) -> list[str]:
-    """The lines of a CV's data that the template prints."""
+    """The texts of a CV's data that the template prints."""
     if isinstance(value, str):
-        return value.splitlines()
+        return [value]
     if isinstance(value, list):
-        return [line for item in value for line in _printed(item)]
+        return [text for item in value for text in _printed(item)]
     if isinstance(value, dict):
         return [
-            line
+            text
             for k, v in value.items()
             if not str(k).startswith("_") and not (candidate and k in _KEPT)
-            for line in _printed(v, candidate=k == "candidate")
+            for text in _printed(v, candidate=k == "candidate")
         ]
     return []
 
 
+# As many digits in a row as a phone number has: "03-8090 7060 ext 1234", "Tel: 03-1234 5678 (H) 012-".
+_LONG_NUMBER = re.compile(r"(?<!\w)[+(]*\d(?:[ .\-()/]{0,3}\d){6,}")
+
+
 def shown_by(cv: dict[str, Any], identity: dict[str, Any] | None = None) -> list[str]:
-    """What a CV made earlier shows that ``swept`` takes out of it, by kind."""
+    """What a CV made earlier shows that ``swept`` takes out of it, by kind.
+    A job that is really a line of contact details is one, blanked or not: a
+    blind CV with "[Email Redacted]" for its last company is laid out again too."""
     known = known_of(cv, "", identity)
-    found = {_kind(kind, line[a:b]) for line in _printed(cv) for a, b, kind in known.spans(line)}
+    found = {_kind(kind, text[a:b]) for text in _printed(cv) for a, b, kind in known.spans(text)}
     for key in ("work_experiences", "education"):
         entries = [e for e in cv.get(key) or [] if isinstance(e, dict)]
         for entry in entries:
             if _is_contact_line(entry, known, key == "education", _bullets_elsewhere(entry, entries)):
-                dates = _dashed(str(entry.get("date_range") or ""))
-                if number_of(dates) or _over_cells(dates, entry, known):
+                dates = _MARKER.sub("", _dashed(str(entry.get("date_range") or "")))
+                if (
+                    number_of(dates)
+                    or _over_cells(dates, entry, known)
+                    or (_LONG_NUMBER.search(dates) and not _PARTICULARS.search(dates))
+                ):
                     found.add("phone")
-                elif not any(known.spans(line) or _MARKER.search(line) for line in _printed(entry)):
+                elif not any(known.spans(text) for text in _printed(entry)):
                     found.add("personal")
     return [kind for kind in _KINDS if kind in found]
 

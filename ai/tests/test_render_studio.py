@@ -34,7 +34,10 @@ def deps() -> Deps:
 
 
 def laid_out(
-    cv: object, identity: dict[str, str] | None = None, levels: list[dict[str, Any]] | None = None
+    cv: object,
+    identity: dict[str, str] | None = None,
+    levels: list[dict[str, Any]] | None = None,
+    reach: dict[str, str] | None = None,
 ) -> CvStudioRenderedJob:
     payload = CvRenderStudioJob.model_validate(
         {
@@ -45,6 +48,7 @@ def laid_out(
             "bulletLevels": levels or [],
             "alignment": "left",
             "identity": identity,
+            "reach": reach,
         }
     )
     [follow_up] = render_studio.run(payload, deps())
@@ -220,6 +224,9 @@ def test_contact_details_taken_out_of_the_file_go_from_what_is_kept_too() -> Non
     first job: the answer names what the file says, so the page shows it too."""
     cv = edited()
     assert laid_out(cv).cv is None, "nothing taken out: the edit itself is kept"
+    amount = copy.deepcopy(cv)
+    amount["candidate"]["phone"] = "50 000 000"  # taken for a phone before 1.254.5, and printed nowhere
+    assert laid_out(amount, reach={"name": "Dana Lim", "email": "", "phone": "", "linkedin": ""}).cv is None
     cv["candidate"]["current_company"] = "dana.lim@example.com"
     cv["work_experiences"].insert(
         0,
