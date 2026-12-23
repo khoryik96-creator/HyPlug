@@ -190,9 +190,9 @@
      * its name, and a suggestion's or a search result's stands beside their photo's link, or after others' cards. (A
      * photo linked to the profile whose contact info or sections the page links to is the profile's own.)
      */
-    function places(who, whole = '') {
+    function* places(who, whole = '') {
       const name = norm(who), full = norm(whole), main = document.querySelector('main, [role="main"]');
-      if (!name || !main) return [];
+      if (!name || !main) return;
       let cards = null;
       const firstCard = () => {
         const links = [...main.querySelectorAll('a[href]')].map(a => ({a, to: ns.linked(a)})).filter(l => l.to);
@@ -208,12 +208,13 @@
       const is = t => t === name || t === full;
       const begins = t => t.startsWith(name) && /^(\s*[|,(·]|\s+[–-]\s)/.test(t.slice(name.length));
       const head = [...main.querySelectorAll('h2, h3, [role="heading"]')].find(el => { const t = norm(el.textContent); return (is(t) || begins(t)) && shown(el) && free(el); });
+      if (head) yield {el: head, kind: 'heading'};
       const text = [...main.querySelectorAll('p, span, div, strong, a')].find(el => !el.childElementCount && is(norm(el.textContent)) && shown(el) && free(el));
-      return [head && {el: head, kind: 'heading'}, text && {el: text, kind: 'text'}].filter(Boolean);
+      if (text) yield {el: text, kind: 'text'};
     }
-    const said = (who, whole) => places(who, whole)[0] || null;
+    const said = (who, whole) => places(who, whole).next().value || null;
     /** The page says that name before this element: what heads it is still theirs. */
-    const saidBefore = (who, el) => places(who).some(p => follows(p.el, el));
+    const saidBefore = (who, el) => [...places(who)].some(p => follows(p.el, el));
     /** On screen and in the page itself: never a hidden or far-off one, a dialog's or the side column's. */
     const onPage = el => {
       const r = el.getBoundingClientRect();
