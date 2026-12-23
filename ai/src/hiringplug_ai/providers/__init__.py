@@ -8,6 +8,11 @@
   OpenAI-compatible chat API.
 - `OpenAICompatible` is the server's own provider (HP_AI_*): the OpenAI-style
   chat API of DeepSeek, a host running its open model, or your own server.
+  On DeepSeek's own API thinking is off, as through its Anthropic endpoint:
+  DeepSeek V4 thinks by default, and its thinking counted against the answer's
+  tokens until nothing was left for the answer (1.254.1). An answer cut off at
+  its length comes back marked (`cut_off`): enough for a job that reads its
+  first number, not for one that reads JSON.
 
 A paid request is sent again only when the provider says it did no work
 (429 rate limit, 529 overloaded): anything else might bill twice. Keys are
@@ -20,7 +25,8 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -34,10 +40,20 @@ class Completion:
     model: str
     input_tokens: int
     output_tokens: int
+    cut_off: bool = False  # it ran past the length allowed: only its start is here
 
 
 class ProviderError(RuntimeError):
     """The provider did not answer; the message is safe to show users."""
+
+
+class CutOffError(ProviderError):
+    """The answer ran past the length allowed. The provider did answer, and charged for it: what it
+    spent is counted (`done`), and it is no outage."""
+
+    def __init__(self, done: Completion) -> None:
+        super().__init__(CUT_OFF)
+        self.done = done
 
 
 class ProviderTimeoutError(ProviderError):
@@ -46,6 +62,7 @@ class ProviderTimeoutError(ProviderError):
 
 
 TIMED_OUT = "the AI provider did not answer in time"
+CUT_OFF = "the AI's answer was cut off (it ran past the length allowed)"
 
 # A provider refused the key a company saved (Claude, DeepSeek, ChatGPT, Qwen):
 # the same words wherever the AI is used, which the app turns into a link to
@@ -67,6 +84,11 @@ class Provider(Protocol):
 # whole instead (it did no work, so nothing is billed twice).
 NO_STREAMING = frozenset({400, 404, 405, 422, 501})
 
+# DeepSeek's own API, where thinking is switched off: no other server is sent
+# the switch (an OpenAI-style server of one's own may refuse a field it does
+# not know).
+DEEPSEEK_HOSTS = frozenset({"api.deepseek.com"})
+
 
 @dataclass(frozen=True)
 class OpenAICompatible:
@@ -76,19 +98,28 @@ class OpenAICompatible:
     timeout_seconds: float = 90.0
     transport: httpx.BaseTransport | None = None  # tests
 
-    def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        body = {
+    def body(self, system: str, user: str, max_tokens: int, *, stream: bool) -> dict[str, Any]:
+        """The chat request: thinking off on DeepSeek's own API."""
+        body: dict[str, Any] = {
             "model": self.model,
             # No system message when there is none (CV Studio sends some prompts alone).
             "messages": ([{"role": "system", "content": system}] if system else [])
             + [{"role": "user", "content": user}],
             "max_tokens": max_tokens,
             "temperature": 0.2,
-            "stream": False,
+            "stream": stream,
         }
+        if stream:
+            body["stream_options"] = {"include_usage": True}
+        if (urlsplit(self.base_url).hostname or "").lower() in DEEPSEEK_HOSTS:
+            body["thinking"] = {"type": "disabled"}
+        return body
+
+    def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        body = self.body(system, user, max_tokens, stream=False)
         try:
             with httpx.Client(
                 timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
@@ -112,13 +143,15 @@ class OpenAICompatible:
         """A whole chat answer (JSON) read."""
         try:
             data = response.json()
-            text = data["choices"][0]["message"]["content"]
+            choice = data["choices"][0]
+            text = choice["message"]["content"]
             usage = data.get("usage") or {}
             return Completion(
                 text=str(text or "").strip(),
                 model=str(data.get("model") or self.model),
                 input_tokens=int(usage.get("prompt_tokens") or 0),
                 output_tokens=int(usage.get("completion_tokens") or 0),
+                cut_off=choice.get("finish_reason") == "length",
             )
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ProviderError("the AI provider's answer could not be read") from exc
@@ -132,17 +165,9 @@ class OpenAICompatible:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        body = {
-            "model": self.model,
-            "messages": ([{"role": "system", "content": system}] if system else [])
-            + [{"role": "user", "content": user}],
-            "max_tokens": max_tokens,
-            "temperature": 0.2,
-            "stream": True,
-            "stream_options": {"include_usage": True},
-        }
+        body = self.body(system, user, max_tokens, stream=True)
         deadline = time.monotonic() + self.timeout_seconds
-        plain = False
+        plain, finish = False, ""
         try:
             with (
                 httpx.Client(
@@ -164,7 +189,7 @@ class OpenAICompatible:
                     response.read()  # it answered whole, as if not asked to stream
                     return self._read(response)
                 else:
-                    text, model, usage, _ = chat_chunks(response.iter_lines(), on_text, deadline)
+                    text, model, usage, finish = chat_chunks(response.iter_lines(), on_text, deadline)
         except httpx.TimeoutException as exc:
             raise ProviderTimeoutError(TIMED_OUT) from exc
         except httpx.HTTPError as exc:
@@ -176,6 +201,7 @@ class OpenAICompatible:
             model=model or self.model,
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
+            cut_off=finish == "length",
         )
 
 

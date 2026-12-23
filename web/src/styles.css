@@ -683,11 +683,17 @@ main.candidates-page { max-width: 1600px; margin-left: auto; margin-right: auto;
 .benefit-grid { display: grid; grid-template-columns: minmax(11rem, 1.1fr) minmax(9rem, 1fr) minmax(12rem, 1.4fr); gap: 0.45rem 0.75rem; align-items: start; }
 .benefit-grid input, .benefit-grid textarea { width: 100%; }
 .benefit-grid textarea { resize: vertical; min-height: 2.35rem; field-sizing: content; }
+.benefit-value-edit > textarea { flex: 1 1 100%; } /* a long value (1.254.1) wraps onto as many lines as it needs, as the remarks do */
 /* 1.249.0: a field Bola filled in from the client's own benefits, with what it said before */
 .bola-filled { display: flex; flex-direction: column; gap: 3px; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; background: color-mix(in srgb, var(--accent-soft) 70%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .bola-was { font-size: 11.5px; color: var(--muted); }
 .bola-was s { color: var(--muted); }
 .bola-tag { display: inline-block; font-size: 10.5px; font-weight: 650; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; }
+/* 1.254.1: what a reading leaves to look at: Check these beside Not placed (stacked when narrow, as in Bola's chat) */
+.reading-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.5rem 1.25rem; align-items: start; margin: 0.35rem 0; }
+.reading-lists ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
+.reading-lists li + li { margin-top: 0.15rem; }
+.reading-check { border-left: 3px solid #f59e0b; padding: 0.1rem 0 0.1rem 0.6rem; }
 .bola-fill-note { margin: 0.3rem 0 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--accent-soft); font-size: 0.85rem; }
 .benefit-head { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .benefit-item { display: flex; flex-direction: column; gap: 0.1rem; font-weight: 600; color: var(--ink); padding-top: 0.45rem; }
@@ -1539,10 +1545,14 @@ dialog.quick-add-dialog { box-sizing: border-box; width: min(46rem, calc(100% - 
 .grade-values { display: flex; flex-wrap: wrap; gap: 6px; }
 .grade-value, .grade-input { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; font-size: 12.5px; align-items: stretch; }
 .grade-value i, .grade-input i { font-style: normal; background: var(--accent-soft); color: var(--accent-dark, #5b3fd0); padding: 2px 9px; font-weight: 600; display: inline-flex; align-items: center; }
-.grade-value span { padding: 2px 10px; }
-.grade-input input { border: 0; border-radius: 0; min-height: 0; padding: 3px 8px; width: 9rem; }
-.benefit-value-edit .grade-input { display: flex; width: 100%; box-sizing: border-box; } /* each grade's box as wide as the value's */
-.benefit-value-edit .grade-input input { flex: 1; min-width: 0; width: auto; }
+.grade-value span { padding: 2px 10px; white-space: pre-wrap; }
+.grade-value.long { display: flex; width: 100%; border-radius: 10px; } /* a grade's whole entitlement (1.254.1): a line of its own */
+.grade-input input, .grade-input textarea { border: 0; border-radius: 0; min-height: 0; padding: 3px 8px; width: 9rem; }
+.benefit-grid .grade-input textarea { min-height: 0; box-shadow: none; }
+/* each grade's box as wide as the value's, its name in one column so the boxes line up (1.254.1) */
+.benefit-value-edit .grade-input { display: grid; grid-template-columns: minmax(5.5rem, 8.5rem) minmax(0, 1fr); width: 100%; box-sizing: border-box; border-radius: 10px; }
+.benefit-value-edit .grade-input i { white-space: normal; line-height: 1.25; padding: 4px 9px; }
+.benefit-value-edit .grade-input input, .benefit-value-edit .grade-input textarea { min-width: 0; width: 100%; }
 .benefit-value-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .grade-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
 .grade-chip { display: inline-flex; gap: 4px; align-items: center; background: var(--accent-soft); color: var(--accent-dark, #5b3fd0); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12.5px; font-weight: 600; }

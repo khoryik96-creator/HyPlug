@@ -77,6 +77,23 @@ describe("a client's benefits given to Bola", () => {
     expect(window.location.hash).toBe(`#/companies/${NORTHWIND.id}`);
   });
 
+  it("lists what Bola's own check of its reading found beside Not placed, so nothing is lost quietly (1.254.1)", async () => {
+    const check = "RM 2,000 in \u201cMedical: RM 2,000 a year, family included\u201d";
+    serve({ read: reading({ checkThese: [check] }) });
+    posting();
+    window.location.hash = `#/companies/${NORTHWIND.id}`;
+    renderWithClient(<Bola permissions={EDITOR} />);
+    const chat = await openChat();
+    const box = within(chat).getByLabelText("Ask Bola");
+    paste(box, PASTED);
+    fireEvent.change(box, { target: { value: "fill these benefits" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    const checks = await within(chat).findByRole("region", { name: "Check these" });
+    expect(within(checks).getByText(check)).toBeTruthy();
+    expect(checks.textContent).toContain("compare them with the form before you save");
+    expect(within(within(chat).getByRole("region", { name: "Not placed" })).getByText("Free parking")).toBeTruthy();
+  });
+
   it("asks one short question when the paste comes without words", async () => {
     serve();
     const fetch = posting();

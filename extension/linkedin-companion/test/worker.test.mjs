@@ -270,6 +270,16 @@ test("Find HR says plainly when a People page that has loaded shows no number, a
     'a sign-in wall (the reader stops) still says sign in');
 });
 
+test("Find HR never blames loading or sign-in for a People page LinkedIn changed (companion 1.25.3)", async () => {
+  let reads = 0;
+  const changed = browser({page: () => { reads++; return {loading: true, changed: true}; }, fast: true});
+  changed.context.hiringplugCompanion.DEADLINES.noNumber = 0;
+  const {error} = await changed.send({action: 'companyId', args: {operation_id: 'a'.repeat(32), company_url: company}});
+  assert.match(error, /^The page loaded, but LinkedIn has changed how it shows a company's people/);
+  assert.doesNotMatch(error, /signed in|did not finish loading/);
+  assert.equal(reads, 1, 'it stops once the page has stayed so for its time');
+});
+
 test("Find HR waits for a People page's number drawn a while after its first cards (companion 1.25.1)", async () => {
   let reads = 0;
   const late = browser({page: () => (++reads <= 12 ? {loading: true, no_number: true} : {company_name: 'Northwind Trading', company_id: '1001'}), fast: true});

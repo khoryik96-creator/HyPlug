@@ -237,3 +237,54 @@ def test_tabs_stay_column_gaps_and_soft_breaks_new_lines() -> None:
     assert profile.fullName.quote in text
     jobs = [(j.title and j.title.value, j.company and j.company.value) for j in profile.experience]
     assert ("Finance Manager", "Gemilang Retail Sdn Bhd") in jobs
+
+
+def benefits_matrix() -> bytes:
+    # A made-up grade matrix: a cell merged across the grades and a cell of two paragraphs.
+    doc = Document()
+    table = doc.add_table(rows=3, cols=3)
+    for i, text in enumerate(["ITEM", "EXECUTIVE", "MANAGER"]):
+        table.cell(0, i).text = text
+    table.cell(1, 0).text = "Hospitalisation leave"
+    table.cell(1, 1).merge(table.cell(1, 2)).text = "60 days a year, all grades"
+    table.cell(2, 0).text = "Medical leave"
+    tiers = table.cell(2, 1)
+    tiers.text = "14 days (below 2 years)"
+    tiers.add_paragraph("18 days (2 years or more)")
+    table.cell(2, 2).text = "22 days"
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
+def test_a_benefits_table_is_read_a_row_a_line_with_every_grade_under_its_column() -> None:
+    # Read for a CV, the merged cell was said once and a cell's second paragraph went to a line of
+    # its own, so the AI could not tell which grade a value was for (1.254.1).
+    result = extract(benefits_matrix(), ocr=None, grid=True)
+    assert result.text is not None
+    lines = result.text.split("\n")
+    assert "Hospitalisation leave | 60 days a year, all grades | 60 days a year, all grades" in lines
+    assert "Medical leave | 14 days (below 2 years); 18 days (2 years or more) | 22 days" in lines
+    cv = extract(benefits_matrix(), ocr=None)
+    assert cv.text is not None
+    assert "18 days (2 years or more)" in cv.text.split("\n"), "a CV is read as before"
+
+
+def test_a_word_table_typed_with_spaces_is_read_as_cells_in_grid_mode() -> None:
+    doc = Document()
+    for line in (
+        "ITEM          EXECUTIVE           MANAGER",
+        "Outpatient    RM1,200 (single) /  RM1,800 (single) /",
+        "              RM2,000 (married)   RM3,000 (married)",
+        "Dental        RM300 per yr        RM500 per yr",
+    ):
+        doc.add_paragraph(line)
+    out = io.BytesIO()
+    doc.save(out)
+    result = extract(out.getvalue(), ocr=None, grid=True)
+    assert result.text is not None
+    lines = result.text.split("\n")
+    assert "Outpatient | RM1,200 (single) / RM2,000 (married) | RM1,800 (single) / RM3,000 (married)" in lines
+    cv = extract(out.getvalue(), ocr=None)
+    assert cv.text is not None
+    assert "Dental RM300 per yr RM500 per yr" in cv.text.split("\n"), "a CV is read as before"

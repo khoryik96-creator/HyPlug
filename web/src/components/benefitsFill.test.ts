@@ -7,7 +7,7 @@ import { fillFrom } from "./benefitsFill";
 const row = <T,>(item: T): Row<T> => ({ item, hint: "", retired: false });
 const reading: Schemas["CompanyBenefitsReading"] = {
   id: "brd_1", companyId: "comp_1", status: "done", source: "text", fileName: null, error: null, items: 5, found: 4,
-  createdAt: "2026-12-21T00:00:00Z", grades: ["executive", "Manager"], notPlaced: ["Company laptop"],
+  createdAt: "2026-12-21T00:00:00Z", grades: ["executive", "Manager"], notPlaced: ["Company laptop"], checkThese: [],
   benefits: [
     { key: "annual_leave", byGrade: [{ grade: "Executive", value: "18 days" }, { grade: "manager", value: "21 days" }] },
     { key: "dental_optical", value: "Covered", remarks: null },

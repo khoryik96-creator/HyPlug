@@ -112,7 +112,7 @@ components:
     TodayKind:
       type: string
       enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet,
-        mention, task, feedback_due, automation_approval, lead_follow_up, waiting, possible_match]
+        mention, task, feedback_due, automation_approval, lead_follow_up, possible_match]
       description: >
         Only your own work, of what you may see (1.196.4).
         offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for
@@ -134,8 +134,6 @@ components:
         may, every approver's (automations:approve);
         lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up;
         Leads › Today lists everyone's) (leads:read);
-        waiting: candidates waiting over 7 days in an open stage, one row per job, on the open jobs you own
-        (pipeline:read; those at Submitted are no_feedback);
         possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match
         by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0;
         pipeline:read, candidates:read and documents:read).

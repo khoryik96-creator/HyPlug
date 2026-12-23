@@ -232,7 +232,8 @@ def answer_json(text: str) -> dict[str, Any] | None:
     if start < 0 or end <= start:
         return None
     try:
-        value = json.loads(clean[start : end + 1])
+        # not strict: a line break written as it is inside a value is a line break
+        value = json.loads(clean[start : end + 1], strict=False)
     except ValueError:
         return None
     return value if isinstance(value, dict) else None

@@ -75,17 +75,6 @@ func (a todaySources) AtStage(ctx context.Context, tx pgx.Tx, jobIDs []string, s
 	return out, err
 }
 
-func (a todaySources) Waiting(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]today.JobWaiting, error) {
-	rows, err := a.m.Pipeline.ProgressOf(ctx, tx, jobIDs)
-	out := make([]today.JobWaiting, 0, len(rows))
-	for _, r := range rows {
-		if r.Waiting > 0 {
-			out = append(out, today.JobWaiting{JobID: r.JobID, InStage: r.WaitingIn})
-		}
-	}
-	return out, err
-}
-
 func (a todaySources) Interviews(ctx context.Context, tx pgx.Tx, userID string, from, to time.Time) ([]today.Interview, error) {
 	rows, err := a.m.Interviews.UpcomingFor(ctx, tx, userID, from, to)
 	out := make([]today.Interview, len(rows))
