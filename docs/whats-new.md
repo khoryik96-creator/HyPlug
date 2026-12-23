@@ -24,6 +24,10 @@ number is not the top one here.
 - Settings › JobAdder import, Waiting list: leave out what you do not want before Make live: one row, those you tick, or all that match a search. A company's contacts, jobs and placements stay out with it; HyPlug says how many first. Nothing is deleted: Undo, or Put back under Left out.
 - Open a row and press Edit to correct what comes in: a name, email or phone, the company of a contact or job, a placement's missing start date. What JobAdder sent stays shown under it, and a newer upload keeps your changes.
 
+## 1.254.11
+
+- Several scanned CVs read, or CV previews made, at the same moment could stop the part of HyPlug that reads CVs and recorded calls until it started again. They now wait their turn, which takes a moment, and nothing stops.
+
 ## 1.254.10
 
 - After you edit a formatted CV, its preview, its PDF and what a client sees on a link show the whole CV again, not only the summary. CVs already edited are put right on their own within a few hours of the update.

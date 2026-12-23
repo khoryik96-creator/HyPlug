@@ -18,6 +18,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from ..pdfium import ONE_AT_A_TIME
 from .limits import DocumentRejectedError, Limits
 from .ocr_grid import LARGER, ReadWord, read_tables
 from .ocr_layout import APART, ROWS, by_column, cells_apart, in_pieces, without_scraps, words
@@ -109,7 +110,8 @@ class TesseractOcr:
         pytesseract.pytesseract.tesseract_cmd = self.binary
         result = OcrPages()
         deadline = time.monotonic() + limits.ocr_total_deadline_seconds
-        document = pypdfium2.PdfDocument(data)
+        with ONE_AT_A_TIME:
+            document = pypdfium2.PdfDocument(data)
         try:
             for position, number in enumerate(pages):
                 if position >= limits.max_ocr_pages or time.monotonic() > deadline:
@@ -128,7 +130,8 @@ class TesseractOcr:
                     result.skipped.append(number)
                     result.slow = True
         finally:
-            document.close()
+            with ONE_AT_A_TIME:
+                document.close()
         return result
 
     def read_image(self, data: bytes, limits: Limits, *, grid: bool = False) -> str | None:
@@ -279,15 +282,16 @@ def _keeps(plain: str, read: str) -> bool:
 
 
 def _render(document: Any, number: int, limits: Limits) -> Any | None:
-    page = document[number - 1]
-    try:
-        width, height = page.get_size()
-        scale = limits.ocr_dpi / 72
-        if width * scale * height * scale > limits.max_image_pixels:
-            return None
-        return page.render(scale=scale).to_pil().convert("L")
-    finally:
-        page.close()
+    with ONE_AT_A_TIME:
+        page = document[number - 1]
+        try:
+            width, height = page.get_size()
+            scale = limits.ocr_dpi / 72
+            if width * scale * height * scale > limits.max_image_pixels:
+                return None
+            return page.render(scale=scale).to_pil().convert("L")
+        finally:
+            page.close()
 
 
 def _visually_blank(image: Any) -> bool:
