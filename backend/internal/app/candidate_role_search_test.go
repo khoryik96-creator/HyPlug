@@ -255,17 +255,18 @@ func TestTheAICandidateSearchReadsTheBestForTheRoleFirst(t *testing.T) {
 	aiConn := aiConnFor(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
-	for _, title := range []string{"Business Analyst", "Senior Business Analyst", "Head of Business Analysis", "Chief Executive Officer"} { // oldest first
+	for _, title := range []string{"Business Analyst", "Senior Business Analyst", "Product Owner", "Head of Business Analysis", "Chief Executive Officer"} { // oldest first
 		c := a.createCandidate(token, map[string]any{"firstName": "Mei", "currentTitle": title})
 		withCV(t, a, aiConn, token, c.Id, "Worked as a business analyst.")
 	}
-	res := a.request(http.MethodPost, "/v1/talent-searches", token, map[string]any{"search": map[string]any{"boolean": `"business analyst"`}, "rank": 2})
+	res := a.request(http.MethodPost, "/v1/talent-searches", token, map[string]any{"search": map[string]any{"boolean": `"business analyst"`}, "rank": 3})
 	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 	var search api.TalentSearch
 	res.JSON(&search)
 	var asked api.TalentRankJob
 	require.NoError(t, json.Unmarshal(claimAIJobWhere(t, aiConn, "searchId", search.Id).Payload, &asked))
-	require.Len(t, asked.Candidates, 2)
-	assert.Contains(t, asked.Candidates[0].Profile, "Current title: Business Analyst")
-	assert.Contains(t, asked.Candidates[1].Profile, "Current title: Senior Business Analyst")
+	require.Len(t, asked.Candidates, 3)
+	for i, title := range []string{"Business Analyst", "Senior Business Analyst", "Product Owner"} {
+		assert.Contains(t, asked.Candidates[i].Profile, "Current title: "+title)
+	}
 }

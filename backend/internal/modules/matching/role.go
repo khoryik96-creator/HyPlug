@@ -84,6 +84,7 @@ type Role struct {
 	Name  string
 	names []roleName
 	read  reading
+	grade bool // a grade banks have too: asked for a VP, a bank's is one
 }
 
 // roleName is one name for the role, as its title words.
@@ -99,6 +100,11 @@ type roleName struct {
 // NewRole reads a role and its other names (OtherNames).
 func NewRole(name string, others []string) Role {
 	r := Role{Name: name, read: readTitle(name, "")}
+	for _, p := range findAll(name, levelPhrases) {
+		if _, ok := bankGrades[p.words]; ok {
+			r.grade = true
+		}
+	}
 	for _, n := range append([]string{name}, others...) {
 		t := roleName{all: titleWords(n)}
 		t.level, t.leveled = TitleLevel(n)
@@ -177,6 +183,9 @@ func (r Role) Place(people []RolePerson, now time.Time) []RolePlace {
 	}
 	titles := map[string]seen{} // many share a title
 	look := func(title, company string) seen {
+		if r.grade {
+			company = ""
+		}
 		key := title + "\x00"
 		if aBank.MatchString(company) {
 			key += "bank"

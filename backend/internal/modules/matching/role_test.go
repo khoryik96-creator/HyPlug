@@ -135,6 +135,10 @@ func TestABanksVicePresidentIsAMiddleGrade(t *testing.T) {
 	_, apart, places := orderOf("credit risk manager", nil, atBank, elsewhere)
 	assert.Equal(t, []string{"elsewhere"}, apart)
 	assert.Empty(t, places["bank"].Mismatch)
+
+	fits, apart, _ := orderOf("Vice President", nil, atBank, elsewhere)
+	assert.ElementsMatch(t, []string{"bank", "elsewhere"}, fits, "asked for a vice president, a bank's is one")
+	assert.Empty(t, apart)
 }
 
 // Meaning orders within a place and finds the role under another name, but
