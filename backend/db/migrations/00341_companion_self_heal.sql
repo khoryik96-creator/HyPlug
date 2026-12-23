@@ -41,7 +41,8 @@ ALTER TABLE companion_fix
   ADD COLUMN origin     text NOT NULL DEFAULT 'owner' CHECK (origin IN ('owner', 'auto')),
   ADD COLUMN confidence text CHECK (confidence IN ('high', 'medium')),
   ADD COLUMN note       text CHECK (note IS NULL OR length(note) <= 300),
-  -- {"sent": [sample ids], "failingPages", "rescuedPages", "workingPages", "reporters", "days", "baseline": {"<read>": {"worked", "failed"}}}
+  -- {"pages": [{"id", "kind", "by" (a number, never who), "day"}], "failingPages", "rescuedPages", "workingPages", "reporters",
+  --  "baseline": {"<read>": {"worked", "failed"}}}
   ADD COLUMN evidence   jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(evidence) = 'object' AND length(evidence::text) <= 16384),
   -- {"since", "reports", "dropped", "reads": {"<read>": {"worked", "failed", "fellBack"}}}: how its reads went, counts only.
   ADD COLUMN outcome    jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(outcome) = 'object' AND length(outcome::text) <= 16384),
@@ -111,7 +112,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   UNION
   SELECT r.tenant_id FROM companion_read r WHERE r.day >= current_date - 1
    GROUP BY r.tenant_id, r.read, r.companion_version
-  HAVING sum(r.failed) >= 3 AND sum(r.failed) >= sum(r.worked)
+  HAVING sum(r.failed) >= 3 AND sum(r.failed) * 5 >= sum(r.worked) + sum(r.failed)
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION companion_heal_due() FROM PUBLIC;

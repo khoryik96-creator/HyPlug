@@ -2235,20 +2235,22 @@ for each of their jobs, with **Score fit** / **Score again**.
   way when LinkedIn redrew the page. HyPlug hears which reads only coped that
   way and which gave something unsure: **Coped** and **Unsure** beside Worked
   and Failed in Settings › LinkedIn companion. When a read failed 3 times in a
-  day, at least as often as it worked, on 2 different pages, HyPlug makes a
-  fix by itself: from the private samples of the pages it failed on and of
-  pages it still worked on, first without the AI, then with the agency's
-  (*LinkedIn fixes*, 3 asks a day at most). Every candidate is scored on all
-  those pages: it must find the right thing where the read failed and the same
-  thing as before where it worked. **When LinkedIn changes a page** in the
-  same settings says how far HyPlug goes (its own permission, audited):
+  day, at least one time in 5 (LinkedIn often changes a page for some people
+  first), on 2 different pages, HyPlug makes a fix by itself: from the private
+  samples of the pages it failed on and of pages it still worked on, first
+  without the AI, then with the agency's (*LinkedIn fixes*, 3 asks a day at
+  most). Every candidate is scored on all those pages: it must find the right
+  thing where the read failed and the same thing as before where it worked.
+  **When LinkedIn changes a page** in the same settings says how far HyPlug
+  goes (its own permission, audited):
   - *Try a fix by itself* (the default): a sure fix (right on 2 or more failed
     pages from 2 people or 2 days, and on a page that worked; 6 places at
     most; no place that decides who or what is read) is **tried** by the
     agency's companions only, for an hour at least and two days at most. It is
     kept when the read works again, and taken back within minutes when the
     read still fails, another read gets worse, or 2 companions stopped trying
-    it. Two taken back in a week pause that read for a week.
+    it. Two taken back in a week pause that read for a week, and one an owner
+    or admin said no to is not tried again by itself for a month.
   - *Only suggest a fix*: made and checked, applied by an owner or admin.
   - *Do nothing until I ask*: as before 1.255.0.
   The panel shows each fix with its **checks** ("Right on all 3 pages the

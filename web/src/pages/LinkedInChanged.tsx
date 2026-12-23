@@ -9,8 +9,8 @@
 // its reads, to keep now or stop, and what became of it. When nothing can fix
 // it, it says so. The newest failure comes first, marked Latest; those of
 // companions older than the newest one in use are folded below, as updating
-// those companions comes before copying or fixing them, but never one with a
-// fix in force, on trial or to decide on (1.254.1).
+// those companions comes before copying or fixing them, but never one with a fix
+// in force, being tried or to decide on: it works on every companion (1.254.1).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useState } from "react";
 
@@ -37,8 +37,8 @@ function shown(f: Fix): boolean {
   return takenBack && Boolean(f.decidedAt) && Date.now() - new Date(f.decidedAt ?? "").getTime() < SAID_FOR;
 }
 
-/** A read LinkedIn's change broke: failed 3 times or more, at least as often as it worked, with a sample kept. */
-const broken = (r: Read) => Boolean(r.sampleAt) && r.failed >= 3 && r.failed >= r.worked;
+/** A read LinkedIn's change broke: it failed at least one time in 5 (some people see a change first; one slow page among many is not one), with a sample kept. */
+const broken = (r: Read) => Boolean(r.sampleAt) && r.failed > 0 && r.failed * 5 >= r.worked + r.failed;
 
 const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.";
 
@@ -47,7 +47,7 @@ interface Changed { read: string; version: string; count?: Read; fixes: Fix[] }
 /** When it last failed, or a fix for it was last asked for. */
 const lastSeen = (c: Changed) => Date.parse(c.count?.lastFailedAt ?? c.count?.sampleAt ?? c.fixes[0]?.askedAt ?? "") || 0;
 
-/** Each read and companion version that keeps failing with a sample kept, or has a fix to show: the latest failure first, each with its newest fix first. */
+/** Each read and companion version LinkedIn's change broke, or with a fix to show: the latest failure first, each with its newest fix first. */
 export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
   const byKey = new Map<string, Changed>();
   const of = (read: string, version: string) => {
@@ -65,8 +65,9 @@ export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
   return [...byKey.values()].sort((a, b) => lastSeen(b) - lastSeen(a));
 }
 
-/** A fix in force, being suggested, on trial or waiting for Apply: never folded away, whatever companion it was made on. */
-const fixOpen = (c: Changed) => c.fixes.some((f) => ["suggesting", "ready", "trial", "applied"].includes(f.status));
+/** A fix in force, being tried, suggested or waiting for Apply: never folded away, whatever companion it was made on. */
+const OPEN = new Set<Fix["status"]>(["suggesting", "ready", "trial", "applied"]);
+const fixOpen = (c: Changed) => c.fixes.some((f) => OPEN.has(f.status));
 
 /** The newer of two companion versions. */
 const newer = (a: string, b: string) => (companionAtLeast(b, a) ? b : a);
@@ -83,7 +84,7 @@ export function LinkedInChanged({ latest = __COMPANION_VERSION__ }: { latest?: s
   const old = changed.filter((c) => !companionAtLeast(c.version, inUse) && !fixOpen(c));
   const current = changed.filter((c) => !old.includes(c));
   const newestFailure = current.find((c) => (c.count?.failed ?? 0) > 0);
-  const failedOnNewest = reads.some((r) => r.failed > 0 && companionAtLeast(r.companionVersion, inUse));
+  const failedOnNewest = reads.filter((r) => r.failed > 0 && companionAtLeast(r.companionVersion, inUse));
   return (
     <section className="panel linkedin-changed" aria-labelledby="linkedin-changed">
       <h3 id="linkedin-changed">LinkedIn changed a page</h3>
@@ -99,9 +100,11 @@ export function LinkedInChanged({ latest = __COMPANION_VERSION__ }: { latest?: s
       )}
       {!current.some((c) => companionAtLeast(c.version, inUse)) && (
         <p className="small">
-          {failedOnNewest
-            ? `Reads failed on companion ${inUse} too, the newest in use, with no page sample kept to copy.`
-            : `Nothing has failed on companion ${inUse}, the newest in use, in the last 7 days.`}
+          {failedOnNewest.length === 0
+            ? `Nothing has failed on companion ${inUse}, the newest in use, in the last 7 days.`
+            : failedOnNewest.every((r) => r.sampleAt)
+              ? `On companion ${inUse}, the newest in use, a read fails only now and then.`
+              : `Reads failed on companion ${inUse} too, the newest in use, with no page sample kept to copy.`}
         </p>
       )}
       {current.map((c) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} newest={c === newestFailure} />)}

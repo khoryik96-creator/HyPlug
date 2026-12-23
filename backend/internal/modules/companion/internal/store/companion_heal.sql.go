@@ -12,26 +12,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const appliedOutcomes = `-- name: AppliedOutcomes :many
-SELECT id, read, outcome FROM companion_fix WHERE status = 'applied' ORDER BY id
+const appliedFixes = `-- name: AppliedFixes :many
+SELECT id, tenant_id, read, companion_version, status, reason, changes, model, asked_by, asked_at, decided_by, decided_at, origin, confidence, note, evidence, outcome, trial_started_at, trial_ends_at FROM companion_fix WHERE status = 'applied' ORDER BY id
 `
 
-type AppliedOutcomesRow struct {
-	ID      string
-	Read    string
-	Outcome []byte
-}
-
-func (q *Queries) AppliedOutcomes(ctx context.Context) ([]AppliedOutcomesRow, error) {
-	rows, err := q.db.Query(ctx, appliedOutcomes)
+func (q *Queries) AppliedFixes(ctx context.Context) ([]CompanionFix, error) {
+	rows, err := q.db.Query(ctx, appliedFixes)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AppliedOutcomesRow
+	var items []CompanionFix
 	for rows.Next() {
-		var i AppliedOutcomesRow
-		if err := rows.Scan(&i.ID, &i.Read, &i.Outcome); err != nil {
+		var i CompanionFix
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Read,
+			&i.CompanionVersion,
+			&i.Status,
+			&i.Reason,
+			&i.Changes,
+			&i.Model,
+			&i.AskedBy,
+			&i.AskedAt,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.Origin,
+			&i.Confidence,
+			&i.Note,
+			&i.Evidence,
+			&i.Outcome,
+			&i.TrialStartedAt,
+			&i.TrialEndsAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -50,7 +64,7 @@ SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.fail
   FROM companion_read r
  WHERE r.day >= current_date - 1
  GROUP BY r.read, r.companion_version
-HAVING sum(r.failed) >= 3 AND sum(r.failed) >= sum(r.worked) AND max(r.last_failed_at) IS NOT NULL
+HAVING sum(r.failed) >= 3 AND sum(r.failed) * 5 >= sum(r.worked) + sum(r.failed) AND max(r.last_failed_at) IS NOT NULL
  ORDER BY sum(r.failed) DESC, r.read, r.companion_version DESC
 `
 
@@ -63,8 +77,8 @@ type FailingReadsRow struct {
 	Pages            int32
 }
 
-// Today's and yesterday's reads by companion version that failed 3 times or more and at least as often as they worked,
-// with how many different pages kept in the last day show it.
+// Today's and yesterday's reads by companion version that failed 3 times or more and at least one time in 5 (domain_heal.go,
+// healShare), with how many different pages kept in the last day show it.
 func (q *Queries) FailingReads(ctx context.Context) ([]FailingReadsRow, error) {
 	rows, err := q.db.Query(ctx, failingReads)
 	if err != nil {
@@ -154,6 +168,23 @@ func (q *Queries) ForgetOldPool(ctx context.Context) error {
 	return err
 }
 
+const forgetReadWith = `-- name: ForgetReadWith :exec
+DELETE FROM companion_heal_sample
+ WHERE kind <> 'failed' AND kept_at >= $1::timestamptz AND found ?| $2::text[]
+`
+
+type ForgetReadWithParams struct {
+	Since  time.Time
+	Places []string
+}
+
+// Pages read since a fix now taken back was applied: what its places found there may be wrong, and the next fix would be
+// checked on it.
+func (q *Queries) ForgetReadWith(ctx context.Context, arg ForgetReadWithParams) error {
+	_, err := q.db.Exec(ctx, forgetReadWith, arg.Since, arg.Places)
+	return err
+}
+
 const getHealSetting = `-- name: GetHealSetting :one
 SELECT mode, version FROM companion_heal_setting
 `
@@ -195,7 +226,7 @@ func (q *Queries) HealDueTenants(ctx context.Context) ([]string, error) {
 }
 
 const healFixes = `-- name: HealFixes :many
-SELECT id, read, origin, status, asked_at, decided_at, decided_by FROM companion_fix
+SELECT id, read, origin, status, asked_at, decided_at, decided_by, reason FROM companion_fix
  WHERE status IN ('suggesting', 'ready', 'trial') AND asked_at >= now() - interval '30 days'
     OR asked_at >= now() - interval '8 days' OR decided_at >= now() - interval '8 days'
  ORDER BY asked_at DESC, id
@@ -209,6 +240,7 @@ type HealFixesRow struct {
 	AskedAt   time.Time
 	DecidedAt *time.Time
 	DecidedBy *string
+	Reason    *string
 }
 
 // What the rules look at: every fix being made, ready or tried, and those of the last 8 days.
@@ -229,6 +261,7 @@ func (q *Queries) HealFixes(ctx context.Context) ([]HealFixesRow, error) {
 			&i.AskedAt,
 			&i.DecidedAt,
 			&i.DecidedBy,
+			&i.Reason,
 		); err != nil {
 			return nil, err
 		}
@@ -445,6 +478,41 @@ type ReadyAgainParams struct {
 func (q *Queries) ReadyAgain(ctx context.Context, arg ReadyAgainParams) error {
 	_, err := q.db.Exec(ctx, readyAgain, arg.Note, arg.At, arg.ID)
 	return err
+}
+
+const refusedChanges = `-- name: RefusedChanges :many
+SELECT changes FROM companion_fix
+ WHERE read = $1 AND status IN ('dismissed', 'rolled_back', 'undone') AND decided_by <> $2::text
+   AND reason IS DISTINCT FROM $3::text AND decided_at >= now() - interval '30 days'
+ ORDER BY decided_at DESC, id LIMIT 20
+`
+
+type RefusedChangesParams struct {
+	Read     string
+	System   string
+	Replaced string
+}
+
+// What the fixes of a read changed that an owner or admin dismissed, stopped or undid in the last 30 days (not one
+// a newer fix they applied replaced).
+func (q *Queries) RefusedChanges(ctx context.Context, arg RefusedChangesParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, refusedChanges, arg.Read, arg.System, arg.Replaced)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var changes []byte
+		if err := rows.Scan(&changes); err != nil {
+			return nil, err
+		}
+		items = append(items, changes)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const removeOverride = `-- name: RemoveOverride :exec

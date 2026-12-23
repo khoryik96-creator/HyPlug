@@ -14,12 +14,13 @@ func ago(d time.Duration) *time.Time { t := healNow.Add(-d); return &t }
 func TestAFixIsAskedForOnlyWhenAReadKeepsFailingOnMoreThanOnePage(t *testing.T) {
 	failing := FailingRead{Read: "company_about", Worked: 1, Failed: 4, LastFailedAt: healNow.Add(-time.Minute), Pages: 2}
 	assert.True(t, HealDue(failing, nil, healNow))
+	assert.True(t, HealDue(FailingRead{Read: "company_about", Worked: 16, Failed: 4, LastFailedAt: healNow, Pages: 2}, nil, healNow), "LinkedIn changed it for one in five")
 	for name, change := range map[string]func(r *FailingRead){
-		"twice only":           func(r *FailingRead) { r.Failed = 2 },
-		"works more often":     func(r *FailingRead) { r.Worked = 5 },
-		"not lately":           func(r *FailingRead) { r.LastFailedAt = healNow.Add(-3 * time.Hour) },
-		"one page shows it":    func(r *FailingRead) { r.Pages = 1 },
-		"no page of it at all": func(r *FailingRead) { r.Pages = 0 },
+		"twice only":             func(r *FailingRead) { r.Failed = 2 },
+		"fewer than one in five": func(r *FailingRead) { r.Worked = 17 },
+		"not lately":             func(r *FailingRead) { r.LastFailedAt = healNow.Add(-3 * time.Hour) },
+		"one page shows it":      func(r *FailingRead) { r.Pages = 1 },
+		"no page of it at all":   func(r *FailingRead) { r.Pages = 0 },
 	} {
 		r := failing
 		change(&r)
@@ -154,6 +155,16 @@ func TestWhatAReadyFixWaitsFor(t *testing.T) {
 	assert.Equal(t, NoteSuggest, WaitsFor(file, auto, "", HealSuggest, true, false))
 	assert.Equal(t, NoteCompanion, WaitsFor(file, auto, "", HealTrial, false, false))
 	assert.Equal(t, NoteOther, WaitsFor(file, auto, "", HealTrial, true, true))
+}
+
+func TestAFixAnOwnerSaidNoToIsKnownByWhatItGivesAPlace(t *testing.T) {
+	recipe := func(css string) []Recipe {
+		return []Recipe{{"v": 1.0, "from": "main", "steps": []any{map[string]any{"find": css}}}}
+	}
+	fix := []FixChange{{Key: "about.name", RecipesAfter: recipe("strong")}, {Key: "about.facts", RecipesAfter: recipe("em")}}
+	assert.True(t, SaidNoTo(fix, []FixChange{{Key: "about.facts", RecipesAfter: recipe("em")}}), "one of its places is enough")
+	assert.False(t, SaidNoTo(fix, []FixChange{{Key: "about.name", RecipesAfter: recipe("b")}, {Key: "about.overview", RecipesAfter: recipe("em")}}))
+	assert.False(t, SaidNoTo(fix, nil))
 }
 
 func make7() []FixChange {

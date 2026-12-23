@@ -652,12 +652,14 @@
   // A company page's name and its own header (companion 1.25.3). The older pages head the page with an h1; LinkedIn's
   // newer ones have none: the name is an h2 in the page's top card (componentkey "pages.topCard.<number>"), and the
   // section around it holds the whole page, so the header is the card alone. Never a card in the side column; and with
-  // a top card drawn, its own heading or none yet, never one elsewhere (a dialog's, another company's card).
+  // a top card drawn, its own heading or none yet, never one elsewhere (a dialog's, another company's card). Since
+  // 1.26.0 a place read by recipe (company.heading), held to the same.
   const topCard = '[componentkey^="pages.topCard"]';
   function companyHeading() {
     const card = [...document.querySelectorAll(topCard)].find(node=>visible(node) && !node.closest('aside, nav, header, [role="complementary"], [role="navigation"]'));
-    if (card) return [...card.querySelectorAll('h1, h2')].find(node=>visible(node) && text(node));
-    return recipes() ? first(document, 'company.heading') : [...document.querySelectorAll('main h1, h1')].find(visible);
+    const heading = recipes() ? first(document, 'company.heading') : card ? [...card.querySelectorAll('h1, h2')].find(node=>visible(node) && text(node)) :
+      [...document.querySelectorAll('main h1, h1')].find(visible);
+    return heading && (!card || card.contains(heading)) ? heading : null;
   }
   const companyHeader = heading => heading.closest(topCard) || heading.closest(css('company.header')) || heading.parentElement?.parentElement;
   // The number in the top card's own key. LinkedIn does not say what it numbers, so it never stands alone: it only

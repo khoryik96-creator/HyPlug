@@ -4,13 +4,18 @@
 // "N associated members" in a card of its own below the header: the header's one number is then in an
 // HTTP-valued connections link (companion 1.25.1). A number is never taken from the side column's
 // affiliated pages or "People also viewed" companies.
+// Each test runs with the page's heading read by recipe (1.26.0), as the worker puts the readers into a tab, and
+// without, as reader.js reads it by itself.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {test} from 'node:test';
+import {test as once} from 'node:test';
 
-const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
-const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../reader.js', import.meta.url), 'utf8');
+import {bundle, JSDOM, read as file} from './bundle.mjs';
+
+const SOURCES = {'': bundle('reader.js'), ', without recipes': file('linkedinfind.js') + '\n;\n' + file('reader.js')};
+let source = '';
+const test = (name, run) => {
+  for (const [how, files] of Object.entries(SOURCES)) once(name + how, () => { source = files; run(); });
+};
 
 const OWN = 'https://www.linkedin.com/company/northwind-trading/';
 const ids = list => encodeURIComponent(JSON.stringify(list));

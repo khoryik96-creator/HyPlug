@@ -47,10 +47,17 @@ func setSelfHeal(t *testing.T, a *testApp, token, mode string, version, status i
 // answeredFix answers the newest fix's job with a new place for key, as sure as said.
 func answeredFix(t *testing.T, a *testApp, aiConn *pgx.Conn, owner, key string, sure api.CompanionFixConfidence) api.CompanionFix {
 	t.Helper()
+	return answeredWith(t, a, aiConn, owner, key, sure, nameRecipe(t))
+}
+
+func answeredWith(t *testing.T, a *testApp, aiConn *pgx.Conn, owner, key string, sure api.CompanionFixConfidence, recipes *[]api.CompanionFindRecipe) api.CompanionFix {
+	t.Helper()
 	job := claimAIJobWhere(t, aiConn, "fixId", newestFix(t, a, owner).Id)
 	var asked api.CompanionSuggestFixJob
 	require.NoError(t, json.Unmarshal(job.Payload, &asked))
-	answerAIJob(t, a, aiConn, job, api.JobKindCompanionFixSuggested, aboutAnswer(t, asked, key, sure))
+	answer := aboutAnswer(t, asked, key, sure)
+	answer.Proposals[0].Recipes = recipes
+	answerAIJob(t, a, aiConn, job, api.JobKindCompanionFixSuggested, answer)
 	return newestFix(t, a, owner)
 }
 
@@ -347,6 +354,73 @@ func TestAnAppliedFixTheCompanionsFallBackFromIsUndone(t *testing.T) {
 	assert.Contains(t, problems[i].Text, "did not work and was taken back at 1 company")
 }
 
+// fixesWereDaysAgo has every fix of an agency asked for and decided that much earlier.
+func fixesWereDaysAgo(t *testing.T, tenantID string, days int) {
+	t.Helper()
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE companion_fix SET asked_at = asked_at - make_interval(days => $2),
+		decided_at = decided_at - make_interval(days => $2) WHERE tenant_id = $1`, tenantID, days)
+	require.NoError(t, err)
+}
+
+func TestAFixAnOwnerStoppedIsNotTriedAgainByItself(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	stopped := tried(t, a, aiConn, tenant)
+	decideFix(t, a, owner, stopped.Id, "undo", http.StatusOK)
+	fixesWereDaysAgo(t, tenant.ID, 8)
+	reportHeal(t, a, recruiter, healed{reads: map[string][2]int{"company_about": {0, 3}}})
+	again := answeredFix(t, a, aiConn, owner, "about.name", api.CompanionFixConfidenceHigh)
+	require.NotEqual(t, stopped.Id, again.Id, "a week later it looks again")
+	assert.Equal(t, api.CompanionFixStatusReady, again.Status)
+	note, _ := again.Note.Get()
+	assert.Equal(t, companion.NoteRefused, note)
+	assert.Nil(t, servedLocations(t, a, recruiter).Heal.Trial)
+}
+
+func TestAFixANewerOneReplacedIsNoRefusalAndHealingGoesOn(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	first := tried(t, a, aiConn, tenant)
+	decideFix(t, a, owner, first.Id, "apply", http.StatusOK)
+	fixesWereDaysAgo(t, tenant.ID, 2)
+	res := a.request(http.MethodPost, "/v1/companion/fixes", owner, map[string]any{"read": "company_about", "companionVersion": healVersion})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	other := nameRecipe(t)
+	(*other)[0].Steps = (*other)[0].Steps[:1]
+	second := answeredWith(t, a, aiConn, owner, "about.name", api.CompanionFixConfidenceHigh, other)
+	decideFix(t, a, owner, second.Id, "apply", http.StatusOK)
+	reportHeal(t, a, recruiter, healed{reads: map[string][2]int{"company_about": {0, 3}}})
+	require.NotEqual(t, second.Id, newestFix(t, a, owner).Id, "LinkedIn changed again: it looks by itself")
+	third := answeredFix(t, a, aiConn, owner, "about.name", api.CompanionFixConfidenceHigh)
+	note, _ := third.Note.Get()
+	assert.Equal(t, api.CompanionFixStatusTrial, third.Status, "the first one again: the owner took a newer one, they did not say no to it (%s)", note)
+}
+
+func TestPagesReadWithAFixTakenBackAreForgotten(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	fix := tried(t, a, aiConnFor(t), tenant)
+	decideFix(t, a, owner, fix.Id, "apply", http.StatusOK)
+	reportHeal(t, a, recruiter, healed{reads: map[string][2]int{"company_about": {1, 0}}, fixes: fixReads(fix.Id, 1, 0, 0, false),
+		samples: []map[string]any{aboutSample("worked", aboutPage(true, 5))}})
+	kept := func() (n int) {
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT count(*) FROM companion_heal_sample
+			WHERE tenant_id = $1 AND kind = 'worked'`, tenant.ID).Scan(&n))
+		return n
+	}
+	require.Equal(t, 2, kept())
+	decideFix(t, a, owner, fix.Id, "undo", http.StatusOK)
+	assert.Equal(t, 1, kept(), "what it read there may be wrong: only the page from before it is one to check the next fix on")
+}
+
 func TestTwoFixesTakenBackInAWeekPauseHealingOfTheRead(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -356,9 +430,7 @@ func TestTwoFixesTakenBackInAWeekPauseHealingOfTheRead(t *testing.T) {
 	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
 	first := tried(t, a, aiConn, tenant)
 	reportHeal(t, a, recruiter, healed{reads: map[string][2]int{"company_about": {0, 3}}, fixes: fixReads(first.Id, 0, 3, 0, false)})
-	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE companion_fix SET asked_at = asked_at - interval '2 days', decided_at = decided_at - interval '2 days'
-		WHERE tenant_id = $1`, tenant.ID)
-	require.NoError(t, err)
+	fixesWereDaysAgo(t, tenant.ID, 2)
 	reportHeal(t, a, recruiter, healed{reads: map[string][2]int{"company_about": {0, 3}}})
 	second := answeredFix(t, a, aiConn, owner, "about.name", api.CompanionFixConfidenceHigh)
 	require.Equal(t, api.CompanionFixStatusTrial, second.Status, "two days later it tries again")

@@ -11475,7 +11475,7 @@ export interface components {
             read: string;
             worked: number;
             failed: number;
-            /** @description The companion's own way worked where the fix did not. */
+            /** @description Wrong with the fix, right the companion's own way. A page that did not need the fix counts in none of these. */
             fellBack: number;
         };
         CompanionPageSample: {

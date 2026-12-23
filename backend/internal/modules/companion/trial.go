@@ -13,12 +13,26 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companion/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // waitsFor is why a fix HyPlug asked for itself is not tried now ("": it is).
-func (s *Service) waitsFor(ctx context.Context, tx pgx.Tx, changes []FixChange, unsure string) (string, error) {
+func (s *Service) waitsFor(ctx context.Context, tx pgx.Tx, fix Fix, unsure string) (string, error) {
 	q := store.New(tx)
+	refused, err := q.RefusedChanges(ctx, store.RefusedChangesParams{Read: fix.Read, System: authz.SystemUserID, Replaced: ReasonReplaced})
+	if err != nil {
+		return "", err
+	}
+	for _, data := range refused {
+		var changes []FixChange
+		if err := json.Unmarshal(data, &changes); err != nil {
+			return "", err
+		}
+		if SaidNoTo(fix.Changes, changes) {
+			unsure = NoteRefused
+		}
+	}
 	set, err := healSetting(ctx, q)
 	if err != nil {
 		return "", err
@@ -31,7 +45,7 @@ func (s *Service) waitsFor(ctx context.Context, tx pgx.Tx, changes []FixChange, 
 	if err != nil && !database.IsNoRows(err) {
 		return "", err
 	}
-	return WaitsFor(s.file, changes, unsure, set.Mode, capable, err == nil), nil
+	return WaitsFor(s.file, fix.Changes, unsure, set.Mode, capable, err == nil), nil
 }
 
 // startTrial has the agency's companions try a ready fix, with how its reads
@@ -164,7 +178,7 @@ func (s *Service) tryWaiting(ctx context.Context, tx pgx.Tx) error {
 			continue
 		}
 		_, unsure := fix.Evidence.Settle(fix.Changes)
-		note, err := s.waitsFor(ctx, tx, fix.Changes, unsure)
+		note, err := s.waitsFor(ctx, tx, fix, unsure)
 		if err != nil {
 			return err
 		}

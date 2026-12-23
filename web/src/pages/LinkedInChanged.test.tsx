@@ -96,13 +96,13 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect(screen.queryByText(/Nothing has failed/)).toBeNull();
   });
 
-  it.each(["applied", "ready"] as const)("never folds away a fix that is %s: it works on every companion", async (status) => {
+  it.each(["applied", "ready", "trial"] as const)("never folds away a fix that is %s: it works on every companion", async (status) => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix(status, { companionVersion: "1.25.2" })], [
       { ...failing, companionVersion: "1.25.2" }, { ...failing, read: "company_people", companionVersion: "1.25.2" },
       { ...failing, companionVersion: "1.25.3", lastFailedAt: "2030-01-01T00:00:00Z" },
     ])));
     renderWithClient(<LinkedInChanged latest="1.25.3" />);
-    const button = await screen.findByRole("button", { name: status === "applied" ? "Undo" : "Apply" });
+    const button = await screen.findByRole("button", { name: { applied: "Undo", ready: "Apply", trial: "Keep it now" }[status] });
     expect(button.closest("details")).toBeNull();
     expect(screen.getByText("From older companions (1)")).toBeTruthy();
     expect(within(screen.getAllByRole("article")[0] as HTMLElement).getByText("companion 1.25.3")).toBeTruthy();
@@ -210,10 +210,16 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect((await screen.findByRole("link", { name: "Settings > AI provider" })).getAttribute("href")).toBe("#/ai-provider");
   });
 
-  it("is about a read that keeps failing, not one that failed once", () => {
+  it("is about a read that fails, not one slow page among many", async () => {
+    expect(changedReads(overview([], [{ ...failing, worked: 40, failed: 1 }]))).toEqual([]);
     expect(changedReads(overview([], [{ ...failing, worked: 40, failed: 4 }]))).toEqual([]);
-    expect(changedReads(overview([], [{ ...failing, worked: 0, failed: 2 }]))).toEqual([]);
-    expect(changedReads(overview([], [{ ...failing, worked: 3, failed: 3 }]))).toHaveLength(1);
+    expect(changedReads(overview([], [{ ...failing, worked: 16, failed: 4 }]))).toHaveLength(1); // LinkedIn changes a page for some people first
+    expect(changedReads(overview([], [{ ...failing, worked: 0, failed: 1 }]))).toHaveLength(1); // just tried, to copy its sample
+    const rare = { ...failing, companionVersion: "1.26.0", worked: 40, failed: 1 };
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([], [failing, rare])));
+    renderWithClient(<LinkedInChanged latest="1.26.0" />);
+    expect(await screen.findByText("On companion 1.26.0, the newest in use, a read fails only now and then.")).toBeTruthy();
+    expect(screen.queryByText(/no page sample kept|Nothing has failed/)).toBeNull();
   });
 
   it("writes every step of a recipe in plain words", () => {

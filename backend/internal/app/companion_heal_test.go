@@ -214,6 +214,26 @@ func TestAReadThatKeepsFailingGetsAFixMadeFromSeveralPagesAndTriedOnlyByItsAgenc
 	assert.NotContains(t, changes, "org.header")
 }
 
+func TestAPageLinkedInChangedForSomePeopleOnlyIsFixedToo(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter)
+	owner := tenant.Users[api.RoleOwner].Token
+	inTheHourlyRound := func() (due bool) {
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+			`SELECT EXISTS (SELECT 1 FROM companion_heal_due() WHERE tenant_id = $1)`, tenant.ID).Scan(&due))
+		return due
+	}
+	reportHeal(t, a, owner, healed{reads: map[string][2]int{"company_about": {14, 0}}})
+	breakAbout(t, a, tenant, healVersion)
+	assert.Empty(t, companionOverview(t, a, owner).Fixes, "3 of 18 reads failed: fewer than one in five")
+	assert.False(t, inTheHourlyRound())
+	reportHeal(t, a, tenant.Users[api.RoleRecruiter].Token, healed{reads: map[string][2]int{"company_about": {0, 1}},
+		samples: []map[string]any{aboutSample("failed", aboutPage(true, 4))}})
+	assert.Equal(t, api.CompanionFixStatusSuggesting, newestFix(t, a, owner).Status, "4 of 19: the others' page has not changed yet")
+	assert.True(t, inTheHourlyRound())
+}
+
 func TestATriedFixIsKeptOnceTheReadWorksForAnHourAndTheOwnersAreTold(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t, matchingOn)
