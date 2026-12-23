@@ -132,10 +132,11 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
   });
 
   it("says so honestly when no selector can fix it", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("no_fix", { reason: "Every place this read looks for is still on the page." })])));
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("no_fix", { origin: "auto", reason: "Every place this read looks for is still on the page." })])));
     renderWithClient(<LinkedInChanged latest="1.23.0" />);
     expect(await screen.findByText("No safe fix found — copy the page sample for a developer.")).toBeTruthy();
     expect(screen.getByText(/still on the page/)).toBeTruthy();
+    expect(screen.queryByText("Found by HyPlug")).toBeNull(); // nothing was found
     expect(screen.getByRole("button", { name: "Copy page sample" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Suggest another fix" })).toBeTruthy();
   });

@@ -60,7 +60,8 @@ const failingReads = `-- name: FailingReads :many
 SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.failed)::integer AS failed,
        max(r.last_failed_at)::timestamptz AS last_failed_at,
        (SELECT count(*) FROM companion_heal_sample s
-         WHERE s.read = r.read AND s.kind IN ('failed', 'rescued') AND s.kept_at >= now() - interval '24 hours')::integer AS pages
+         WHERE s.read = r.read AND s.kind IN ('failed', 'rescued') AND s.kept_at >= now() - interval '24 hours'
+           AND NOT EXISTS (SELECT 1 FROM companion_fix f WHERE f.read = s.read AND f.status = 'applied' AND f.decided_at > s.kept_at))::integer AS pages
   FROM companion_read r
  WHERE r.day >= current_date - 1
  GROUP BY r.read, r.companion_version
@@ -78,7 +79,8 @@ type FailingReadsRow struct {
 }
 
 // Today's and yesterday's reads by companion version that failed 3 times or more and at least one time in 5 (domain_heal.go,
-// healShare), with how many different pages kept in the last day show it.
+// healShare), with how many different pages kept in the last day show it: since the read's fix now applied, when there is
+// one (a page from before it shows the change that fix is for).
 func (q *Queries) FailingReads(ctx context.Context) ([]FailingReadsRow, error) {
 	rows, err := q.db.Query(ctx, failingReads)
 	if err != nil {

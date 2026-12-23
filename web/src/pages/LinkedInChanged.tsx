@@ -237,7 +237,7 @@ function FixView({ fix }: { fix: Fix }) {
     case "failed":
     case "dismissed":
       return box("none",
-        <p className="warning"><strong>{fix.status === "failed" ? "The AI could not suggest a fix." : NO_SAFE_FIX}</strong>{mine}</p>,
+        <p className="warning"><strong>{fix.status === "failed" ? "The AI could not suggest a fix." : NO_SAFE_FIX}</strong></p>,
         fix.reason && <p className="small muted"><AiError text={fix.reason} /></p>,
         <p className="linkedin-changed-buttons">{button("dismiss", "Dismiss")}</p>);
   }
