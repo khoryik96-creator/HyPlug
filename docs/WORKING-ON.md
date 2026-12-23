@@ -52,10 +52,3 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's request)
 - Next: finish the build, review, PR and merge; provisional 1.261.0 and migration 00350: whoever merges second renumbers.
 
-### Companion: Connect + fill note on the right person (1.260.1, companion 1.25.4)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/connect-right-person
-- Touches: extension/linkedin-companion (sidepanel.js, panel.js, connect/), docs/features.md
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: built, reviewed, being tested once more against inviting the wrong person
-- Next: PR and merge, server at once.
