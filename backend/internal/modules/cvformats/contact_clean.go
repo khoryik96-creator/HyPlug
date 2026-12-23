@@ -361,11 +361,15 @@ func (s *Service) sentBefore(ctx context.Context, tx pgx.Tx, tenantID string, le
 	if err != nil || len(cvs) == 0 {
 		return leak.Sent, err
 	}
-	sent, err := s.sentToClients(ctx, tx, tenantID, cvs, time.Time{})
+	var known []SentCV
+	if err := json.Unmarshal(leak.Sent, &known); err != nil {
+		return nil, err
+	}
+	now, err := s.sentToClients(ctx, tx, tenantID, cvs, leak.FoundAt)
 	if err != nil {
 		return nil, err
 	}
-	return asSent(sent[leak.DocumentID])
+	return asSent(broughtUpToDate(known, now[leak.DocumentID], leak.FoundAt))
 }
 
 // cleaned records that a clean file took a CV's place, on client links too,

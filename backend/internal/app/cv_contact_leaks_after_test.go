@@ -125,6 +125,7 @@ func TestWhereALeakingCVWentIsKeptUpToDate(t *testing.T) {
 		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 	}
 	opened, unopened := linkWith(app.Id, run.DocumentId.MustGet()), linkWith(app.Id, run.DocumentId.MustGet())
+	linkWith(app.Id, run.DocumentId.MustGet()) // its job deleted for good while the CV is being cleaned
 	byHandLink := linkWith(meis.Id, uploaded)
 	email(token, "first@client.test", uploaded)
 	a.afterTheUpdate(aiConn, tenant.ID)
@@ -141,17 +142,19 @@ func TestWhereALeakingCVWentIsKeptUpToDate(t *testing.T) {
 	old := run.DocumentId.MustGet()
 	before := leak(old)
 	require.Equal(t, api.CvContactLeakStatusCleaning, before.Status)
-	require.Len(t, before.Sent, 2)
+	require.Len(t, before.Sent, 3)
 	assert.True(t, before.Sent[0].OpenedAt.IsNull())
 
 	// One client opens their link while the CV is being cleaned, the other after.
 	a.clientPage(opened)
 	assert.False(t, leak(old).Sent[0].OpenedAt.IsNull(), "said at once")
+	_, err := testutil.Current.Admin.Exec(t.Context(), `DELETE FROM client_shortlist WHERE tenant_id = $1 AND created_at = $2`, tenant.ID, before.Sent[2].At)
+	require.NoError(t, err)
 	a.laidOutClean(aiConn, run.Id, studioContent("Accountant."))
 	a.clientPage(unopened)
 	cleaned := leak(old)
 	require.Equal(t, api.CvContactLeakStatusCleaned, cleaned.Status)
-	require.Len(t, cleaned.Sent, 2)
+	require.Len(t, cleaned.Sent, 3, "the link that is gone went out all the same")
 	assert.False(t, cleaned.Sent[0].OpenedAt.IsNull(), "they had the details")
 	assert.True(t, cleaned.Sent[1].OpenedAt.IsNull(), "they opened the clean one only")
 
