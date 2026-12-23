@@ -44,6 +44,15 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (urgent, owner's request)
 - Next: review, checks, merge, server update.
 
+### Job description beside the CV on screening and update calls (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/call-job-description
+- Touches: web/src/components/CallCv.tsx and the call pages (ScreeningCall, the update call), JobDescriptionView; help topic, no server change expected
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: build, review, merge when green, ships with the 8 pm update.
+
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
