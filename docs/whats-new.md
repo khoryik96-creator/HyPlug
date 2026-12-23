@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.11
+
+- Several scanned CVs read, or CV previews made, at the same moment could stop the part of HyPlug that reads CVs and recorded calls until it started again. They now wait their turn, which takes a moment, and nothing stops.
+
 ## 1.254.10
 
 - After you edit a formatted CV, its preview, its PDF and what a client sees on a link show the whole CV again, not only the summary. CVs already edited are put right on their own within a few hours of the update.
