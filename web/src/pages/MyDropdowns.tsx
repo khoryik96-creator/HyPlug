@@ -5,11 +5,12 @@
 import { useState } from "react";
 
 import { ErrorMessage } from "../components/ErrorMessage";
-import { type Fav, countryGroups, useFavourites } from "../components/favourites";
+import { FavDropdown } from "../components/FavDropdown";
+import { type Fav, countryChoices, countryGroups, useFavourites } from "../components/favourites";
 import { type Category, categoryMatches, useIndustries } from "../components/IndustryPicker";
 import { refusedText } from "../components/refused";
 import { useFieldSettings } from "../components/useFieldSettings";
-import { countryName, regionName } from "../labels";
+import { regionName } from "../labels";
 
 const nameOf = (c: string) => regionName(c) ?? c;
 
@@ -39,7 +40,6 @@ export function MyDropdowns() {
 /** Countries: chosen ones always on top, in the order chosen. */
 function Countries({ fav, set }: { fav: Fav; set: (v: string[]) => void }) {
   const g = countryGroups(undefined);
-  const left = [...g.top, ...g.rest].filter((c) => !fav.has(c));
   return (
     <section className="panel fav-section" aria-labelledby="fav-countries">
       <h3 id="fav-countries">Countries <small className="muted">always on top</small></h3>
@@ -52,10 +52,10 @@ function Countries({ fav, set }: { fav: Fav; set: (v: string[]) => void }) {
             <button type="button" className="link" aria-label={`Remove ${nameOf(c)}`} onClick={() => { fav.toggle(c); }}>×</button>
           </span>
         ))}
-        <select aria-label="Add a country" value="" onChange={(e) => { if (e.target.value) fav.toggle(e.target.value); }}>
-          <option value="">+ Add a country</option>
-          {left.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
-        </select>
+        <span className="fav-dropdown-add">
+          <FavDropdown inline aria-label="Add a country" text="+ Add a country" noun="countries"
+            choices={countryChoices().filter((c) => !fav.has(c.value))} onPick={fav.toggle} />
+        </span>
       </div>
     </section>
   );

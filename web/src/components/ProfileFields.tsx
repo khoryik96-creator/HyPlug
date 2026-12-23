@@ -6,7 +6,7 @@ import { WA_KIND } from "./candidateLook";
 import type { CandidateFormState } from "./candidateFormState";
 import { ChoiceButtons } from "./ChoiceButtons";
 import { FavDropdown } from "./FavDropdown";
-import { countryGroups, useFavourites } from "./favourites";
+import { countryChoices, useFavourites } from "./favourites";
 import { Field } from "./Field";
 import { noticeKey, useFieldSettings } from "./useFieldSettings";
 
@@ -47,11 +47,10 @@ export function NationalityPick({ form, onChange, label, error }: { form: Candid
   const favs = useFavourites();
   const fav = favs.of("country");
   const value = form.nationality.toUpperCase();
-  const g = countryGroups(fav, value || null);
   return (
     <Field label={label} error={error}>
       <FavDropdown aria-label={label} text={value ? countryName(value) : "—"} clear="—" noun="countries" fav={fav}
-        choices={[...g.top, ...g.rest].map((c) => ({ value: c, label: countryName(c) }))}
+        choices={countryChoices(fav, { keep: value || null })}
         onPick={(v) => { onChange({ nationality: v }); }} />
     </Field>
   );
