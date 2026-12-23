@@ -12,8 +12,9 @@ place and at fewer right ones than the document has it.
 
 The text inside a box is not compared: Word too cuts it in a box that is too
 short. Only a box that runs past the page's foot is, as Word keeps it on the
-page. Every place in the PDF is looked at once, however often its words are
-repeated, so a long table takes no longer than a long text.
+page: LibreOffice 24.2 cuts it there, 25.2 and later print its text above it,
+across the lines of the body. Every place in the PDF is looked at once, however
+often its words are repeated, so a long table takes no longer than a long text.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from .docx_boxes import (
     UNREADABLE,
     WP,
     W,
+    down,
     from_paragraph,
     host_of,
     number,
@@ -54,12 +56,13 @@ _ART = "{http://schemas.openxmlformats.org/drawingml/2006/main}prstTxWarp"  # le
 class Difference:
     """What is wrong with a PDF: the share of the document's letters that are
     not in it, and of those drawn behind a box that keeps its lines to itself,
-    or below it though their table stands above it. And the boxes that lost
-    text at the page's foot, by their number in the document."""
+    or below it though their table stands above it. And the boxes that run past
+    the page's foot, by their number in the document: those that lost text
+    there, and those that must, by where the text before them ends."""
 
     lost: float
     misplaced: float
-    cut: tuple[int, ...] = field(default=(), compare=False)
+    past: tuple[int, ...] = field(default=(), compare=False)
 
     def any(self) -> bool:
         return self.lost > 0 or self.misplaced > 0
@@ -83,17 +86,20 @@ def compare(docx: bytes, pdf: bytes) -> Difference | None:
         texts = {text for _, text in body} | {t for _, inside in anchors for part in inside for t in part}
         seen.look_for({probe for text in texts for probe in _probes(text)})
         boxes = [_box(anchor, inside, seen) for anchor, inside in anchors]
+        starts = _Starts(body, seen)
         letters = sum(len(text) for _, text in body)
         lost = sum(len(text) for _, text in body if not seen.shows(text))
-        cut = []
-        for n, box in enumerate(boxes):
+        past = []
+        for n, (box, (anchor, _)) in enumerate(zip(boxes, anchors, strict=True)):
             if box.past_foot and (missing := sum(seen.cut_off(text) for text in box.texts)):
-                cut.append(n)
+                past.append(n)
                 lost += missing
                 letters += sum(map(len, box.texts))
+            elif box.area is not None and starts.past_foot(anchor, box.area.page):
+                past.append(n)
         if not letters:
             return Difference(0, 0)
-        return Difference(lost / letters, _misplaced(body, boxes, seen) / letters, tuple(cut))
+        return Difference(lost / letters, _misplaced(body, boxes, seen) / letters, tuple(past))
     except pypdfium2.PdfiumError:
         return None
     finally:
@@ -188,6 +194,40 @@ def _box(anchor: etree._Element, inside: list[list[str]], seen: _Drawn) -> _Box:
     texts = [text for texts in inside for text in texts]
     words = plain("".join(t.text or "" for t in anchor.iter(W + "t")))
     return _Box(texts, words, area, table_above(anchor), past_foot)
+
+
+class _Starts:
+    """How high a box can start, by the text before the paragraph it is anchored to."""
+
+    def __init__(self, body: list[tuple[etree._Element, str]], seen: _Drawn) -> None:
+        self._texts = dict(body)
+        self._seen = seen
+
+    def past_foot(self, anchor: etree._Element, page: int) -> bool:
+        """Whether a box is certain to run past the foot of this page, the one
+        its own text is on."""
+        host = host_of(anchor)
+        height = number(anchor.find(WP + "extent"), "cy") / EMU_PER_POINT
+        if host is None or _word_may_cut(anchor) or height > self._seen.height(page):
+            return False
+        above = self._foot_of_text_before(host, page)
+        return above is not None and above - down(anchor) / EMU_PER_POINT < height
+
+    def _foot_of_text_before(self, host: etree._Element, page: int) -> float | None:
+        """How far above the page's foot the text just before a paragraph
+        ends; None when it is on another page, or not certain."""
+        for before in host.itersiblings(preceding=True):
+            areas = [area for p in before.iter(W + "p") if (area := self._area(p)) is not None]
+            if areas:
+                return min(area.bottom for area in areas) if {area.page for area in areas} == {page} else None
+        return None
+
+    def _area(self, paragraph: etree._Element) -> _Area | None:
+        """Where a paragraph's beginning is, when it is at one place only."""
+        if paragraph not in self._texts or paragraph.find(f"{W}pPr/{W}framePr") is not None:
+            return None
+        spots = self._seen.spots[self._texts[paragraph][:_PROBE]]
+        return self._seen.area(spots[0]) if len(spots) == 1 else None
 
 
 def _word_may_cut(anchor: etree._Element) -> bool:

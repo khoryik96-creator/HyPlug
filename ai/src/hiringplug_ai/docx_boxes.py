@@ -12,8 +12,9 @@ leave the rest of the document out (seen in 24.2 and 26.8.3).
 In the copy the box starts just below the table, as Word shows it. Two more
 places go wrong in LibreOffice alone: a box level with the text it is anchored
 to is drawn empty, its own text printed across the lines below it, so it
-starts a little lower; and one that reaches past the page's foot is cut there,
-where Word keeps it on the page, so it stands at the page's foot.
+starts a little lower; and one that reaches past the page's foot is cut there
+(24.2) or has its text printed above it, across the body's lines (25.2 and
+later), where Word keeps it on the page, so it stands at the page's foot.
 
 A copy is made only once pdf_check.py finds text lost or misplaced
 (jobs/render_pdf.py); the Word file itself is never changed.
@@ -125,12 +126,12 @@ def table_above(anchor: etree._Element) -> etree._Element | None:
     host = host_of(anchor)
     if host is None or not from_paragraph(anchor):
         return None
-    down = _down(anchor)
+    below = down(anchor)
     table, between = _next_table(host, before=True)
     if table is not None:
-        return table if down + _height(anchor) > 0 else None
+        return table if below + _height(anchor) > 0 else None
     table, between = _next_table(host, before=False)
-    return table if down > (between + 1) * _LINE else None
+    return table if below > (between + 1) * _LINE else None
 
 
 def host_of(anchor: etree._Element) -> etree._Element | None:
@@ -146,7 +147,7 @@ def from_paragraph(anchor: etree._Element) -> bool:
     return position is not None and position.get("relativeFrom") == "paragraph"
 
 
-def _down(anchor: etree._Element) -> int:
+def down(anchor: etree._Element) -> int:
     """How far below its paragraph's top a box is set."""
     return _whole(anchor.findtext(f"{WP}positionV/{WP}posOffset"))
 
@@ -188,7 +189,7 @@ def _move_below(anchor: etree._Element, table: etree._Element, clear: int) -> bo
     first = _paragraph_below(table)
     clear += _margin(anchor, "distT", "t")
     here = host_of(anchor) is first
-    if position is None or (here and _down(anchor) >= clear):
+    if position is None or (here and down(anchor) >= clear):
         return False
     _place(position, clear)
     if not here:
@@ -200,7 +201,7 @@ def _lower(anchor: etree._Element, clear: int) -> bool:
     """Start a box that is level with the text it is anchored to, or above
     it, just below that text's top; False for any other box."""
     host, position = host_of(anchor), anchor.find(WP + "positionV")
-    if host is None or position is None or not from_paragraph(anchor) or _down(anchor) > 0:
+    if host is None or position is None or not from_paragraph(anchor) or down(anchor) > 0:
         return False
     if not any(t.text and next(t.iterancestors(W + "p")) is host for t in host.iter(W + "t")):
         return False
@@ -240,10 +241,10 @@ def _margin(anchor: etree._Element, distance: str, side: str) -> int:
     return _whole(anchor.get(distance)) + number(anchor.find(WP + "effectExtent"), side)
 
 
-def _place(position: etree._Element, down: int) -> None:
+def _place(position: etree._Element, below: int) -> None:
     for old in list(position):
         position.remove(old)
-    etree.SubElement(position, WP + "posOffset").text = str(down)
+    etree.SubElement(position, WP + "posOffset").text = str(below)
 
 
 def _taken_out(anchor: etree._Element) -> etree._Element:

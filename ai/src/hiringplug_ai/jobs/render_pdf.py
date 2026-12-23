@@ -62,7 +62,7 @@ def _checked(data: bytes, pdf: bytes) -> tuple[bytes | None, str | None]:
         if clearance is not None:
             copy = docx_boxes.clear_of_text(data, clearance)
         else:
-            copy = docx_boxes.on_the_page(source, wrong.cut)
+            copy = docx_boxes.on_the_page(source, wrong.past)
         if copy is None or (again := _convert(copy)) is None:
             continue
         left = pdf_check.compare(data, again)
