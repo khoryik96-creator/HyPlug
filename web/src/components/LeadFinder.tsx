@@ -11,7 +11,8 @@ import { api, ApiError, type Permission, type Schemas, unwrap } from "../api/cli
 import { candidateKey, candidatesKey } from "../api/keys";
 import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
-import { CountryOptions, useFavourites } from "./favourites";
+import { FavDropdown } from "./FavDropdown";
+import { countryChoices, useFavourites } from "./favourites";
 import { LeadFinderOptions, NO_OPTIONS, type Options } from "./LeadFinderOptions";
 import { LeadFinderResults, leadRunsKey } from "./LeadFinderResults";
 import { LeadFinderTitles } from "./LeadFinderTitles";
@@ -70,6 +71,7 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
   });
   const shownRun = runId ?? runs.data?.[0]?.id ?? null;
   const countries = countriesOf(chosen, typed);
+  const country = favs.of("country");
 
   const find = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/lead-finder/runs", { body: {
@@ -119,11 +121,12 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
           {chosen.filter((c) => !FINDER_COUNTRIES.includes(c)).map((c) => (
             <button key={c} type="button" className="chip on" aria-label={`Take off ${c}`} title="Take off" onClick={() => { setChosen(toggle(chosen, c)); }}>{c} ×</button>
           ))}
-          <select aria-label="Add a country" className="finder-add-country" value="" disabled={countries.length >= MAX_PLACES}
-            onChange={(e) => { const c = placeName(e.target.value); setChosen(chosen.includes(c) ? chosen : [...chosen, c]); }}>
-            <option value="">{countries.length >= MAX_PLACES ? `${String(MAX_PLACES)} places at most` : "+ Add a country…"}</option>
-            <CountryOptions fav={favs.of("country")} />
-          </select>
+          <span className="fav-dropdown-add">
+            <FavDropdown inline aria-label="Add a country" noun="countries" fav={country} disabled={countries.length >= MAX_PLACES}
+              text={countries.length >= MAX_PLACES ? `${String(MAX_PLACES)} places at most` : "+ Add a country"}
+              choices={countryChoices(country, { named: placeName }).filter((c) => !chosen.includes(c.label))}
+              onPick={(code) => { setChosen((now) => (now.includes(placeName(code)) ? now : [...now, placeName(code)])); }} />
+          </span>
           <input aria-label="Other countries or cities" className="finder-more-places" value={typed} placeholder="Other places, comma separated"
             onChange={(e) => { setTyped(e.target.value); }} />
           {countries.length > INTERNET_PLACES && <p className="muted small finder-first-places">The internet is searched for the first {INTERNET_PLACES} ({countries.slice(0, INTERNET_PLACES).join(", ")}); your

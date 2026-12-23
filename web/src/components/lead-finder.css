@@ -10,7 +10,6 @@
 button.chip { border: 1px solid var(--line); background: var(--surface, #fff); color: var(--ink); cursor: pointer; padding: 0.3rem 0.8rem; }
 button.chip.on { background: var(--accent-soft); border-color: var(--accent); color: #1e3a8a; }
 button.chip.on::before { content: "✓"; font-size: 0.75rem; }
-.finder-add-country { flex: 0 1 12rem; min-width: 0; }
 .finder-first-places { flex: 1 1 100%; margin: 0; }
 .finder-more-places { flex: 1 1 14rem; max-width: 22rem; }
 .finder-options summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--accent); }

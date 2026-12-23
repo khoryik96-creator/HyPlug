@@ -8,6 +8,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { countryName } from "../labels";
 import { preferencesKey } from "./candidateColumns";
 import { ALL_COUNTRIES } from "./countries";
+import { OTHER_NAMES } from "./countryNames";
 import { COUNTRIES } from "./forms";
 import "./favouriteStars.css";
 
@@ -136,6 +137,12 @@ function byName(): readonly string[] {
     sorted = [...ALL_COUNTRIES].sort((a, b) => (names.get(a) ?? a).localeCompare(names.get(b) ?? b));
   }
   return sorted;
+}
+
+/** Every country for a FavDropdown, the starred or usual ones first, also found by other names ("UAE", "Turkey"). */
+export function countryChoices(fav?: Fav, { keep, named = countryName }: { keep?: string | null; named?: (code: string) => string } = {}) {
+  const g = countryGroups(fav, keep);
+  return [...g.top, ...g.rest].map((c) => ({ value: c, label: named(c), also: OTHER_NAMES[c] }));
 }
 
 /** A native country <select>'s options: favourites on top, then all the others. */
