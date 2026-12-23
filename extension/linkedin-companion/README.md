@@ -461,7 +461,7 @@ while a limit is looser than its default.
   Connect, LinkedIn's `/preload/custom-invite/?vanityName=<them>` is still
   this profile). LinkedIn changes the address, the title and the page one
   after the other, so before Connect the top card must be this person's
-  (1.25.4, below); otherwise nothing is pressed ('profile-mismatch', with what
+  (1.25.4, above); otherwise nothing is pressed ('profile-mismatch', with what
   was seen, never a name, under Details). "Add a note" is pressed before any note box is taken
   (LinkedIn keeps a hidden one ready), the box must be really on screen (a
   hit-test), and the note must read back exactly. A chat already open is

@@ -190,7 +190,7 @@
      * its name, and a suggestion's or a search result's stands beside their photo's link, or after others' cards. (A
      * photo linked to the profile whose contact info or sections the page links to is the profile's own.)
      */
-    function* places(who, whole = '') {
+    function* places(who, whole = '', anywhere = false) {
       const name = norm(who), full = norm(whole), main = document.querySelector('main, [role="main"]');
       if (!name || !main) return;
       let cards = null;
@@ -202,6 +202,7 @@
       const free = el => {
         const a = el.closest('a[href]');
         if (a && !ns.linked(a)?.deep) return false;
+        if (anywhere) return true;
         cards ??= [firstCard()];
         return !cards[0] || !follows(cards[0], el);
       };
@@ -213,8 +214,8 @@
       if (text) yield {el: text, kind: 'text'};
     }
     const said = (who, whole) => places(who, whole).next().value || null;
-    /** The page says that name before this element: what heads it is still theirs. */
-    const saidBefore = (who, el) => [...places(who)].some(p => follows(p.el, el));
+    /** The page says that name before this element (anywhere, with none): what heads it is still theirs. After their photo's link too: here a name too many only refuses. */
+    const saidBefore = (who, el) => [...places(who, '', true)].some(p => !el || follows(p.el, el));
     /** On screen and in the page itself: never a hidden or far-off one, a dialog's or the side column's. */
     const onPage = el => {
       const r = el.getBoundingClientRect();

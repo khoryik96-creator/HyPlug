@@ -84,7 +84,7 @@
       if (since === Infinity || loaded) return '';
       // Nobody named: the title only agrees with itself, and the card may still be the last person's. One of before may name
       // somebody else, or be a search's words.
-      if (!h && (!links.own || (same && !(named && lastName)) || (lastName && d.said(lastName)))) return 'no name on the page yet';
+      if (!h && (!links.own || (same && !(named && lastName)) || (lastName && d.saidBefore(lastName, document.querySelector('main a[href*="/overlay/contact-info"]'))))) return 'no name on the page yet';
       // Every name but an h1 is found by the title's: the last person's, further up, still heads the page.
       if (h && h.kind !== 'h1' && lastName && !last && d.saidBefore(lastName, h.el)) return "the last person's name still heads the page";
       if (!named && ((last && !(links.own && hop)) || (unknown && !(links.own && head)))) return "may still be the last person's";

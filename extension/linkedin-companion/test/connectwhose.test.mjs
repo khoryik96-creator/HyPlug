@@ -145,6 +145,21 @@ test("a card half redrawn: its contact info is the next person's, the name and C
   }
 });
 
+test("the same half redrawn card, a link to a person before the last one's name (their photo, a colleague): still nobody is invited", async () => {
+  for (const head of ['h2', 'p']) {
+    for (const link of ['/in/arif-rahman/', '/in/ACoAAB999/', '/in/mei-tan/']) {
+      const page = await shown(HOST + '/in/arif-rahman/', 'Arif Rahman', {head, label: false}, '/in/dana-lim/');
+      await page.evaluate(to => {
+        document.title = 'Dana Lim | LinkedIn'; document.querySelector('#card a').href = '/in/dana-lim/overlay/contact-info/';
+        document.querySelector('#card').insertAdjacentHTML('afterbegin', `<a href="${to}"><img width="80" height="80"></a>`);
+      }, link);
+      await AWAY(page);
+      pressedNothing(await run(page, 'Hi {name}', {profile: DANA, expectName: 'Dana Lim', since: 60000, ...ARIF}, marks), /no name on the page yet/);
+      await page.close();
+    }
+  }
+});
+
 test("the card is the next person's but the name is drawn late: waited for, and the note has the right name", async () => {
   for (const head of ['h1', 'h2']) {
     const page = await shown(HOST + '/in/arif-rahman/', 'Arif Rahman', {}, '/in/dana-lim/', {name: 'Dana Lim', head, label: false});
