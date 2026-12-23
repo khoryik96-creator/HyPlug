@@ -51,3 +51,24 @@ func TestAllowRefusesEndlessValues(t *testing.T) {
 		t.Fatal("still busy after 5 seconds")
 	}
 }
+
+// The room above and below a paragraph stays; what could draw one over another, or push it off the page, does not.
+func TestAllowParagraphSpace(t *testing.T) {
+	p := bluemonday.NewPolicy()
+	p.AllowElements("p", "li", "span")
+	AllowParagraphSpace(p)
+	for _, value := range []string{"0", "0px", "12pt", "13.33px", "1em"} {
+		kept := `<p style="margin-top: ` + value + `; margin-bottom: ` + value + `">Dana</p>`
+		if got := p.Sanitize(kept); got != kept {
+			t.Errorf("%s became %s", kept, got)
+		}
+	}
+	for _, value := range []string{"-12pt", "900px", "auto", "calc(1px - 9em)", "12", "10%", "50vh"} {
+		if got := p.Sanitize(`<li style="margin-top: ` + value + `">Dana</li>`); got != "<li>Dana</li>" {
+			t.Errorf("%s stayed: %s", value, got)
+		}
+	}
+	if got := p.Sanitize(`<span style="margin-top: 12pt">Dana</span>`); got != "<span>Dana</span>" {
+		t.Errorf("words got room of their own: %s", got)
+	}
+}

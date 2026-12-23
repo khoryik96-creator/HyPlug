@@ -11,7 +11,7 @@
 // pictures too: how it looks is what is being copied (pasteLook). Only the
 // box that takes pictures asks for it: every other paste is as it was.
 import { tight, writeLook } from "./pasteLook";
-import { declarations, keptStyle, ZERO } from "./pasteStyles";
+import { declarations, keptStyle, PART, ZERO } from "./pasteStyles";
 import { insertHtml } from "./richText";
 
 /** Keep how it looks as well (a signature): fonts, colours, sizes, and each picture as `picture` gives it back (null: left out). */
@@ -33,7 +33,7 @@ const DROP = new Set([
 ]);
 
 const SPAN = /^[1-9]\d{0,2}$/; // colspan, rowspan
-const WIDTH = /^\d{1,4}$/; // a cell's width attribute (as a resized column keeps it)
+const WIDTH = /^(?:\d{1,4}|100%|[1-9]?\d(?:\.\d+)?%)$/; // a cell's width attribute (as a resized column keeps it, or a part of the table)
 const ALIGN = /^(?:left|center|right|justify)$/i;
 
 /**
@@ -89,6 +89,7 @@ function copyOf(el: Element, doc: Document, look: Look | undefined): Element | n
     attr("rowspan", SPAN);
     attr("width", WIDTH);
   }
+  if (tag === "TABLE") attr("width", PART);
   if (tag === "TD" || tag === "TH" || tag === "P" || tag === "DIV") attr("align", ALIGN);
   return out;
 }

@@ -1,14 +1,10 @@
-// The message box with its toolbar: bold, italic, underline, strike, lists,
-// indent, alignment, link, clear format, font, size, colour, insert a field
-// ([Expected salary]) or a banner. CV Studio's email client, with indent.
-// The email's own Attach file and Attach JD sit just left of Insert field.
+// The message box with its toolbar (EditorToolbar): what is typed, pasted or
+// put in there, one step to undo each. CV Studio's email client, with indent.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
-import {
-  AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, DeleteRowIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, RowAboveIcon, RowBelowIcon, StepsIcon,
-  StrikeIcon,
-} from "../ActionIcons";
+import type { EditMessage, LookAtMessage } from "./editorEdits";
+import { EditorToolbar } from "./EditorToolbar";
 import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 import { useEditorHistory } from "./editorHistory";
@@ -17,13 +13,11 @@ import { deletesPicture, PictureTools, takeOut } from "./PictureTools";
 import { useTableResize } from "./tableResize";
 import { updateCandidates } from "./candidateRows";
 import { type OnPicture, usePictures } from "./usePictures";
-import { addRow, caretInto, cellAt, deleteRow, nextCell, tableSpot } from "./tableRows";
+import { addRow, caretInto, cellAt, nextCell, tableSpot } from "./tableRows";
 
 const NONE: Record<string, string> = {};
 const NO_FIELDS: Schemas["EmailField"][] = [];
 const NO_TOKENS: readonly string[] = [];
-const FONTS = ["Calibri", "Arial", "Georgia", "Times New Roman", "Verdana", "Tahoma"];
-const SIZES = ["10", "11", "12", "14", "16", "18", "24"];
 
 type Props = {
   compact?: boolean;
@@ -32,6 +26,8 @@ type Props = {
   readOnly?: boolean;
   /** A paste keeps only tables and plain formatting (pasteHtml), else its words; nothing is dropped in (Outlook drafts). */
   cleanPaste?: boolean;
+  /** false: no tables can be put in (an appointment's notes keep none). */
+  tables?: boolean;
   focusAtStart?: boolean;
   /** What the box starts with; changing `resetKey` puts it back in. */
   html: string;
@@ -76,11 +72,9 @@ type Props = {
   extraTools?: ReactNode;
 };
 
-export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, onPicture, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
-  const [expanded, setExpanded] = useState(false);
+export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, tables = true, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, onPicture, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
   const [picked, setPicked] = useState<HTMLImageElement | null>(null); // the picture clicked: its link and width show
   const [inTable, setInTable] = useState<"header" | "body" | null>(null); // where the caret is in a table: its row tools show
-  const extras = !compact || expanded;
   const vals = values ?? NONE;
   const fields = fieldOptions ?? NO_FIELDS;
   const box = useRef<HTMLDivElement>(null);
@@ -182,17 +176,29 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   };
   const step = (make: () => void) => { history.hold(make); show(); changed(); };
   const pictures = usePictures(onPicture, { box, back, change: step, settled });
-  // A row added below or above the caret's (or cell's), the caret in its first cell, or the caret's row taken out: one step to undo (1.246.0).
-  const editRow = (change: "below" | "above" | "delete", at?: HTMLTableCellElement) => {
-    if (!box.current) return;
-    if (!at) back();
-    const cell = at ?? cellAt(box.current, cursor.current);
-    if (!cell) return;
+  /** What a toolbar's menu asks of the message, where the caret or selection is or was. */
+  const look: LookAtMessage = (at) => (box.current ? at(box.current, cursor.current) : undefined);
+  /** A change it makes there: one step to undo. */
+  const edit: EditMessage = (change) => {
+    const el = box.current;
+    if (!el) return;
+    const at = cursor.current;
+    if (at) restoreRange(el, at); else el.focus();
     history.hold(() => {
-      if (change === "delete") { deleteRow(cell); return; }
-      const first = addRow(cell, change);
-      if (first) caretInto(first);
+      const to = change(el, at);
+      if (to) { restoreRange(el, to); cursor.current = to; }
     });
+    changed();
+  };
+  const insertField = (token: string) => {
+    const field = fields.find((f) => f.token === token);
+    const value = field && vals[field.token];
+    if (!field || !box.current) return;
+    if (insertElsewhere?.(field, value || undefined)) return;
+    if (!value) { insert(field.token); return; } // no value (or not asked for yet: filled when it comes); sending says so
+    back();
+    const el = box.current;
+    history.hold(() => { insertValue(el, field.key, value); });
     changed();
   };
   // Tab in a table goes to the next cell (Shift+Tab the one before), and adds a row after the last, as in Word and Outlook.
@@ -209,7 +215,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     e.preventDefault();
     const to = nextCell(cell, e.shiftKey);
     if (to) { cursor.current = caretInto(to); setInTable(tableSpot(box.current, cursor.current)); }
-    else if (!e.shiftKey) editRow("below", cell);
+    else if (!e.shiftKey) edit(() => { const first = addRow(cell); return first && caretInto(first); });
   };
   useEffect(() => {
     if (!inserting || !box.current) return;
@@ -237,97 +243,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     // Once per request, not when insert is made again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inserting?.id]);
-  // Toolbar buttons keep the cursor where it is in the message.
-  const keep = (e: React.MouseEvent) => { e.preventDefault(); };
-  const toolClass = iconTools ? "tool icon-action format-tool" : "tool";
-  // A table's row tools are their icons whatever the toolbar, as Bullets and Link are.
-  const rowTool = (label: string, change: "below" | "above" | "delete", icon: ReactNode) => (
-    <button type="button" className={`${toolClass} format-tool icon-tool`} aria-label={label} data-tip={label}
-      onMouseDown={keep} onClick={() => { editRow(change); }}>{icon}</button>
-  );
-  const button = (label: string, command: string, text: ReactNode = label) => (
-    <button type="button" className={toolClass} aria-label={label} data-tip={iconTools ? label : undefined}
-      onMouseDown={keep} onClick={() => { run(command); }}>{text}</button>
-  );
-
-  // Bullets and Link are their icons whatever the toolbar (1.133.0): the words took room.
-  const iconButton = (label: string, command: string, icon: ReactNode) => (
-    <button type="button" className={`${toolClass} format-tool icon-tool`} aria-label={label} data-tip={label}
-      onMouseDown={keep} onClick={() => { run(command); }}>{icon}</button>
-  );
-
   return (
     <div className="rich">
-      <div className={compact ? "toolbar compact" : "toolbar"} role="toolbar" aria-label="Formatting">
-        {button("Bold", "bold", iconTools ? <b>B</b> : "B")}
-        {button("Italic", "italic", iconTools ? <i>I</i> : "I")}
-        {button("Underline", "underline", iconTools ? <u>U</u> : "U")}
-        <span className="extra-formatting" hidden={!extras}>{button("Strike", "strikeThrough", iconTools ? <StrikeIcon /> : "Strike")}
-        </span>{iconButton("Bullets", "insertUnorderedList", <StepsIcon />)}
-        <span className="extra-formatting" hidden={!extras}>
-        {button("Numbered list", "insertOrderedList", iconTools ? <NumberedListIcon /> : "Numbered list")}
-        {button("Indent", "indent", iconTools ? <IndentIcon /> : "Indent →")}
-        {button("Outdent", "outdent", iconTools ? <OutdentIcon /> : "← Outdent")}
-        {button("Left", "justifyLeft", iconTools ? <AlignLeftIcon /> : "Left")}
-        {button("Center", "justifyCenter", iconTools ? <AlignCenterIcon /> : "Center")}
-        {button("Right", "justifyRight", iconTools ? <AlignRightIcon /> : "Right")}
-        </span><button type="button" className={`${toolClass} format-tool icon-tool`} aria-label="Link" data-tip="Link" onMouseDown={keep} onClick={() => {
-          const url = window.prompt("Link to (https://…)");
-          if (url && /^(https?:\/\/|mailto:)/i.test(url)) run("createLink", url);
-        }}><LinkIcon /></button>
-        <span className="extra-formatting" hidden={!extras}>{button("Clear format", "removeFormat", iconTools ? <ClearFormatIcon /> : "Clear format")}
-        <select aria-label="Font" defaultValue="Calibri" onChange={(e) => { run("fontName", e.target.value); }}>
-          {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
-        <select aria-label="Size" defaultValue="12" onChange={(e) => { if (box.current) { back(); setFontSize(box.current, e.target.value); changed(); } }}>
-          {SIZES.map((s) => <option key={s} value={s}>{s} pt</option>)}
-        </select>
-        <input type="color" aria-label="Text colour" defaultValue="#0b57a4" onChange={(e) => { run("foreColor", e.target.value); }} />
-        </span>{onPicture && <label className="tool add-picture">Add a picture
-          <input type="file" accept="image/*" multiple hidden onChange={(e) => { pictures.add([...(e.target.files ?? [])]); e.target.value = ""; }} />
-        </label>}{tools && <span className="toolbar-attach">{tools}</span>}{fieldOptions && <select aria-label="Insert field" value="" onChange={(e) => {
-          const field = fields.find((f) => f.token === e.target.value);
-          const value = field && vals[field.token];
-          if (!field || !box.current) return;
-          if (insertElsewhere?.(field, value || undefined)) return;
-          if (!value) { insert(field.token); return; } // no value (or not asked for yet: filled when it comes); sending says so
-          back();
-          const el = box.current;
-          history.hold(() => { insertValue(el, field.key, value); });
-          changed();
-        }}>
-          <option value="">Insert field…</option>
-          {fields.map((f) => <option key={f.key} value={f.token}>{f.label}{f.salary ? " (salary)" : ""}{values && !values[f.token] && !withheld.includes(f.token) ? " — no value" : ""}</option>)}
-        </select>}
-        {banners && <span className="extra-formatting" hidden={!extras}><select aria-label="Insert banner" value="" onChange={(e) => {
-          if (e.target.value) insert(`<img data-banner-id="${e.target.value}" alt="banner"><br>`);
-        }}>
-          <option value="">Insert banner…</option>
-          {banners.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        {onUploadBanner && (
-          <label className="tool">
-            Upload banner
-            <input type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onUploadBanner(f);
-              e.target.value = "";
-            }} />
-          </label>
-        )}
-        </span>}{extraTools && <span className="extra-formatting" hidden={!extras}>{extraTools}</span>}{compact && <button type="button" className={toolClass} aria-expanded={expanded}
-          aria-label={expanded ? "Less formatting" : "More formatting"} data-tip={iconTools ? (expanded ? "Less formatting" : "More formatting") : undefined}
-          onMouseDown={keep} onClick={() => { setExpanded(!expanded); }}>
-          {iconTools ? <MoreIcon /> : expanded ? "Less formatting" : "More formatting"}
-        </button>}
-        {toolsEnd}
-        {/* Last, so the tools before them stay put as they come and go. No row above or taking out the headings. */}
-        {inTable && !readOnly && <span className="table-tools" role="group" aria-label="Table rows">
-          {inTable === "body" && rowTool("Row above", "above", <RowAboveIcon />)}
-          {rowTool("Row below", "below", <RowBelowIcon />)}
-          {inTable === "body" && rowTool("Delete row", "delete", <DeleteRowIcon />)}
-        </span>}
-      </div>
+      <EditorToolbar compact={compact} iconTools={iconTools} tables={tables} spot={readOnly ? null : inTable} run={run} look={look} edit={edit} insert={insert}
+        onFontSize={(pt) => { if (box.current) { back(); setFontSize(box.current, pt); changed(); } }} onAddPictures={onPicture ? pictures.add : undefined}
+        fields={fieldOptions} values={values} withheld={withheld} onField={insertField} banners={banners} onUploadBanner={onUploadBanner}
+        tools={tools} toolsEnd={toolsEnd} extraTools={extraTools} />
       {toolsPanel}
       {onPicture && picked?.isConnected && <PictureTools key={picked.dataset.bannerId ?? picked.src} img={picked} change={step} onDone={() => { setPicked(null); }} />}
       <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>

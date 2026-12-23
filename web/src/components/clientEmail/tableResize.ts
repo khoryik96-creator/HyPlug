@@ -45,13 +45,17 @@ function keepShownWidths(cell: HTMLTableCellElement) {
 
 /**
  * The columns' widths kept on the cells alone: those a quoted table (from Excel or Google Sheets) says beside its
- * rows (<col width>) outweigh a cell's, so a drag would not show (1.253.17).
+ * rows (<col width>) outweigh a cell's, so a drag would not show (1.253.17); nor would it in a table as wide as
+ * the message (1.262.0), which would share it out over all the columns.
  */
 function widthsOnCells(cell: HTMLTableCellElement) {
-  const cols = cell.closest("table")?.querySelectorAll(":scope > colgroup, :scope > col");
-  if (!cols?.length) return;
+  const table = cell.closest("table");
+  const cols = [...table?.querySelectorAll(":scope > colgroup, :scope > col") ?? []];
+  const part = table && (table.style.width || table.getAttribute("width"))?.endsWith("%");
+  if (!table || (cols.length === 0 && !part)) return;
   keepShownWidths(cell);
   cols.forEach((c) => { c.remove(); });
+  if (part) { table.style.removeProperty("width"); table.removeAttribute("width"); }
 }
 
 /** The width inside the cell's padding, where the drag starts from. */
@@ -63,21 +67,26 @@ function widthOf(cell: HTMLTableCellElement): number {
 
 /** The message box's pointer handlers; done is told once a column was resized. */
 export function useTableResize(box: RefObject<HTMLDivElement | null>, done: () => void, off: boolean) {
-  const drag = useRef<{ cell: HTMLTableCellElement; x: number; width: number } | null>(null);
+  const drag = useRef<{ cell: HTMLTableCellElement; x: number; width: number; moved: boolean } | null>(null);
   const end = (e: React.PointerEvent) => {
     if (!drag.current) return;
-    keepShownWidths(drag.current.cell);
+    const { cell, moved } = drag.current;
+    if (moved) keepShownWidths(cell);
     drag.current = null;
     box.current?.classList.remove("col-resizing");
     if (box.current?.hasPointerCapture(e.pointerId)) box.current.releasePointerCapture(e.pointerId);
-    done();
+    if (moved) done();
   };
   return {
     onPointerMove: (e: React.PointerEvent) => {
       const el = box.current;
       if (!el || off) return;
       const d = drag.current;
-      if (d) { setColumnWidth(d.cell, d.width + e.clientX - d.x); return; }
+      if (d) {
+        if (!d.moved) { d.moved = true; widthsOnCells(d.cell); } // a click on the edge changes nothing
+        setColumnWidth(d.cell, d.width + e.clientX - d.x);
+        return;
+      }
       el.classList.toggle("col-edge", edgeCell(e.target, e.clientX, el) !== null);
     },
     onPointerDown: (e: React.PointerEvent) => {
@@ -87,8 +96,7 @@ export function useTableResize(box: RefObject<HTMLDivElement | null>, done: () =
       e.preventDefault(); // a drag, not the caret or a selection
       el.setPointerCapture(e.pointerId);
       el.classList.add("col-resizing");
-      widthsOnCells(cell);
-      drag.current = { cell, x: e.clientX, width: widthOf(cell) };
+      drag.current = { cell, x: e.clientX, width: widthOf(cell), moved: false };
     },
     onPointerUp: end,
     onPointerCancel: end,

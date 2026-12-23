@@ -7,11 +7,11 @@
 // in editable text, so the row is built here. Tab elsewhere in a table moves
 // to the next cell, Shift+Tab to the one before.
 
-import { cellNear, crossing, type Grid, gridOf, settleSpans } from "./tableGrid";
+import { cellNear, crossing, type Grid, gridOf, groupOf, settleSpans } from "./tableGrid";
 
 // What a new cell takes from the one above it: its look and its width, never
 // what marks its content (a field, a candidate, a detail not on record).
-const KEPT = ["style", "width", "align", "valign", "bgcolor"];
+export const KEPT = ["style", "width", "align", "valign", "bgcolor"];
 
 /** The table cell holding the caret, if the caret is in one in the message. */
 export function cellAt(box: HTMLElement | null, range: Range | null): HTMLTableCellElement | null {
@@ -85,9 +85,16 @@ function fill(added: HTMLTableRowElement, grid: Grid, beside: number, covered: S
   }
 }
 
-/** The rows a row's cells can reach across: its head or body (a cell across rows never leaves it), else the table. */
-function groupOf(row: HTMLTableRowElement, table: HTMLTableElement): HTMLTableSectionElement | HTMLTableElement {
-  return row.parentElement instanceof HTMLTableSectionElement ? row.parentElement : table;
+/** Takes the whole table out and gives the caret where it was. */
+export function removeTable(table: HTMLTableElement): Range {
+  const range = document.createRange();
+  range.setStartBefore(table);
+  table.remove();
+  range.collapse(true);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+  return range;
 }
 
 /**
@@ -103,16 +110,7 @@ export function deleteRow(cell: HTMLTableCellElement): Range | null {
   const table = row?.closest("table");
   if (!(row instanceof HTMLTableRowElement) || !table || isHeaderRow(row)) return null;
   const rows = [...table.rows];
-  if (rows.filter((r) => !isHeaderRow(r)).length <= 1) {
-    const range = document.createRange();
-    range.setStartBefore(table);
-    table.remove();
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    return range;
-  }
+  if (rows.filter((r) => !isHeaderRow(r)).length <= 1) return removeTable(table);
   const grid = gridOf(groupOf(row, table));
   settleSpans(grid);
   const at = grid.rows.indexOf(row);
@@ -140,7 +138,7 @@ export function deleteRow(cell: HTMLTableCellElement): Range | null {
 }
 
 /** An empty body cell shaped like `above`, across `cols` columns: a <br> to put the caret in. A header's shading stays in the header. */
-function emptyCell(above: HTMLTableCellElement | undefined, cols: number): HTMLTableCellElement {
+export function emptyCell(above: HTMLTableCellElement | undefined, cols: number): HTMLTableCellElement {
   const cell = document.createElement("td");
   if (cols > 1) cell.colSpan = cols;
   for (const attr of above ? KEPT : []) {

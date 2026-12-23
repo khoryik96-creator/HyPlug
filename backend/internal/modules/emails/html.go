@@ -25,6 +25,9 @@ var fieldKeyRe = regexp.MustCompile(`^[a-z]+\.[A-Za-z]+$`)
 // backgroundColour is a colour on its own: #rgb or #rrggbb, rgb(r, g, b) or a colour's name.
 var backgroundColour = regexp.MustCompile(`^(?i:#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\s*[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*\)|[a-z]{3,20})$`)
 
+// partOfWidth is a part of the message's width, up to all of it: "100%", "33.3%".
+var partOfWidth = regexp.MustCompile(`^(?:100|[1-9]?[0-9](?:\.[0-9]{1,2})?)%$`)
+
 // policy keeps text formatting, lists, alignment, links and banner images
 // (by their id: an image's address is never kept, so a message loads nothing
 // from elsewhere).
@@ -57,6 +60,7 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	p.AllowStyles("color", "background-color", "font-family", "font-size", "font-weight", "font-style",
 		"text-align", "margin-left", "padding-left", "line-height").Globally()
 	htmlstyles.Allow(p, []string{"text-decoration"})
+	htmlstyles.AllowParagraphSpace(p)
 	p.AllowStyles("width", "max-width", "height").OnElements("img")
 	// A table of candidates (the composer's): its lines and spacing.
 	p.AllowStyles("border-collapse", "padding", "vertical-align").OnElements("table", "td", "th")
@@ -72,6 +76,9 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	p.AllowStyles("width").OnElements("td", "th")
 	// A picture's too: Outlook on Windows goes by the attribute and draws one without it at full size.
 	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th", "img")
+	// A table put in by hand is as wide as the message, its columns each a part of it (1.262.0).
+	p.AllowAttrs("width").Matching(partOfWidth).OnElements("table", "td", "th")
+	p.AllowStyles("width").Matching(partOfWidth).OnElements("table")
 	// A table's or cell's shading written as the background shorthand (as Outlook gives a
 	// message back, and HyPlug's salary table did before 1.208.2): a plain colour only,
 	// never a picture, a gradient or anything else the shorthand can carry.

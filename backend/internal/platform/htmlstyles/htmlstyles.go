@@ -4,6 +4,7 @@
 package htmlstyles
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
@@ -27,6 +28,18 @@ func Allow(p *bluemonday.Policy, names []string, elements ...string) {
 			allowed.OnElements(elements...)
 		}
 	}
+}
+
+// paragraphSpace is the room above or below a paragraph: none, or up to 99 of
+// a unit mail apps know; never below zero, which would draw one over another.
+var paragraphSpace = regexp.MustCompile(`^(?:0|[0-9]{1,2}(?:\.[0-9]{1,4})?(?:pt|px|em|cm|in))$`)
+
+// AllowParagraphSpace permits the room above and below a paragraph, a list or
+// its items, as the editor's line spacing menu writes it (1.262.0). Outlook on
+// Windows goes by these margins on paragraphs and list items.
+func AllowParagraphSpace(p *bluemonday.Policy) {
+	p.AllowStyles("margin-top", "margin-bottom").Matching(paragraphSpace).
+		OnElements("p", "div", "ul", "ol", "li", "blockquote", "h1", "h2", "h3", "h4")
 }
 
 func fewWords(check func(string) bool) func(string) bool {

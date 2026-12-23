@@ -61,13 +61,13 @@ export function useMessage(initialHtml: string, isNew: boolean, enabled: boolean
   return { message, signature, toggleSignature, replace, write, edited };
 }
 
-/** The formatted body, with the email editor's toolbar as icons. */
+/** The formatted body, with the email editor's toolbar as icons; no tables: an appointment's notes keep none (calendars/notes_html.go). */
 export function ComposeBody({ html, resetKey, onChange }: { html: string; resetKey: number; onChange: (html: string) => void }) {
   // The signature's banner shows as it is written; Outlook invitations carry text and links only, so none is offered to insert.
   const { urls } = useBanners();
   return (
     <div className="compose-body">
-      <RichEditor compact iconTools html={html} resetKey={resetKey} onChange={onChange} bannerUrls={urls} />
+      <RichEditor compact iconTools tables={false} html={html} resetKey={resetKey} onChange={onChange} bannerUrls={urls} />
       {/data-banner-id=/.test(html) && <small className="composer-hint" role="note">The banner shows here but is left out of the Outlook invitation, which carries text and links only.</small>}
     </div>
   );

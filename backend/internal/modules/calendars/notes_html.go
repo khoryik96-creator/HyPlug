@@ -31,6 +31,7 @@ var notesPolicy = func() *bluemonday.Policy {
 	p.AllowStyles("color", "background-color", "font-family", "font-size", "font-weight", "font-style",
 		"text-align", "margin-left", "padding-left", "line-height").Globally()
 	htmlstyles.Allow(p, []string{"text-decoration"})
+	htmlstyles.AllowParagraphSpace(p)
 	return p
 }()
 

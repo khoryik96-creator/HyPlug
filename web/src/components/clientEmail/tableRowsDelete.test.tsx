@@ -61,7 +61,7 @@ describe("a row above, and taking a row out, in a table in the message (1.246.0)
     fireEvent.click(screen.getByRole("button", { name: "Delete row" }));
     expect(box.querySelector("table")).toBeNull();
     expect(box.textContent).toBe("Hi Mei,Regards");
-    expect(screen.queryByRole("group", { name: "Table rows" }), "no table, no row tools").toBeNull();
+    expect(screen.queryByRole("group", { name: "Table" }), "no table, no row tools").toBeNull();
     cleanup();
 
     render(<RichEditor html={TABLE} resetKey={0} onChange={vi.fn()} />);
