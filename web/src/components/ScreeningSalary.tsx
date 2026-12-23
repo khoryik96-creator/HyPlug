@@ -91,7 +91,7 @@ export function ScreeningSalary({ form, patch, set, errors, was, left }: {
         : current.trim() || keepCurrent ? {} : { currentAmount: "", currentDescription: "" }),
       ...(expectedRead
         ? { expectedMin: r.expectedMin ?? "", expectedMax: r.expectedMax ?? "", expectedPeriod: r.expectedPeriod,
-            expectedCurrency: r.expectedCurrency ?? form.expectedCurrency, expectedDescription: expected }
+            expectedCurrency: r.expectedCurrency ?? form.expectedCurrency, expectedDescription: expected, ...(was ? { expectedByHand: false } : {}) }
         : expected.trim() || keepExpected ? {} : { expectedMin: "", expectedMax: "", expectedDescription: "" }),
       ...(settled ? { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }
         : unread.length && !was ? { currentNeedsReview: unread.includes("current"), expectedNeedsReview: unread.includes("expected") } : {}),

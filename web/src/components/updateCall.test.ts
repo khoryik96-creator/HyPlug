@@ -108,6 +108,21 @@ describe("a salary worked out on the call, and the other one changed by someone 
     const emptied = saidOver(salary({ currentAmount: "9200", expectedMin: "", expectedMax: "", expectedDescription: "", ...settled }), theirs({}, { expectedSalary: { ...PAY.expectedSalary, min: "9775", description: "15%" } as never }));
     expect(emptied.salary, "none said here").toMatchObject({ expectedMin: "", calculationPending: false });
   });
+
+  it("does not count the profile's own percentage, only worked out from the current salary said, as said on the call", () => {
+    const wants = (min: string, description: string) => ({ expectedSalary: { min, max: null, currency: "MYR", period: "month" as const, description } as never });
+    const relative = asOpened(testCandidate({ ...dana, compensation: { ...PAY, ...wants("9350", "10%") } }));
+    const typed = salary({ currentAmount: "9000", currentDescription: "9k", expectedMin: "9900.00", expectedByHand: false, ...settled }, relative);
+    const firm = saidOver(typed, theirs({}, wants("12000", "12k firm")));
+    expect(firm).toMatchObject({ clash: false, salary: { currentAmount: "9000", expectedMin: "12000", expectedDescription: "12k firm", calculationPending: false } });
+    expect(changedOnCall(firm, true).compensation).toMatchObject({ expectedVersion: 6, currentSalary: { amount: "9000" }, expectedSalary: null });
+    expect(saidOver(typed, theirs({}, wants("9775", "15%"))).salary, "their percentage, of the current salary said here")
+      .toMatchObject({ currentAmount: "9000", expectedDescription: "15%", expectedNeedsReview: true, calculationPending: true });
+    expect(saidOver(typed, theirs({ currentCompany: "Contoh Logistik" }, wants("9350", "10%"))), "theirs as it was")
+      .toMatchObject({ clash: false, salary: { expectedMin: "9900.00", expectedDescription: "10%", calculationPending: false } });
+    const byHand = saidOver({ ...typed, salary: { ...typed.salary, expectedMin: "9,500", expectedByHand: true } }, theirs({}, wants("12000", "12k firm")));
+    expect(byHand, "a figure typed over it was said").toMatchObject({ clash: true, salary: { expectedMin: "9,500", expectedDescription: "10%" } });
+  });
 });
 
 it("says on the profile what of it was updated", () => {

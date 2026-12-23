@@ -62,8 +62,8 @@ export function wordingTyped(f: SalaryFormState, was: SalaryFormState, typed: { 
 /** A figure, currency or period changed by hand. */
 export function byHand<K extends keyof SalaryFormState>(f: SalaryFormState, was: SalaryFormState, key: K, value: SalaryFormState[K]): Part {
   const part: Part = { [key]: value };
-  if (key === "expectedMin" || key === "expectedMax") return { ...part, expectedNeedsReview: false, calculationPending: !!f.currentNeedsReview };
-  if (key !== "currentAmount" && key !== "currentCurrency" && key !== "currentPeriod") return part;
+  if (key === "expectedMin" || key === "expectedMax") return { ...part, expectedByHand: true, expectedNeedsReview: false, calculationPending: !!f.currentNeedsReview };
+  if (key !== "currentAmount" && key !== "currentCurrency" && key !== "currentPeriod") return { ...part, expectedByHand: true };
   if (key === "currentAmount") part.currentNeedsReview = false; // its wording is not read over it
   const now = { ...f, ...part };
   if (now.currentNeedsReview) return part;
@@ -73,6 +73,12 @@ export function byHand<K extends keyof SalaryFormState>(f: SalaryFormState, was:
 
 /** Whether a current salary other than the profile's is on the form (or being read). */
 const currentSaid = (f: SalaryFormState, was: SalaryFormState) => !blank.current(f) && (!!f.currentNeedsReview || !sameBody(currentOf(f), currentOf(was)));
+
+/** An expectation nobody said on the call: the profile's own wording ("10%"), only worked out again from the current salary said on it. */
+export function onlyWorkedOut(f: SalaryFormState, was: SalaryFormState): boolean {
+  const words = expectedWords(was).trim();
+  return dependsOnCurrent(words) && expectedWords(f).trim() === words && (!!f.expectedNeedsReview || !f.expectedByHand);
+}
 
 /** No current salary said on the call any more: an expectation worked out from the one there was goes by the profile's again. */
 function currentUnsaid(f: SalaryFormState, was: SalaryFormState, part: Part): Part {

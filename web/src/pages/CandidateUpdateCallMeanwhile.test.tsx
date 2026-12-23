@@ -15,6 +15,11 @@ import { bodyOf, box, CALLER, changeThem, choose, chosen, dana, figure, openForm
 beforeEach(() => { setToken(`h.${btoa(JSON.stringify({ tid: "tnt_1", sub: "usr_1", jti: "sess_1", exp: 4_000_000_000 })).replace(/=+$/, "")}.s`); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); window.location.hash = ""; });
 
+/** Dana with an expectation that goes by the current salary, and as a colleague then left it: a firm figure. */
+const wants = (min: string, description: string) => ({ ...PAY.expectedSalary, min, description });
+const relative = testCandidate({ ...dana, compensation: { ...PAY, expectedSalary: wants("9350.00", "10%") } });
+const firm = testCandidate({ ...relative, version: 4, compensation: { ...PAY, version: 6, expectedSalary: wants("12000.00", "12k firm") } });
+
 describe("a candidate changed while an update call goes on", () => {
   it("is saved again over the newer version, with what was changed there left alone", async () => {
     let tries = 0;
@@ -59,6 +64,32 @@ describe("a candidate changed while an update call goes on", () => {
     press(form);
     await waitFor(() => { expect(sent(post)).toHaveLength(2); });
     expect(bodyOf(post, 1)).toMatchObject({ compensation: { currentSalary: null, expectedSalary: { min: "9900.00", description: "10%" } } });
+  });
+
+  it("keeps their new expected salary when only the current one was typed, though the profile's percentage was worked out again", async () => {
+    let tries = 0;
+    const post = serve(relative, () => { tries += 1; return tries === 1 ? failure("CONFLICT_STALE_VERSION", "Someone else saved first.", undefined, 409) : saved(); });
+    const form = await openForm(relative);
+    type(form, "Current salary breakdown", "9k");
+    await workedOut(form, "Expected salary from", "9,900");
+    changeThem(firm);
+    press(form);
+    await waitFor(() => { expect(sent(post)).toHaveLength(2); });
+    expect(bodyOf(post, 1)).toMatchObject({ version: 4, compensation: { expectedVersion: 6, currentSalary: { amount: "9000.00", description: "9k" }, expectedSalary: null } });
+  });
+
+  it("asks before a figure typed over the profile's percentage goes over theirs, and keeps it", async () => {
+    const post = serve(relative, () => failure("CONFLICT_STALE_VERSION", "Someone else saved first.", undefined, 409));
+    const form = await openForm(relative);
+    type(form, "Current salary breakdown", "9k");
+    await workedOut(form, "Expected salary from", "9,900");
+    fireEvent.change(within(form).getByRole("textbox", { name: "Expected salary from" }), { target: { value: "9500" } });
+    changeThem(firm);
+    press(form);
+    fireEvent.click(await within(form).findByRole("button", { name: RELOAD }));
+    await waitFor(() => { expect(within(form).queryByRole("button", { name: RELOAD })).toBeNull(); });
+    expect(sent(post)).toHaveLength(1);
+    expect([figure(form, "Expected salary from"), box(form, "Expected salary").value]).toEqual(["9,500", "10%"]);
   });
 
   it("is refused when the same part changed there too, with the screening call's line to reload it", async () => {
@@ -128,6 +159,16 @@ describe("an update call opened from an older copy of the candidate", () => {
     await waitFor(() => { expect(sent(post)).toHaveLength(1); });
     expect(bodyOf(post)).toEqual({ kind: "update_call", saveKey: A_SAVE_KEY, version: 4, notes: "", sensitive: false,
       compensation: { expectedVersion: 6, currentSalary: null, expectedSalary: { min: "11000.00", max: null, currency: "MYR", period: "month", description: "11k" } } });
+  });
+
+  it("shows the expected salary they have now beside the current one typed, though the profile's percentage was worked out again", async () => {
+    const { form } = await openOld(relative, firm, async (f) => {
+      fireEvent.change(within(f).getByRole("textbox", { name: "Expected salary from" }), { target: { value: "9500" } }); // worked out over, next
+      type(f, "Current salary breakdown", "9k");
+      await workedOut(f, "Expected salary from", "9,900");
+    });
+    await workedOut(form, "Expected salary from", "12,000");
+    expect([figure(form, "Current salary amount"), box(form, "Expected salary").value]).toEqual(["9,000", "12k firm"]);
   });
 
   it("stays as typed when the same part was changed there too, and saving asks first", async () => {

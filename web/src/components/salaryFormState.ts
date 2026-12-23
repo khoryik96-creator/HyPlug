@@ -8,6 +8,8 @@ export interface SalaryFormState {
   calculationPending?: boolean;
   currentNeedsReview?: boolean;
   expectedNeedsReview?: boolean;
+  /** On an update call: a figure, the currency or the period of the expected salary was typed over by hand (not worked out). */
+  expectedByHand?: boolean;
   currentAmount: string;
   currentCurrency: string;
   currentPeriod: Schemas["PayPeriod"];
@@ -25,6 +27,7 @@ export const SALARY_PATHS: Record<keyof SalaryFormState, string> = {
   calculationPending: "currentSalary.description",
   currentNeedsReview: "currentSalary.description",
   expectedNeedsReview: "expectedSalary.description",
+  expectedByHand: "expectedSalary.min",
   currentAmount: "currentSalary.amount",
   currentCurrency: "currentSalary.currency",
   currentPeriod: "currentSalary.period",

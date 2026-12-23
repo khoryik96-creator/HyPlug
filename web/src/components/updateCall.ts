@@ -8,10 +8,10 @@ import { toUpdateBody } from "./candidateFormState";
 import { rangeText, salaryText } from "./candidateLook";
 import { sameBody } from "./forms";
 import { salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
-import { blank, currentFigure, currentOf, dependsOnCurrent, expectedOf, expectedWords } from "./salaryOnCall";
+import { blank, currentFigure, currentOf, dependsOnCurrent, expectedOf, expectedWords, onlyWorkedOut } from "./salaryOnCall";
 import type { SalaryLeft } from "./ScreeningSalary";
 import type { Asked } from "./screeningDraft";
-import { CURRENT, type Draft, EXPECTED, rebase, type Rebased } from "./screeningRebase";
+import { baseOf, CURRENT, type Draft, EXPECTED, rebase, type Rebased } from "./screeningRebase";
 
 type Input = Schemas["ScreeningCallInput"];
 
@@ -38,10 +38,15 @@ const from = (salary: SalaryFormState, keys: (keyof SalaryFormState)[]) => Objec
 /**
  * What was said on an update call, over a newer version of the candidate: every other part is theirs now, and one
  * emptied stays so on the form. An expectation worked out from another current salary than the one it now stands
- * beside ("10%", and their current salary changed meanwhile) is to be worked out again (calculationPending).
+ * beside ("10%", and their current salary changed meanwhile) is to be worked out again (calculationPending). One
+ * only worked out from the current salary said here was not said itself: theirs, when they changed it.
  */
 export function saidOver(asked: Asked, fresh: Candidate): Rebased {
   const said = saidOnly(asked);
+  const was = asked.base.salary;
+  if (onlyWorkedOut(asked.salary, was) && !sameBody(expectedOf(baseOf(fresh).salary), expectedOf(was))) {
+    said.salary = { ...said.salary, ...from(was, [...EXPECTED, "expectedByHand"]) };
+  }
   const next = rebase(asked.base, fresh, said);
   const { salary } = next;
   const side = EXPECTED.every((k) => said.salary[k] === asked.base.salary[k]) ? next.base.salary : said.salary; // whose expectation it is
