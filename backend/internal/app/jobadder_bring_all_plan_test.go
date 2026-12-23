@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -59,7 +60,12 @@ func TestTheQuestionCountsOnlyResumesHyPlugTakes(t *testing.T) {
 	a.readArchiveCVs(owner, map[string]any{})
 	assert.Equal(t, [2]int{0, 2}, [2]int{a.bringAllPlan(owner).NotChecked, a.bringAllPlan(owner).Checking})
 	for id, name := range map[string]string{"1": "Dana Lim", "5": "Kamal Idris"} {
-		answerCVRead(t, a, conn, archivePerson(t, tenant.ID, id), readProfile(name, "person"+id+"@example.test"), 0)
+		person, email := archivePerson(t, tenant.ID, id), "person"+id+"@example.test"
+		extract := claimAIJobWhere(t, conn, "personId", person)
+		answerAIJob(t, a, conn, extract, api.JobKindJobadderCvExtracted, api.JobadderCvExtractedJob{PersonId: person, RunKey: runKeyOf(t, extract.Payload),
+			Status: api.ExtractionStatusExtracted, Text: nullable.NewNullableWithValue(name + "\n" + email), Extractor: "test@1",
+			ErrorMessage: nullable.NewNullNullable[string]()})
+		answerCVRead(t, a, conn, person, readProfile(name, email), 0)
 	}
 	plan = a.bringAllPlan(owner)
 	assert.Equal(t, [3]int{0, 0, 2}, [3]int{plan.NotChecked, plan.Checking, plan.FixesWaiting}, "their emails are waiting for a decision")
@@ -103,8 +109,8 @@ func TestEveryoneWhoOwnsSomeOfThemIsNamed(t *testing.T) {
 	run = a.bringAllNow(owner.Token)
 	require.Equal(t, api.JobadderBringRunStatus("done"), run.Status)
 	require.Len(t, run.Owners, 2, "%v", run.Owners)
-	assert.Equal(t, api.JobadderBringOwner{Person: api.JobadderBringPerson{Name: "Test admin"}, Made: 7}, run.Owners[0], "the most first")
-	assert.Equal(t, api.JobadderBringOwner{Person: api.JobadderBringPerson{Name: "Test owner", You: true}, Made: 2}, run.Owners[1])
+	assert.Equal(t, api.JobadderBringOwner{Person: api.JobadderBringPerson{Id: admin.ID, Name: "Test admin"}, Made: 7}, run.Owners[0], "the most first")
+	assert.Equal(t, api.JobadderBringOwner{Person: api.JobadderBringPerson{Id: owner.ID, Name: "Test owner", You: true}, Made: 2}, run.Owners[1])
 	for id, n := range map[string]string{admin.ID: "7", owner.ID: "2"} {
 		assert.Equal(t, n, adminText(t, `SELECT count(*)::text FROM candidate WHERE tenant_id = $1 AND owner_id = $2`, tenant.ID, id))
 	}

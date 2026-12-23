@@ -150,7 +150,7 @@ func TestSomeoneKeptThreeTimesInJobAdderIsOneCandidateWithAllOfTheirDetails(t *t
 	assert.Equal(t, [2]string{mei, mei}, [2]string{broughtAs(t, tenant.ID, "2"), broughtAs(t, tenant.ID, "3")})
 	c := a.candidate(owner, mei)
 	assert.Equal(t, "+60123000012", c.Phone.MustGet())
-	assert.Equal(t, "https://linkedin.com/in/mei-tan-nurse", c.LinkedinUrl.MustGet())
+	assert.Equal(t, "https://www.linkedin.com/in/mei-tan-nurse", c.LinkedinUrl.MustGet())
 	assert.Equal(t, [3]string{"Nurse", "Maju Foods Bhd", "Ipoh"}, [3]string{c.CurrentTitle.MustGet(), c.CurrentCompany.MustGet(), c.Location.MustGet()})
 }
 
@@ -193,8 +193,13 @@ func TestSomeoneInTheBinIsNotBroughtInBesideThemselves(t *testing.T) {
 	require.Equal(t, http.StatusConflict, one.Status, "one press says the same: %s", one.Body)
 	assert.Equal(t, api.ErrorCodeCANDIDATEINBIN, one.Error().Error.Code)
 
-	// She can be restored, and is then brought in as herself.
-	require.Equal(t, http.StatusNoContent, a.request(http.MethodPost, "/v1/bin/"+binned.Id+"/restore", owner, nil).Status)
+	// She can be restored (whoever has her email now gives it up first, as
+	// always), and is then brought in as herself.
+	farah := a.candidate(owner, broughtAs(t, tenant.ID, "3"))
+	res = a.request(http.MethodPatch, "/v1/candidates/"+farah.Id, owner, map[string]any{"version": farah.Version, "email": nil})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res = a.request(http.MethodPost, "/v1/bin/"+binned.Id+"/restore", owner, nil)
+	require.Equal(t, http.StatusNoContent, res.Status, "%s", res.Body)
 	run = a.bringEveryone(tenant.ID, owner)
 	assert.Equal(t, [3]int{0, 1, 1}, [3]int{run.Made, run.Joined, run.Refused})
 	assert.Equal(t, dana.Id, broughtAs(t, tenant.ID, "1"))
