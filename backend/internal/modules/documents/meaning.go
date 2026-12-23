@@ -59,8 +59,9 @@ func (m *Module) DocumentOwner(ctx context.Context, tx pgx.Tx, id string) (candi
 	return row.CandidateID, row.Source, err
 }
 
-// CameWithImport says whether a CV came with an import (AddImported), in
-// the caller's transaction.
+// CameWithImport says whether a CV came with an import (AddImported) and no
+// person has asked for it since, so what follows its reading may wait behind
+// everyone's own work; in the caller's transaction.
 func (m *Module) CameWithImport(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	row, err := store.New(tx).DocumentOwner(ctx, id)
 	return row.ReadFree, err
