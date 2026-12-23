@@ -27,10 +27,9 @@ export const baseOf = (c: Candidate): Base => ({
  *  a work authorization's status, basis and note, a notice period's number and unit. */
 const ASKED = [["nationality"], ["waStatus", "waBasis", "waNote"], ["noticeValue", "noticeUnit"]] as const;
 /** A salary figure goes with its currency, period and wording (1.146.1): never one side's amount in the other's currency. */
-const FIGURES: (keyof SalaryFormState)[][] = [
-  ["currentAmount", "currentCurrency", "currentPeriod", "currentDescription", "currentNeedsReview"],
-  ["expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod", "expectedDescription", "expectedNeedsReview"],
-];
+export const CURRENT: (keyof SalaryFormState)[] = ["currentAmount", "currentCurrency", "currentPeriod", "currentDescription", "currentNeedsReview"];
+export const EXPECTED: (keyof SalaryFormState)[] = ["expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod", "expectedDescription", "expectedNeedsReview"];
+const FIGURES = [CURRENT, EXPECTED];
 
 export interface Draft {
   profile: CandidateFormState;

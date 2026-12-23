@@ -2,6 +2,9 @@
 // the call, and beside it the server works out the figures with the company's
 // saved rules as they type, and puts them in (1.144.0: no Calculate or Use
 // button). Any figure, currency or period can then be changed on the receipt.
+// An update call's (1.257.0) is the same part, each salary on its own (left):
+// typing the expected salary puts nothing over the current one, and a line
+// under one emptied says the profile keeps what it had.
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -10,7 +13,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { SalaryReceipt } from "./SalaryReceipt";
-import { salaryProblems, type SalaryFormState } from "./salaryFormState";
+import { describeCurrent, describeExpected, salaryProblems, type SalaryFormState } from "./salaryFormState";
 
 type Ask = Schemas["SalaryCalculationInput"];
 type Calculation = Schemas["SalaryCalculation"];
@@ -18,15 +21,21 @@ type Calculation = Schemas["SalaryCalculation"];
 /** How long after the last key press the salary is worked out. */
 export const AUTO_CALCULATE_MS = 600;
 
-export function ScreeningSalary({ form, patch, set, errors }: {
+/** What is said under a part of the salary left empty. */
+export interface SalaryLeft { current?: string; expected?: string; salaryNotes?: string }
+
+export function ScreeningSalary({ form, patch, set, errors, left }: {
   form: SalaryFormState;
   patch: (value: Partial<SalaryFormState>) => void;
   set: <K extends keyof SalaryFormState>(key: K, value: SalaryFormState[K]) => void;
   errors: Record<string, string>;
+  /** An update call's: only the salary said on it is worked out. */
+  left?: SalaryLeft;
 }) {
   const [checkErrors, setCheckErrors] = useState<Record<string, string>>({});
   const [unusedWording, setUnusedWording] = useState<string[]>([]);
   const [filled, setFilled] = useState(false);
+  const own = left !== undefined;
   const current = form.currentDescription ?? describeCurrent(form);
   const expected = form.expectedDescription ?? describeExpected(form);
   const hint = form.currentCurrency.trim().toUpperCase();
@@ -53,15 +62,17 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   /** The worked-out figures into the form, as "Use these figures" did before 1.144.0, while the wording still reads so. */
   const fill = (r: Calculation, v: Ask) => {
     if (!pending || v.current !== current || v.expected !== expected) return;
-    const keepCurrent = resumed.current && !form.currentNeedsReview;
-    const keepExpected = resumed.current && !form.expectedNeedsReview;
+    // On an update call always so; an expectation that goes by the current salary goes with a change of it.
+    const keepCurrent = (own || resumed.current) && !form.currentNeedsReview;
+    const keepExpected = (own ? !(form.currentNeedsReview && dependsOnCurrent(expected)) : resumed.current) && !form.expectedNeedsReview;
     resumed.current = false;
     const currentRead = r.hasCurrent && !keepCurrent;
     const expectedRead = !!r.expectedMin && !keepExpected;
-    if (!currentRead && !expectedRead) return; // nothing read: the figures stay to be typed
+    if (own ? !r.hasCurrent && !r.expectedMin : !currentRead && !expectedRead) return; // nothing read: the figures stay to be typed
     // Wording that could not be read stays as typed beside the figure it had,
     // to be checked; an emptied wording clears its salary.
-    const unread = [!r.hasCurrent && current.trim() ? "current" : "", !r.expectedMin && expected.trim() ? "expected" : ""].filter(Boolean);
+    const unread = [!r.hasCurrent && current.trim() && !(own && keepCurrent) ? "current" : "",
+      !r.expectedMin && expected.trim() && !(own && keepExpected) ? "expected" : ""].filter(Boolean);
     // Points to check: the figures go in, but are settled only when the recruiter keeps them, as before.
     const settled = !r.reviewRequired && !unread.length;
     patch({
@@ -76,7 +87,7 @@ export function ScreeningSalary({ form, patch, set, errors }: {
       ...(settled ? { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }
         : unread.length ? { currentNeedsReview: unread.includes("current"), expectedNeedsReview: unread.includes("expected") } : {}),
     });
-    setFilled(true);
+    setFilled(!own || currentRead || expectedRead); // one emptied on an update call: nothing was put in
     setUnusedWording(unread);
   };
   // The answer arrives after later renders: it is put in by the newest fill, which knows the wording as it now reads.
@@ -173,13 +184,13 @@ export function ScreeningSalary({ form, patch, set, errors }: {
       <div className="row"><h3>Salary</h3></div>
       <div className="salary-split">
         <div className="salary-said">
-          <Field label="Current salary breakdown" error={errors["currentSalary.description"]}>
+          <Field label="Current salary breakdown" error={errors["currentSalary.description"]} hint={left?.current}>
             <KeepCaretTextarea rows={3} maxLength={2000} value={current} onValue={(v) => { edit({ currentDescription: v }); }} />
           </Field>
-          <Field label="Expected salary" error={errors["expectedSalary.description"]}>
+          <Field label="Expected salary" error={errors["expectedSalary.description"]} hint={left?.expected}>
             <input maxLength={2000} value={expected} onChange={(e) => { edit({ expectedDescription: e.target.value }); }} />
           </Field>
-          <Field label="Salary notes" error={errors.salaryNotes}>
+          <Field label="Salary notes" error={errors.salaryNotes} hint={left?.salaryNotes}>
             <textarea rows={notesRows(form.salaryNotes)} maxLength={10000} value={form.salaryNotes ?? ""} onChange={(e) => { set("salaryNotes", e.target.value); }} />
           </Field>
         </div>
@@ -215,17 +226,6 @@ function ask(current: string, expected: string, currentCurrency: string, expecte
     ...(CODE.test(currentCurrency) ? { currentCurrency } : {}),
     ...(CODE.test(expectedCurrency) ? { expectedCurrency } : {}),
   };
-}
-
-/** Saved figures shown as wording when no breakdown was recorded: "MYR 8500 per month". */
-function describeCurrent(f: SalaryFormState): string {
-  return f.currentAmount ? `${f.currentCurrency} ${f.currentAmount} per ${f.currentPeriod}` : "";
-}
-
-function describeExpected(f: SalaryFormState): string {
-  if (!f.expectedMin) return "";
-  const range = f.expectedMax ? `${f.expectedMin} - ${f.expectedMax}` : f.expectedMin;
-  return `${f.expectedCurrency} ${range} per ${f.expectedPeriod}`;
 }
 
 // Dependency validation only; all monetary calculations stay in Go.

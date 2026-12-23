@@ -47,6 +47,12 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       if (entry.changes.salarySentButOlder === true) return `logged a screening call${on} (its salary was kept with the call; a later call's salary stays current)`;
       return `logged a screening call${on}`;
     }
+    case "candidate.update_call_recorded": { // 1.257.0: what of the profile it changed, never the values
+      const on = typeof entry.changes.calledOn === "string" ? ` on ${formatDay(entry.changes.calledOn)}` : "";
+      const parts = [entry.changes.noticePeriod === true ? "notice period" : "", entry.changes.salary === true ? "salary" : ""].filter(Boolean);
+      return `logged an update call${on}${parts.length > 0 ? ` and updated the ${parts.join(" and ")}` : ""}`
+        + (entry.changes.salarySentButOlder === true ? " (its salary was kept with the call; a later call's salary stays current)" : "");
+    }
     case "candidate.compensation_updated":
       return "changed the salary details";
     case "job.salary_updated":
@@ -80,6 +86,8 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     }
     case "candidate.screening_call_removed":
       return "removed a screening call (its note was deleted): it no longer counts as a call";
+    case "candidate.update_call_removed":
+      return "removed an update call (its note was deleted): it no longer counts as a call";
     case "candidate.merged":
     case "contact.merged":
     case "company.merged": {

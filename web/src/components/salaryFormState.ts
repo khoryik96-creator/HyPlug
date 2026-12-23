@@ -129,3 +129,14 @@ export function toCompensationBody(f: SalaryFormState, expectedVersion: number):
       : null,
   };
 }
+
+/** Saved figures shown as wording when no breakdown was recorded: "MYR 8500 per month". */
+export function describeCurrent(f: SalaryFormState): string {
+  return f.currentAmount ? `${f.currentCurrency} ${f.currentAmount} per ${f.currentPeriod}` : "";
+}
+
+export function describeExpected(f: SalaryFormState): string {
+  if (!f.expectedMin) return "";
+  const range = f.expectedMax ? `${f.expectedMin} - ${f.expectedMax}` : f.expectedMin;
+  return `${f.expectedCurrency} ${range} per ${f.expectedPeriod}`;
+}

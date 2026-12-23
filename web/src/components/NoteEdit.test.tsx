@@ -69,6 +69,27 @@ describe("editing a call", () => {
     expect(readCallDraft("candidate.update_call", candidateId), "the new call's draft is as it was").toMatchObject(draft);
   });
 
+  it("opens an update call written with Availability and notice with its words in a box of their own, where they stood (1.257.0)", async () => {
+    const body = "Interest and motivation: Still keen\nAvailability and notice: Can start in March\nNext steps: Call back on Monday";
+    serve([noteOf({ kind: "update_call", body })]);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(noteOf({ kind: "update_call", body, version: 2 })));
+    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+    const form = await within(await openEditor()).findByRole("form", { name: "Edit the update call" });
+    expect(within(form).getByLabelText<HTMLTextAreaElement>("Availability and notice").value).toBe("Can start in March");
+    expect(within(form).getByLabelText<HTMLTextAreaElement>("Interest and motivation").value, "not under the section before it").toBe("Still keen");
+    fireEvent.change(within(form).getByLabelText("Next steps"), { target: { value: "Call back on Tuesday" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toEqual({ version: 1, body: "Interest and motivation: Still keen\nAvailability and notice: Can start in March\nNext steps: Call back on Tuesday" });
+  });
+
+  it("asks for no Availability and notice on an update call written without it", async () => {
+    serve([noteOf({ kind: "update_call", body: "Next steps: Call back on Monday" })]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+    const form = await within(await openEditor()).findByRole("form", { name: "Edit the update call" });
+    expect(within(form).queryByLabelText("Availability and notice")).toBeNull();
+  });
+
   it("edits a client meeting's colleagues who joined, pre-filled, and saves only what changed", async () => {
     const meeting = noteOf({ subjectType: "contact", subjectId: contactId, kind: "client_meeting", body: "Agenda: next year's hiring plan",
       attendees: [{ id: BEN, name: "Ben Lee" }] });

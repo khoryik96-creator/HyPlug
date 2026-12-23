@@ -825,7 +825,7 @@ call notes show on the right, newest first (Hide call notes keeps it hidden in
 this browser; only roles that read notes see it). From 1.133.5 it starts with
 **Salary & notice** as they are now (notice period, current salary and its
 breakdown written one way, expected salary, salary notes) and each screening
-call shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
+call, and each update call with one (1.257.0), shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
 last screening call above its form: what was said and the salary given on it.
 From 1.245.0 the call notes beside a CV also show each recorded call's AI
 summary ("AI summary", under the same headings as in Activity; **Call
@@ -3815,7 +3815,7 @@ over a newer version of the candidate, it is saved as above. A recorded call's
 words brought back in the call notes are sorted into the boxes before the call
 is saved, even when edited since and the call recorded on (1.146.1).
 
-Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. An update call's (1.257.0) holds only the parts given on it, under its own name. Older calls whose original amounts were never stored cannot be reconstructed.
+Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown with each call on top of the candidate's Activity. Backdated calls keep their supplied figures without replacing a later profile salary. An update call's (1.257.0) holds only the parts given on it, under its own name. Older calls whose original amounts were never stored cannot be reconstructed.
 
 Salary descriptions on a screening call accept shorthand such as `16k`, `10% lateral`,
 AWS and contractual/13th-month bonuses. A basic salary given as a range
@@ -4361,11 +4361,22 @@ the salary also `candidates.compensation:update` and `:read`); someone who may
 write notes but not change candidates still writes an update call as a note
 alone. The salary follows the latest call by its date, whichever of the two it
 was: one dated before a call that set the salary is kept with its own figures,
-and the profile's stay. With nothing written, the note names what was updated
+and the profile's stay. Beside a part emptied, a line says what the profile
+keeps ("Left empty: the profile keeps 2 months."). Typing the expected salary
+works out that figure alone: the current one is left as it was (an expectation
+that goes by the current salary, "10% more", follows a change of it). Saved,
+the profile says what was updated ("The profile's notice period and salary are
+updated."), and Activity says it without the values. For roles that see
+salaries, the update calls a salary was given on are listed on top of Activity
+with the screening calls (*Screening calls and salary updates*), and the call
+notes beside a CV show it under the call. A candidate changed meanwhile, and a
+draft brought back after a reload, are taken as on the screening call. With nothing written, the note names what was updated
 ("Updated on the call: notice period, salary."), never a figure; nor is one in
 the audit log or sent to the AI. The section *Availability and notice* went
 with it: a company that saved its own list keeps it hidden there, unless it
-gave it another name. The API is the screening call's (`POST
+gave it another name. Notes written with it read and open for editing as
+before, and words typed in it before the update (a draft in the browser) are
+in *Other notes*. The API is the screening call's (`POST
 /v1/candidates/{id}/screening-calls` with `kind` `update_call`; `GET` lists
 these calls too with `includeUpdateCalls`). Spoken or recorded (both sides)
 and sorted into the sections by the AI, numbers hidden from it, as on a

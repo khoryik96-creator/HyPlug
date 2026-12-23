@@ -1,7 +1,7 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../api/client";
+import { api, type Permission } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
 import { ScreeningCalls } from "./ScreeningCalls";
 
@@ -44,4 +44,35 @@ it("keeps a call's salary wording and notes separate from the current profile an
   view.rerender(<ScreeningCalls candidateId="cand_1" permissions={["candidates:read"]}/>);
   expect(screen.queryByText("Old discussion retained")).toBeNull();
   expect(screen.queryByText("9k + 500 fixed allowance")).toBeNull();
+});
+
+describe("update calls a salary was given on, among them (1.257.0)", () => {
+  const updated = { ...call("scl_3", "2026-12-23", "Aina", "note_3", true), kind: "update_call", salarySnapshot: { currentSalary: null, expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month" }, salaryNotes: null } };
+  const plain = { ...call("scl_4", "2026-12-22", "Aina", "note_4", false), kind: "update_call" };
+  const screening = { ...call("scl_1", "2026-10-21", "Hafiz", "note_1", true), kind: "screening", salarySnapshot: { currentSalary: { amount: "9500", currency: "MYR", period: "month" }, expectedSalary: null, salaryNotes: null } };
+  const show = (items: unknown[], permissions: Permission[]) => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/notes" ? { items: [note("note_3", "Next steps: Monday"), note("note_1", "RFL: restructuring")], hiddenSensitive: 0 } : { items }))) as never);
+    renderWithClient(<ScreeningCalls candidateId="cand_1" permissions={permissions} />);
+  };
+  const SEES: Permission[] = ["candidates:read", "notes:read", "candidates.compensation:read"];
+
+  it("reads as one salary history for who sees salaries, each by its own name", async () => {
+    show([updated, plain, screening], SEES);
+    expect(await screen.findByRole("heading", { name: "Screening calls and salary updates (2)" })).toBeTruthy();
+    const [latest, before] = screen.getAllByRole("listitem");
+    expect(latest?.textContent).toMatch(/23 Dec 2026 · Update call · Aina.*RM 11,000 \/ month/);
+    expect(before?.textContent).toMatch(/21 Oct 2026 · Screening call · Hafiz.*RM 9,500 \/ month/);
+  });
+
+  it("leaves an update call with no salary to the notes below, and every one for who sees none", async () => {
+    show([plain, screening], SEES);
+    expect(await screen.findByRole("heading", { name: "Screening calls (1)" })).toBeTruthy();
+    cleanup();
+    show([updated, screening], ["candidates:read", "notes:read"]);
+    expect(await screen.findByRole("heading", { name: "Screening calls (1)" })).toBeTruthy();
+    expect(screen.queryByText(/Update call/)).toBeNull();
+    cleanup();
+    show([updated], SEES);
+    expect(await screen.findByRole("heading", { name: "Salary updates (1)" })).toBeTruthy();
+  });
 });

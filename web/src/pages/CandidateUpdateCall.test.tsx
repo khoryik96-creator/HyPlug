@@ -7,14 +7,16 @@ import { CandidateCall } from "./ReferenceCheck";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; });
 
-it("writes a candidate's update call in its own sections, saved on the candidate as an update call", async () => {
+it("writes a candidate's update call in its own sections, saved as a note alone by who may write notes but not change candidates", async () => {
   const candidate = testCandidate({ fullName: "Nurul Huda" });
-  // The company has not changed the list: the built-in sections are asked (never salary).
+  // The company has not changed the list: the built-in sections are asked. The notice period and salary are for who may
+  // change the candidate (CandidateUpdateCallProfile.test.tsx).
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : candidate))) as never);
   const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
   renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={["notes:create"]} />);
   expect((await screen.findByRole("heading", { level: 2 })).textContent).toBe("Update call: Nurul Huda");
-  expect(screen.queryByLabelText(/salary/i), "salary stays on the screening call").toBeNull();
+  expect(screen.queryByLabelText(/salary/i)).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "Notice period" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Interviews and offers elsewhere"), { target: { value: "Final round at a bank on Friday" } });
   fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
   fireEvent.click(screen.getByRole("button", { name: "Save the update call" }));

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.257.0
+
+- An update call with a candidate now has the screening call's notice period and salary, filled in with what the profile has. Change what you hear and save: only what you changed goes on the profile. Left as they were, or emptied, the profile stays as it is.
+- The update call's Availability and notice box is gone: the notice buttons take its place. Update calls with a salary are listed with the screening calls on top of Activity, for those who see salaries.
+
 ## 1.255.0
 
 - On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.

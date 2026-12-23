@@ -72,20 +72,35 @@ it("says who made a call and when, not who logged it later (review of 1.136.0)",
   expect(call.querySelector("header")?.textContent).toBe("Screening8 Nov 2026 · Hafiz");
 });
 
-it("asks for the calls' salaries only while a screening note is shown: each answer with one counts as a salary view (review of 1.136.0)", async () => {
-  let items = [note("note_3", "update_call", "Next steps: Monday", "2026-12-03T09:00:00Z")];
+it("asks for the calls' salaries only while a call that may have one is shown: each answer with one counts as a salary view (review of 1.136.0)", async () => {
+  let items = [note("note_3", "reference", "Strengths: Calm", "2026-12-03T09:00:00Z")];
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/notes" ? { hiddenSensitive: 1, items } : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [] } : {},
   ))) as never);
   const asked = () => get.mock.calls.some((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls");
   renderWithClient(<CallNotesAside candidateId="cand_1" />);
   await screen.findByRole("article");
-  expect(asked(), "no screening note shown (none, or hidden for this role)").toBe(false);
+  expect(asked(), "no such call shown (none, or hidden for this role)").toBe(false);
   cleanup();
   items = [...items, note("note_1", "screening", "RFL: Contract role", "2026-12-01T09:00:00Z")];
   renderWithClient(<CallNotesAside candidateId="cand_1" />);
   await screen.findByText("Contract role");
   await waitFor(() => { expect(asked()).toBe(true); });
+});
+
+it("shows the salary given on an update call under it, one without having none (1.257.0)", async () => {
+  const call = (id: string, noteId: string, salarySnapshot: object | null) => ({ id, kind: "update_call", calledOn: "2026-12-03", calledBy: "usr_1", calledByName: "Aina", noteId, salaryRecorded: !!salarySnapshot, createdAt: "2026-12-03T09:00:00Z", ...(salarySnapshot ? { salarySnapshot } : {}) });
+  const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/notes" ? { hiddenSensitive: 0, items: [note("note_2", "update_call", "Next steps: Monday", "2026-12-03T09:00:00Z"), note("note_1", "update_call", "Next steps: Friday", "2026-12-01T09:00:00Z")] }
+      : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [call("scl_2", "note_2", { currentSalary: null, expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month" }, salaryNotes: null }), call("scl_1", "note_1", null)] } : {},
+  ))) as never);
+  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  expect(await screen.findByText("RM 11,000 / month")).toBeTruthy();
+  const [latest, before] = screen.getAllByRole("article");
+  expect(latest?.textContent).toContain("RM 11,000 / month");
+  expect(before?.textContent).not.toMatch(/salary/i);
+  const asked = get.mock.calls.find((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls")?.[1];
+  expect(asked, "their update calls too").toMatchObject({ params: { query: { includeUpdateCalls: true } } });
 });
 
 it("asks for the calls' salaries once, however often the calls shown are switched (second review of 1.136.0)", async () => {
@@ -111,11 +126,11 @@ it("asks for the calls' salaries once, however often the calls shown are switche
   expect(asks(), "each answer with a salary is counted as one more salary view").toBe(1);
 });
 
-it("does not carry the salaries asked for over to another candidate with no screening note shown", async () => {
+it("does not carry the salaries asked for over to another candidate with no such call shown", async () => {
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { subjectId?: string } } }) => Promise.resolve(ok(
     path === "/v1/notes" ? { hiddenSensitive: 0, items: init?.params?.query?.subjectId === "cand_1"
       ? [note("note_1", "screening", "RFL: Contract role", "2026-12-01T09:00:00Z")]
-      : [{ ...note("note_9", "update_call", "Next steps: Friday", "2026-12-04T09:00:00Z"), subjectId: "cand_2" }] }
+      : [{ ...note("note_9", "reference", "Strengths: Prompt", "2026-12-04T09:00:00Z"), subjectId: "cand_2" }] }
       : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [] } : {},
   ))) as never);
   const askedFor = () => get.mock.calls.filter((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls")
@@ -124,7 +139,7 @@ it("does not carry the salaries asked for over to another candidate with no scre
   await screen.findByText("Contract role");
   await waitFor(() => { expect(askedFor()).toEqual(["cand_1"]); });
   rerender(<CallNotesAside candidateId="cand_2" />);
-  await screen.findByText("Friday");
+  await screen.findByText(/Prompt/);
   await new Promise((r) => setTimeout(r, 0));
   expect(askedFor()).toEqual(["cand_1"]);
 });

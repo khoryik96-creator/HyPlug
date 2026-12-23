@@ -1,17 +1,18 @@
 // Salary and notice beside a formatted CV being edited (1.133.5): the
 // candidate's notice period, current salary (its breakdown, written one way),
 // expected salary and salary notes as they are now, at the top of the call
-// notes; under each screening call, the salary given on it. Salary only for
+// notes; under each screening or update call, the salary given on it. Salary only for
 // roles that see it (the server leaves it out for others).
 import { useQuery } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { candidateKey, screeningCallsKey } from "../../api/keys";
-import { callsShowSalary, candidateShowsSalary } from "../../api/salaryShown";
+import { candidateKey } from "../../api/keys";
+import { candidateShowsSalary } from "../../api/salaryShown";
 import { formatNotice } from "../../labels";
 import { rangeText, salaryText } from "../candidateLook";
 import { InRinggit } from "../InRinggit";
 import { useExchangeRates, wantsRates } from "../ringgit";
+import { useCandidateCalls } from "../useCandidateCalls";
 
 export function SalaryNow({ candidateId }: { candidateId: string }) {
   const candidate = useQuery({
@@ -44,15 +45,9 @@ export function SalaryNow({ candidateId }: { candidateId: string }) {
   );
 }
 
-/** Each screening call's salary, by its note (only those the role may see). */
+/** The salary given on each screening and update call, by its note (only those the role may see). */
 export function useCallSalaries(candidateId: string, enabled = true): Map<string, Schemas["ScreeningSalarySnapshot"]> {
-  const calls = useQuery({
-    queryKey: screeningCallsKey(candidateId),
-    // Asked for only when shown: the server counts each answer with a salary as a salary view.
-    enabled,
-    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId } } })).items,
-    refetchOnWindowFocus: (q) => !callsShowSalary(q.state.data),
-  });
+  const calls = useCandidateCalls(candidateId, enabled); // asked for only when shown: the server counts each answer with a salary as a salary view
   const out = new Map<string, Schemas["ScreeningSalarySnapshot"]>();
   for (const call of Array.isArray(calls.data) ? calls.data : []) if (call.noteId && call.salarySnapshot) out.set(call.noteId, call.salarySnapshot);
   return out;

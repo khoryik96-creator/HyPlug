@@ -30,12 +30,12 @@ export function NoticeField({ form, onChange, label, error }: { form: CandidateF
 }
 
 /** The notice period as buttons (the company's list, then Not known), wrapping onto more rows. */
-export function NoticeButtons({ form, onChange, label, error }: { form: CandidateFormState; onChange: Change; label: string; error?: string }) {
+export function NoticeButtons({ form, onChange, label, error, hint }: { form: CandidateFormState; onChange: Change; label: string; error?: string; hint?: string | undefined }) {
   const fs = useFieldSettings();
   const notice = form.noticeValue.trim() === "" ? "" : noticeKey(form.noticeValue.trim(), form.noticeUnit);
   const choices = [...fs.options("notice_period", notice).map((o) => ({ key: o.key, label: o.label })), { key: "", label: "Not known" }];
   return (
-    <ChoiceButtons label={label} choices={choices} value={notice} error={error} onChange={(key) => {
+    <ChoiceButtons label={label} choices={choices} value={notice} error={error} hint={hint} onChange={(key) => {
       const [value = "", unit = "month"] = key.split("_");
       onChange({ noticeValue: value, noticeUnit: unit as CandidateFormState["noticeUnit"] });
     }} />
