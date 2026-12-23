@@ -19,10 +19,39 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.4
+## 1.254.13
 
 - Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.
 - Archive CV check: owners and admins can have the AI read some of the CVs too, within a budget they choose. Import profiles asks first when very many CVs would take over a quarter of what is left of the month's AI. A CV you upload is read at once, even while thousands wait.
+
+## 1.254.9
+
+- HyPlug now remembers a company on LinkedIn once it has read its page, so Find HR, Job leads and contact checks start faster and keep working when LinkedIn redraws company pages. If a search finds nobody or stops, a button checks the company's LinkedIn page again.
+
+## 1.254.8
+
+- Ask Bola for business analysts and those whose job it is now come first. Heads, directors and C-level stay out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first. Open in search shows the same people in the same order.
+- Short forms and Malay titles count (BA, HRBP, sales exec, Eksekutif Jualan), and you can ask for two jobs at once: "accountants or finance managers". A search by meaning for "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.
+
+## 1.254.7
+
+- A signature pasted from Outlook or Word now looks as it did there: fonts, sizes, colours, coloured lines, and the logo, icons and banner at their own size, each with its own link. If you added yours today and something came out plain, paste it once more and save.
+- When a picture cannot come along with the paste, HyPlug says so: right-click it where you copied it, choose Copy image, and paste it on its own, or use Add a picture. Words you type while the signature is being saved now stay.
+
+## 1.254.6
+
+- Your email signature saves again, with its banner, logo and icons: paste it from Outlook or Word as it is, or use Add a picture (Settings › Your account › Email signature). Links on a pasted picture are kept.
+- Click a picture in your signature to set what it opens when clicked, or to change its width. Then send yourself an email from Outlook Mail and click the banner to check it.
+
+## 1.254.5
+
+- A formatted CV no longer shows the candidate's phone, email or LinkedIn. Some CVs with these on one line near the top had them come out as the first job and as Last company. HyPlug now takes them out, reads the finished Word file once more, and does not save one that still shows any.
+- Check formatted CVs made before this update before you send them: the first job, and Last position and Last company in the box at the top. Editing one on the page and saving it, or formatting the CV again, takes the details out.
+
+## 1.254.4
+
+- When LinkedIn is slow or does not answer while you add a company or contact, HyPlug says so within about 10 seconds and offers Fill it in by hand, which takes you to the first empty box. You can type while it looks: nothing you typed is lost or replaced.
+- When Get PDF cannot save a LinkedIn profile, Add them by hand opens a short form with their link in it (and their name, when the link shows it). Someone already in HyPlug is named, with a link to open them. Drop their CV on their page later.
 
 ## 1.254.3
 

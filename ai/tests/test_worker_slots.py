@@ -1,5 +1,5 @@
 """An import's work never takes every slot: a CV someone uploads is read at
-once, though thousands from an import wait on the paid AI (1.254.4)."""
+once, though thousands from an import wait on the paid AI (1.254.13)."""
 
 from __future__ import annotations
 

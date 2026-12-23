@@ -16,7 +16,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "Click your name in the top bar, then Your account (on a phone: Menu, then your name). Settings, Help and Sign out are there too.",
           "Change your password there, and set up two-step sign-in: a code from an authenticator app after your password, with ten recovery codes.",
           "Forgot your password? \"Forgot your password?\" on the sign-in page emails you a link.",
-          "Settings › Your account › Email signature: write your signature, then Save signature. It is added to the emails you write in Outlook Mail (new messages, replies and forwards); delete it from any one email as you write it.",
+          "Settings › Your account › Email signature: paste your signature from Outlook or Word with its pictures and links, or write it and use Add a picture for a banner or logo, then Save signature. Click a picture to give it a link (what it opens when clicked) or change its width. The signature is added to the emails you write in Outlook Mail (new messages, replies and forwards); delete it from any one email as you write it.",
         ],
       },
       {

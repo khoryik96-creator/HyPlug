@@ -1,6 +1,6 @@
 package jobadder
 
-// The paid AI for some of the archive's résumés (1.254.4). Reading the
+// The paid AI for some of the archive's résumés (1.254.13). Reading the
 // archive is free: HyPlug's rules read every résumé, and nothing is sent to
 // the company's AI. An owner or admin may give the AI a number of them (its
 // gain is chiefly a cleaner work history), the most recently active people

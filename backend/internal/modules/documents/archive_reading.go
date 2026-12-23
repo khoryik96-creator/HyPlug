@@ -25,7 +25,7 @@ import (
 // ReadingOf is how a CV's text would be read now, as document.parse_cv's
 // payload (no document id: the caller's job names what it reads), with the
 // AI's answers kept for this same text given back (kept). The paid AI only
-// where ask says so (1.254.4: an owner or admin chose it for this one).
+// where ask says so (1.254.13: an owner or admin chose it for this one).
 func (m *Module) ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer, ask bool) (api.DocumentParseCvJob, error) {
 	s := m.service
 	ai, useAI, on, err := s.mayAsk(ctx, tx, tenantID, ask)

@@ -193,7 +193,7 @@ even with the allowance used up while the AI is on; the worker answers a
 question asked again word for word from them (no tokens) and asks the AI only
 what is new (another industry list, more of the CV), with `useAi`. Where it
 may not ask, or gets no answer, what the AI said of that text before stands,
-whatever the question was word for word then (`earlier`, 1.254.4), so an
+whatever the question was word for word then (`earlier`, 1.254.13), so an
 answer paid for in the JobAdder archive still serves once the person is
 brought in and an industry was added meanwhile.
 
@@ -609,7 +609,10 @@ which take the offer's terms or the placement report first). A question beside
 a page (the companion's Read page) gets the chat prompt without offers.
 Nothing is done by the worker or Go. Since 1.250.0 (`jobs/bola_search.py`) it
 may also write `DO search | <boolean> | <place> | <new folder's name> | <folder
-named>` for "find data engineers with Snowflake" (`jobs/bola_boolean.py`
+named> | <role>` for "find data engineers with Snowflake" (the role, since
+1.254.8, is the job title asked for, "" for a skill alone: those found are ranked
+for it, and left out, the search reads it from the boolean; two jobs asked for
+are written with "or": accountant or finance manager; `jobs/bola_boolean.py`
 mends the boolean into one the advanced search reads: curly quotes, lone
 operators, empty or unpaired brackets, at most 50 words and 1,000 characters
 cut between words; `platform/boolsearch/testdata/bola_cleaned.json` holds
@@ -694,9 +697,9 @@ speed and size. It has its own slot (`job_claim_kinds`), so
 searches are read in a moment even while CVs are being read; searches first.
 The other slots never take its jobs (`job_claim_except_kinds`), so reading a
 whole company in the background never holds up CV reading or AI jobs. Nor
-does an import (1.254.4): with two general slots or more, only the last one
+does an import (1.254.13): with two general slots or more, only the last one
 takes work of the lowest priority (`p_lowest` of `job_claim_except_kinds`,
-migration 00342), so a CV someone uploads finds a slot while thousands from an
+migration 00346), so a CV someone uploads finds a slot while thousands from an
 import are read, some of them waiting on the paid AI. The
 model uses at most half the cores (up to 4), without spinning while idle, and
 reads texts in batches of about the same length.
@@ -899,9 +902,9 @@ feature's own limit is reached meanwhile. A reached limit raises
 below (the rules alone, or an answer saying which limit).
 
 The JobAdder archive's résumés are read by the rules; where an owner or admin
-gave the AI a budget for some of them (1.254.4), the worker first takes the
+gave the AI a budget for some of them (1.254.13), the worker first takes the
 most a résumé's calls could use from it (`jobadder_cv_ai_take()`, migration
-00342, `cv_budget.py`), and reads by the rules alone when it is not covered or
+00346, `cv_budget.py`), and reads by the rules alone when it is not covered or
 cannot be asked. Besides the queue, the paid-AI switch, the heartbeat and
 `ai_allowance_reached()`, it is the only thing the worker's role may call.
 

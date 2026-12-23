@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Contact } from "../api/client";
 import * as companion from "../companion";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { ContactForm } from "./ContactForm";
 import { afterContactAdded } from "./contactLinkedin";
 
@@ -47,6 +47,19 @@ describe("a new contact from LinkedIn", () => {
     renderWithClient(<ContactForm contact={null} company={{ id: "comp_1", name: "Other Co" }} onDone={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("LinkedIn profile"), { target: { value: "linkedin.com/in/farah-aziz" } });
     expect(await screen.findByText(/Not at Other Co on LinkedIn now/)).toBeTruthy();
+  });
+
+  it("opened at a company HyPlug cannot look up just now: what LinkedIn gave is filled in all the same", async () => {
+    serve().mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings())
+      : path === "/v1/companies/{companyId}" ? failure("INTERNAL", "Something went wrong.", {}, 500) : ok({ items: [], nextCursor: null }))) as never);
+    vi.spyOn(companion, "companionCall").mockResolvedValue({ url: "https://www.linkedin.com/in/farah-aziz", name: "Farah Aziz", roles: [
+      { company_url: page, company_name: "Maju Bank", title: "Head of Talent Acquisition", since: "2023-03" },
+    ] });
+    renderWithClient(<ContactForm contact={null} company={{ id: "comp_1", name: "Maju Bank Berhad" }} onDone={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("LinkedIn profile"), { target: { value: "linkedin.com/in/farah-aziz" } });
+    expect((await screen.findByRole("status")).textContent).toContain("Head of Talent Acquisition at Maju Bank");
+    expect([screen.getByLabelText<HTMLInputElement>("First name").value, screen.getByLabelText<HTMLInputElement>("Job title").value]).toEqual(["Farah", "Head of Talent Acquisition"]);
+    expect(screen.queryByRole("button", { name: "Fill it in by hand" }), "LinkedIn did not fail").toBeNull();
   });
 
   it("fills in their name and title from the profile, and offers their company, the same LinkedIn page first", async () => {
@@ -110,7 +123,7 @@ describe("a new contact from LinkedIn", () => {
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ suggestion: { email: "farah.aziz@majubank.my", pattern: "first.last", matches: 3, of: 3 } }));
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({}));
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/linkedin-checks"
-      ? { companyUrl: page, checks: [{ id: "lic_1", contactId: "ct_9", contactName: "Farah", profileUrl: "https://www.linkedin.com/in/farah-aziz" }], skipped: [] }
+      ? { companyId: "comp_1", companyUrl: page, checks: [{ id: "lic_1", contactId: "ct_9", contactName: "Farah", profileUrl: "https://www.linkedin.com/in/farah-aziz" }], skipped: [] }
       : {}))) as never);
     vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => Promise.resolve(action === "companyId"
       ? { company_id: "123" }
@@ -119,5 +132,21 @@ describe("a new contact from LinkedIn", () => {
     expect(get).toHaveBeenCalledWith("/v1/contacts/{contactId}/email-suggestion", expect.anything());
     expect(sentBody(patch)).toEqual({ version: 1, email: "farah.aziz@majubank.my" });
     expect(sentBody(post, 1)).toEqual({ profileUrl: "https://www.linkedin.com/in/farah-aziz", companyUrl: page, linkedinCompanyId: "123", joined: "2023-03", left: "", current: true });
+  });
+
+  // Their role may link to no LinkedIn page: it is then matched by the company's name, LinkedIn's too.
+  it.each([
+    ["kept with LinkedIn's name for it: at once", "Maju Bank", []],
+    ["kept without that name: once the page was read for it", null, ["companyId"]],
+  ])("once saved: checks their time by the company's number %s (1.254.9)", async (_, name, first) => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: page, linkedinCompanyId: "123", linkedinCompanyName: name, readAt: "2026-12-01T00:00:00Z", due: false } }));
+    vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ companyId: "comp_1", companyUrl: page, companyName: "Maju Bank Berhad",
+      checks: [{ id: "lic_1", contactId: "ct_9", contactName: "Farah", profileUrl: "https://www.linkedin.com/in/farah-aziz" }], skipped: [] }));
+    const call = vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => Promise.resolve(action === "companyId" ? { company_id: "123", company_name: "Maju Bank" }
+      : { url: "https://www.linkedin.com/in/farah-aziz", company_url: page, company_id: "123", joined: "2023-03", left: "", current: true })));
+    await afterContactAdded({ id: "ct_9", version: 1, email: "farah.aziz@majubank.my", linkedinUrl: "https://www.linkedin.com/in/farah-aziz" } as Contact, true);
+    expect(call.mock.calls.map((c) => c[0])).toEqual([...first, "employment"]);
+    expect(call.mock.calls.at(-1)?.[1]).toMatchObject({ company_names: ["Maju Bank Berhad", "Maju Bank"] });
   });
 });

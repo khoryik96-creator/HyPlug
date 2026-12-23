@@ -1,4 +1,4 @@
-// The paid AI for some of the archive's résumés (1.254.4): the words, sums
+// The paid AI for some of the archive's résumés (1.254.13): the words, sums
 // and calls of the choice on the Archive CV check page (CvAiChoice). Reading
 // the archive is free: HyPlug's rules read every résumé. The AI reads only
 // as many as an owner or admin chooses, within a budget the server keeps.

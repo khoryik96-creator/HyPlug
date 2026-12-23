@@ -224,10 +224,11 @@ func NewModules(d Deps) *Modules {
 		Jobs: matchingJobs{m.Jobs}, Consent: m.Privacy, AI: m.AIProviders, Meaning: matchingMeaning{m.Meaning},
 		Usage: aiLedger{m.AIUsage}, Clients: matchingClients{m.Jobs, m.Pipeline}, Users: m.Identity,
 	})
-	m.Matching.UseWatch(matchWatch{m})             // Bola's alerts: new possible candidates (1.218.0)
-	m.Leads.FindPeopleWith(leadPeople{m.Matching}) // a lead's candidates (1.171.0)
-	m.Leads.UseJobs(leadJobs{m.Jobs})              // the morning search (1.179.0); the job a lead became (1.188.0)
-	m.Jobs.LinkLeadsWith(m.Leads)                  // a job made from a lead links it (1.188.0)
+	m.Candidates.RankRolesWith(candidatesRoles{m.Matching}) // a search for a role ranks as possible candidates do (1.254.8)
+	m.Matching.UseWatch(matchWatch{m})                      // Bola's alerts: new possible candidates (1.218.0)
+	m.Leads.FindPeopleWith(leadPeople{m.Matching})          // a lead's candidates (1.171.0)
+	m.Leads.UseJobs(leadJobs{m.Jobs})                       // the morning search (1.179.0); the job a lead became (1.188.0)
+	m.Jobs.LinkLeadsWith(m.Leads)                           // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,
 		Cost: intakeCost{cvReadingCost{m.AIUsage, m.AIProviders}},
@@ -314,7 +315,7 @@ func NewModules(d Deps) *Modules {
 		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},
 		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)
-		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.4)
+		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.13)
 		Emails: jobadderEmails{m.Contacts},              // migrated contacts' health (1.226.0)
 		// Send to HyPlug (1.250.0): MigratorX's export, kept apart from the (backed-up) file store.
 		TransferDir: d.Config.JobadderTransferDir, MaxUploadBytes: d.Config.MaxUploadBytes, PublicURL: d.Config.PublicURL,

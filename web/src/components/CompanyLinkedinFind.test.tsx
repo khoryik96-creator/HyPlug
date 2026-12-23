@@ -182,8 +182,12 @@ describe("Add company: Find on LinkedIn", () => {
     withPages();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(saved));
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} onSaved={vi.fn()} />);
-    const note = await screen.findByText(/Finding a company on LinkedIn needs the HyPlug LinkedIn companion in this browser/, {}, { timeout: 3000 });
-    expect(within(note).getByRole("link", { name: "Set it up" }).getAttribute("href")).toBe("#/companion");
+    const note = await screen.findByRole("note", {}, { timeout: 3000 });
+    expect(note.textContent).toContain("Finding a company on LinkedIn needs the HyPlug LinkedIn companion in this browser. You can fill it in by hand.");
+    expect(within(note).getByRole("link", { name: "Set up the companion" }).getAttribute("href")).toBe("#/companion");
+    fireEvent.click(within(note).getByRole("button", { name: "Fill it in by hand" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+    expect(screen.queryByRole("note"), "said, and gone once they go on").toBeNull();
     expect(screen.queryByLabelText("Find on LinkedIn")).toBeNull();
     change("Name", "Contoh Berhad");
     change("LinkedIn page", "linkedin.com/company/contoh-berhad");
@@ -195,7 +199,8 @@ describe("Add company: Find on LinkedIn", () => {
   it("asks for a newer companion when this one cannot search, and is not offered on an edit", async () => {
     companion("1.5.0");
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
-    expect(await screen.findByText(/needs HyPlug LinkedIn companion 1\.6\.0 or later/)).toBeTruthy();
+    expect((await screen.findByRole("note")).textContent).toContain("needs a newer version of the HyPlug LinkedIn companion");
+    expect(screen.getByRole("link", { name: "Update the companion" })).toBeTruthy();
     cleanup();
     renderWithClient(<CompanyForm company={saved} onDone={vi.fn()} />);
     await new Promise((r) => { setTimeout(r, 30); });

@@ -201,7 +201,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
           setFiles((had) => withNew(had, dropped));
         }} />
       {/* Or a LinkedIn profile's link: the companion saves LinkedIn's PDF of it, imported as a LinkedIn PDF. */}
-      <LinkedInImport disabled={busy} onFile={(file, profile) => {
+      <LinkedInImport disabled={busy} stay={files.length > 0} onFile={(file, profile) => {
         setReview(null);
         setQuestion(null);
         fromLink.current.set(file, profile ?? ""); // imported as LinkedIn, marked so in the list; the source chosen is for CVs dropped

@@ -13,7 +13,7 @@ import { StatusDisc, workAuth } from "../candidateColumns";
 import { rangeText, salaryText, waColumnLabel } from "../candidateLook";
 import { ErrorMessage } from "../ErrorMessage";
 import { type Picked, SearchPicker } from "../SearchPicker";
-import { WhyLine, WhyStrength } from "./MeaningSearch";
+import { MatchLine, MatchMark } from "./MatchLine";
 
 type Hit = Schemas["CandidateSearchHit"];
 type Summary = Schemas["CandidateSummary"];
@@ -98,7 +98,7 @@ export function ResumeReader({ hits, highlight, showLevel = false, seen, onSeen,
           if (e.key === "ArrowDown") { e.preventDefault(); if (last) next(); else open(at + 1, true); }
           if (e.key === "ArrowUp") { e.preventDefault(); open(at - 1, true); }
         }}>
-          {hits.map(({ candidate: c, matchedIn, why }) => (
+          {hits.map((hit) => { const { candidate: c, matchedIn } = hit; return (
             <li key={c.id}>
               <button type="button" id={hitId(c.id)} className={`reader-hit${c.id === currentId ? " on" : ""}`}
                 aria-current={c.id === currentId ? "true" : undefined}
@@ -117,13 +117,13 @@ export function ResumeReader({ hits, highlight, showLevel = false, seen, onSeen,
                 </span>
                 <span className="tags">
                   {matchedIn.length > 0 && <span className="found-in">{matchedIn.includes("cv") ? "in CV" : "in profile"}</span>}
-                  {why && <WhyStrength why={why} />}
+                  <MatchMark hit={hit} />
                   {chosen?.has(c.id) && <span className="chosen-mark">{chooseToEmail ? "✉ " : "✓ "}chosen</span>}
                   {seen.has(c.id) && c.id !== currentId && <span className="seen">✓ read</span>}
                 </span>
               </button>
             </li>
-          ))}
+          ); })}
         </ul>
         {more}
       </div>
@@ -133,7 +133,7 @@ export function ResumeReader({ hits, highlight, showLevel = false, seen, onSeen,
           requestAnimationFrame(() => { const el = document.getElementById(hitId(current.candidate.id)); if (el) reveal(el, "center"); });
         }}>‹ Back to results</button>
         <PaneHead c={current.candidate} />
-        {current.why && <div className="pane-why"><WhyLine why={current.why} showLevel={showLevel} /></div>}
+        {(current.why ?? current.fit) && <div className="pane-why"><MatchLine hit={current} showLevel={showLevel} /></div>}
         <div className="pane-bar">
           <button type="button" className="pill-btn" disabled={at === 0} onClick={() => { open(at - 1); }}>‹ Prev</button>
           <span role="status">{String(at + 1)} of {String(hits.length)}</span>

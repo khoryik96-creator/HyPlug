@@ -299,7 +299,7 @@ paths:
       description: >
         Queues HyPlug's CV reader for archive people not brought in yet:
         the free rules read them, and no paid AI is asked unless aiCvs says
-        for how many (1.254.4): then that many, those most recently active
+        for how many (1.254.13): then that many, those most recently active
         in JobAdder first (also those only the rules read before), are read
         with the AI too, within a fixed budget of tokens (GET
         .../cv-check/ai says how much); what is beyond it is read by the
@@ -330,7 +330,7 @@ paths:
       tags: ["jobadder"]
       summary: "What reading the archive's résumés with the AI would use, and the budget last given"
       description: >
-        Before anyone chooses the AI (1.254.4): the tokens one résumé takes
+        Before anyone chooses the AI (1.254.13): the tokens one résumé takes
         (the company's own average, else measured from the archive's texts),
         what is left of the month, how many are offered (never more than a
         quarter of what is left) and the most what is left covers. Reading

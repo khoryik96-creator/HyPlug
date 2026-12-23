@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as companion from "../companion";
 import { renderWithClient } from "../test-utils";
+import { GIVE_UP_MS } from "./linkedin/linkedinAsk";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
 
 afterEach(() => {
@@ -18,7 +19,7 @@ describe("finding a company's LinkedIn page with the companion", () => {
       action === "cancel" ? Promise.resolve({}) : new Promise(() => undefined)));
     const { rerender } = renderWithClient(<LinkedinPageFinder name="Nusantara Logistik" value="" onChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
-    await waitFor(() => { expect(call).toHaveBeenCalledWith("companySearch", { operation_id: "op_1", name: "Nusantara Logistik" }); });
+    await waitFor(() => { expect(call).toHaveBeenCalledWith("companySearch", { operation_id: "op_1", name: "Nusantara Logistik" }, GIVE_UP_MS.search); });
     expect(call.mock.calls.some((c) => c[0] === "cancel")).toBe(false);
 
     rerender(<p>Panel closed</p>);

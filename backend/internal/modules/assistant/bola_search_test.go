@@ -48,6 +48,22 @@ func TestSearchOffersAreKeptCleanedOncePerAnswer(t *testing.T) {
 	assert.Nil(t, got[0].Search.Location)
 }
 
+// The role a search is for is kept as asked (1.254.8), so those found are
+// ranked for it; none written, none kept (the search reads its boolean).
+func TestASearchOfferKeepsTheRoleItIsFor(t *testing.T) {
+	forRole := search(`"head of finance" OR "finance director"`, "")
+	forRole.Role = ptr("  Head  of Finance ")
+	got := ActionsFor([]api.AssistantProposal{{Kind: api.AssistantActionKindSearch, Text: "Heads of finance", Search: forRole}}, nil)
+	require.Len(t, got, 1)
+	assert.Equal(t, "Head of Finance", *got[0].Search.Role)
+
+	none := search("snowflake", "")
+	none.Role = ptr("  ")
+	got = ActionsFor([]api.AssistantProposal{{Kind: api.AssistantActionKindSearch, Search: none}}, nil)
+	require.Len(t, got, 1)
+	assert.Nil(t, got[0].Search.Role)
+}
+
 // A folder offer is for a candidate of the answer only, with the folder
 // named (or none: the chat's last).
 func TestFolderOffersAreForTheAnswersCandidates(t *testing.T) {

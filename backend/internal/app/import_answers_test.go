@@ -1,7 +1,7 @@
 package app_test
 
 // An archive résumé an owner chose the paid AI for, whose person is brought
-// in before the AI has answered (1.254.4): what is paid for reaches the CV
+// in before the AI has answered (1.254.13): what is paid for reaches the CV
 // it became, and nothing is paid that no CV would get.
 
 import (

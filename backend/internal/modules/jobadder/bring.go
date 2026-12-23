@@ -148,7 +148,7 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 
 // bringFiles keeps the person's résumés as the candidate's CVs; the rest
 // (and any the profile has no room for) stay on the archive page. The free
-// rules read them (1.254.4: bringing people over uses no paid AI); what the
+// rules read them (1.254.13: bringing people over uses no paid AI); what the
 // AI answered about the one read in the archive is given back, and what it
 // answers later (it was chosen for them, and still waits) goes to the CV that
 // one became (GiveAnswers, when it is in).

@@ -1,6 +1,6 @@
 package app
 
-// What reading CVs with the paid AI takes (1.254.4), told before an import
+// What reading CVs with the paid AI takes (1.254.13), told before an import
 // uses it: for the JobAdder archive's résumés (chosen by an owner or admin)
 // and for very many files dropped at once on Import profiles.
 

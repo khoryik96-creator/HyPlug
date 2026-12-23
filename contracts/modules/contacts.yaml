@@ -1238,8 +1238,9 @@ components:
         profileUrl: { type: string, description: "https://www.linkedin.com/in/..." }
     ContactLinkedinChecksStarted:
       type: object
-      required: [companyUrl, companyName, checks, skipped]
+      required: [companyId, companyUrl, companyName, checks, skipped]
       properties:
+        companyId: { $ref: '#/components/schemas/CompanyId' }
         companyUrl: { type: string, description: "The company's LinkedIn page, https://www.linkedin.com/company/.../" }
         companyName: { type: string, description: "The company's name in HyPlug: a role linked to no LinkedIn page may match it by name." }
         checks:

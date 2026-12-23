@@ -13,14 +13,14 @@ export const NAMED: Partial<Record<Permission, { name: string; cannot: string }>
   "notes.any:update": { name: "Edit anyone's notes", cannot: "edit someone else's note" },
   "notes.any:delete": { name: "Delete anyone's notes", cannot: "delete someone else's note" },
   "intake:create": { name: "Import CVs", cannot: "import CVs" },
+  "candidates:create": { name: "Add candidates", cannot: "add candidates" },
   "jobs:create": { name: "Add jobs", cannot: "add jobs" },
   "settings:read": { name: "See dropdowns and fields", cannot: "see the company's dropdowns" },
 };
 
-/** "Your role can't edit notes. An admin can allow it in Settings › Roles & access (Edit notes)." */
-export function notAllowed(permission: Permission): string {
-  const p = NAMED[permission];
-  return `Your role can't ${p?.cannot ?? "do this"}. An admin can allow it in Settings › Roles & access (${p?.name ?? permission}).`;
+/** "Your role can't edit notes. An admin can allow it in Settings › Roles & access (Edit notes)." cannot: said otherwise here. */
+export function notAllowed(permission: Permission, cannot = NAMED[permission]?.cannot ?? "do this"): string {
+  return `Your role can't ${cannot}. An admin can allow it in Settings › Roles & access (${NAMED[permission]?.name ?? permission}).`;
 }
 
 /** The same for a request the server refused for lack of one of those; null for any other error (shown as it is). */

@@ -1,4 +1,4 @@
-"""The budget the paid AI has for the JobAdder archive's résumés (1.254.4):
+"""The budget the paid AI has for the JobAdder archive's résumés (1.254.13):
 taken before each paid call, held across workers and retries, by the rules
 alone past it. Fake providers only: no test ever calls a paid AI."""
 
