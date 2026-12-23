@@ -544,8 +544,9 @@ cores shared with other work, no virus scanner):
 - Reading their CVs: 232 a minute with their PDF copies, so about 6 hours for
   80,000, beside it and after it; then search by meaning as above. This, not
   bringing in, is the long part.
-- The page: the plan 0.3 seconds, the progress 2 to 5 ms (also with 74,000 CVs
-  still to be read), the refused list 3 ms, a pause 19 ms.
+- The page: the plan just under a second (asked when the question opens: it
+  counts every résumé that would come along), the progress 2 to 5 ms (also
+  with 74,000 CVs still to be read), the refused list 3 ms, a pause 19 ms.
 - The rest of HyPlug with 73,500 candidates: the candidate list 2 ms at the
   start and at the end, sorted by name 0.5 seconds; a word searched for 30 to
   70 ms; a boolean search 0.4 seconds; the bell 7 ms (158 before: it read
