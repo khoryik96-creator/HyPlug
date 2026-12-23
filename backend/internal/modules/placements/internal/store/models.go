@@ -2061,25 +2061,34 @@ type JobadderPersonCompensation struct {
 }
 
 type JobadderRecord struct {
-	ID            string
-	TenantID      string
-	Entity        string
-	JobadderID    string
-	Record        string
-	RecordSha256  string
-	TargetID      *string
-	TargetVersion *int32
-	MatchedBy     *string
-	LeftOut       *string
-	ImportID      string
-	ImportedAt    time.Time
-	ListDate      *string
-	ListName      string
-	ListWords     string
-	PersonWords   string
-	CompanyRef    *string
-	JobRef        *string
-	PersonRef     *string
+	ID             string
+	TenantID       string
+	Entity         string
+	JobadderID     string
+	Record         string
+	RecordSha256   string
+	TargetID       *string
+	TargetVersion  *int32
+	MatchedBy      *string
+	LeftOut        *string
+	ImportID       string
+	ImportedAt     time.Time
+	ListDate       *string
+	ListName       string
+	ListWords      string
+	PersonWords    string
+	CompanyRef     *string
+	JobRef         *string
+	PersonRef      *string
+	SetAsideAt     *time.Time
+	SetAsideBy     *string
+	SetAsideChange *string
+	Edits          *string
+	EditedRecord   *string
+	EditVersion    int32
+	EditedBy       *string
+	EditedAt       *time.Time
+	ScoredAs       *string
 }
 
 type JobadderRecordPay struct {

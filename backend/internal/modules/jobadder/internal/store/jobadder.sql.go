@@ -761,8 +761,10 @@ func (q *Queries) JobadderPersonNotes(ctx context.Context, personID string) ([]J
 }
 
 const jobadderRecordsByJobadderIDs = `-- name: JobadderRecordsByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256, target_id, target_version, matched_by, left_out FROM jobadder_record
-WHERE entity = $1 AND jobadder_id = ANY($2::text[])
+SELECT r.id, r.jobadder_id, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
+       r.edits, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
+FROM jobadder_record r
+WHERE r.entity = $1 AND r.jobadder_id = ANY($2::text[])
 `
 
 type JobadderRecordsByJobadderIDsParams struct {
@@ -778,6 +780,8 @@ type JobadderRecordsByJobadderIDsRow struct {
 	TargetVersion *int32
 	MatchedBy     *string
 	LeftOut       *string
+	Edits         *string
+	SetAside      bool
 }
 
 // Part 2 (1.196.0): companies, contacts, jobs and placements as extracted,
@@ -799,6 +803,8 @@ func (q *Queries) JobadderRecordsByJobadderIDs(ctx context.Context, arg Jobadder
 			&i.TargetVersion,
 			&i.MatchedBy,
 			&i.LeftOut,
+			&i.Edits,
+			&i.SetAside,
 		); err != nil {
 			return nil, err
 		}
@@ -951,6 +957,31 @@ func (q *Queries) NewJobadderFileID(ctx context.Context) (string, error) {
 	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const putJobadderRecordLive = `-- name: PutJobadderRecordLive :exec
+UPDATE jobadder_record SET target_id = $1::text, matched_by = $2, left_out = NULL, import_id = $3,
+  imported_at = now()
+WHERE id = $4
+`
+
+type PutJobadderRecordLiveParams struct {
+	TargetID  string
+	MatchedBy *string
+	ImportID  string
+	ID        string
+}
+
+// A record found in HyPlug's Bin before, made live since by what hangs off
+// it (its record as it was kept).
+func (q *Queries) PutJobadderRecordLive(ctx context.Context, arg PutJobadderRecordLiveParams) error {
+	_, err := q.db.Exec(ctx, putJobadderRecordLive,
+		arg.TargetID,
+		arg.MatchedBy,
+		arg.ImportID,
+		arg.ID,
+	)
+	return err
 }
 
 const setJobadderCompensation = `-- name: SetJobadderCompensation :exec
@@ -1149,10 +1180,11 @@ func (q *Queries) UpdateJobadderPerson(ctx context.Context, arg UpdateJobadderPe
 }
 
 const updateJobadderRecord = `-- name: UpdateJobadderRecord :exec
-UPDATE jobadder_record SET record = $1, record_sha256 = $2, target_id = $3,
+UPDATE jobadder_record SET record = $1, record_sha256 = $2,
+  target_id = CASE WHEN entity IN ('companies', 'contacts') THEN coalesce(target_id, $3) ELSE $3 END,
   target_version = $4, matched_by = $5, left_out = $6,
-  import_id = $7, imported_at = now()
-WHERE id = $8
+  edited_record = $7, scored_as = $8, import_id = $9, imported_at = now()
+WHERE id = $10
 `
 
 type UpdateJobadderRecordParams struct {
@@ -1162,10 +1194,16 @@ type UpdateJobadderRecordParams struct {
 	TargetVersion *int32
 	MatchedBy     *string
 	LeftOut       *string
+	EditedRecord  *string
+	ScoredAs      *string
 	ImportID      string
 	ID            string
 }
 
+// edited_record, scored_as: worked out again from the record now kept, when
+// it is edited (the edits themselves stay: 00348). A company or contact in
+// HyPlug stays the one it is: merged into another since this run read it,
+// it is that one's (MoveJobadderTarget).
 func (q *Queries) UpdateJobadderRecord(ctx context.Context, arg UpdateJobadderRecordParams) error {
 	_, err := q.db.Exec(ctx, updateJobadderRecord,
 		arg.Record,
@@ -1174,6 +1212,8 @@ func (q *Queries) UpdateJobadderRecord(ctx context.Context, arg UpdateJobadderRe
 		arg.TargetVersion,
 		arg.MatchedBy,
 		arg.LeftOut,
+		arg.EditedRecord,
+		arg.ScoredAs,
 		arg.ImportID,
 		arg.ID,
 	)

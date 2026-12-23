@@ -8,7 +8,10 @@ package jobadder
 // holds too, so nothing is released by accident. hp jobadder-release then
 // makes live what was held, through the same import functions and rules as
 // a plain run (each found or made once, HyPlug's Bin respected, nothing
-// fires), puts held invoices on their jobs, and ends the hold.
+// fires), puts held invoices on their jobs, and ends the hold. What someone
+// left out of it on the Waiting list (00348) stays held, with what hangs off
+// it, for a release after it is put back: the hold ends all the same, and an
+// import never makes live what still waits.
 
 import (
 	"context"
@@ -16,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -70,7 +74,8 @@ type ReleaseOptions struct {
 // the counts of making it live (as an import's).
 type Released struct {
 	Holding                                             bool
-	Companies, Contacts, Jobs, Placements, InvoicesHeld int // held before the release (invoices: on no job yet)
+	Companies, Contacts, Jobs, Placements, InvoicesHeld int    // held before the release (invoices: on no job yet)
+	LeftOut                                             [4]int // companies, contacts, jobs, placements someone left out: they stay
 	Counts                                              ImportCounts
 	ContactsScored                                      int // of those a release with triage may make live, the contacts with a score
 }
@@ -140,6 +145,13 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 				out.Placements = int(c.Held)
 			}
 		}
+		aside, err := q.CountJobadderSetAside(ctx)
+		if err != nil {
+			return err
+		}
+		for _, c := range aside {
+			out.LeftOut[slices.Index([]string{"companies", "contacts", "jobs", "placements"}, c.Entity)] = int(c.N)
+		}
 		if im.triage != nil {
 			sc, err := q.CountJobadderContactScores(ctx)
 			if err != nil {
@@ -172,7 +184,7 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 			return err
 		}
 	}
-	if len(im.untriaged) > 0 {
+	if len(im.nowLive) > 0 {
 		im.say("Giving jobs their contacts released now…")
 		if err := im.eachHeld(ctx, "jobs", true, im.relinkJobs); err != nil {
 			return err
@@ -220,16 +232,18 @@ func (im *importer) eachHeld(ctx context.Context, entity string, live bool, writ
 			n, after = len(rows), rows[len(rows)-1].ID
 			batch := make([]rec, len(rows))
 			for i, r := range rows {
-				b := rec{jobadderID: r.JobadderID, raw: []byte(r.Record), kept: []byte(r.Record), sha: r.RecordSha256,
-					old: &store.JobadderRecordsByJobadderIDsRow{ID: r.ID, JobadderID: r.JobadderID, RecordSha256: r.RecordSha256,
-						TargetID: r.TargetID, TargetVersion: r.TargetVersion, MatchedBy: r.MatchedBy, LeftOut: r.LeftOut}}
+				b := rec{jobadderID: r.JobadderID, raw: []byte(r.Record), kept: []byte(r.Record), sha: r.RecordSha256}
 				if r.PayOriginal != nil && r.PayFields != nil {
 					b.raw = []byte(*r.PayOriginal)
 					if err := json.Unmarshal([]byte(*r.PayFields), &b.pay); err != nil {
 						return err
 					}
 				}
-				batch[i] = b
+				if batch[i], err = newRec(entity, b, &store.JobadderRecordsByJobadderIDsRow{ID: r.ID, JobadderID: r.JobadderID,
+					RecordSha256: r.RecordSha256, TargetID: r.TargetID, TargetVersion: r.TargetVersion, MatchedBy: r.MatchedBy, LeftOut: r.LeftOut,
+					Edits: r.Edits}); err != nil {
+					return err
+				}
 			}
 			return write(ctx, tx, batch)
 		})
@@ -263,16 +277,16 @@ func (im *importer) linkInvoices(ctx context.Context) error {
 }
 
 // relinkJobs gives the live jobs of a batch the contacts this release made
-// live after an earlier triage kept them back (their jobs went live without
-// them). A job released in this run has them already; one changed in HyPlug
-// since is left as it is, as by any run.
+// live after an earlier one kept them back, by triage or as left out (their
+// jobs went live without them). A job released in this run has them
+// already; one changed in HyPlug since is left as it is, as by any run.
 func (im *importer) relinkJobs(ctx context.Context, tx pgx.Tx, batch []rec) error {
 	var again []rec
 	for _, r := range batch {
 		if im.releasedJobs[r.jobadderID] {
 			continue
 		}
-		if j := ReadJob(r.raw); j.Contact.ID != "" && im.untriaged[j.Contact.ID] {
+		if j := ReadJob(r.read); j.Contact.ID != "" && im.nowLive[j.Contact.ID] {
 			r.again = true
 			again = append(again, r)
 		}

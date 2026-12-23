@@ -603,14 +603,27 @@ and HyPlug imports it by itself. The same page shows what HyPlug holds, the
 runs with their counts, and buttons to **Import again**, **Sort contacts** and
 **Make live** with the contact buckets ticked (keep and check to start with).
 A code can only send the export, lasts 30 days and can be revoked.
-Its **Waiting list** (1.254.0) shows, read-only, what Make live would bring:
+Its **Waiting list** (1.254.0) shows what Make live would bring:
 the companies, contacts, jobs and placements waiting, a tab each with its count,
 searched by what the row shows, 50 a page; the contacts by bucket with why each
 landed there; which records would stay in the archive and why (no company, no
 job, no start date, or in HyPlug's Bin); and a record's every field on a click,
 never pay or fees, nor anything about a candidate deleted for good in HyPlug.
-After a Make live it lists the contacts left in the archive, and **Make it
-live** can bring in their buckets.
+After a Make live it lists what is left in the archive, and **Make live** can
+bring it in. What should not go live is **left out**: one record, the ticked
+ones, or all that match the search, with what stays with it said first (a
+company's contacts, jobs, placements and invoices, a job's placements); a job
+goes live without a contact left out. **Make it live** says how many of those
+waiting stay with a company or job left out, bucket by bucket, and offers no
+Make live when that is all of them. Nothing is deleted: the **Left out** view
+says who left it out and when, and **Put back** or **Undo** returns it. A
+company left out is never made by the name its contacts or jobs give either.
+A record can also be **edited** first, in the fields Make live writes and by the
+checks of HyPlug's own forms: a contact or job put on another company (waiting
+or in HyPlug), a placement given the start date it lacks. JobAdder's own value
+stays beside each, a field or the whole record goes back to it, and an edit wins
+over a newer export. A company or contact merged in HyPlug takes along the
+waiting records put on it. Never pay or fees.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its

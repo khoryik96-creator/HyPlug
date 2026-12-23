@@ -28,6 +28,21 @@ func TestReadWaitingReadsEachKindAsWritten(t *testing.T) {
 	assert.Equal(t, [3]string{"7", "1401", "1002"}, [3]string{pl.personRef.ID, pl.jobRef.ID, pl.companyRef.ID})
 }
 
+// The list says a chosen status as the form and the rest of HyPlug do
+// (web/src/labels.ts: JOB_STATUS, PLACEMENT_STATUS), else JobAdder's own.
+func TestAWaitingStatusThatWasChosenIsSaidInHyPlugsWords(t *testing.T) {
+	for entity, words := range map[string]map[string]string{
+		"jobs":       {"open": "Open", "on_hold": "On hold", "filled": "Filled", "closed": "Closed"},
+		"placements": {"active": "Placed", "cancelled": "Did not start"},
+	} {
+		for status, word := range words {
+			w := ReadWaiting(entity, "1501", applied(t, entity, `{"status":{"name":"Approved"}}`, Edits{"status": val(status)}))
+			assert.Equal(t, word, *w.Status, "%s: %s", entity, status)
+		}
+		assert.Equal(t, "Approved", *ReadWaiting(entity, "1501", []byte(`{"status":{"name":"Approved"}}`)).Status, entity)
+	}
+}
+
 // waitingValues are a record's fields in its details, as "path=value".
 func waitingValues(t *testing.T, record string, forgotten bool) []string {
 	t.Helper()

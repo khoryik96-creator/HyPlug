@@ -13,6 +13,8 @@ package jobadder
 import (
 	"context"
 	"io"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -67,7 +69,8 @@ type archiveContact struct {
 	c                         Contact
 }
 
-// ScoreContacts scores the archive's contacts that are not live.
+// ScoreContacts scores the archive's contacts that are not live (nor left
+// out of Make live), as edited since.
 func (s *Service) ScoreContacts(ctx context.Context, opts HealthOptions) (HealthReport, error) {
 	if opts.Progress == nil {
 		opts.Progress = io.Discard
@@ -77,9 +80,9 @@ func (s *Service) ScoreContacts(ctx context.Context, opts HealthOptions) (Health
 
 	say("Reading companies, jobs and placements…")
 	websites, names := map[string]string{}, map[string]string{}
-	if err := s.eachArchiveRecord(ctx, p, "companies", func(id, _, _ string, raw []byte, _ *string) {
-		co := ReadCompany(raw)
-		websites[id], names[id] = deref(co.Website), deref(co.Name)
+	if err := s.eachArchiveRecord(ctx, p, "companies", func(r store.JobadderRecordsOfRow) {
+		co := ReadCompany([]byte(r.Record))
+		websites[r.JobadderID], names[r.JobadderID] = deref(co.Website), deref(co.Name)
 	}); err != nil {
 		return HealthReport{}, err
 	}
@@ -97,20 +100,20 @@ func (s *Service) ScoreContacts(ctx context.Context, opts HealthOptions) (Health
 		}
 		return h
 	}
-	if err := s.eachArchiveRecord(ctx, p, "jobs", func(id, _, _ string, raw []byte, _ *string) {
-		j := ReadJob(raw)
+	if err := s.eachArchiveRecord(ctx, p, "jobs", func(r store.JobadderRecordsOfRow) {
+		j := ReadJob([]byte(r.Record))
 		if j.Contact.ID == "" {
 			return
 		}
-		jobContact[id] = j.Contact.ID
+		jobContact[r.JobadderID] = j.Contact.ID
 		h := of(j.Contact.ID)
 		h.jobs++
 		h.last = newest(h.last, j.CreatedAt)
 	}); err != nil {
 		return HealthReport{}, err
 	}
-	if err := s.eachArchiveRecord(ctx, p, "placements", func(_, _, _ string, raw []byte, _ *string) {
-		pl := ReadPlacement(raw)
+	if err := s.eachArchiveRecord(ctx, p, "placements", func(r store.JobadderRecordsOfRow) {
+		pl := ReadPlacement([]byte(r.Record))
 		contactID := jobContact[pl.Job.ID]
 		if contactID == "" {
 			return
@@ -125,17 +128,33 @@ func (s *Service) ScoreContacts(ctx context.Context, opts HealthOptions) (Health
 	say("Reading contacts…")
 	var contacts []archiveContact
 	byEmail, byName := map[string]int{}, map[string]int{}
-	if err := s.eachArchiveRecord(ctx, p, "contacts", func(id, recordID, sha string, raw []byte, target *string) {
-		c := ReadContact(raw)
+	chosen := idSet{} // companies in HyPlug someone put a waiting contact on
+	if err := s.eachArchiveRecord(ctx, p, "contacts", func(r store.JobadderRecordsOfRow) {
+		if r.SetAside { // left out of Make live: neither scored nor anyone's duplicate
+			return
+		}
+		c := ReadContact([]byte(r.Record))
 		if e := strings.ToLower(strings.TrimSpace(deref(c.Email))); e != "" {
 			byEmail[e]++
 		}
 		if n := nameKey(c); n != "" {
 			byName[n]++
 		}
-		if target == nil { // live ones are HyPlug's: never scored
-			contacts = append(contacts, archiveContact{recordID: recordID, jobadderID: id, sha: sha, c: c})
+		if r.TargetID == nil { // live ones are HyPlug's: never scored
+			contacts = append(contacts, archiveContact{recordID: r.ID, jobadderID: r.JobadderID, sha: r.RecordSha256, c: c})
+			if c.Company.InHyPlug() {
+				chosen.add(c.Company.ID)
+			}
 		}
+	}); err != nil {
+		return HealthReport{}, err
+	}
+	if err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		there, err := s.deps.Clients.CompaniesNamed(ctx, tx, slices.Collect(maps.Keys(chosen)))
+		for _, co := range there {
+			websites[co.ID], names[co.ID] = deref(co.Detail), co.Name
+		}
+		return err
 	}); err != nil {
 		return HealthReport{}, err
 	}
@@ -230,8 +249,7 @@ func (s *Service) ScoreContacts(ctx context.Context, opts HealthOptions) (Health
 }
 
 // eachArchiveRecord hands every archive record of an entity to fn, a page at a time.
-func (s *Service) eachArchiveRecord(ctx context.Context, p authz.Principal, entity string,
-	fn func(jobadderID, recordID, sha string, raw []byte, target *string)) error {
+func (s *Service) eachArchiveRecord(ctx context.Context, p authz.Principal, entity string, fn func(r store.JobadderRecordsOfRow)) error {
 	after := ""
 	for {
 		var rows []store.JobadderRecordsOfRow
@@ -243,7 +261,7 @@ func (s *Service) eachArchiveRecord(ctx context.Context, p authz.Principal, enti
 			return err
 		}
 		for _, r := range rows {
-			fn(r.JobadderID, r.ID, r.RecordSha256, []byte(r.Record), r.TargetID)
+			fn(r)
 		}
 		if len(rows) < 1000 {
 			return nil

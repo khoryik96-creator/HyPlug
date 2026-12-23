@@ -1,11 +1,15 @@
 -- Cleaning up migrated contacts (1.226.0): what the health rules read, and
 -- what they found.
 
--- An entity's archive records, any state, a page at a time (the rules read them all).
+-- An entity's archive records, any state, a page at a time (the rules read
+-- them all), as edited since, with the checksum of what is scored;
+-- set_aside: left out of Make live, so not scored.
 -- name: JobadderRecordsOf :many
-SELECT id, jobadder_id, record, record_sha256, target_id, left_out FROM jobadder_record
-WHERE entity = @entity AND id > @after_id::text
-ORDER BY id
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, coalesce(r.scored_as, r.record_sha256)::text AS record_sha256,
+       r.target_id, r.left_out, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
+FROM jobadder_record r
+WHERE r.entity = @entity AND r.id > @after_id::text
+ORDER BY r.id
 LIMIT @row_limit;
 
 -- name: PutJobadderContactHealth :exec
@@ -23,13 +27,15 @@ DELETE FROM jobadder_contact_health h USING jobadder_record r WHERE r.id = h.rec
 -- (none for one never scored, or scored on an older extraction).
 -- name: JobadderContactBuckets :many
 SELECT h.record_id, h.bucket FROM jobadder_contact_health h JOIN jobadder_record r ON r.id = h.record_id
-WHERE h.record_id = ANY (@record_ids::text[]) AND h.record_sha256 = r.record_sha256;
+WHERE h.record_id = ANY (@record_ids::text[]) AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256);
 
 -- The contacts a release may make live (held, or left out by triage):
 -- how many have a score of their record as it is now, and how many not
--- (never scored, or scored on an older extraction).
+-- (never scored, or scored on an older extraction or before an edit).
+-- Those left out of Make live do not count.
 -- name: CountJobadderContactScores :one
-SELECT count(*) FILTER (WHERE h.record_sha256 = r.record_sha256)::int AS scored,
-       count(*) FILTER (WHERE h.record_sha256 IS DISTINCT FROM r.record_sha256)::int AS not_scored
+SELECT count(*) FILTER (WHERE h.record_sha256 = coalesce(r.scored_as, r.record_sha256))::int AS scored,
+       count(*) FILTER (WHERE h.record_sha256 IS DISTINCT FROM coalesce(r.scored_as, r.record_sha256))::int AS not_scored
 FROM jobadder_record r LEFT JOIN jobadder_contact_health h ON h.record_id = r.id
-WHERE r.entity = 'contacts' AND r.target_id IS NULL AND r.left_out IN ('held', 'triaged');
+WHERE r.entity = 'contacts' AND r.target_id IS NULL AND r.left_out IN ('held', 'triaged')
+  AND r.set_aside_at IS NULL;

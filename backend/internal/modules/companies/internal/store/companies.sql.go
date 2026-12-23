@@ -185,6 +185,54 @@ func (q *Queries) CompaniesNamedLike(ctx context.Context, name string) ([]Compan
 	return items, nil
 }
 
+const companiesToPutOn = `-- name: CompaniesToPutOn :many
+SELECT id, name, website FROM company
+WHERE binned_at IS NULL AND CASE WHEN $1::boolean THEN id = ANY($2::text[])
+  ELSE name_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($3::text[]) AS w)) END
+ORDER BY name_key, id LIMIT $4
+`
+
+type CompaniesToPutOnParams struct {
+	ByID    bool
+	Ids     []string
+	Words   []string
+	MaxRows int32
+}
+
+type CompaniesToPutOnRow struct {
+	ID      string
+	Name    string
+	Website *string
+}
+
+// The companies a record waiting in the JobAdder archive can be put on
+// (1.254.0's Waiting list, edited): these ids, or by every word of a search
+// in the name. Never one in the Bin.
+func (q *Queries) CompaniesToPutOn(ctx context.Context, arg CompaniesToPutOnParams) ([]CompaniesToPutOnRow, error) {
+	rows, err := q.db.Query(ctx, companiesToPutOn,
+		arg.ByID,
+		arg.Ids,
+		arg.Words,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompaniesToPutOnRow
+	for rows.Next() {
+		var i CompaniesToPutOnRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Website); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companyCategories = `-- name: CompanyCategories :many
 SELECT id, category::text AS category FROM company WHERE id = ANY($1::text[]) AND category IS NOT NULL
 `
