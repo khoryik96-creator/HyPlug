@@ -15,176 +15,22 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 
 from .parsing.contacts import ID_NUMBER_RE
+from .phone_numbers import SEP, YEAR, digits_of, folded, is_dates, number_of
 
 Span = tuple[int, int, str]  # from, to, and what: "email", "phone", "profile link", "messenger name"
-
-# ---------------------------------------------------------------- one writing of every character
-_HIDDEN = frozenset("\u00ad\u200b\u200c\u200d\u200e\u200f\u2060\ufeff")
-_DASHES = frozenset("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d")
-
-
-def _plain(c: str) -> str:
-    if c in _DASHES:
-        return "-"
-    if "\uff01" <= c <= "\uff5e":
-        return chr(ord(c) - 0xFEE0)
-    return " " if c in "\u00a0\u202f\u2009\u2007\u3000" else c
-
-
-def folded(text: str) -> tuple[str, list[int]]:
-    """The text with every dash a "-", full-width letters and digits as plain
-    ones and characters nobody sees left out, and where each one came from."""
-    if text.isascii():
-        return text, list(range(len(text) + 1))
-    out: list[str] = []
-    at: list[int] = []
-    for i, c in enumerate(text):
-        if c not in _HIDDEN:
-            out.append(_plain(c))
-            at.append(i)
-    return "".join(out), [*at, len(text)]
-
-
-# ---------------------------------------------------------------- numbers: phone or date
-# Countries by their code (E.164): one digit, two, else three.
-_TWO = re.compile(r"2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]")
-_THREE = re.compile(r"2[1-69]\d|3[578]\d|42[013]|5[09]\d|6[789]\d|85[02356]|88[06]|9[679]\d")
-# How long a number is after its country's code, where most CVs here come from.
-_LENGTHS = {
-    "60": (8, 10), "65": (8, 8), "852": (8, 8), "853": (8, 8), "673": (7, 7), "62": (8, 12), "63": (8, 10),
-    "66": (8, 9), "84": (9, 10), "91": (10, 10), "86": (10, 11), "886": (8, 9), "971": (8, 9), "44": (9, 11),
-    "61": (9, 9), "1": (10, 10), "880": (8, 10), "94": (9, 9), "95": (7, 10), "81": (9, 10), "82": (8, 10),
-}  # fmt: skip
-# Written without a "0" in front at home: the number itself is all of it.
-_NO_ZERO = frozenset(["65", "852", "853", "673", "1"])
-
-SEP = r"[ \t\n().\-/·•_,:]"
-_YEAR = r"(?:19|20)\d{2}"
-_MONTH_DAY = r"(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])?"  # 201903, 20190315
-_DAY_MONTH = r"(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])"  # 15032019
-
-
-_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-_MONTH_NAME = re.compile(
-    r"(?<![a-z])(?:(jan|feb|mac|mar|apr|may|mei|jun|jul|aug|ogo|sep|oct|okt|nov|dec|dis)"
-    r"(?:uary|ruary|uari|ruari|ch|il|e|y|ai|ust|t|tember|ober|ember|s)?\.?)(?![a-z])",
-    re.I,
-)
-_MALAY = {"mac": "mar", "mei": "may", "ogo": "aug", "okt": "oct", "dis": "dec"}
-
-
-def _months_as_numbers(text: str) -> str:
-    """ "01/Sep 2015 to 31 Mac 2018" as "01/ 9  2015 to 31  3  2018"."""
-
-    def number(m: re.Match[str]) -> str:
-        name = m.group(1).lower()
-        return f" {_MONTHS.index(_MALAY.get(name, name)) + 1} "
-
-    return _MONTH_NAME.sub(number, text)
-
-
-def _digits(text: str) -> str:
-    return re.sub(r"\D", "", text)
-
-
-def is_dates(text: str) -> bool:
-    """Whether the digits of a text are dates and nothing else, whatever stands
-    between them: "2015 - 2019", "04-2021 to 06-2024", "15/03/2019", "201901",
-    "01 Sep 2015 to 31 Mac 2018", "01.09.15 - 30.06.18"."""
-    groups = re.findall(r"\d+", _months_as_numbers(text))
-    if not groups or text.strip().startswith("+"):
-        return False
-
-    def is_(shape: str, *at: int) -> bool:
-        kinds = {"y": _YEAR, "m": r"0?[1-9]|1[0-2]", "d": r"0?[1-9]|[12]\d|3[01]", "s": r"\d{2}"}
-        return at[-1] < len(groups) and all(
-            re.fullmatch(kinds[k], groups[i]) for k, i in zip(shape, at, strict=True)
-        )
-
-    def reads(i: int) -> bool:
-        if i == len(groups):
-            return True
-        one = any(
-            re.fullmatch(shape, groups[i])
-            for shape in (_YEAR + _MONTH_DAY, _DAY_MONTH + _YEAR, r"(?:0[1-9]|1[0-2])" + _YEAR)
-        )
-        ways = (
-            (is_("y", i) or one, 1),
-            (is_("ym", i, i + 1) or is_("my", i, i + 1) or is_("ms", i, i + 1), 2),  # 03/2019, 03/19
-            (any(is_(shape, i, i + 1, i + 2) for shape in ("ymd", "dmy", "mdy", "dms", "mds")), 3),
-        )
-        return any(fits and reads(i + n) for fits, n in ways)
-
-    return reads(0)
-
-
-def _country(digits: str) -> str:
-    """The country's code an international number starts with, or ""."""
-    if digits[:1] in ("1", "7"):
-        return digits[:1]
-    if _TWO.match(digits):
-        return digits[:2]
-    return digits[:3] if _THREE.match(digits) else ""
-
-
-def _national(code: str, rest: str) -> str:
-    """What follows the country's code, without the 0 of home, when a number may be so long there."""
-    rest = rest[1:] if rest.startswith("0") else rest
-    low, high = _LENGTHS.get(code, (7, 12))
-    return rest if code and low <= len(rest) <= high and not rest.startswith("0") and rest.strip("0") else ""
-
-
-def _ends_in_years(text: str) -> bool:
-    """ "+35 2019 to 2021": a figure and years, not a number to call."""
-    return bool(re.search(rf"{_YEAR}\s*\)?\s*(?:-|to)\s*\(?\s*{_YEAR}\)?\s*$", text, re.I))
-
-
-def _words_within(text: str) -> bool:
-    """ "Mar 2019 to Jun 2021 (2 years)": words between its figures, so they
-    are not one number. CV Studio writes the dash of a number as "to"."""
-    within = re.search(r"\d.*\d", text, re.S)
-    return within is not None and any(
-        word.lower() not in ("to", "ext", "x", "o") for word in re.findall(r"[^\W\d_]+", within[0])
-    )
-
-
-def number_of(text: str) -> tuple[str, bool] | None:
-    """A written number as (its digits without the country and the 0 of home,
-    whether home writes a 0 in front); None when the text is not a phone
-    number's writing: a date, too short or long, no such country."""
-    text = folded(text)[0].strip()
-    digits = _digits(text)
-    if is_dates(text) or not digits.strip("0") or _words_within(text):
-        return None
-    if re.match(r"\(?\s?\+", text) or (digits.startswith("00") and len(digits) >= 11):
-        if _ends_in_years(text):
-            return None
-        digits = digits.removeprefix("00")
-        code = _country(digits)
-        rest = _national(code, digits[len(code) :])
-        return (rest, code not in _NO_ZERO) if rest else None
-    if digits.startswith("0"):
-        rest = digits[1:]
-        return (rest, True) if 8 <= len(rest) <= 11 and not rest.startswith("0") else None
-    for code in ("60", "65", "62", "63", "66", "84", "91", "86", "852", "853", "673", "886", "971"):
-        rest = _national(code, digits[len(code) :]) if digits.startswith(code) and len(digits) >= 10 else ""
-        if rest and (code != "65" or rest[0] in "3689") and (code != "60" or rest[0] in "13456789"):
-            return rest, code not in _NO_ZERO
-    # Whole as written at home: Singapore and Hong Kong, China, India, America.
-    whole = r"[35689]\d{7}|1[3-9]\d{9}|[6-9]\d{9}|[2-9]\d{2}[2-9]\d{6}"
-    return (digits, False) if re.fullmatch(whole, digits) else None
-
 
 # ---------------------------------------------------------------- how a text writes them
 LABEL = (
     r"(?:tel(?:ephone)?|telefon(?:\s*bimbit)?|mobile|mob|hand\s?phone|h\s?/\s?p|hp|phone|ph|cell(?:ular)?|"
     r"whats\s?app|no\.?\s*(?:tel(?:efon)?|hp)(?:\s*bimbit)?|(?:call|contact|reach|text|ring)(?:\s+(?:me|her|him))?"
-    r"(?:\s+(?:at|on))?|电话|電話|手机|手機|联系电话|聯絡電話)"
+    r"(?:\s+(?:at|on))?|(?:联系|聯絡|联络|聯繫)?(?:电话|電話|手机|手機|方式)(?:号码|號碼|号)?)"
 )
 # After a label with a colon any number is one; after the bare word only one
 # that starts as a phone number does ("HP 5406 5412" is a switch).
 _LABELLED = re.compile(
-    rf"(?<![\w/])(?:{LABEL}(?:\s*(?:no\b\.?|num(?:ber)?\b))?\.?\s*(?P<colon>:)?|[mthpc]\s?(?P<one>[:.]))\s*"
+    # "Mobile (SG):", "Mobile/WhatsApp:", "Tel No. (M)", "Contact Info:"
+    rf"(?<![\w/])(?:{LABEL}(?:\s*[/&]?\s*{LABEL}){{0,2}}(?:\s*(?:no\b\.?|num(?:ber)?\b|info\b|details\b))?\.?"
+    rf"(?P<tag>\s?\([a-z /]{{1,12}}\))?\s*(?P<colon>:)?|[mthpc]\s?(?P<one>[:.]))\s*"
     rf"(?P<n>\(?\+?\s?\(?\d(?:{SEP}{{0,3}}\d){{6,14}})(?![\w%]|{SEP}?\d)",
     re.I,
 )
@@ -196,19 +42,27 @@ _PLUS = re.compile(
 # 03-7890 1234, never two years ("03-2019 2021"). Then mobiles of the
 # Philippines (0917 123 4567) and Indonesia (0812-3456-7890).
 _HOME = re.compile(
-    rf"(?<![\w.+\-])\(?(?:01\d\)?[ .\-]{{1,3}}\d{{3,4}}[ .\-]{{0,3}}\d{{4}}"
-    rf"|0[3-9]\)?[ \-]{{1,3}}\d{{4}}[ \-]{{0,3}}(?!{_YEAR})\d{{4}}"
+    rf"(?<![\w.+\-])(?:\((?=\d{{2,4}}\)))?(?:01\d\)?[ .\-]{{1,3}}\d{{3,4}}[ .\-]{{0,3}}\d{{4}}"
+    rf"|0[3-9]\)?[ \-]{{1,3}}\d{{4}}[ \-]{{0,3}}(?!{YEAR})\d{{4}}"
     r"|0[4-9]\)?[ \-]{1,3}\d{3}[ \-]{1,3}\d{4}|08\d\)?[ \-]{1,3}\d{3}[ \-]{0,3}\d{3}"
-    r"|01\d{8,9}|09\d{2}[ \-]\d{3}[ \-]\d{4}|09\d{9}|08\d{2}[ \-]\d{3,4}[ \-]\d{3,5}|08\d{8,11})"
+    r"|01\d{8,9}|09\d{2}\)?[ \-]{1,3}\d{3}[ \-]?\d{4}|09\d{9}|08\d{2}[ \-]\d{3,4}[ \-]\d{3,5}|08\d{8,11})"
     r"(?![\w%]|[\-.,/]\d)"
 )
 # What else is numbered so: "AWB no 016-12345675", "Part no 03-7890-1234".
+_CODED = (
+    r"part|tag|doc(?:ument)?|drawing|project|po|order|policy|acc(?:oun)?t|acc|model|member|reg|student|lot|batch|"
+    r"ticket|case|item|job|contract|employee|staff|claim|shipment|consignment|note|container|permit|voucher|vendor"
+)
+# A word people also use of themselves ("Head of Project 012-...") only with "no" or a colon.
 _NUMBERED = re.compile(
-    r"\b(?:cert(?:ificate)?|id|licen[cs]e|serial|s/n|part|awb|tag|doc(?:ument)?|drawing|project|po|p/o|invoice|"
-    r"ref(?:erence)?\s*no|order|policy|acc(?:oun)?t|a/c|acc|patent|tracking|model|passport|member(?:ship)?|"
-    r"reg(?:istration)?|student|matric|lot|batch|ticket|case|item|sku)\b\.?\s*(?:no\b\.?|number\b|id\b|#)?\s*[:#]?\s*$",
+    r"\b(?:(?:cert(?:ificate)?|id|licen[cs]e|serial|s/n|awb|p/o|invoice|ref(?:erence)?\s*no|a/c|patent|tracking|"
+    r"passport|membership|registration|matric|sku|barcode|upc|isbn|requisition|tender)\b\.?"
+    r"\s*(?:no\b\.?|number\b|id\b|#)?\s*[:#]?"
+    rf"|(?:{_CODED})\b\.?\s*(?:no\b\.?|number\b|id\b|#|:)\s*:?)\s*$",
     re.I,
 )
+_CHAT_ID = re.compile(r"(?:chat|weixin|app|viber|telegram|line|skype|zalo|kakao)\W*id\W*$", re.I)
+_CODE_WORD = re.compile(rf"\b(?:{_CODED}|notification|material|claim)\s*$", re.I)
 
 _AT = r"(?:\s?@\s?|\s?[(\[{]\s?at\s?[)\]}]\s?)"
 _DOT = r"(?:\.|\s?[(\[{]\s?dot\s?[)\]}]\s?)"
@@ -257,6 +111,13 @@ _SAYS_NAME = re.compile(
     r"(?:\w[\w \t]*?|[^\x00-\x7f]+)\s*(?:(?:\bid|\bhandle|号)\s*:\s*@?|:\s*@)(?=[\w.\-]+$)", re.I
 )
 _NOTHING_MORE = re.compile(r"\s*(?:$|[|,;/)\n•·])")
+_THEN_ANOTHER = re.compile(
+    rf"\s*(?:$|[|\n(]|[,/;]\s*(?:{LABEL}|e-?mail|we\s?chat|telegram|skype|line|viber)\b)", re.I
+)
+# "Managed WeChat ID: contohshop", "the shop's WeChat ID": of the work, not theirs.
+_DOING = re.compile(
+    r"(?:[a-z]{3,}ed|set up|ran|run|built|grew|'s|\b(?:the|for|of|our|company|shop|official))\s*$", re.I
+)
 # Words that follow "LinkedIn" or "WeChat" and name nobody.
 _WORD = re.compile(
     r"accounts?|advertising|available|business|campaigns?|channels?|click|content|enquiries|groups|handle|"
@@ -338,7 +199,8 @@ class Known:
             loose = rf"(?!{number}(?!\d))" if zero else ""
             yield (
                 re.compile(
-                    rf"(?<![\d.])(?:\(?\+?\s?\(?\d{{1,3}}\)?{between}\(?0?\)?{between}|\(?0\)?{between}|{loose}){body}(?![\d%])",
+                    rf"(?<![\d.])(?:\(?\+?\s?\(?\d{{1,3}}\)?{between}(?:\([a-z/ ]{{1,8}}\)\s?)?"
+                    rf"\(?0?\)?{between}|\(?0\)?{between}|{loose}){body}(?![\d%])",
                     re.I,
                 ),
                 "phone",
@@ -381,6 +243,9 @@ class Known:
         out: list[Span] = []
         for start, end, kind in sorted(self._found(plain), key=lambda s: (s[0], -s[1])):
             end = start + len(plain[start:end].rstrip(" \t\n.,:;-/"))  # noqa: PLW2901
+            found = plain[start:end].lstrip()
+            if found.startswith("(") and ")" not in found:  # its closing one comes after the number
+                start = end - len(found) + 1  # noqa: PLW2901
             if out and start < out[-1][1]:
                 out[-1] = (out[-1][0], max(end, out[-1][1]), out[-1][2])
             elif end > start:
@@ -400,7 +265,7 @@ class Known:
                 _made_up(m.group("who"))
                 and not _NOT_CHAT.match(m.group(0))
                 # "sunny_day" ends what is said; "Telegram: bot_api, SQL" is work.
-                and (re.search(r"\d", m.group("who")) or re.match(r"\s*(?:$|[|\n])", plain[m.end() :]))
+                and (re.search(r"\d", m.group("who")) or _THEN_ANOTHER.match(plain, m.end()))
             )
             if other or _says_name(m) or self._theirs(m.group("who")):
                 yield *m.span(), "messenger name"
@@ -420,9 +285,18 @@ def _written(plain: str) -> Iterator[tuple[int, int, tuple[str, bool]]]:
                 break
             said = re.sub(r"(?:\bto\b|\D)*\d+\D*$", "", said) if re.search(r"\d\D+\d", said) else ""
     for m in _HOME.finditer(plain):
-        numbered = _NUMBERED.search(plain[max(0, m.start() - 40) : m.start()])
+        before = plain[max(0, m.start() - 40) : m.start()]
+        numbered = is_coded(before, bare=m.group(0).isdigit())
         if not numbered and (number := number_of(m.group(0))):
             yield *m.span(), number
+
+
+def is_coded(before: str, *, bare: bool) -> bool:
+    """Whether what stands before a number makes it a document's or a part's:
+    "Part no", not "WeChat ID"; only digits, after "Contract" alone too."""
+    if _CHAT_ID.search(before):
+        return False
+    return bool(_NUMBERED.search(before) or (bare and _CODE_WORD.search(before)))
 
 
 def _labelled(m: re.Match[str]) -> tuple[str, bool] | None:
@@ -431,12 +305,12 @@ def _labelled(m: re.Match[str]) -> tuple[str, bool] | None:
     number = number_of(said)
     if number is None:
         return None
-    sure = "+" in said or _digits(said).startswith("0") or len(_digits(said)) >= 10
+    sure = "+" in said or digits_of(said).startswith("0") or len(digits_of(said)) >= 10
     if sure:
         return number
-    if not (m.group("colon") or m.group("one")) or _from_to(said):
+    if not (m.group("colon") or m.group("one") or m.group("tag")) or _from_to(said):
         return None  # "HP 5406 5412 switches", "calls by phone: 3000-4000 a month"
-    counted = re.match(r"\s+(?!or\b|and\b|e-?mail)[a-z]{3,}", m.string[m.end() :])
+    counted = re.match(r"[ \t]+(?!or\b|and\b|e-?mail)[a-z]{3,}", m.string[m.end() :])
     return None if counted else number  # "Mobile: 5000-6010 users"
 
 
@@ -457,6 +331,7 @@ def _says_name(m: re.Match[str]) -> bool:
         and not _NOT_CHAT.match(said)
         and not _WORD.fullmatch(m.group("who").lower().strip("@"))
         and _NOTHING_MORE.match(m.string, m.end())
+        and not _DOING.search(m.string[max(0, m.start() - 60) : m.start()])
     )
 
 
@@ -464,7 +339,7 @@ def _made_up(who: str) -> bool:
     """A messenger name by its look: "danalim88", "dana_lim", 60123456789."""
     who = who.strip(".-")
     if re.fullmatch(r"[\d.\-]+", who):
-        return len(_digits(who)) >= 7 and not is_dates(who) and not _from_to(who)
+        return len(digits_of(who)) >= 7 and not is_dates(who) and not _from_to(who)
     return bool(
         re.fullmatch(r"@?[a-z._\-]*[a-z]{3}[a-z._\-]*\d{1,8}|@?wxid_\w+|@?[a-z]+\d*_[a-z\d]+", who, re.I)
     )

@@ -28,14 +28,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's request)
 - Next: build, review, merge when green, server update.
 
-### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/edited-cv-preview
-- Touches: ai/src/hiringplug_ai (render_pdf, office and what repairs an edited Word file), cvformats module's PDF copies
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (urgent, owner's request)
-- Next: finish the fix and the copies already made, review, merge when green, server update.
-
 ### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/cv-contact-cleanup

@@ -120,7 +120,7 @@ func TestFormattedCvs(t *testing.T) {
 		ctx := context.Background()
 		pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.7 test pdf"))
 		_, err := testutil.Current.Admin.Exec(ctx, `SELECT job_enqueue($1, 'core', 'document.pdf_rendered', $2::jsonb)`, tenant.ID,
-			`{"documentId":"`+out.DocumentId+`","pdfBase64":"`+pdf+`","error":null}`)
+			`{"documentId":"`+out.DocumentId+`","pdfBase64":"`+pdf+`","error":null,"refused":false}`)
 		require.NoError(t, err)
 		runCoreJobsUntilIdle(t, a, tenant.ID)
 		a.request(http.MethodGet, "/v1/documents/"+out.DocumentId, recruiter, nil).JSON(&doc)
@@ -218,7 +218,7 @@ func TestAnotherTestAppsWorkerSavesThePDFWhereThisAppFindsIt(t *testing.T) {
 	out, _ := a.formatCv(recruiter, c.Id, map[string]any{}, http.StatusCreated)
 	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.7 shared store"))
 	_, err := testutil.Current.Admin.Exec(context.Background(), `SELECT job_enqueue($1, 'core', 'document.pdf_rendered', $2::jsonb)`, tenant.ID,
-		`{"documentId":"`+out.DocumentId+`","pdfBase64":"`+pdf+`","error":null}`)
+		`{"documentId":"`+out.DocumentId+`","pdfBase64":"`+pdf+`","error":null,"refused":false}`)
 	require.NoError(t, err)
 	runCoreJobsUntilIdle(t, other, tenant.ID)
 	res := a.request(http.MethodGet, "/v1/documents/"+out.DocumentId+"/pdf", recruiter, nil)
