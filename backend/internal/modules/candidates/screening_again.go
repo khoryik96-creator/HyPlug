@@ -94,8 +94,10 @@ func (s *Service) screenedAlready(ctx context.Context, tx pgx.Tx, p authz.Princi
 		salaryAsKept = sameSalary(kept, *in.Salary)
 	}
 	before := fromRow(row).Profile
-	after, errs := NormalizeProfile(in.Patch.Apply(before), s.phoneRegion)
-	if deref(call.SavePrint) != print || len(errs) > 0 || len(audit.Diff(profileFields(before), profileFields(after))) > 0 || !salaryAsKept {
+	changed := in.Patch.Apply(before)
+	after, errs := NormalizeProfile(changed, s.phoneRegion)
+	profileAsNow := altersNothing(before, changed) || len(errs) == 0 && len(audit.Diff(profileFields(before), profileFields(after))) == 0
+	if deref(call.SavePrint) != print || !profileAsNow || !salaryAsKept {
 		return nil, saveonce.Changed()
 	}
 	out := ScreeningResult{View: view, NoteID: call.NoteID, TranscriptNoteID: call.TranscriptNoteID, SalaryApplied: salaryApplied, Call: calls[0],

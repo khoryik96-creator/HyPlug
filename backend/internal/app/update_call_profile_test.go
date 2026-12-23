@@ -5,7 +5,9 @@ package app_test
 // its own, and a part left empty leaves the profile as it is.
 
 import (
+	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -178,6 +180,19 @@ func TestAnUpdateCallChangesOnlyWhatWasSaidOnIt(t *testing.T) {
 		same(recorded, "only the whole call, recorded")
 		assert.Equal(t, "Update call: the whole call is kept as a sensitive note.", a.noteOf(token, dana.Id, recorded).Body)
 		assert.False(t, recorded.TranscriptNoteId.IsNull())
+	})
+
+	t.Run("nothing, over a profile kept before today's rules", func(t *testing.T) {
+		for column, value := range map[string]string{"skills": `ARRAY[repeat('x', 61)]`, "phone": `'+6012100'`, "first_name": `'DANA'`} {
+			dana := a.screened(token, "Dana")
+			_, err := testutil.Current.Admin.Exec(context.Background(), "UPDATE candidate SET "+column+" = "+value+" WHERE id = $1", dana.Id)
+			require.NoError(t, err)
+			stored := a.candidateNow(token, dana.Id)
+			words := map[string]any{"version": dana.Version, "notes": "Still interested", "saveKey": oneCall + "-" + strings.ReplaceAll(column, "_", "-")}
+			out := a.keptCall(a.sendCall(token, dana.Id, "update_call", words))
+			assert.Equal(t, stored, out.Candidate, "%s: neither refused nor tidied", column)
+			assert.Equal(t, out, a.keptCall(a.sendCall(token, dana.Id, "update_call", words)), "%s: sent again, the same call", column)
+		}
 	})
 
 	t.Run("the salary changed by someone else meanwhile", func(t *testing.T) {
