@@ -2342,6 +2342,11 @@ class SimilarCandidateList(BaseModel):
     items: list[SimilarCandidate]
 
 
+class CandidateCallKind(StrEnum):
+    screening = "screening"
+    update_call = "update_call"
+
+
 class CandidateMergeId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["cmg_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^cmg_[0-9a-hjkmnp-tv-z]{26}$")
@@ -13052,12 +13057,22 @@ class ScreeningCallInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    kind: Annotated[
+        CandidateCallKind | None,
+        Field(
+            description="Which call it was; screening when left out. An update call takes only version, saveKey, notes, sensitive, outcome, reminders, transcript, noticePeriod, compensation, calledOn and calledBy: another field is refused.\n"
+        ),
+    ] = None
     saveKey: SaveKey | None = None
     industrySelections: IndustrySelections | None = None
     version: Annotated[int, Field(description="The candidate's version you loaded.", ge=1)]
-    notes: Annotated[str | None, Field(description="What was said; empty for no note.", max_length=10000)] = (
-        None
-    )
+    notes: Annotated[
+        str | None,
+        Field(
+            description="What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary), and is refused when that is nothing.",
+            max_length=10000,
+        ),
+    ] = None
     sensitive: Annotated[
         bool | None,
         Field(description="Make the note sensitive (needs notes.sensitive:read). Defaults to false."),
@@ -13065,13 +13080,13 @@ class ScreeningCallInput(BaseModel):
     outcome: Annotated[
         CallOutcome | None,
         Field(
-            description="How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes)."
+            description="How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or an update call that updated something)."
         ),
     ] = None
     reminders: Annotated[
         list[date_aliased] | None,
         Field(
-            description="Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes).\n",
+            description="Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or an update call that updated something).\n",
             max_length=5,
         ),
     ] = None
@@ -13084,7 +13099,12 @@ class ScreeningCallInput(BaseModel):
     ] = None
     nationality: CountryCode | None = None
     workAuthorization: WorkAuthorization | None = None
-    noticePeriod: NoticePeriod | None = None
+    noticePeriod: Annotated[
+        NoticePeriod | None,
+        Field(
+            description="Left out: not changed. Null clears it on a screening call; on an update call it is not changed either."
+        ),
+    ] = None
     availability: Annotated[
         CandidateAvailability | None,
         Field(
@@ -13097,7 +13117,7 @@ class ScreeningCallInput(BaseModel):
     compensation: Annotated[
         CompensationUpdate | None,
         Field(
-            description="Current and expected salary, replacing both (needs candidates.compensation:update)."
+            description="Current and expected salary (needs candidates.compensation:update). A screening call replaces both. On an update call send only what was changed on the call: a currentSalary or expectedSalary that is null, and salaryNotes left out, null or empty, are not changed, so nothing is ever cleared (it needs candidates.compensation:read too). Its expectedVersion is compared only when the parts sent change something.\n"
         ),
     ] = None
     calledOn: Annotated[
@@ -13107,6 +13127,7 @@ class ScreeningCallInput(BaseModel):
 
 
 class ScreeningCallSummary(BaseModel):
+    kind: CandidateCallKind
     salarySnapshot: ScreeningSalarySnapshot | None = None
     id: Annotated[str, Field(examples=["scl_01jbz6w0m0k8q9x2r3s4t5v6w7"])]
     calledOn: date_aliased
@@ -15453,10 +15474,15 @@ class ActivityItem(BaseModel):
     at: Annotated[
         AwareDatetime,
         Field(
-            description="When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."
+            description="When it was done; for a call logged by its day (dayOnly), that day as midnight UTC (a date, whatever the viewer's time zone)."
         ),
     ]
-    dayOnly: Annotated[bool, Field(description="A screening call is logged by its day; there is no time.")]
+    dayOnly: Annotated[
+        bool,
+        Field(
+            description="A screening call is logged by its day, and so is an update call logged on another day than it was made: there is no time."
+        ),
+    ]
     kind: Annotated[
         str | None,
         Field(
@@ -15832,7 +15858,7 @@ class ScreeningCallResult(BaseModel):
     salaryApplied: Annotated[
         bool,
         Field(
-            description="False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call."
+            description="False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. An update call whose salary is the one the profile has: true."
         ),
     ]
     call: ScreeningCallSummary

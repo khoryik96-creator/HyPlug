@@ -7,19 +7,21 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const insertScreeningCall = `-- name: InsertScreeningCall :one
-INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_id, transcript_note_id, salary_recorded, created_by, save_key, save_print)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, app_current_user(),
-  $7, $8)
-RETURNING id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print
+INSERT INTO screening_call (tenant_id, candidate_id, kind, called_on, called_by, note_id, transcript_note_id, salary_recorded, created_by, save_key, save_print)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, app_current_user(),
+  $8, $9)
+RETURNING id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print, kind
 `
 
 type InsertScreeningCallParams struct {
 	CandidateID      string
+	Kind             string
 	CalledOn         pgtype.Date
 	CalledBy         string
 	NoteID           *string
@@ -32,6 +34,7 @@ type InsertScreeningCallParams struct {
 func (q *Queries) InsertScreeningCall(ctx context.Context, arg InsertScreeningCallParams) (ScreeningCall, error) {
 	row := q.db.QueryRow(ctx, insertScreeningCall,
 		arg.CandidateID,
+		arg.Kind,
 		arg.CalledOn,
 		arg.CalledBy,
 		arg.NoteID,
@@ -55,6 +58,7 @@ func (q *Queries) InsertScreeningCall(ctx context.Context, arg InsertScreeningCa
 		&i.RemovedAt,
 		&i.SaveKey,
 		&i.SavePrint,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -77,8 +81,8 @@ const latestSalaryCall = `-- name: LatestSalaryCall :one
 SELECT max(called_on)::date AS called_on FROM screening_call WHERE candidate_id = $1 AND salary_recorded
 `
 
-// The date of the latest call that set the salary (none: no such call), a
-// removed one too: the salary still follows it.
+// The date of the latest call that set the salary, whichever kind (none: no
+// such call), a removed one too: the salary still follows it.
 func (q *Queries) LatestSalaryCall(ctx context.Context, candidateID string) (pgtype.Date, error) {
 	row := q.db.QueryRow(ctx, latestSalaryCall, candidateID)
 	var called_on pgtype.Date
@@ -88,16 +92,25 @@ func (q *Queries) LatestSalaryCall(ctx context.Context, candidateID string) (pgt
 
 const listScreeningCalls = `-- name: ListScreeningCalls :many
 
-SELECT id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print FROM screening_call WHERE candidate_id = $1 AND removed_at IS NULL ORDER BY called_on DESC, created_at DESC
+SELECT id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print, kind FROM screening_call
+WHERE candidate_id = $1 AND removed_at IS NULL AND (kind = 'screening' OR $2::boolean)
+ORDER BY called_on DESC, created_at DESC
 `
 
-// candidates: screening calls (screening_call, 00076; removed_at and
-// transcript_note_id, 00253) and their salary snapshots. A call whose note
+type ListScreeningCallsParams struct {
+	CandidateID string
+	UpdateCalls bool
+}
+
+// candidates: screening calls and update calls (screening_call, 00076, its
+// kind, 00345; removed_at and transcript_note_id, 00253) and their salary
+// snapshots. A call whose note
 // was deleted is kept, marked removed: it no longer counts or shows, but its
 // salary snapshot and the date the salary follows stay.
-// Screening calls, latest first (by when they were, then when logged).
-func (q *Queries) ListScreeningCalls(ctx context.Context, candidateID string) ([]ScreeningCall, error) {
-	rows, err := q.db.Query(ctx, listScreeningCalls, candidateID)
+// Screening calls, and with update_calls the update calls too, latest first
+// (by when they were, then when logged).
+func (q *Queries) ListScreeningCalls(ctx context.Context, arg ListScreeningCallsParams) ([]ScreeningCall, error) {
+	rows, err := q.db.Query(ctx, listScreeningCalls, arg.CandidateID, arg.UpdateCalls)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +132,7 @@ func (q *Queries) ListScreeningCalls(ctx context.Context, candidateID string) ([
 			&i.RemovedAt,
 			&i.SaveKey,
 			&i.SavePrint,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
@@ -133,15 +147,16 @@ func (q *Queries) ListScreeningCalls(ctx context.Context, candidateID string) ([
 const removeScreeningCallOfNote = `-- name: RemoveScreeningCallOfNote :many
 UPDATE screening_call SET removed_at = now()
 WHERE removed_at IS NULL AND (note_id = $1::text OR (note_id IS NULL AND transcript_note_id = $1::text))
-RETURNING id, candidate_id
+RETURNING id, candidate_id, kind
 `
 
 type RemoveScreeningCallOfNoteRow struct {
 	ID          string
 	CandidateID string
+	Kind        string
 }
 
-// A screening call whose note was deleted (or, with no note, its whole
+// A call whose note was deleted (or, with no note, its whole
 // recording) is marked removed (1.127.1).
 func (q *Queries) RemoveScreeningCallOfNote(ctx context.Context, noteID string) ([]RemoveScreeningCallOfNoteRow, error) {
 	rows, err := q.db.Query(ctx, removeScreeningCallOfNote, noteID)
@@ -152,7 +167,7 @@ func (q *Queries) RemoveScreeningCallOfNote(ctx context.Context, noteID string) 
 	var items []RemoveScreeningCallOfNoteRow
 	for rows.Next() {
 		var i RemoveScreeningCallOfNoteRow
-		if err := rows.Scan(&i.ID, &i.CandidateID); err != nil {
+		if err := rows.Scan(&i.ID, &i.CandidateID, &i.Kind); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -167,8 +182,8 @@ const screeningCallNoteIDs = `-- name: ScreeningCallNoteIDs :many
 SELECT note_id::text FROM screening_call WHERE note_id = ANY($1::text[])
 `
 
-// Which of some notes were written with a screening call (reports: such a
-// note is the call, not another one).
+// Which of some notes were written with a screening or update call kept here
+// (reports: such a note is the call, not another one).
 func (q *Queries) ScreeningCallNoteIDs(ctx context.Context, noteIds []string) ([]string, error) {
 	rows, err := q.db.Query(ctx, screeningCallNoteIDs, noteIds)
 	if err != nil {
@@ -190,7 +205,7 @@ func (q *Queries) ScreeningCallNoteIDs(ctx context.Context, noteIds []string) ([
 }
 
 const screeningCallSavedUnder = `-- name: ScreeningCallSavedUnder :one
-SELECT id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print FROM screening_call WHERE save_key = $1::text AND created_by = app_current_user()
+SELECT id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print, kind FROM screening_call WHERE save_key = $1::text AND created_by = app_current_user()
 `
 
 func (q *Queries) ScreeningCallSavedUnder(ctx context.Context, saveKey string) (ScreeningCall, error) {
@@ -210,12 +225,13 @@ func (q *Queries) ScreeningCallSavedUnder(ctx context.Context, saveKey string) (
 		&i.RemovedAt,
 		&i.SaveKey,
 		&i.SavePrint,
+		&i.Kind,
 	)
 	return i, err
 }
 
 const screeningCallsBetween = `-- name: ScreeningCallsBetween :many
-SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
+SELECT id, candidate_id, kind, called_by, called_on, created_at, note_id FROM screening_call
 WHERE called_on >= $1 AND called_on <= $2 AND removed_at IS NULL
   AND (coalesce(cardinality($3::text[]), 0) = 0 OR called_by = ANY($3::text[]))
 LIMIT 200000
@@ -230,13 +246,15 @@ type ScreeningCallsBetweenParams struct {
 type ScreeningCallsBetweenRow struct {
 	ID          string
 	CandidateID string
+	Kind        string
 	CalledBy    string
 	CalledOn    pgtype.Date
+	CreatedAt   time.Time
 	NoteID      *string
 }
 
-// Screening calls made between two days (reports: each user's activity),
-// not those removed; by these people (everyone's when none). The Go side
+// Screening and update calls made between two days (reports: each user's
+// activity), not those removed; by these people (everyone's when none). The Go side
 // treats a full read (LIMIT) as too much to count at once.
 func (q *Queries) ScreeningCallsBetween(ctx context.Context, arg ScreeningCallsBetweenParams) ([]ScreeningCallsBetweenRow, error) {
 	rows, err := q.db.Query(ctx, screeningCallsBetween, arg.FromDay, arg.ToDay, arg.CalledByIds)
@@ -250,8 +268,10 @@ func (q *Queries) ScreeningCallsBetween(ctx context.Context, arg ScreeningCallsB
 		if err := rows.Scan(
 			&i.ID,
 			&i.CandidateID,
+			&i.Kind,
 			&i.CalledBy,
 			&i.CalledOn,
+			&i.CreatedAt,
 			&i.NoteID,
 		); err != nil {
 			return nil, err

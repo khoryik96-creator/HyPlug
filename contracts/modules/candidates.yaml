@@ -633,7 +633,7 @@ paths:
     post:
       operationId: recordScreeningCall
       tags: [candidates]
-      summary: Record a screening call, updating the candidate from it
+      summary: Record a screening or update call, updating the candidate from it
       description: >
         In one step: the call's notes become a screening note, and the
         profile takes what was asked (notice period, work authorization,
@@ -643,8 +643,17 @@ paths:
         notes.sensitive:read. Each call is kept with who made it and when
         (calledBy, calledOn: you and today when left out); the salary follows
         the latest call: one dated before a call already recorded with
-        salary keeps that salary (salaryApplied false). With a saveKey sent
-        before, the call kept then is answered, not a second one kept.
+        salary keeps that salary (salaryApplied false), whichever kind of call
+        either was. With a saveKey sent before, the call kept then is
+        answered, not a second one kept. An update call (kind update_call)
+        takes only the notice period and the salary, and never empties
+        anything: a part left out, null or empty was not said on the call, so
+        the profile keeps what it has. The parts sent go over those the
+        profile has, each on its own; where they change nothing, neither the
+        profile nor its salary is touched. It always leaves an update_call
+        note (needs notes:create): the notes, or without any one naming what
+        was updated, never a value. An update call by someone who may not
+        change candidates is a note (POST /v1/notes), as before.
       x-permission: candidates:update
       requestBody:
         required: true
@@ -665,8 +674,16 @@ paths:
     get:
       operationId: listScreeningCalls
       tags: [candidates]
-      summary: A candidate's screening calls, latest first
+      summary: A candidate's screening calls (and update calls, when asked), latest first
       x-permission: candidates:read
+      parameters:
+        - name: includeUpdateCalls
+          in: query
+          description: >
+            Also the update calls recorded here (kind update_call), each with
+            the salary given on it for roles that see salaries. Without it,
+            screening calls only.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: OK
@@ -1381,22 +1398,33 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/SimilarCandidate' }
+    CandidateCallKind:
+      type: string
+      description: A first call (screening) or a later one to catch up (update_call).
+      enum: [screening, update_call]
     ScreeningCallInput:
       type: object
       additionalProperties: false
       required: [version]
       properties:
+        kind:
+          description: >
+            Which call it was; screening when left out. An update call takes
+            only version, saveKey, notes, sensitive, outcome, reminders,
+            transcript, noticePeriod, compensation, calledOn and calledBy:
+            another field is refused.
+          allOf: [{ $ref: '#/components/schemas/CandidateCallKind' }]
         saveKey: { $ref: '#/components/schemas/SaveKey' }
         industrySelections: { $ref: '#/components/schemas/IndustrySelections' }
         version:
           type: integer
           minimum: 1
           description: The candidate's version you loaded.
-        notes: { type: string, maxLength: 10000, description: What was said; empty for no note. }
+        notes: { type: string, maxLength: 10000, description: "What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary), and is refused when that is nothing." }
         sensitive: { type: boolean, description: Make the note sensitive (needs notes.sensitive:read). Defaults to false. }
         outcome:
           allOf: [{ $ref: '#/components/schemas/CallOutcome' }]
-          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes).
+          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or an update call that updated something).
         reminders:
           type: array
           maxItems: 5
@@ -1404,7 +1432,8 @@ components:
           description: >
             Days to be reminded of the call (Call back's day, or /date): each
             becomes a task of yours due that day, as a note's reminders do
-            (needs automations.tasks:read; only with notes).
+            (needs automations.tasks:read; only with notes, or an update call
+            that updated something).
           items: { type: string, format: date }
         transcript:
           type: string
@@ -1420,6 +1449,7 @@ components:
           allOf: [{ $ref: '#/components/schemas/WorkAuthorization' }]
           nullable: true
         noticePeriod:
+          description: "Left out: not changed. Null clears it on a screening call; on an update call it is not changed either."
           allOf: [{ $ref: '#/components/schemas/NoticePeriod' }]
           nullable: true
         availability:
@@ -1430,7 +1460,14 @@ components:
           description: Set only when the candidate has no source yet.
           allOf: [{ $ref: '#/components/schemas/CandidateSource' }]
         compensation:
-          description: Current and expected salary, replacing both (needs candidates.compensation:update).
+          description: >
+            Current and expected salary (needs candidates.compensation:update).
+            A screening call replaces both. On an update call send only what
+            was changed on the call: a currentSalary or expectedSalary that is
+            null, and salaryNotes left out, null or empty, are not changed, so
+            nothing is ever cleared (it needs candidates.compensation:read
+            too). Its expectedVersion is compared only when the parts sent
+            change something.
           allOf: [{ $ref: '#/components/schemas/CompensationUpdate' }]
         calledOn: { type: string, format: date, description: "When the call was (today when left out; not in the future)." }
         calledBy:
@@ -1451,12 +1488,13 @@ components:
         sourceKept: { type: boolean, description: True when a source was sent but the candidate already had one. }
         salaryApplied:
           type: boolean
-          description: "False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call."
+          description: "False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. An update call whose salary is the one the profile has: true."
         call: { $ref: '#/components/schemas/ScreeningCallSummary' }
     ScreeningCallSummary:
       type: object
-      required: [id, calledOn, calledBy, calledByName, noteId, salaryRecorded, createdAt]
+      required: [id, kind, calledOn, calledBy, calledByName, noteId, salaryRecorded, createdAt]
       properties:
+        kind: { $ref: '#/components/schemas/CandidateCallKind' }
         salarySnapshot: { $ref: '#/components/schemas/ScreeningSalarySnapshot' }
         id: { type: string, example: scl_01jbz6w0m0k8q9x2r3s4t5v6w7 }
         calledOn: { type: string, format: date }
@@ -1666,7 +1704,7 @@ components:
       type: object
       additionalProperties: false
       required: [currentSalary, expectedSalary]
-      description: Salary recorded on this call; visible only with compensation read permission.
+      description: Salary recorded on this call; visible only with compensation read permission. An update call's holds only the parts given on it (null, or no salaryNotes, for one not given).
       properties:
         currentSalary:
           allOf: [{ $ref: '#/components/schemas/SalaryAmount' }]

@@ -2782,6 +2782,7 @@ type ScreeningCall struct {
 	RemovedAt        *time.Time
 	SaveKey          *string
 	SavePrint        *string
+	Kind             string
 }
 
 type ScreeningCallSalary struct {

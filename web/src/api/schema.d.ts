@@ -1213,12 +1213,12 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A candidate's screening calls, latest first */
+        /** A candidate's screening calls (and update calls, when asked), latest first */
         get: operations["listScreeningCalls"];
         put?: never;
         /**
-         * Record a screening call, updating the candidate from it
-         * @description In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false). With a saveKey sent before, the call kept then is answered, not a second one kept.
+         * Record a screening or update call, updating the candidate from it
+         * @description In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false), whichever kind of call either was. With a saveKey sent before, the call kept then is answered, not a second one kept. An update call (kind update_call) takes only the notice period and the salary, and never empties anything: a part left out, null or empty was not said on the call, so the profile keeps what it has. The parts sent go over those the profile has, each on its own; where they change nothing, neither the profile nor its salary is touched. It always leaves an update_call note (needs notes:create): the notes, or without any one naming what was updated, never a value. An update call by someone who may not change candidates is a note (POST /v1/notes), as before.
          */
         post: operations["recordScreeningCall"];
         delete?: never;
@@ -9557,7 +9557,7 @@ export interface components {
             to?: string;
         };
         /**
-         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
+         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (the salary of a screening or update call), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
          * @enum {string}
          */
         SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement" | "client_link" | "jobadder";
@@ -10380,29 +10380,37 @@ export interface components {
         SimilarCandidateList: {
             items: components["schemas"]["SimilarCandidate"][];
         };
+        /**
+         * @description A first call (screening) or a later one to catch up (update_call).
+         * @enum {string}
+         */
+        CandidateCallKind: "screening" | "update_call";
         ScreeningCallInput: {
+            /** @description Which call it was; screening when left out. An update call takes only version, saveKey, notes, sensitive, outcome, reminders, transcript, noticePeriod, compensation, calledOn and calledBy: another field is refused. */
+            kind?: components["schemas"]["CandidateCallKind"];
             saveKey?: components["schemas"]["SaveKey"];
             industrySelections?: components["schemas"]["IndustrySelections"];
             /** @description The candidate's version you loaded. */
             version: number;
-            /** @description What was said; empty for no note. */
+            /** @description What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary), and is refused when that is nothing. */
             notes?: string;
             /** @description Make the note sensitive (needs notes.sensitive:read). Defaults to false. */
             sensitive?: boolean;
-            /** @description How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes). */
+            /** @description How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or an update call that updated something). */
             outcome?: components["schemas"]["CallOutcome"];
-            /** @description Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes). */
+            /** @description Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or an update call that updated something). */
             reminders?: string[];
             /** @description The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create, notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;
             nationality?: components["schemas"]["CountryCode"] | null;
             workAuthorization?: components["schemas"]["WorkAuthorization"] | null;
+            /** @description Left out: not changed. Null clears it on a screening call; on an update call it is not changed either. */
             noticePeriod?: components["schemas"]["NoticePeriod"] | null;
             /** @description Their work status as said on the call (needs candidates.status:update); null clears it. */
             availability?: components["schemas"]["CandidateAvailability"] | null;
             /** @description Set only when the candidate has no source yet. */
             source?: components["schemas"]["CandidateSource"];
-            /** @description Current and expected salary, replacing both (needs candidates.compensation:update). */
+            /** @description Current and expected salary (needs candidates.compensation:update). A screening call replaces both. On an update call send only what was changed on the call: a currentSalary or expectedSalary that is null, and salaryNotes left out, null or empty, are not changed, so nothing is ever cleared (it needs candidates.compensation:read too). Its expectedVersion is compared only when the parts sent change something. */
             compensation?: components["schemas"]["CompensationUpdate"];
             /**
              * Format: date
@@ -10419,11 +10427,12 @@ export interface components {
             transcriptNoteId?: components["schemas"]["NoteId"] | null;
             /** @description True when a source was sent but the candidate already had one. */
             sourceKept: boolean;
-            /** @description False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. */
+            /** @description False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. An update call whose salary is the one the profile has: true. */
             salaryApplied: boolean;
             call: components["schemas"]["ScreeningCallSummary"];
         };
         ScreeningCallSummary: {
+            kind: components["schemas"]["CandidateCallKind"];
             salarySnapshot?: components["schemas"]["ScreeningSalarySnapshot"];
             /** @example scl_01jbz6w0m0k8q9x2r3s4t5v6w7 */
             id: string;
@@ -10590,7 +10599,7 @@ export interface components {
             warnings: string[];
             excluded: string[];
         };
-        /** @description Salary recorded on this call; visible only with compensation read permission. */
+        /** @description Salary recorded on this call; visible only with compensation read permission. An update call's holds only the parts given on it (null, or no salaryNotes, for one not given). */
         ScreeningSalarySnapshot: {
             currentSalary: components["schemas"]["SalaryAmount"] | null;
             expectedSalary: components["schemas"]["SalaryRange"] | null;
@@ -18159,10 +18168,10 @@ export interface components {
         ActivityItem: {
             /**
              * Format: date-time
-             * @description When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone).
+             * @description When it was done; for a call logged by its day (dayOnly), that day as midnight UTC (a date, whatever the viewer's time zone).
              */
             at: string;
-            /** @description A screening call is logged by its day; there is no time. */
+            /** @description A screening call is logged by its day, and so is an update call logged on another day than it was made: there is no time. */
             dayOnly: boolean;
             /** @description Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). Internal interviews: internal_interview. Client meetings: client_meeting. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
             kind: string | null;
@@ -18721,7 +18730,7 @@ export interface components {
             newCandidateAvailability?: components["schemas"]["CandidateAvailability"] | null;
         };
         /**
-         * @description candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary), and contact_client_meeting (what to cover at a meeting with a client's contact).
+         * @description candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary, nor on an update call the notice period: both have their own fields there), and contact_client_meeting (what to cover at a meeting with a client's contact).
          * @enum {string}
          */
         FieldListName: "candidate_source" | "notice_period" | "industry" | "work_type" | "work_arrangement" | "screening_call" | "reference_check" | "company_benefits" | "pre_offer_process" | "company_category" | "contact_role" | "specialization" | "it_skill" | "certification" | "claim_receipt_type" | "claim_type" | "contact_bd_call" | "contact_update_call" | "candidate_update_call" | "candidate_internal_interview" | "contact_client_meeting";
@@ -21649,7 +21658,10 @@ export interface operations {
     };
     listScreeningCalls: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also the update calls recorded here (kind update_call), each with the salary given on it for roles that see salaries. Without it, screening calls only. */
+                includeUpdateCalls?: boolean;
+            };
             header?: never;
             path: {
                 candidateId: components["parameters"]["CandidateIdPath"];

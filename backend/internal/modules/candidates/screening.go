@@ -1,7 +1,8 @@
 package candidates
 
 // Screening calls: what a recruiter asks on the first call updates the
-// candidate in one step, and their notes become a screening note.
+// candidate in one step, and their notes become a screening note. An update
+// call is recorded here too (update_call.go).
 
 import (
 	"context"
@@ -21,10 +22,12 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
-// Notes is what screening calls need from the notes module.
+// Notes is what screening and update calls need from the notes module.
 type Notes interface {
 	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool,
 		outcome string, reminders []time.Time) (string, error)
+	// SavedUnder reports whether the caller has a call kept as a note alone under a save key.
+	SavedUnder(ctx context.Context, tx pgx.Tx, saveKey string) (bool, error)
 }
 
 // WriteNotesWith sets the notes module (called by internal/app: notes
@@ -42,7 +45,9 @@ type SalaryInput struct {
 // Screening is what a screening call records. Patch holds only nationality,
 // work authorization, notice period and work status (availability: needs
 // candidates.status:update); Source is set only when the candidate has none.
+// An update call takes of these only the notice period and the salary.
 type Screening struct {
+	Kind       string // CallScreening ("" too) or CallUpdate
 	SaveKey    string // names the call for every try at saving it ("" for none; screening_again.go)
 	Version    int
 	Notes      string
@@ -67,9 +72,10 @@ type ScreeningResult struct {
 	Call             ScreeningCall
 }
 
-// ScreeningCall is one screening call kept on a candidate.
+// ScreeningCall is one screening or update call kept on a candidate.
 type ScreeningCall struct {
-	ID, CalledBy   string
+	ID, Kind       string
+	CalledBy       string
 	CalledByName   *string
 	CalledOn       time.Time
 	NoteID         *string
@@ -102,34 +108,52 @@ func DayIn(now time.Time, loc *time.Location) time.Time {
 // today is the agency's date now.
 func (s *Service) today() time.Time { return DayIn(time.Now(), s.zone) }
 
-// RecordScreening saves a screening call in one transaction: the profile
-// fields asked, the salary, and the notes; once under its save key, however
-// often it is sent.
-func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id string, in Screening) (ScreeningResult, error) {
-	notes, transcript := strings.TrimSpace(in.Notes), strings.TrimSpace(in.Transcript)
+// mayRecord checks what is asked of a call before it is saved: the caller's
+// role, the salary, and what only a note can keep.
+func (in Screening) mayRecord(p authz.Principal) error {
+	noted, transcript := in.Notes != "" || in.Kind == CallUpdate, in.Transcript != "" // an update call always leaves its note
 	switch {
 	case in.Salary != nil && !p.Can(api.PermissionCandidatesCompensationUpdate):
-		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not change salary details.")
-	case (notes != "" || transcript != "") && !p.Can(api.PermissionNotesCreate):
-		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not write notes.")
-	case transcript != "" && (!p.Can(api.PermissionNotesSensitiveRead) || !p.Can(api.PermissionCandidatesCompensationRead)):
-		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN,
+		return apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not change salary details.")
+	case in.Salary != nil && in.Kind == CallUpdate && !canSeeSalary(p): // what is given goes over what the profile has
+		return apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not see salary details, so it may not change them on an update call.")
+	case (noted || transcript) && !p.Can(api.PermissionNotesCreate):
+		return apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not write notes.")
+	case transcript && (!p.Can(api.PermissionNotesSensitiveRead) || !p.Can(api.PermissionCandidatesCompensationRead)):
+		return apperr.New(api.ErrorCodeFORBIDDEN,
 			"Your role may not keep the whole call: it is a sensitive note with the salary talk in it (it needs notes.sensitive:read and candidates.compensation:read).")
 	}
 	if in.Salary != nil {
 		if err := ValidateCompensation(in.Salary.Current, in.Salary.Expected).Err(); err != nil {
-			return ScreeningResult{}, err
+			return err
 		}
 	}
-	if notes == "" && (in.Outcome != "" || len(in.Reminders) > 0) { // kept on the call's note
-		var errs apperr.FieldErrors
-		if in.Outcome != "" {
-			errs.Add("outcome", "is kept on the call's note: write the notes too")
+	var errs apperr.FieldErrors
+	if !noted && in.Outcome != "" { // kept on the call's note
+		errs.Add("outcome", "is kept on the call's note: write the notes too")
+	}
+	if !noted && len(in.Reminders) > 0 {
+		errs.Add("reminders", "remind you of the call's note: write the notes too")
+	}
+	return errs.Err()
+}
+
+// RecordScreening saves a screening or update call in one transaction: the
+// profile fields asked, the salary, and the notes; once under its save key,
+// however often it is sent.
+func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id string, in Screening) (ScreeningResult, error) {
+	sent := screeningPrint(id, in)
+	in.Notes, in.Transcript = strings.TrimSpace(in.Notes), strings.TrimSpace(in.Transcript)
+	if in.Kind == CallUpdate {
+		if err := notOnAnUpdateCall(in).Err(); err != nil {
+			return ScreeningResult{}, err
 		}
-		if len(in.Reminders) > 0 {
-			errs.Add("reminders", "remind you of the call's note: write the notes too")
-		}
-		return ScreeningResult{}, errs.Err()
+		in = in.saidOnly()
+	} else {
+		in.Kind = CallScreening
+	}
+	if err := in.mayRecord(p); err != nil {
+		return ScreeningResult{}, err
 	}
 	calledOn, calledBy := s.today(), p.UserID
 	if in.CalledOn != nil {
@@ -144,9 +168,8 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		return ScreeningResult{}, errs.Err()
 	}
 	var out ScreeningResult
-	print := screeningPrint(id, in)
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		if saved, err := s.screenedAlready(ctx, tx, p, in, print); err != nil {
+		if saved, err := s.screenedAlready(ctx, tx, p, in, sent); err != nil {
 			return err
 		} else if saved != nil { // sent again: the call kept the first time
 			out = *saved
@@ -163,11 +186,18 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 			errs.Add("calledBy", "is not one of your users")
 			return errs.Err()
 		}
+		notice := notSaid
 		change := func(before Profile) Profile {
 			after := in.Patch.Apply(before)
 			out.SourceKept = in.Source != nil && before.Source != nil
 			if in.Source != nil && before.Source == nil {
 				after.Source = in.Source
+			}
+			if in.Patch.NoticePeriod.Set {
+				notice = saidNew
+				if b, a := before.NoticePeriod, after.NoticePeriod; b != nil && a != nil && *b == *a {
+					notice = saidAsIs
+				}
 			}
 			return after
 		}
@@ -177,6 +207,10 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		if err != nil {
 			return err
 		}
+		given := in.Salary // what is written; an update call's, over what the profile has
+		if in.Kind == CallUpdate {
+			given = given.over(view.Compensation)
+		}
 		latest, err := q.LatestSalaryCall(ctx, id)
 		if err != nil {
 			return err
@@ -185,9 +219,19 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		if latest.Valid {
 			latestOn = &latest.Time
 		}
-		out.SalaryApplied = in.Salary != nil && SalaryFollows(calledOn, latestOn)
-		if out.SalaryApplied {
-			comp, err := setCompensationIn(ctx, tx, id, in.Salary.ExpectedVersion, in.Salary.Current, in.Salary.Expected, in.Salary.SalaryNotes)
+		recorded, salary := given != nil && SalaryFollows(calledOn, latestOn), notSaid
+		switch {
+		case in.Salary == nil:
+		case given == nil:
+			salary = saidAsIs
+		case recorded:
+			salary = saidNew
+		default:
+			salary = saidBefore
+		}
+		out.SalaryApplied = salary == saidNew || salary == saidAsIs
+		if recorded {
+			comp, err := setCompensationIn(ctx, tx, id, given.ExpectedVersion, given.Current, given.Expected, given.SalaryNotes)
 			if err != nil {
 				return err
 			}
@@ -195,58 +239,82 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 				view.Compensation = &comp
 			}
 		}
-		if (notes != "" || transcript != "") && s.notes == nil {
-			return apperr.New(api.ErrorCodeINTERNAL, "notes are not available")
+		if in.Kind == CallUpdate && in.Notes == "" {
+			if in.Notes = updateCallNote(notice, salary); in.Notes == "" {
+				var errs apperr.FieldErrors
+				errs.Add("notes", "write what was said on the call, or change the notice period or the salary")
+				return errs.Err()
+			}
 		}
 		header := ""
 		if calledBy != p.UserID || !calledOn.Equal(s.today()) {
 			// Who made the call and when, when that is not the note's own author and day.
 			header = "Call on " + calledOn.Format("2 Jan 2006") + " by " + byName + "\n\n"
 		}
-		if notes != "" {
-			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "screening", header+notes, in.Sensitive, in.Outcome, in.Reminders)
-			if err != nil {
-				return err
-			}
-			out.NoteID = &noteID
-		}
-		if transcript != "" { // the whole call, beside its notes (sensitive: salary talk is in it)
-			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "transcript", header+transcript, true, "", nil)
-			if err != nil {
-				return err
-			}
-			out.TranscriptNoteID = &noteID
+		if err := s.noteCall(ctx, tx, p, id, header, in, &out); err != nil {
+			return err
 		}
 		out.View = view
-		if !out.SalaryApplied { // the salary it sends back is not what they just typed in
+		if !recorded || in.Kind == CallUpdate { // the salary it sends back is not (all) what they just typed in
 			if err := s.pageShown(ctx, tx, view); err != nil {
 				return err
 			}
 		}
 		row, err := q.InsertScreeningCall(ctx, store.InsertScreeningCallParams{
-			CandidateID: id, CalledOn: pgtype.Date{Time: calledOn, Valid: true}, CalledBy: calledBy, NoteID: out.NoteID, TranscriptNoteID: out.TranscriptNoteID, SalaryRecorded: out.SalaryApplied,
-			SaveKey: nonEmpty(in.SaveKey), SavePrint: nonEmpty(print),
+			CandidateID: id, Kind: in.Kind, CalledOn: pgtype.Date{Time: calledOn, Valid: true}, CalledBy: calledBy, NoteID: out.NoteID, TranscriptNoteID: out.TranscriptNoteID, SalaryRecorded: recorded,
+			SaveKey: nonEmpty(in.SaveKey), SavePrint: nonEmpty(sent),
 		})
 		if err != nil {
 			return err
 		}
 		out.Call = callFromRow(row, &byName)
-		if err := saveCallSalary(ctx, tx, p, &out.Call, view.Compensation, in.Salary); err != nil {
-			return err
+		if given != nil { // an update call that changed no salary has none of its own
+			if err := saveCallSalary(ctx, tx, p, &out.Call, view.Compensation, in.Salary); err != nil {
+				return err
+			}
 		}
 		// What was recorded, never the values (salary stays out of the log).
-		return audit.Record(ctx, tx, audit.Entry{
-			Action: "candidate.screened", EntityType: "candidate", EntityID: id,
-			Changes: map[string]any{"salary": out.SalaryApplied, "salarySentButOlder": in.Salary != nil && !out.SalaryApplied,
-				"note": out.NoteID != nil, "transcript": out.TranscriptNoteID != nil, "calledOn": calledOn.Format(time.DateOnly), "calledBy": calledBy,
-				"outcome": in.Outcome != ""},
-		})
+		changes := map[string]any{"salary": recorded, "salarySentButOlder": salary == saidBefore,
+			"note": out.NoteID != nil, "transcript": out.TranscriptNoteID != nil, "calledOn": calledOn.Format(time.DateOnly), "calledBy": calledBy,
+			"outcome": in.Outcome != ""}
+		action := "candidate.screened"
+		if in.Kind == CallUpdate {
+			action, changes["noticePeriod"] = "candidate.update_call_recorded", notice == saidNew
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: action, EntityType: "candidate", EntityID: id, Changes: changes})
 	})
 	return out, err
 }
 
-// ScreeningCalls lists a candidate's calls, latest first.
-func (s *Service) ScreeningCalls(ctx context.Context, p authz.Principal, id string) ([]ScreeningCall, error) {
+// noteCall writes a call's notes: what was said, and the whole call as
+// recorded beside it; header starts both.
+func (s *Service) noteCall(ctx context.Context, tx pgx.Tx, p authz.Principal, id, header string, in Screening, out *ScreeningResult) error {
+	if in.Notes == "" && in.Transcript == "" {
+		return nil
+	}
+	if s.notes == nil {
+		return apperr.New(api.ErrorCodeINTERNAL, "notes are not available")
+	}
+	if in.Notes != "" {
+		noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, in.Kind, header+in.Notes, in.Sensitive, in.Outcome, in.Reminders)
+		if err != nil {
+			return err
+		}
+		out.NoteID = &noteID
+	}
+	if in.Transcript != "" { // the whole call, beside its notes (sensitive: salary talk is in it)
+		noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "transcript", header+in.Transcript, true, "", nil)
+		if err != nil {
+			return err
+		}
+		out.TranscriptNoteID = &noteID
+	}
+	return nil
+}
+
+// ScreeningCalls lists a candidate's screening calls, and their update calls
+// too when asked for, latest first.
+func (s *Service) ScreeningCalls(ctx context.Context, p authz.Principal, id string, updateCalls bool) ([]ScreeningCall, error) {
 	var out []ScreeningCall
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -255,7 +323,7 @@ func (s *Service) ScreeningCalls(ctx context.Context, p authz.Principal, id stri
 		} else if err != nil {
 			return err
 		}
-		rows, err := q.ListScreeningCalls(ctx, id)
+		rows, err := q.ListScreeningCalls(ctx, store.ListScreeningCallsParams{CandidateID: id, UpdateCalls: updateCalls})
 		if err != nil {
 			return err
 		}
@@ -289,13 +357,13 @@ func (s *Service) ScreeningCalls(ctx context.Context, p authz.Principal, id stri
 }
 
 func callFromRow(r store.ScreeningCall, name *string) ScreeningCall {
-	return ScreeningCall{ID: r.ID, CalledBy: r.CalledBy, CalledByName: name, CalledOn: r.CalledOn.Time, NoteID: r.NoteID,
+	return ScreeningCall{ID: r.ID, Kind: r.Kind, CalledBy: r.CalledBy, CalledByName: name, CalledOn: r.CalledOn.Time, NoteID: r.NoteID,
 		SalaryRecorded: r.SalaryRecorded, CreatedAt: r.CreatedAt}
 }
 
 // ListScreeningCalls handles GET /v1/candidates/{candidateId}/screening-calls.
 func (h *HTTP) ListScreeningCalls(ctx context.Context, req api.ListScreeningCallsRequestObject) (api.ListScreeningCallsResponseObject, error) {
-	calls, err := h.svc.ScreeningCalls(ctx, authz.MustFromContext(ctx), req.CandidateId)
+	calls, err := h.svc.ScreeningCalls(ctx, authz.MustFromContext(ctx), req.CandidateId, deref(req.Params.IncludeUpdateCalls))
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +375,7 @@ func (h *HTTP) ListScreeningCalls(ctx context.Context, req api.ListScreeningCall
 }
 
 func callToAPI(c ScreeningCall) api.ScreeningCallSummary {
-	return api.ScreeningCallSummary{Id: c.ID, CalledOn: openapi_types.Date{Time: c.CalledOn}, CalledBy: c.CalledBy, CalledByName: orNull(c.CalledByName),
+	return api.ScreeningCallSummary{Id: c.ID, Kind: api.CandidateCallKind(c.Kind), CalledOn: openapi_types.Date{Time: c.CalledOn}, CalledBy: c.CalledBy, CalledByName: orNull(c.CalledByName),
 		NoteId: orNull(c.NoteID), SalaryRecorded: c.SalaryRecorded, CreatedAt: c.CreatedAt, SalarySnapshot: c.SalarySnapshot}
 }
 
@@ -327,6 +395,9 @@ func (h *HTTP) RecordScreeningCall(ctx context.Context, req api.RecordScreeningC
 	if c := b.Compensation; c != nil {
 		in.Salary = &SalaryInput{ExpectedVersion: c.ExpectedVersion, SalaryNotes: change(c.SalaryNotes, identity[string])}
 		in.Salary.Current, in.Salary.Expected = salaryFromAPI(*c)
+	}
+	if b.Kind != nil {
+		in.Kind = string(*b.Kind)
 	}
 	if b.CalledOn != nil {
 		d := b.CalledOn.Time
