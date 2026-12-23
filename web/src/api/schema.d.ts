@@ -4531,7 +4531,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen */
+        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs */
         get: operations["getMyPreferences"];
         /** Change your own settings (no one else's) */
         put: operations["putMyPreferences"];
@@ -8682,7 +8682,7 @@ export interface paths {
          * @description Done takes the row off your own list and changes nothing else, but for a task, which is ticked off, and a lead's follow-up, which is recorded as sent (the lead's own action, with `version`; for who may not manage leads it is only off their list). not_a_fit closes a new applicant's application (the pipeline's move to rejected, reason not_qualified, with `version`). A lead's Later and Stop stay the lead's own endpoints: they cannot be marked here.
          */
         post: operations["markToday"];
-        /** Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again) */
+        /** Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again, whatever its mark) */
         delete: operations["unmarkToday"];
         options?: never;
         head?: never;
@@ -13669,7 +13669,21 @@ export interface components {
              * @example 1.190.0
              */
             whatsNewSeen?: string;
+            cvFormat?: components["schemas"]["CvFormatChoices"];
         };
+        /** @description How you last formatted a CV (or several) CV Studio's way: the start for your next one, on any computer. Left out until you format one. What is about one candidate (blind, the summary's direction) is not kept. */
+        CvFormatChoices: {
+            alignment: components["schemas"]["StudioCvAlignment"];
+            /** @description The AI writes the About Him / Her summary (false: the CV's own is kept). */
+            summary: boolean;
+            summaryLength: components["schemas"]["CvFormatSummaryLength"];
+            summaryFocus: components["schemas"]["StudioCvSummaryFocus"];
+        };
+        /**
+         * @description The summary's length when the AI writes one (StudioCvSummary without none); kept while it is off, for when it is on again.
+         * @enum {string}
+         */
+        CvFormatSummaryLength: "short" | "normal" | "detailed";
         /** @description Your favourites in the dropdowns, shown first for you only. Saving sends the kinds it changes; a kind left out keeps its favourites. Nothing is removed from the lists themselves, and every item can still be chosen. */
         Favourites: {
             specialization?: components["schemas"]["FavouriteWords"];
@@ -19065,7 +19079,7 @@ export interface components {
             day: string;
             /** @description Where its record opens in the app; left out when there is nothing to open. */
             href?: string;
-            /** @description Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). */
+            /** @description Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). A task about such a record too, as its own words can name them. */
             gone: boolean;
             /** @description Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again. */
             canPutBack: boolean;

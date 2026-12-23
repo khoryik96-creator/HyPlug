@@ -129,7 +129,7 @@ paths:
     delete:
       operationId: unmarkToday
       tags: [today]
-      summary: Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again)
+      summary: Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again, whatever its mark)
       x-permission: today:read
       parameters:
         - name: key
@@ -320,7 +320,7 @@ components:
         doneAt: { type: string, format: date-time }
         day: { type: string, format: date, description: "The agency's day it was finished." }
         href: { type: string, description: "Where its record opens in the app; left out when there is nothing to open." }
-        gone: { type: boolean, description: 'Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug").' }
+        gone: { type: boolean, description: 'Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). A task about such a record too, as its own words can name them.' }
         canPutBack: { type: boolean, description: "Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again." }
     TodayDay:
       type: object

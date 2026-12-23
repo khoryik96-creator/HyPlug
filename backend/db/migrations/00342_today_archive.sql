@@ -70,7 +70,8 @@ UPDATE automation_run SET waiting_since = greatest(created_at, due_at) WHERE sta
 -- gone in 1.254.1) is left out.
 INSERT INTO today_done (tenant_id, user_id, item_key, fact_at, how, done_at, candidate_id, application_id, job_id)
 SELECT m.tenant_id, m.user_id, m.item_key,
-       coalesce(iv.starts_at, CASE WHEN m.kind = 'possible_match' AND m.third ~ '^[0-9]{9,11}$' THEN to_timestamp(m.third::bigint) END, m.marked_at),
+       coalesce(iv.starts_at, CASE WHEN m.kind = 'offer_ends' THEN o.expires_on::timestamp AT TIME ZONE 'UTC'
+                                   WHEN m.kind = 'possible_match' AND m.third ~ '^[0-9]{9,11}$' THEN to_timestamp(m.third::bigint) END, m.marked_at),
        'done', m.marked_at, a.candidate_id, a.id,
        coalesce(a.job_order_id, l.job_id, CASE m.kind WHEN 'no_feedback' THEN m.id WHEN 'possible_match' THEN m.id WHEN 'automation_approval' THEN m.third END)
 FROM (SELECT tenant_id, user_id, item_key, marked_at, split_part(item_key, ':', 1) AS kind, split_part(item_key, ':', 2) AS id, split_part(item_key, ':', 3) AS third
@@ -79,15 +80,22 @@ LEFT JOIN offer o ON m.kind IN ('offer_ends', 'offer_approval') AND o.tenant_id 
 LEFT JOIN interview iv ON m.kind IN ('interview', 'interview_quiet', 'feedback_due') AND iv.tenant_id = m.tenant_id AND iv.id = m.id
 LEFT JOIN client_shortlist_candidate c ON m.kind = 'client_answer' AND c.tenant_id = m.tenant_id AND c.id = m.id
 LEFT JOIN client_shortlist l ON m.kind = 'client_quiet' AND l.tenant_id = m.tenant_id AND l.id = m.id
+LEFT JOIN recruiter_task t ON m.kind = 'task' AND t.tenant_id = m.tenant_id AND t.id = m.id
 LEFT JOIN application a ON a.tenant_id = m.tenant_id
-  AND a.id = coalesce(o.application_id, iv.application_id, c.application_id, CASE WHEN m.kind = 'new_applicant' THEN m.id END)
+  AND a.id = coalesce(o.application_id, iv.application_id, c.application_id, t.application_id, CASE WHEN m.kind = 'new_applicant' THEN m.id END)
 WHERE m.kind IN ('offer_ends', 'client_answer', 'new_applicant', 'interview', 'offer_approval', 'client_quiet', 'no_feedback', 'interview_quiet',
   'mention', 'task', 'feedback_due', 'automation_approval', 'possible_match');
 
--- An interview already done: back when it is moved from now on.
+-- What an old mark was about, where that is a time still to come when the
+-- row is done (so when it was marked says nothing of it): an interview's
+-- start, back when it is moved from now on; the day an offer lapses, which
+-- does not change, so never back.
 UPDATE today_mark m SET fact_at = iv.starts_at FROM interview iv
 WHERE m.mark = 'done' AND iv.tenant_id = m.tenant_id AND split_part(m.item_key, ':', 1) IN ('interview', 'interview_quiet', 'feedback_due')
   AND iv.id = split_part(m.item_key, ':', 2);
+UPDATE today_mark m SET fact_at = o.expires_on::timestamp AT TIME ZONE 'UTC' FROM offer o
+WHERE m.mark = 'done' AND o.tenant_id = m.tenant_id AND split_part(m.item_key, ':', 1) = 'offer_ends'
+  AND o.id = split_part(m.item_key, ':', 2);
 
 -- +goose Down
 DROP FUNCTION IF EXISTS today_forget_old_done();

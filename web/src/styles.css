@@ -1168,11 +1168,12 @@ body.dock-right { padding-right: var(--dock-w, 420px); }
 .backup-download { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; white-space: normal; }
 .backup-download progress { width: 9rem; }
 
-/* CV formatting: how the About Him / Her summary is written, on one line. */
+/* CV formatting: how the About Him / Her summary is written, on one line; once kept, the choices in words. */
 .summary-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .summary-options select { width: auto; }
 .summary-options .summary-direction { flex: 1 1 16rem; min-width: 12rem; }
 .summary-options .error { flex-basis: 100%; }
+.summary-options .as-last-time { flex-basis: 100%; margin: 0; }
 
 /* Placements dashboard: cards that count and filter, the fees, the filters. */
 .kpi-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; margin: 0.75rem 0; }

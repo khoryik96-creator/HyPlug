@@ -5763,6 +5763,12 @@ class MyPhone(BaseModel):
     ]
 
 
+class CvFormatSummaryLength(StrEnum):
+    short = "short"
+    normal = "normal"
+    detailed = "detailed"
+
+
 class IndustryItem1(RootModel[str]):
     root: Annotated[str, Field(max_length=64, min_length=1)]
 
@@ -12247,7 +12253,7 @@ class TodayFinished(BaseModel):
     gone: Annotated[
         bool,
         Field(
-            description='Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug").'
+            description='Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). A task about such a record too, as its own words can name them.'
         ),
     ]
     canPutBack: Annotated[
@@ -14281,6 +14287,18 @@ class UserList(BaseModel):
     items: list[UserSummary]
 
 
+class CvFormatChoices(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    alignment: StudioCvAlignment
+    summary: Annotated[
+        bool, Field(description="The AI writes the About Him / Her summary (false: the CV's own is kept).")
+    ]
+    summaryLength: CvFormatSummaryLength
+    summaryFocus: StudioCvSummaryFocus
+
+
 class Favourites(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -16243,6 +16261,7 @@ class Preferences(BaseModel):
             pattern="^[0-9]{1,4}\\.[0-9]{1,5}\\.[0-9]{1,6}$",
         ),
     ] = None
+    cvFormat: CvFormatChoices | None = None
 
 
 class Session(BaseModel):
