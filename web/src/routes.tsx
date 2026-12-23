@@ -134,7 +134,7 @@ export const ROUTES: Route[] = [
   { section: "candidates", path: /^#\/jobadder\/(jap_[0-9a-z]+)$/, permission: "candidates:read",
     render: (c) => <JobAdderPerson key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/jobadder(?:\?.*)?$/, permission: "candidates:read",
-    render: (c) => <JobAdderArchive canBring={can(c, "candidates:create")} /> },
+    render: (c) => <JobAdderArchive canBring={can(c, "candidates:create")} canBringAll={can(c, "jobadder.bring_all:manage")} /> },
   { section: "candidates", path: /^#\/candidates/, menu: { in: "main", label: "Candidates", href: "#/candidates" },
     render: (c) => <CandidateList canSeeSalary={can(c, "candidates.compensation:read")} canAiSearch={can(c, "matching:create")} canEmail={can(c, "emails:send")} canAddToJob={can(c, "pipeline:update")} canFolders={can(c, "folders:use")} canImport={can(c, "intake:create")} canExport={can(c, "candidates:export")} canFormat={can(c, "cvformats:create")} meId={c.me.user.id} /> },
   { section: "companies", path: /^#\/companies\/duplicates$/, render: () => <Duplicates kind="companies" /> },

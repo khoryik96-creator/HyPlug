@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import { jobadderKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { BringAll } from "../components/jobadder/BringAll";
 import { BringMany } from "../components/jobadder/BringMany";
 import { AlsoBadge, InHyPlugBadge } from "../components/jobadder/InHyPlug";
 import { NoPaidAi } from "../components/jobadder/NoPaidAi";
@@ -23,7 +24,8 @@ import "../components/jobadder/archive.css";
 const PAGE = 50;
 const SHOWS: [ArchiveShow, string][] = [["all", "All"], ["new", "Not in HyPlug yet"], ["in_hyplug", "Already in HyPlug"], ["possible", "Possible match"]];
 
-export function JobAdderArchive({ canBring }: { canBring: boolean }) {
+/** canBringAll: owners and admins, who may also bring in everyone at once (BringAll, 1.261.0). */
+export function JobAdderArchive({ canBring, canBringAll = false }: { canBring: boolean; canBringAll?: boolean }) {
   const [typed, setTyped] = useState(() => hashParam("q"));
   const [show, setShow] = useState<ArchiveShow>("all");
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -44,6 +46,7 @@ export function JobAdderArchive({ canBring }: { canBring: boolean }) {
       <h1>JobAdder archive</h1>
       <p className="muted">Everyone kept from JobAdder and not brought into HyPlug yet, most recently active first. Open one to see their record.</p>
       {canBring && <NoPaidAi />}
+      {canBringAll && <BringAll canStart={canBring} />}
       <div className="row archive-filters">
         <input type="search" aria-label="Search the archive" placeholder="Name, email or phone" value={typed}
           onChange={(e) => { setTyped(e.target.value); setTicked(new Set()); }} />

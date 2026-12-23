@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.261.0
 
-- Owners and admins: Bring in all, on the JobAdder archive page, brings everyone left in the archive into HyPlug in the background, with their résumés and notes. Whoever is here already is joined, never added twice. No paid AI is used.
+- Owners and admins: Bring in everyone (Import, then The archive) brings everyone left in the JobAdder archive into HyPlug in the background, with their résumés and notes. Whoever is here already is joined, never added twice. No paid AI is used.
 - Pause, go on or stop it at any time; it goes on by itself after a server update, and those not brought in are listed with why. What to check: do the Archive CV check first, and try 200 people before everyone.
 
 ## 1.260.0

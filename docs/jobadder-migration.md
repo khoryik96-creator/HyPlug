@@ -429,7 +429,7 @@ until all are found by meaning. Scans and photos take longer (OCR). A CV
 uploaded meanwhile was read within 0.4 to 1.0 seconds, and the time the AI took
 to answer.
 
-## Implemented: Bring in all (1.261.0)
+## Implemented: Bring in everyone (1.261.0)
 
 One press brings everyone left in the archive into HyPlug, in the background:
 `GET/POST /v1/jobadder/bring-all`, `/plan`, `/{runId}/pause`, `/resume`,
@@ -460,7 +460,7 @@ disk is free; the database cannot write; the virus scanner is silent for half
 an hour; or the person it runs as was disabled or may no longer do this
 (another owner or admin can press Go on, and it goes on as them).
 
-**Owner.** Whoever pressed Bring in all (or Go on, for those after it) owns
+**Owner.** Whoever pressed Bring in everyone (or Go on, for those after it) owns
 the candidates made, as when they press Bring into HyPlug. Roles see every
 candidate unless narrowed; a role narrowed to its own or its team's
 candidates does not see these unless they are the owner's team or are on
@@ -475,6 +475,18 @@ webhook (`audit.NoWebhooks`: a run announces no one; one person or a batch
 still does), no automation, email or notification, no fit score, new-CV check
 or hourly match check (the section above), no calendar entry. The alert email
 "jobs are stuck" does not count work of the lowest rank while that rank moves.
+
+**The page.** The JobAdder archive list (`#/jobadder`, linked from Import and
+Settings › JobAdder import) has it above the search
+(`web/src/components/jobadder/BringAll*.tsx`): the button with the number,
+the question with the plan, then the run. It looks again every 3 seconds
+while people come in, 10 while paused and 20 otherwise, and on coming back to
+the tab, so a second browser or admin sees the same run. A press counts once
+(a double click sends one request, and Pause cannot turn into Go on under the
+same double click); a press while the server is out of reach fails at once
+and is never sent later by itself. When two admins press at the same moment,
+the second is shown the first one's run. Roles without the permission are not
+shown it, and their browser never asks.
 
 **Measured** (80,000 made-up people with a file each, half with a note, 4
 cores shared with other work, no virus scanner):

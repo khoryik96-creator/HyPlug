@@ -1,0 +1,34 @@
+/* Bring in everyone (1.261.0), on the JobAdder archive's page. */
+.bring-all { margin: 0.75rem 0; }
+.bring-all h3:not(.visually-hidden) { margin: 0 0 0.5rem; }
+.bring-all h3:focus, .bring-all-question:focus { outline: none; }
+.bring-all p { margin: 0.4rem 0; }
+.bring-all-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.bring-all-result + .bring-all-offer { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.bring-all-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.2rem 1rem; font-variant-numeric: tabular-nums; }
+.bring-all progress { display: block; width: 100%; height: 10px; appearance: none; border: 0; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bring-all progress::-webkit-progress-bar { background: var(--line); border-radius: 999px; }
+.bring-all progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; transition: width 0.6s; }
+.bring-all progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+.bring-all progress.paused::-webkit-progress-value { background: #d97706; }
+.bring-all progress.paused::-moz-progress-bar { background: #d97706; }
+.badge.bring-all-paused { background: #fef3c7; color: #92400e; }
+.bring-all-counts { list-style: none; margin: 0.6rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.bring-all-counts b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.bring-all-warning { padding: 0.55rem 0.8rem; border: 1px solid #fcd34d; border-radius: 10px; background: #fffbeb; color: #78350f; }
+.bring-all-actions { align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
+.bring-all-actions button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.bring-all-refused { margin: 0.5rem 0; }
+.bring-all-refused summary { cursor: pointer; font-weight: 600; }
+.bring-all-refused .archive-refused { max-height: 20rem; overflow: auto; }
+.bring-all-refused li { padding: 0.15rem 0; overflow-wrap: anywhere; }
+.bring-all-question p { margin: 0 0 0.6rem; }
+.bring-all-question dl { display: block; margin: 0.25rem 0 0.9rem; }
+.bring-all-question dl > div { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.25rem 1rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
+.bring-all-question dl > div:first-child { border-top: none; }
+.bring-all-question dt { font-weight: 600; color: var(--ink); }
+.bring-all-question dd { margin: 0; }
+@media (max-width: 640px) {
+  .bring-all-counts { flex-direction: column; }
+  .bring-all-question dl > div { grid-template-columns: 1fr; gap: 0.1rem; }
+}
