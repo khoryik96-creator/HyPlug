@@ -45,6 +45,15 @@ How to write an entry (newest at the top, one per task):
 - Next: build, review, merge when green, ships with the 8 pm update.
 
 
+### Update call takes salary and notice period, as the screening call does (next free minor at merge)
+
+- Who: Claude (session 01YVRGF2PLWLP4scbQx8dEbz)
+- Branch: claude/update-call-salary (stands on claude/call-job-description)
+- Touches: candidates module (recording a call with salary and notice; perhaps a small migration), contracts/modules/candidates.yaml, web CallNoteForm, ScreeningForm, ScreeningSalary, ReferenceCheck.tsx, Settings' Candidate update call sections
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: the update call saves only what was typed or changed there; its own notice section goes. Tests, review, PR, merge when green.
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
