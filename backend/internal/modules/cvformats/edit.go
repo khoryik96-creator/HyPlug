@@ -168,7 +168,7 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 		if err != nil {
 			return err
 		}
-		if err := layOut(ctx, tx, p.TenantID, run, in.Cv, in.BulletLevels, cand, reachOf(cand, own)); err != nil {
+		if err := layOut(ctx, tx, p.TenantID, run, in.Cv, in.BulletLevels, cand, reachOf(cand, own), false); err != nil {
 			return err
 		}
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "cv.edit_saving", EntityType: "candidate", EntityID: run.CandidateID, Changes: map[string]any{
@@ -183,13 +183,17 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 }
 
 // layOut has a run's draft laid out by CV Studio's renderer (the AI worker),
-// without anything known to reach the candidate by.
-func layOut(ctx context.Context, tx pgx.Tx, tenantID string, run StudioCV, cv map[string]any, levels []api.StudioCvBulletLevel, cand Candidate, reach api.StudioCvIdentity) error {
+// without anything known to reach the candidate by. earlier: HyPlug cleans a
+// CV made earlier by itself, and a number that may be no phone stays in it.
+func layOut(ctx context.Context, tx pgx.Tx, tenantID string, run StudioCV, cv map[string]any, levels []api.StudioCvBulletLevel, cand Candidate, reach api.StudioCvIdentity, earlier bool) error {
 	job := api.CvRenderStudioJob{
 		StudioCvId: run.ID, Version: int(run.ContentVersion), SavedAt: *run.DraftSince, Cv: cv, BulletLevels: cleanLevels(levels),
 		Alignment: api.StudioCvAlignment(run.Alignment),
 	}
 	job.Reach.Set(reach)
+	if earlier {
+		job.Earlier = &earlier
+	}
 	job.Identity.SetNull()
 	if run.Blind {
 		job.Identity.Set(identityFor(cand))
@@ -312,7 +316,7 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	}
 	logx.From(ctx).Info("studio cv edited", "studio_cv_id", run.ID, "document_id", docID)
 	if clean {
-		if err := s.cleaned(ctx, tx, q, leak, docID, sent); err != nil {
+		if err := s.cleaned(ctx, tx, q, leak, docID, sent, leak.ours && noJobLeft(run.Content, content)); err != nil {
 			undo()
 			return err
 		}

@@ -76,6 +76,47 @@ func TestACleanedCVFoundAgainIsAPersonsToDo(t *testing.T) {
 	assert.Empty(t, a.checkGoesOn(aiConn, tenant.ID), "through with them all")
 }
 
+// Every job a CV had was a line of contact details: they come out, on the
+// client's link too, but with no job left it is not called clean. A person has
+// to format it again, and is told until the file is gone.
+func TestACVWithNoJobLeftOnceCleanedHasToBeFormattedAgain(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	jobID, dana, app := a.danaOnAJob(token)
+	only, none := leakedCV(), studioContent("Accountant.")
+	only["work_experiences"] = only["work_experiences"].([]any)[:1]
+	none["work_experiences"] = []any{}
+	run := formattedSaying(t, a, aiConn, token, dana.Id, false, only, leakedText)
+	old := run.DocumentId.MustGet()
+	created, link := a.makeShortlist(token, jobID, map[string]any{"candidates": []any{map[string]any{"applicationId": app.Id, "documentId": old}}}, http.StatusCreated)
+	a.afterTheUpdate(aiConn, tenant.ID)
+	require.Len(t, a.contactLeaks(token), 1)
+	require.False(t, a.contactLeaks(token)[0].FormatAgain, "being cleaned")
+	a.laidOutClean(aiConn, run.Id, none)
+
+	clean := a.studioContent(token, run.Id).DocumentId
+	require.NotEqual(t, old, clean)
+	file := a.clientCV(link, created.Shortlist.Candidates[0].Id)
+	require.Equal(t, http.StatusOK, file.Status)
+	assert.NotContains(t, docxText(t, file.Body), "dana.lim", "the details are out all the same")
+	require.Equal(t, []int{1}, a.checkGoesOn(aiConn, tenant.ID), "the clean one shows none")
+	leaks := a.contactLeaks(token)
+	require.Len(t, leaks, 1)
+	assert.Equal(t, api.CvContactLeakStatusByHand, leaks[0].Status, "not cleaned")
+	assert.True(t, leaks[0].FormatAgain)
+	require.Len(t, leaks[0].Sent, 1)
+	assert.True(t, leaks[0].Sent[0].OpenedAt.IsNull(), "the client opened the clean one only")
+
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/documents/"+clean, token, nil).Status)
+	leaks = a.contactLeaks(token)
+	require.Len(t, leaks, 1, "a client had a link to it")
+	assert.Equal(t, api.CvContactLeakStatusDeleted, leaks[0].Status)
+	assert.False(t, leaks[0].FormatAgain)
+}
+
 // A CV HyPlug cleaned by itself is no newer than one a recruiter made since:
 // that one is still the first offered for a client.
 func TestACleanedCVKeepsItsPlaceAmongTheCandidatesCVs(t *testing.T) {

@@ -243,9 +243,10 @@ UPDATE cv_contact_leak SET status = 'by_hand' WHERE status = 'cleaning' AND clea
 -- name: ContactLeakByHand :exec
 UPDATE cv_contact_leak SET status = 'by_hand' WHERE document_id = @document_id AND status = 'cleaning';
 
+-- A clean file took its place: cleaned, or by_hand when no job is left in it.
 -- sent is where it had gone out by then.
 -- name: ContactLeakCleaned :exec
-UPDATE cv_contact_leak SET status = 'cleaned', clean_document_id = @clean_document_id, cleaned_at = now(), sent = @sent
+UPDATE cv_contact_leak SET status = @status, clean_document_id = @clean_document_id, cleaned_at = now(), sent = @sent
 WHERE document_id = @document_id;
 
 -- Where one that shows them still has gone by now.

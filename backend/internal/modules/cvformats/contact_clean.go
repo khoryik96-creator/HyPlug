@@ -306,7 +306,7 @@ func (s *Service) startCleaning(ctx context.Context, tx pgx.Tx, tenantID string,
 	if err != nil {
 		return nil, err
 	}
-	return run.DraftSince, layOut(ctx, tx, tenantID, run, cv, levels, cand, reach)
+	return run.DraftSince, layOut(ctx, tx, tenantID, run, cv, levels, cand, reach, true)
 }
 
 // inOffice tells whether a CV is open in the Word-like editor, or an edit
@@ -392,10 +392,28 @@ func (s *Service) sentBefore(ctx context.Context, tx pgx.Tx, tenantID string, le
 	return asSent(broughtUpToDate(known, now[leak.DocumentID], leak.FoundAt))
 }
 
+// noJobLeft tells whether a CV that had jobs has none once cleaned: each was
+// a line of contact details, taken for the real ones.
+func noJobLeft(before, after []byte) bool {
+	jobs := func(content []byte) int {
+		var cv struct {
+			Jobs []json.RawMessage `json:"work_experiences"`
+		}
+		_ = json.Unmarshal(content, &cv) // not such a CV: none
+		return len(cv.Jobs)
+	}
+	return jobs(before) > 0 && jobs(after) == 0
+}
+
 // cleaned records that a clean file took a CV's place, on client links too,
-// and where it had gone by then (sentBefore).
-func (s *Service) cleaned(ctx context.Context, tx pgx.Tx, q *store.Queries, leak *leaking, documentID string, sent []byte) error {
-	if err := q.ContactLeakCleaned(ctx, store.ContactLeakCleanedParams{DocumentID: leak.DocumentID, CleanDocumentID: &documentID, Sent: sent}); err != nil {
+// and where it had gone by then (sentBefore). With no job left in it, it is a
+// person's to do: the CV has to be formatted again.
+func (s *Service) cleaned(ctx context.Context, tx pgx.Tx, q *store.Queries, leak *leaking, documentID string, sent []byte, noJob bool) error {
+	status := api.CvContactLeakStatusCleaned
+	if noJob {
+		status = api.CvContactLeakStatusByHand
+	}
+	if err := q.ContactLeakCleaned(ctx, store.ContactLeakCleanedParams{DocumentID: leak.DocumentID, Status: string(status), CleanDocumentID: &documentID, Sent: sent}); err != nil {
 		return err
 	}
 	if err := s.sent.ReplaceCV(ctx, tx, leak.DocumentID, documentID); err != nil {

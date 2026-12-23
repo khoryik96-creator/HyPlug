@@ -828,16 +828,20 @@ phone numbers, email addresses, LinkedIn profiles and messenger names (WeChat,
 Telegram, Skype and so on), however they are written, are swept from what the
 AI and the rules made, also when an edited or earlier one is laid out again,
 and the finished Word file is read once more; one that still shows any is not
-saved. Dates, amounts, certificate and model numbers, a company's own pages and
-links to work (GitHub, a portfolio) stay.
+saved. Dates, amounts, registration, licence, card, certificate and model
+numbers, a company's own pages and links to work (GitHub, a portfolio) stay.
 Formatted CVs made before that are looked through once, by the server itself
 after the update to 1.254.13 (`cv.contact_check`, no AI): one whose words HyPlug
 kept is laid out again without the details, once, and takes the old one's
 place on client links and among the candidate's CVs (one a recruiter made
 since is still the newest, and the one suggested for a client); one edited in
-Word, uploaded or made before its words were kept, that shows some still
-once cleaned, or where a job's dates may or may not be a phone number, is left
-as it is, for a person. A few that cannot be looked through are passed over,
+Word, uploaded or made before its words were kept, is left as it is, for a
+person. So is a number that may be a phone or not: a job's dates that look odd,
+or a number in a sentence or a certificate line that is not known to be the
+candidate's, with no "+", no word for a phone near it and no other contact
+detail beside it (the rest is taken out all the same). A CV whose every job was
+a line of contact details has none left once they are out: it is told to be
+formatted again, not called cleaned. A few that cannot be looked through are passed over,
 and the rest go on. The agency's own is not the
 candidate's: its team's addresses and others at their domain, and the very
 address, numbers and links on its own CV templates (no one else at that

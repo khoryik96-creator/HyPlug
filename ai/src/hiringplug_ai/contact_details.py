@@ -46,7 +46,10 @@ _HOME = re.compile(
     rf"|0[3-9]\)?[ \-]{{1,3}}\d{{4}}[ \-]{{0,3}}(?!{YEAR})\d{{4}}"
     r"|0[4-9]\)?[ \-]{1,3}\d{3}[ \-]{1,3}\d{4}|08\d\)?[ \-]{1,3}\d{3}[ \-]{0,3}\d{3}"
     r"|01\d{8,9}|09\d{2}\)?[ \-]{1,3}\d{3}[ \-]?\d{4}|09\d{9}|08\d{2}[ \-]\d{3,4}[ \-]\d{3,5}|08\d{8,11})"
-    r"(?![\w%]|[\-.,/]\d)"
+    r"(?![\w%]|[\-.,/]\d"
+    # Nor the front of a code: "0120190101-WP012345", "0123456789-X", not "-HP" or "-dl88@example.com".
+    r"|[\-/](?!(?:hp?|m|o|t|w|wa)\b|[\w.]*@)(?:[a-z]{1,4}\d|(?-i:[A-Z]{1,2})(?![a-z])))",
+    re.I,
 )
 # What else is numbered so: "AWB no 016-12345675", "Part no 03-7890-1234".
 _CODED = (
@@ -59,6 +62,35 @@ _NUMBERED = re.compile(
     r"passport|membership|registration|matric|sku|barcode|upc|isbn|requisition|tender)\b\.?"
     r"\s*(?:no\b\.?|number\b|id\b|#)?\s*[:#]?"
     rf"|(?:{_CODED})\b\.?\s*(?:no\b\.?|number\b|id\b|#|:)\s*:?)\s*$",
+    re.I,
+)
+# Only digits are one after these too, in English or Malay ("CIDB 0120190101", "akaun 0123456789"); after a
+# licence's or a card's with a word or two between: "CIDB Green Card", "Pendaftaran Syarikat", "ref SG".
+_PAPER = (
+    r"lesen|licen[cs]e|cert(?:ificate)?|sijil|pendaftaran|registration|permit|card|kad|cidb|ref(?:erence)?|"
+    r"rujukan"
+)
+_REGISTERED = re.compile(
+    rf"\b(?:(?:{_PAPER})\b\.?(?P<more>(?:[ \t]+\(?[a-z/&]+\)?){{0,2}}?)"
+    r"|(?:siri|polis|insurans|akaun|account|projek|kontrak|tender|invois|resit|receipt|cukai|tax|uen|roc|rob|pekerja|pelajar|ahli|"
+    r"ssm|lhdn|kwsp|epf|socso|perkeso|jkkp|dosh|niosh|jpj|bem)\b\.?)"
+    r"\s*(?:\bno\b\.?|number\b|id\b|#)?\s*[:#\-]?\s*[(\[]?\s*$",
+    re.I,
+)
+_A_PERSON = re.compile(
+    rf"(?<![a-z])(?:{LABEL}|manager|officer|executive|engineer|head|director|supervisor|pegawai|pengurus|penyelia)(?![a-z])",
+    re.I,
+)
+# And after any "<word> No." or "No. <word>", but one of these: "Office No.", "No. untuk dihubungi".
+_OF_PHONES = re.compile(
+    rf"(?<![a-z])(?:{LABEL}|contact\w*|fax|faks|bimbit|(?:di)?hubungi|sms|wa|we\s?chat|telegram|viber|line|zalo|hot\s?line|"
+    r"emergency|kecemasan|office|pejabat|home|house|rumah|personal|peribadi|direct|main|local|other|second(?:ary)?|"
+    r"alternat\w+|my|his|her|their|saya|sg|malaysian?|singapore|me|him|at|on|or|and|is|kin|waris|spouse|parents?)(?![a-z])",
+    re.I,
+)
+_NO_OF = re.compile(
+    r"(?P<before>(?:[^\W\d_][\w/&\-]*\.?[ \t]+){0,2})(?<![\w/])no(?P<dot>\.|\b)"
+    r"(?P<after>(?:[ \t]*[^\W\d_][^\W\d_/&\-]*){0,3})[ \t]*[:#\-]?[ \t]*[(\[]?[ \t]*$",
     re.I,
 )
 _CHAT_ID = re.compile(r"(?:chat|weixin|app|viber|telegram|line|skype|zalo|kakao)\W*id\W*$", re.I)
@@ -312,10 +344,25 @@ def shows_phone(text: str) -> bool:
 
 def is_coded(before: str, *, bare: bool) -> bool:
     """Whether what stands before a number makes it a document's or a part's:
-    "Part no", not "WeChat ID"; only digits, after "Contract" alone too."""
+    "Part no", not "WeChat ID"; only digits, after "Contract" alone too, and
+    after a registration's, a card's or any "<word> No." that is not a phone's."""
     if _CHAT_ID.search(before):
         return False
-    return bool(_NUMBERED.search(before) or (bare and _CODE_WORD.search(before)))
+    if _NUMBERED.search(before) or (bare and _CODE_WORD.search(before)):
+        return True
+    if not bare:
+        return False
+    if (m := _REGISTERED.search(before)) and not _A_PERSON.search(m["more"] or ""):
+        return True
+    m = _NO_OF.search(before)
+    named = m is not None and bool(m["before"].strip() or (m["dot"] == "." and m["after"].strip()))
+    # "say no to Ali 012..." names no number: after "no" a word counts only with its dot.
+    return (
+        named
+        and m is not None
+        and not (m["after"].strip() and m["dot"] != ".")
+        and not _OF_PHONES.search(m[0])
+    )
 
 
 def _labelled(m: re.Match[str]) -> tuple[str, bool] | None:
@@ -331,6 +378,13 @@ def _labelled(m: re.Match[str]) -> tuple[str, bool] | None:
         return None  # "HP 5406 5412 switches", "calls by phone: 3000-4000 a month"
     counted = re.match(r"[ \t]+(?!or\b|and\b|e-?mail)[a-z]{3,}", m.string[m.end() :])
     return None if counted else number  # "Mobile: 5000-6010 users"
+
+
+def is_labelled(before: str, said: str, after: str) -> bool:
+    """Whether a number stands after its label: "Mobile/WhatsApp: 9123 4567"."""
+    at, end = len(before), len(before) + len(said)
+    found = _LABELLED.finditer(before + said + after)
+    return any(m.start("n") < end and m.end("n") > at and _labelled(m) is not None for m in found)
 
 
 def _from_to(said: str) -> bool:

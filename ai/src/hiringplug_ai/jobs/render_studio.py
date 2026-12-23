@@ -12,8 +12,9 @@ import base64
 import logging
 from typing import TYPE_CHECKING
 
-from .. import cvstudio, cvstudio_contacts, cvstudio_edit
+from .. import cvstudio, cvstudio_edit
 from ..contracts import CvRenderStudioJob, CvStudioRenderedJob, JobKind, StudioCvIdentity
+from ..cvstudio_phone import phone_sure
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -38,20 +39,22 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
     else:
         who = _identity(payload.identity)
         reach = _identity(payload.reach) or who
-        cv = cvstudio_contacts.phone_sure(payload.cv, reach) if payload.reach else payload.cv
+        earlier = bool(payload.earlier)
+        cv = phone_sure(payload.cv, reach) if payload.reach else payload.cv
         try:
             docx = cvstudio.render(
                 cv,
                 alignment=payload.alignment.value,
                 bullet_levels=[level.model_dump() for level in payload.bulletLevels],
                 identity=reach,
+                earlier=earlier,
             )
         except Exception:
             log.exception("cv studio renderer failed")
             result.error = "the Word file could not be made"
         else:
             left = cvstudio.identity_left(docx, who) if who else []
-            reached = cvstudio.contacts_left(docx, cv, identity=reach)
+            reached = cvstudio.contacts_left(docx, cv, identity=reach, earlier=earlier)
             if reached:
                 shown = " and ".join(reached)
                 result.error = f"this CV would show the candidate's {shown}: take it out and save again"
@@ -60,7 +63,7 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
                 result.error = f"this blind CV would show the candidate's {shown}: take it out and save again"
             else:
                 result.docxBase64 = base64.b64encode(docx).decode("ascii")
-                clean = cvstudio.without_contacts(cv, identity=reach)
+                clean = cvstudio.without_contacts(cv, identity=reach, earlier=earlier)
                 if clean != cv:  # none sent back: nothing was taken out
                     result.cv = clean  # what the file says, for HyPlug to keep in the edit's place
     log.info(

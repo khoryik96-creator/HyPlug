@@ -25,9 +25,11 @@ type ContactLeak struct {
 	DocumentID, CandidateID, CandidateName, FileName string
 	Shows                                            []string
 	Status                                           api.CvContactLeakStatus
+	FormatAgain                                      bool // the details are out, but no job is left in it
 	Sent                                             []SentCV
 	FoundAt                                          time.Time
 	madeBy                                           string // whose CV it is
+	now                                              string // the document it is by now
 }
 
 // ContactLeaks lists those p sees, what a person has to do first, then those
@@ -48,7 +50,7 @@ func (s *Service) contactLeaks(ctx context.Context, tx pgx.Tx, p authz.Principal
 	}
 	var docs, people []string
 	for _, r := range rows {
-		docs, people = append(docs, r.DocumentID), append(people, r.CandidateID)
+		docs, people = append(docs, cmp.Or(val(r.CleanDocumentID), r.DocumentID)), append(people, r.CandidateID)
 	}
 	there, err := s.deps.Files.StillThere(ctx, tx, docs)
 	if err != nil {
@@ -61,7 +63,8 @@ func (s *Service) contactLeaks(ctx context.Context, tx pgx.Tx, p authz.Principal
 	found := make([]ContactLeak, len(rows))
 	for i, r := range rows {
 		found[i] = ContactLeak{DocumentID: r.DocumentID, CandidateID: r.CandidateID, FileName: r.FileName, Shows: r.Kinds,
-			Status: api.CvContactLeakStatus(r.Status), FoundAt: r.FoundAt, madeBy: r.MadeBy}
+			Status: api.CvContactLeakStatus(r.Status), FoundAt: r.FoundAt, madeBy: r.MadeBy, now: docs[i]}
+		found[i].FormatAgain = found[i].Status == api.CvContactLeakStatusByHand && r.CleanDocumentID != nil
 		if err := json.Unmarshal(r.Sent, &found[i].Sent); err != nil {
 			return nil, err
 		}
@@ -79,8 +82,8 @@ func (s *Service) contactLeaks(ctx context.Context, tx pgx.Tx, p authz.Principal
 		if !theirs && !p.Can(api.PermissionReportsTeamRead) {
 			continue
 		}
-		if l.Status == api.CvContactLeakStatusByHand && !there[l.DocumentID] {
-			if l.Status = api.CvContactLeakStatusDeleted; len(l.Sent) == 0 {
+		if l.Status == api.CvContactLeakStatusByHand && !there[l.now] {
+			if l.Status, l.FormatAgain = api.CvContactLeakStatusDeleted, false; len(l.Sent) == 0 {
 				continue // gone, and no client has it
 			}
 		}
@@ -136,7 +139,7 @@ func (h *HTTP) ListCvContactLeaks(ctx context.Context, _ api.ListCvContactLeaksR
 	out := api.ListCvContactLeaks200JSONResponse{Items: make([]api.CvContactLeak, len(leaks))}
 	for i, l := range leaks {
 		item := api.CvContactLeak{DocumentId: l.DocumentID, CandidateId: l.CandidateID, CandidateName: l.CandidateName, FileName: l.FileName,
-			Shows: make([]api.CvContactKind, len(l.Shows)), Status: l.Status, Sent: make([]api.CvSentOut, len(l.Sent)), FoundAt: l.FoundAt}
+			Shows: make([]api.CvContactKind, len(l.Shows)), Status: l.Status, FormatAgain: l.FormatAgain, Sent: make([]api.CvSentOut, len(l.Sent)), FoundAt: l.FoundAt}
 		for j, k := range l.Shows {
 			item.Shows[j] = api.CvContactKind(k)
 		}

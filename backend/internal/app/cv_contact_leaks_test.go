@@ -160,6 +160,8 @@ func TestAFormattedCVThatShowedContactDetailsIsCleanedByItself(t *testing.T) {
 	assert.Equal(t, a.studioContent(token, run.Id).Alignment, asked.Alignment)
 	assert.True(t, asked.Identity.IsNull(), "not a blind one")
 	assert.Contains(t, asked.Reach.MustGet().Phone, "123456789", "what is known to be hers, to take out")
+	require.NotNil(t, asked.Earlier, "by HyPlug itself: a number that may be no phone stays")
+	assert.True(t, *asked.Earlier)
 	done, clean := rendered(t, job, simpleDocx(t, "DANA LIM | Senior Accountant | Contoh Berhad"), ""), studioContent("Accountant.")
 	done.Cv = nullable.NewNullableWithValue(clean)
 	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, done)
@@ -254,6 +256,7 @@ func TestAFormattedCVHyPlugCannotCleanIsLeftForAPerson(t *testing.T) {
 
 	// The recruiter's own edit, waiting all along, is saved as theirs, and settles it.
 	job = claimAIJobWhere(t, aiConn, "studioCvId", draft.Id)
+	assert.NotContains(t, string(job.Payload), "earlier", "a person looks at their own edit")
 	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(t, job, simpleDocx(t, "FARAH LIM | Senior Accountant"), ""))
 	assert.Equal(t, []any{"Accountant, as Farah's recruiter wrote it."}, a.studioContent(token, draft.Id).Cv["summary_bullets"])
 	assert.Equal(t, api.CvContactLeakStatusCleaned, status()[draft.DocumentId.MustGet()])

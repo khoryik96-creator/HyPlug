@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from .. import cvstudio_contacts as contacts
 from .. import cvstudio_shape as shape
 from ..contracts import CvContactsFoundJob, CvFindContactsJob, JobKind
+from ..cvstudio_phone import phone_sure
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -27,7 +28,7 @@ def run(payload: CvFindContactsJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
     for one in payload.cvs:
         who = one.reach.model_dump()
         if one.cv is not None:
-            shows = contacts.shown_by(contacts.phone_sure(shape.flat_groups(one.cv), who), who)
+            shows = contacts.shown_by(phone_sure(shape.flat_groups(one.cv), who), who)
         else:
             shows = contacts.shown_in(one.text or "", who)
         found.append({"documentId": one.documentId, "shows": shows})

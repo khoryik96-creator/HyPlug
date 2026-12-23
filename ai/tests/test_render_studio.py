@@ -38,6 +38,7 @@ def laid_out(
     identity: dict[str, str] | None = None,
     levels: list[dict[str, Any]] | None = None,
     reach: dict[str, str] | None = None,
+    earlier: bool = False,
 ) -> CvStudioRenderedJob:
     payload = CvRenderStudioJob.model_validate(
         {
@@ -49,6 +50,7 @@ def laid_out(
             "alignment": "left",
             "identity": identity,
             "reach": reach,
+            **({"earlier": True} if earlier else {}),
         }
     )
     [follow_up] = render_studio.run(payload, deps())
@@ -244,3 +246,33 @@ def test_contact_details_taken_out_of_the_file_go_from_what_is_kept_too() -> Non
     for shown in ("345 6789", "dana.lim"):
         assert shown not in word_text(done.docxBase64)
         assert shown not in json.dumps(done.cv)
+
+
+def test_a_cv_made_earlier_keeps_a_number_that_may_be_no_phone() -> None:
+    """HyPlug cleans it by itself: the rest goes, and it is saved. In a person's edit it goes too."""
+    dana = {"name": "Dana Lim", "email": "dana.lim@example.com", "phone": "", "linkedin": ""}
+    cv = edited(summary_bullets=["Site supervisor of 2019.", "Reach her: +60 12-345 6789"])
+    cv["certifications"] = ["Forklift training of 2019, 0120190199"]
+    cleaned = laid_out(cv, reach=dana, earlier=True)
+    assert cleaned.error is None
+    assert cleaned.docxBase64 is not None
+    assert cleaned.cv is not None
+    assert cleaned.cv["certifications"] == cv["certifications"]
+    text = word_text(cleaned.docxBase64)
+    assert "0120190199" in text
+    assert "345 6789" not in text
+    by_a_person = laid_out(cv, reach=dana)
+    assert by_a_person.cv is not None
+    assert by_a_person.cv["certifications"] == ["Forklift training of 2019"]
+
+
+def test_a_cv_with_no_job_left_is_laid_out_without_one() -> None:
+    dana = {"name": "Dana Lim", "email": "dana.lim@example.com", "phone": "", "linkedin": ""}
+    cv = edited()
+    cv["work_experiences"] = [
+        {"date_range": "+60 12 to 345 6789", "company": "dana.lim@example.com", "roles": []},
+    ]
+    cleaned = laid_out(cv, reach=dana, earlier=True)
+    assert cleaned.docxBase64 is not None
+    assert cleaned.cv is not None
+    assert cleaned.cv["work_experiences"] == [], "which tells HyPlug that it has to be formatted again"

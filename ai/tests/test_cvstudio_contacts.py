@@ -170,7 +170,7 @@ def test_a_cv_kept_with_the_false_job_is_clean_when_laid_out_again() -> None:
 
 
 def test_a_word_file_that_still_shows_a_detail_is_not_sent(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(contacts, "swept", lambda cv, source="", identity=None: cv)
+    monkeypatch.setattr(contacts, "swept", lambda cv, *_, **__: cv)
     cv = answer(phone="+60 12-345 6789")
     cv["work_experiences"][0]["roles"][0]["bullets"].append("Call 012-3456789.")
     result = run(FakeAI(json.dumps(cv)), job(), a_docx(TOP.format(line="Kuala Lumpur") + JOBS))

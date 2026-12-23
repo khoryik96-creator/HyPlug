@@ -14061,6 +14061,12 @@ class CvRenderStudioJob(BaseModel):
             description="Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV."
         ),
     ] = None
+    earlier: Annotated[
+        bool | None,
+        Field(
+            description="HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at."
+        ),
+    ] = None
 
 
 class CvToLookThrough(BaseModel):
@@ -14119,6 +14125,12 @@ class CvContactLeak(BaseModel):
     fileName: str
     shows: list[CvContactKind]
     status: CvContactLeakStatus
+    formatAgain: Annotated[
+        bool,
+        Field(
+            description="By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again."
+        ),
+    ]
     sent: list[CvSentOut]
     foundAt: AwareDatetime
 

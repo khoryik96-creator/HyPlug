@@ -13,7 +13,7 @@ afterEach(() => {
 type Leak = Schemas["CvContactLeak"];
 const leak = (n: number, over: Partial<Leak> = {}): Leak => ({
   documentId: `doc_${String(n)}`, candidateId: `cand_${String(n)}`, candidateName: "Dana Lim", fileName: `Agency CV ${String(n)}.docx`,
-  shows: ["phone"], status: "cleaned", sent: [], foundAt: "2026-12-23T12:10:00Z", ...over,
+  shows: ["phone"], status: "cleaned", formatAgain: false, sent: [], foundAt: "2026-12-23T12:10:00Z", ...over,
 });
 
 function shown(items: Leak[]) {
@@ -53,6 +53,15 @@ describe("formatted CVs that showed contact details", () => {
     expect(screen.getByText("Showed their personal details or a blanked contact line")).toBeTruthy();
     expect(screen.getByText("Client link to Bluewater Logistics, 5 Dec 2026: opened 6 Dec 2026")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear the 2 cleaned with no client known" }), "not the one a client opened in time").toBeTruthy();
+  });
+
+  it("says when no job is left in a cleaned CV, so it has to be formatted again", async () => {
+    const link = [{ how: "link" as const, at: "2026-12-05T02:00:00Z", to: "Bluewater Logistics", openedAt: null }];
+    shown([leak(1, { status: "by_hand", formatAgain: true, sent: link }), leak(2, { status: "by_hand" })]);
+    const again = await screen.findAllByText("The details are out, but no job is left in it: format the CV again.");
+    expect(again).toHaveLength(1);
+    expect(screen.getAllByText("To do by hand")).toHaveLength(2);
+    expect(screen.getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened before it was cleaned, so it shows the clean CV")).toBeTruthy();
   });
 
   it("is not there when no CV showed any", async () => {

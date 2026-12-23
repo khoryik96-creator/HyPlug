@@ -12344,6 +12344,8 @@ export interface components {
             identity: components["schemas"]["StudioCvIdentity"] | null;
             /** @description Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV. */
             reach?: components["schemas"]["StudioCvIdentity"] | null;
+            /** @description HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at. */
+            earlier?: boolean;
         };
         StudioCvIdentity: {
             name: string;
@@ -12405,7 +12407,7 @@ export interface components {
          */
         CvContactKind: "phone" | "email" | "linkedin" | "messaging" | "personal";
         /**
-         * @description cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: HyPlug cannot clean it (edited in Word, uploaded, or made before HyPlug kept what a CV says); deleted: deleted or replaced since, and listed only because it had gone out.
+         * @description cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: a person has to (edited in Word, uploaded, made before HyPlug kept what a CV says, a number that may not be a phone, or no job left: formatAgain); deleted: deleted or replaced since, and listed only because it had gone out.
          * @enum {string}
          */
         CvContactLeakStatus: "cleaning" | "cleaned" | "by_hand" | "deleted";
@@ -12430,6 +12432,8 @@ export interface components {
             fileName: string;
             shows: components["schemas"]["CvContactKind"][];
             status: components["schemas"]["CvContactLeakStatus"];
+            /** @description By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again. */
+            formatAgain: boolean;
             sent: components["schemas"]["CvSentOut"][];
             /** Format: date-time */
             foundAt: string;

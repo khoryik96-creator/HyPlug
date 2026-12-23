@@ -21,7 +21,7 @@ const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).jo
 /** "Client link to Northwind Trading, 3 Dec 2026: opened 4 Dec 2026". */
 function sentText(l: Leak, s: Schemas["CvSentOut"]): string {
   if (s.how === "email") return `Emailed to ${s.to}, ${added(s.at)}`;
-  return `Client link to ${s.to}, ${added(s.at)}: ${s.openedAt ? `opened ${added(s.openedAt)}` : UNOPENED[l.status]}`;
+  return `Client link to ${s.to}, ${added(s.at)}: ${s.openedAt ? `opened ${added(s.openedAt)}` : UNOPENED[l.formatAgain ? "cleaned" : l.status]}`;
 }
 
 /** A link not opened while the CV on it showed the details (whether it was since is no matter). */
@@ -30,7 +30,7 @@ const UNOPENED: Record<Schemas["CvContactLeakStatus"], string> = {
 };
 
 /** Cleaned before the client opened their link, so they never had the details. */
-const inTime = (l: Leak, s: Schemas["CvSentOut"]) => l.status === "cleaned" && s.how === "link" && !s.openedAt;
+const inTime = (l: Leak, s: Schemas["CvSentOut"]) => (l.status === "cleaned" || l.formatAgain) && s.how === "link" && !s.openedAt;
 
 export function ContactLeaks() {
   const queryClient = useQueryClient();
@@ -55,7 +55,7 @@ export function ContactLeaks() {
       <h3 id="leaks-title">Formatted CVs that showed contact details <span className="badge">{items.length}</span></h3>
       <p className="muted leaks-about">
         HyPlug checked the formatted CVs made before this update and took the details out where it could.
-        {byHand && " One uploaded, edited in Word or made long ago is left to you: open it and take them out, or format the CV again."}
+        {byHand && " One uploaded, edited in Word or made long ago, or with a number that may not be a phone, is left to you: open it and take out what is theirs, or format the CV again."}
         {" "}Emails written in Outlook are not known here, so look there too.
       </p>
       <ul className="leaks-rows">
@@ -81,6 +81,7 @@ function Row({ leak: l, busy, onDone }: { leak: Leak; busy: boolean; onDone: () 
       <div className="leaks-what">
         <a href={`#/candidates/${l.candidateId}?tab=cv`}><strong>{l.candidateName}</strong></a> <span className="leaks-file">{l.fileName}</span>
         <div className="muted small">Showed their {listed(l.shows.map((k) => KIND[k]))}</div>
+        {l.formatAgain && <div className="small">The details are out, but no job is left in it: format the CV again.</div>}
         {l.sent.length > 0
           ? <ul className="leaks-sent small">{l.sent.map((s) => <li key={`${s.how}${s.at}${s.to}`} className={inTime(l, s) ? "muted" : undefined}>{sentText(l, s)}</li>)}</ul>
           : <div className="muted small">No client link or email known</div>}

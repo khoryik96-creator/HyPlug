@@ -821,6 +821,9 @@ components:
           nullable: true
           allOf: [{ $ref: '#/components/schemas/StudioCvIdentity' }]
           description: Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV.
+        earlier:
+          type: boolean
+          description: HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at.
     StudioCvIdentity:
       type: object
       additionalProperties: false
@@ -895,9 +898,9 @@ components:
     CvContactLeakStatus:
       type: string
       description: >-
-        cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: HyPlug cannot
-        clean it (edited in Word, uploaded, or made before HyPlug kept what a CV says); deleted: deleted or replaced
-        since, and listed only because it had gone out.
+        cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: a person has
+        to (edited in Word, uploaded, made before HyPlug kept what a CV says, a number that may not be a phone, or
+        no job left: formatAgain); deleted: deleted or replaced since, and listed only because it had gone out.
       enum: [cleaning, cleaned, by_hand, deleted]
     CvSentOut:
       type: object
@@ -910,7 +913,7 @@ components:
         openedAt: { type: string, format: date-time, nullable: true, description: "When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)." }
     CvContactLeak:
       type: object
-      required: [documentId, candidateId, candidateName, fileName, shows, status, sent, foundAt]
+      required: [documentId, candidateId, candidateName, fileName, shows, status, formatAgain, sent, foundAt]
       properties:
         documentId: { $ref: '#/components/schemas/DocumentId' }
         candidateId: { $ref: '#/components/schemas/CandidateId' }
@@ -918,6 +921,7 @@ components:
         fileName: { type: string }
         shows: { type: array, items: { $ref: '#/components/schemas/CvContactKind' } }
         status: { $ref: '#/components/schemas/CvContactLeakStatus' }
+        formatAgain: { type: boolean, description: "By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again." }
         sent: { type: array, items: { $ref: '#/components/schemas/CvSentOut' } }
         foundAt: { type: string, format: date-time }
     CvContactLeakList:

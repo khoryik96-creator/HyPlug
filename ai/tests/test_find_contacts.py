@@ -4,6 +4,7 @@ the candidate, told by the rules that keep it out of new ones. All made up."""
 from __future__ import annotations
 
 import copy
+import re
 from typing import Any
 
 import pytest
@@ -231,6 +232,62 @@ def test_real_work_is_not_a_contact_detail() -> None:
         {"date_range": "05-2019 to 06-2021", "company": "Contoh.com Sdn Bhd", "roles": [{"title": "Lead"}]}
     )
     assert shows(cv) == []
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Green Card registered in 2019, 0120190101, for site work.",
+        "Mobile crane operator 0198765432",
+        "Reach truck operator 0198765432",
+        "Ran the site 019-876 5432 for Contoh Berhad",
+    ],
+)
+def test_a_number_in_doubt_is_told_and_stays_in_a_cv_made_earlier(said: str) -> None:
+    """It may be a registration's: HyPlug takes the rest out, and a person looks at it."""
+    cv = leaked(FALSE_JOB, summary_bullets=["Site supervisor.", said])
+    cv["certifications"] = ["CIDB Green Card", "0120190101"]
+    clean = contacts.swept(cv, identity=DANA, earlier=True)
+    assert clean["work_experiences"] == answer()["work_experiences"], "the false job goes"
+    assert clean["summary_bullets"] == cv["summary_bullets"]
+    assert clean["certifications"] == cv["certifications"]
+    assert shows(clean) == ["phone"], "found again, so listed for a person"
+    assert contacts.swept(clean, identity=DANA, earlier=True) == clean
+    printed = "\n".join([said, "0120190101", "someone@example.com"])
+    assert contacts.left_in(printed, cv, identity=DANA, earlier=True) == ["email"], "no reason not to save it"
+    # In a new CV, or one a person just edited, it goes as ever.
+    assert "5432" not in str(contacts.swept(cv, identity=DANA)["summary_bullets"])
+    assert "phone" in contacts.left_in(printed, cv, identity=DANA)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Dana Lim 012-345 6789",  # known to be theirs
+        "Dana Lim +60 19-876 5432",
+        "Reach her on 019-876 5432",
+        "Contact Mr Tan at 0198765432",
+        "Dana Lim 0198765432 (HP)",
+        "Bluewater Logistics (DID 03-8090 5432)",
+        "Dana Lim 0198765432 | someone@example.com",  # another detail beside it
+        "Tel: 03-1234 5678 (H) 019-876 5432 (M)",
+        "0198765432",
+    ],
+)
+def test_a_number_that_is_surely_a_phone_goes_from_a_cv_made_earlier(said: str) -> None:
+    cv = answer()
+    cv["summary_bullets"] = [said, "Site supervisor."]
+    cv["skills"] = [{"category": "Contact No", "items": "0198765432"}]
+    assert shows(cv)[0] == "phone"
+    clean = contacts.swept(cv, identity=DANA, earlier=True)
+    assert shows(clean) == []
+    assert not re.search(r"6789|5432|5678|example", str([clean["summary_bullets"], clean["skills"]]))
+
+
+def test_a_number_next_to_a_line_with_an_email_is_a_phone() -> None:
+    cv = answer()
+    cv["certifications"] = ["Dana Lim 0198765432", "someone@example.com"]
+    assert contacts.swept(cv, identity=DANA, earlier=True)["certifications"] == ["Dana Lim"]
 
 
 def test_an_amount_kept_as_their_phone_is_not_taken_for_one() -> None:

@@ -46,19 +46,26 @@ func (q *Queries) ContactLeakByHand(ctx context.Context, documentID string) erro
 }
 
 const contactLeakCleaned = `-- name: ContactLeakCleaned :exec
-UPDATE cv_contact_leak SET status = 'cleaned', clean_document_id = $1, cleaned_at = now(), sent = $2
-WHERE document_id = $3
+UPDATE cv_contact_leak SET status = $1, clean_document_id = $2, cleaned_at = now(), sent = $3
+WHERE document_id = $4
 `
 
 type ContactLeakCleanedParams struct {
+	Status          string
 	CleanDocumentID *string
 	Sent            []byte
 	DocumentID      string
 }
 
+// A clean file took its place: cleaned, or by_hand when no job is left in it.
 // sent is where it had gone out by then.
 func (q *Queries) ContactLeakCleaned(ctx context.Context, arg ContactLeakCleanedParams) error {
-	_, err := q.db.Exec(ctx, contactLeakCleaned, arg.CleanDocumentID, arg.Sent, arg.DocumentID)
+	_, err := q.db.Exec(ctx, contactLeakCleaned,
+		arg.Status,
+		arg.CleanDocumentID,
+		arg.Sent,
+		arg.DocumentID,
+	)
 	return err
 }
 
