@@ -1,9 +1,10 @@
 """cv.render_studio: lay a CV edited on the page out again with CV Studio's
 renderer and template (no AI is asked), and send the Word file back to Go
 (cv.studio_rendered), which saves it in place of the formatted CV it was made
-from. A blind CV is swept for the candidate's identity first, as when it was
-made. Anything that fails is sent back as the reason, never raised, so the
-person waiting sees why. What the CV says is never logged."""
+from. Contact details are taken out of every CV, and a blind CV is swept for
+the candidate's identity too, as when it was made. Anything that fails is sent
+back as the reason, never raised, so the person waiting sees why. What the CV
+says is never logged."""
 
 from __future__ import annotations
 
@@ -46,7 +47,11 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
             result.error = "the Word file could not be made"
         else:
             left = _identity_left(docx, payload)
-            if left:
+            reached = cvstudio.contacts_left(docx, payload.cv)
+            if reached:
+                shown = " and ".join(reached)
+                result.error = f"this CV would show the candidate's {shown}: take it out and save again"
+            elif left:
                 shown = " and ".join(left)
                 result.error = f"this blind CV would show the candidate's {shown}: take it out and save again"
             else:
