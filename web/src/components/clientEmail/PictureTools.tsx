@@ -43,18 +43,24 @@ function setLink(img: HTMLImageElement, href: string) {
   }
 }
 
-/** Takes the picture out, and its link when that held nothing else. */
+/** Takes the picture out, and its link when that held nothing else. Alone on its line, the line stays: what is typed or pasted next goes there. */
 export function takeOut(img: HTMLImageElement) {
   const link = img.closest("a");
-  img.remove();
-  if (link && link.textContent.trim() === "" && !link.querySelector("img")) link.remove();
+  const alone = link && link.textContent.trim() === "" && link.querySelectorAll("img").length === 1;
+  const gone = alone ? link : img;
+  const line = gone.parentElement;
+  gone.remove();
+  if (line && !line.hasChildNodes()) line.append(document.createElement("br"));
 }
 
-/** Backspace or Delete while a clicked picture is what is selected: the picture goes, not the letter before it or the words beside it. */
+/** Backspace or Delete while a clicked picture is all that is selected: the picture goes, not the letter before it or the words beside it. */
 export function deletesPicture(e: React.KeyboardEvent, img: HTMLImageElement): boolean {
   if (e.key !== "Backspace" && e.key !== "Delete") return false;
-  const at = window.getSelection()?.anchorNode;
-  return at === img || (at instanceof HTMLAnchorElement && at === img.closest("a"));
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return false;
+  const at = selection.getRangeAt(0), clicked = document.createRange();
+  clicked.selectNodeContents(img.closest("a") ?? img); // as the click selects it
+  return at.compareBoundaryPoints(Range.START_TO_START, clicked) === 0 && at.compareBoundaryPoints(Range.END_TO_END, clicked) === 0;
 }
 
 export function PictureTools({ img, change, onDone }: { img: HTMLImageElement; change: (make: () => void) => void; onDone: () => void }) {

@@ -74,4 +74,31 @@ describe("a picture clicked", () => {
     expect(box.querySelectorAll("a > img")).toHaveLength(1);
     expect(fireEvent.keyDown(box, { key }), "with the cursor in the words, the browser's own").toBe(true);
   });
+
+  const NW = '<a href="https://northwind.example/"><img data-banner-id="ebn_01jdx3p4q5r6s7t8v9w0x1y2z3" src="blob:logo"></a>';
+  function clicked(html: string) {
+    render(<RichEditor html={html} resetKey={0} onChange={() => undefined} onPicture={() => Promise.resolve("")} />);
+    const box = screen.getByRole("textbox", { name: "Message" }), img = box.querySelector("img");
+    if (!img) throw new Error("no picture");
+    fireEvent.click(img);
+    return { box, img };
+  }
+
+  it("is not what goes once more is selected, or the cursor has moved on: that is the browser's own", () => {
+    const { box, img } = clicked(`<div>${NW}</div><div>Dana Lim</div>`), selection = window.getSelection();
+    // Ctrl+A, as Chrome does it: from inside the picture's link to the end.
+    const name = box.lastElementChild?.firstChild;
+    if (!name || !img.parentElement) throw new Error("no name");
+    selection?.setBaseAndExtent(img.parentElement, 0, name, 8);
+    expect(fireEvent.keyDown(box, { key: "Delete" }), "Ctrl+A then Delete takes everything").toBe(true);
+    selection?.collapse(img.parentElement, 1); // the right arrow
+    expect(fireEvent.keyDown(box, { key: "Delete" }), "Delete takes what is after the cursor").toBe(true);
+    expect(box.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("alone on its line leaves the line, so another picture or words go there", () => {
+    const { box } = clicked(`<div>Best regards,</div><div>${NW}</div><div>Dana Lim</div>`);
+    fireEvent.keyDown(box, { key: "Delete" });
+    expect(box.innerHTML).toBe("<div>Best regards,</div><div><br></div><div>Dana Lim</div>");
+  });
 });
