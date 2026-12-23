@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { candidatesKey } from "../../api/keys";
 import { failure, ok, renderWithClient } from "../../test-utils";
 import { BringAll } from "./BringAll";
-import { aboutTime, bringPlanKey, bringRunKey, lookAgain, room } from "./bringAll";
-import { ARIF, button, DANA, ended, pass, paused, plan, presses, REFUSED, run, section, serve, type Server } from "./bringAllFixtures";
+import { aboutTime, bringPlanKey, bringRunKey, lookAgain, room } from "./bringEveryone";
+import { ARIF, button, DANA, ended, pass, paused, plan, presses, REFUSED, run, section, serve, type Server } from "./bringEveryoneFixtures";
 import { dialogsWork } from "./waitingFixtures";
 
 beforeEach(() => { dialogsWork(); vi.useFakeTimers(); });

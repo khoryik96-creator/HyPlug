@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { ApiError } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
 import { QuickAddDialog } from "../QuickAddDialog";
-import { aboutTime, type BringPlan, checkFirst, count, noRoomText, num, roomText } from "./bringAll";
+import { aboutTime, type BringPlan, checkFirst, count, noRoomText, num, roomText } from "./bringEveryone";
 import { CV_CHECK_HREF } from "./cvCheck";
 
 /** The most Bring in all matching takes at once (BringMany). */

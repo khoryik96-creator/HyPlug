@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
 import { failure, ok, RECRUITER, renderWithClient } from "../test-utils";
-import { plan } from "../components/jobadder/bringAllFixtures";
+import { plan } from "../components/jobadder/bringEveryoneFixtures";
 import { BringMany } from "../components/jobadder/BringMany";
 import { resolve } from "../routes";
 import { JobAdderArchive } from "./JobAdderArchive";

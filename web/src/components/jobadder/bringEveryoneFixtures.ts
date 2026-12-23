@@ -5,7 +5,7 @@ import { vi } from "vitest";
 
 import { api } from "../../api/client";
 import { ok } from "../../test-utils";
-import type { BringPlan, BringRun } from "./bringAll";
+import type { BringPlan, BringRun } from "./bringEveryone";
 
 const ID = "jba_01macb0000000000000000000a";
 export const DANA = { id: "usr_01macb0000000000000000000a", name: "Dana Lim", you: true };

@@ -8,11 +8,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { candidatesKey, jobadderKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
-import { answered, bringPlanKey, type BringRun, bringRunKey, count, getBringPlan, getBringRun, lookAgain, num, oncePressed, saidAloud, startBringAll, tooLate, underWay } from "./bringAll";
+import { answered, bringPlanKey, type BringRun, bringRunKey, count, getBringPlan, getBringRun, lookAgain, num, oncePressed, saidAloud, startBringAll, tooLate, underWay } from "./bringEveryone";
 import { BringAllProgress } from "./BringAllProgress";
 import { BringAllQuestion } from "./BringAllQuestion";
 import { BringAllResult } from "./BringAllResult";
-import "./bringAll.css";
+import "./bring-all.css";
 
 /** canStart: the role may add candidates too (without it, a run is only seen, paused and stopped). */
 export function BringAll({ canStart }: { canStart: boolean }) {

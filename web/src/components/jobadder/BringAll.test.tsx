@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { failure, ok, renderWithClient } from "../../test-utils";
 import { BringAll } from "./BringAll";
-import { ARIF, button, ended, pass, plan, presses, run, section, serve, type Server } from "./bringAllFixtures";
+import { ARIF, button, ended, pass, plan, presses, run, section, serve, type Server } from "./bringEveryoneFixtures";
 import { dialogsWork } from "./waitingFixtures";
 
 beforeEach(() => { dialogsWork(); vi.useFakeTimers(); });

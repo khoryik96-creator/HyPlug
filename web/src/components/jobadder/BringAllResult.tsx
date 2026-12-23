@@ -1,7 +1,7 @@
 // How the last Bring in everyone went (1.261.0): the totals, and who was not
 // brought in with why, until the next one starts.
 import { formatWhen } from "../../labels";
-import { type BringRun, cvsText, endedText } from "./bringAll";
+import { type BringRun, cvsText, endedText } from "./bringEveryone";
 import { Counts, whoText } from "./BringAllProgress";
 import { BringAllRefused } from "./BringAllRefused";
 

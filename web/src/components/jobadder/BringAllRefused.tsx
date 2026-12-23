@@ -5,7 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { ErrorMessage } from "../ErrorMessage";
-import { type BringRun, bringRefusedKey, getBringRefused, num } from "./bringAll";
+import { type BringRun, bringRefusedKey, getBringRefused, num } from "./bringEveryone";
 import { archiveHref } from "./jobadder";
 
 export function BringAllRefused({ run, open: first = false }: { run: BringRun; open?: boolean }) {
