@@ -247,7 +247,7 @@ export const ROUTES: Route[] = [
     render: () => <Bin /> },
   { section: "account", path: /^#\/account/, menu: { in: "settings", label: "Your account", href: "#/account" },
     render: (c) => <main><h2>Your account</h2>{can(c, "notifications:read") && <NotificationSettings permissions={c.permissions} />}{can(c, "calendars:use") && <p><a href="#/calendar">Outlook calendar</a></p>}{can(c, "scheduling:use") && <BookingHours />}
-      {can(c, "shortlists:share") && <MyPhone />}{can(c, "emails:send") && <EmailSignature canUploadBanners={can(c, "emails.templates:manage")} />}<ConnectMicrosoft me={c.me} /><ChangePassword hasPassword={c.me.hasPassword} /><MyTwoStep hasPassword={c.me.hasPassword} /></main> },
+      {can(c, "shortlists:share") && <MyPhone />}{can(c, "emails:send") && <EmailSignature />}<ConnectMicrosoft me={c.me} /><ChangePassword hasPassword={c.me.hasPassword} /><MyTwoStep hasPassword={c.me.hasPassword} /></main> },
   { section: "my-dropdowns", path: /^#\/my-dropdowns/, menu: { in: "settings", label: "My dropdowns", href: "#/my-dropdowns" },
     render: () => <MyDropdowns /> },
   { section: "companion", path: /^#\/companion/, menu: { in: "settings", label: "LinkedIn companion", href: "#/companion" },

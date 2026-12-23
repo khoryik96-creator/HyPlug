@@ -166,6 +166,7 @@ describe("Add company, when LinkedIn does not help", () => {
     const fake = silent();
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", contoh);
+    await waitFor(() => { expect(fake.asked).toHaveLength(1); }, { timeout: 3000 }); // only then does the wait begin
     await pass(11_000);
     fireEvent.click(screen.getByRole("button", { name: "Fill it in by hand" }));
     await pass(10);

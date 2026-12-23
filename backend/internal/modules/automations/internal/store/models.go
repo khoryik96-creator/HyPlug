@@ -860,6 +860,14 @@ type CompanyIndustryPick struct {
 	CreatedAt    time.Time
 }
 
+type CompanyLinkedinNumber struct {
+	TenantID          string
+	Page              string
+	LinkedinCompanyID string
+	LinkedinName      *string
+	ReadAt            time.Time
+}
+
 type CompanySuggestion struct {
 	ID        string
 	TenantID  string
@@ -1193,6 +1201,7 @@ type EmailBanner struct {
 	CreatedBy   string
 	CreatedAt   time.Time
 	DeletedAt   *time.Time
+	Personal    bool
 }
 
 type EmailCandidate struct {
