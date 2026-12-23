@@ -729,8 +729,8 @@ part of a key) are replaced by fixed messages. See
 
 ## Reading speech (built: `dictation.transcribe`, `dictation.whisper`)
 
-A piece of speech (the 🎤, a recorded call) is read on this server by one of
-two models, each on job slots of its own that run ahead of the worker's other
+A piece of speech (the 🎤, a recorded call) is read on this server by the
+fast reader or by Whisper, each on job slots of its own that run ahead of the worker's other
 work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
 [features.md](features.md) (*How it is read*).
 
@@ -741,10 +741,16 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    Silero model and margins as Whisper's), numbers it wrote in words become
    figures (`figures.py`: only what is surely one number, none added), and the
    answer says how sure it is (`sure_of`: how likely its words were, hardly a
-   word in four seconds of speech, marks instead of words).
+   word in four seconds of speech, marks instead of words). A small model
+   (Scicom's Tiny Malaysian STT Transducer v6) reads the same speech right
+   after, and `mixed.py` puts its Malay and Chinese words where they were
+   said: a pure rule on the words, times and likelihoods of both. The words
+   it goes by are in `malay_words.py`. What the two read together is taken as
+   sure, so Whisper is not asked.
 2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on
-   unread, and English the fast reader was unsure of, with the words it heard
-   and until when a second reading may begin (`readAgainBy`, a minute; then its
+   unread, English the fast reader broke on and, only where the small model is
+   missing or failed, English it was unsure of, with the words it heard and
+   until when a second reading may begin (`readAgainBy`, a minute; then its
    words stand). Those second readings run a step ahead of Malay and Chinese
    (`FollowUp.later`): they wait a minute at most. The follow-up is queued as the first job
    completes, so a restart in between loses nothing; one that fails for good
@@ -754,10 +760,12 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    `whisper`, `both`) and the seconds of work, which Settings › System adds up
    (`dictation_speed()`: counts and times of every company, never whose).
 
-Both models are pinned by their SHA-256 (`fetch.py`, `fetch_parakeet.py`) and
-part of the image. Before its first use each reads a known clip in a process
-of its own (`check.py`, `parakeet.py`): a processor either goes wrong on is
-found before anyone's words are. With the fast reader missing, turned off
+All are pinned by their SHA-256 (`fetch.py`; `fetch_parakeet.py`, the small
+one in `malaysian/` inside Parakeet's folder, each licence beside its model)
+and part of the image, so a server without internet needs nothing else. Before
+its first use each reads a known clip in a process of its own (`check.py`,
+`parakeet.py`): a processor one goes wrong on is found before anyone's words
+are. Without the small model Parakeet reads English alone. With the fast reader missing, turned off
 (`HP_AI_DICTATION_PARAKEET=off`), failing its check or breaking three times in
 a row, Whisper reads everything. With Whisper not usable, English goes on
 being read. Whisper's settings and whisper.cpp are in features.md; two of its

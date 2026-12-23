@@ -156,8 +156,9 @@ Notes:
   times as fast as 5-bit on a processor with AVX-512) and uses
   about 2 GB of memory while people dictate (freed after
   `HP_AI_DICTATION_IDLE_MINUTES`, 10, without use): right for 8 GB of memory.
-  With it comes the fast English reader (NVIDIA's Parakeet, 1.261.0): 0.65 GB
-  more in the image, and about 1.5 GB of memory while it is loaded. Nothing is to be set or
+  With it comes the fast English reader (1.261.0: NVIDIA's Parakeet, and a
+  small model for Malay and Chinese words said in between): 0.7 GB more in the
+  image, and about 1.5 GB of memory while it is in use. Nothing is to be set or
   installed: an update brings it. `HP_AI_DICTATION_PARAKEET=off` in
   `deploy/.env` leaves it off (Whisper then reads everything, more slowly).
   On a 4 GB server put `HP_AI_DICTATION_MODEL=small` in `deploy/.env` (about
@@ -175,7 +176,8 @@ Notes:
   day, use a server with more CPUs, or `small` (weaker with accents).
   To try the fast reader yourself:
   `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec ai-worker /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet`
-  (*read the known clip right*, and how many times faster than speech).
+  (a line for *English* and one for *Malay and Chinese*: *read the known clip
+  right*, and how many times faster than speech).
   The image also carries whisper.cpp (built once when the image is, a few
   minutes more, with half the CPUs and at most 4, so the app goes on
   serving): the same model read at full speed on AMD processors. As it starts,

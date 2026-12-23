@@ -287,10 +287,12 @@ def test_the_check_runs_in_a_process_of_its_own_without_the_workers_settings(
     assert parakeet.check_in_fresh_process(tmp_path) == BOTH
     assert ran[0]["cmd"][1:] == ["-m", "hiringplug_ai.dictation.parakeet", str(tmp_path)]
     assert not any(k.startswith("HP_") for k in ran[0]["env"])
-    # The small one read wrong, or stopped the process: the English one is used without it.
+    # The small one read wrong, stopped the process or hung: the English one is used without it.
     for code, said in ((1, f"{MALAYSIAN}: read the known clip WRONG"), (-4, "")):
         answer[0] = subprocess.CompletedProcess([], code, stdout=right + said, stderr="")
         assert parakeet.check_in_fresh_process(tmp_path) == {ENGLISH}
+    answer[0] = subprocess.TimeoutExpired([], 120, output=right.encode())
+    assert parakeet.check_in_fresh_process(tmp_path) == {ENGLISH}
     # Read wrong, crashed (an instruction this processor has not), or hung: left off.
     for bad in (
         subprocess.CompletedProcess([], 1, stdout=f"{ENGLISH}: read the known clip WRONG", stderr=""),

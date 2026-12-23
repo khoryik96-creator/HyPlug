@@ -4323,14 +4323,14 @@ sourcers, hiring managers): speak instead of typing.
   waits for any more (a slow server, an abandoned call) never holds up new
   words, and its pieces no longer pile up in Settings › System as *link
   expired*.
-- **How it is read**: by two speech models run by the AI worker on the
+- **How it is read**: by speech models run by the AI worker on the
   company's own server, each on slots of its own (never behind CV
   formatting): English by NVIDIA's Parakeet (TDT 0.6b v2, licensed CC BY 4.0),
-  Malay and Chinese, and what Parakeet is unsure of, by OpenAI's Whisper
-  (MIT licensed). The recording never goes to an AI provider and is deleted as
-  soon as it is read (a recorded call's part not read in time is kept to read
-  again, an hour at most); the text is kept only for its speaker to fetch, an
-  hour.
+  with a small model beside it for the Malay and Chinese words said in
+  between; Malay and Chinese by OpenAI's Whisper (MIT licensed). The recording
+  never goes to an AI provider and is deleted as soon as it is read (a
+  recorded call's part not read in time is kept to read again, an hour at
+  most); the text is kept only for its speaker to fetch, an hour.
   English unless **EN / BM / 中** says otherwise (remembered in the browser):
   the language is told to the model, so an accent is not taken for another
   language.
@@ -4342,16 +4342,29 @@ sourcers, hiring managers): speak instead of typing.
   to a twentieth of that work, and with fewer mistakes on English as spoken in
   Asia (18 words in 100 wrong where Whisper had 23, on public recordings of
   Singaporean, Indian, Chinese, Indonesian, Vietnamese and Filipino speakers
-  sent through a phone call's sound). It says when it is unsure (another
-  language, music, a far voice): that piece goes to Whisper on a line of its
-  own and is read again; one Whisper has not begun within a minute keeps
-  Parakeet's words. Numbers it writes in words become figures ("twenty six
-  thousand" as 26,000, never a currency nobody said; what may be two numbers
-  stays in words), and a ringgit it misheard ("ringgi", "RN 8,500") is put
-  right. It is checked with a known clip as the worker starts; where
-  it reads it wrong, breaks three times in a row, or is turned off
+  sent through a phone call's sound).
+  **Malay and Chinese words said in an English call stay as said** (the owner:
+  "calls are meant to be in english, but sometimes theres accent, and they
+  throw in words like malay words from time to time"; "just keep the ori"):
+  Parakeet knows only English and turns them into English words
+  nobody said. So a small model trained on Malaysian speech (Scicom's Tiny
+  Malaysian STT, Apache 2.0, 50 MB) reads each piece too, in half of
+  Parakeet's time, and where it hears Malay, Mandarin or Cantonese that
+  stretch is taken from it ("I tak pergi kerja then went back"); a piece
+  mostly Malay or Chinese is taken from it whole. Never over a figure Parakeet
+  is sure of, nor a name. On public recordings of mixed speech, one Malay word
+  in twenty and one Mandarin word in twelve still became English nobody said,
+  where Parakeet alone turned about one in three; Cantonese is weaker (one in
+  three). Where the small model is missing or fails, a piece Parakeet is
+  unsure of (another language, music, a far voice) goes to Whisper on a line
+  of its own and is read again; one Whisper has not begun within a minute
+  keeps Parakeet's words. Numbers Parakeet writes in words become figures
+  ("twenty six thousand" as 26,000, never a currency nobody said; what may be
+  two numbers stays in words), and a ringgit it misheard ("ringgi", "RN
+  8,500") is put right. It is checked with a known clip as the worker starts;
+  where it reads it wrong, breaks three times in a row, or is turned off
   (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads everything as before.
-  Malay and Chinese calls are still read by Whisper alone: one or two at
+  Calls set to BM or 中 are still read by Whisper alone: one or two at
   once keep up; three at once, or two on a busy server, are done some minutes
   after End (worked out for the owner's server: about 2 to 8 minutes, more
   when three meet a busy server).

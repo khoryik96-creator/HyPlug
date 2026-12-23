@@ -281,8 +281,12 @@ def check_in_fresh_process(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS)
             timeout=timeout,
             check=False,
         )
-    except (OSError, subprocess.SubprocessError):
+    except subprocess.TimeoutExpired as late:
         log.warning("the fast English reader's check did not finish", exc_info=True)
+        said = late.stdout or b""  # one that was right before the other hung is used
+        return _right_ones(said.decode(errors="replace") if isinstance(said, bytes) else said)
+    except OSError:
+        log.warning("the fast English reader's check could not run", exc_info=True)
         return frozenset()
     if done.returncode != 0:
         log.warning(
@@ -290,7 +294,11 @@ def check_in_fresh_process(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS)
             extra={"exit_code": done.returncode, "stderr": done.stderr[-500:]},
         )
     log.info("fast English reader checked: %s", done.stdout.strip()[-300:])
-    return frozenset(name for name in (ENGLISH, MALAYSIAN) if f"{name}: {READ_RIGHT}" in done.stdout)
+    return _right_ones(done.stdout)
+
+
+def _right_ones(said: str) -> frozenset[str]:
+    return frozenset(name for name in (ENGLISH, MALAYSIAN) if f"{name}: {READ_RIGHT}" in said)
 
 
 def main(argv: list[str]) -> int:
