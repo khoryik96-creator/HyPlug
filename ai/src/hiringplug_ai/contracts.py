@@ -1086,7 +1086,7 @@ class AssistantSearch(BaseModel):
     role: Annotated[
         str | None,
         Field(
-            description='The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.3).',
+            description='The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.4).',
             max_length=100,
         ),
     ] = None
@@ -5838,6 +5838,12 @@ class MyPhone(BaseModel):
             max_length=40,
         ),
     ]
+
+
+class CvFormatSummaryLength(StrEnum):
+    short = "short"
+    normal = "normal"
+    detailed = "detailed"
 
 
 class IndustryItem1(RootModel[str]):
@@ -12919,14 +12925,14 @@ class CandidateSearch(BaseModel):
     role: Annotated[
         str | None,
         Field(
-            description='The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search finds is ranked for it as a job\'s possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.',
+            description='The role they are wanted for ("business analyst", "Head of Finance"; 1.254.4): everyone the search finds is ranked for it as a job\'s possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.',
             max_length=100,
         ),
     ] = None
     findRole: Annotated[
         bool | None,
         Field(
-            description="With no role given, work it out from the boolean's own job title where it plainly has one (\"business analyst*\" AND sql); none: newest first, as without it (Bola's search, 1.254.3)."
+            description="With no role given, work it out from the boolean's own job title where it plainly has one (\"business analyst*\" AND sql); none: newest first, as without it (Bola's search, 1.254.4)."
         ),
     ] = None
     folderId: Annotated[
@@ -14303,6 +14309,18 @@ class EmailSendJob(BaseModel):
 
 class UserList(BaseModel):
     items: list[UserSummary]
+
+
+class CvFormatChoices(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    alignment: StudioCvAlignment
+    summary: Annotated[
+        bool, Field(description="The AI writes the About Him / Her summary (false: the CV's own is kept).")
+    ]
+    summaryLength: CvFormatSummaryLength
+    summaryFocus: StudioCvSummaryFocus
 
 
 class Favourites(BaseModel):
@@ -16248,6 +16266,7 @@ class Preferences(BaseModel):
             pattern="^[0-9]{1,4}\\.[0-9]{1,5}\\.[0-9]{1,6}$",
         ),
     ] = None
+    cvFormat: CvFormatChoices | None = None
 
 
 class Session(BaseModel):

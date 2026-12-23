@@ -174,7 +174,7 @@ SELECT EXISTS (SELECT 1 FROM revoked_session WHERE id = @id);
 
 -- The signed-in person's own settings (none until they change one).
 -- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen FROM user_preference WHERE user_id = app_current_user();
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format FROM user_preference WHERE user_id = app_current_user();
 
 -- name: SetCandidateColumns :exec
 INSERT INTO user_preference (tenant_id, user_id, candidate_columns)
@@ -212,6 +212,13 @@ VALUES (app_current_tenant(), app_current_user(), @whats_new_seen::text)
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET whats_new_seen = EXCLUDED.whats_new_seen, updated_at = now()
 WHERE user_preference.whats_new_seen IS NULL
    OR string_to_array(EXCLUDED.whats_new_seen, '.')::int[] > string_to_array(user_preference.whats_new_seen, '.')::int[];
+
+-- How they last formatted a CV. 0 rows: as it was kept already (nothing to audit).
+-- name: SetCvFormat :execrows
+INSERT INTO user_preference (tenant_id, user_id, cv_format)
+VALUES (app_current_tenant(), app_current_user(), @cv_format::jsonb)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET cv_format = EXCLUDED.cv_format, updated_at = now()
+WHERE user_preference.cv_format IS DISTINCT FROM EXCLUDED.cv_format;
 
 -- name: ResetCandidateColumns :exec
 UPDATE user_preference SET candidate_columns = NULL, updated_at = now() WHERE user_id = app_current_user();

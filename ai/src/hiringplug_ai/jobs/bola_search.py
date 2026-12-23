@@ -30,7 +30,7 @@ search of HyPlug's own candidates: write one line after your answer, exactly lik
 DO search | ("data engineer" OR "data engineering") AND dbt | | Data engineers - dbt | | data engineer
 DO search | "SAP FICO" AND (consultant OR analyst) | Penang | SAP FICO - Penang | | SAP FICO consultant
 DO search | "head of finance" OR "finance director" | | Heads of finance | Q1 Finance | Head of Finance
-DO search | accountant OR "finance manager" | | Accountants, finance managers | | accountant or finance manager
+DO search | accountant OR "finance manager" | | Accountants and managers | | accountant or finance manager
 DO search | snowflake AND dbt | | Snowflake and dbt | |
 Its parts: a boolean search of their CVs and profiles (AND, OR, NOT, parentheses, "exact phrases", word* for
 any ending) with the titles said (and the usual other names a recruiter accepts for them) and the skills and

@@ -1877,7 +1877,7 @@ type TitlesHeldRow struct {
 }
 
 // The titles candidates hold and held, newest first, to rank a search for
-// the role it is for (1.254.3): titles only, many candidates at once.
+// the role it is for (1.254.4): titles only, many candidates at once.
 func (q *Queries) TitlesHeld(ctx context.Context, ids []string) ([]TitlesHeldRow, error) {
 	rows, err := q.db.Query(ctx, titlesHeld, ids)
 	if err != nil {
