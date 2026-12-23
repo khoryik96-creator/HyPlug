@@ -62,14 +62,6 @@ How to write an entry (newest at the top, one per task):
 - State: built, reviewed and tested; PR 238 waiting on its checks
 - Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
 
-### HyPlug keeps LinkedIn's number for a company once read (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/company-number-kept
-- Touches: companies module (a small new table and two operations), Find HR (FindHR.tsx, findHrRun.ts), Job leads (clientPull.ts, LinkedInJobSearch.tsx), contacts' LinkedIn checks (LinkedinChecks.tsx, contactLinkedin.ts)
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress
-- Next: build, review, PR, merge when green.
-
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
