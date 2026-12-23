@@ -2935,7 +2935,9 @@ the ad you are viewing, and AI-suggested titles.
   Your account) is pasted from Outlook or Word as it looks there, with its
   pictures and the links on them, or written with **Add a picture**; each
   picture is shrunk to fit an email and kept as the person's own, and a click
-  on it sets its link and width (1.254.6). In Outlook, the first
+  on it sets its link and width (1.254.6). Fonts, sizes, colours, lines and the
+  spacing of its tables stay as they were, also when Word keeps them in the
+  copy's style block (1.254.7); what cannot be kept is said. In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,
