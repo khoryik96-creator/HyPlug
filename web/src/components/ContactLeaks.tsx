@@ -50,8 +50,8 @@ export function ContactLeaks() {
       <h3 id="leaks-title">Formatted CVs that showed contact details <span className="badge">{items.length}</span></h3>
       <p className="muted leaks-about">
         HyPlug checked the formatted CVs made before this update and took the details out where it could.
-        {" "}Beside each is where it went. Emails written in Outlook are not known here: look there too.
-        {byHand && " It leaves one uploaded, edited in Word or made long ago to you: open it and take them out, or format the CV again."}
+        {byHand && " One uploaded, edited in Word or made long ago is left to you: open it and take them out, or format the CV again."}
+        {" "}Emails written in Outlook are not known here, so look there too.
       </p>
       <ul className="leaks-rows">
         {(all ? items : items.slice(0, SHOWN)).map((l) => <Row key={l.documentId} leak={l} busy={done.isPending} onDone={() => { done.mutate([l.documentId]); }} />)}
