@@ -61,6 +61,10 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	// top and left "none", its bottom and right drawn), so a reply or forward had none inside.
 	p.AllowStyles("border-top", "border-right", "border-bottom", "border-left", "border-color", "border-style", "border-width").
 		OnElements("table", "td", "th")
+	// A signature's lines: one above or below a paragraph, and a rule in its own
+	// colour. The shorthands take a length, a line's style and a colour, nothing else.
+	p.AllowStyles("border-top", "border-bottom").OnElements("p", "div")
+	p.AllowStyles("border", "border-top").OnElements("hr")
 	// A column's width, as resized in the message (1.141.0): a style, and Outlook's attribute.
 	p.AllowStyles("width").OnElements("td", "th")
 	// A picture's too: Outlook on Windows goes by the attribute and draws one without it at full size.
