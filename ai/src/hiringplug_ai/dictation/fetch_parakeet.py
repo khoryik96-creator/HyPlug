@@ -5,10 +5,12 @@ Whisper's files are (fetch.py):
 
 NVIDIA's Parakeet TDT 0.6b v2, converted to 8-bit ONNX by istupakov, under
 the Creative Commons Attribution 4.0 licence (commercial use allowed, NVIDIA
-credited: LICENCE.txt, written beside it, and Settings > System). Fetched
+credited: LICENCE.txt, written beside it, and Settings > System). In a folder
+inside it, the small model that hears the Malay and Chinese words in an
+English call: Scicom's Tiny Malaysian STT Transducer, Apache 2.0. Fetched
 only where dictation reads with the turbo model: a server with a lighter one,
 or a test's, reads with that alone. Run by `task setup` and when the AI
-worker's image is built.
+worker's image is built: the worker itself never downloads anything.
 """
 
 from __future__ import annotations
@@ -33,16 +35,39 @@ Changed: converted to ONNX with 8-bit weights by istupakov
 (https://huggingface.co/{REPO[0]}, revision {REPO[1]}).
 """
 
+MALAYSIAN_REPO = ("Scicom-intl/Tiny-Malaysian-STT-Transducer", "2468e86fe1110cf9ce546ec97a5923b30db9183e")
+MALAYSIAN_FILES = {
+    "encoder.int8.onnx": "74b67d9650ab7f6d4452c2fde0a0a63637ca2fd3b66048f4c94a40dd39f8267c",
+    "decoder.int8.onnx": "4402a37175b5e3c3c0c0c043757a491dd20e67347c55d90d3d3e0dec9b7a842e",
+    "joiner.int8.onnx": "10c7a3acb2af86c36d26c8d4d37318ef9c546bb8707db9c0e6e47943d68522fe",
+    "tokens.txt": "5e45859f93c2ee11bbc52cd8394a1c845814f7110fb25b25b68441187d585604",
+}
+MALAYSIAN_LICENCE = f"""Tiny Malaysian STT Transducer
+(https://huggingface.co/{MALAYSIAN_REPO[0]}, revision {MALAYSIAN_REPO[1]})
+by Scicom. Licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Unchanged.
+"""
 
-def installed(folder: Path) -> bool:
-    """Whether its files are all there (not checked: fetch checks)."""
+
+def malaysian_folder(folder: Path) -> Path:
+    """The folder ONNX Runtime's reader (onnx-asr) is given: it looks for the files one folder further in."""
+    return folder / "malaysian"
+
+
+def installed(folder: Path, *, malaysian: bool = False) -> bool:
+    """Whether its files (malaysian: the small one's) are all there (not checked: fetch checks)."""
+    if malaysian:
+        return all((malaysian_folder(folder) / "model" / f).is_file() for f in MALAYSIAN_FILES)
     return all((folder / f).is_file() for f in FILES)
 
 
 def fetch(folder: Path) -> list[str]:
     """Downloads what is missing or wrong; returns the files fetched."""
+    small = malaysian_folder(folder) / "model"
     fetched = download(folder, [(*REPO, file, want) for file, want in FILES.items()])
+    fetched += download(small, [(*MALAYSIAN_REPO, file, want) for file, want in MALAYSIAN_FILES.items()])
     (folder / "LICENCE.txt").write_text(LICENCE, encoding="utf-8")
+    (small / "LICENCE.txt").write_text(MALAYSIAN_LICENCE, encoding="utf-8")
     return fetched
 
 

@@ -52,7 +52,10 @@ describe("an email said aloud", () => {
     const held = new Map<string, string>();
     expect(maskNumbers("allowance six hundred, basic lapan ribu, bonus 八千五, two months notice", held))
       .toBe("allowance ⟦1⟧, basic ⟦2⟧, bonus ⟦3⟧, two months notice");
-    expect([...held.values()]).toEqual(["six hundred", "lapan ribu", "八千五"]);
+    expect(Object.fromEntries(held)).toEqual({ "⟦1⟧": "six hundred", "⟦2⟧": "lapan ribu", "⟦3⟧": "八千五" });
+    // Said in between in English, and written as said (1.261.0).
+    expect(maskNumbers("三点五k or 八 thousand, 兩千五 before, delapan ribu max; 三个月, 一点, 我们一起去, 万一", new Map()))
+      .toBe("⟦1⟧ or ⟦2⟧, ⟦3⟧ before, ⟦4⟧ max; 三个月, 一点, 我们一起去, 万一");
   });
 
   it("keeps a number right after a comma or full stop from the AI", () => {

@@ -88,16 +88,22 @@ export function maskText(text: string, held: Held, names: Names = {}, { spoken =
 // An amount said in words, as the call notes' sort hides it (the server's
 // dictations module): a run of English or Malay number words with a hundred,
 // thousand, million (or k, grand) in it, a range or a decimal included; or
-// Chinese with 百, 千, 万 or 亿. Small ones ("two months") stay, to read.
+// Chinese numerals: with 百, 千, 万 or 亿, before an English or Malay scale
+// ("三点五k"), a decimal, or two and more ("二十五"). Small ones ("two
+// months"), and words that hold a numeral (一起, 一点, 万一), stay, to read.
 const JOINER = String.raw`\s+(?:and|to|or|dan|hingga|sampai|atau|ke)\s+|\s*-\s*|\s+`;
 const NUMBER_WORD = "seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixteen|thousand|hundred|million|billion|" +
   "seventy|twenty|thirty|eleven|twelve|eighty|ninety|forty|fifty|sixty|three|seven|eight|grand|" +
   String.raw`quarter|a\s+half|half|point|zero|four|five|nine|one|two|six|ten|k|` +
-  "perpuluhan|sembilan|setengah|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|koma|" +
+  "perpuluhan|sembilan|setengah|delapan|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|koma|" +
   "ratus|ribu|juta|satu|tiga|enam|lima|dua";
-const WORDS = new RegExp(String.raw`\b(?:${NUMBER_WORD})(?:(?:${JOINER})(?:${NUMBER_WORD}))*\b`, "gi");
-const CHINESE = /[零〇一二两三四五六七八九十点半]*[一二两三四五六七八九十][零〇一二两三四五六七八九十点半]*[百千万萬亿億][零〇一二两三四五六七八九十百千万萬亿億点半]*/g;
-const SCALE = /\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|seribu|juta|sejuta)\b|[百千万萬亿億]/i;
+const HAN = "零〇一二两兩三四五六七八九十";
+const HAN_COUNT = `[${HAN}点點半]*[一二两兩三四五六七八九十][${HAN}点點半]*`;
+const SAID = new RegExp(String.raw`${HAN_COUNT}[百千万萬亿億][${HAN}百千万萬亿億点點半]*|` +
+  String.raw`${HAN_COUNT}\s*(?:k|grand|hundred|thousand|million|ratus|ribu|juta)\b|` +
+  `[百千万萬][二两兩三四五六七八九]|[${HAN}]+[点點][${HAN}]+|[${HAN}]{2,}|` +
+  String.raw`\b(?:${NUMBER_WORD})(?:(?:${JOINER})(?:${NUMBER_WORD}))*\b`, "gi");
+const SCALE = /\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|seribu|juta|sejuta)\b|[〇一-龥]/i;
 
 /**
  * Every number still in a masked text held back as well, in figures or words:
@@ -106,8 +112,7 @@ const SCALE = /\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|
  */
 export function maskNumbers(text: string, held: Held): string {
   return text
-    .replace(WORDS, (m) => (SCALE.test(m) ? holdBack(held, m) : m))
-    .replace(CHINESE, (m) => holdBack(held, m))
+    .replace(SAID, (m) => (SCALE.test(m) ? holdBack(held, m) : m))
     // Not inside a placeholder or a number already held ("⟦12⟧"); after a comma or full stop, yes ("is,600").
     .replace(/(?<![⟦\d])(?<!\d[.,])\d(?:[\d,.:]*\d)?(?!\d*⟧)/g, (m) => holdBack(held, m));
 }

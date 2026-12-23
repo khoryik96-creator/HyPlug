@@ -95,6 +95,26 @@ func TestANumberOfTenOrMoreSaidInWordsIsHidden(t *testing.T) {
 	}
 }
 
+// Malay and Chinese are said in English calls too, and written as said
+// (1.261.0): what an amount is in them is hidden whole.
+func TestAnAmountSaidInMalayOrChineseInAnEnglishCallIsHidden(t *testing.T) {
+	for in, want := range map[string]string{
+		"my gaji now lapan ribu lah, asking delapan ribu lima ratus": "my gaji now ⟨1⟩ lah, asking ⟨2⟩",
+		"basic 八千, expecting 一万二 a month":                            "basic ⟨1⟩, expecting ⟨2⟩ a month",
+		"now 兩千五百, last time 千五":                                     "now ⟨1⟩, last time ⟨2⟩",
+		"about 三点五k, or 八 thousand":                                  "about ⟨1⟩, or ⟨2⟩",
+		"薪水二十五, dulu lapan point five k":                             "薪水⟨1⟩, dulu ⟨2⟩",
+	} {
+		masked, _ := Mask(in)
+		assert.Equal(t, want, masked, in)
+	}
+	for _, kept := range []string{"notis dua bulan, 三个月 also can", "一点点 only, 我们一起去", "万一 cannot, 千万不要"} {
+		masked, amounts := Mask(kept)
+		assert.Equal(t, kept, masked, "small ones, and words that hold a numeral, stay to read")
+		assert.Empty(t, amounts)
+	}
+}
+
 func TestARecordedCallsShortNotesMayLeaveNumbersOut(t *testing.T) {
 	_, amounts := Mask("we spoke 2 times; expects 9k")
 	asked := []Section{{Key: "es", Label: "ES"}}

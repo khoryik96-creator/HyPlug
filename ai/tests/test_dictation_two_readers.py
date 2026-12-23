@@ -1,6 +1,7 @@
 """Recordings between the two readers: the fast one (Parakeet) reads English;
-Whisper, in a line of its own, reads the rest and what the fast one is unsure
-of (jobs/dictation_transcribe.py, jobs/dictation_whisper.py, worker.py)."""
+Whisper, in a line of its own, reads the rest and, without the small model
+that hears Malay and Chinese words, what the fast one is unsure of
+(jobs/dictation_transcribe.py, jobs/dictation_whisper.py, worker.py)."""
 
 from __future__ import annotations
 
@@ -27,11 +28,14 @@ from hiringplug_ai.contracts import (
 from hiringplug_ai.dictation.audio import SAMPLE_RATE
 from hiringplug_ai.dictation.check import CLIP, NOT_ON_THIS_PROCESSOR
 from hiringplug_ai.dictation.engine import Reading, TooLate
-from hiringplug_ai.dictation.parakeet import Heard
+from hiringplug_ai.dictation.parakeet import Heard, Parakeet
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import DICTATION_KINDS, WHISPER_KINDS, Deps, dictation_transcribe, dictation_whisper
 from hiringplug_ai.jobs.dictation_answer import NOT_SET_UP, TOO_LATE
 from hiringplug_ai.queue import ClaimedJob, FollowUp, LeaseLostError, _enqueue_args
+
+from .test_dictation_parakeet import Model as Speech
+from .test_dictation_parakeet import reader, spoken
 
 DB = {"HP_AI_DATABASE_URL": "postgresql://hp_ai:x@localhost/hiringplug"}
 NOW = datetime(2026, 12, 22, 10, 0, tzinfo=UTC)
@@ -71,7 +75,7 @@ class Whisper:
         return self.reading
 
 
-def deps(fast: Fast | None, whisper: Whisper | None, fetched: list[str] | None = None) -> Deps:
+def deps(fast: Fast | Parakeet | None, whisper: Whisper | None, fetched: list[str] | None = None) -> Deps:
     def download(url: str, _max: int) -> bytes:
         if fetched is not None:
             fetched.append(url)
@@ -143,6 +147,17 @@ def test_sure_english_is_answered_by_the_fast_reader_alone() -> None:
     assert got.readSeconds is not None
     assert got.readSeconds < 5
     assert whisper.asked == []
+
+
+def test_malay_words_in_an_english_call_are_answered_at_once_or_whisper_is_asked() -> None:
+    took, tak = spoken("I want to took a peak then", -0.9), spoken("I want to tak pergi kerja then")
+    fast = reader(Speech(took), malaysian=Speech(tak))
+    got = answered(transcribe(sent(), deps(fast, Whisper())))
+    assert (got.text, got.reader) == ("I want to tak pergi kerja then", DictationReader.parakeet)
+    # Not there, or it broke: unsure of these words, they are read again.
+    for malaysian in (None, Speech(RuntimeError("onnxruntime"))):
+        fast = reader(Speech(took), malaysian=malaysian)
+        assert handed_on(transcribe(sent(), deps(fast, Whisper()))).text == took.text
 
 
 @pytest.mark.parametrize("language", ["ms", "zh"])

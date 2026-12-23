@@ -31,17 +31,20 @@ x-module:
       description: >
         Read a recording into text with the speech model on the server (Python
         AI worker, its own slot so nobody waits behind a long AI job): English
-        with the fast reader, Parakeet, when it is in use; what it does not
-        read goes on to Whisper's own line (dictation.whisper).
+        with the fast reader, Parakeet, when it is in use, and the Malay and
+        Chinese words said in between with a small model beside it; what they
+        do not read goes on to Whisper's own line (dictation.whisper).
     dictation.whisper:
       queue: ai
       payload: DictationWhisperJob
       priority: high
       description: >
         Read a recording with Whisper (Python AI worker, slots of its own, so
-        it never holds up the fast reader): Malay and Chinese, and English the
-        fast reader was unsure of (the words it heard stand when Whisper does
-        not get to it in time, or makes nothing out).
+        it never holds up the fast reader): Malay and Chinese, English the
+        fast reader broke on and, only where the small model for Malay and
+        Chinese words is not in use, English it was unsure of (the words it
+        heard stand when Whisper does not get to it in time, or makes nothing
+        out).
     dictation.transcribed:
       queue: core
       payload: DictationTranscribedJob
