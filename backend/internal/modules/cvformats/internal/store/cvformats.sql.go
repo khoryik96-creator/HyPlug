@@ -420,7 +420,7 @@ type InsertContactLeakParams struct {
 	Sent          []byte
 }
 
-// Formatted CVs made before 1.254.11 that showed the candidate's contact
+// Formatted CVs made before 1.254.13 that showed the candidate's contact
 // details (contact_clean.go). One known already is left as it is.
 func (q *Queries) InsertContactLeak(ctx context.Context, arg InsertContactLeakParams) error {
 	_, err := q.db.Exec(ctx, insertContactLeak,

@@ -831,7 +831,7 @@ and the finished Word file is read once more; one that still shows any is not
 saved. Dates, amounts, certificate and model numbers, a company's own pages and
 links to work (GitHub, a portfolio) stay.
 Formatted CVs made before that are looked through once, by the server itself
-after the update to 1.254.11 (`cv.contact_check`, no AI): one whose words HyPlug
+after the update to 1.254.13 (`cv.contact_check`, no AI): one whose words HyPlug
 kept is laid out again without the details, and takes the old one's place on
 client links too; one edited in Word, uploaded or made before its words were
 kept is never changed. **Formatted CVs that showed contact details** on the

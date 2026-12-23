@@ -45,6 +45,7 @@ from .docx_boxes import (
     top_and_bottom,
 )
 from .docx_text import SHORTEST, WordText, plain
+from .pdfium import ONE_AT_A_TIME
 
 _PROBE = 14  # letters looked for at a paragraph's beginning, middle and end
 _NUMBERING = 4  # letters a list may draw before each of its paragraphs: "viii"
@@ -71,6 +72,11 @@ class Difference:
 def compare(docx: bytes, pdf: bytes) -> Difference | None:
     """The PDF compared with the Word file it was made from; None when it is
     not a .docx, or one of them cannot be read."""
+    with ONE_AT_A_TIME:
+        return _compare(docx, pdf)
+
+
+def _compare(docx: bytes, pdf: bytes) -> Difference | None:
     try:
         with zipfile.ZipFile(io.BytesIO(docx)) as source:
             word = WordText(source)
@@ -317,6 +323,13 @@ class _Drawn:
 
     def __init__(self, pdf: bytes) -> None:
         self._document = pypdfium2.PdfDocument(pdf)
+        try:
+            self._read()
+        except pypdfium2.PdfiumError:
+            self.close()
+            raise
+
+    def _read(self) -> None:
         self._heights = [page.get_height() for page in self._document]
         self._pages = [page.get_textpage() for page in self._document]
         letters: list[str] = []

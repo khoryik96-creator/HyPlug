@@ -9,6 +9,7 @@ import io
 import re
 import zipfile
 from collections.abc import Callable
+from copy import deepcopy
 from typing import Any
 
 import pypdfium2
@@ -195,6 +196,50 @@ def test_a_box_dragged_past_the_foot_of_the_page_is_shown_whole(points_down: flo
     assert pdf_check.compare(data, pdf) == RIGHT
     text = " ".join(line for _, _, line in lines(pdf))
     assert [n for n in range(8) if f"point {n} of the summary" not in text] == []
+
+
+def longer_table(body: etree._Element, anchor: etree._Element) -> None:
+    """Two rows more, and the box dragged down: it has hardly room below them."""
+    last = body.findall(f"{W}tbl/{W}tr")[-1]
+    for _ in range(2):
+        last.addnext(deepcopy(last))
+    anchor.find(f"{WP}positionV/{WP}posOffset").text = str(250 * POINT)
+
+
+def line_above_box(body: etree._Element, anchor: etree._Element) -> None:
+    """A line typed between the table and a box that was made shorter, and
+    dragged up onto that line: it has room on the page."""
+    host = docx_boxes.host_of(anchor)
+    assert host is not None
+    typed = etree.SubElement(etree.Element(W + "body"), W + "p")
+    etree.SubElement(etree.SubElement(typed, W + "r"), W + "t").text = "Introduced to Contoh Logistik"
+    host.addprevious(typed)
+    height = anchor.find(WP + "extent").get("cy")
+    for part in anchor.iter():
+        if part.get("cy") == height:
+            part.set("cy", str(330 * POINT))
+    anchor.find(f"{WP}positionV/{WP}posOffset").text = str(-3 * POINT)
+
+
+def shown(data: bytes) -> list[tuple[int, float, str]] | None:
+    """The preview's lines; None when it is refused, which is better than one in another order."""
+    pdf, error = render_pdf.make_pdf(data)
+    assert pdf is not None or error == render_pdf.WRONG
+    return None if pdf is None else lines(pdf)
+
+
+def test_a_box_at_the_foot_never_goes_to_the_next_page() -> None:
+    """There was no room left for it below the table: it came after the first
+    job, on page 2, with all of its text, so that was shown."""
+    found = shown(edited(cv(SUMMARY_POINTS), longer_table))
+    assert found is None or place(found, "ABOUT HIM / HER")[0] == 1
+
+
+def test_a_box_that_has_room_is_not_put_at_the_foot() -> None:
+    """LibreOffice printed the line before it below it: measured from there it
+    was past the foot, and came after the first job."""
+    found = shown(edited(cv(SUMMARY_POINTS[:5]), line_above_box))
+    assert found is None or place(found, "ABOUT HIM / HER") < place(found, "WORK EXPERIENCES")
 
 
 def test_a_box_whose_text_is_printed_above_it_is_past_the_foot() -> None:

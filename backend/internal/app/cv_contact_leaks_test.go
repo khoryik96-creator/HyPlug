@@ -389,7 +389,7 @@ func TestTheLookThroughFormattedCVsGoesOnPastAFewGivenUp(t *testing.T) {
 }
 
 // Before a formatted CV goes to a client, the recruiter is told of a number
-// or a link on it that HyPlug does not know as the candidate's (1.254.11).
+// or a link on it that HyPlug does not know as the candidate's (1.254.13).
 func TestTheRecruiterIsToldOfAnyContactDetailOnACVHyPlugMade(t *testing.T) {
 	t.Parallel()
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)

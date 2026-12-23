@@ -25378,7 +25378,7 @@ type ServerInterface interface {
 	// ShareFolder Share a folder with someone of the same agency (its owner)
 	// (PUT /v1/folders/{folderId}/shares/{userId})
 	ShareFolder(w http.ResponseWriter, r *http.Request, folderId FolderIdPath, userId string)
-	// ListCvContactLeaks Formatted CVs made before 1.254.11 that showed the candidate's contact details
+	// ListCvContactLeaks Formatted CVs made before 1.254.13 that showed the candidate's contact details
 	// (GET /v1/formatted-cvs/contact-leaks)
 	ListCvContactLeaks(w http.ResponseWriter, r *http.Request)
 	// FinishCvContactLeaks Mark some of them done (they leave the list, for everyone)
@@ -84639,7 +84639,7 @@ type StrictServerInterface interface {
 	// ShareFolder Share a folder with someone of the same agency (its owner)
 	// (PUT /v1/folders/{folderId}/shares/{userId})
 	ShareFolder(ctx context.Context, request ShareFolderRequestObject) (ShareFolderResponseObject, error)
-	// ListCvContactLeaks Formatted CVs made before 1.254.11 that showed the candidate's contact details
+	// ListCvContactLeaks Formatted CVs made before 1.254.13 that showed the candidate's contact details
 	// (GET /v1/formatted-cvs/contact-leaks)
 	ListCvContactLeaks(ctx context.Context, request ListCvContactLeaksRequestObject) (ListCvContactLeaksResponseObject, error)
 	// FinishCvContactLeaks Mark some of them done (they leave the list, for everyone)

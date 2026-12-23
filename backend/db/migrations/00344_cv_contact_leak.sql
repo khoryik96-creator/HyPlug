@@ -1,4 +1,4 @@
--- Formatted CVs made before 1.254.11 that showed the candidate's phone, email
+-- Formatted CVs made before 1.254.13 that showed the candidate's phone, email
 -- or a profile link (cvformats module). cv_contact_leak: which CV, what kind
 -- of detail (never the detail), whether HyPlug laid it out again without it
 -- or a person has to, and where it had gone out from HyPlug as looked up

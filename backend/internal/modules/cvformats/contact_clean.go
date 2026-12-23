@@ -1,6 +1,6 @@
 package cvformats
 
-// Formatted CVs made before 1.254.11 that show how to reach the candidate.
+// Formatted CVs made before 1.254.13 that show how to reach the candidate.
 // Each company's are looked through once, by itself, after the update
 // (cv.contact_check, queued by migration 00344): a few at a time, each batch
 // queued by the one before, so a server stopped half way goes on where it

@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
+### Every country in every country list (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/edited-cv-preview
-- Touches: ai/src/hiringplug_ai (render_pdf, office and what repairs an edited Word file), cvformats module's PDF copies
+- Branch: claude/all-countries
+- Touches: the job ad form, Find HR, Lead finder and job leads' country choices; backend/internal/platform/country, companies/autofill.go, contacts/hr_scan_domain.go, leads and jobs country names; ai parsing/residence.py
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (urgent, owner's request)
-- Next: finish the fix and the copies already made, review, merge when green, server update.
+- State: in progress (owner's request)
+- Next: build, review, merge when green, server update.
 
 ### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -45,6 +45,15 @@ How to write an entry (newest at the top, one per task):
 - Next: build, review, merge when green, ships with the 8 pm update.
 
 
+### Update call takes salary and notice period, as the screening call does (next free minor at merge)
+
+- Who: Claude (session 01YVRGF2PLWLP4scbQx8dEbz)
+- Branch: claude/update-call-salary (stands on claude/call-job-description)
+- Touches: candidates module (recording a call with salary and notice; perhaps a small migration), contracts/modules/candidates.yaml, web CallNoteForm, ScreeningForm, ScreeningSalary, ReferenceCheck.tsx, Settings' Candidate update call sections
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: the update call saves only what was typed or changed there; its own notice section goes. Tests, review, PR, merge when green.
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
@@ -52,14 +61,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 23 Dec 2026
 - State: built, reviewed and tested; PR 238 waiting on its checks
 - Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
-
-### HyPlug keeps LinkedIn's number for a company once read (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/company-number-kept
-- Touches: companies module (a small new table and two operations), Find HR (FindHR.tsx, findHrRun.ts), Job leads (clientPull.ts, LinkedInJobSearch.tsx), contacts' LinkedIn checks (LinkedinChecks.tsx, contactLinkedin.ts)
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress
-- Next: build, review, PR, merge when green.
 
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"

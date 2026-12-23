@@ -497,9 +497,9 @@ formatted, with every phone, email and profile known to be the candidate's
 (`reach`), and what the CV then says goes back too (`cv`), for Go to keep in
 the edit's place. What the CV says is never logged.
 
-### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.11)
+### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.13)
 
-After the update to 1.254.11 the server looks once through the formatted CVs
+After the update to 1.254.13 the server looks once through the formatted CVs
 already made (`cv.contact_check`, five at a time, one batch after the other).
 Each batch goes to the worker as `cv.find_contacts`: what each CV says as
 kept, or its file's text where that is not kept, with what is known to reach
