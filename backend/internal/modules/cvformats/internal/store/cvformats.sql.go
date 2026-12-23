@@ -10,6 +10,77 @@ import (
 	"time"
 )
 
+const contactLeak = `-- name: ContactLeak :one
+SELECT tenant_id, document_id, candidate_id, made_by, file_name, kinds, status, cleaning_since, clean_document_id, sent, found_at, cleaned_at, done_at, done_by FROM cv_contact_leak WHERE document_id = $1
+`
+
+func (q *Queries) ContactLeak(ctx context.Context, documentID string) (CvContactLeak, error) {
+	row := q.db.QueryRow(ctx, contactLeak, documentID)
+	var i CvContactLeak
+	err := row.Scan(
+		&i.TenantID,
+		&i.DocumentID,
+		&i.CandidateID,
+		&i.MadeBy,
+		&i.FileName,
+		&i.Kinds,
+		&i.Status,
+		&i.CleaningSince,
+		&i.CleanDocumentID,
+		&i.Sent,
+		&i.FoundAt,
+		&i.CleanedAt,
+		&i.DoneAt,
+		&i.DoneBy,
+	)
+	return i, err
+}
+
+const contactLeakByHand = `-- name: ContactLeakByHand :exec
+UPDATE cv_contact_leak SET status = 'by_hand' WHERE document_id = $1 AND status = 'cleaning'
+`
+
+func (q *Queries) ContactLeakByHand(ctx context.Context, documentID string) error {
+	_, err := q.db.Exec(ctx, contactLeakByHand, documentID)
+	return err
+}
+
+const contactLeakCleaned = `-- name: ContactLeakCleaned :exec
+UPDATE cv_contact_leak SET status = $1, clean_document_id = $2, cleaned_at = now(), sent = $3
+WHERE document_id = $4
+`
+
+type ContactLeakCleanedParams struct {
+	Status          string
+	CleanDocumentID *string
+	Sent            []byte
+	DocumentID      string
+}
+
+// A clean file took its place: cleaned, or by_hand when no job is left in it.
+// sent is where it had gone out by then.
+func (q *Queries) ContactLeakCleaned(ctx context.Context, arg ContactLeakCleanedParams) error {
+	_, err := q.db.Exec(ctx, contactLeakCleaned,
+		arg.Status,
+		arg.CleanDocumentID,
+		arg.Sent,
+		arg.DocumentID,
+	)
+	return err
+}
+
+const contactLeaksBeingCleaned = `-- name: ContactLeaksBeingCleaned :one
+SELECT count(*) FROM cv_contact_leak WHERE status = 'cleaning' AND cleaning_since > $1::timestamptz
+`
+
+// Whether CVs are being laid out again without the details: the next few wait for them.
+func (q *Queries) ContactLeaksBeingCleaned(ctx context.Context, since time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, contactLeaksBeingCleaned, since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const cvsEditedInWord = `-- name: CvsEditedInWord :many
 SELECT f.document_id FROM formatted_cv f
 WHERE NOT EXISTS (SELECT 1 FROM studio_cv s WHERE s.document_id = f.document_id)
@@ -48,6 +119,16 @@ func (q *Queries) DeleteTemplate(ctx context.Context, id string) (string, error)
 	return storage_key, err
 }
 
+const dropStudioCvCleaning = `-- name: DropStudioCvCleaning :exec
+UPDATE studio_cv SET draft = NULL, draft_levels = NULL, draft_since = NULL, draft_error = NULL WHERE id = $1
+`
+
+// What HyPlug asked for by itself was not laid out: nothing is kept of it.
+func (q *Queries) DropStudioCvCleaning(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, dropStudioCvCleaning, id)
+	return err
+}
+
 const failStudioCvEdit = `-- name: FailStudioCvEdit :exec
 UPDATE studio_cv SET draft_since = NULL, draft_error = $1
  WHERE id = $2 AND draft_since IS NOT NULL AND content_version = $3
@@ -63,6 +144,37 @@ type FailStudioCvEditParams struct {
 func (q *Queries) FailStudioCvEdit(ctx context.Context, arg FailStudioCvEditParams) error {
 	_, err := q.db.Exec(ctx, failStudioCvEdit, arg.DraftError, arg.ID, arg.ContentVersion)
 	return err
+}
+
+const finishContactLeaks = `-- name: FinishContactLeaks :many
+UPDATE cv_contact_leak SET done_at = now(), done_by = app_current_user()
+WHERE document_id = ANY($1::text[]) AND status IN ('cleaned', 'by_hand') AND done_at IS NULL
+RETURNING document_id, candidate_id
+`
+
+type FinishContactLeaksRow struct {
+	DocumentID  string
+	CandidateID string
+}
+
+func (q *Queries) FinishContactLeaks(ctx context.Context, documentIds []string) ([]FinishContactLeaksRow, error) {
+	rows, err := q.db.Query(ctx, finishContactLeaks, documentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinishContactLeaksRow
+	for rows.Next() {
+		var i FinishContactLeaksRow
+		if err := rows.Scan(&i.DocumentID, &i.CandidateID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const finishStudioCv = `-- name: FinishStudioCv :one
@@ -290,6 +402,49 @@ func (q *Queries) GetTemplate(ctx context.Context, id string) (CvTemplate, error
 	return i, err
 }
 
+const giveUpContactLeaks = `-- name: GiveUpContactLeaks :exec
+UPDATE cv_contact_leak SET status = 'by_hand' WHERE status = 'cleaning' AND cleaning_since <= $1::timestamptz
+`
+
+// Those whose laying out never came back.
+func (q *Queries) GiveUpContactLeaks(ctx context.Context, since time.Time) error {
+	_, err := q.db.Exec(ctx, giveUpContactLeaks, since)
+	return err
+}
+
+const insertContactLeak = `-- name: InsertContactLeak :exec
+INSERT INTO cv_contact_leak (tenant_id, document_id, candidate_id, made_by, file_name, kinds, status, cleaning_since, sent)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5::text[], $6, $7, $8)
+ON CONFLICT (tenant_id, document_id) DO NOTHING
+`
+
+type InsertContactLeakParams struct {
+	DocumentID    string
+	CandidateID   string
+	MadeBy        string
+	FileName      string
+	Kinds         []string
+	Status        string
+	CleaningSince *time.Time
+	Sent          []byte
+}
+
+// Formatted CVs made before 1.254.14 that showed the candidate's contact
+// details (contact_clean.go). One known already is left as it is.
+func (q *Queries) InsertContactLeak(ctx context.Context, arg InsertContactLeakParams) error {
+	_, err := q.db.Exec(ctx, insertContactLeak,
+		arg.DocumentID,
+		arg.CandidateID,
+		arg.MadeBy,
+		arg.FileName,
+		arg.Kinds,
+		arg.Status,
+		arg.CleaningSince,
+		arg.Sent,
+	)
+	return err
+}
+
 const insertStudioCv = `-- name: InsertStudioCv :one
 INSERT INTO studio_cv (id, tenant_id, candidate_id, source_document_id, blind, neutral_gender, correct_language, alignment, created_by, replace_document_ids)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, app_current_user(), $8::text[])
@@ -375,6 +530,19 @@ func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const isCleanedCopy = `-- name: IsCleanedCopy :one
+SELECT EXISTS (SELECT 1 FROM cv_contact_leak WHERE clean_document_id = $1::text)
+`
+
+// Whether HyPlug made this one, taking the details out of another: one that
+// shows some still is a person's to do, never laid out again and again.
+func (q *Queries) IsCleanedCopy(ctx context.Context, documentID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isCleanedCopy, documentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const keepOfficeEdit = `-- name: KeepOfficeEdit :exec
@@ -586,6 +754,65 @@ func (q *Queries) LockStudioCv(ctx context.Context, id string) (StudioCv, error)
 		&i.EditedAt,
 	)
 	return i, err
+}
+
+const moveContactLeaksBack = `-- name: MoveContactLeaksBack :many
+UPDATE cv_contact_leak SET candidate_id = $1 WHERE candidate_id = $2 AND document_id = ANY($3::text[]) RETURNING document_id
+`
+
+type MoveContactLeaksBackParams struct {
+	ToID        string
+	FromID      string
+	DocumentIds []string
+}
+
+func (q *Queries) MoveContactLeaksBack(ctx context.Context, arg MoveContactLeaksBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveContactLeaksBack, arg.ToID, arg.FromID, arg.DocumentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveContactLeaksNoted = `-- name: MoveContactLeaksNoted :many
+UPDATE cv_contact_leak SET candidate_id = $1 WHERE candidate_id = $2 RETURNING document_id
+`
+
+type MoveContactLeaksNotedParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) MoveContactLeaksNoted(ctx context.Context, arg MoveContactLeaksNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveContactLeaksNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const moveFormattedCvsBack = `-- name: MoveFormattedCvsBack :many
@@ -850,6 +1077,46 @@ func (q *Queries) OfficeLateEditSaved(ctx context.Context, arg OfficeLateEditSav
 	return err
 }
 
+const openContactLeaks = `-- name: OpenContactLeaks :many
+SELECT tenant_id, document_id, candidate_id, made_by, file_name, kinds, status, cleaning_since, clean_document_id, sent, found_at, cleaned_at, done_at, done_by FROM cv_contact_leak WHERE status <> 'asked' AND done_at IS NULL ORDER BY found_at DESC, document_id DESC LIMIT 2000
+`
+
+// Not done yet, the newest first.
+func (q *Queries) OpenContactLeaks(ctx context.Context) ([]CvContactLeak, error) {
+	rows, err := q.db.Query(ctx, openContactLeaks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CvContactLeak
+	for rows.Next() {
+		var i CvContactLeak
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.DocumentID,
+			&i.CandidateID,
+			&i.MadeBy,
+			&i.FileName,
+			&i.Kinds,
+			&i.Status,
+			&i.CleaningSince,
+			&i.CleanDocumentID,
+			&i.Sent,
+			&i.FoundAt,
+			&i.CleanedAt,
+			&i.DoneAt,
+			&i.DoneBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openOfficeEdit = `-- name: OpenOfficeEdit :one
 INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key, include_salary)
 VALUES (app_current_tenant(), $1, $2, app_current_user(), $3, $4)
@@ -996,22 +1263,29 @@ func (q *Queries) RenameStudioCvFile(ctx context.Context, arg RenameStudioCvFile
 
 const saveStudioCvEdit = `-- name: SaveStudioCvEdit :one
 UPDATE studio_cv
-   SET content = draft, bullet_levels = draft_levels, content_version = content_version + 1,
-       document_id = $1, draft = NULL, draft_levels = NULL, draft_since = NULL, draft_error = NULL,
+   SET content = coalesce($1::jsonb, draft), bullet_levels = draft_levels, content_version = content_version + 1,
+       document_id = $2, draft = NULL, draft_levels = NULL, draft_since = NULL, draft_error = NULL,
        edited_at = now()
- WHERE id = $2 AND draft_since IS NOT NULL AND content_version = $3
+ WHERE id = $3 AND draft_since IS NOT NULL AND content_version = $4
 RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at
 `
 
 type SaveStudioCvEditParams struct {
+	Content        []byte
 	DocumentID     *string
 	ID             string
 	ContentVersion int32
 }
 
-// The edit laid out and saved as the new formatted CV: it becomes what the CV says.
+// The edit laid out and saved as the new formatted CV: it becomes what the CV
+// says, less the contact details the worker took out of it (content).
 func (q *Queries) SaveStudioCvEdit(ctx context.Context, arg SaveStudioCvEditParams) (StudioCv, error) {
-	row := q.db.QueryRow(ctx, saveStudioCvEdit, arg.DocumentID, arg.ID, arg.ContentVersion)
+	row := q.db.QueryRow(ctx, saveStudioCvEdit,
+		arg.Content,
+		arg.DocumentID,
+		arg.ID,
+		arg.ContentVersion,
+	)
 	var i StudioCv
 	err := row.Scan(
 		&i.ID,
@@ -1045,6 +1319,21 @@ func (q *Queries) SaveStudioCvEdit(ctx context.Context, arg SaveStudioCvEditPara
 	return i, err
 }
 
+const setContactLeakSent = `-- name: SetContactLeakSent :exec
+UPDATE cv_contact_leak SET sent = $1 WHERE document_id = $2 AND status <> 'cleaned'
+`
+
+type SetContactLeakSentParams struct {
+	Sent       []byte
+	DocumentID string
+}
+
+// Where one that shows them still has gone by now.
+func (q *Queries) SetContactLeakSent(ctx context.Context, arg SetContactLeakSentParams) error {
+	_, err := q.db.Exec(ctx, setContactLeakSent, arg.Sent, arg.DocumentID)
+	return err
+}
+
 const setOfficeEdit = `-- name: SetOfficeEdit :exec
 UPDATE office_edit SET state = $1, saved_document_id = $2, message = $3, updated_at = now()
 WHERE document_id = $4
@@ -1065,6 +1354,49 @@ func (q *Queries) SetOfficeEdit(ctx context.Context, arg SetOfficeEditParams) er
 		arg.DocumentID,
 	)
 	return err
+}
+
+const startStudioCvCleaning = `-- name: StartStudioCvCleaning :one
+UPDATE studio_cv
+   SET draft = content, draft_levels = bullet_levels, draft_since = now(), draft_error = NULL
+ WHERE id = $1 AND draft IS NULL AND content IS NOT NULL
+RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at
+`
+
+// HyPlug lays a CV out again by itself: as an edit, whose it was before.
+func (q *Queries) StartStudioCvCleaning(ctx context.Context, id string) (StudioCv, error) {
+	row := q.db.QueryRow(ctx, startStudioCvCleaning, id)
+	var i StudioCv
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.SourceDocumentID,
+		&i.Status,
+		&i.Blind,
+		&i.NeutralGender,
+		&i.CorrectLanguage,
+		&i.Alignment,
+		&i.DocumentID,
+		&i.FileName,
+		&i.Error,
+		&i.Warning,
+		&i.PayRemoved,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ReplaceDocumentIds,
+		&i.Content,
+		&i.BulletLevels,
+		&i.ContentVersion,
+		&i.Draft,
+		&i.DraftLevels,
+		&i.DraftSince,
+		&i.DraftError,
+		&i.EditedBy,
+		&i.EditedAt,
+	)
+	return i, err
 }
 
 const startStudioCvEdit = `-- name: StartStudioCvEdit :one

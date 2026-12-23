@@ -336,6 +336,9 @@ class JobKind(StrEnum):
     contact_check_mailbox = "contact.check_mailbox"
     contact_linkedin_read = "contact.linkedin_read"
     contact_read_linkedin = "contact.read_linkedin"
+    cv_contact_check = "cv.contact_check"
+    cv_contacts_found = "cv.contacts_found"
+    cv_find_contacts = "cv.find_contacts"
     cv_format_studio = "cv.format_studio"
     cv_render_studio = "cv.render_studio"
     cv_studio_formatted = "cv.studio_formatted"
@@ -4227,8 +4230,60 @@ class CvStudioRenderedJob(BaseModel):
     version: int
     savedAt: Annotated[AwareDatetime, Field(description="The save this answers (as sent).")]
     docxBase64: Annotated[str | None, Field(description="The Word file laid out again.")]
+    cv: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="What the file says, when the worker took contact details out of what it was sent; kept in its place."
+        ),
+    ] = None
     error: Annotated[
         str | None, Field(description="Why it was not laid out (or not blind).", max_length=2000)
+    ]
+
+
+class CvContactCheckJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[
+        str, Field(description="The last formatted CV looked at; empty at the start.", max_length=40)
+    ]
+
+
+class CvContactKind(StrEnum):
+    phone = "phone"
+    email = "email"
+    linkedin = "linkedin"
+    messaging = "messaging"
+    personal = "personal"
+
+
+class CvContactLeakStatus(StrEnum):
+    cleaning = "cleaning"
+    cleaned = "cleaned"
+    by_hand = "by_hand"
+    deleted = "deleted"
+
+
+class How(StrEnum):
+    link = "link"
+    email = "email"
+
+
+class CvSentOut(BaseModel):
+    how: How
+    at: AwareDatetime
+    to: Annotated[
+        str,
+        Field(
+            description="The client: the company's name, or the address when HyPlug has no company for it."
+        ),
+    ]
+    openedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)."
+        ),
     ]
 
 
@@ -13983,6 +14038,95 @@ class CvRenderStudioJob(BaseModel):
             description="A blind CV's candidate, which must not be left in the file; null for one that is not blind."
         ),
     ]
+    reach: Annotated[
+        StudioCvIdentity | None,
+        Field(
+            description="Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV."
+        ),
+    ] = None
+    earlier: Annotated[
+        bool | None,
+        Field(
+            description="HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at."
+        ),
+    ] = None
+
+
+class CvToLookThrough(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    cv: Annotated[
+        dict[str, Any] | None,
+        Field(description="What a CV Studio CV says (as kept); null when it is not kept."),
+    ]
+    text: Annotated[
+        str | None,
+        Field(
+            description="The file's own text, when what it says is not kept; the agency's own addresses left out."
+        ),
+    ]
+    reach: Annotated[
+        StudioCvIdentity,
+        Field(description="The candidate, with every phone, email and LinkedIn profile known to be theirs."),
+    ]
+
+
+class CvFindContactsJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[str, Field(description="The formatted CV before the first of them.", max_length=40)]
+    last: Annotated[
+        str, Field(description="The last one looked at, from which the next few go on.", max_length=40)
+    ]
+    cvs: Annotated[list[CvToLookThrough], Field(max_length=50)]
+
+
+class CvLookedThrough(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    shows: list[CvContactKind]
+
+
+class CvContactsFoundJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[str, Field(max_length=40)]
+    last: Annotated[str, Field(max_length=40)]
+    cvs: Annotated[list[CvLookedThrough], Field(max_length=50)]
+
+
+class CvContactLeak(BaseModel):
+    documentId: DocumentId
+    candidateId: CandidateId
+    candidateName: str
+    fileName: str
+    shows: list[CvContactKind]
+    status: CvContactLeakStatus
+    formatAgain: Annotated[
+        bool,
+        Field(
+            description="By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again."
+        ),
+    ]
+    sent: list[CvSentOut]
+    foundAt: AwareDatetime
+
+
+class CvContactLeakList(BaseModel):
+    items: list[CvContactLeak]
+
+
+class CvContactLeaksDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentIds: Annotated[list[DocumentId], Field(max_length=500, min_length=1)]
 
 
 class FormattedCv(BaseModel):

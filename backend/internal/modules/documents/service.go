@@ -33,6 +33,7 @@ type Service struct {
 	whenRead       []TextReadHook
 	whenDone       []ReadDoneHook
 	whenBinned     []CVBinnedHook
+	whenGoing      FormattedGoingHook
 	enrichIndustry func(context.Context, pgx.Tx, *api.ParsedProfile) error
 	industryLabels func(context.Context, pgx.Tx) ([]string, error)
 	bin            Binner

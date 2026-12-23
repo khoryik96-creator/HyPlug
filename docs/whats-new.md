@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.14
+
+- HyPlug checks formatted CVs made before 1.254.5 once and takes out the candidate's phone, email, LinkedIn or messaging link. Your dashboard lists each, and the client links and emails it went out on. Do by hand those edited in Word, uploaded, made long ago or with a number that may not be a phone.
+- An email to a client, from a contact's page too, now says before it goes when a CV attached to it shows the candidate's contact details, as a client link already does. You can still send it.
+
 ## 1.254.13
 
 - A full Outlook calendar now syncs to its end, and one odd appointment (no minutes, or over 100 people) no longer stops it. A calendar on "Sync needs attention" is read again within a few minutes of the update. Press Reconnect only if the Calendar page asks for it.

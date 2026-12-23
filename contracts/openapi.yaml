@@ -4479,6 +4479,39 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StudioCvNotEditable'}
+  /v1/formatted-cvs/contact-leaks:
+    get:
+      operationId: listCvContactLeaks
+      tags: [cvformats]
+      summary: Formatted CVs made before 1.254.14 that showed the candidate's contact details
+      description: >-
+        Found by HyPlug looking once through the formatted CVs already made: what each one showed (only the kind, never the detail), whether HyPlug cleaned it or it needs doing by hand, and where it had gone out from HyPlug. Those who see the team's activity see them all, everyone else the CVs they made or sent. Those marked done are left out. By hand first, then those that had gone out.
+      x-permission: cvformats:create
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CvContactLeakList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/formatted-cvs/contact-leaks/done:
+    post:
+      operationId: finishCvContactLeaks
+      tags: [cvformats]
+      summary: Mark some of them done (they leave the list, for everyone)
+      description: Those the user does not see on the list, and those being cleaned, are left as they are.
+      x-permission: cvformats:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CvContactLeaksDone'}
+      responses:
+        '204': {description: Marked}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/formatted-cvs/office-editing:
     get:
       operationId: getOfficeEditing
@@ -13917,6 +13950,9 @@ components:
         - contact.check_mailbox
         - contact.linkedin_read
         - contact.read_linkedin
+        - cv.contact_check
+        - cv.contacts_found
+        - cv.find_contacts
         - cv.format_studio
         - cv.render_studio
         - cv.studio_formatted
@@ -18727,6 +18763,13 @@ components:
           nullable: true
           allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
           description: A blind CV's candidate, which must not be left in the file; null for one that is not blind.
+        reach:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
+          description: Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV.
+        earlier:
+          type: boolean
+          description: HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at.
     StudioCvIdentity:
       type: object
       additionalProperties: false
@@ -18745,7 +18788,95 @@ components:
         version: {type: integer}
         savedAt: {type: string, format: date-time, description: The save this answers (as sent).}
         docxBase64: {type: string, nullable: true, description: The Word file laid out again.}
+        cv:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: What the file says, when the worker took contact details out of what it was sent; kept in its place.
         error: {type: string, nullable: true, maxLength: 2000, description: Why it was not laid out (or not blind).}
+    CvContactCheckJob:
+      type: object
+      additionalProperties: false
+      required: [after]
+      properties:
+        after: {type: string, maxLength: 40, description: The last formatted CV looked at; empty at the start.}
+    CvToLookThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, cv, text, reach]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        cv: {type: object, nullable: true, additionalProperties: true, description: What a CV Studio CV says (as kept); null when it is not kept.}
+        text: {type: string, nullable: true, description: "The file's own text, when what it says is not kept; the agency's own addresses left out."}
+        reach:
+          allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
+          description: The candidate, with every phone, email and LinkedIn profile known to be theirs.
+    CvFindContactsJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: {type: string, maxLength: 40, description: The formatted CV before the first of them.}
+        last: {type: string, maxLength: 40, description: "The last one looked at, from which the next few go on."}
+        cvs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/CvToLookThrough'}}
+    CvLookedThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, shows]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        shows: {type: array, items: {$ref: '#/components/schemas/CvContactKind'}}
+    CvContactsFoundJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: {type: string, maxLength: 40}
+        last: {type: string, maxLength: 40}
+        cvs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/CvLookedThrough'}}
+    CvContactKind:
+      type: string
+      description: >-
+        What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, or a blind CV's contact line with the details blanked, read as a job.
+      enum: [phone, email, linkedin, messaging, personal]
+    CvContactLeakStatus:
+      type: string
+      description: >-
+        cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: a person has to (edited in Word, uploaded, made before HyPlug kept what a CV says, a number that may not be a phone, or no job left: formatAgain); deleted: deleted or replaced since, and listed only because it had gone out.
+      enum: [cleaning, cleaned, by_hand, deleted]
+    CvSentOut:
+      type: object
+      description: Once that the CV went out from HyPlug while it showed them.
+      required: [how, at, to, openedAt]
+      properties:
+        how: {type: string, enum: [link, email]}
+        at: {type: string, format: date-time}
+        to: {type: string, description: "The client: the company's name, or the address when HyPlug has no company for it."}
+        openedAt: {type: string, format: date-time, nullable: true, description: "When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)."}
+    CvContactLeak:
+      type: object
+      required: [documentId, candidateId, candidateName, fileName, shows, status, formatAgain, sent, foundAt]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        candidateName: {type: string}
+        fileName: {type: string}
+        shows: {type: array, items: {$ref: '#/components/schemas/CvContactKind'}}
+        status: {$ref: '#/components/schemas/CvContactLeakStatus'}
+        formatAgain: {type: boolean, description: "By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again."}
+        sent: {type: array, items: {$ref: '#/components/schemas/CvSentOut'}}
+        foundAt: {type: string, format: date-time}
+    CvContactLeakList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CvContactLeak'}}
+    CvContactLeaksDone:
+      type: object
+      additionalProperties: false
+      required: [documentIds]
+      properties:
+        documentIds: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/DocumentId'}}
     CvStudioFormattedJob:
       type: object
       additionalProperties: false
@@ -28859,6 +28990,24 @@ x-jobs:
     payload: ContactReadLinkedinJob
     priority: high
     description: Read a contact's LinkedIn profile PDF and the jobs in it (Python AI worker).
+  cv.contact_check:
+    module: cvformats
+    queue: core
+    payload: CvContactCheckJob
+    priority: low
+    description: Look once through the formatted CVs already made for the candidate's contact details, a few at a time; the next few wait until those before are done (Go worker).
+  cv.contacts_found:
+    module: cvformats
+    queue: core
+    payload: CvContactsFoundJob
+    priority: low
+    description: List the formatted CVs that show contact details, and have those that can be laid out again without them (Go worker).
+  cv.find_contacts:
+    module: cvformats
+    queue: ai
+    payload: CvFindContactsJob
+    priority: low
+    description: Say which of these formatted CVs show how to reach the candidate, by the rules that keep it out of new ones (Python AI worker; no AI is asked).
   cv.format_studio:
     module: cvformats
     queue: ai

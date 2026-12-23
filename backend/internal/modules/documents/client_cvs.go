@@ -102,3 +102,69 @@ func (m *Module) EnsurePDF(ctx context.Context, tx pgx.Tx, tenantID, id string) 
 	_, err = m.service.pdfCopy(ctx, tx, tenantID, row, false)
 	return err
 }
+
+// MadeCV is a formatted CV with whose it is, for looking through them all.
+type MadeCV struct {
+	ClientCV
+	CandidateID, CreatedBy string
+	BinnedAt               *time.Time             // when it was deleted, or replaced by a newer one
+	MadeAt, Until          time.Time              // until it was replaced (by another of its name, or in the Bin), or now
+	Sizes                  []int64                // in bytes, of its file and of its PDF copy
+	PDF                    func() ([]byte, error) // reads its PDF copy (nil when it has none)
+}
+
+// FormattedCVsAfter returns up to limit formatted CVs after one (by id: ""
+// from the start), those in the Bin too, in the caller's transaction.
+func (m *Module) FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string, limit int) ([]MadeCV, error) {
+	return readWithBin(ctx, tx, func(q *store.Queries) ([]MadeCV, error) {
+		rows, err := q.FormattedCVsAfter(ctx, store.FormattedCVsAfterParams{After: after, MaxRows: int32(limit)}) //nolint:gosec // a small number
+		out := make([]MadeCV, len(rows))
+		for i, r := range rows {
+			out[i] = m.madeCV(ctx, store.FormattedCVsByIDRow{
+				ID: r.ID, CandidateID: r.CandidateID, FileName: r.FileName, ContentType: r.ContentType, SizeBytes: r.SizeBytes, StorageKey: r.StorageKey,
+				PdfKey: r.PdfKey, CreatedBy: r.CreatedBy, BinnedAt: r.BinnedAt, CreatedAt: r.CreatedAt, Until: r.Until,
+			})
+			out[i].Text = r.ExtractedText
+		}
+		return out, err
+	})
+}
+
+// FormattedCVs returns those of some formatted CVs that are not deleted for
+// good, those in the Bin too, without their text, in the caller's transaction.
+func (m *Module) FormattedCVs(ctx context.Context, tx pgx.Tx, ids []string) ([]MadeCV, error) {
+	return readWithBin(ctx, tx, func(q *store.Queries) ([]MadeCV, error) {
+		rows, err := q.FormattedCVsByID(ctx, ids)
+		out := make([]MadeCV, len(rows))
+		for i, r := range rows {
+			out[i] = m.madeCV(ctx, r)
+		}
+		return out, err
+	})
+}
+
+// readWithBin reads documents with those in the Bin among them.
+func readWithBin(ctx context.Context, tx pgx.Tx, read func(*store.Queries) ([]MadeCV, error)) (out []MadeCV, err error) {
+	return out, withBinnedDocuments(ctx, tx, func() error {
+		out, err = read(store.New(tx))
+		return err
+	})
+}
+
+func (m *Module) madeCV(ctx context.Context, r store.FormattedCVsByIDRow) MadeCV {
+	out := MadeCV{
+		ClientCV: ClientCV{ID: r.ID, Source: "formatted", FileName: r.FileName, ContentType: r.ContentType,
+			File: func() ([]byte, error) { return m.stored(ctx, r.StorageKey) }},
+		CandidateID: r.CandidateID, CreatedBy: r.CreatedBy, BinnedAt: r.BinnedAt, MadeAt: r.CreatedAt, Until: r.Until, Sizes: []int64{r.SizeBytes},
+	}
+	if r.PdfKey != nil {
+		out.PDF = func() ([]byte, error) { return m.stored(ctx, *r.PdfKey) }
+		if f, err := m.service.files.Open(*r.PdfKey); err == nil { // one that is not there is told of where it is read
+			if info, err := f.Stat(); err == nil {
+				out.Sizes = append(out.Sizes, info.Size())
+			}
+			_ = f.Close()
+		}
+	}
+	return out
+}

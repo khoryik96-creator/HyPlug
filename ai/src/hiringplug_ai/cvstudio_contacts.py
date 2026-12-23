@@ -24,12 +24,15 @@ from __future__ import annotations
 
 import copy
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
-from .contact_details import LABEL, Known, is_coded
+from .contact_details import LABEL, Known, Span, is_coded
+from .contact_doubt import Doubt, neighbours, numbers_left, of_reach, to_call
+from .cvstudio_box import box_from_jobs
+from .cvstudio_phone import KEPT, printed
 from .parsing.contacts import DEMONYMS
-from .phone_numbers import folded, is_dates, number_of
+from .phone_numbers import digits_of, folded, is_dates, may_be_dates, number_of, without_length
 
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 _RANGE = re.compile(
@@ -74,8 +77,8 @@ def is_job(row: dict[str, Any]) -> bool:
 
 
 def _holds_dates(dates: str) -> bool:
-    said = _dashed(dates)
-    return number_of(said) is None and (is_dates(said) or bool(_YEAR.search(out_of(said, _NOBODY))))
+    said = without_length(_dashed(dates))
+    return may_be_dates(said) or (number_of(said) is None and bool(_YEAR.search(out_of(said, _NOBODY))))
 
 
 def only_jobs(rows_of: Callable[..., list[dict[str, Any]]]) -> Callable[..., list[dict[str, Any]]]:
@@ -142,10 +145,10 @@ _REACH_WORDS = re.compile(
 )
 
 
-def out_of(text: str, known: Known) -> str:
-    """The text without contact details, tidied; "" when it said nothing else.
-    A text that shows none is given back as it is."""
-    spans = known.spans(text)
+def out_of(text: str, known: Known, stays: Sequence[Span] = (), more: Sequence[Span] = ()) -> str:
+    """The text without contact details (and ``more``), but those that stay,
+    tidied; "" when it said nothing else. One that shows none is given back as it is."""
+    spans = sorted([*(span for span in known.spans(text) if span not in stays), *more])
     if not spans:
         return text
     out, last = "", 0
@@ -160,41 +163,131 @@ def out_of(text: str, known: Known) -> str:
     return "" if all(_REACH_WORDS.fullmatch(w) for w in words) and not re.search(r"\d", out) else out
 
 
-# The candidate's own details, kept in the data and printed nowhere.
-_KEPT = frozenset(["name", "email", "phone", "linkedin", "address"])
 _MARKER = re.compile(r"\[(?:Phone|Email|Link) Redacted\]", re.I)  # in a blind CV
 
 
-def _walk(value: Any, known: Known) -> Any:
+def _walk(
+    value: Any, known: Known, doubt: Doubt | None = None, beside: Sequence[str] = (), *, named: bool = False
+) -> Any:
+    """What the template prints, without contact details. With a ``doubt`` (a CV
+    made earlier) a number that may be none stays; beside: the texts next to it."""
     if isinstance(value, str):
-        return out_of(value, known)
+        if doubt is None or not known.spans(value):
+            return out_of(value, known)
+        near = doubt.shows_sure(list(beside), known)
+        stays = doubt.spans(value, known, beside=near, named=named)
+        return out_of(value, known, stays, doubt.beside(value, known))
     if isinstance(value, list):
-        out = [(item, _walk(item, known)) for item in value]
+        out = [
+            (item, _walk(item, known, doubt, neighbours(value, i), named=named))
+            for i, item in enumerate(value)
+        ]
         return [new for old, new in out if new not in ("", {}) or old in ("", {})]
     if isinstance(value, dict):
-        return {k: v if str(k).startswith("_") else _walk(v, known) for k, v in value.items()}
+        name = str(value.get("category") or "").strip()  # "Licences", and what they are
+        doubt, group = None if of_reach(name) else doubt, named or bool(name)
+        return {
+            k: v if str(k).startswith("_") else _walk(v, known, doubt, neighbours(value, k), named=group)
+            for k, v in value.items()
+        }
     return value
 
 
-def _is_contact_line(entry: dict[str, Any], known: Known, school: bool = False) -> bool:
+def _is_contact_line(
+    entry: dict[str, Any], known: Known, school: bool = False, elsewhere: frozenset[str] = frozenset()
+) -> bool:
     """A job (or a school) that is really a line of contact details: its dates
-    are a phone number, or its name is only a way to reach someone."""
-    if any(role.get("bullets") for role in entry.get("roles") or [] if isinstance(role, dict)):
+    are a phone number, or its name is only a way to reach someone. One with
+    bullets is so only when each of them stands under another job too: a page's
+    header read as a job took the bullets under it as well."""
+    bullets = _bullets_of(entry)
+    if bullets and not elsewhere.issuperset(bullets):
         return False
-    dates = _MARKER.sub("", _dashed(str(entry.get("date_range") or ""))).strip()
-    shown = bool(entry.get("date_range")) and not is_dates(dates)
+    dates = _dates_of(entry)
+    bare = without_length(dates)
     if _PARTICULARS.search(dates) or (
-        shown
+        bool(str(entry.get("date_range") or "").strip())
+        and not is_dates(bare)
         and (
             not dates
-            or number_of(dates)
             or not out_of(dates, known)
-            or (not school and _NO_DATES.search(dates))
+            or (
+                not may_be_dates(dates)
+                and (
+                    number_of(bare)
+                    or (not school and (_NO_DATES.search(dates) or _over_cells(dates, entry, known)))
+                )
+            )
         )
     ):
         return True
-    name = str(entry.get("company") or entry.get("institution") or "").strip()
-    return bool(name) and not out_of(_MARKER.sub("", name).strip(), known)
+    return _only_reach(_name_of(entry), known)
+
+
+def _dates_of(entry: dict[str, Any]) -> str:
+    return _MARKER.sub("", _dashed(str(entry.get("date_range") or ""))).strip()
+
+
+def _name_of(entry: dict[str, Any]) -> str:
+    return str(entry.get("company") or entry.get("institution") or "").strip()
+
+
+def _only_reach(cell: str, known: Known) -> bool:
+    """Whether a cell says only how to reach someone, blanked in a blind CV or not."""
+    return bool(cell) and not out_of(_MARKER.sub("", cell).strip(), known)
+
+
+# A street's words, or a unit's number, where dates should be.
+_ADDRESS = re.compile(
+    r"#\s?\d|\b(?:jalan|jln|lorong|lrg|persiaran|lebuh|taman|kampung|blk|blok|condo\w*|street|road|avenue|ave|"
+    r"drive|lane|crescent)\b",
+    re.I,
+)
+# As only a phone number is written: "+60 12", "0987 654 321". Any other number with a 0 in front may be
+# short dates, however they are set apart: "0215 / 0821", "070897 > 250599".
+_PHONES_ONLY = re.compile(r"\W*\+|\W*0(?=.*(?<!\d)\d{3}(?!\d))\d{1,3}(?:\D{1,4}\d{3,4}){2}\W*$", re.S)
+
+
+def _in_doubt(entry: dict[str, Any], known: Known) -> bool:
+    """Whether a line taken for contact details shows none for certain: only
+    its dates are odd ("Part 1-2", "9101 to 1204"), and it may be a real job
+    or school. It stays, and in a CV already made a person is told (``shown_by``)."""
+    dates = _dates_of(entry)
+    number = number_of(without_length(dates))
+    if (
+        _PARTICULARS.search(dates)
+        or _ADDRESS.search(dates)
+        or known.spans(dates)
+        or (number and _PHONES_ONLY.match(dates))
+        or _over_cells(dates, entry, known)
+    ):
+        return False
+    titles = [str(role.get("title") or "") for role in entry.get("roles") or [] if isinstance(role, dict)]
+    return not any(
+        _MARKER.search(cell)
+        or _only_reach(cell.strip(), known)
+        or any(kind != "phone" for *_, kind in known.spans(cell))  # a superior's number stands by a real job
+        for cell in (str(entry.get("date_range") or ""), _name_of(entry), *titles)
+    )
+
+
+def _bullets_of(entry: dict[str, Any]) -> list[str]:
+    roles = [role for role in entry.get("roles") or [] if isinstance(role, dict)]
+    return [str(bullet) for role in roles for bullet in role.get("bullets") or []]
+
+
+def _bullets_elsewhere(entry: dict[str, Any], entries: list[Any]) -> frozenset[str]:
+    if not _bullets_of(entry):
+        return frozenset()
+    return frozenset(b for e in entries if e is not entry and isinstance(e, dict) for b in _bullets_of(e))
+
+
+def _over_cells(dates: str, entry: dict[str, Any], known: Known) -> bool:
+    """A number cut over the dates and the company: "6789" and "+60 12-345"."""
+    company = str(entry.get("company") or "")
+    return bool(re.fullmatch(r"[\d\W]*\d[\d\W]*", dates) and not _YEAR.search(dates)) and bool(
+        known.spans(f"{company} {dates}") or known.spans(f"{dates} {company}")
+    )
 
 
 def known_of(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None) -> Known:
@@ -204,63 +297,44 @@ def known_of(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | No
     return Known.of(candidate if isinstance(candidate, dict) else {}, identity or {}, source=source)
 
 
-def no_phone_made_up(cv: dict[str, Any], *, given: dict[str, Any], source: str) -> None:
-    """In a CV that names no phone CV Studio takes the first long number for
-    it, an amount or a code too ("RM 50 000 000"): kept only when the CV shows
-    it as a phone number or among their details, else that figure would be
-    taken out of the work."""
-    candidate, ai = cv.get("candidate"), given.get("candidate")
-    if not isinstance(candidate, dict) or (isinstance(ai, dict) and str(ai.get("phone") or "").strip()):
-        return
-    phone = str(candidate.get("phone") or "")
-    if phone and number_of(phone) not in Known.of(source=source).phones and not _among_details(phone, source):
-        candidate["phone"] = ""
-
-
-_OF_WORK = re.compile(
-    r"(?:\b(?:rm|myr|usd|sgd|idr|rp|php|inr|rs|hkd|aud|gbp|eur|rmb|cny|iso|pi|no|licen[cs]e|cert\w*|ref|patent|"
-    r"budget|worth|of|by|to|the|processed)\b|[$€£¥₱₹#])[.:]?\s*$",
-    re.I,
-)
-# "81234567 records", "3000 5000 kVA units": of something, but not "9123 4567 dana.lim@example.com".
-_COUNTED = re.compile(
-    r"\s?%|\s+(?:[a-z]{3,}(?![\w.]*@)|(?i:k?va|[km]?w|[km]g|k?m|psi|hz|rpm|bbl|pax|units?)\b)"
-)
-_TOP = 12  # lines: the name, the address, how to reach them
-
-
-def _among_details(phone: str, source: str) -> bool:
-    """Whether a number stands where a CV gives the candidate's own: at the
-    top, beside the email, or after a word for a phone; not an amount, a code
-    or a count there ("RM 50 000 000", "50 000 000 records")."""
-    digits = re.sub(r"\D", "", phone)
-    if number_of(phone) is None:
-        return False
-    written = re.compile(r"(?<!\d)" + r"\D{0,4}".join(digits) + r"(?!\d)")
-    for i, line in enumerate(folded(source)[0].splitlines()):
-        if not (m := written.search(line)):
-            continue
-        before, after = line[: m.start()], line[m.end() :]
-        if _OF_WORK.search(before) or _COUNTED.match(after):
-            continue
-        if i < _TOP or "@" in line or re.search(rf"(?<![a-z]){LABEL}(?![a-z])", before, re.I):
-            return True
-    return False
-
-
-def swept(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None) -> dict[str, Any]:
+def swept(
+    cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None, *, earlier: bool = False
+) -> dict[str, Any]:
     """A copy of the CV without the candidate's contact details in anything
-    the Word template prints. Sweeping it again changes nothing."""
+    the Word template prints. Sweeping it again changes nothing: what is left
+    beside a detail taken out may read as one too, so it is until it does.
+    earlier: a CV made earlier that HyPlug cleans by itself, in which a number
+    that may be a registration's stays (contact_doubt)."""
     known = known_of(cv, source, identity)
+    doubt = Doubt(Known.of(identity or {})) if earlier else None
+    out = _sweep(cv, known, cv, doubt)
+    for _ in range(_SWEEPS):
+        again = _sweep(out, known, cv, doubt)
+        if again == out:
+            break
+        out = again
+    return out
+
+
+_SWEEPS = 5  # more than any text needs (each takes something out): only so that it always ends
+
+
+def _sweep(
+    cv: dict[str, Any], known: Known, before: dict[str, Any], doubt: Doubt | None = None
+) -> dict[str, Any]:
     out = copy.deepcopy(cv)
     gone: set[str] = set()
     for key in ("work_experiences", "education"):
         entries = out.get(key)
         if not isinstance(entries, list):
             continue
-        kept = []
+        kept: list[Any] = []
         for entry in entries:
-            if isinstance(entry, dict) and _is_contact_line(entry, known, key == "education"):
+            if (
+                isinstance(entry, dict)
+                and _is_contact_line(entry, known, key == "education", _bullets_elsewhere(entry, entries))
+                and not _in_doubt(entry, known)
+            ):
                 gone.add(str(entry.get("company") or "").strip())
                 gone |= {
                     str(r.get("title") or "").strip() for r in entry.get("roles") or [] if isinstance(r, dict)
@@ -275,18 +349,101 @@ def swept(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None 
             ):  # CV Studio takes a CV's first long number, a job's years too
                 value["phone"] = ""
             for name, given in value.items():
-                if name not in _KEPT and isinstance(given, str | list):
-                    # Empty, the renderer takes the first job's company and title.
-                    value[name] = "" if given in gone and given else _walk(given, known)
+                if name not in KEPT and isinstance(given, str | list):
+                    box = {k: v for k, v in value.items() if k not in KEPT}
+                    left = _walk(given, known, doubt, neighbours(box, name))
+                    value[name] = "" if given in gone and given else left
         elif not str(key).startswith("_"):
-            out[key] = _walk(value, known)
+            out[key] = _walk(value, known, doubt, named=key == "certifications")
+    taken_out = len(out.get("work_experiences") or []) < len(cv.get("work_experiences") or [])
+    box_from_jobs(out, before, line_taken_out=taken_out)
     return out
 
 
 def left_in(
-    text: str, cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None
+    text: str,
+    cv: dict[str, Any],
+    source: str = "",
+    identity: dict[str, Any] | None = None,
+    *,
+    earlier: bool = False,
 ) -> list[str]:
     """What a finished Word file's text still shows of how to reach the
-    candidate, line by line: two lines read as one could look like a number."""
+    candidate, line by line: two lines read as one could look like a number.
+    Not the numbers left in doubt in a CV made earlier (``swept``)."""
     known = known_of(cv, source, identity)
-    return list(dict.fromkeys(kind for line in text.splitlines() for _, _, kind in known.spans(line)))
+    stay = frozenset[str]()
+    if earlier:
+        stay = numbers_left(printed(swept(cv, source, identity, earlier=True)), known)
+    return list(
+        dict.fromkeys(
+            kind
+            for line in text.splitlines()
+            for a, b, kind in known.spans(line)
+            if not (kind == "phone" and digits_of(folded(line[a:b])[0]) in stay)
+        )
+    )
+
+
+# ---------------------------------------------------------------- the formatted CVs already made
+_LINKEDIN = re.compile(r"linkedin|lnkd", re.I)
+_KINDS = ("phone", "email", "linkedin", "messaging", "personal")
+
+
+def _kind(kind: str, said: str) -> str:
+    """What was found, as HyPlug names it (CvContactKind)."""
+    if kind in ("phone", "email"):
+        return kind
+    # LinkedIn's own, or the profile's name alone ("dana-lim-4b7a21"), not "wa.me/60123456789".
+    theirs = _LINKEDIN.search(said) or (kind == "profile link" and not re.search(r"\.\w+/", said))
+    return "linkedin" if theirs else "messaging"
+
+
+# As many digits in a row as a phone number has: "03-8090 7060 ext 1234", "Tel: 03-1234 5678 (H) 012-".
+_LONG_NUMBER = re.compile(r"(?<!\w)[+(]*\d(?:[ .\-()/]{0,3}\d){6,}")
+
+
+def shown_by(cv: dict[str, Any], identity: dict[str, Any] | None = None) -> list[str]:
+    """What a CV made earlier shows that ``swept`` takes out of it, by kind.
+    A job that is really a line of contact details is one, blanked or not: a
+    blind CV with "[Email Redacted]" for its last company is laid out again
+    too. One in doubt is told as well, and as it stays, it is a person's to do;
+    so is a number that only may be one to call ("WhatsApp me on 9553 9081")."""
+    known = known_of(cv, "", identity)
+    found = {_kind(kind, text[a:b]) for text in printed(cv) for a, b, kind in known.spans(text)}
+    jobs = [job for job in cv.get("work_experiences") or [] if isinstance(job, dict)]
+    roles = [role for job in jobs for role in job.get("roles") or [] if isinstance(role, dict)]
+    cells = [str(job.get("company") or "") for job in jobs] + [str(role.get("title") or "") for role in roles]
+    doubt = Doubt(Known.of(identity or {}))
+    if any(to_call(t, known) or doubt.beside(t, known) for t in printed(cv)) or any(
+        to_call(t, known, cell=True) for t in cells
+    ):
+        found.add("phone")
+    for key in ("work_experiences", "education"):
+        entries = [e for e in cv.get(key) or [] if isinstance(e, dict)]
+        for entry in entries:
+            if _is_contact_line(entry, known, key == "education", _bullets_elsewhere(entry, entries)):
+                dates = _dates_of(entry)
+                if (
+                    number_of(without_length(dates))
+                    or _over_cells(dates, entry, known)
+                    or (_LONG_NUMBER.search(dates) and not _PARTICULARS.search(dates))
+                ):
+                    found.add("phone")
+                elif not any(known.spans(text) for text in printed(entry)):
+                    found.add("personal")
+    return [kind for kind in _KINDS if kind in found]
+
+
+def shown_in(text: str, identity: dict[str, Any]) -> list[str]:
+    """What a formatted CV's own text shows of how to reach the candidate, by
+    kind, when what it says is not kept. The agency's template may have the
+    agency's number: a number is one of theirs when it is known to be, or was
+    written as CV Studio wrote a number for dates ("+60 12 to 345 6789")."""
+    known = Known.of(identity)
+    found = set()
+    for line in text.splitlines():
+        for a, b, kind in known.spans(line):
+            if kind != "phone" or known.has(line[a:b]) or re.search(r"\d\s+to\s+\d", line[a:b]):
+                found.add(_kind(kind, line[a:b]))
+    return [kind for kind in _KINDS if kind in found]

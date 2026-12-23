@@ -194,7 +194,7 @@ func NewModules(d Deps) *Modules {
 	m.Leads.SearchWith(leads.SearchConfig{KeysSecret: d.Config.AI.KeysSecret, Client: leads.SearchClient{BaseURL: d.Config.LeadsSearchURL}, Zone: d.Config.TimeZone})
 	m.Cvformats = cvformats.New(d.Pool, cvformats.Deps{
 		Candidates: cvCandidates{m.Candidates}, Applications: cvApplications{m.Pipeline}, Documents: m.Documents,
-		Tenants: m.Identity, Users: m.Identity, SourceCVs: cvSources{m.Documents}, Files: cvFiles{m.Documents},
+		Tenants: m.Identity, Users: cvUsers{m.Identity}, SourceCVs: cvSources{m.Documents}, Files: cvFiles{m.Documents},
 		AI: cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders},
 	}, d.Files, d.Config.MaxUploadBytes)
 	m.Cvformats.UseOffice(d.Config.Office, d.Config.InternalBaseURL)
@@ -300,6 +300,8 @@ func NewModules(d Deps) *Modules {
 	}, d.Config.TimeZone)
 	m.Notifications = notifications.New(d.Pool, notificationSources{m}, m.Identity, notificationMailer{m}, notifications.Settings{TimeZone: d.Config.TimeZone, PublicURL: d.Config.PublicURL})
 	m.Shortlists = newShortlists(d, m)
+	m.Cvformats.KnowSentWith(cvSent{m.Shortlists, m.Emails, m.Jobs, m.Contacts, m.Companies})
+	m.Documents.WhenFormattedGoes(m.Cvformats.FormattedGoes)
 	m.AuditLog = newAuditLog(d, m)
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance

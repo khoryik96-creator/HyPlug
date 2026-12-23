@@ -510,7 +510,36 @@ then CV Studio's renderer lays it out as in step 5, and a blind one (its
 `identity` set: the candidate's name, email and phone as HyPlug holds them) is
 swept as in step 6. The Word file, or why not, goes back as
 `cv.studio_rendered`; Go checks a blind one again and saves it in place of the
-formatted CV it was made from. What the CV says is never logged.
+formatted CV it was made from. Contact details are swept as when a CV is
+formatted, with every phone, email and profile known to be the candidate's
+(`reach`), and what the CV then says goes back too when something was taken out
+(`cv`), for Go to keep in the edit's place. What the CV says is never logged.
+
+### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.14)
+
+After the update to 1.254.14 the server looks once through the formatted CVs
+already made (`cv.contact_check`, five at a time, one batch after the other).
+Each batch goes to the worker as `cv.find_contacts`: what each CV says as
+kept, or its file's text where that is not kept, with what is known to reach
+the candidate by. No AI is asked: `cvstudio_contacts.shown_by` tells what the
+sweep that lays a CV out would take out of it, so what is found is what is
+cleaned, and gone once it is: a text of several lines is read whole and line by
+line, and swept until nothing in it reads as one. A blind CV's line of blanked
+details read as a job counts too. Two cases are told but not cleaned. A job or
+school whose dates only look odd ("Part 1-2", figures with a 0 in front), with
+nothing else on it that reaches anyone, may be real, so it stays and the CV is
+left to a person. So
+does a number that may be a registration's (`contact_doubt`): Go asks for such
+a CV with `earlier` set, which a person's own edit has not. A number that is
+not known and has no "+" or 0 in front ("WhatsApp me on 9553 9081",
+"60125539081") is told too when it stands after a phone's words, beside the
+candidate's name or alone in its field; it is taken out only right beside an
+email or another sure detail. In a CV cleaned of the rest it is found again, so
+that CV is a person's to do. (`shown_in` is for
+a file's text, where a number counts only when it is the candidate's; Go takes
+out what the agency's own templates say first.) Only the kinds
+found go back (`cv.contacts_found`), never the detail. Go then lists the CV and
+has it laid out again (`cv.render_studio`), or leaves it to a person.
 
 ### Blind job ads, CV Studio's way (built: `jd.blind`)
 

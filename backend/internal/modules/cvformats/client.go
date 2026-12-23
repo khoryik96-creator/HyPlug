@@ -67,6 +67,23 @@ type ClientCV struct {
 // ClientShows is what a CV itself shows of the candidate.
 type ClientShows struct{ Name, Email, Phone, LinkedIn, Salary bool }
 
+// with adds the ways to reach the candidate found on it (a messaging link
+// counts as their phone: it is one, or as good as one).
+func (s ClientShows) with(kinds []api.CvContactKind) ClientShows {
+	for _, k := range kinds {
+		switch k {
+		case api.CvContactKindPhone, api.CvContactKindMessaging:
+			s.Phone = true
+		case api.CvContactKindEmail:
+			s.Email = true
+		case api.CvContactKindLinkedin:
+			s.LinkedIn = true
+		case api.CvContactKindPersonal: // told of CVs already made only (contact_clean.go)
+		}
+	}
+	return s
+}
+
 // ClientCVs are a candidate's CVs that may go to a client.
 type ClientCVs struct {
 	Reference string // names the candidate without their name: "Candidate C-4F2K9Q"
@@ -110,6 +127,12 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 		return out, err
 	}
 	who := theirsOf(cand, sent)
+	var own agencyOwn
+	if len(rows) > 0 {
+		if own, err = m.svc.agencyOwn(ctx, tx); err != nil {
+			return out, err
+		}
+	}
 	for _, cv := range cvs {
 		row, here := made[cv.ID]
 		if row.IncludeSalary && !p.Can(api.PermissionCandidatesCompensationRead) { // said before its file is read (refused to them)
@@ -123,6 +146,9 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 		item.Text, item.Checked = allText(cv)
 		item.Shows = showsOf(item.Text, who)
 		item.Shows.Salary = item.Shows.Salary || row.IncludeSalary
+		if here { // HyPlug wrote it: any way to reach someone on it is the candidate's, but for the agency's own
+			item.Shows = item.Shows.with(contactsIn(own.takenOut(item.Text, who), who))
+		}
 		out.Items = append(out.Items, item)
 	}
 	return out, nil
