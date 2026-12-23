@@ -29,7 +29,7 @@ const started = {
 };
 
 describe("checking employment on LinkedIn", () => {
-  it("starts from LinkedIn's number for the company when HyPlug keeps it: its page is not opened (1.254.5)", async () => {
+  it("starts from LinkedIn's number for the company when HyPlug keeps it: its page is not opened (1.254.7)", async () => {
     const asked = companion((action, args) => (action === "employment"
       ? { result: { url: args.url, company_url: args.company_url, company_id: args.company_id, joined: "2019-04", left: "", current: true } } : { error: `unexpected ${action}` }));
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: started.companyUrl, linkedinCompanyId: "123456", linkedinCompanyName: "Maju Logistik", readAt: "2026-12-01T00:00:00Z", due: false } }));
@@ -44,7 +44,7 @@ describe("checking employment on LinkedIn", () => {
     expect(get).toHaveBeenCalledWith("/v1/companies/{companyId}/linkedin-number", { params: { path: { companyId: "comp_1" } } });
   });
 
-  // A role typed in on LinkedIn matches by LinkedIn's name for the company, which numbers noted before 1.254.5 may lack.
+  // A role typed in on LinkedIn matches by LinkedIn's name for the company, which numbers noted before 1.254.7 may lack.
   it("reads the company's page first when the number is kept without LinkedIn's name, and sends that name too", async () => {
     const asked = companion((action, args) => (action === "companyId" ? { result: { company_url: args.company_url, company_id: "123456", company_name: "Maju Logistik" } }
       : { result: { url: args.url, company_url: args.company_url, company_id: args.company_id, joined: "2017-08", left: "", current: true, matched_by_name: true } }));

@@ -197,7 +197,7 @@ describe("Find on LinkedIn in Job leads", () => {
     expect(companion.asked.some((a) => a.action === "jobSearchBegin")).toBe(false);
   });
 
-  it("a company's jobs by its kept number: its page is opened only when none are found and that is asked (1.254.5)", async () => {
+  it("a company's jobs by its kept number: its page is opened only when none are found and that is asked (1.254.7)", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: "https://www.linkedin.com/company/maju-foods/", linkedinCompanyId: "11", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
     leads();
@@ -223,7 +223,7 @@ describe("Find on LinkedIn in Job leads", () => {
     expect(screen.queryByRole("button", { name: /LinkedIn page again/ })).toBeNull();
   });
 
-  it("offers to check the company's page when the search by its kept number failed, not when a sign-in is needed (1.254.5)", async () => {
+  it("offers to check the company's page when the search by its kept number failed, not when a sign-in is needed (1.254.7)", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: "https://www.linkedin.com/company/maju-foods/", linkedinCompanyId: "11", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
     vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
     leads();

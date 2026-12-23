@@ -447,7 +447,7 @@ paths:
     get:
       operationId: getCompanyLinkedinNumber
       tags: [companies]
-      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.5)
+      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.7)
       description: >
         LinkedIn's number for a company never changes, so once the companion
         has read it from the company's LinkedIn page it is kept for the whole
@@ -1045,7 +1045,7 @@ components:
       properties:
         companyUrl: { type: string, description: "The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case." }
         linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company." }
-        linkedinCompanyName: { type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.5): a page that uses the name too reads the company's page again first." }
+        linkedinCompanyName: { type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.7): a page that uses the name too reads the company's page again first." }
         readAt: { type: string, format: date-time, description: When it was last read from the page. }
         due: { type: boolean, description: "Read over 180 days ago: read it again first; if that fails, this one is still good to use." }
     CompanyLinkedinNumberOrNone:

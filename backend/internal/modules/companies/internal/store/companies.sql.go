@@ -747,7 +747,7 @@ const getLinkedinNumber = `-- name: GetLinkedinNumber :one
 SELECT tenant_id, page, linkedin_company_id, linkedin_name, read_at FROM company_linkedin_number WHERE page = $1
 `
 
-// LinkedIn's number for a company, kept by the LinkedIn page it was read from (00342, 1.254.5).
+// LinkedIn's number for a company, kept by the LinkedIn page it was read from (00342, 1.254.7).
 func (q *Queries) GetLinkedinNumber(ctx context.Context, page string) (CompanyLinkedinNumber, error) {
 	row := q.db.QueryRow(ctx, getLinkedinNumber, page)
 	var i CompanyLinkedinNumber

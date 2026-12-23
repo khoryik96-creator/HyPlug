@@ -24,10 +24,6 @@ export function profilePage(raw: string): string {
   }
 }
 
-export function readProfile(url: string): Promise<ProfileRead> {
-  return companionCall<ProfileRead>("profile", { operation_id: operationId(), url });
-}
-
 /** The current role at the company chosen (its LinkedIn page), else their first current role. */
 export function roleAt(roles: Role[], companyLinkedin: string | null | undefined): Role | undefined {
   const page = companyPage(companyLinkedin ?? "");

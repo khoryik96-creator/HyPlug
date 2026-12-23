@@ -1,11 +1,11 @@
 // LinkedIn's number for a company, for every search and check that starts
-// from it (1.254.5). It never changes, so the one HyPlug keeps for the whole
+// from it (1.254.7). It never changes, so the one HyPlug keeps for the whole
 // agency is used at once; only a company without one has its LinkedIn page
 // opened by the companion, in the recruiter's browser, and what it reads is
 // kept for everyone. One kept over 180 days ago is read again first, and
 // used as it is if that fails: a LinkedIn page the companion cannot read
 // today stops nothing that was read before. So is one kept without the name
-// LinkedIn shows for the company (noted before 1.254.5 by a contact's check or
+// LinkedIn shows for the company (noted before 1.254.7 by a contact's check or
 // a client's pull), where that name is used too.
 import { api, type Schemas, unwrap } from "../api/client";
 import { companionCall, operationId } from "../companion";
