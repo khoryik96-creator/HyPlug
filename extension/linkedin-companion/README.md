@@ -142,10 +142,18 @@ and Connect refused for ever, F5 or not. Now:
   agree with the title, and the address's words, a page loaded at this address
   or the time since the address changed must bear it out; the last person's
   name at an address without it is refused, however long it stays, and so is
-  the next person of the same name without such a link.
+  the next person of the same name without such a link. A page loaded at this
+  address counts only while the address has not changed since (a page still
+  being received when the next person is clicked is the last one's).
+- The last person is a person: after a search, a post or a job ad there is
+  none, as its title often says the very name clicked there. So someone found
+  by searching their name is not taken for the last person, nor is someone
+  left and come back to at once (Home by mistake, LinkedIn's own invitation).
 - The name is read from a heading on screen (a hidden h1 is none), else from
   the heading or text in the page that is the name the title gives, also with
-  more behind it ("Dana Lim | PMP"; the note has only the name).
+  more behind it ("Dana Lim | PMP"; the note has only the name). It must head
+  the page: after a plain link to a person (a suggestion's or a search
+  result's photo) or below the last person's name it is not the profile's own.
 - The top card stops where other people's cards begin, when LinkedIn draws one
   section round the page. So the Connect in its strip "Connect if you know
   each other" is found, named or not. An unnamed Connect whose nearest block

@@ -16,10 +16,15 @@
  *    not be another than a title that is new, nor the last person's
  *    (lastName) at an address without it (a card half redrawn). With no such
  *    link, the name must be on the page and agree with the title, and the
- *    address's words, a page loaded at this address, or the time since the
- *    address changed must bear it out; time alone never tells two people of
- *    one name apart. Waited for; never agreeing: nothing pressed
- *    ('profile-mismatch'). Checked again just before Connect is pressed.
+ *    address's words, a page loaded at this address (and not left since), or
+ *    the time since the address changed must bear it out; time alone never
+ *    tells two people of one name apart. A name that is no h1 is looked for by
+ *    the title's: it must head the page, not stand in a suggestion or a
+ *    search result (dom.js places()) nor below the last person's. lastName is
+ *    a person's, '' after a search, a post or a job ad, whose title often says
+ *    the very person clicked there and is nobody's name. Waited for; never
+ *    agreeing: nothing pressed ('profile-mismatch'). Checked again just before
+ *    Connect is pressed.
  * 1. The note's {name}/{first}, {fullname}/{full} and {last} are filled from
  *    the person's name (none found: 'profile-name').
  * 2. This profile's Connect, in its top card or its More menu ('find-connect';
@@ -62,22 +67,27 @@
     const changed = Number.isFinite(opts?.since); // the worker saw the address change that long before the run
     const since = changed || staleTitle ? (opts.since || 0) + Date.now() - began : Infinity;
     const same = !!staleTitle && ns.bareTitle(document.title) === ns.bareTitle(staleTitle);
-    // Loaded at this address (a new tab, a reload): nothing in it can be the last person's.
+    // Loaded at this address (a new tab, a reload), which has not changed since: nothing in it can be the last person's.
     const nav = performance.getEntriesByType?.('navigation')[0];
-    const loaded = changed && !!nav?.domInteractive && performance.now() - nav.domInteractive <= since + 500;
+    const loaded = changed && !!nav && ns.key(nav.name) === ns.key(opts.profile) && performance.now() - nav.responseStart <= since + 1000;
     const named = ns.addressNames(d.slug, ns.titleName(name) || name);
     const last = !!lastName && ns.sameName(name, lastName);
     const hop = /^acoa/.test(lastSlug); // from a member number: the last name may be this same person's
-    const unknown = same && !lastName; // the title may be the last person's: who came before is not known
+    // Nothing tells the page from who came before, who is not known (lastName '': a page of nobody's, as a search).
+    const unknown = !lastName && (same || (opts?.lastName === undefined && !expectName));
+    const head = !!h && h.kind !== 'text'; // plain text that agrees with a title of before may be anything: a search's words, "Finance Manager"
     const why = () => {
       if (links.other) return 'the card links to another profile';
       const title = expectName || (staleTitle ? ns.titleName(document.title) : '');
       // Beside a link of their own, only a title that is new speaks against the name on the page.
       if (title && !(links.own && same && h) && !ns.sameName(name, title)) return 'heading and title disagree';
       if (since === Infinity || loaded) return '';
-      // Nobody named: the title only agrees with itself, and the card may still be the last person's.
-      if (!h && (!links.own || (lastName && d.said(lastName)))) return 'no name on the page yet';
-      if (!named && ((last && !(links.own && hop)) || (unknown && !(links.own && h)))) return "may still be the last person's";
+      // Nobody named: the title only agrees with itself, and the card may still be the last person's. One of before may name
+      // somebody else, or be a search's words.
+      if (!h && (!links.own || (same && !(named && lastName)) || (lastName && d.said(lastName)))) return 'no name on the page yet';
+      // Every name but an h1 is found by the title's: the last person's, further up, still heads the page.
+      if (h && h.kind !== 'h1' && lastName && !last && d.saidBefore(lastName, h.el)) return "the last person's name still heads the page";
+      if (!named && ((last && !(links.own && hop)) || (unknown && !(links.own && head)))) return "may still be the last person's";
       if (last && !hop && !links.own) return 'the last person has the same name';
       const need = links.own ? ((last && !(named && hop)) || (unknown && !named) ? 5000 : h ? 0 : 2000)
         : !same && !last ? (named ? 0 : 2000) : named && !last ? 2000 : 10000;

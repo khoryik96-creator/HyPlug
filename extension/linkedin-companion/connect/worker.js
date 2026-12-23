@@ -117,15 +117,16 @@
 
   /**
    * What the tab's changes say of whose page it is (sidepanel.js): the name its title gives (expectName), or the title
-   * it still has from before its address changed (staleTitle); how long ago the address changed (since); and whose page
-   * the tab showed before (lastName, lastSlug), which the page must not still be showing. connect/page.js decides.
+   * it still has from before its address changed (staleTitle); how long ago the address changed (since); and the last
+   * person whose page the tab showed (lastName, lastSlug), which the page must not still be showing: a person's name
+   * only, never the title of a search or a post ('' after one; none when not known). connect/page.js decides.
    */
   async function expected(tab, url) {
     const seen = await globalThis.hyplugSidePanel.titleOf(tab).catch(() => null);
     if (!seen || profileKey(seen.url) !== url) return {};
     const own = globalThis.hyplugSidePanel.profileOf(tab.url); // a section's title may name the section
     return {...(seen.stale ? {staleTitle: String(tab.title ?? '')} : own && seen.name ? {expectName: seen.name} : {}),
-      ...(seen.at ? {since: Math.max(0, Date.now() - seen.at)} : {}), ...(seen.last ? {lastName: seen.last} : {}),
+      ...(seen.at ? {since: Math.max(0, Date.now() - seen.at)} : {}), ...(seen.person === undefined ? {} : {lastName: seen.person}),
       // A member number whose own name was never seen there says nothing of whether the last name is this person's.
       ...(profileKey(seen.from) && (seen.via || !memberId(profileKey(seen.from))) ? {lastSlug: decodeURIComponent(profileKey(seen.from).split('/in/')[1])} : {})};
   }

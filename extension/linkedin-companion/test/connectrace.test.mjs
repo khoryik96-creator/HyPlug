@@ -297,3 +297,34 @@ test("a member number goes with the run only when the last name was read there: 
     assert.deepEqual([lastName, lastSlug], want, String(title));
   }
 });
+
+test("the title of a search, a post or a job ad is never the last person's name: she is found by searching her own", async () => {
+  const search = 'https://www.linkedin.com/search/results/people/?keywords=ana%20lim';
+  const visit = async steps => {
+    const {b, panel, show, injected} = setup();
+    show('https://www.linkedin.com/feed/');
+    b.tabs.get(20).title = 'Feed | LinkedIn';
+    await panel('panelState');
+    for (const [url, title] of steps) {
+      b.navigate(20, url);
+      if (title) { b.tabs.get(20).title = title; b.listeners.updated.forEach(f => f(20, {title}, {...b.tabs.get(20)})); }
+    }
+    await panel('connect', {note: 'Hi'});
+    const {lastName, expectName, staleTitle} = plain(injected.at(-1).args)[1];
+    return {lastName, expectName, staleTitle};
+  };
+  const hers = [ana, 'Ana Lim | LinkedIn'], his = [ben, 'Ben Ong | LinkedIn'], is = 'Ana Lim';
+  for (const [url, title] of [[search, '"ana lim" | Search | LinkedIn'], [search, 'ana lim maju | Search | LinkedIn'],
+    ['https://www.linkedin.com/feed/update/urn:li:activity:1/', 'Ana Lim on LinkedIn: We are hiring'], ['https://www.linkedin.com/jobs/view/123/', 'Finance Manager | Ana Lim | LinkedIn']]) {
+    assert.deepEqual(await visit([[url, title], hers]), {lastName: '', expectName: is, staleTitle: undefined}, title);
+    assert.deepEqual(await visit([his, [url, title], hers]), {lastName: '', expectName: is, staleTitle: undefined}, 'nor the person before the search');
+  }
+  // A page LinkedIn never drew (its title never came) is no page between: the card may still be his.
+  assert.deepEqual(await visit([his, [search, ''], hers]), {lastName: 'Ben Ong', expectName: is, staleTitle: undefined});
+  assert.deepEqual(await visit([his, [search, ''], [ana, '']]), {lastName: 'Ben Ong', expectName: undefined, staleTitle: 'Ben Ong | LinkedIn'});
+  // Back on her own page from one: she is not her own last person.
+  assert.deepEqual(await visit([hers, ['https://www.linkedin.com/feed/', ''], [ana, '']]), {lastName: '', expectName: is, staleTitle: undefined});
+  const other = 'https://www.linkedin.com/in/xk29-qz';
+  assert.deepEqual(await visit([hers, [other, ''], [ana, '']]), {lastName: is, expectName: is, staleTitle: undefined}, 'another person between may have her name');
+  assert.deepEqual(await visit([hers, ['https://www.linkedin.com/feed/', ''], [ana, ''], [ben, '']]), {lastName: is, expectName: undefined, staleTitle: 'Ana Lim | LinkedIn'}, 'but the next one\'s');
+});

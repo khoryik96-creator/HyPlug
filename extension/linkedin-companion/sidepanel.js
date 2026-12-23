@@ -40,8 +40,9 @@
 
   // Per tab, on LinkedIn: the person, job ad or page its address shows (key), since when (at), and its title: whether it
   // is still the one from before the address changed (stale), when it changed (titleAt) and from what (was); and whose
-  // page came before (last: the name, from: the address, via: a member number with a title of its own, so maybe this
-  // same person). Kept over a stop of the worker (storage.session).
+  // page came before (last: what its title said; person: the last profile's name, '' after a page of nobody's, none when
+  // not known; owner: the address that title belongs to; from: the address just before; via: a member number with a title
+  // of its own, so maybe this same person). Kept over a stop of the worker (storage.session).
   const TITLES = 'hyplugTabTitles';
   const EARLY_MS = 3000; // a title that came this shortly before the address is the next page's
   const SETTLED_MS = 5000; // an address with the same title this long is not between two people any more
@@ -68,8 +69,16 @@
   /** Whom or what a title names, to tell two apart: a person by name, any other page by its whole title. */
   const called = (key, title) => (key.includes('/in/') ? nameOf(title) : bare(title));
 
+  // Back on the page the last person's title is from, with no other person between: there is no last person.
   const view = (seen, title) => ({url: seen.key, name: nameOf(title), said: called(seen.key, title), stale: seen.stale && title === seen.title,
-    at: seen.at, last: seen.last, from: seen.from, via: seen.via});
+    at: seen.at, last: seen.last, person: seen.owner === seen.key && !seen.from.includes('/in/') ? '' : seen.person, from: seen.from, via: seen.via});
+
+  /**
+   * What a page the tab leaves tells of the next one: last, person and owner as above, from its own title (settled), else
+   * from the page before it. A search, a post or a job ad is nobody's: its title often says the very person clicked there.
+   */
+  const left = (seen, title, settled) => ({from: seen.key, last: settled ? called(seen.key, title) : seen.last, owner: settled ? seen.key : seen.owner,
+    person: !settled ? seen.person : seen.key.includes('/in/') ? nameOf(title) || undefined : ''});
 
   function note(tabId, change, tab, now) {
     const seen = titles.get(tabId);
@@ -83,8 +92,10 @@
       const own = !settled ? '' : title === seen.title ? seen.was : seen.title;
       const early = !!title && !!own && called(key, own) !== called(key, title)
         && (title !== seen.title || (now - seen.titleAt < EARLY_MS && seen.titleAt - seen.at > EARLY_MS));
-      titles.set(tabId, {key, at: now, title, titleAt: now, was: '', stale: change.title === undefined && !early,
-        last: settled ? called(seen.key, early ? own : seen.title) : seen?.last || '', from: seen?.key || '', via: settled && !early && memberId(seen.key)});
+      // Back where that title is from, before the page between had one (Home by mistake, LinkedIn's own invitation closed).
+      const back = !settled && !!seen && seen.owner === key && title === seen.title;
+      titles.set(tabId, {key, at: now, title, titleAt: now, was: '', stale: change.title === undefined && !early && !back,
+        ...(seen ? left(seen, early ? own : seen.title, settled) : {last: '', from: ''}), via: settled && !early && memberId(seen.key)});
       return true;
     }
     if (change.title === undefined || !seen) return false;
@@ -106,7 +117,7 @@
     if (!key) return null;
     let seen = titles.get(tab.id);
     if (seen && seen.key !== key) { // its change is on its way
-      seen = {key, at: Date.now(), title, stale: true, last: called(seen.key, seen.title), from: seen.key};
+      seen = {key, at: Date.now(), title, stale: true, ...left(seen, seen.title, shows(view(seen, seen.title)))};
     } else if (!seen) { // open since before the companion looked
       seen = {key, at: 0, title, titleAt: 0, was: '', stale: false, last: '', from: '', via: false};
       titles.set(tab.id, seen);

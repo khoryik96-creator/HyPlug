@@ -161,6 +161,18 @@ test("a member number turned into the person's own address keeps their name", as
   assert.equal(await odd.shown(), 'Dana Lim', 'the page has settled');
 });
 
+test("another page opened and left before it had a title of its own is no last person: back, the name is there at once", async () => {
+  for (const between of ['https://www.linkedin.com/feed/', 'https://www.linkedin.com/preload/custom-invite/?vanityName=xk29-qz', arif + '/']) {
+    const t = tabOf('https://www.linkedin.com/in/xk29-qz/', 'Dana Lim');
+    await t.open();
+    t.moves(between); t.wait(1200);
+    t.moves('https://www.linkedin.com/in/xk29-qz/');
+    assert.equal(await t.shown(), 'Dana Lim', between);
+    t.moves(arif + '/'); t.wait(60000);
+    assert.equal(await t.shown(), '', 'and still never the next person');
+  }
+});
+
 test('a reload keeps the name: nothing is left of the last person', async () => {
   const t = tabOf(arif + '/', 'Arif Rahman');
   await t.open();
