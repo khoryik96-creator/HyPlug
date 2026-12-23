@@ -11,11 +11,17 @@ const {chromium} = require('@playwright/test');
 export const FILES = ['connect/dom.js', 'connect/find.js', 'connect/note.js', 'connect/send.js', 'connect/page.js'];
 const code = FILES.map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n;\n');
 
-/** Chromium: HP_E2E_CHROMIUM, the machine's Google Chrome (CI runners have it), else Playwright's own. */
-export async function launch() {
+/** Chromium: HP_E2E_CHROMIUM, the machine's Google Chrome (CI runners have it), else Playwright's own. args: more of its switches. */
+export async function launch(args = []) {
   const exe = process.env.HP_E2E_CHROMIUM || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => existsSync(p));
-  return chromium.launch(exe ? {executablePath: exe} : {});
+  return chromium.launch({args, ...(exe ? {executablePath: exe} : {})});
 }
+/**
+ * launch()'s switches for pages given a real site's address and served here (page.route): Chrome connects to that site
+ * ahead of a page all the same, and asks it for its icon, which page.route never sees. With no proxy and no name found,
+ * nothing leaves the machine.
+ */
+export const OFFLINE = ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND'];
 
 /** A page with html, the connect files loaded (as Chrome injects them: again on every run). */
 export async function open(browser, html) {

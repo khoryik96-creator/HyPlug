@@ -81,8 +81,8 @@ async function main() {
   const options = {way: v.way, seed: Number(v.seed), size: v.size || (v.chromium ? 'small' : 'usual')}, started = Date.now();
   let rows;
   if (v.chromium) {
-    const {launch} = await import('../livepage.mjs');
-    const browser = await launch();
+    const {OFFLINE, launch} = await import('../livepage.mjs');
+    const browser = await launch(OFFLINE);
     try { rows = await drill({...options, reads, open: p => chromiumTab(browser, p)}); } finally { await browser.close(); }
   } else rows = await inThreads(options, reads, Math.max(1, Math.min(Number(v.threads) || 1, reads.length)));
   if (v.rows) writeFileSync(v.rows, JSON.stringify(rows, null, 1));

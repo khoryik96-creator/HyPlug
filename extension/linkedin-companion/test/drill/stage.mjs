@@ -47,6 +47,7 @@ const BLOCK = new Set(['HTML', 'BODY', 'DIV', 'P', 'SECTION', 'MAIN', 'ASIDE', '
   'FIGURE', 'FORM', 'HR', 'BLOCKQUOTE', 'FIELDSET', 'DIALOG', 'ADDRESS', 'DETAILS', 'SUMMARY', 'PRE']);
 const DISPLAY = {LI: 'list-item', TABLE: 'table', TBODY: 'table-row-group', THEAD: 'table-header-group', TR: 'table-row', TD: 'table-cell', TH: 'table-cell',
   BUTTON: 'inline-block', INPUT: 'inline-block', SELECT: 'inline-block', TEXTAREA: 'inline-block'};
+const PICTURE = /^(?:IMG|INPUT|SVG)$/i;
 const LINE = new Set(['block', 'flex', 'list-item', 'table', 'table-caption', 'flow-root', 'grid']);
 
 /** JSDOM with the drawing a browser would do (classes: the page's looks). */
@@ -109,21 +110,22 @@ export function drawn(window, classes) {
     if (node.nodeType === 3) { if (visibility(node.parentElement || node.parentNode.host) !== 'hidden') out.push(node.nodeValue); return; }
     if (node.nodeType !== 1) return;
     const d = display(node);
-    if (d === 'none' || node.tagName === 'IMG' || node.tagName === 'INPUT') return;
+    if (d === 'none') return;
+    if (PICTURE.test(node.tagName)) { out.push(LINE.has(d) ? -1 : '\uFFFC'); return; } // a picture in a line keeps the space beside it
     if (node.tagName === 'BR') { out.push(1); return; }
     const breaks = node.tagName === 'P' ? 2 : LINE.has(d) ? 1 : 0;
     if (breaks) out.push(-breaks);
     if (!node.shadowRoot) for (const c of node.childNodes) collect(c, out);
     if (breaks) out.push(-breaks);
     if (d === 'table-cell' && node.nextElementSibling) out.push('\t');
-    if (d === 'table-row' && node.nextElementSibling) out.push(-1);
+    if (d === 'table-row' && node.nextElementSibling) out.push(1);
   };
   Object.defineProperty(window.HTMLElement.prototype, 'innerText', {configurable: true, get() {
     if (!rendered(this)) return this.textContent;
     const out = [];
     if (!this.shadowRoot) for (const c of this.childNodes) collect(c, out);
     let text = '', line = '', need = 0;
-    const end = () => { const l = line.replace(/[ \n\r]+/g, ' ').replace(/^ | $/g, ''); line = ''; if (!l) return; text += (text ? '\n'.repeat(need) : '') + l; need = 0; };
+    const end = () => { const l = line.replace(/[ \n\r]+/g, ' ').replace(/^ | $/g, '').replaceAll('\uFFFC', ''); line = ''; if (!l) return; text += (text ? '\n'.repeat(need) : '') + l; need = 0; };
     for (const p of out) {
       if (typeof p === 'string') line += p;
       else if (p < 0) { end(); need = Math.max(need, -p); } else { end(); need++; }

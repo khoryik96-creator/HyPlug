@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {after, before, test} from 'node:test';
 
-import {launch} from '../livepage.mjs';
+import {OFFLINE, launch} from '../livepage.mjs';
 import {BASES, READS, page, pages, together} from './compose.mjs';
 import {drill, one, scoreOf} from './drill.mjs';
 import {ACTIONS, throughWorker} from './live.mjs';
@@ -16,12 +16,15 @@ import {hash, random} from './tree.mjs';
 
 const label = p => `${p.read}/${p.model.id}/${p.base}/${p.redesigns.join('+')}`;
 
-/** Every element of the drawn page, the shadow roots' too: its tag, whether it is drawn and visible, and its text (runs in the page). */
+/**
+ * Every element of the drawn page, the shadow roots' too: its tag, whether it is drawn and visible, and its text (runs in
+ * the page). A space a browser leaves at a line's end is left out: no reader goes by it.
+ */
 function everything() {
   const out = [];
   const go = root => { for (const e of root.querySelectorAll('*')) {
     if (e.tagName === 'STYLE') continue;
-    out.push([e.tagName, !!e.getClientRects().length, getComputedStyle(e).visibility, e.innerText ?? ''].join('|'));
+    out.push([e.tagName, !!e.getClientRects().length, getComputedStyle(e).visibility, (e.innerText ?? '').replace(/ *\n */g, '\n').trim()].join('|'));
     if (e.shadowRoot) go(e.shadowRoot);
   } };
   go(document.body);
@@ -115,7 +118,7 @@ test('on the pages as LinkedIn draws them today, today\'s companion gives no wro
 
 // Chromium: what is drawn, visible and written is what the drill told JSDOM, and the readers answer the same.
 let browser;
-before(async () => { browser = await launch(); });
+before(async () => { browser = await launch(OFFLINE); });
 after(() => browser?.close());
 
 test('a real browser draws, hides and words the pages as the drill does in JSDOM', async () => {
