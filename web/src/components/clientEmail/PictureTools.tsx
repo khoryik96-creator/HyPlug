@@ -44,10 +44,17 @@ function setLink(img: HTMLImageElement, href: string) {
 }
 
 /** Takes the picture out, and its link when that held nothing else. */
-function takeOut(img: HTMLImageElement) {
+export function takeOut(img: HTMLImageElement) {
   const link = img.closest("a");
   img.remove();
   if (link && link.textContent.trim() === "" && !link.querySelector("img")) link.remove();
+}
+
+/** Backspace or Delete while a clicked picture is what is selected: the picture goes, not the letter before it or the words beside it. */
+export function deletesPicture(e: React.KeyboardEvent, img: HTMLImageElement): boolean {
+  if (e.key !== "Backspace" && e.key !== "Delete") return false;
+  const at = window.getSelection()?.anchorNode;
+  return at === img || (at instanceof HTMLAnchorElement && at === img.closest("a"));
 }
 
 export function PictureTools({ img, change, onDone }: { img: HTMLImageElement; change: (make: () => void) => void; onDone: () => void }) {

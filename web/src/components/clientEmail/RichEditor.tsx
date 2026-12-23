@@ -13,7 +13,7 @@ import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 import { useEditorHistory } from "./editorHistory";
 import { blockAt, ownPartEnd } from "./editorPlaces";
-import { PictureTools } from "./PictureTools";
+import { deletesPicture, PictureTools, takeOut } from "./PictureTools";
 import { useTableResize } from "./tableResize";
 import { updateCandidates } from "./candidateRows";
 import { type OnPicture, usePictures } from "./usePictures";
@@ -197,6 +197,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   };
   // Tab in a table goes to the next cell (Shift+Tab the one before), and adds a row after the last, as in Word and Outlook.
   const keyDown = (e: React.KeyboardEvent) => {
+    if (picked?.isConnected && deletesPicture(e, picked)) {
+      e.preventDefault();
+      step(() => { takeOut(picked); });
+      setPicked(null);
+      return;
+    }
     const sel = window.getSelection();
     const cell = e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && sel && sel.rangeCount > 0 ? cellAt(box.current, sel.getRangeAt(0)) : null;
     if (!cell) { history.onKeyDown(e); return; }

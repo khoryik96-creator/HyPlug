@@ -61,6 +61,15 @@ describe("a signature pasted with its pictures", () => {
     expect(taken(`<p>${dot}Dana Lim</p>${logo}${logo}`, `{\\rtf1 {\\pict\\pngblip ${hex}}}`)).toEqual([[], 2]);
   });
 
+  it("takes a line drawn with a picture, and says nothing of a spacer it cannot have", () => {
+    const line = '<img width=480 height=2 src="file:///C:/image002.png" alt="Line">', logo = '<img width=200 height=50 src="file:///C:/image001.png" alt="Logo">';
+    const pict = `{\\pict\\pngblip ${hex}}`;
+    const taken = (html: string, more: { rtf?: string; files?: File[] }) => { const got = pastedPictures(clip(`<p>Dana Lim</p>${html}`, more)); return [got?.pictures.map((p) => [p.name, p.width, p.height]), got?.lost]; };
+    expect(taken(line, { rtf: `{\\rtf1 ${pict}}` })).toEqual([[["Line", 480, 2]], 0]);
+    expect(taken(logo + line, { rtf: `{\\rtf1 ${pict}${pict}}` })).toEqual([[["Logo", 200, 50], ["Line", 480, 2]], 0]);
+    expect(taken(logo + line, { files: [file()] })).toEqual([[["Logo", 200, 50]], 0]); // the logo's is not taken for the line's
+  });
+
   it("takes a picture on its own, with the link it was copied with", () => {
     const got = pastedPictures(clip('<a href="https://northwind.example"><img src="https://northwind.example/b.png" width="300"></a>', { files: [file()] }));
     expect(got?.pictures).toEqual([expect.objectContaining({ name: "Picture", width: 300 })]);

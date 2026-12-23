@@ -15,9 +15,22 @@ function pictureOf(width: number, height: number) {
   });
   return new File(["x"], "linkedin.png", { type: "image/png" });
 }
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("a picture made ready", () => {
+  it("draws a line made of a dot of colour as the line it was, not as a square as high as it is wide", async () => {
+    const drew: number[][] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: (...a: number[]) => { drew.push(a.slice(1)); } } as unknown as null);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => { done(new Blob(["line"], { type: "image/png" })); });
+    const ready = await readyPicture(pictureOf(1, 1), "Line", 480, { height: 2, most: undefined });
+    expect(drew).toEqual([[0, 0, 960, 4]]);
+    expect([ready.width, await ready.file.text()]).toEqual([480, "line"]);
+    drew.length = 0;
+    await readyPicture(pictureOf(480, 2), "Line", 480, { height: 2, most: undefined }); // its own proportions: as it is
+    await readyPicture(pictureOf(1200, 300), "Banner", 480, { height: 60, most: undefined }); // a picture to look at keeps its own
+    expect(drew).toEqual([]);
+  });
+
   const width = async (blob: Blob, ...asked: [number?, { height?: number; most?: number }?]) =>
     (await readyPicture(blob, "Picture", asked[0], { height: asked[1]?.height, most: asked[1]?.most })).width;
 

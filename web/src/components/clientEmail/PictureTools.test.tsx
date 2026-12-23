@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PictureTools } from "./PictureTools";
+import { RichEditor } from "./RichEditor";
 
 afterEach(() => { cleanup(); document.body.innerHTML = ""; });
 
@@ -57,5 +58,20 @@ describe("a picture's link", () => {
     expect(without(`<p>${NW}<span><img id="it"> Northwind Trading</span></a></p>`)).toBe(`<p>${NW}<span> Northwind Trading</span></a></p>`); // as Word writes a link
     expect(without(`<p>${NW}<img id="a"><img id="it"></a></p>`)).toBe(`<p>${NW}<img id="a"></a></p>`);
     expect(without(`<p>Dana ${NW}<span><img id="it"></span></a></p>`)).toBe("<p>Dana </p>");
+  });
+});
+
+describe("a picture clicked", () => {
+  it.each(["Backspace", "Delete"])("goes with %s, and Undo brings it back; the words beside it stay", (key) => {
+    render(<RichEditor html={'<div>Dana Lim<a href="https://northwind.example/"><img data-banner-id="ebn_01jdx3p4q5r6s7t8v9w0x1y2z3" src="blob:logo"> Northwind</a></div>'} resetKey={0}
+      onChange={() => undefined} onPicture={() => Promise.resolve("")} />);
+    const box = screen.getByRole("textbox", { name: "Message" }), img = box.querySelector("img");
+    if (!img) throw new Error("no picture");
+    fireEvent.click(img);
+    expect(fireEvent.keyDown(box, { key }), "not left to the browser, which takes the letter before it").toBe(false);
+    expect(box.innerHTML).toBe('<div>Dana Lim<a href="https://northwind.example/"> Northwind</a></div>');
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(box.querySelectorAll("a > img")).toHaveLength(1);
+    expect(fireEvent.keyDown(box, { key }), "with the cursor in the words, the browser's own").toBe(true);
   });
 });

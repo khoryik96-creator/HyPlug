@@ -81,8 +81,12 @@ function shownAs(img: Element): Shown {
   return { width: width && Math.max(1, Math.round(Math.min(width, most ?? width))), height: size("height"), most };
 }
 
+const sides = (img: Element) => [img.getAttribute("width"), img.getAttribute("height")].filter((v) => v !== null);
+const barely = (side: string) => /^\s*[012]\s*(?:px)?\s*$/.test(side);
 /** A dot that only tells the sender the email was read, not a picture anyone sees. */
-const dot = (img: Element) => [img.getAttribute("width"), img.getAttribute("height")].some((v) => v !== null && /^\s*[012]\s*(?:px)?\s*$/.test(v));
+const dot = (img: Element) => sides(img).length > 0 && sides(img).every(barely);
+/** One side of it next to nothing: a line drawn with a picture, or an unseen spacer (nothing to say when it could not be copied). */
+const thin = (img: Element) => sides(img).some(barely);
 
 let keys = 0;
 const newKey = () => { keys += 1; return `p${String(keys)}`; };
@@ -105,10 +109,10 @@ export function pastedPictures(data: DataTransfer): PastedPictures | null {
   }
   if (!source) return null;
   const unnamed = [...source.querySelectorAll("img")].filter((img) => bytesOf(img.getAttribute("src") ?? "") === null && !img.dataset.bannerId);
-  const seen = unnamed.filter((img) => !dot(img));
+  const each = [unnamed, unnamed.filter((img) => !dot(img)), unnamed.filter((img) => !thin(img))];
   // Told apart by their order only when none is missing: never one picture in another's place. Outlook copies the dots along, too.
-  const inOrder: Blob[] = seen.length === 0 ? [] : files.length === unnamed.length || files.length === seen.length ? files : rtfPictures(data.getData("text/rtf"));
-  const named = [unnamed, seen].find((some) => some.length === inOrder.length) ?? [];
+  const inOrder: Blob[] = unnamed.every(dot) ? [] : files.length > 0 && each.some((some) => some.length === files.length) ? files : rtfPictures(data.getData("text/rtf"));
+  const named = each.find((some) => some.length === inOrder.length) ?? [];
   unnamed.forEach((img) => { img.setAttribute("data-nth", String(named.indexOf(img))); }); // pastedHtml reads the HTML anew
   const pictures: PastedPictures["pictures"] = [];
   let lost = 0;
@@ -124,7 +128,7 @@ export function pastedPictures(data: DataTransfer): PastedPictures | null {
       }
       const nth = img.getAttribute("data-nth");
       const blob = nth === null ? bytesOf(img.getAttribute("src") ?? "") : inOrder[Number(nth)] ?? null;
-      if (!blob) { lost += 1; return null; }
+      if (!blob) { if (!thin(img)) lost += 1; return null; }
       const key = newKey();
       pictures.push({ key, blob, name: img.getAttribute("alt")?.trim().slice(0, 60) || "Picture", ...size });
       out.setAttribute("data-adding", key);
