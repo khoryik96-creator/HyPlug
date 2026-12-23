@@ -25,7 +25,7 @@ function fontAt(box: HTMLElement, node: Node | null): string {
     size ||= el.style.fontSize;
   }
   // "Segoe UI" is a name without its quotes too; nothing else ends a style.
-  family = family.replace(/["';<>]/g, "");
+  family = family.replace(/["';<>&]/g, "");
   return `${family ? `;font-family:${family}` : ""}${/^[\w.%]+$/.test(size) ? `;font-size:${size}` : ""}`;
 }
 

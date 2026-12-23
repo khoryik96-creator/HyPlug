@@ -88,13 +88,13 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   };
 
   /** The message with its pictures as they are now (an upload ended, a step came back): shown and reported, no step of its own. */
-  const settled = () => {
+  function settled() {
     if (!box.current) return;
     show();
     reported.current = box.current.innerHTML;
     history.amend();
     onChange(reported.current);
-  };
+  }
 
   useEffect(() => {
     if (!box.current) return;
@@ -138,7 +138,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   }, [resetKey, vals, fields]);
 
   const remember = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(tableSpot(box.current, cursor.current)); } };
-  const changed = (typing?: unknown) => {
+  function changed(typing?: unknown) {
     remember();
     if (!box.current) return;
     if (box.current.innerHTML !== reported.current) {
@@ -146,7 +146,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       onChange(reported.current);
     }
     history.record(typing === true); // a step Ctrl+Z goes back from (reported early by an input event on the way, too)
-  };
+  }
   const typed = () => {
     box.current?.querySelectorAll<HTMLElement>("[data-missing-detail]").forEach((node)=>{
       const text=node.textContent.trim();

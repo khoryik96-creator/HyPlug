@@ -2997,7 +2997,18 @@ the ad you are viewing, and AI-suggested titles.
   picture is shrunk to fit an email and kept as the person's own, and a click
   on it sets its link and width (1.254.6). Fonts, sizes, colours, lines and the
   spacing of its tables stay as they were, also when Word keeps them in the
-  copy's style block (1.254.7); what cannot be kept is said. In Outlook, the first
+  copy's style block (1.254.7); what cannot be kept is said. **Line spacing**
+  on the message's toolbar sets 1.0, 1.15, 1.5, 2.0, 2.5 or 3.0 for the
+  paragraph the cursor is in or all that is selected (list items and table
+  cells too), ticks the present one, and adds or removes the space before and
+  after a paragraph. **Insert table** takes a size from a small grid (mouse or
+  arrow keys) or typed, up to 12 columns and 50 rows, with a heading row if
+  ticked, and puts the table where the cursor is, as wide as the message. In
+  any table, a pasted one with merged cells and the candidates table too, its
+  tools show: row above, row below, column left, column right, delete row,
+  column or table, and a few cell shadings and line colours; each is one step
+  to undo (1.262.0; notes of a calendar event take line spacing but no
+  tables). In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,

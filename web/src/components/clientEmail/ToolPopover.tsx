@@ -35,12 +35,12 @@ export function ToolPopover({ label, icon, className, kind, tip = label, childre
     document.addEventListener("keydown", escape, true); // before the window around the email hears it
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", escape, true); };
   }, [open]);
-  // Moved sideways if it would run past the window (a phone), its present choice (or its first) with the focus.
+  // Moved sideways if it would run past the screen or the window the email is in (a phone), its present choice (or its first) with the focus.
   useLayoutEffect(() => {
     const el = panel.current;
     if (!open || !el) return;
     const { left, right } = el.getBoundingClientRect();
-    const edge = document.documentElement.clientWidth - 12;
+    const edge = Math.min(document.documentElement.clientWidth, el.closest("dialog")?.getBoundingClientRect().right ?? Infinity) - 12;
     const shift = right > edge ? Math.max(edge - right, 12 - left) : 0;
     if (shift) el.style.transform = `translateX(${String(shift)}px)`;
     (el.querySelector<HTMLElement>("[aria-checked=true], [data-first]") ?? el.querySelector<HTMLElement>(CHOICES))?.focus({ preventScroll: true });

@@ -124,4 +124,16 @@ describe("pasting from other mail and pages", () => {
   it("puts in no words from a picture drawn in the page (SVG)", () => {
     expect(pastedHtml('<p>Location<svg><title>Pin icon</title><style>.a{fill:#333}</style><text>x</text></svg>: Penang</p>')).toBe("<p>Location: Penang</p>");
   });
+
+  it("keeps a table made here as wide as the message (1.262.0)", () => {
+    const pasted = parse(pastedHtml('<table width="100%" style="width:100%;border-collapse:collapse"><tbody><tr><td width="50%" style="width:50%">June</td><td width="50%" style="width:50%">July</td></tr></tbody></table>'));
+    const table = pasted.querySelector("table"), cell = pasted.querySelector("td");
+    expect([table?.getAttribute("width"), table?.style.width]).toEqual(["100%", "100%"]);
+    expect([cell?.getAttribute("width"), cell?.style.width]).toEqual(["50%", "50%"]);
+    expect(parse(pastedHtml('<table width="1400" style="width:1400px"><tbody><tr><td>x</td></tr></tbody></table>')).querySelector("table")?.style.width, "a fixed one still shrinks to fit").toBe("");
+  });
+
+  it("keeps the line spacing of a signature pasted as it looks (1.262.0)", () => {
+    expect(parse(pastedHtml('<p style="line-height:1.8">Dana Lim</p>', { picture: () => null })).querySelector("p")?.style.lineHeight).toBe("1.8");
+  });
 });

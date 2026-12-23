@@ -31,7 +31,7 @@ function paragraphsIn(el: HTMLElement, box: HTMLElement): Paragraph[] {
   for (const kid of kids) {
     if (!holdsBlock(kid)) { run.push(kid); continue; }
     end();
-    out.push(...paragraphsIn(kid as HTMLElement, box));
+    out.push(...paragraphsIn(kid, box));
   }
   end();
   return out;

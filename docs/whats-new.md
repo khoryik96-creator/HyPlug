@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.262.0
+
+- When you write an email, Line spacing sets 1.0 to 3.0 for a paragraph or the whole message and adds or removes the space before and after it, as in Outlook.
+- Insert table puts in a table with the rows and columns you choose. Click in any table to add or delete rows and columns, colour cells and lines, or delete the table.
+
 ## 1.254.11
 
 - Several scanned CVs read, or CV previews made, at the same moment could stop the part of HyPlug that reads CVs and recorded calls until it started again. They now wait their turn, which takes a moment, and nothing stops.
