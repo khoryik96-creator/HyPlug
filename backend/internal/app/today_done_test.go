@@ -136,10 +136,12 @@ func TestTodayEveryKindOfRowHasDoneAndGoesToTheArchive(t *testing.T) {
 	assert.Contains(t, todayKinds(a.today(s.owner.Token, "")), api.TodayKindOfferApproval, "still on the owner's list: Done is each person's own")
 
 	// By ids and numbers alone, in the archive and the audit log.
-	for _, sql := range []string{`SELECT count(*) FROM today_done d WHERE tenant_id = $1 AND to_jsonb(d)::text ~ $2`,
-		`SELECT count(*) FROM audit_log d WHERE tenant_id = $1 AND action LIKE 'today.%' AND to_jsonb(d)::text ~ $2`} {
-		assert.Zero(t, todayCount(t, sql, s.tenant.ID, `Nurul|Aisyah|Wei Jie|Farah|Kumar|Maju|Sinar|Finance|9123|8513|marmalade`))
-	}
+	var kept string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT string_agg(words, ' ') FROM (
+		SELECT to_jsonb(d)::text FROM today_done d WHERE tenant_id = $1
+		UNION ALL SELECT to_jsonb(l)::text FROM audit_log l WHERE tenant_id = $1 AND action LIKE 'today.%') r (words)`, s.tenant.ID).Scan(&kept))
+	assert.Contains(t, kept, "offer_approval:ofr_")
+	assert.NotRegexp(t, `Nurul|Aisyah|Wei Jie|Farah|Kumar|Maju|Sinar|Finance|9123|8513|marmalade`, withoutIDsAndTimes(kept))
 }
 
 // A row about something that goes on is back when something new happens to
