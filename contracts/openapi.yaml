@@ -4483,7 +4483,7 @@ paths:
     get:
       operationId: listCvContactLeaks
       tags: [cvformats]
-      summary: Formatted CVs made before 1.254.13 that showed the candidate's contact details
+      summary: Formatted CVs made before 1.254.14 that showed the candidate's contact details
       description: >-
         Found by HyPlug looking once through the formatted CVs already made: what each one showed (only the kind, never the detail), whether HyPlug cleaned it or it needs doing by hand, and where it had gone out from HyPlug. Those who see the team's activity see them all, everyone else the CVs they made or sent. Those marked done are left out. By hand first, then those that had gone out.
       x-permission: cvformats:create

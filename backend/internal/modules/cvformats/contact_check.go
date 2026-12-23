@@ -2,7 +2,7 @@ package cvformats
 
 // Which ways to reach a candidate a formatted CV's file shows, said to the
 // recruiter the moment they put it on a link or an email to a client
-// (1.254.13): the candidate's own, an email address, a LinkedIn or a messaging
+// (1.254.14): the candidate's own, an email address, a LinkedIn or a messaging
 // link. The AI worker's rules (contact_details.py) keep them out of new CVs
 // and find them in those already made (contact_clean.go), with everything CV
 // Studio may write; here only what is quick and sure. Dates, amounts and

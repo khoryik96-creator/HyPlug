@@ -25318,7 +25318,7 @@ type ServerInterface interface {
 	// ShareFolder Share a folder with someone of the same agency (its owner)
 	// (PUT /v1/folders/{folderId}/shares/{userId})
 	ShareFolder(w http.ResponseWriter, r *http.Request, folderId FolderIdPath, userId string)
-	// ListCvContactLeaks Formatted CVs made before 1.254.13 that showed the candidate's contact details
+	// ListCvContactLeaks Formatted CVs made before 1.254.14 that showed the candidate's contact details
 	// (GET /v1/formatted-cvs/contact-leaks)
 	ListCvContactLeaks(w http.ResponseWriter, r *http.Request)
 	// FinishCvContactLeaks Mark some of them done (they leave the list, for everyone)
@@ -84579,7 +84579,7 @@ type StrictServerInterface interface {
 	// ShareFolder Share a folder with someone of the same agency (its owner)
 	// (PUT /v1/folders/{folderId}/shares/{userId})
 	ShareFolder(ctx context.Context, request ShareFolderRequestObject) (ShareFolderResponseObject, error)
-	// ListCvContactLeaks Formatted CVs made before 1.254.13 that showed the candidate's contact details
+	// ListCvContactLeaks Formatted CVs made before 1.254.14 that showed the candidate's contact details
 	// (GET /v1/formatted-cvs/contact-leaks)
 	ListCvContactLeaks(ctx context.Context, request ListCvContactLeaksRequestObject) (ListCvContactLeaksResponseObject, error)
 	// FinishCvContactLeaks Mark some of them done (they leave the list, for everyone)
@@ -104396,7 +104396,7 @@ var swaggerSpec = []string{
 	"KDdIqr6oin3kJbrj78b8ZETZzd612eKg2Wau5FVzWAG7Dq48R2Sn9RUFgNGPj7T+2NkQrraCChnIVO2Q",
 	"n59O4YVCLzQEELgGiZyLiaiQBQn+rw3QgwrLlrjtXq5kgSzmgjhnifU81dCh87HoS3gPlyqVimAnU3GJ",
 	"QzqyhKZA7woBEowi4FirJIAWyp7NrjM7dr8PAEMtoXoueBOS2hKIoqFCZwfDShAFp1xVhcSVKTzhy6f1",
-	"yHbEc+ooBSk9rLs2HBYJexxPN9i75rjUK5y5NS7RWkufYSTkZU3mcBq4QpBBep9WAX9OVwzpbHgFsLyF",
+	"yHbEc+ooBSk9rLs2HBYJexxPN9i75rjUK5y5NS7RWkufYSTkZU3mcBq4QpBBep9VAX9OVwzpbHgFsLyF",
 	"HqHeNYlzNBbirk1mp81YXlsgB831wac8/YiRUVZxN6NcIgVG3Ui2SVYI8pdXRFKJmDQVm02MYjQz/Yj8",
 	"rAP7MmzkhTdD5pnJz2IYweWVE5Yvy/ldXlFCDOnzAWmDFs4PGR/VzEJ4zqmY9t1Kor64yHpqU6UZpO7M",
 	"qjY6xDv3+cY1KpZ6Q5+XUvmVN52JDa1UAkawSj8CFORN5HWF33UpWodvXv398OXLg739Ni1bB/Rd3u2E",

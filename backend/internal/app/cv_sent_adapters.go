@@ -2,7 +2,7 @@ package app
 
 // Adapters giving the cvformats module where a CV went out from HyPlug, and
 // which email addresses are the agency's own (a formatted CV made earlier
-// that showed the candidate's contact details, 1.254.13).
+// that showed the candidate's contact details, 1.254.14).
 
 import (
 	"cmp"

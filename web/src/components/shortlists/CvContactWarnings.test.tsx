@@ -28,7 +28,7 @@ function email(others: AttachedProfile[], cvs: { documentId: string }[] = [], re
   return get;
 }
 
-describe("a CV with contact details on an email to a client (1.254.13)", () => {
+describe("a CV with contact details on an email to a client (1.254.14)", () => {
   it("says so of the candidate's own CV chosen, before it goes", async () => {
     email([], [{ documentId: "doc_1" }]);
     expect(await screen.findByText("Dana Lim CV.pdf shows their email and phone: the client could contact them directly.")).toBeTruthy();

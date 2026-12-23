@@ -1,4 +1,4 @@
-// The dashboard's list of formatted CVs made before 1.254.13 that showed the
+// The dashboard's list of formatted CVs made before 1.254.14 that showed the
 // candidate's contact details (HyPlug checks them once by itself): which, what
 // kind of detail, cleaned or to do by hand, and which client had it. Only there
 // while there is one; a row goes for everyone once marked done.

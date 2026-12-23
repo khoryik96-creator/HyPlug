@@ -15,7 +15,7 @@
 //	domain.go     what fills a template, from a candidate (unit tested)
 //	service.go    use cases: one transaction each
 //	contact_*.go  formatted CVs that show the candidate's contact details: telling
-//	              one (pure), cleaning those made before 1.254.13, the list of them
+//	              one (pure), cleaning those made before 1.254.14, the list of them
 //	http.go       HTTP handlers: contract types <-> service calls
 //	internal/store generated SQL (db/queries/cvformats.sql); private to this module
 package cvformats
