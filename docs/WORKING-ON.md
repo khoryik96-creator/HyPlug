@@ -20,40 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Email editor: line spacing, and tables made by hand (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/email-spacing-tables
-- Touches: web/src/components/clientEmail (RichEditor, table tools), what the server keeps of an email's styles
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (owner's request)
-- Next: build, review, merge when green.
-
-### Job description beside the CV on screening and update calls (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/call-job-description
-- Touches: web/src/components/CallCv.tsx and the call pages (ScreeningCall, the update call), JobDescriptionView; help topic, no server change expected
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (owner's request)
-- Next: build, review, merge when green, ships with the 8 pm update.
-
-
-### Update call takes salary and notice period, as the screening call does (next free minor at merge)
-
-- Who: Claude (session 01YVRGF2PLWLP4scbQx8dEbz)
-- Branch: claude/update-call-salary (stands on claude/call-job-description)
-- Touches: candidates module (recording a call with salary and notice; perhaps a small migration), contracts/modules/candidates.yaml, web CallNoteForm, ScreeningForm, ScreeningSalary, ReferenceCheck.tsx, Settings' Candidate update call sections
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress
-- Next: the update call saves only what was typed or changed there; its own notice section goes. Tests, review, PR, merge when green.
-
-### Bola asks before reading benefits, and for which company (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-benefits-ask
-- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; the reading itself is on main (1.254.2)
-- Started: 22 Dec 2026    Last update: 23 Dec 2026
-- State: built, reviewed and tested; PR 238 waiting on its checks
-- Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
-
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
@@ -62,29 +28,13 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: drill, second way of reading, testers who try to break it, review, PR after the self-healing one.
 
-### Today list: Done on every row, and an archive of what was done, kept 30 days (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/today-done-archive
-- Touches: today module (contract, service, a new table), web/src/components/today, Bola's Needs you now rows (same marks), the hourly upkeep
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: Done on interviews, approvals, chasers and waiting rows too; done rows listed by day in the archive with Put back; gone from the archive after 30 days. Tests, screenshots, review, PR, merge when green.
-
-### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/waiting-list-edit (its web half first on claude/waiting-list-edit-web)
-- Touches: jobadder module (waiting list, release rules, a new migration), contracts/modules/jobadder.yaml, web/src/components/jobadder/Waiting*, MakeLive, Settings › JobAdder import
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: on the Waiting list, edit what a company, contact, job or placement comes in with, and take records out one by one or many at once (kept in the archive, can be put back), respected by Make live and hp jobadder-release and by a newer JobAdder upload. Tests, review, PR, merge when green.
-
 ### Recorded calls read faster (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/faster-calls
 - Touches: ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py, worker.py's dictation slots, web/src/components/dictation (waiting words), deploy/ai.Dockerfile and compose settings for speech
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: a 20 to 30 minute call still reads 14 minutes after End. Measure why (two calls at once, other work on the server), compare faster readers, then build; reviews, PR, merge when green.
+- State: in progress again, the owner put it first (23 Dec): odd Malay/Chinese words, then review
+- Next: joins main 1.260.0, build in, review, PR; provisional 1.261.0, migration 00350.
 
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -96,8 +46,16 @@ How to write an entry (newest at the top, one per task):
 
 ### JobAdder: bring in everyone in one press (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bring-in-all (stands on claude/tonight-dec-23, PR 253)
+- Branch: claude/bring-in-all
 - Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress (owner's request)
-- Next: finish the build, review, PR and merge after PR 253 (migration 00350).
+- Next: finish the build, review, PR and merge; provisional 1.261.0 and migration 00350: whoever merges second renumbers.
+
+### Companion: Connect + fill note on the right person (1.260.1, companion 1.25.4)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/connect-right-person
+- Touches: extension/linkedin-companion (sidepanel.js, panel.js, connect/), docs/features.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: built, reviewed, being tested once more against inviting the wrong person
+- Next: PR and merge, server at once.
