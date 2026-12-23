@@ -70,8 +70,10 @@ shared/delegated calendars are not included.
   been passed over) or an answer is over 5 MB, that period is read again in
   halves, down to a few hours, so a period that fits one page needs no link.
   After a reading of more than one page, an imported event it did not list is
-  asked for by id (at most 100 a refresh) before it is taken as deleted, as
-  HyPlug's own appointments always are. A refresh starts with a sign-in that
+  looked for again (at most 100 a refresh) before it is taken as deleted: the
+  calendar is read once more at that event's time. It is not asked for by its
+  id, which may still find a meeting in Deleted Items or moved to another
+  calendar. HyPlug's own appointments are always asked for by id. A refresh starts with a sign-in that
   outlasts it (renewed when under five minutes are left). One refresh asks for
   at most 1,000 pages and takes at most 10,000 events. If the whole calendar
   still cannot be had, nothing of it is used: the busy times stay, the Calendar page says why in plain words, and the

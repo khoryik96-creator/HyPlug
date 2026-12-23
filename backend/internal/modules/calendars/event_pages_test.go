@@ -205,58 +205,85 @@ func TestADayOfManyMeetingsInSmallPagesIsRead(t *testing.T) {
 	assert.LessOrEqual(t, o.asked, 60, "a reasonable number of requests")
 }
 
-// An event a reading of several pages did not list is asked for before it is
-// taken as deleted, as often as a refresh has time for.
-func TestAnEventNotListedIsAskedForByID(t *testing.T) {
-	asked, status := 0, http.StatusNotFound
+// An imported event a reading of several pages did not list is looked for at
+// its time before it is taken as deleted, as often as a refresh has time for.
+// Asked for by id, Outlook may answer with one in Deleted Items, or moved to
+// another calendar: it stayed on HyPlug's calendar, busy, until it was over.
+func TestAnEventNotListedIsLookedForAtItsTime(t *testing.T) {
+	day := 24 * time.Hour
+	inCalendar := []pagedEvent{
+		{id: "still-there", start: periodStart, end: periodStart.Add(time.Hour)},
+		{id: "no-minutes", start: periodStart.Add(9 * day), end: periodStart.Add(9 * day)},
+		{id: "weeks-long", start: periodStart.Add(20 * day), end: periodStart.Add(60 * day)},
+		{id: "beside", start: periodStart.Add(2 * day), end: periodStart.Add(2*day + time.Hour)},
+	}
+	o := newPagedOutlook(t, inCalendar, 10)
+	byID, status, views := []string{}, http.StatusNotFound, http.StatusOK
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		asked++
-		if strings.HasSuffix(r.URL.Path, "/still-there") {
-			_ = json.NewEncoder(w).Encode(pagedValues([]pagedEvent{{id: "still-there", start: periodStart, end: periodStart.Add(time.Hour)}})[0])
-			return
+		switch _, id, one := strings.Cut(r.URL.Path, "/events/"); {
+		case one && id == "ours":
+			byID = append(byID, id)
+			w.WriteHeader(status)
+		case one: // in Deleted Items: its id finds it, as it was
+			byID = append(byID, id)
+			_ = json.NewEncoder(w).Encode(pagedValues([]pagedEvent{{id: id, start: periodStart.Add(2 * day), end: periodStart.Add(2*day + time.Hour)}})[0])
+		case views != http.StatusOK:
+			w.WriteHeader(views)
+		default:
+			o.serve(w, r)
 		}
-		w.WriteHeader(status)
 	}))
 	defer server.Close()
 	m := New(nil)
 	m.ConnectOutlookWith(Deps{}, Config{HTTP: server.Client(), Provider: Provider{AuthorizeURL: server.URL, TokenURL: server.URL, GraphURL: server.URL}})
-	row := func(source, id string) store.CalendarEvent {
-		return store.CalendarEvent{ID: "row-" + id, Source: source, RemoteID: &id}
+	row := func(source, id string, start, end time.Time) store.CalendarEvent {
+		return store.CalendarEvent{ID: "row-" + id, Source: source, RemoteID: &id, StartsAt: start, EndsAt: end}
 	}
-	lookUp := func(pages int, had ...store.CalendarEvent) ([]graphEvent, map[string]bool, error) {
-		asked = 0
-		return m.service.lookUpUnlisted(context.Background(), store.CalendarConnection{CalendarID: "AAMk="}, "private-access", had, []graphEvent{{ID: "listed"}}, pages)
+	lookUp := func(pages int, had ...store.CalendarEvent) (ids []string, missing map[string]bool, err error) {
+		o.asked, o.periods, byID = 0, nil, nil
+		events, missing, err := m.service.lookUpUnlisted(context.Background(), store.CalendarConnection{CalendarID: "AAMk="}, "private-access", had, []graphEvent{{ID: "listed"}}, pages)
+		for _, e := range events {
+			ids = append(ids, e.ID)
+		}
+		return ids, missing, err
 	}
-	had := []store.CalendarEvent{row("outlook", "listed"), row("outlook", "still-there"), row("outlook", "gone"), row("local", "ours")}
+	had := []store.CalendarEvent{row("outlook", "listed", periodStart, periodStart.Add(time.Hour)), row("outlook", "deleted", periodStart.Add(2*day), periodStart.Add(2*day+time.Hour))}
+	for _, e := range inCalendar[:3] {
+		had = append(had, row("outlook", e.id, e.start, e.start.Add(max(e.end.Sub(e.start), moment))))
+	}
+	ours := row("local", "ours", periodStart, periodStart.Add(time.Hour))
 
-	events, missing, err := lookUp(1, had...)
+	ids, missing, err := lookUp(1, append(had, ours)...)
 	require.NoError(t, err)
-	assert.Len(t, events, 1)
+	assert.Equal(t, []string{"listed"}, ids)
 	assert.Equal(t, map[string]bool{"row-ours": true}, missing)
-	assert.Equal(t, 1, asked, "one page passes nothing over: only HyPlug's own is asked for")
+	assert.Zero(t, o.asked, "one page passes nothing over")
+	assert.Equal(t, []string{"ours"}, byID, "only HyPlug's own is asked for")
 
-	events, missing, err = lookUp(2, had...)
+	ids, missing, err = lookUp(2, append(had, ours)...)
 	require.NoError(t, err)
-	require.Len(t, events, 2)
-	assert.Equal(t, "still-there", events[1].ID)
+	assert.Equal(t, []string{"listed", "still-there", "no-minutes", "weeks-long"}, ids)
 	assert.Equal(t, map[string]bool{"row-ours": true}, missing)
+	assert.Equal(t, []string{"ours"}, byID)
+	assert.Equal(t, 4, o.asked, "one request each")
+	for _, p := range o.periods {
+		assert.LessOrEqual(t, p[1].Sub(p[0]), day+2*time.Minute)
+	}
 
-	status = http.StatusBadRequest // a day taken out of a series, say
-	_, _, err = lookUp(2, had[:3]...)
-	require.NoError(t, err)
+	status = http.StatusBadRequest
+	_, _, err = lookUp(2, ours)
+	require.Error(t, err, "only not found says that HyPlug's own is gone")
+	views = http.StatusServiceUnavailable
 	_, _, err = lookUp(2, had...)
-	require.Error(t, err, "never of HyPlug's own")
-	status = http.StatusServiceUnavailable
-	_, _, err = lookUp(2, had[:3]...)
 	require.Error(t, err, "no answer is not a deleted event")
 
-	status, had = http.StatusNotFound, nil
+	views, had = http.StatusOK, nil
 	for i := range maxLookUps + 20 {
-		had = append(had, row("outlook", strconv.Itoa(i)))
+		had = append(had, row("outlook", strconv.Itoa(i), periodStart, periodStart.Add(time.Hour)))
 	}
 	_, _, err = lookUp(2, had...)
 	require.NoError(t, err)
-	assert.Equal(t, maxLookUps, asked)
+	assert.Equal(t, maxLookUps, o.asked)
 }
 
 // Where the way to the next page goes wrong, the calendar is still read in

@@ -32,7 +32,7 @@ const (
 	// smallestPeriod is the shortest period not halved again: a full day may
 	// take several small pages, a few hours fit one.
 	smallestPeriod = 3 * time.Hour
-	// maxLookUps is the most imported events one refresh asks for by id. When
+	// maxLookUps is the most imported events one refresh looks for again. When
 	// more are gone at once (long series were deleted), the rest are taken as
 	// deleted too, or a refresh might never end in time.
 	maxLookUps = 100
@@ -78,12 +78,14 @@ func (s *Service) readEvents(ctx context.Context, c store.CalendarConnection, to
 	return read.list.events, read.pages, nil
 }
 
-// lookUpUnlisted asks Outlook by id for the events HyPlug had in the window
-// and the reading did not list. One may have moved out of the window, or been
-// passed over between two pages, so it is never taken as deleted unasked; only
-// a reading of one page is sure of the events it leaves out, and even then
-// HyPlug's own appointments are asked for. It is events with those still there
-// added, and which rows of HyPlug's own Outlook no longer has.
+// lookUpUnlisted looks again for the events HyPlug had in the window and the
+// reading did not list, before any is taken as deleted. An imported one may
+// have been passed over between two pages (a reading of one page is sure of
+// those it leaves out), so the calendar is read again at its time. It is never
+// asked for by its id: that may still find a meeting put in Deleted Items or in
+// another calendar, and would keep its time busy. HyPlug's own appointments are
+// asked for by id: one may have moved out of the window. It is events with
+// those still there added, and which rows of HyPlug's own Outlook no longer has.
 func (s *Service) lookUpUnlisted(ctx context.Context, c store.CalendarConnection, token string, had []store.CalendarEvent, events []graphEvent, pages int) ([]graphEvent, map[string]bool, error) {
 	listed, missing, lookUps := map[string]bool{}, map[string]bool{}, 0
 	for _, e := range events {
@@ -93,18 +95,24 @@ func (s *Service) lookUpUnlisted(ctx context.Context, c store.CalendarConnection
 		if row.RemoteID == nil || listed[*row.RemoteID] {
 			continue
 		}
-		imported := row.Source == "outlook"
-		if imported {
+		if row.Source == "outlook" {
 			if pages < 2 || lookUps == maxLookUps {
 				continue
 			}
 			lookUps++
+			e, found, err := s.listedAtItsTime(ctx, c, token, row)
+			if err != nil {
+				return nil, nil, err
+			}
+			if found {
+				events = append(events, e)
+			}
+			continue
 		}
 		e, err := s.oneRemote(ctx, c, *row.RemoteID, token)
-		if noSuchEvent(err, imported) {
-			if !imported {
-				missing[row.ID] = true
-			}
+		var provider *providerError
+		if errors.As(err, &provider) && provider.Status == http.StatusNotFound {
+			missing[row.ID] = true
 			continue
 		}
 		if err != nil {
@@ -115,13 +123,24 @@ func (s *Service) lookUpUnlisted(ctx context.Context, c store.CalendarConnection
 	return events, missing, nil
 }
 
-// noSuchEvent is whether Outlook says it has no event of the id asked for. Of
-// an imported one, any answer that the id is no good says so: it may be a day
-// taken out of a series, and the refresh must not fail on it for ever.
-func noSuchEvent(err error, imported bool) bool {
-	var provider *providerError
-	return errors.As(err, &provider) && (provider.Status == http.StatusNotFound ||
-		imported && (provider.Status == http.StatusBadRequest || provider.Status == http.StatusGone))
+// listedAtItsTime is the event of row as the calendar lists it at the time
+// HyPlug has for it, if it does. Of a long one the first day is enough, and the
+// minute on each side takes in one of no minutes.
+func (s *Service) listedAtItsTime(ctx context.Context, c store.CalendarConnection, token string, row store.CalendarEvent) (graphEvent, bool, error) {
+	end := row.EndsAt
+	if day := row.StartsAt.AddDate(0, 0, 1); end.After(day) {
+		end = day
+	}
+	around, _, err := s.readEvents(ctx, c, token, row.StartsAt.Add(-time.Minute), end.Add(time.Minute))
+	if err != nil {
+		return graphEvent{}, false, err
+	}
+	for _, e := range around {
+		if e.ID == *row.RemoteID {
+			return e, true, nil
+		}
+	}
+	return graphEvent{}, false, nil
 }
 
 // readPeriod reads the events of a period. Where Outlook's way from one page

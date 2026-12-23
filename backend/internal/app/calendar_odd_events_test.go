@@ -83,7 +83,7 @@ func TestOneOddAppointmentNeverStopsTheRestOfTheCalendar(t *testing.T) {
 	f.events[id(2)]["attendees"] = guests(150)
 	f.events[id(3)]["subject"] = "Dana\x00 Lim" // the database holds no such character
 	f.events[id(5)]["start"] = map[string]any{"dateTime": "sometime"}
-	f.outsideWindow = map[string]bool{id(5): true} // passed over by the pages, so asked for by id
+	f.pages = passingOver(id(5)) // so looked for at the time HyPlug has
 	f.mu.Unlock()
 	refreshOutlook(t, a, token, tenant.ID)
 	shown = assertOK(5)

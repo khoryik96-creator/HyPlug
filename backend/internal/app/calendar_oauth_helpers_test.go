@@ -46,7 +46,7 @@ type outlookFixture struct {
 	trialJoinURL                string
 	onWrite                     func()          // runs as Outlook takes a create or change, before it answers
 	strictMatch                 bool            // a change or delete whose If-Match is not the event's changeKey is refused (412)
-	outsideWindow               map[string]bool // events moved outside the sync's window: read one by one, not listed
+	outsideWindow               map[string]bool // events the calendar no longer lists, but their id still finds: moved outside the sync's window, or put in Deleted Items
 	signInLasts                 int             // seconds the first sign-in lasts (1 when 0; a renewed one an hour)
 	endsMidRead, signInEnded    bool            // the first sign-in ends after the first page of a calendar
 	config                      calendars.Config

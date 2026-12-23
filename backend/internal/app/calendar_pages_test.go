@@ -32,18 +32,44 @@ func seedOutlookMeetings(f *outlookFixture, n int) {
 	}
 }
 
-// inPages gives a calendar three events at a time, by links written as Graph
-// may write them.
+// inPages gives the meetings of the period asked for three at a time, by links
+// written as Graph may write them.
 func inPages(r *http.Request, items []map[string]any) ([]map[string]any, string) {
-	slices.SortFunc(items, func(a, b map[string]any) int {
-		return strings.Compare(fmt.Sprint(a["id"]), fmt.Sprint(b["id"]))
-	})
-	at, _ := strconv.Atoi(r.URL.Query().Get("$skip"))
+	items = inPeriod(r, items)
+	q := r.URL.Query()
+	at, _ := strconv.Atoi(q.Get("$skip"))
 	end := min(at+3, len(items))
 	if end == len(items) {
 		return items[at:], ""
 	}
-	return items[at:end], "http://" + r.Host + "/users('0f1e-aaaa')/calendars('default')/calendarView?$skip=" + strconv.Itoa(end)
+	q.Set("$skip", strconv.Itoa(end))
+	return items[at:end], "http://" + r.Host + "/users('0f1e-aaaa')/calendars('default')/calendarView?" + q.Encode()
+}
+
+// inPeriod is the meetings that start in the period asked for, in one order.
+func inPeriod(r *http.Request, items []map[string]any) []map[string]any {
+	q := r.URL.Query()
+	items = slices.DeleteFunc(items, func(e map[string]any) bool {
+		at, _ := e["start"].(map[string]string)
+		return at != nil && (at["dateTime"] < q.Get("startDateTime") || at["dateTime"] >= q.Get("endDateTime"))
+	})
+	slices.SortFunc(items, func(a, b map[string]any) int {
+		return strings.Compare(fmt.Sprint(a["id"]), fmt.Sprint(b["id"]))
+	})
+	return items
+}
+
+// passingOver is inPages, with one meeting passed over between the pages of the
+// whole calendar. A reading of its own day has it.
+func passingOver(id string) func(*http.Request, []map[string]any) ([]map[string]any, string) {
+	return func(r *http.Request, items []map[string]any) ([]map[string]any, string) {
+		from, _ := time.Parse(time.RFC3339, r.URL.Query().Get("startDateTime"))
+		to, _ := time.Parse(time.RFC3339, r.URL.Query().Get("endDateTime"))
+		if to.Sub(from) > 48*time.Hour {
+			items = slices.DeleteFunc(items, func(e map[string]any) bool { return e["id"] == id })
+		}
+		return inPages(r, items)
+	}
 }
 
 func busyTimes(t *testing.T, tenant string) (count int) {
@@ -80,9 +106,9 @@ func TestACalendarOfManyPagesIsTakenInWhole(t *testing.T) {
 	assert.Equal(t, 11, busyTimes(t, tenant.ID), "each meeting once, to the last page")
 
 	// One the pages passed over, as when another is deleted while they are
-	// read, is asked for by id: its busy time stays until it is really gone.
+	// read, is looked for at its time: it stays busy until it is really gone.
 	f.mu.Lock()
-	f.outsideWindow = map[string]bool{"meeting-05": true}
+	f.pages = passingOver("meeting-05")
 	f.mu.Unlock()
 	refreshOutlook(t, a, token, tenant.ID)
 	assert.Equal(t, 11, busyTimes(t, tenant.ID), "still in Outlook")
@@ -91,6 +117,14 @@ func TestACalendarOfManyPagesIsTakenInWhole(t *testing.T) {
 	f.mu.Unlock()
 	refreshOutlook(t, a, token, tenant.ID)
 	assert.Equal(t, 10, busyTimes(t, tenant.ID), "deleted in Outlook")
+
+	// One in Deleted Items is no longer in the calendar, though its id may
+	// still find it: it came back as busy at every refresh.
+	f.mu.Lock()
+	f.outsideWindow = map[string]bool{"meeting-07": true}
+	f.mu.Unlock()
+	refreshOutlook(t, a, token, tenant.ID)
+	assert.Equal(t, 9, busyTimes(t, tenant.ID), "put in Deleted Items")
 }
 
 // shiftingPages gives the meetings of the period asked for two at a time, in
@@ -98,13 +132,7 @@ func TestACalendarOfManyPagesIsTakenInWhole(t *testing.T) {
 // and passes another over.
 func shiftingPages(r *http.Request, items []map[string]any) ([]map[string]any, string) {
 	q := r.URL.Query()
-	items = slices.DeleteFunc(items, func(e map[string]any) bool {
-		at, _ := e["start"].(map[string]string)
-		return at["dateTime"] < q.Get("startDateTime") || at["dateTime"] >= q.Get("endDateTime")
-	})
-	slices.SortFunc(items, func(a, b map[string]any) int {
-		return strings.Compare(fmt.Sprint(a["id"]), fmt.Sprint(b["id"]))
-	})
+	items = inPeriod(r, items)
 	switch {
 	case len(items) <= 2:
 		return items, ""
