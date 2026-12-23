@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -119,13 +118,14 @@ func TestBringInAllBringsEveryoneIntoHyPlugInSlices(t *testing.T) {
 	other := testutil.Current.NewTenant(t, api.RoleOwner)
 	owner, admin := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleAdmin].Token
 	ai := newCountingAI(t, a, tenant.ID)
-	res := a.request(http.MethodPost, "/v1/webhooks", owner, map[string]any{"name": "Everything", "url": "https://hooks.example.test/hyplug",
+	res := a.request(http.MethodPost, "/v1/webhooks", owner, map[string]any{"url": "https://hooks.example.test/hyplug",
 		"events": []string{"candidate.created", "candidate.updated"}})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	// Someone here already, whom an archive person joins; three JobAdder records of one person.
 	here := a.createCandidate(owner, map[string]any{"firstName": "Person", "lastName": "Number3", "email": "person3@example.test"})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
 	hooks := func() string {
-		return adminText(t, `SELECT count(*)::text FROM job WHERE tenant_id = $1 AND kind LIKE 'webhook%'`, tenant.ID)
+		return adminText(t, `SELECT coalesce(string_agg(event || ' ' || (payload->'entity'->>'type'), ', ' ORDER BY id), '') FROM webhook_delivery WHERE tenant_id = $1`, tenant.ID)
 	}
 	hooksBefore := hooks()
 	_, err := a.importJobAdder(tenant.ID, manyInJobAdder(11), false)
@@ -335,7 +335,7 @@ func TestBringInAllPausesWhenWhoeverItRunsAsMayNoLonger(t *testing.T) {
 	assert.True(t, run.PausedBy.IsNull(), "by itself")
 	assert.Equal(t, 2, run.Made)
 
-	// The owner goes on with it, as themselves; then may no longer add candidates to someone else's eyes: their own role keeps all.
+	// The owner goes on with it, as themselves.
 	a.bringAllDo(owner.Token, http.MethodPost, "/"+run.Id+"/resume", http.StatusOK)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	run = a.bringAllNow(owner.Token)
@@ -344,11 +344,10 @@ func TestBringInAllPausesWhenWhoeverItRunsAsMayNoLonger(t *testing.T) {
 	a.bringAllAgrees(tenant.ID, run)
 
 	// An admin whose role may not add candidates cannot start one.
-	res = a.request(http.MethodPatch, "/v1/team/"+admin.ID, owner.Token, map[string]any{"active": true})
-	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-	a.setRole(owner.Token, "admin", map[string]any{"version": 0, "permissions": without(authz.PermissionsForRole(api.RoleAdmin), api.PermissionCandidatesCreate),
-		"candidateScope": "all", "jobCandidates": true}, http.StatusOK)
-	token, err := testutil.Verifier().Mint(tenant.ID, admin.ID, time.Hour)
+	other := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin)
+	_, err = a.importJobAdder(other.ID, manyInJobAdder(1), false)
 	require.NoError(t, err)
-	a.bringAllDo(token, http.MethodPost, "", http.StatusForbidden)
+	a.setRole(other.Users[api.RoleOwner].Token, "admin", map[string]any{"version": 0, "permissions": without(authz.PermissionsForRole(api.RoleAdmin), api.PermissionCandidatesCreate),
+		"candidateScope": "all", "jobCandidates": true}, http.StatusOK)
+	a.bringAllDo(other.Users[api.RoleAdmin].Token, http.MethodPost, "", http.StatusForbidden)
 }

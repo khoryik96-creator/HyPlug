@@ -7,9 +7,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -32,9 +34,16 @@ func loseFile(t *testing.T, tenantID, jobadderID string) (back func()) {
 	t.Helper()
 	key := adminText(t, `SELECT f.storage_key FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
 		WHERE p.tenant_id = $1 AND p.jobadder_id = $2`, tenantID, jobadderID)
-	path := filepath.Join(filesDir, filepath.FromSlash(key))
-	require.NoError(t, os.Rename(path, path+".lost"))
-	return func() { require.NoError(t, os.Rename(path+".lost", path)) }
+	found := ""
+	require.NoError(t, filepath.WalkDir(filesDir, func(p string, d fs.DirEntry, _ error) error {
+		if d != nil && !d.IsDir() && strings.HasPrefix(d.Name(), filepath.Base(key)) {
+			found = p
+		}
+		return nil // another test's file may be gone already
+	}))
+	require.NotEmpty(t, found, key)
+	require.NoError(t, os.Rename(found, found+".lost"))
+	return func() { require.NoError(t, os.Rename(found+".lost", found)) }
 }
 
 func TestBringInAllKeepsThoseRefusedAndGoesOn(t *testing.T) {
