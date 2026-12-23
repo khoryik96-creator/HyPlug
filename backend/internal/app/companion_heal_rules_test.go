@@ -395,7 +395,10 @@ func TestAFixANewerOneReplacedIsNoRefusalAndHealingGoesOn(t *testing.T) {
 	(*other)[0].Steps = (*other)[0].Steps[:1]
 	second := answeredWith(t, a, aiConn, owner, "about.name", api.CompanionFixConfidenceHigh, other)
 	decideFix(t, a, owner, second.Id, "apply", http.StatusOK)
-	reportHeal(t, a, recruiter, healed{reads: map[string][2]int{"company_about": {0, 3}}})
+	reportHeal(t, a, recruiter, healed{reads: map[string][2]int{"company_about": {0, 3}}, samples: []map[string]any{aboutSample("failed", aboutPage(true, 5))}})
+	require.Equal(t, second.Id, newestFix(t, a, owner).Id, "one page since then: those from before it show the change it is for")
+	reportHeal(t, a, tenant.Users[api.RoleAdmin].Token, healed{reads: map[string][2]int{"company_about": {0, 1}},
+		samples: []map[string]any{aboutSample("failed", aboutPage(true, 6))}})
 	require.NotEqual(t, second.Id, newestFix(t, a, owner).Id, "LinkedIn changed again: it looks by itself")
 	third := answeredFix(t, a, aiConn, owner, "about.name", api.CompanionFixConfidenceHigh)
 	note, _ := third.Note.Get()
