@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.5
+
+- A formatted CV no longer shows the candidate's phone, email or LinkedIn. Some CVs with these on one line near the top had them come out as the first job and as Last company. HyPlug now takes them out, reads the finished Word file once more, and does not save one that still shows any.
+- Check formatted CVs made before this update before you send them: the first job, and Last position and Last company in the box at the top. Editing one on the page and saving it, or formatting the CV again, takes the details out.
+
 ## 1.254.4
 
 - When LinkedIn is slow or does not answer while you add a company or contact, HyPlug says so within about 10 seconds and offers Fill it in by hand, which takes you to the first empty box. You can type while it looks: nothing you typed is lost or replaced.
