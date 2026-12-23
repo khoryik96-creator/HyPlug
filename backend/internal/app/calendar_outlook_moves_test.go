@@ -130,7 +130,7 @@ func TestOutlookAndHyPlugChangedTogetherIsAConflict(t *testing.T) {
 
 // Changed in Outlook to more people than a sync takes, then moved in
 // HyPlug: Outlook refuses the stale change, and the invitation is flagged
-// for review (both sides changed), not failed with the sync's limit message.
+// for review (both sides changed), not failed.
 func TestOutlookAndHyPlugChangedTogetherBeyondTheAttendeeLimitIsAConflict(t *testing.T) {
 	t.Parallel()
 	c := startOutlookInvitation(t, outlookInvite{})

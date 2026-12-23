@@ -5,11 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/mail"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,17 +28,12 @@ type providerError struct {
 	Retry  time.Duration
 }
 
+// Error is for the log (whatWentWrong says it to the person).
 func (e *providerError) Error() string {
 	if e.Status == 0 {
-		return "Outlook could not be reached; the sync will retry"
+		return "outlook calendar: no answer"
 	}
-	if e.Status == 401 || e.Status == 403 {
-		return "Outlook did not allow calendar access; reconnect and approve calendar permissions"
-	}
-	if e.Status == 412 {
-		return "Outlook changed this event; review it before keeping the HyPlug schedule"
-	}
-	return fmt.Sprintf("Outlook calendar request failed (HTTP %d)", e.Status)
+	return "outlook calendar: HTTP " + strconv.Itoa(e.Status)
 }
 func (s *Service) request(ctx context.Context, method, target, token string, body []byte, key string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(body))
@@ -83,10 +79,30 @@ func (s *Service) request(ctx context.Context, method, target, token string, bod
 		return nil, &providerError{Status: response.StatusCode, Retry: delay}
 	}
 	raw, err := io.ReadAll(io.LimitReader(response.Body, (5<<20)+1))
-	if err != nil || len(raw) > 5<<20 {
-		return nil, errors.New("outlook response could not be read within the calendar limit")
+	if err != nil {
+		return nil, &providerError{Status: 0} // it broke off
 	}
-	return raw, nil
+	if len(raw) > 5<<20 {
+		return nil, errAnswerTooBig
+	}
+	return withoutNUL(raw), nil
+}
+
+var jsonEscape = regexp.MustCompile(`\\(u0000|[\s\S])`)
+
+// withoutNUL is a JSON answer without the NUL characters in its texts: the
+// database cannot hold one, and one in an appointment would stop every refresh.
+func withoutNUL(raw []byte) []byte {
+	nul := []byte(`\u0000`)
+	if !bytes.Contains(raw, nul) {
+		return raw
+	}
+	return jsonEscape.ReplaceAllFunc(raw, func(escape []byte) []byte {
+		if bytes.Equal(escape, nul) {
+			return nil
+		}
+		return escape
+	})
 }
 func (s *Service) exchange(ctx context.Context, app Application, form url.Values) (tokens, error) {
 	form.Set("client_id", app.ClientID)
@@ -103,7 +119,7 @@ func (s *Service) exchange(ctx context.Context, app Application, form url.Values
 		Scope   string `json:"scope"`
 	}
 	if json.Unmarshal(raw, &p) != nil || p.Access == "" || !strings.EqualFold(p.Type, "Bearer") || p.Expires < 1 || p.Expires > 86400 {
-		return tokens{}, errors.New("microsoft returned an invalid calendar authorization")
+		return tokens{}, &outlookProblem{what: "Microsoft gave a sign-in HyPlug could not read", check: "the token answer is not usable"}
 	}
 	return tokens{AccessToken: p.Access, RefreshToken: p.Refresh, ExpiresAt: s.now().Add(time.Duration(p.Expires) * time.Second), Scope: p.Scope}, nil
 }
@@ -129,7 +145,7 @@ func (s *Service) profile(ctx context.Context, token string) (outlookIdentity, e
 	}
 	var p struct{ ID, Mail, UserPrincipalName string }
 	if json.Unmarshal(raw, &p) != nil || p.ID == "" {
-		return out, errors.New("microsoft did not return a calendar account identity")
+		return out, &outlookProblem{what: "Microsoft did not say whose account this is", check: "the profile has no id"}
 	}
 	address := p.Mail
 	if address == "" {
@@ -137,7 +153,7 @@ func (s *Service) profile(ctx context.Context, token string) (outlookIdentity, e
 	}
 	parsed, err := mail.ParseAddress(address)
 	if err != nil || parsed.Address != address || strings.ContainsAny(address, "\r\n") {
-		return out, errors.New("this Microsoft account has no usable Outlook mailbox address")
+		return out, &outlookProblem{what: "This Microsoft account has no Outlook mailbox", check: "the profile has no usable address"}
 	}
 	raw, err = s.request(ctx, "GET", s.graph("/me/calendar?$select=id,name,canEdit,allowedOnlineMeetingProviders"), token, nil, "")
 	if err != nil {
@@ -149,7 +165,7 @@ func (s *Service) profile(ctx context.Context, token string) (outlookIdentity, e
 		AllowedOnlineMeetingProviders []string
 	}
 	if json.Unmarshal(raw, &cal) != nil || cal.ID == "" || !cal.CanEdit {
-		return out, errors.New("outlook did not provide an editable default calendar")
+		return out, &outlookProblem{what: "Outlook gave no calendar HyPlug may add appointments to", check: "no editable default calendar"}
 	}
 	out = outlookIdentity{ID: p.ID, Address: strings.ToLower(address), CalendarID: cal.ID, CalendarName: cal.Name}
 	for _, provider := range cal.AllowedOnlineMeetingProviders {
@@ -163,11 +179,3 @@ func (s *Service) graph(path string) string {
 	return strings.TrimRight(s.config.Provider.GraphURL, "/") + path
 }
 func (s *Service) calendarPath(id string) string { return "/me/calendars/" + url.PathEscape(id) }
-func (s *Service) validNext(next, path string) bool {
-	u, err := url.Parse(next)
-	if err != nil || u.User != nil || u.Fragment != "" {
-		return false
-	}
-	base, err := url.Parse(s.graph(path))
-	return err == nil && u.Scheme == base.Scheme && u.Host == base.Host && u.Path == base.Path
-}

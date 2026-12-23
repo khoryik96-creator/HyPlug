@@ -16754,7 +16754,7 @@ class Document(BaseModel):
     freeReading: Annotated[
         bool | None,
         Field(
-            description="It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.13)."
+            description="It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15)."
         ),
     ] = None
     readWrong: Annotated[

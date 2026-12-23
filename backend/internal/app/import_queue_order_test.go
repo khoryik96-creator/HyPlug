@@ -1,6 +1,6 @@
 package app_test
 
-// Where an import's work goes in the queue (1.254.13): after everything
+// Where an import's work goes in the queue (1.254.15): after everything
 // else, but never the CV someone waits for.
 
 import (
@@ -46,7 +46,7 @@ func textTaken(t *testing.T, a *testApp, tenantID, candidateID string) (document
 	return documentID
 }
 
-// From the review of 1.254.13: someone brought in on their own waited behind
+// From the review of 1.254.15: someone brought in on their own waited behind
 // the whole archive's CV check, hours. Their CV is read, and its PDF made,
 // with people's own work; many brought in at once still wait behind, until
 // someone opens one of them or asks for one's CV or PDF.
@@ -90,7 +90,7 @@ func TestAnImportedCVSomeoneWaitsForIsNotReadAfterAllTheOthers(t *testing.T) {
 	assert.Equal(t, "document.parse_cv 5, document.render_pdf 5", waitingFor(t, mei), "her CV asked for: the reading waiting moves up")
 }
 
-// From the review of 1.254.13: Review details on an imported CV read by older
+// From the review of 1.254.15: Review details on an imported CV read by older
 // rules has it read again first (automatic), which waited behind the import
 // with the details already read hidden.
 func TestAnImportedCVReadAgainFromAPageDoesNotWaitBehindTheImport(t *testing.T) {

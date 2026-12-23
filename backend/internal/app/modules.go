@@ -315,7 +315,7 @@ func NewModules(d Deps) *Modules {
 		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},
 		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)
-		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.13)
+		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.15)
 		Emails: jobadderEmails{m.Contacts},              // migrated contacts' health (1.226.0)
 		// Send to HyPlug (1.250.0): MigratorX's export, kept apart from the (backed-up) file store.
 		TransferDir: d.Config.JobadderTransferDir, MaxUploadBytes: d.Config.MaxUploadBytes, PublicURL: d.Config.PublicURL,

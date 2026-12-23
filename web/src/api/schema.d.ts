@@ -4922,7 +4922,7 @@ export interface paths {
         };
         /**
          * How much of the month's AI reading this many files would use
-         * @description Asked before many files start (1.254.13). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
+         * @description Asked before many files start (1.254.15). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
          */
         get: operations["getCvImportAiUse"];
         put?: never;
@@ -5464,7 +5464,7 @@ export interface paths {
         put?: never;
         /**
          * Read the archive's résumés in the background (each person's newest), before anyone is brought in
-         * @description Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.13): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+         * @description Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.15): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
          */
         post: operations["readJobadderCvs"];
         delete?: never;
@@ -5482,7 +5482,7 @@ export interface paths {
         };
         /**
          * What reading the archive's résumés with the AI would use, and the budget last given
-         * @description Before anyone chooses the AI (1.254.13): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
+         * @description Before anyone chooses the AI (1.254.15): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
          */
         get: operations["getJobadderCvAi"];
         put?: never;
@@ -12592,7 +12592,7 @@ export interface components {
             readingJob?: "waiting" | "running" | "held" | null;
             /** @description A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first. */
             readOutdated?: boolean;
-            /** @description It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.13). */
+            /** @description It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15). */
             freeReading?: boolean;
             /** @description A recruiter flagged this CV's reading as wrong ("This was read wrong"). Only included when fetching a single document. */
             readWrong?: boolean;
@@ -24960,7 +24960,7 @@ export interface operations {
     parseDocument: {
         parameters: {
             query?: {
-                /** @description HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.13). */
+                /** @description HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.15). */
                 automatic?: boolean;
             };
             header?: never;

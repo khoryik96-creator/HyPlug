@@ -164,7 +164,7 @@ UPDATE jobadder_cv_reading SET document_id = @document_id WHERE person_id = @per
 -- name: HoldJobadderPerson :exec
 SELECT id FROM jobadder_person WHERE id = @id FOR KEY SHARE;
 
--- The AI budget of a reading of the archive (1.254.13).
+-- The AI budget of a reading of the archive (1.254.15).
 -- name: InsertJobadderCvAIBudget :one
 INSERT INTO jobadder_cv_ai_budget (tenant_id, cvs, tokens, requested_by)
 VALUES (app_current_tenant(), @cvs, @tokens, sqlc.narg(requested_by)) RETURNING id;

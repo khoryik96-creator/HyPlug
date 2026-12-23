@@ -357,7 +357,7 @@ the CV reader learns from, 1.194.0).
 Audited with ids, counts and field names only (`jobadder.cvs_queued`,
 `jobadder.cv_read`, `jobadder.cv_fixes_decided`): no names, values or salary.
 
-### The paid AI for some of them (1.254.13)
+### The paid AI for some of them (1.254.15)
 
 What the AI adds to the rules is chiefly a cleaner work history. An owner or
 admin may have it read some of the archive's résumés too: a tick on the
@@ -386,14 +386,14 @@ again with it, and nothing more is asked or paid. `jobadder_cv_ai_take`
 refuses when no CV would get the answer (the résumé was not kept as one, or
 that CV is in the Bin) or the AI has answered about that CV already.
 
-## Nothing an import does asks the paid AI (1.254.13)
+## Nothing an import does asks the paid AI (1.254.15)
 
 A migration of 80,000 people would otherwise have used up the month's AI many
 times over. Each way an import could cause a paid call, and what stops it (each
 has a test with a counting fake provider or on the queued work itself,
 `internal/app/import_no_ai_*_test.go`):
 
-| Path | Before 1.254.13 | Now |
+| Path | Before 1.254.15 | Now |
 | --- | --- | --- |
 | Reading the archive's CVs (page, `hp jobadder-read-cvs`) | the AI for every résumé until the month's limit | the free rules; the AI only for a chosen number, within a budget |
 | Bringing in one, many or a group of duplicates, or joining a candidate here | the AI again for each résumé | the free rules (`document.read_free`); an answer paid for in the archive is given back, also one that comes after, and also when the question has changed since (another industry list) |

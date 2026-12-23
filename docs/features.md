@@ -531,7 +531,7 @@ before anyone is brought in, owners and admins (`jobadder.cv_check:manage`)
 **Read the archive's CVs** (Import › JobAdder archive › **Archive CV check**,
 `#/jobadder/cv-check`, or `hp jobadder-read-cvs`): each archive person's newest
 résumé is read in the background by HyPlug's own CV reader (the free rules and
-the learned scorer; since 1.254.13 no paid AI unless it is chosen, below), and
+the learned scorer; since 1.254.15 no paid AI unless it is chosen, below), and
 nobody becomes a candidate. What it says is
 compared with JobAdder's fields and sorted: **fixed from the CV** (a name that
 is not one, such as "Resume", "CV Final", "JobAdder Candidate" or an email; a
@@ -546,7 +546,7 @@ shows the same under **From their CV** ("Will be brought into HyPlug as …").
 was and search finds them by JobAdder's name too (once brought in, that opens
 the candidate). Audited with ids, counts and field names only.
 
-**From JobAdder: an import uses no paid AI** ✅ (1.254.13; the table of every
+**From JobAdder: an import uses no paid AI** ✅ (1.254.15; the table of every
 path is in [the JobAdder migration](jobadder-migration.md#nothing-an-import-does-asks-the-paid-ai-125413)):
 a migration of 80,000 people must not use up the month's AI that Bola, fit
 scores and everyone's own CVs need. The archive's résumés, and the CVs of
@@ -1882,14 +1882,14 @@ for each of their jobs, with **Score fit** / **Score again**.
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with
-  an import, 1.254.13) the AI scope check reads
+  an import, 1.254.15) the AI scope check reads
   it against its closest open jobs (up to 10 a profile, shortlisted by meaning
   and the job's words, level and function guard applied), as a lean scope
   check (no JD notes, job text up to 8,000 characters). Each new or changed
   open job (the hourly match watch notices its text changed) has its top 20
   possible candidates read the same way, as soon as there is room (a job
   opened while it was off is checked once it is on); jobs open before 1.252.0,
-  and jobs made live from JobAdder (1.254.13), are only noted, not checked,
+  and jobs made live from JobAdder (1.254.15), are only noted, not checked,
   until their text changes. Both share the scope check's storage, so their readings
   show under Possible candidates, and a pair of job text and CV text is read
   once, manually or by itself (`match_pair_check`; the job's text being its
@@ -4574,7 +4574,7 @@ scrolled sideways.
 one file or many (PDF, .docx, .doc; on LinkedIn: *More → Save to PDF*) and
 their **Source** (1.73.0: a compact row of logos, LinkedIn to start, each
 named in a tooltip on hover; a company's own sources show their initials).
-**Very many at once (1.254.13):** when reading 20 files or more with the AI
+**Very many at once (1.254.15):** when reading 20 files or more with the AI
 would take more than a quarter of what is left of the month's AI, the page
 says about how much before anything starts and offers **Read by the free
 rules** (that import then uses no paid AI, as JobAdder's does not) beside

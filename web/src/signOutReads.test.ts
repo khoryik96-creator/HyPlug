@@ -24,7 +24,7 @@ it("stops the reads going and holds back new ones while the session ends", async
 });
 
 // One already sent went on to the server, which refused it when it came after
-// the session's end (1.254.13): cancelling a query that takes no signal only
+// the session's end (1.254.15): cancelling a query that takes no signal only
 // forgets the answer.
 it("aborts the reads on their way, and not what is sent later or changes something", async () => {
   const sent: Request[] = [];

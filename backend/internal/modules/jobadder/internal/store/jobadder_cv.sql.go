@@ -237,7 +237,7 @@ type InsertJobadderCvAIBudgetParams struct {
 	RequestedBy *string
 }
 
-// The AI budget of a reading of the archive (1.254.13).
+// The AI budget of a reading of the archive (1.254.15).
 func (q *Queries) InsertJobadderCvAIBudget(ctx context.Context, arg InsertJobadderCvAIBudgetParams) (string, error) {
 	row := q.db.QueryRow(ctx, insertJobadderCvAIBudget, arg.Cvs, arg.Tokens, arg.RequestedBy)
 	var id string

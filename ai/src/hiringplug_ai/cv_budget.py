@@ -1,5 +1,5 @@
 """The budget an owner or admin gave the paid AI for the JobAdder archive's
-résumés (1.254.13).
+résumés (1.254.15).
 
 The free rules read the archive; the AI reads only as many résumés as were
 chosen, within a fixed number of tokens. Before a résumé's paid calls the

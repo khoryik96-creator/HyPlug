@@ -128,7 +128,7 @@ test("signing out ends the session on the server", async ({ page, request }) => 
   expect(res.status()).toBe(200);
   const { token } = (await res.json()) as { token: string };
   // The page's reads are slow to reach the server: those still on their way
-  // are dropped, not refused after the session's end (1.254.13).
+  // are dropped, not refused after the session's end (1.254.15).
   let late = 0;
   await page.route((url) => url.pathname.startsWith("/v1/") && url.pathname !== "/v1/me", async (route) => {
     if (route.request().method() === "GET") { late++; await new Promise((go) => setTimeout(go, 1500)); late--; }
