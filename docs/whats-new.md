@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.15
+
+- Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.
+- Archive CV check: owners and admins can have the AI read some of the CVs too, within a budget they choose. Import profiles asks first when very many CVs would take over a quarter of what is left of the month's AI. A CV you upload or open is read at once, even while thousands wait.
+
 ## 1.254.14
 
 - HyPlug checks formatted CVs made before 1.254.5 once and takes out the candidate's phone, email, LinkedIn or messaging link. Your dashboard lists each, and the client links and emails it went out on. Do by hand those edited in Word, uploaded, made long ago or with a number that may not be a phone.

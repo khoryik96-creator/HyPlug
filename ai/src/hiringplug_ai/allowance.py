@@ -4,11 +4,12 @@ The API checks the allowance when it queues AI work, holding an estimate
 for it; a job queued within the allowance may run when another limit was
 reached meanwhile (a batch, a long queue). Before each paid call the worker
 asks the database which of the company's limits is reached
-(ai_allowance_reached(), migration 00220, the only thing besides the queue
-and the paid-AI switch its role may call): the month's, today's (all
-features together) or the job's feature's own. A reached limit is treated
-like paid AI paused, for that job: a CV is read by the rules alone, an
-assistant question answered with why. Answers are kept a few seconds.
+(ai_allowance_reached(), migration 00220; its role may call only this, the
+queue, the paid-AI switch, its heartbeat and cv_budget.py's take): the
+month's, today's (all features together) or the job's feature's own. A
+reached limit is treated like paid AI paused, for that job: a CV is read by
+the rules alone, an assistant question answered with why. Answers are kept a
+few seconds.
 """
 
 from __future__ import annotations

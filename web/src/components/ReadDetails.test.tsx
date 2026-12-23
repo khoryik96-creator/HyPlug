@@ -60,6 +60,21 @@ describe("reading a CV's details", () => {
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/documents/{documentId}/parse", { params: { path: { documentId: "doc_gone" } } }); });
   });
 
+  it("says that the free rules read an imported CV, and reads it with the AI when asked", async () => {
+    const imported = doc({ id: "doc_imported", contentType: "text/plain", extractedText: "Imported text", freeReading: true });
+    serve(imported);
+    const post = vi.spyOn(api, "POST").mockImplementation((() => Promise.resolve(ok({ ...imported, parseStatus: "queued" }))) as never);
+    renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
+    expect(await screen.findByText(/This CV came with an import, so HyPlug's free rules read it\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Read it again" }));
+    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/documents/{documentId}/parse", { params: { path: { documentId: "doc_imported" } } }); });
+    cleanup();
+    serve({ ...imported, freeReading: undefined });
+    renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
+    await screen.findByText("Imported text");
+    expect(screen.queryByText(/free rules/)).toBeNull();
+  });
+
   it("keeps the details read before when reading them again failed, saying so", async () => {
     serve(doc({ id: "doc_kept", contentType: "text/plain", extractedText: "Kept text",
       parseError: "The CV could not be read again, so the details read before are kept. Read it again later." }));

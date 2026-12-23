@@ -72,12 +72,16 @@ func (a meaningCVs) NewestCVKeys(ctx context.Context, tx pgx.Tx, candidateIDs []
 	return out, err
 }
 
-func (a meaningCVs) CandidateOf(ctx context.Context, tx pgx.Tx, documentID string) (string, error) {
+func (a meaningCVs) CandidateOf(ctx context.Context, tx pgx.Tx, documentID string) (string, bool, error) {
 	candidateID, source, err := a.documents.DocumentOwner(ctx, tx, documentID)
 	if database.IsNoRows(err) || source == "formatted" || !documents.IsCV(source) {
-		return "", nil
+		return "", false, nil
 	}
-	return candidateID, err
+	if err != nil {
+		return "", false, err
+	}
+	imported, err := a.documents.CameWithImport(ctx, tx, documentID)
+	return candidateID, imported, err
 }
 
 func (a meaningCVs) SearchCVs(ctx context.Context, tx pgx.Tx, terms []meaning.Term, exclude []string, limit int) ([]meaning.CVHit, error) {

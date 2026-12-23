@@ -191,7 +191,11 @@ text's fingerprint and the reader (`document_reading`). When the same text is
 read again (a newer reader, "Read again"), Go sends them back with the job,
 even with the allowance used up while the AI is on; the worker answers a
 question asked again word for word from them (no tokens) and asks the AI only
-what is new (another industry list, more of the CV), with `useAi`.
+what is new (another industry list, more of the CV), with `useAi`. Where it
+may not ask, or gets no answer, what the AI said of that text before stands,
+whatever the question was word for word then (`earlier`, 1.254.15), so an
+answer paid for in the JobAdder archive still serves once the person is
+brought in and an industry was added meanwhile.
 
 **The JD's details** (`jobs/jd_ai.py`, `job.read_jd` with `useAi`): the AI
 reads the title, hiring company, location, country, work type and
@@ -739,7 +743,13 @@ right people first more often (NDCG@10 0.875 against 0.835), at the same
 speed and size. It has its own slot (`job_claim_kinds`), so
 searches are read in a moment even while CVs are being read; searches first.
 The other slots never take its jobs (`job_claim_except_kinds`), so reading a
-whole company in the background never holds up CV reading or AI jobs. The
+whole company in the background never holds up CV reading or AI jobs. Nor
+does an import (1.254.15): with two general slots or more, only the last one
+takes upkeep and an import's work (`p_lowest` of `job_claim_except_kinds`,
+migration 00346), so a CV someone uploads finds a slot while thousands from an
+import are read, some of them waiting on the paid AI. That slot takes upkeep
+(priority `low`, such as formatted CVs' previews made again) before the
+import's (`lowest`), so upkeep that queues a few at a time goes on meanwhile. The
 model uses at most half the cores (up to 4), without spinning while idle, and
 reads texts in batches of about the same length.
 
@@ -939,6 +949,13 @@ queued within the allowance makes no call once the month's, today's or its
 feature's own limit is reached meanwhile. A reached limit raises
 `AllowanceReachedError`, a `PaidAIPausedError`, handled as paid AI paused
 below (the rules alone, or an answer saying which limit).
+
+The JobAdder archive's résumés are read by the rules; where an owner or admin
+gave the AI a budget for some of them (1.254.15), the worker first takes the
+most a résumé's calls could use from it (`jobadder_cv_ai_take()`, migration
+00346, `cv_budget.py`), and reads by the rules alone when it is not covered or
+cannot be asked. Besides the queue, the paid-AI switch, the heartbeat and
+`ai_allowance_reached()`, it is the only thing the worker's role may call.
 
 What a failed attempt spent is reported (`ai.attempt_spent`, with the
 attempt's own `attemptId`, so a job tried again from attempt 1 counts each

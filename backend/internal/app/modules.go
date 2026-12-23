@@ -231,6 +231,7 @@ func NewModules(d Deps) *Modules {
 	m.Jobs.LinkLeadsWith(m.Leads)                           // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,
+		Cost: intakeCost{cvReadingCost{m.AIUsage, m.AIProviders}},
 	}, d.Config.MaxUploadBytes)
 	// Imported CVs fill their candidates in; every CV read suggests a work authorization.
 	// Last: search by meaning reads the candidate as the CV left them.
@@ -313,10 +314,11 @@ func NewModules(d Deps) *Modules {
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},
-		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs}, Placements: jobadderPlacements{m.Placements},
+		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},
 		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)
-		Emails: jobadderEmails{m.Contacts}, // migrated contacts' health (1.226.0)
+		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.15)
+		Emails: jobadderEmails{m.Contacts},              // migrated contacts' health (1.226.0)
 		// Send to HyPlug (1.250.0): MigratorX's export, kept apart from the (backed-up) file store.
 		TransferDir: d.Config.JobadderTransferDir, MaxUploadBytes: d.Config.MaxUploadBytes, PublicURL: d.Config.PublicURL,
 	})

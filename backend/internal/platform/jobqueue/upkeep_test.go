@@ -24,7 +24,9 @@ func TestEachJobKindHasThePriorityTheContractGivesIt(t *testing.T) {
 	assert.Equal(t, 5, k[api.JobKindDocumentRenderPdf].Rank(), "a CV's preview is looked at: not behind upkeep")
 	assert.Equal(t, 1, k[api.JobKindJdRenderPdf].Rank(), "a job description's preview is waited for on the job's page, not behind fit scores")
 	assert.Equal(t, 1, k[api.JobKindJdPdfRendered].Rank())
-	assert.Equal(t, 9, k[api.JobKindWebhookDeliver].Rank())
+	assert.Equal(t, 8, k[api.JobKindWebhookDeliver].Rank())
+	assert.Equal(t, 8, k[api.JobKindMeaningSweep].Rank(), "HyPlug's own upkeep")
+	assert.Equal(t, 9, k[api.JobKindJobadderCvExtract].Rank(), "an import's comes last: it goes on for hours")
 }
 
 func TestUrgentJobsAreTakenFirst(t *testing.T) {

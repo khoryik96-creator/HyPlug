@@ -104,7 +104,8 @@ func (h *HTTP) GetDocument(ctx context.Context, req api.GetDocumentRequestObject
 
 // ParseDocument handles POST /v1/documents/{documentId}/parse.
 func (h *HTTP) ParseDocument(ctx context.Context, req api.ParseDocumentRequestObject) (api.ParseDocumentResponseObject, error) {
-	doc, err := h.svc.Parse(ctx, authz.MustFromContext(ctx), req.DocumentId)
+	automatic := req.Params.Automatic != nil && *req.Params.Automatic
+	doc, err := h.svc.Parse(ctx, authz.MustFromContext(ctx), req.DocumentId, automatic)
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +124,10 @@ func documentToAPI(d Document, withText bool) api.Document {
 		CreatedAt:          d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
 	out.ParseError = apiconv.OrNull(d.ParseError)
+	if d.FreeReading {
+		free := true
+		out.FreeReading = &free
+	}
 	if d.ReadOutdated {
 		outdated := true
 		out.ReadOutdated = &outdated

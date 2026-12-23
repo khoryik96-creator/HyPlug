@@ -2977,7 +2977,7 @@ export interface paths {
         put?: never;
         /**
          * Read the profile details out of a CV again
-         * @description CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning).
+         * @description CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic; nothing else paid starts from that (no fit score, no check against the open jobs).
          */
         post: operations["parseDocument"];
         delete?: never;
@@ -4953,6 +4953,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cv-imports/ai-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much of the month's AI reading this many files would use
+         * @description Asked before many files start (1.254.15). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
+         */
+        get: operations["getCvImportAiUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cv-imports/{cvImportId}": {
         parameters: {
             query?: never;
@@ -5484,9 +5504,29 @@ export interface paths {
         put?: never;
         /**
          * Read the archive's résumés in the background (each person's newest), before anyone is brought in
-         * @description Queues HyPlug's CV reader for archive people not brought in yet: the rules first, the AI only where a CV's reading would use it (the company's provider and allowance; salary never goes to it). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+         * @description Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.15): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
          */
         post: operations["readJobadderCvs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/cv-check/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What reading the archive's résumés with the AI would use, and the budget last given
+         * @description Before anyone chooses the AI (1.254.15): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
+         */
+        get: operations["getJobadderCvAi"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12674,6 +12714,8 @@ export interface components {
             readingJob?: "waiting" | "running" | "held" | null;
             /** @description A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first. */
             readOutdated?: boolean;
+            /** @description It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15). */
+            freeReading?: boolean;
             /** @description A recruiter flagged this CV's reading as wrong ("This was read wrong"). Only included when fetching a single document. */
             readWrong?: boolean;
             /** @description Only included when fetching a single document. */
@@ -14311,6 +14353,19 @@ export interface components {
             /** @description Null when nobody has it or you may not see them. */
             candidateName: string | null;
         };
+        CvImportAiUse: {
+            /** @description Ask before they start: more than a quarter of what is left. */
+            ask: boolean;
+            /**
+             * Format: int64
+             * @description About how many tokens reading them takes (0: the AI is off, or nothing is left).
+             */
+            tokens: number;
+            /** @description Of what is left this month, at most 100 (all of it). */
+            percentOfLeft: number;
+            /** @description Of the whole month's limit; null when it is an amount of money. */
+            percentOfMonth: number | null;
+        };
         CvImportCounts: {
             reading: number;
             created: number;
@@ -14333,6 +14388,8 @@ export interface components {
         CvImportInput: {
             /** @description The new candidates' source (e.g. linkedin for LinkedIn PDFs), from the company's list. */
             source: components["schemas"]["CandidateSource"];
+            /** @description Read its files by the free rules alone, without the paid AI (offered when many are dropped at once). */
+            freeRules?: boolean;
         };
         /** @example akey_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         ApiKeyId: string;
@@ -14908,6 +14965,8 @@ export interface components {
              * @default false
              */
             again: boolean;
+            /** @description Read at most this many with the paid AI too, the most recently active first, within a fixed budget. Left out: no paid AI. */
+            aiCvs?: number;
         };
         JobadderCvReadQueued: {
             /** @description People whose newest résumé is now being read. */
@@ -14918,6 +14977,57 @@ export interface components {
             noResume: number;
             /** @description Résumés larger than HyPlug takes as a CV: not read. */
             tooLarge: number;
+            /** @description Of those queued, how many the AI reads too, within its budget (0: no paid AI). */
+            withAi: number;
+        };
+        JobadderCvAi: {
+            /** @description The company has an AI set up. */
+            on: boolean;
+            /** @description People in the archive with files of their own that the AI has not read. */
+            people: number;
+            /** @description About how many tokens the AI uses on one résumé. */
+            tokensPerCv: number;
+            /**
+             * @description company = the average of the CVs the AI read for this company; text = worked out from the length of the archive's résumés.
+             * @enum {string}
+             */
+            measured: "company" | "text";
+            /**
+             * Format: int64
+             * @description What is left of this month's AI for reading CVs (0: nothing).
+             */
+            leftTokens: number;
+            /** @description How many are offered: at most a quarter of what is left (0: too little is left). */
+            offerCvs: number;
+            /** @description The most what is left covers. */
+            maxCvs: number;
+            /** @description Added to a budget so that its last résumés are read whole: a budget is résumés × tokensPerCv + this, never more. */
+            spareTokens: number;
+            /** @description About what one costs in currency; null when no prices are set (Settings › AI usage). */
+            pricePerCv: components["schemas"]["AiCost"] | null;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @description The last one given, and how far it is; null when none was. */
+            budget: components["schemas"]["JobadderCvAiBudget"] | null;
+        };
+        JobadderCvAiBudget: {
+            /** @description Résumés chosen for the AI. */
+            cvs: number;
+            /**
+             * Format: int64
+             * @description The most it may use.
+             */
+            tokens: number;
+            /**
+             * Format: int64
+             * @description Used so far (with what is being read now).
+             */
+            usedTokens: number;
+            /** @description Résumés the AI has read. */
+            read: number;
+            /** @description Résumés not read yet. */
+            waiting: number;
+            /** Format: date-time */
+            startedAt: string;
         };
         JobadderCvGroup: {
             field: components["schemas"]["JobadderCvField"];
@@ -15015,7 +15125,7 @@ export interface components {
             text: string;
             /** @description The file's name, a hint to the candidate's name. */
             fileName?: string;
-            /** @description The AI may help, as a CV's reading would: the AI is on and the company has allowance left. */
+            /** @description The AI may help: an owner or admin gave this résumé to it, the AI is on and the company has allowance left. The worker first takes its tokens from the budget given (jobadder_cv_ai_take). */
             useAi?: boolean;
             industries?: string[];
             /** @description What the AI may read: the text with salary figures taken out. */
@@ -25018,7 +25128,10 @@ export interface operations {
     };
     parseDocument: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.15). */
+                automatic?: boolean;
+            };
             header?: never;
             path: {
                 documentId: components["parameters"]["DocumentIdPath"];
@@ -29160,6 +29273,31 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getCvImportAiUse: {
+        parameters: {
+            query: {
+                files: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvImportAiUse"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getCvImport: {
         parameters: {
             query?: never;
@@ -30183,6 +30321,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJobadderCvAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderCvAi"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };

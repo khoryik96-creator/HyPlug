@@ -6585,6 +6585,20 @@ class CvImportLinkedinCheck(BaseModel):
     ]
 
 
+class CvImportAiUse(BaseModel):
+    ask: Annotated[bool, Field(description="Ask before they start: more than a quarter of what is left.")]
+    tokens: Annotated[
+        int,
+        Field(description="About how many tokens reading them takes (0: the AI is off, or nothing is left)."),
+    ]
+    percentOfLeft: Annotated[
+        int, Field(description="Of what is left this month, at most 100 (all of it).", ge=0, le=100)
+    ]
+    percentOfMonth: Annotated[
+        int | None, Field(description="Of the whole month's limit; null when it is an amount of money.", ge=0)
+    ]
+
+
 class CvImportCounts(BaseModel):
     reading: int
     created: int
@@ -6616,6 +6630,12 @@ class CvImportInput(BaseModel):
             description="The new candidates' source (e.g. linkedin for LinkedIn PDFs), from the company's list."
         ),
     ]
+    freeRules: Annotated[
+        bool | None,
+        Field(
+            description="Read its files by the free rules alone, without the paid AI (offered when many are dropped at once)."
+        ),
+    ] = None
 
 
 class ApiKeyId(RootModel[str]):
@@ -7425,6 +7445,14 @@ class JobadderCvReadRequest(BaseModel):
         int | None, Field(description="Read at most this many people (all when left out).", ge=1, le=100000)
     ] = None
     again: Annotated[bool, Field(description="Read again people read before (their newest résumé).")] = False
+    aiCvs: Annotated[
+        int | None,
+        Field(
+            description="Read at most this many with the paid AI too, the most recently active first, within a fixed budget. Left out: no paid AI.",
+            ge=1,
+            le=100000,
+        ),
+    ] = None
 
 
 class JobadderCvReadQueued(BaseModel):
@@ -7432,6 +7460,24 @@ class JobadderCvReadQueued(BaseModel):
     alreadyRead: Annotated[int, Field(description="Left as they were: read before (or being read).")]
     noResume: Annotated[int, Field(description="People in the archive with no résumé to read.")]
     tooLarge: Annotated[int, Field(description="Résumés larger than HyPlug takes as a CV: not read.")]
+    withAi: Annotated[
+        int,
+        Field(description="Of those queued, how many the AI reads too, within its budget (0: no paid AI)."),
+    ]
+
+
+class Measured(StrEnum):
+    company = "company"
+    text = "text"
+
+
+class JobadderCvAiBudget(BaseModel):
+    cvs: Annotated[int, Field(description="Résumés chosen for the AI.")]
+    tokens: Annotated[int, Field(description="The most it may use.")]
+    usedTokens: Annotated[int, Field(description="Used so far (with what is being read now).")]
+    read: Annotated[int, Field(description="Résumés the AI has read.")]
+    waiting: Annotated[int, Field(description="Résumés not read yet.")]
+    startedAt: AwareDatetime
 
 
 class JobadderCvGroup(BaseModel):
@@ -14688,6 +14734,45 @@ class InterviewList(BaseModel):
     items: list[Interview]
 
 
+class JobadderCvAi(BaseModel):
+    on: Annotated[bool, Field(description="The company has an AI set up.")]
+    people: Annotated[
+        int, Field(description="People in the archive with files of their own that the AI has not read.")
+    ]
+    tokensPerCv: Annotated[int, Field(description="About how many tokens the AI uses on one résumé.")]
+    measured: Annotated[
+        Measured,
+        Field(
+            description="company = the average of the CVs the AI read for this company; text = worked out from the length of the archive's résumés."
+        ),
+    ]
+    leftTokens: Annotated[
+        int, Field(description="What is left of this month's AI for reading CVs (0: nothing).")
+    ]
+    offerCvs: Annotated[
+        int,
+        Field(description="How many are offered: at most a quarter of what is left (0: too little is left)."),
+    ]
+    maxCvs: Annotated[int, Field(description="The most what is left covers.")]
+    spareTokens: Annotated[
+        int,
+        Field(
+            description="Added to a budget so that its last résumés are read whole: a budget is résumés × tokensPerCv + this, never more."
+        ),
+    ]
+    pricePerCv: Annotated[
+        AiCost | None,
+        Field(
+            description="About what one costs in currency; null when no prices are set (Settings › AI usage)."
+        ),
+    ]
+    currency: CurrencyCode
+    budget: Annotated[
+        JobadderCvAiBudget | None,
+        Field(description="The last one given, and how far it is; null when none was."),
+    ]
+
+
 class BlindRewrite(BaseModel):
     id: BlindRewriteId
     adId: JobAdId
@@ -16483,7 +16568,7 @@ class JobadderCvReadJob(BaseModel):
     useAi: Annotated[
         bool | None,
         Field(
-            description="The AI may help, as a CV's reading would: the AI is on and the company has allowance left."
+            description="The AI may help: an owner or admin gave this résumé to it, the AI is on and the company has allowance left. The worker first takes its tokens from the budget given (jobadder_cv_ai_take)."
         ),
     ] = None
     industries: Annotated[list[Industry2] | None, Field(max_length=400)] = None
@@ -16808,6 +16893,12 @@ class Document(BaseModel):
         bool | None,
         Field(
             description="A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first."
+        ),
+    ] = None
+    freeReading: Annotated[
+        bool | None,
+        Field(
+            description="It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15)."
         ),
     ] = None
     readWrong: Annotated[

@@ -77,6 +77,10 @@ func (m *Module) SameCV(ctx context.Context, tx pgx.Tx, data []byte) (candidateI
 }
 
 func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (documentID string, undo func(), err error) {
+	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, nil)
+}
+
+func (m *Module) addFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, imported *Imported) (documentID string, undo func(), err error) {
 	contentType, ok := DetectContentType(fileName, data)
 	if !ok {
 		return "", func() {}, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Upload "+filekind.Accepted+".")
@@ -88,9 +92,12 @@ func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 		return "", func() {}, err
 	}
 	if same != nil {
-		return same.DocumentID, func() {}, nil
+		if imported != nil { // what the AI answered about it elsewhere is not paid for again here
+			err = m.service.giveAnswers(ctx, tx, tenantID, same.DocumentID, *imported)
+		}
+		return same.DocumentID, func() {}, err
 	}
-	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, nil)
+	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, nil, imported)
 	undo = func() {
 		if key != "" {
 			_ = m.service.files.Delete(key)
@@ -105,7 +112,7 @@ func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 // call it if the transaction rolls back.
 func (m *Module) AddFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName string, data []byte, replace []string) (documentID string, undo func(), err error) {
 	doc, key, err := m.service.add(ctx, tx, tenantID, actorID, candidateID, "formatted", fileName,
-		ContentTypeDOCX, data, replace)
+		ContentTypeDOCX, data, replace, nil)
 	undo = func() {
 		if key != "" {
 			_ = m.service.files.Delete(key)

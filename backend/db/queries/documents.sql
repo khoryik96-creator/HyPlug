@@ -5,8 +5,9 @@ SELECT new_id('doc')::text AS id;
 
 -- name: InsertDocument :one
 -- created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
-INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by)
-VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by)
+-- imported: it came with an import (AddImported): the free rules alone read it (read_free), until a person asks.
+INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free)
+VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by, @imported, @imported)
 RETURNING *;
 
 -- name: GetDocument :one
@@ -16,7 +17,7 @@ SELECT * FROM document WHERE id = @id;
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key,
        status, NULL::text AS extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at,
        parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at,
-       is_main, first_source
+       is_main, first_source, imported, read_free
 FROM document WHERE candidate_id = @candidate_id AND (@with_references::boolean OR source <> 'reference')
 ORDER BY created_at DESC, id DESC;
 
@@ -31,6 +32,11 @@ UPDATE document SET
   updated_at = now()
 WHERE id = @id
 RETURNING *;
+
+-- A person asked for this one CV of an import to be read again: with the AI
+-- from now on. Nothing else paid starts from it (imported stays).
+-- name: ReadWithAI :exec
+UPDATE document SET read_free = false WHERE id = @id;
 
 -- name: QueueParse :one
 UPDATE document SET parse_status = 'queued', parse_error = NULL, updated_at = now() WHERE id = @id RETURNING *;
@@ -75,6 +81,13 @@ FOR UPDATE SKIP LOCKED;
 -- The text of the candidate's newest CV that was read (not one the app made).
 -- name: LatestCvText :one
 SELECT extracted_text::text FROM document
+WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND extracted_text IS NOT NULL AND extracted_text <> ''
+ORDER BY id DESC
+LIMIT 1;
+
+-- Whether the CV LatestCvText gives came with an import (no row: they have none).
+-- name: LatestCvImported :one
+SELECT imported FROM document
 WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND extracted_text IS NOT NULL AND extracted_text <> ''
 ORDER BY id DESC
 LIMIT 1;
@@ -234,7 +247,7 @@ DELETE FROM document WHERE candidate_id = @candidate_id RETURNING storage_key, p
 -- A document's candidate, kind and text (for other modules reading a CV just read).
 -- Whose a document is and what kind, without its text.
 -- name: DocumentOwner :one
-SELECT candidate_id, source FROM document WHERE id = @id;
+SELECT candidate_id, source, read_free FROM document WHERE id = @id;
 
 -- name: CVTextOf :one
 SELECT candidate_id, source, coalesce(extracted_text, '')::text AS text FROM document WHERE id = @id;
