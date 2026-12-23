@@ -25,7 +25,7 @@ describe("the email signature", () => {
     status = 201;
     put.mockReset();
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:picture", revokeObjectURL: () => undefined }));
-    document.execCommand = vi.fn((command: string, _ui?: boolean, value?: string) => { // jsdom has none
+    (document as { execCommand?: unknown }).execCommand = vi.fn((command: string, _ui?: boolean, value?: string) => { // jsdom has none
       if (command === "insertHTML") screen.getByRole("textbox", { name: "Message" }).insertAdjacentHTML("beforeend", value ?? "");
       return true;
     });
@@ -34,11 +34,11 @@ describe("the email signature", () => {
       if (init?.method === "POST") uploads.push(url);
       return Promise.resolve(new Response(JSON.stringify(status === 201 ? { id: ID } : { error: { code: "PAYLOAD_TOO_LARGE", message: "A picture can be at most 1 MB." } }), { status }));
     }));
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve({ data: path === "/v1/email-signature" ? signature("", 0) : { items: [] }, response: new Response() })) as unknown as typeof api.GET);
-    vi.spyOn(api, "PUT").mockImplementation(((_path: string, { body }: { body: { bodyHtml: string } }) => {
+    vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve({ data: path === "/v1/email-signature" ? signature("", 0) : { items: [] }, response: new Response() }));
+    vi.spyOn(api, "PUT").mockImplementation((_path: string, { body }: { body: { bodyHtml: string } }) => {
       put(body.bodyHtml);
       return Promise.resolve({ data: signature(`<div><img data-banner-id="${ID}" width="600"></div>`, 1), response: new Response() });
-    }) as unknown as typeof api.PUT);
+    });
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

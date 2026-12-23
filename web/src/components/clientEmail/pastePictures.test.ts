@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { pastedPictures, rtfPictures } from "./pastePictures";
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-const hex = [...atob(PNG)].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+const hex = Array.from(atob(PNG), (c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
 const file = (name = "image.png", type = "image/png") => new File([Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0))], name, { type });
 const clip = (html: string, more: { rtf?: string; files?: File[] } = {}) => ({
   files: more.files ?? [], getData: (type: string) => (type === "text/html" ? html : type === "text/rtf" ? more.rtf ?? "" : ""),
