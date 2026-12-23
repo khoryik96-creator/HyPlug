@@ -1,6 +1,6 @@
 package matching
 
-// Reading a role as recruiters write it (1.254.4): "Business Analysts",
+// Reading a role as recruiters write it (1.254.7): "Business Analysts",
 // "Head of Finance", "Pengurus Kewangan", "CFO", "accountants or finance
 // managers", and the job title a boolean search plainly has in it. Whether a
 // title is the role is decided on its words, whatever their order, in English
@@ -177,8 +177,8 @@ const mostBefore = 3 // words before a job word taken as part of the title
 // RoleFor is the role a search is ranked for ("" for none): the one given,
 // tidied, or when that is no job title, or none was given, the one its
 // boolean's own words plainly name. A title three or more levels from it
-// that the boolean asks for as well is a job asked for too ("accountant" OR
-// "finance manager"): measured against the first alone, its holders would
+// that the boolean asks for beside it is a job asked for too ("accountant"
+// OR "finance manager"): measured against the first alone, its holders would
 // all be put apart.
 func RoleFor(given string, parts [][]string) string {
 	role := CleanRole(given)
@@ -188,8 +188,12 @@ func RoleFor(given string, parts [][]string) string {
 			return ""
 		}
 	}
+	titles, beside := titlesBeside(role, parts)
+	if !beside {
+		return role
+	}
 	jobs := jobsIn(role)
-	for _, t := range OtherNames(role, parts) {
+	for _, t := range titles {
 		read := readTitle(t, "")
 		far := !slices.ContainsFunc(jobs, func(j string) bool {
 			job := readTitle(j, "")
@@ -253,34 +257,73 @@ func roleIn(parts [][]string) string {
 // OtherNames are the other names a role has in its boolean: its alternatives
 // that are titles too ("finance director" beside "head of finance"), and the
 // role with the boolean's other job words ("SAP FICO analyst" for a
-// consultant).
+// consultant). A title that must appear as well ("finance manager" AND
+// accountant) is something they must have, not a name for the role.
 func OtherNames(role string, parts [][]string) []string {
+	titles, _ := titlesBeside(role, parts)
+	return titles
+}
+
+// titlesBeside are those names, and whether the boolean has the role itself
+// beside them; when it does not (the role in other words), they are the
+// titles it looks for first.
+func titlesBeside(role string, parts [][]string) (titles []string, beside bool) {
 	jobs := jobsIn(role)
-	var out []string
-	add := func(words []string) {
-		t := strings.Join(words, " ")
-		same := func(o string) bool { return sameJob(o, t) }
-		if t != "" && !slices.ContainsFunc(jobs, same) && !slices.ContainsFunc(out, same) {
-			out = append(out, t)
-		}
-	}
 	mine := bare(jobs[0])
-	for _, alts := range parts {
+	var first []string
+	for i, alts := range parts {
 		swaps := false // the role's own job word is one of them
 		for _, alt := range alts {
 			if w := bare(alt); len(w) == 1 && len(mine) > 1 && inOneWord(w[0]) == inOneWord(mine[len(mine)-1]) {
 				swaps = true
 			}
 		}
+		whole := swaps && saysAny(slices.Delete(slices.Clone(parts), i, i+1), mine[:len(mine)-1])
+		if swaps && !whole { // any manager, for a project manager: wider than the role
+			continue
+		}
+		var found []string
 		for _, alt := range alts {
 			w := bare(alt)
-			switch {
-			case len(w) == 1 && swaps:
-				add(append(slices.Clone(mine[:len(mine)-1]), w[0]))
-			case isTitle(w):
-				add(w)
+			if whole && len(w) == 1 {
+				w = append(slices.Clone(mine[:len(mine)-1]), w[0])
+			}
+			t := strings.Join(w, " ")
+			same := func(o string) bool { return sameJob(o, t) }
+			if isTitle(w) && !slices.ContainsFunc(jobs, same) && !slices.ContainsFunc(titles, same) && !slices.ContainsFunc(found, same) {
+				found = append(found, t)
+			}
+		}
+		if whole || slices.ContainsFunc(alts, func(alt string) bool { return namesOne(alt, jobs) }) {
+			titles, beside = append(titles, found...), true
+		} else if first == nil {
+			first = found
+		}
+	}
+	if !beside {
+		return first, false
+	}
+	return titles, true
+}
+
+// saysAny says whether a boolean's parts have one of these words.
+func saysAny(parts [][]string, words []string) bool {
+	wanted := wordSet(titleWords(strings.Join(words, " ")))
+	for _, alts := range parts {
+		for _, alt := range alts {
+			if hasAny(wordSet(titleWords(strings.Join(bare(alt), " "))), wanted) {
+				return true
 			}
 		}
 	}
-	return out
+	return false
+}
+
+// namesOne says whether an alternative is one of the jobs, however senior: "senior accountant" for an accountant.
+func namesOne(alt string, jobs []string) bool {
+	words := wordSet(titleWords(strings.Join(bare(alt), " ")))
+	return slices.ContainsFunc(jobs, func(job string) bool {
+		says := slices.DeleteFunc(titleWords(job), func(w string) bool { return littleWords[w] || rankWords[w] })
+		return len(says) > 0 && hasAll(words, says)
+	})
 }

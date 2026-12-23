@@ -38,7 +38,7 @@ function show(spec: { boolean: string; role?: string } = { boolean, role: "busin
   return screen.getByLabelText("Who Bola found");
 }
 
-describe("Bola's search for a role (1.254.4)", () => {
+describe("Bola's search for a role (1.254.7)", () => {
   it("lists the top 10 of those it fits, and folds the far more senior and other roles into one line, each with why", async () => {
     const post = posts(() => ({ items: [...fits, HEAD, NURSE], nextCursor: null, terms: [], ranking: ranking() }));
     const card = show();

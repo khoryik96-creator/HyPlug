@@ -43,7 +43,7 @@ function app() {
 }
 const people = () => [...document.querySelectorAll("td.name-cell")].map((td) => FOUND.find((h) => td.textContent.includes(h.candidate.fullName))?.candidate.fullName);
 
-describe("a search for a role on the Candidates page (Bola's Open in search, 1.254.4)", () => {
+describe("a search for a role on the Candidates page (Bola's Open in search, 1.254.7)", () => {
   it("lists the same people best for the role first, with how each stands to it in the Match column", async () => {
     window.location.hash = "#/candidates?boolean=business+analyst*&role=business+analyst";
     localStorage.setItem("hiringplug.candidates.sort", "name");

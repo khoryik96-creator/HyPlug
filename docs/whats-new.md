@@ -19,7 +19,7 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.4
+## 1.254.7
 
 - Ask Bola for business analysts and those whose job it is now come first. Heads, directors and C-level stay out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first. Open in search shows the same people in the same order.
 - Short forms and Malay titles count (BA, HRBP, sales exec, Eksekutif Jualan), and you can ask for two jobs at once: "accountants or finance managers". A search by meaning for "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.

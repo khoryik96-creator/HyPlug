@@ -671,7 +671,7 @@ components:
       properties:
         boolean: { type: string, maxLength: 1000, description: "AND, OR, NOT, ( ), \"phrases\", word*: the titles, skills and tools asked for." }
         location: { type: string, maxLength: 100, description: "Part of where they are, when a place was asked for." }
-        role: { type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\", \"accountant or finance manager\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.4)." }
+        role: { type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\", \"accountant or finance manager\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.7)." }
     AssistantAction:
       type: object
       additionalProperties: false

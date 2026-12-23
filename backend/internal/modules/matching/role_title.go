@@ -1,6 +1,6 @@
 package matching
 
-// How a title stands to the role a search is for (1.254.4): whether it is
+// How a title stands to the role a search is for (1.254.7): whether it is
 // the role, by any of its names and whatever its job words, and how far its
 // level and job function are, by the guard a job's possible candidates use
 // (level.go). A search may ask for more than one job. Pure.

@@ -39,7 +39,7 @@ func rankingOf(t *testing.T, page api.CandidateSearchPage) api.CandidateRanking 
 	return r
 }
 
-// "Find business analysts" (1.254.4; the owner still saw heads and C-level
+// "Find business analysts" (1.254.7; the owner still saw heads and C-level
 // people recommended): everyone found is ranked as a job's possible
 // candidates are, not newest first. Those whose title now is the role come
 // first, then those who held it before, then those whose CV only says it;
@@ -227,6 +227,13 @@ func TestTwoJobsInOneSearchAreBothAtTheTop(t *testing.T) {
 		assert.Equal(t, []string{"Accountant", "Finance-Manager", "Finance-Mgr", "Finance-Manager"}, names(page)[:4])
 		assert.Equal(t, []string{"Chief-Executive-Officer"}, names(page)[r.Fits:], "%v", body)
 	}
+
+	// A title they must have as well is no second job: finance managers who were accountants.
+	page := a.roleSearch(token, map[string]any{"boolean": `"finance manager" AND accountant`, "role": "finance manager"})
+	r := rankingOf(t, page)
+	assert.Equal(t, "finance manager", r.Role)
+	assert.Equal(t, []string{"Finance-Manager", "Finance-Mgr", "Finance-Manager"}, names(page)[:r.Fits])
+	assert.Subset(t, names(page)[r.Fits:], []string{"Accountant", "Accounting-Intern", "Chief-Executive-Officer"})
 }
 
 // When everyone found is far from the role, they are still given: none fits,

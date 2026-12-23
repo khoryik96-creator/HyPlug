@@ -1,5 +1,5 @@
 // Why a candidate is where they are in a search's list: how well they match by
-// meaning, or how they stand to the role the search is for (1.254.4), and why
+// meaning, or how they stand to the role the search is for (1.254.7), and why
 // they are lower. In the Candidates page's Match column and the resume reader.
 import type { Schemas } from "../../api/client";
 import { WhyLine, WhyStrength } from "./MeaningSearch";

@@ -48,7 +48,7 @@ func TestSearchOffersAreKeptCleanedOncePerAnswer(t *testing.T) {
 	assert.Nil(t, got[0].Search.Location)
 }
 
-// The role a search is for is kept as asked (1.254.4), so those found are
+// The role a search is for is kept as asked (1.254.7), so those found are
 // ranked for it; none written, none kept (the search reads its boolean).
 func TestASearchOfferKeepsTheRoleItIsFor(t *testing.T) {
 	forRole := search(`"head of finance" OR "finance director"`, "")

@@ -1,6 +1,6 @@
 package app
 
-// A search's people ranked for the role it names (1.254.4): the candidates
+// A search's people ranked for the role it names (1.254.7): the candidates
 // module's search finds them, the matching module ranks them by the rule a
 // job's possible candidates use.
 

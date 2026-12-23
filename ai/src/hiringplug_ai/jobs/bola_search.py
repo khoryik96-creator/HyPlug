@@ -1,7 +1,7 @@
 """Bola searches and shortlists (1.250.0): "find data engineers with Snowflake"
 or "shortlist finance controllers into my Q1 Finance folder" is turned into a
 search of the recruiter's own candidates, the advanced search's boolean and
-place, and the role it is for (1.254.4: HyPlug ranks those found for it, as a
+place, and the role it is for (1.254.7: HyPlug ranks those found for it, as a
 job's possible candidates), written as an offer line after the answer; "add
 Arif Rahman to that folder too" into an offer to put that candidate in a
 folder.

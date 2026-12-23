@@ -65,6 +65,10 @@ func TestOtherNamesForTheRole(t *testing.T) {
 	assert.Equal(t, []string{"finance director"}, OtherNames("Head of Finance", partsOf(t, `"head of finance" OR "finance director"`)))
 	assert.Equal(t, []string{"sap fico analyst"}, OtherNames("SAP FICO consultant", partsOf(t, `"SAP FICO" AND (consultant OR analyst)`)))
 	assert.Empty(t, OtherNames("data engineer", partsOf(t, `"data engineer" AND snowflake`)))
+	assert.Empty(t, OtherNames("data engineer", partsOf(t, `"data engineer" AND ("data analyst" OR accountant)`)), "what they must have as well")
+	assert.Empty(t, OtherNames("data engineer", partsOf(t, `engineer OR analyst`)), "wider than the role")
+	assert.Equal(t, []string{"talent partner"}, OtherNames("recruiter", partsOf(t, `"talent partner" AND accountant`)), "the role in other words")
+	assert.Equal(t, []string{"finance manager"}, OtherNames("senior accountant", partsOf(t, `senior AND (accountant OR "finance manager")`)))
 }
 
 func TestARoleAsAskedForIsMadeAJobTitle(t *testing.T) {
@@ -117,6 +121,13 @@ func TestTheRoleASearchIsRankedFor(t *testing.T) {
 		{"accountant or finance manager", `accountant OR "finance manager"`, "accountant or finance manager"},
 		{"SAP FICO consultant", `"SAP FICO" AND (consultant OR manager)`, "SAP FICO consultant or SAP FICO manager"},
 		{"business analyst", `"business analyst" OR "operations analyst"`, "business analyst"}, // another name for it
+		// Only a title beside the role is asked for: not one they must have as well, nor any title of a search wider than the role.
+		{"finance manager", `"finance manager" AND accountant`, "finance manager"},
+		{"finance manager", `accountant AND "finance manager"`, "finance manager"},
+		{"finance manager", `"finance manager" AND (accountant OR auditor)`, "finance manager"},
+		{"", `"finance manager" AND accountant`, "finance manager"},
+		{"project manager", `manager OR analyst OR executive OR engineer`, "project manager"},
+		{"head of finance", `"finance director" OR "finance analyst"`, "head of finance"},
 		{"talent acquisition specialist", `"talent acquisition"`, "talent acquisition specialist"},
 		{"candidates", `"staff nurse"`, "staff nurse"},
 		{"people who know Snowflake", `snowflake`, ""},

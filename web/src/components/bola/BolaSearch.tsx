@@ -1,5 +1,5 @@
 // Who Bola's search found (1.250.0), run as the recruiter through the
-// Candidates page's own search, best for the role asked for first (1.254.4):
+// Candidates page's own search, best for the role asked for first (1.254.7):
 // "Found 23 for business analyst; top 10:", each a name opening their record,
 // their title and company and why; those far more senior or junior, or in
 // another role, folded in one line below; Open in search to refine it there;

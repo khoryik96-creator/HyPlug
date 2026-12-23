@@ -522,7 +522,7 @@ SELECT candidate_id, position, title, company, start_date, end_date, is_current,
 FROM candidate_work WHERE candidate_id = ANY(@ids::text[]) ORDER BY candidate_id, position;
 
 -- The titles candidates hold and held, newest first, to rank a search for
--- the role it is for (1.254.4): titles only, many candidates at once.
+-- the role it is for (1.254.7): titles only, many candidates at once.
 -- name: TitlesHeld :many
 SELECT candidate_id, position, title::text AS title, company, end_date, is_current
 FROM candidate_work WHERE candidate_id = ANY(@ids::text[]) AND title <> '' ORDER BY candidate_id, position;
