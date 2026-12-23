@@ -22,11 +22,12 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 	l := a.today(s.rec.Token, "")
 	assert.Equal(t, []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindClientAnswer, api.TodayKindNewApplicant, api.TodayKindInterview,
 		api.TodayKindClientQuiet, api.TodayKindNoFeedback, api.TodayKindInterviewQuiet, api.TodayKindMention, api.TodayKindTask,
-		api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp, api.TodayKindWaiting}, todayKinds(l), "best first: %v", todayRows(l))
-	assert.Equal(t, 12, l.Total)
-	assert.Equal(t, api.TodayCounts{All: 12, Candidates: 5, Clients: 5, Approvals: 1, Tasks: 1}, l.Counts)
+		api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp}, todayKinds(l),
+		"best first, and no row for Siti, 8 days at Screening (the Open jobs table marks it): %v", todayRows(l))
+	assert.Equal(t, 11, l.Total)
+	assert.Equal(t, api.TodayCounts{All: 11, Candidates: 4, Clients: 5, Approvals: 1, Tasks: 1}, l.Counts)
 	assert.Equal(t, 0, l.DoneToday)
-	assert.Equal(t, 12, l.TotalToday)
+	assert.Equal(t, 11, l.TotalToday)
 
 	rows := todayRows(l)
 	assert.Equal(t, "offer_ends | Nurul Huda's offer for Finance Manager · Maju Foods Bhd ends tomorrow | Sent 5 days ago, no answer yet", rows[0])
@@ -41,12 +42,11 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 	assert.Equal(t, "task | Call Nurul back · Nurul Huda | Due today", rows[8])
 	assert.Equal(t, `automation_approval | 9 emails from "Application received" wait for your OK | Finance Manager · Maju Foods Bhd`, rows[9])
 	assert.True(t, strings.HasPrefix(rows[10], "lead_follow_up | Follow up Sinar Kapital about Accountant | Contacted "), rows[10])
-	assert.Equal(t, "waiting | 1 candidate waiting over 7 days on Finance Manager · Maju Foods Bhd | Screening 1", rows[11])
 
 	offer := todayItem(t, l, api.TodayKindOfferEnds)
 	assert.Equal(t, api.TodayAction{Kind: api.TodayActionKindCall, Label: "Call Nurul", Href: "#/candidates/" + s.apps["Nurul"].CandidateId}, offer.Action)
 	applicant := todayItem(t, l, api.TodayKindNewApplicant)
-	assert.Equal(t, []api.TodayChoice{api.TodayChoiceNotAFit, api.TodayChoiceLater}, applicant.Choices)
+	assert.Equal(t, []api.TodayChoice{api.TodayChoiceDone, api.TodayChoiceNotAFit, api.TodayChoiceLater}, applicant.Choices)
 	assert.Equal(t, "Screen", applicant.Action.Label)
 	call := todayItem(t, l, api.TodayKindTask)
 	assert.Equal(t, "Call back", call.Label)
@@ -60,7 +60,7 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 	assert.Equal(t, s.contactID, *quiet.Draft.ContactId)
 	assert.True(t, strings.HasPrefix(quiet.Draft.Body, "Hi Mei,\n\n"), quiet.Draft.Body)
 	assert.Contains(t, quiet.Draft.Body, "the profile I shared for the Finance Manager role")
-	assert.Equal(t, []api.TodayChoice{api.TodayChoiceLater, api.TodayChoiceStop}, quiet.Choices)
+	assert.Equal(t, []api.TodayChoice{api.TodayChoiceDone, api.TodayChoiceLater, api.TodayChoiceStop}, quiet.Choices)
 	for _, kind := range []api.TodayKind{api.TodayKindNoFeedback, api.TodayKindInterviewQuiet} {
 		d := todayItem(t, l, kind).Draft
 		require.NotNil(t, d, kind)
@@ -115,7 +115,7 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 		assert.Equal(t, []api.TodayKind{api.TodayKindClientAnswer, api.TodayKindClientQuiet, api.TodayKindNoFeedback, api.TodayKindInterviewQuiet,
 			api.TodayKindLeadFollowUp}, todayKinds(c), "%v", todayRows(c))
 		assert.Equal(t, 5, c.Total)
-		assert.Equal(t, 12, c.Counts.All)
+		assert.Equal(t, 11, c.Counts.All)
 	})
 }
 
@@ -162,7 +162,7 @@ func TestTodayDoneLaterAndStop(t *testing.T) {
 	assert.True(t, gone(quiet.Key))
 	assert.Equal(t, http.StatusBadRequest, a.markToday(rec, todayItem(t, l, api.TodayKindTask).Key, "stop").Status)
 	assert.Equal(t, http.StatusBadRequest, a.markToday(rec, todayItem(t, l, api.TodayKindLeadFollowUp).Key, "done").Status,
-		"a lead's follow-up keeps its own Sent, Later and Stop")
+		"a lead's Done is its follow-up sent, which needs the version seen")
 	assert.Equal(t, http.StatusBadRequest, a.markToday(rec, "offer_ends:Nurul Huda", "done").Status, "keys hold ids, never names")
 
 	// Undo: the row is back.

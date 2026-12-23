@@ -130,8 +130,8 @@ func (s *Service) readFacts(ctx context.Context, tx pgx.Tx, first, last time.Tim
 
 // readCalls reads the calls, client meetings and internal interviews from
 // first to last (days) by these people (everyone's when none), in tx:
-// screening calls by their day, notes of a call by when they were written, and
-// which screening notes were written with a call.
+// screening and update calls by their day, notes of a call by when they were
+// written, and which of them were written with such a call.
 func (s *Service) readCalls(ctx context.Context, tx pgx.Tx, first, last time.Time, by []string) (Facts, error) {
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
@@ -146,7 +146,7 @@ func (s *Service) readCalls(ctx context.Context, tx pgx.Tx, first, last time.Tim
 	}
 	var screening []string
 	for _, n := range f.CallNotes {
-		if n.Kind == "screening" {
+		if withCall(n) {
 			screening = append(screening, n.ID)
 		}
 	}

@@ -10,7 +10,7 @@ from .ocr import OcrEngine
 from .result import Extraction
 
 
-def extract_image(data: bytes, limits: Limits, ocr: OcrEngine | None) -> Extraction:
+def extract_image(data: bytes, limits: Limits, ocr: OcrEngine | None, *, grid: bool = False) -> Extraction:
     if ocr is None or not ocr.available():
         return Extraction(
             "needs_ocr",
@@ -19,7 +19,7 @@ def extract_image(data: bytes, limits: Limits, ocr: OcrEngine | None) -> Extract
             "none",
             error="This is a picture: its text can be read once OCR (Tesseract) is set up.",
         )
-    text = ocr.read_image(data, limits)
+    text = ocr.read_image(data, limits, grid=True) if grid else ocr.read_image(data, limits)
     if not text or not text.strip():
         return Extraction("failed", None, 1, ocr.name, error="No text could be read from the picture.")
     warnings = []

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Company, type Schemas } from "../api/client";
 import * as companion from "../companion";
 import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { GIVE_UP_MS } from "./linkedin/linkedinAsk";
 import { LeadCompanyChoice } from "./LeadCompanyChoice";
 
 afterEach(() => {
@@ -158,7 +159,7 @@ describe("a lead's company, step 1", () => {
     expect(within(form).getByLabelText<HTMLInputElement>("LinkedIn page").value, "the lead's own page").toBe(page);
     expect((await within(form).findByText(/From LinkedIn:/)).parentElement?.textContent)
       .toBe("From LinkedIn: Food and Beverage Manufacturing · 201–1,000 people · https://majufoods.example · Shah Alam, Selangor");
-    expect(read).toHaveBeenCalledWith("companyAbout", expect.objectContaining({ company_url: page }), 90_000);
+    expect(read).toHaveBeenCalledWith("companyAbout", expect.objectContaining({ company_url: page }), GIVE_UP_MS.company);
     expect(within(form).getByLabelText<HTMLInputElement>("Country (2-letter code)").value).toBe("MY");
     fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
     await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });
@@ -212,7 +213,7 @@ describe("a lead's company, step 1", () => {
     await new Promise((r) => { setTimeout(r, 800); });
     expect(read, "the company is in HyPlug: nothing to fill in").not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /None of these/ }));
-    await waitFor(() => { expect(read).toHaveBeenCalledWith("companyAbout", expect.objectContaining({ company_url: page }), 90_000); });
+    await waitFor(() => { expect(read).toHaveBeenCalledWith("companyAbout", expect.objectContaining({ company_url: page }), GIVE_UP_MS.company); });
   });
 
   it("reads a page typed in once typing pauses, and a later page's read replaces what an earlier one filled", async () => {

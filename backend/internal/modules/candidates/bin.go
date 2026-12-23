@@ -92,6 +92,21 @@ func (m *Module) MergedAway(ctx context.Context, tx pgx.Tx, id string) ([]string
 	return store.New(tx).MergedAway(ctx, id)
 }
 
+// KeptOf returns, for those of ids merged into another candidate in the last
+// 30 days, the candidate kept (as the caller may see them), in the caller's
+// transaction: a record that still names the duplicate opens the one kept.
+func (m *Module) KeptOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := store.New(tx).KeptOf(ctx, ids)
+	for _, r := range rows {
+		out[r.DuplicateID] = r.KeptID
+	}
+	return out, err
+}
+
 // Purge deletes a binned candidate for good (with their salary, history,
 // emails and consent; CVs, jobs and notes are removed by their modules first).
 func (m *Module) Purge(ctx context.Context, tx pgx.Tx, id string) error {

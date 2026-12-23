@@ -8,6 +8,7 @@ import { getToken, signInChangedSince } from "../auth";
 import { candidatesKey, cvImportsKey } from "../api/keys";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
+import { type AiUse, aiUseToAsk, ImportAiQuestion } from "./ImportAiQuestion";
 import { LinkedInImport } from "./LinkedInImport";
 import { errorText } from "./refused";
 import { SourceButtons } from "./SourcePicker";
@@ -32,7 +33,7 @@ type Review = {
   asks: { file: File; others: Schemas["DocumentMatch"][]; upload: boolean }[];
   clean: File[];
 };
-type ImportRequest = { files: File[]; source: string };
+type ImportRequest = { files: File[]; source: string; freeRules?: boolean };
 
 /** Sends one file to an import (multipart, so not through the typed client), with the LinkedIn profile it was saved from. */
 async function sendFile(importId: string, file: File, linkedinUrl?: string): Promise<void> {
@@ -65,11 +66,14 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
   const [tried, setTried] = useState(false); // Import was pressed: a missing source is outlined
   const [files, setFiles] = useState<File[]>(initialFiles ?? []);
   const [review, setReview] = useState<Review | null>(null);
+  // Very many files: how much of the month's AI they take, asked about before they start.
+  const [question, setQuestion] = useState<{ request: ImportRequest; use: AiUse } | null>(null);
   const [addedAt, setAddedAt] = useState(moreFiles?.at);
   if (moreFiles && moreFiles.at !== addedAt) { // a new drop on the page: its CVs join the import
     setAddedAt(moreFiles.at);
     setFiles((had) => withNew(had, moreFiles.files));
     setReview(null); // what was asked about no longer covers every file: checked again on Import
+    setQuestion(null);
   }
   const [progress, setProgress] = useState<{ processed: number; total: number } | null>(null);
   const [failures, setFailures] = useState<string[]>([]);
@@ -110,12 +114,18 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
     onSuccess: (r, request) => {
       if (r.asks.length === 0) {
         setReview(r.skipped.length > 0 ? r : null); // what was skipped stays shown
-        start.mutate({ ...request, files: r.clean });
+        begin.mutate({ ...request, files: r.clean });
       } else setReview(r);
     },
-    onError: (_error, request) => { start.mutate(request); }, // the upload checks for exact duplicates too
+    onError: (_error, request) => { begin.mutate(request); }, // the upload checks for exact duplicates too
   });
   const toImport = review ? [...review.clean, ...review.asks.filter((a) => a.upload).map((a) => a.file)] : files;
+
+  // Step two, for very many files: say what the AI takes before anything starts.
+  const begin = useMutation({
+    mutationFn: (request: ImportRequest) => aiUseToAsk(request.files.length),
+    onSuccess: (use, request) => { if (use) setQuestion({ request, use }); else start.mutate(request); },
+  });
 
   const start = useMutation({
     mutationFn: async (request: ImportRequest) => {
@@ -133,7 +143,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       for (const group of groups) {
         let imp: { id: string };
         try {
-          imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: group.source } }));
+          imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: group.source, ...(request.freeRules && { freeRules: true }) } }));
         } catch (e) {
           // This group stays to import again; the files of a group sent already are not sent twice.
           const why = errorText(e);
@@ -171,7 +181,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       void queryClient.invalidateQueries({ queryKey: candidatesKey });
     },
   });
-  const busy = check.isPending || start.isPending;
+  const busy = check.isPending || begin.isPending || start.isPending;
   // A source is asked for the CVs dropped; LinkedIn's PDFs from a link have theirs.
   const needsSource = files.some((f) => !fromLink.current.has(f)) && source === "";
 
@@ -187,11 +197,13 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
         onFiles={(dropped) => {
           // Dropping more adds to the list; the same file twice is kept once.
           setReview(null);
+          setQuestion(null);
           setFiles((had) => withNew(had, dropped));
         }} />
       {/* Or a LinkedIn profile's link: the companion saves LinkedIn's PDF of it, imported as a LinkedIn PDF. */}
-      <LinkedInImport disabled={busy} onFile={(file, profile) => {
+      <LinkedInImport disabled={busy} stay={files.length > 0} onFile={(file, profile) => {
         setReview(null);
+        setQuestion(null);
         fromLink.current.set(file, profile ?? ""); // imported as LinkedIn, marked so in the list; the source chosen is for CVs dropped
         setFiles((had) => withNew(had, [file]));
       }} />
@@ -203,16 +215,20 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
               {fromLink.current.has(f) && <span className="muted small"> · as LinkedIn</span>}
               {!busy && (
                 <button type="button" className="link" aria-label={`Remove ${f.name}`}
-                  onClick={() => { setFiles(files.filter((x) => x !== f)); setReview(null); }}>×</button>
+                  onClick={() => { setFiles(files.filter((x) => x !== f)); setReview(null); setQuestion(null); }}>×</button>
               )}
             </li>
           ))}
         </ul>
       )}
-      {(!foldedHistory || files.length > 0 || review) && <div className="row">
+      {question && (
+        <ImportAiQuestion files={question.request.files.length} use={question.use} onCancel={() => { setQuestion(null); }}
+          onChoose={(freeRules) => { setQuestion(null); start.mutate({ ...question.request, freeRules }); }} />
+      )}
+      {!question && (!foldedHistory || files.length > 0 || review) && <div className="row">
         {review && review.asks.length > 0 ? (
           <button type="button" className="primary" disabled={busy || needsSource || toImport.length === 0}
-            onClick={() => { start.mutate({ files: toImport, source }); }}>
+            onClick={() => { begin.mutate({ files: toImport, source }); }}>
             Import {toImport.length === 1 ? "1 file" : `${String(toImport.length)} files`}
           </button>
         ) : (
@@ -242,7 +258,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
           ))}
         </div>
       )}
-      {start.error && <p className="error">{start.error.message}</p>}
+      {(begin.error ?? start.error) && <p className="error">{errorText(begin.error ?? start.error)}</p>}
       {failures.map((f) => <p key={f} className="error">{f}</p>)}
 
       {foldedHistory && (

@@ -61,7 +61,7 @@ export function CompanyLinkedin({ company, canUpdate }: { company: Company; canU
     <form className="lead-hr-step" aria-label="Its LinkedIn page" onSubmit={(e) => { e.preventDefault(); save.mutate(false); }}>
       <h4>Its LinkedIn page</h4>
       {notAPage}
-      <LinkedinPageFinder name={company.name} value={url} onChange={setUrl} disabled={save.isPending} />
+      <LinkedinPageFinder name={company.name} value={url} onChange={setUrl} disabled={save.isPending} pageOnly />
       {samePage && (
         <div className="warning small" role="status">
           <p>{samePage.name} in HyPlug has this LinkedIn page. Choose another page, or merge the two companies.</p>

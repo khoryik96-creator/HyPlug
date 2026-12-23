@@ -26,7 +26,7 @@ func TestRankPutsTheUrgentFirstAndLaterDaysLast(t *testing.T) {
 	today := Day(now, kl)
 	tomorrow := today.AddDate(0, 0, 1)
 	items := []Item{
-		{Key: "waiting:job_1", Kind: KindWaiting, At: now},
+		{Key: "possible_match:job_1", Kind: KindPossibleMatch, At: now},
 		{Key: "task:later", Kind: KindTask, At: tomorrow, Due: &tomorrow},
 		{Key: "interview:next", Kind: KindInterview, At: now.AddDate(0, 0, 2)},
 		{Key: "task:today", Kind: KindTask, At: today, Due: &today},
@@ -38,18 +38,7 @@ func TestRankPutsTheUrgentFirstAndLaterDaysLast(t *testing.T) {
 	}
 	Rank(items, today, kl)
 	assert.Equal(t, []string{"offer_ends:o1", "new_applicant:new", "new_applicant:old", "interview:today", "client_quiet:l1",
-		"task:today", "waiting:job_1", "task:later", "interview:next"}, keys(items))
-}
-
-func TestMarksHideRowsUntilTheirTime(t *testing.T) {
-	past, future := now.Add(-time.Minute), now.Add(time.Hour)
-	assert.True(t, Shows(KindNewApplicant, Mark{}, false, now), "no mark")
-	assert.False(t, Shows(KindNewApplicant, Mark{Mark: Done}, true, now))
-	assert.False(t, Shows(KindClientQuiet, Mark{Mark: Stop}, true, now))
-	assert.False(t, Shows(KindNewApplicant, Mark{Mark: Later, Until: &future}, true, now))
-	assert.True(t, Shows(KindNewApplicant, Mark{Mark: Later, Until: &past}, true, now), "back once its time came")
-	assert.True(t, Shows(KindTask, Mark{Mark: Done}, true, now), "a task listed is open: opened again after Done, it is back")
-	assert.False(t, Shows(KindTask, Mark{Mark: Later, Until: &future}, true, now))
+		"task:today", "possible_match:job_1", "task:later", "interview:next"}, keys(items))
 }
 
 func TestLaterTimes(t *testing.T) {
@@ -78,8 +67,18 @@ func TestCheckMark(t *testing.T) {
 	assert.NoError(t, err)
 	_, err = CheckMark("new_applicant:appl_1", Stop)
 	assert.Error(t, err, "only chasers stop")
-	_, err = CheckMark("lead_follow_up:lead_1", Done)
-	assert.Error(t, err, "a lead's follow-up keeps its own buttons")
+	for kind := range tier {
+		_, err = CheckMark(kind+":x_1", Done)
+		assert.NoError(t, err, "%s: Done is on every row", kind)
+	}
+	_, err = CheckMark("waiting:job_1", Done)
+	assert.Error(t, err, "a kind no longer on the list")
+	_, err = CheckMark("lead_follow_up:lead_1", Later)
+	assert.Error(t, err, "a lead's Later and Stop are its own")
+	_, err = CheckMark("new_applicant:appl_1", NotAFit)
+	assert.NoError(t, err)
+	_, err = CheckMark("task:task_1", NotAFit)
+	assert.Error(t, err, "only an applicant")
 	_, err = CheckMark("nonsense:x", Done)
 	assert.Error(t, err)
 	_, err = CheckMark("task:Nurul Huda", Done)
@@ -177,7 +176,7 @@ func TestChasersAreDraftsToTheClientNamingTheJobAndHowMany(t *testing.T) {
 	assert.Equal(t, "kenji@example.test", link.Draft.To, "to who the link was emailed to")
 	assert.True(t, strings.HasPrefix(link.Draft.Body, "Hi Kenji,\n\n"), link.Draft.Body)
 	assert.Contains(t, link.Draft.Body, "3 profiles I shared for the HR Executive role")
-	assert.Equal(t, []string{Later, Stop}, link.Choices)
+	assert.Equal(t, []string{Done, Later, Stop}, link.Choices)
 
 	assert.Equal(t, "no_feedback:job_1", sub.Key)
 	assert.Equal(t, "2 candidates have been at Submitted for 7+ days · HR Executive · Petronas Dagangan", text(sub.Title))
@@ -248,7 +247,9 @@ func TestTasksAndTheirButtons(t *testing.T) {
 	assert.Equal(t, "Reminder", rows[5].Label, "a word that only has call in it is not a call back")
 
 	in.May.TickTasks = false
-	assert.Equal(t, []string{Later}, taskRows(in, now, kl)[0].Choices, "who may not tick tasks off only puts them off")
+	readOnly := taskRows(in, now, kl)[0]
+	assert.Equal(t, []string{Done, Later}, readOnly.Choices, "Done is on every row")
+	assert.Equal(t, "Off your list. The task stays open.", readOnly.DoneSays, "who may not tick tasks off only takes it off their list")
 }
 
 // An offer about to lapse is the user's (1.196.4) when it is on a job they
@@ -291,27 +292,6 @@ func TestOffersLapsingOnlyOnTheUsersJobsOrThatTheySent(t *testing.T) {
 	assert.Empty(t, offerRows(in, now, kl), "nobody's list holds a job of nobody's")
 }
 
-// Who waits on the user's jobs: Submitted has its own row, with a chaser.
-func TestWaitingLeavesSubmittedToItsChaserRow(t *testing.T) {
-	in := Inputs{
-		Waiting: []JobWaiting{
-			{JobID: "job_1", InStage: map[string]int{"screening": 1, "submitted": 2}},
-			{JobID: "job_2", InStage: map[string]int{"applied": 3, "interview": 1}},
-			{JobID: "job_only_submitted", InStage: map[string]int{"submitted": 1}},
-		},
-		Jobs: map[string]Job{
-			"job_1":              {ID: "job_1", Title: "Finance Manager", Company: "Maju Foods"},
-			"job_2":              {ID: "job_2", Title: "Auditor", Company: "Maybank"},
-			"job_only_submitted": {ID: "job_only_submitted", Title: "Clerk"},
-		},
-	}
-	rows := waitingRows(in, now)
-	require.Len(t, rows, 2, "a job with only Submitted waiting has its no_feedback row instead")
-	assert.Equal(t, "4 candidates waiting over 7 days on Auditor · Maybank", text(rows[0].Title), "most waiting first")
-	assert.Equal(t, "Applied 3, Interview 1", rows[0].Why)
-	assert.Equal(t, "Screening 1", rows[1].Why)
-}
-
 // The emails waiting for an OK are the user's to approve when they must
 // give it, or when nobody narrower may (every approver's then).
 func TestEmailsWaitForTheOKOfWhoMustGiveIt(t *testing.T) {
@@ -327,4 +307,15 @@ func TestEmailsWaitForTheOKOfWhoMustGiveIt(t *testing.T) {
 	assert.Equal(t, `2 emails from "Application received" wait for your OK`, text(rows[0].Title))
 	assert.Equal(t, "Clerk", rows[0].Why)
 	assert.Equal(t, "Cook", rows[1].Why, "nobody narrower may approve it: every approver's")
+}
+
+func TestALeadsDoneIsItsFollowUpSentForWhoManagesLeads(t *testing.T) {
+	in := Inputs{FollowUps: []FollowUp{{LeadID: "lead_1", CompanyName: "Contoh Logistik", Title: "Accountant", Version: 3, Due: Day(now, kl)}}}
+	reads := followUpRows(in, now, kl)[0]
+	assert.Equal(t, []string{Done}, reads.Choices, "who only reads leads: off their own list")
+	assert.Equal(t, "Off your list. The follow-up to Contoh Logistik is still due.", reads.DoneSays)
+	in.May.FollowLeads = true
+	manages := followUpRows(in, now, kl)[0]
+	assert.Equal(t, []string{Done, Later, Stop}, manages.Choices)
+	assert.Equal(t, "The follow-up to Contoh Logistik counts as sent.", manages.DoneSays)
 }

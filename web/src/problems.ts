@@ -95,17 +95,17 @@ export function reportProblem(kind: ProblemKind, error: unknown, componentStack?
 
 /** How a companion read failed, from its message; null when it is no failure (a sign-in page, the person stopped it, a choice to make). */
 export function companionFailure(message: string): CompanionFailure | null {
-  if (/could not be read/i.test(message)) return "not_read";
+  if (/could not be read|LinkedIn has changed how it shows/i.test(message)) return "not_read";
   if (/did not finish loading/i.test(message)) return "not_loaded";
   if (/^The companion stopped/i.test(message)) return "stopped";
   if (/did not answer/i.test(message)) return "no_answer";
   return null;
 }
 
-/** Sends a companion read that failed: its action, the companion's version and how, never what the page said. */
+/** Sends a companion read that failed: its action, the companion's version and how, never what the page said. A stop it did not answer is no read. */
 export function reportCompanionFailure(action: string, message: string, companionVersion: string | null): void {
   const failure = companionFailure(message);
-  if (!failure || !/^[A-Za-z][A-Za-z_.-]{0,59}$/.test(action)) return;
+  if (!failure || action === "cancel" || !/^[A-Za-z][A-Za-z_.-]{0,59}$/.test(action)) return;
   const version = companionVersion && /^\d{1,4}(\.\d{1,4}){0,3}$/.test(companionVersion) ? companionVersion : "0";
   send(`companion ${action} ${failure}`, { kind: "companion", companion: { action, version, failure } });
 }

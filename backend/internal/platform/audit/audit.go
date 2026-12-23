@@ -110,6 +110,20 @@ type Logged struct {
 	CreatedAt  time.Time
 }
 
+// Lately returns the entities of a type that action was recorded about in the
+// last while, in the transaction's tenant: what the upkeep tried and is to
+// leave alone for a time, also after a restart.
+func Lately(ctx context.Context, tx pgx.Tx, action, entityType string, while time.Duration) ([]string, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT DISTINCT entity_id FROM audit_log
+		WHERE tenant_id = app_current_tenant() AND action = $1 AND entity_type = $2
+		  AND created_at > now() - make_interval(secs => $3)`, action, entityType, while.Seconds())
+	if err != nil {
+		return nil, fmt.Errorf("audit: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // List returns the newest entries about one entity (at most limit), in the
 // transaction's tenant.
 func List(ctx context.Context, tx pgx.Tx, entityType, entityID string, limit int) ([]Logged, error) {

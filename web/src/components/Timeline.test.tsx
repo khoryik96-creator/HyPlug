@@ -117,6 +117,19 @@ describe("timeline", () => {
     expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Client feedback"); // the one left
   });
 
+  it("has an update call a salary was given on on top too, for who sees salaries, and the reader on the note before it (1.257.0)", async () => {
+    const updated = { ...note, id: "note_upd", kind: "update_call" as const, body: "Next steps: Monday", createdAt: "2026-12-23T09:00:00Z" };
+    const salarySnapshot = { currentSalary: null, expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month" }, salaryNotes: null };
+    mockReads(0, [updated, note], [{ id: "scl_3", kind: "update_call", calledOn: "2026-12-23", calledBy: "usr_1", calledByName: "Aina", noteId: "note_upd", salaryRecorded: true, createdAt: "2026-12-23T09:00:00Z", salarySnapshot }]);
+    const view = renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "candidates:read", "candidates.compensation:read"]} />);
+    expect((await screen.findByLabelText("Latest call")).textContent).toMatch(/23 Dec 2026 · Update call · Aina.*Monday.*RM 11,000/);
+    expect((await screen.findByRole("article", { name: "Note" })).textContent).toContain("Strong IFRS.");
+    // Without salaries it is a call like any other: nothing on top, the call in the reader.
+    view.rerender(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "candidates:read"]} />);
+    expect(screen.queryByLabelText("Latest call")).toBeNull();
+    expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Monday");
+  });
+
   it("reads a call logged later, or by someone else, as made by its caller on its day (review of 1.136.0)", async () => {
     const logged = { ...note, id: "note_late", body: "Call on 8 Nov 2026 by Hafiz\n\nRFL: wants regional scope", authorName: "Aina Rahman", createdAt: "2026-11-09T09:00:00Z" };
     mockReads(0, [logged]);

@@ -156,7 +156,7 @@ Notes:
   times as fast as 5-bit on a processor with AVX-512) and uses
   about 2 GB of memory while people dictate (freed after
   `HP_AI_DICTATION_IDLE_MINUTES`, 10, without use): right for 8 GB of memory.
-  With it comes the fast English reader (NVIDIA's Parakeet, 1.258.0): 0.65 GB
+  With it comes the fast English reader (NVIDIA's Parakeet, 1.261.0): 0.65 GB
   more in the image, and about 1.5 GB of memory while it is loaded. Nothing is to be set or
   installed: an update brings it. `HP_AI_DICTATION_PARAKEET=off` in
   `deploy/.env` leaves it off (Whisper then reads everything, more slowly).

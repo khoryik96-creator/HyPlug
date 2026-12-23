@@ -24,7 +24,12 @@ CV = "Nur Aisyah binti Rahman\nnur.aisyah@example.com\n+60 12-345 6789\nSKILLS\n
 
 def deps(data: bytes = b"", ai: FakeAI | None = None) -> Deps:
     return Deps(
-        download=lambda u, n: data, ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=10_000_000, ai=ai
+        download=lambda u, n: data,
+        ocr=None,
+        limits=DEFAULT_LIMITS,
+        max_download_bytes=10_000_000,
+        ai=ai,
+        cv_budget=lambda person, run, tokens: True,  # its budget covers it (test_cv_budget.py)
     )
 
 

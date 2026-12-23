@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
-import { ok, renderWithClient, sentBody } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { JobAdderImport, runSummary } from "./JobAdderImport";
 
 afterEach(() => {
@@ -26,13 +26,20 @@ const transfer = (over: Partial<Schemas["JobadderTransfer"]> = {}): Schemas["Job
 
 type Buckets = Schemas["JobadderWaitingList"]["buckets"];
 const NONE: Buckets = { keep: 0, check: 0, moved: 0, dead: 0, unsorted: 0 };
+type Counts = Schemas["JobadderWaitingCounts"];
+const NO = { companies: 0, contacts: 0, jobs: 0, placements: 0 };
 
-/** Answers the page as it is, and how many contacts wait in each bucket. */
-const serve = (t: Schemas["JobadderTransfer"], buckets = NONE) => {
+type Staying = Schemas["JobadderWaitingStaying"];
+const NO_STAYING: Staying = { contacts: 0, jobs: 0, placements: 0, buckets: NONE };
+
+/** Answers the page as it is, how many contacts wait in each bucket, how many others wait, how many are left out, and how many of those waiting stay with them. */
+const serve = (t: Schemas["JobadderTransfer"], buckets = NONE, others: Partial<Counts> = {}, leftOut: Partial<Counts> = {}, staying: Partial<Staying> = {}) => {
   const contacts = Object.values(buckets).reduce((a, b) => a + b, 0);
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobadder/transfer" ? t
-    : { counts: { companies: 0, contacts, jobs: 0, placements: 0 }, buckets, items: [], matched: 0, next: null }))) as never);
+  return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobadder/transfer" ? t
+    : path.endsWith("/staying") ? { ...NO_STAYING, ...staying } : { counts: { ...NO, contacts, ...others }, leftOut: { ...NO, ...leftOut }, buckets, items: [], matched: 0, next: null }))) as never);
 };
+/** The Make it live section, once it is known what waits. */
+const makeItLive = async () => screen.findByRole("region", { name: "Make it live" });
 
 describe("Settings › JobAdder import", () => {
   it("makes a code to paste into MigratorX, shown once", async () => {
@@ -59,7 +66,7 @@ describe("Settings › JobAdder import", () => {
   });
 
   it("sorts the contacts and makes live the buckets ticked", async () => {
-    serve(transfer());
+    serve(transfer(), { ...NONE, keep: 4 });
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
     renderWithClient(<JobAdderImport />);
@@ -79,7 +86,7 @@ describe("Settings › JobAdder import", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
     renderWithClient(<JobAdderImport />);
     const live = await screen.findByRole("region", { name: "Make it live" });
-    expect(await within(live).findByText(/5 contacts from JobAdder stayed in the archive at an earlier Make live/)).toBeTruthy();
+    expect(await within(live).findByText(/^5 contacts from JobAdder are still waiting after an earlier Make live/)).toBeTruthy();
     expect(within(live).queryByText(/Nothing is waiting/)).toBeNull();
     const make = within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" });
     expect(make.disabled).toBe(true); // no contact is in the buckets ticked at first
@@ -88,6 +95,130 @@ describe("Settings › JobAdder import", () => {
     fireEvent.click(make);
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
     expect(sentBody(post, 0)).toEqual({ action: "release", buckets: ["keep", "check", "moved"] });
+  });
+
+  it("offers Make live again for anything that waits, not only contacts", async () => {
+    serve(transfer({ holding: false }), NONE, { companies: 3, jobs: 1 });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    expect(await within(live).findByText("3 companies and 1 job from JobAdder are still waiting after an earlier Make live.")).toBeTruthy();
+    expect(within(live).queryByRole("checkbox")).toBeNull(); // no contact waits: no bucket to tick, nothing to sort
+    expect(within(live).queryByRole("button", { name: "Sort contacts" })).toBeNull();
+    fireEvent.click(within(live).getByRole("button", { name: "Make live" }));
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(sentBody(post, 0)).toMatchObject({ action: "release" });
+  });
+
+  it("never asks for every contact, as no bucket at all would, once those waiting are left out", async () => {
+    serve(transfer(), { ...NONE, keep: 2 }, { companies: 1 });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
+    const { client } = renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    fireEvent.click(await within(live).findByRole("checkbox", { name: /Keep 2/ }));
+    fireEvent.click(within(live).getByRole("checkbox", { name: /Check 0/ }));
+    const make = () => within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" });
+    expect(make().disabled).toBe(true); // contacts wait, and none is ticked
+    serve(transfer(), NONE, { companies: 1 }, { contacts: 2 });
+    await client.invalidateQueries();
+    await waitFor(() => { expect(within(live).queryByRole("checkbox")).toBeNull(); });
+    fireEvent.click(make());
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(sentBody(post, 0)).toEqual({ action: "release", buckets: ["keep", "check"] });
+  });
+
+  it("makes live what waits besides the contacts, whatever bucket is ticked", async () => {
+    serve(transfer({ holding: false }), { ...NONE, dead: 3 }, { companies: 1 });
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    expect(await within(live).findByText(/^1 company and 3 contacts from JobAdder are still waiting/)).toBeTruthy();
+    expect(within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" }).disabled).toBe(false); // the company
+  });
+
+  it("says how many are left out, while others wait and once nothing does", async () => {
+    serve(transfer(), { ...NONE, keep: 2 }, {}, { companies: 1, contacts: 14 });
+    renderWithClient(<JobAdderImport />);
+    expect(await within(await makeItLive()).findByText("1 company and 14 contacts are left out and stay in the archive.")).toBeTruthy();
+    cleanup();
+    serve(transfer({ holding: false }), NONE, {}, { contacts: 1 });
+    renderWithClient(<JobAdderImport />);
+    expect(await within(await makeItLive()).findByText("1 contact is left out and stays in the archive.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Waiting list" })).toBeTruthy(); // to put it back from
+  });
+
+  it("says how many of those waiting stay with a company or job left out, in all and of each bucket", async () => {
+    serve(transfer(), { ...NONE, keep: 20, dead: 3 }, { companies: 2, jobs: 5, placements: 1 }, { companies: 1 }, { contacts: 14, jobs: 2, placements: 1, buckets: { ...NONE, keep: 11, dead: 3 } });
+    const asked = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    expect(await within(live).findByText(/^1 company is left out and stays in the archive\. 14 contacts, 2 jobs and 1 placement of those waiting stay there too, as their company or job is left out\.$/)).toBeTruthy();
+    expect(within(live).getByRole("checkbox", { name: /^Keep 20 11 stay with a company left out/ })).toBeTruthy();
+    expect(within(live).getByRole("checkbox", { name: /^Dead 3 all stay with a company left out/ })).toBeTruthy();
+    expect(within(live).getByRole("checkbox", { name: /^Check 0 something/ })).toBeTruthy();
+    fireEvent.click(within(live).getByRole("button", { name: "Make live" }));
+    expect(asked).toHaveBeenCalledWith("Make what JobAdder brought live in HyPlug? From then on, what is new in each upload from MigratorX goes live by itself, without waiting first.");
+  });
+
+  it("does not offer Make live when all that waits stays with what is left out", async () => {
+    const stays: Partial<Staying> = { contacts: 14, jobs: 2, placements: 1, buckets: { ...NONE, keep: 14 } };
+    for (const holding of [true, false]) {
+      serve(transfer({ holding }), { ...NONE, keep: 14 }, { jobs: 2, placements: 1 }, { companies: 1 }, stays);
+      renderWithClient(<JobAdderImport />);
+      const live = await makeItLive();
+      expect(await within(live).findByText(/^All that waits belongs to a company or job that is left out, so Make live would bring in nothing\./)).toBeTruthy();
+      expect(within(live).queryByRole("button", { name: "Make live" })).toBeNull();
+      cleanup();
+    }
+    // Nor when all of it was left out: it would only end the wait for a Make live.
+    serve(transfer(), NONE, {}, { companies: 1, contacts: 2 });
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    expect(await within(live).findByText(/^Everything is left out, so Make live would bring in nothing\./)).toBeTruthy();
+    expect(within(live).queryByRole("button", { name: "Make live" })).toBeNull();
+  });
+
+  it("needs a bucket ticked with a contact that would go live, once the rest is live", async () => {
+    serve(transfer({ holding: false }), { ...NONE, keep: 4, moved: 1 }, { jobs: 1 }, { companies: 1 }, { contacts: 4, jobs: 1, buckets: { ...NONE, keep: 4 } });
+    const asked = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    await within(live).findByText(/^1 company is left out/);
+    const make = within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" });
+    await waitFor(() => { expect(within(live).getByText("all stay with a company left out")).toBeTruthy(); });
+    expect(make.disabled).toBe(true);
+    fireEvent.click(within(live).getByRole("checkbox", { name: /^Moved on 1/ }));
+    expect(make.disabled).toBe(false);
+    fireEvent.click(make);
+    expect(asked).toHaveBeenCalledWith("Make what JobAdder brought live in HyPlug?"); // later uploads go live by themselves already
+  });
+
+  it("does not say that nothing waits when that cannot be read", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/jobadder/transfer" ? ok(transfer({ holding: false }))
+      : failure("INTERNAL", "Something went wrong.", {}, 500))) as never);
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    expect(await within(live).findByText("What is waiting could not be read.", {}, { timeout: 5000 })).toBeTruthy();
+    expect(within(live).queryByText(/Nothing is waiting/)).toBeNull();
+  });
+
+  it("asks to sort the contacts again when some are not sorted", async () => {
+    serve(transfer(), { ...NONE, keep: 20, unsorted: 3 });
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    expect(await within(live).findByText("3 contacts are not sorted yet. Press Sort contacts first.")).toBeTruthy();
+    expect(within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" }).disabled).toBe(true);
+    expect(within(live).getByRole<HTMLButtonElement>("button", { name: "Sort contacts" }).disabled).toBe(false);
+  });
+
+  it("does not ask to press Sort contacts while a run is going (it may be sorting them)", async () => {
+    serve(transfer({ runs: [run({ status: "running", finishedAt: null })] }), { ...NONE, keep: 20, unsorted: 3 });
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    await waitFor(() => { expect(within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" }).disabled).toBe(true); });
+    expect(await within(live).findByText("20")).toBeTruthy(); // the counts are read
+    expect(within(live).queryByText(/Press Sort contacts first/)).toBeNull();
   });
 
   it("says nothing is waiting once all of it is live", async () => {
@@ -100,11 +231,17 @@ describe("Settings › JobAdder import", () => {
 
   it("says what a Make live left in the archive, and why", () => {
     expect(runSummary(run({ action: "release", summary: { companies: { added: 3, inBin: 1 }, contacts: { added: 2, triaged: 4, noCompany: 5, inBin: 1 },
-      jobs: { added: 1, noCompany: 2 }, placements: { added: 1, noJob: 3, noStartDate: 6 } } }))).toBe(
+      jobs: { added: 1, noCompany: 2, leftOutWith: 2 }, placements: { added: 1, noJob: 3, noStartDate: 6, leftOutWith: 1 } } }))).toBe(
       "Companies: 3 made, 1 left in the archive (in HyPlug’s Bin) · " +
       "Contacts: 2 made, 4 left in the archive, 5 left in the archive with no company, 1 left in the archive (in HyPlug’s Bin) · " +
-      "Jobs: 1 made, 2 left in the archive with no company · " +
-      "Placements: 1 made, 3 left in the archive with no job, 6 left in the archive with no start date");
+      "Jobs: 1 made, 2 left in the archive with no company, 2 left in the archive (their company is left out) · " +
+      "Placements: 1 made, 3 left in the archive with no job, 6 left in the archive with no start date, 1 left in the archive (their company or job is left out)");
+  });
+
+  it("tells what an import read that was left out itself from what stays with it", () => {
+    expect(runSummary(run({ summary: { companies: { leftOut: 1, held: 2 }, contacts: { leftOut: 3, leftOutWith: 14 }, jobs: { leftOut: 1 }, placements: { leftOut: 1, leftOutWith: 1 } } }))).toBe(
+      "Companies: 2 waiting, 1 left out · Contacts: 3 left out, 14 left in the archive (their company is left out) · Jobs: 1 left out · " +
+      "Placements: 1 left out, 1 left in the archive (their company or job is left out)");
   });
 
   it("waits while a run goes, saying where it is", async () => {

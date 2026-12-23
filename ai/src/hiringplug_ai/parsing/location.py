@@ -16,7 +16,8 @@ from .dates import RANGE_RE
 from .job_groups import role_title
 from .layout import Line, heading_key
 from .linkedin_pdf import linkedin_marked
-from .residence import ABROAD, COUNTRY_RE, ELSEWHERE_RE
+from .particulars import up_to_a_blank
+from .residence import ABROAD, COUNTRY_RE, ELSEWHERE_RE, address_country, home_lines
 from .vocab import COMPANY_RE, INSTITUTION_RE, PLACES, SG_ESTATES, TABLE_HEADER_RE, WANTS, is_town
 
 # "Address:", "Home Address :", "Alamat Rumah:", "Address | : | ..." (a Word
@@ -333,7 +334,15 @@ def _a_place(text: str, header: bool) -> bool:
     if _COUNTRY_TAIL.search(text):
         return _known(parts[-1]) or street
     towns = len(parts) <= 4 and all(_known(p) for p in parts) and bool(_STATE.match(parts[-1]))
-    return towns or (street and _known(parts[-1]))
+    return towns or (street and _known(parts[-1])) or (header and _address_abroad(text, parts))
+
+
+def _address_abroad(text: str, parts: list[str]) -> bool:
+    """A street with its number, and any country at the end ("12 Olaya Street, Riyadh, Saudi Arabia")."""
+    named = [p for p in parts if address_country(p)]
+    return (
+        named == parts[-1:] and len(parts) > 1 and bool(_STREET_WORDS.search(text) and re.search(r"\d", text))
+    )
 
 
 def _estate(text: str) -> bool:
@@ -372,15 +381,17 @@ def _value(quote: str) -> str:
 def location_choices(lines: list[Line]) -> list[Choice]:
     """In order: labelled addresses ("Address: ..."); a place among the
     header's contacts; places after a title in the header; a town alone at
-    the top. Never a job's, a school's or a referee's place."""
+    the top. Never a job's, a school's or a referee's place, nor a nationality or a place of birth."""
     out: list[Choice] = []
+    written, lines = lines, home_lines(lines)
     referees = referee_lines(lines)
     for n, line in enumerate(lines[:60]):
         if n in referees or line.section == "experience":
             continue
         m = LOCATION_LABEL_RE.match(line.text)
         if m and not WANTS.search(line.text) and not TABLE_HEADER_RE.match(line.text):
-            quote = _with_next_lines(lines, n, (m.group(1) or m.group(2) or "").strip())
+            said = up_to_a_blank((m.group(1) or m.group(2) or "").strip(), written[n], line)
+            quote = _with_next_lines(lines, n, said)
             if quote and len(quote) <= _ABOUT and "@" not in quote:
                 out.append(Choice(_value(quote), quote, n, 0, _place_clues(quote, labelled=True)))
     titled: list[Choice] = []

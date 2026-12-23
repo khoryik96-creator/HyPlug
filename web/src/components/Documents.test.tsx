@@ -114,7 +114,8 @@ describe("CVs and documents", () => {
     await screen.findByText("CV text");
     fireEvent.click(screen.getByRole("button", { name: "Review details" }));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
-    expect(post.mock.calls[0]?.[0]).toBe("/v1/documents/{documentId}/parse");
+    // HyPlug's own re-reading: a CV the free rules read stays with them.
+    expect(post.mock.calls[0]).toEqual(["/v1/documents/{documentId}/parse", { params: { path: { documentId: "doc_cv" }, query: { automatic: true } } }]);
     expect(screen.queryByRole("region", { name: "Details from this CV" })).toBeNull();
     name = "Leong Wei Ming"; // read the new way
     outdated = false;

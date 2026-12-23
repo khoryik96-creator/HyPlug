@@ -40,3 +40,19 @@ func TestAJobRunAgainWritesOverItsOwnFile(t *testing.T) {
 	assert.Equal(t, Failed, failed.Status)
 	assert.Nil(t, failed.Key)
 }
+
+// Only a PDF its worker compared with the Word file is marked as such: any
+// other is made again later.
+func TestAPDFNotComparedWithItsWordFileIsNotMarked(t *testing.T) {
+	store := files{}
+	pdf := nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 a CV")))
+	none := nullable.NewNullNullable[string]()
+	compared, err := Save(store, "tnt_a", "doc_1", "job_1", pdf, none)
+	require.NoError(t, err)
+	assert.True(t, Checked(*compared.Key))
+	before, err := SaveUnchecked(store, "tnt_a", "doc_1", "job_1", pdf, none)
+	require.NoError(t, err)
+	assert.Equal(t, Ready, before.Status)
+	assert.False(t, Checked(*before.Key))
+	assert.Len(t, store, 2)
+}

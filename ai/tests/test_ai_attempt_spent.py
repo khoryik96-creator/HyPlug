@@ -7,7 +7,7 @@ import pytest
 from hiringplug_ai.contracts import AiAttemptSpentJob, AiProviderCheckJob, JobKind
 from hiringplug_ai.jobs import HANDLERS, Deps, ProviderLog, ReportGate
 from hiringplug_ai.jobs import Handler as JobHandler
-from hiringplug_ai.providers import Completion, ProviderTimeoutError
+from hiringplug_ai.providers import Completion, CutOffError, ProviderTimeoutError
 from hiringplug_ai.queue import ClaimedJob, FollowUp, LeaseLostError
 from hiringplug_ai.worker import process
 
@@ -111,3 +111,23 @@ def test_a_call_that_timed_out_counts_its_prompt(monkeypatch: pytest.MonkeyPatch
     assert len(queue.failed) == 1
     [r] = [spent(f) for f in queue.enqueued if f.kind == JobKind.ai_attempt_spent]
     assert (r.inputTokens, r.outputTokens) == (1001, 0), "the prompt's tokens, estimated"
+
+
+# The dearest answer there is, all its tokens written and billed, was counted as none when it ran past
+# the length allowed: the company's allowance did not see it, and the provider was told of as failing.
+def test_an_answer_cut_off_counts_what_it_cost_and_is_no_outage(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(payload: AiProviderCheckJob, deps: Deps) -> list[FollowUp]:
+        ai = deps.provider(payload.access)
+        assert ai is not None
+        ai.complete("s", "u", max_tokens=8000)
+        return []
+
+    monkeypatch.setitem(HANDLERS, JobKind.aiprovider_check, JobHandler(AiProviderCheckJob, run))
+    queue = RecordingQueue()
+    cut = Fake(CutOffError(Completion('{"benefits": [', "m", 6000, 8000)))
+    process(queue, ai_job(), deps(company=cut), gate=ReportGate())  # type: ignore[arg-type]
+    assert len(queue.failed) == 1
+    [r] = [spent(f) for f in queue.enqueued if f.kind == JobKind.ai_attempt_spent]
+    assert (r.inputTokens, r.outputTokens) == (6000, 8000)
+    told = [f for f in queue.enqueued if f.kind == JobKind.aiprovider_reported]
+    assert told == [], "it answered: the app is not told that the AI is down"

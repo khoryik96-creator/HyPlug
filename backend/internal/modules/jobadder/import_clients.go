@@ -8,7 +8,9 @@ package jobadder
 // newer extraction in the archive and leaves the HyPlug record alone. One
 // found in HyPlug's Bin is not used and none is made beside it: it stays in
 // the archive with what hangs off it until restored, and a later run brings
-// them in then.
+// them in then. One left out of Make live (00348) is not read by a release,
+// nor made by the name what hangs off it gives: that waits with it (held),
+// and only a release makes live what waits, never an import.
 
 import (
 	"context"
@@ -43,11 +45,11 @@ func (im *importer) writeCompanies(ctx context.Context, tx pgx.Tx, batch []rec) 
 		if r.old != nil && r.old.TargetID != nil { // found or made by an earlier run: left as it is
 			out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
 			im.counts.Companies.Unchanged++
-		} else if im.hold {
+		} else if im.hold || r.waitsStill(im) {
 			out.leftOut = Held
-			im.counts.Companies.Held++
+			r.countWaiting(&im.counts.Companies.Held, &im.counts.Companies.LeftOut)
 		} else {
-			c := ReadCompany(r.raw)
+			c := ReadCompany(r.read)
 			id, by, err := im.company(ctx, tx, c, r.jobadderID)
 			if err != nil {
 				return err
@@ -97,66 +99,111 @@ func companyIn(c Company, jobadderID string) CompanyIn {
 	return CompanyIn{Name: name, Website: c.Website, Phone: c.Phone, CreatedAt: c.CreatedAt}
 }
 
-// companyOf is the HyPlug company of a reference (a contact's, a job's):
-// the one its record was, else (JobAdder gave no record of it) the one its
-// name finds or makes, kept as its record. inBin: it is in HyPlug's Bin
-// (found there now, or found or made by an earlier run and binned since),
-// and nothing is put on it.
-func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, ref Ref, known map[string]string) (id string, inBin bool, err error) {
+// atCompany is the company a reference (a contact's, a job's) is put on:
+// its HyPlug id, or why there is none ("" with neither: it is not in
+// HyPlug and nothing names it).
+type atCompany struct {
+	id    string
+	inBin bool // in HyPlug's Bin (found there now, or found or made by an earlier run and binned since): nothing is put on it
+	waits bool // left out of Make live, or waiting itself: what hangs off it waits too
+	aside bool // it waits as it is left out
+}
+
+// companyOf is the HyPlug company of a reference: the one its record was,
+// the one in HyPlug someone chose for it, else (JobAdder gave no record of
+// it) the one its name finds or makes, kept as its record. known: those
+// looked up by this batch.
+func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, ref Ref, known map[string]atCompany) (atCompany, error) {
 	if ref.ID == "" {
-		return "", false, nil
+		return atCompany{}, nil
 	}
 	if im.companyInBin[ref.ID] {
-		return "", true, nil
+		return atCompany{inBin: true}, nil
 	}
-	if id, ok := known[ref.ID]; ok {
-		return id, false, nil
+	at, ok := known[ref.ID]
+	if ok {
+		return at, nil
 	}
-	rows, err := q.JobadderRecordsByJobadderIDs(ctx, store.JobadderRecordsByJobadderIDsParams{Entity: "companies", JobadderIds: []string{ref.ID}})
+	var err error
+	if ref.InHyPlug() {
+		at, err = im.companyLive(ctx, tx, ref.ID)
+	} else {
+		at, err = im.companyGiven(ctx, tx, q, ref)
+	}
 	if err != nil {
-		return "", false, err
+		return atCompany{}, err
 	}
-	r := rec{jobadderID: ref.ID, raw: ref.Raw, kept: ref.Raw, sha: sha256Hex(ref.Raw)}
-	if len(rows) > 0 {
-		if t := rows[0].TargetID; t != nil {
-			binned, err := im.s.deps.Bin.InBin(ctx, tx, []string{*t})
-			if err != nil {
-				return "", false, err
-			}
-			if binned[*t] {
-				im.companyInBin[ref.ID] = true
-				return "", true, nil
-			}
-			known[ref.ID] = *t
-			return *t, false, nil
-		}
-		r.old = &rows[0]
-	}
-	if ref.Name == nil {
-		return "", false, nil
-	}
-	id, by, err := im.company(ctx, tx, Company{Name: ref.Name}, ref.ID)
-	if err != nil {
-		return "", false, err
-	}
-	if by == InBin { // kept once as such (one kept before is left as it is)
+	if at.inBin {
 		im.companyInBin[ref.ID] = true
-		if r.old == nil {
-			if _, err := im.keep(ctx, q, "companies", r, outcome{leftOut: InBin}); err != nil {
-				return "", false, err
-			}
+	} else if at.id != "" || at.waits {
+		known[ref.ID] = at
+	}
+	return at, nil
+}
+
+// companyLive is a company in HyPlug: one JobAdder's was made live as, or
+// one someone put a waiting record on.
+func (im *importer) companyLive(ctx context.Context, tx pgx.Tx, id string) (atCompany, error) {
+	binned, err := im.s.deps.Bin.InBin(ctx, tx, []string{id})
+	if err != nil || binned[id] {
+		return atCompany{inBin: binned[id]}, err
+	}
+	there, err := im.s.deps.Clients.CompaniesNamed(ctx, tx, []string{id})
+	if err != nil || len(there) == 0 { // deleted for good since (one merged is the one kept: MoveCompany)
+		return atCompany{}, err
+	}
+	return atCompany{id: id}, nil
+}
+
+// companyGiven is a company as JobAdder's records give it.
+func (im *importer) companyGiven(ctx context.Context, tx pgx.Tx, q *store.Queries, ref Ref) (atCompany, error) {
+	rows, err := q.JobadderRecordsNamed(ctx, store.JobadderRecordsNamedParams{Entity: "companies", JobadderIds: []string{ref.ID}})
+	if err != nil {
+		return atCompany{}, err
+	}
+	c := Company{Name: ref.Name}
+	var old *store.JobadderRecordsNamedRow
+	if len(rows) > 0 {
+		old = &rows[0]
+		if old.TargetID != nil {
+			return im.companyLive(ctx, tx, *old.TargetID)
 		}
-		return "", true, nil
+		if ptr(old.LeftOut) == Held {
+			return atCompany{waits: true, aside: old.SetAside}, nil
+		}
+		if own := ReadCompany([]byte(old.Record)); own.Name != nil { // found in the Bin before: as it is there now
+			c = own
+		}
+	} else if ref.Name != nil {
+		aside, err := q.JobadderCompanyNamesSetAside(ctx, []string{*ref.Name})
+		if err != nil || len(aside) > 0 {
+			return atCompany{waits: len(aside) > 0, aside: len(aside) > 0}, err
+		}
 	}
-	if _, err := im.keep(ctx, q, "companies", r, outcome{target: &id, matchedBy: by}); err != nil {
-		return "", false, err
+	if c.Name == nil {
+		return atCompany{}, nil
 	}
-	known[ref.ID] = id
+	id, by, err := im.company(ctx, tx, c, ref.ID)
+	if err != nil {
+		return atCompany{}, err
+	}
+	out := outcome{target: &id, matchedBy: by}
+	if by == InBin { // kept once as such (one kept before is left as it is)
+		out = outcome{leftOut: InBin}
+	}
+	if old == nil {
+		_, err = im.keep(ctx, q, "companies", rec{jobadderID: ref.ID, raw: ref.Raw, kept: ref.Raw, sha: sha256Hex(ref.Raw)}, out)
+	} else if by != InBin {
+		err = q.PutJobadderRecordLive(ctx, store.PutJobadderRecordLiveParams{ID: old.ID, TargetID: id, MatchedBy: opt(by), ImportID: im.run})
+	}
+	if err != nil || by == InBin {
+		return atCompany{inBin: by == InBin}, err
+	}
 	how := "added"
 	if by != "" {
 		how = "matched"
 	}
-	return id, false, im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{how: {id}})
+	return atCompany{id: id}, im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{how: {id}})
 }
 
 func (im *importer) contacts(ctx context.Context) error {
@@ -166,7 +213,7 @@ func (im *importer) contacts(ctx context.Context) error {
 // writeContacts writes a batch of contacts (an import's, or a release's).
 func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) error {
 	q := store.New(tx)
-	known := map[string]string{}
+	known := map[string]atCompany{}
 	var added, matched []string
 	c := &im.counts.Contacts
 	buckets, err := im.contactBuckets(ctx, q, batch)
@@ -190,25 +237,28 @@ func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) e
 		case im.triage != nil && scored && !im.triage[bucket], // a bucket this release leaves in the archive
 			im.triage == nil && !im.releasing && r.old != nil && r.old.LeftOut != nil && *r.old.LeftOut == Triaged: // only a release brings them in
 			out.leftOut = Triaged
-			c.Triaged++
-		case im.hold:
+			r.countWaiting(&c.Triaged, &c.LeftOut)
+		case im.hold || r.waitsStill(im):
 			out.leftOut = Held
-			c.Held++
+			r.countWaiting(&c.Held, &c.LeftOut)
 		default:
-			ct := ReadContact(r.raw)
-			companyID, companyInBin, err := im.companyOf(ctx, tx, q, ct.Company, known)
+			ct := ReadContact(r.read)
+			at, err := im.companyOf(ctx, tx, q, ct.Company, known)
 			if err != nil {
 				return err
 			}
 			id, by := "", ""
-			if companyID != "" {
-				id, by, err = im.contact(ctx, tx, companyID, ct, r.jobadderID)
+			if at.id != "" {
+				id, by, err = im.contact(ctx, tx, at.id, ct, r.jobadderID)
 				if err != nil {
 					return err
 				}
 			}
 			switch {
-			case companyInBin || by == InBin: // they or their company in HyPlug's Bin: until restored
+			case at.waits: // their company is left out: they wait with it
+				out.leftOut = Held
+				im.countWaitingWith(at.aside, &c.Held, &c.LeftOutWith)
+			case at.inBin || by == InBin: // they or their company in HyPlug's Bin: until restored
 				out.leftOut = InBin
 				c.InBin++
 			case id == "":
@@ -224,11 +274,11 @@ func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) e
 				c.Matched++
 			}
 		}
-		if out.target != nil && im.releasing && r.old != nil && r.old.LeftOut != nil && *r.old.LeftOut == Triaged {
-			if im.untriaged == nil {
-				im.untriaged = map[string]bool{}
+		if out.target != nil && im.releasing {
+			if im.nowLive == nil {
+				im.nowLive = map[string]bool{}
 			}
-			im.untriaged[r.jobadderID] = true
+			im.nowLive[r.jobadderID] = true
 		}
 		if _, err := im.keep(ctx, q, "contacts", r, out); err != nil {
 			return err

@@ -6,7 +6,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestOutlookContinuationsStayOnTheSameFolder(t *testing.T) {
+// Microsoft writes its links to the next page as it likes: every one that
+// keeps the token with Microsoft is followed as it is (they used to be
+// refused when their path was not the one asked for).
+func TestOutlookContinuationsAreFollowedAsMicrosoftWritesThem(t *testing.T) {
 	initial := "https://graph.microsoft.com/v1.0/me/mailFolders/Ab%2FC/messages/delta"
 	for _, c := range []struct {
 		url string
@@ -15,12 +18,13 @@ func TestOutlookContinuationsStayOnTheSameFolder(t *testing.T) {
 		{"https://graph.microsoft.com/v1.0/me/mailfolders('Ab%2FC')/messages/delta?$skiptoken=1", true},
 		{"https://graph.microsoft.com/v1.0/me/mailfolders/Ab%2FC/messages/delta?$deltatoken=2", true},
 		{"https://graph.microsoft.com/v1.0/users/0f1e2d3c-aaaa/mailFolders('Ab%2FC')/messages/delta?$deltatoken=2", true}, // the same mailbox, by its id
-		{"https://graph.microsoft.com/beta/me/mailfolders/Ab%2FC/messages/delta?$deltatoken=2", false},                    // another version
-		{"https://graph.microsoft.com/v1.0/users/x/mailfolders/Other/messages/delta?$deltatoken=2", false},                // another folder
-		{"https://graph.microsoft.com/v1.0/me/mailfolders/ab%2FC/messages/delta?$skiptoken=1", false},
-		{"https://graph.microsoft.com/v1.0/me/mailfolders/Ab%2FC/messages?$skiptoken=1", false},
+		{"https://graph.microsoft.com/v1.0/users('0f1e2d3c-aaaa')/mailFolders('Ab%2FC')/messages/delta?$deltatoken=2", true},
+		{"https://graph.microsoft.com/v1.0/Me/MailFolders/Ab%2FC/Messages/microsoft.graph.delta()?$skiptoken=1", true},
 		{"https://example.test/v1.0/me/mailfolders/Ab%2FC/messages/delta", false},
+		{"http://graph.microsoft.com/v1.0/me/mailfolders/Ab%2FC/messages/delta", false},
+		{"https://graph.microsoft.com:8443/v1.0/me/mailfolders/Ab%2FC/messages/delta", false},
 		{"https://someone@graph.microsoft.com/v1.0/me/mailfolders/Ab%2FC/messages/delta", false},
+		{"", false},
 	} {
 		assert.Equal(t, c.ok, outlookContinuation(initial, c.url), c.url)
 	}

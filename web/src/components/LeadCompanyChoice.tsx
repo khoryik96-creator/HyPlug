@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, ApiError, type Company, type Permission, type Schemas, unwrap } from "../api/client";
 import { companyKey } from "../api/keys";
-import { companionCall, operationId, useCompanion } from "../companion";
+import { useCompanion } from "../companion";
 import { CompanyExtras, companyExtrasBody, companyExtrasFilled, type CompanyExtraValues, countryIn, useCompanyExtras } from "./CompanyExtras";
 import { ErrorMessage } from "./ErrorMessage";
+import { GIVE_UP_MS, useLinkedinAsk } from "./linkedin/linkedinAsk";
+import { LinkedinByHand } from "./linkedin/LinkedinByHand";
 import { companionCan, companyPage, companySlug, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
 import { COMPANY_SIZE } from "../labels";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
@@ -47,10 +49,11 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
   const companion = useCompanion();
   const canRead = companion.ready === true && companionCan(companion.version);
   const [fromLinkedin, setFromLinkedin] = useState<{ page: string; about: LinkedinAbout } | null>(null);
+  const asked = useLinkedinAsk(GIVE_UP_MS.company);
   const readPage = useMutation({
-    mutationFn: async (page: string) => ({ page, about: await companionCall<LinkedinAbout>("companyAbout", { company_url: page, operation_id: operationId() }, 90_000) }),
+    mutationFn: async (page: string) => ({ page, about: await asked.ask<LinkedinAbout>("companyAbout", { company_url: page }) }),
     onSuccess: ({ page, about }) => {
-      if (companyPage(linkedin) !== page) return; // another page chosen meanwhile
+      if (!about || companyPage(linkedin) !== page) return; // stopped, or another page chosen meanwhile
       setFromLinkedin({ page, about });
       const read: Record<string, string> = { website: about.website, size: sizeFromLinkedin(about.size) ?? "", about: about.about.slice(0, 4000) };
       // A field is filled when empty, or replaced when an earlier page's read filled it (review of 1.170.1: a page
@@ -145,8 +148,12 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
   // Kept once linking to it fails, so "Link the lead to that one" stays to try again beside its error.
   const existing = typeof duplicateOf === "string" ? duplicateOf : link.variables?.from === "existing" && link.isError ? link.variables.companyId : undefined;
   const pageWrong = linkedin.trim() !== "" && companyPage(linkedin) === "";
+  // A page changed while another is read: that read stops at once, so the right one is read next.
+  const { stop } = asked;
+  const { reset: resetRead } = readPage;
+  useEffect(() => { if (readPage.isPending && readPage.variables !== page) { stop(); resetRead(); } }, [page, readPage.isPending, readPage.variables, stop, resetRead]);
   // The page is read only while a new company is being added (review of 1.170.1: never for one already in HyPlug),
-  // once typing has paused, and again for the page there now when a read of another ends.
+  // once typing has paused.
   const wantRead = canLink && canAdd && showAdd && created === null;
   useEffect(() => {
     if (!wantRead || !canRead || !page || fromLinkedin?.page === page || readPage.isPending || readPage.variables === page) return undefined;
@@ -189,15 +196,17 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
           <label className="field">Name
             <input required maxLength={200} value={created ? created.name : name} disabled={busy || created !== null} onChange={(e) => { setName(e.target.value); }} />
           </label>
-          <LinkedinPageFinder name={name} value={created ? (created.linkedinUrl ?? "") : linkedin} onChange={setLinkedin} disabled={busy || created !== null} auto />
-          {!created && readPage.isPending && <p className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Reading its LinkedIn page…</p>}
+          <LinkedinPageFinder name={name} value={created ? (created.linkedinUrl ?? "") : linkedin} onChange={setLinkedin} disabled={busy || created !== null} auto
+            onSearch={() => { if (readPage.isError) asked.byHand(); }} />
+          {!created && readPage.isPending && !asked.slow && <p className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Reading its LinkedIn page…</p>}
           {!created && fromLinkedin?.page === page && (
             <p className="small lead-hr-linkedin" role="status">
               <b>From LinkedIn:</b> {[fromLinkedin.about.industry, extras.text.size ? COMPANY_SIZE[extras.text.size as Schemas["CompanySize"]] : "",
                 extras.text.website, fromLinkedin.about.headquarters].filter(Boolean).join(" · ") || "nothing more on its page"}
             </p>
           )}
-          {!created && readPage.isError && <p className="muted small">Its LinkedIn page could not be read: fill in what you know.</p>}
+          <LinkedinByHand what="company" why={created || !page || asked.hand ? null : asked.slow ? "slow" : readPage.isError ? "failed" : null} error={readPage.error}
+            onHand={asked.byHand} onStop={asked.stop} onRetry={() => { readPage.mutate(page); }} />
           {!created && <CompanyExtras needed={needed} values={extras} onChange={setExtras} disabled={busy} idPrefix={`lead-${lead.id}`} />}
           {samePage && (
             <div className="warning small" role="status">

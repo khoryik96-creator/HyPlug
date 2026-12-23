@@ -39,7 +39,7 @@ var (
 	jobKindRe    = regexp.MustCompile(`^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`)
 	httpMethods  = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 	queues       = []string{"core", "ai"}
-	priorities   = []string{"high", "normal", "low"}
+	priorities   = []string{"high", "normal", "low", "lowest"}
 	// Permission values every operation may use without a module declaring them.
 	builtinPermissions = []string{"authenticated", "public"}
 )
@@ -67,7 +67,8 @@ type jobMeta struct {
 	Queue   string `yaml:"queue"`
 	Payload string `yaml:"payload"`
 	// Priority: "high" (someone is waiting on screen), "normal" (the
-	// default) or "low" (background upkeep). Workers take higher first.
+	// default), "low" (background upkeep) or "lowest" (an import's work,
+	// thousands at once). Workers take higher first.
 	Priority    string `yaml:"priority"`
 	Description string `yaml:"description"`
 }

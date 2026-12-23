@@ -93,13 +93,12 @@ func TestOutlookMoveOfAnInterviewNoLongerScheduledIsFlagged(t *testing.T) {
 	}
 }
 
-// An invitation moved outside the sync's window (read on its own) with more
-// people than a sync holds fails the sync with its reason, as one inside the
-// window does: nothing half-written, previous busy times kept.
-func TestOutlookInvitationBeyondTheWindowWithTooManyPeopleStopsTheSyncCleanly(t *testing.T) {
+// An invitation given more people in Outlook than HyPlug holds is flagged for
+// review, its interview as it was; the rest of the calendar syncs on. (It is
+// moved outside the sync's window, so it is read on its own.)
+func TestOutlookInvitationWithTooManyPeopleIsFlaggedAndTheSyncGoesOn(t *testing.T) {
 	t.Parallel()
 	c := startOutlookInvitation(t, outlookInvite{})
-	_, _, _, key := c.stored("interview_invitation")
 	start := c.iv.StartsAt.Add(200 * 24 * time.Hour)
 	c.f.mu.Lock()
 	c.f.outsideWindow = map[string]bool{}
@@ -115,13 +114,12 @@ func TestOutlookInvitationBeyondTheWindowWithTooManyPeopleStopsTheSyncCleanly(t 
 		e["attendees"] = people
 		moveInOutlook(start, start.Add(45*time.Minute))(e)
 	})
-	assert.False(t, c.syncedOK(), "the sync stops")
-	var syncError string
-	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(),
-		"SELECT coalesce(sync_error,'') FROM calendar_connection WHERE tenant_id=$1 AND user_id=$2", c.tenant, c.userID).Scan(&syncError))
-	assert.Contains(t, syncError, "event limit", "and says why")
-	_, _, status, still := c.stored("interview_invitation")
-	assert.Equal(t, key, still, "nothing of Outlook's change is written")
-	assert.Equal(t, "synced", status)
+	assert.True(t, c.syncedOK(), "the sync goes on")
+	_, _, status, _ := c.stored("interview_invitation")
+	assert.Equal(t, "conflict", status, "waits for review")
 	assert.True(t, c.iv.StartsAt.Equal(c.interview().StartsAt))
+	var people int
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(),
+		"SELECT jsonb_array_length(attendees) FROM calendar_event WHERE tenant_id=$1 AND source='interview_invitation'", c.tenant).Scan(&people))
+	assert.Equal(t, 1, people, "its people as they were, never a cut list")
 }

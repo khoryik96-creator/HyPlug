@@ -20,29 +20,21 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
+### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/waiting-list-edit (its web half first on claude/waiting-list-edit-web)
-- Touches: jobadder module (waiting list, release rules, a new migration), contracts/modules/jobadder.yaml, web/src/components/jobadder/Waiting*, MakeLive, Settings › JobAdder import
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
+- Touches: extension/linkedin-companion (all its LinkedIn readers, a drill of made-up redesigns in its tests); remembering LinkedIn's number for a company (companies module, Find HR, Job leads, contact checks)
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress
-- Next: on the Waiting list, edit what a company, contact, job or placement comes in with, and take records out one by one or many at once (kept in the archive, can be put back), respected by Make live and hp jobadder-release and by a newer JobAdder upload. Tests, review, PR, merge when green.
+- Next: drill, second way of reading, testers who try to break it, review, PR after the self-healing one.
 
 ### Recorded calls read faster (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/faster-calls
 - Touches: ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py, worker.py's dictation slots, web/src/components/dictation (waiting words), deploy/ai.Dockerfile and compose settings for speech
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: a 20 to 30 minute call still reads 14 minutes after End. Measure why (two calls at once, other work on the server), compare faster readers, then build; reviews, PR, merge when green.
-
-### Bola asks before reading benefits, and for which company (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-benefits-ask
-- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; reading itself stays with claude/benefits-reading-eval
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: whenever Bola sees benefits (pasted, typed, dropped, any wording, with or without a company name) it asks whether to put them into HyPlug and for which company, company picked for you when it can tell. Tests, screenshots, review, PR, merge when green.
+- State: in progress again, the owner put it first (23 Dec): odd Malay/Chinese words, then review
+- Next: joins main 1.260.0, build in, review, PR; provisional 1.261.0, migration 00350.
 
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -52,11 +44,18 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
 
-### Benefits reading tried on many lists, and checks its own answer (next free patch at merge)
+### JobAdder: bring in everyone in one press (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/benefits-reading-eval
-- Touches: ai/src/hiringplug_ai/jobs/read_benefits.py (prompt, and a check that flags facts dropped or cut short), web/src/components/bola benefits reading display, company Benefits form
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: run varied made-up benefit lists through the real reader, screenshot the Benefits form, fix placement, and add the self-check. Tests, review, PR, merge when green.
+- Branch: claude/bring-in-all
+- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: finish the build, review, PR and merge; provisional 1.261.0 and migration 00350: whoever merges second renumbers.
 
+### Companion: Connect + fill note on the right person (1.260.1, companion 1.25.4)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/connect-right-person
+- Touches: extension/linkedin-companion (sidepanel.js, panel.js, connect/), docs/features.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: built, reviewed, being tested once more against inviting the wrong person
+- Next: PR and merge, server at once.

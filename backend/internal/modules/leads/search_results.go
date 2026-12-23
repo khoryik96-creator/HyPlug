@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 )
 
 // NoCompany is shown, and kept on a lead saved, when a result names no company.
@@ -36,7 +38,7 @@ type Scorer func(ad FinderAd) (relevance int, why []string, keep bool)
 // the sites asked for (none: any), each ad once (its address, or one job of
 // one company on several sites: the most direct copy is kept), that the
 // scorer keeps, best first. regions are where the searches asked for (an ad
-// naming no place is taken to be where its search asked: the search was for it).
+// naming no place is taken to be where its search asked: askedPlace).
 func KeepWebHits(hits []WebHit, portals, titles, regions []string, score Scorer, now time.Time) []WebFound {
 	var out []WebFound
 	seen := map[string]bool{}
@@ -67,8 +69,8 @@ func KeepWebHits(hits []WebHit, portals, titles, regions []string, score Scorer,
 		if role == "" || isRoleText(company, role) {
 			continue
 		}
-		location := squeeze(h.Location)
-		ad := FinderAd{Title: role, Company: company, Location: firstNonEmpty(location, regionOf(h.Query, regions)), URL: address, Text: h.Snippet, Direct: true, Posted: now}
+		location := firstNonEmpty(squeeze(h.Location), placeInTitle(h.Title))
+		ad := FinderAd{Title: role, Company: company, Location: firstNonEmpty(location, askedPlace(h, regions)), URL: address, Text: h.Snippet, Direct: true, Posted: now}
 		posted, known := ParsePosted(h.Published+" "+h.Snippet, now)
 		if known {
 			ad.Posted, ad.PostedKnown = posted, true
@@ -97,6 +99,43 @@ func KeepWebHits(hits []WebHit, portals, titles, regions []string, score Scorer,
 	}
 	slices.SortStableFunc(out, func(a, b WebFound) int { return b.Relevance - a.Relevance })
 	return out
+}
+
+// titlePlace is the place a result's title gives its job: "Engineer Job in
+// Riyadh at Northwind - Jobstreet", "Maju hiring Engineer in Jakarta, Indonesia | LinkedIn".
+var titlePlace = regexp.MustCompile(`(?i)\sin\s+([^|–—]+?)(?:\s+at\s|\s+-\s|\s*[|–—]|$)`)
+
+// placeInTitle is that place, when the words after an "in" are a place's and
+// no more ("" else): not in "Officer in Charge, Kuala Lumpur" or "Specialist in China Tax".
+func placeInTitle(title string) string {
+	rest := squeeze(title)
+	for m := titlePlace.FindStringSubmatchIndex(rest); m != nil; m = titlePlace.FindStringSubmatchIndex(rest) {
+		if place := rest[m[2]:m[3]]; country.IsPlace(place) {
+			return place
+		}
+		rest = rest[m[2]:] // "Engineer in Charge Job in Riyadh"
+	}
+	return ""
+}
+
+// sentenceEnd parts the sentences and labels of a result's words: "Location: Kuala Lumpur. Reports to Singapore."
+var sentenceEnd = regexp.MustCompile(`[.!?:]\s+|\s[-–—·]\s|…`)
+
+// askedPlace is where a result that names no place is taken to be: where its
+// search asked (the search was for it), unless it is on another country's
+// site (my.jobstreet.com, for a search of Saudi Arabia) and neither its
+// title nor its words name the country asked for.
+func askedPlace(h WebHit, regions []string) string {
+	asked := regionOf(h.Query, regions)
+	site, code := siteCountry(urlHost(h.URL)), country.Code(asked)
+	if site == "" || code == "" || site == code {
+		return asked
+	}
+	names := func(said string) bool { return country.Mentions(said, code) }
+	if names(h.Title) || slices.ContainsFunc(sentenceEnd.Split(h.Snippet, -1), names) {
+		return asked
+	}
+	return country.Name(site)
 }
 
 var (
@@ -180,6 +219,7 @@ var (
 	roleWord       = regexp.MustCompile(`(?i)(engineer|developer|architect|analyst|manager|executive|specialist|consultant|associate|lead|head|director|partner|recruiter|accountant|controller|officer|advisor|designer|marketer|sales|operations|finance|hr|human resources|data|sap|fico|marketing|legal|compliance|risk|procurement|supply chain)`)
 	roleNoise      = regexp.MustCompile(`(?i)\b(job|jobs|vacancy|vacancies|career|careers|hiring|apply now)\b`)
 	roleInPlace    = regexp.MustCompile(`(?i)\s+\b(?:in|based in|located in)\s+(?:Malaysia|Singapore|Indonesia|Philippines|Brunei|Thailand|Vietnam|APAC|SEA|Kuala Lumpur|KL|Selangor|Penang|Pulau Pinang|Johor|Johor Bahru|Cyberjaya|Putrajaya|Petaling Jaya|Shah Alam|Subang Jaya|Klang|Port Klang|Puchong|Bangsar|Mont Kiara|Bayan Lepas|Ipoh|Perak|Melaka|Malacca|Seremban|Negeri Sembilan|Kedah|Kelantan|Terengganu|Pahang|Kuantan|Sabah|Kota Kinabalu|Sarawak|Kuching|Miri|Labuan|Jakarta|Manila|Bangkok|Ho Chi Minh City|Hanoi)\b.*$`)
+	roleIn         = regexp.MustCompile(`(?i)\s+(?:based |located )?in\s+`)
 	companyLabel   = regexp.MustCompile(`(?i)(?:company|employer|hiring\s+company)\s*[:：]\s*([^.;|,]{2,80})`)
 	joinAs         = regexp.MustCompile(`(?i)join\s+([^.;|,]{2,70})\s+as\s+(?:a|an)?\s*`)
 	careersAt      = regexp.MustCompile(`(?i)^(?:careers?|jobs?|work)\s+(?:at|@|with)\s+`)
@@ -195,6 +235,12 @@ func cleanRole(s string) string {
 	s = strings.Trim(squeeze(s), trimSet)
 	s = strings.Trim(squeeze(roleNoise.ReplaceAllString(s, "")), trimSet)
 	s = strings.Trim(roleInPlace.ReplaceAllString(s, ""), trimSet)
+	for _, m := range roleIn.FindAllStringIndex(s, -1) {
+		if country.IsPlace(s[m[1]:]) { // "Electrical Engineer in Saudi Arabia", "... in Doha, Qatar", not "Officer in Charge, Riyadh"
+			s = strings.Trim(s[:m[0]], trimSet)
+			break
+		}
+	}
 	return strings.Trim(head(s, 90), trimSet)
 }
 

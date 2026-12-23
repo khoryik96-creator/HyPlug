@@ -104,6 +104,43 @@ func (q *Queries) InsertMerge(ctx context.Context, arg InsertMergeParams) (strin
 	return id, err
 }
 
+const keptOf = `-- name: KeptOf :many
+WITH RECURSIVE kept AS (
+  SELECT m.duplicate_id, m.kept_id, 1 AS step FROM candidate_merge m WHERE m.duplicate_id = ANY($1::text[])
+  UNION
+  SELECT k.duplicate_id, m.kept_id, k.step + 1 FROM candidate_merge m JOIN kept k ON m.duplicate_id = k.kept_id WHERE k.step < 20
+)
+SELECT DISTINCT ON (duplicate_id) duplicate_id::text AS duplicate_id, kept_id::text AS kept_id FROM kept ORDER BY duplicate_id, step DESC
+`
+
+type KeptOfRow struct {
+	DuplicateID string
+	KeptID      string
+}
+
+// Which candidate each of these duplicates was merged into, and that one
+// since, and so on, while the merge is kept (30 days): the Today list's
+// Archive opens the one kept. Each step deeper, the deepest is the one kept.
+func (q *Queries) KeptOf(ctx context.Context, ids []string) ([]KeptOfRow, error) {
+	rows, err := q.db.Query(ctx, keptOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []KeptOfRow
+	for rows.Next() {
+		var i KeptOfRow
+		if err := rows.Scan(&i.DuplicateID, &i.KeptID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMerges = `-- name: ListMerges :many
 SELECT m.id, m.kept_id, m.duplicate_id, m.merged_by, m.merged_at, m.undo_until,
        btrim(k.first_name || ' ' || k.last_name)::text AS kept_name,

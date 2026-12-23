@@ -10,21 +10,6 @@ import (
 	"strings"
 )
 
-// HRCountry is a country LinkedIn's people search can be narrowed to: its
-// name as LinkedIn shows it in the filter, and LinkedIn's number for it.
-type HRCountry struct{ Name, Geo string }
-
-// HRCountries are the countries Find HR offers (the companion confirms the
-// filter LinkedIn shows matches Name before anyone is read).
-var HRCountries = map[string]HRCountry{
-	"MY": {"Malaysia", "106808692"}, "SG": {"Singapore", "102454443"}, "ID": {"Indonesia", "102478259"},
-	"PH": {"Philippines", "103121230"}, "TH": {"Thailand", "105146118"}, "VN": {"Vietnam", "104195383"},
-	"HK": {"Hong Kong SAR", "103291313"}, "TW": {"Taiwan", "104187078"}, "CN": {"China", "102890883"},
-	"JP": {"Japan", "101355337"}, "KR": {"South Korea", "105149562"}, "IN": {"India", "102713980"},
-	"AU": {"Australia", "101452733"}, "NZ": {"New Zealand", "105490917"}, "AE": {"United Arab Emirates", "104305776"},
-	"GB": {"United Kingdom", "101165590"}, "US": {"United States", "103644278"},
-}
-
 // HRDefaultKeywords are the job titles searched for when none are given.
 var HRDefaultKeywords = []string{"talent acquisition", "recruiter", "recruitment", "human resources", "HR", "people and culture"}
 

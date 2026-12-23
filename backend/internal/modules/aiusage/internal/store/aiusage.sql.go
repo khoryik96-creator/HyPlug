@@ -12,6 +12,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const averageUse = `-- name: AverageUse :one
+SELECT count(*)::int AS uses, coalesce(avg(u.tokens), 0)::bigint AS tokens FROM (
+  SELECT input_tokens + output_tokens AS tokens FROM ai_use
+  WHERE feature = $1 AND run_key NOT LIKE 'attempt-%' AND used_at >= $2
+  ORDER BY used_at DESC LIMIT 200) u
+`
+
+type AverageUseParams struct {
+	Feature string
+	Since   time.Time
+}
+
+type AverageUseRow struct {
+	Uses   int32
+	Tokens int64
+}
+
+// What one use of a feature takes on average: of its last 200 uses (failed
+// attempts aside), and how many those were.
+func (q *Queries) AverageUse(ctx context.Context, arg AverageUseParams) (AverageUseRow, error) {
+	row := q.db.QueryRow(ctx, averageUse, arg.Feature, arg.Since)
+	var i AverageUseRow
+	err := row.Scan(&i.Uses, &i.Tokens)
+	return i, err
+}
+
 const featureUseSince = `-- name: FeatureUseSince :one
 SELECT coalesce(sum(input_tokens), 0)::bigint AS input_tokens,
        coalesce(sum(output_tokens), 0)::bigint AS output_tokens

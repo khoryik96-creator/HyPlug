@@ -56,6 +56,13 @@ describe("mapping", () => {
     expect(countryCode("malaysian")).toBe("MY");
     expect(countryCode("sg")).toBe("SG");
     expect(countryCode("Atlantis")).toBe("Atlantis"); // left for the API to refuse
+    for (const [said, code] of [["Saudi", "SA"], ["Saudi Arabian", "SA"], ["KSA", "SA"], ["Emirati", "AE"], ["UAE", "AE"], ["Kuwaiti", "KW"], ["Omani", "OM"],
+      ["Egyptian", "EG"], ["Jordanian", "JO"], ["Lebanese", "LB"], ["Turkish", "TR"], ["Turkey", "TR"], ["Türkiye", "TR"], ["South African", "ZA"],
+      ["Nigerian", "NG"], ["Kenyan", "KE"], ["UK", "GB"], ["uk", "GB"], ["USA", "US"], ["Viet Nam", "VN"], ["Czech Republic", "CZ"], ["Ivory Coast", "CI"],
+      ["Hong Kong", "HK"], ["Macau", "MO"], ["South Korea", "KR"], ["Burma", "MM"]] as const) {
+      expect(countryCode(said), said).toBe(code);
+    }
+    expect(countryCode("Dominican"), "of two countries: left for the person to say").toBe("Dominican");
     expect(sourceValue("Job Street")).toBe("jobstreet");
     expect(sourceValue("Walk-in")).toBe("direct");
     expect(sourceValue("Facebook")).toBe("other");

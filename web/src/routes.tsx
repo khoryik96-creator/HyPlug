@@ -81,6 +81,7 @@ const TargetSettings = page(() => import("./pages/TargetSettings"), "TargetSetti
 const System = page(() => import("./pages/System"), "System");
 const Problems = page(() => import("./pages/Problems"), "Problems");
 const BackupsPage = page(() => import("./pages/Backups"), "BackupsPage");
+const TodayArchive = page(() => import("./pages/TodayArchive"), "TodayArchive");
 const Team = page(() => import("./pages/Team"), "Team");
 const Help = page(() => import("./pages/Help"), "Help");
 
@@ -110,6 +111,7 @@ export const ROUTES: Route[] = [
   // The top bar, in order.
   { section: "dashboard", path: /^(#\/?)?$/, permission: "pipeline:read", menu: { in: "main", label: "Dashboard", href: "#/", icon: <HomeIcon /> },
     render: (c) => <Dashboard permissions={c.permissions} meId={c.me.user.id} /> },
+  { section: "dashboard", path: /^#\/today\/archive$/, permission: "today:read", render: () => <TodayArchive /> },
   { section: "jobs", path: /^#\/jobs\/(jo_[0-9a-z]+)$/, render: (c) => <JobDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "jobs", path: /^#\/jobs/, menu: { in: "main", label: "Jobs", href: "#/jobs" },
     render: (c) => <JobList canCreate={can(c, "jobs:create")} canExport={can(c, "jobs:export")} /> },
@@ -245,7 +247,7 @@ export const ROUTES: Route[] = [
     render: () => <Bin /> },
   { section: "account", path: /^#\/account/, menu: { in: "settings", label: "Your account", href: "#/account" },
     render: (c) => <main><h2>Your account</h2>{can(c, "notifications:read") && <NotificationSettings permissions={c.permissions} />}{can(c, "calendars:use") && <p><a href="#/calendar">Outlook calendar</a></p>}{can(c, "scheduling:use") && <BookingHours />}
-      {can(c, "shortlists:share") && <MyPhone />}{can(c, "emails:send") && <EmailSignature canUploadBanners={can(c, "emails.templates:manage")} />}<ConnectMicrosoft me={c.me} /><ChangePassword hasPassword={c.me.hasPassword} /><MyTwoStep hasPassword={c.me.hasPassword} /></main> },
+      {can(c, "shortlists:share") && <MyPhone />}{can(c, "emails:send") && <EmailSignature />}<ConnectMicrosoft me={c.me} /><ChangePassword hasPassword={c.me.hasPassword} /><MyTwoStep hasPassword={c.me.hasPassword} /></main> },
   { section: "my-dropdowns", path: /^#\/my-dropdowns/, menu: { in: "settings", label: "My dropdowns", href: "#/my-dropdowns" },
     render: () => <MyDropdowns /> },
   { section: "companion", path: /^#\/companion/, menu: { in: "settings", label: "LinkedIn companion", href: "#/companion" },

@@ -75,17 +75,6 @@ func (a todaySources) AtStage(ctx context.Context, tx pgx.Tx, jobIDs []string, s
 	return out, err
 }
 
-func (a todaySources) Waiting(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]today.JobWaiting, error) {
-	rows, err := a.m.Pipeline.ProgressOf(ctx, tx, jobIDs)
-	out := make([]today.JobWaiting, 0, len(rows))
-	for _, r := range rows {
-		if r.Waiting > 0 {
-			out = append(out, today.JobWaiting{JobID: r.JobID, InStage: r.WaitingIn})
-		}
-	}
-	return out, err
-}
-
 func (a todaySources) Interviews(ctx context.Context, tx pgx.Tx, userID string, from, to time.Time) ([]today.Interview, error) {
 	rows, err := a.m.Interviews.UpcomingFor(ctx, tx, userID, from, to)
 	out := make([]today.Interview, len(rows))
@@ -137,7 +126,7 @@ func (a todaySources) QuietLinks(ctx context.Context, tx pgx.Tx, userID string, 
 	byEmail, err := a.ContactsByEmail(ctx, tx, addresses)
 	out := make([]today.Link, len(rows))
 	for i, r := range rows {
-		out[i] = today.Link{ID: r.ID, JobID: r.JobID, ContactID: byEmail[r.EmailedTo], OpenedAt: r.OpenedAt, Waiting: r.Waiting}
+		out[i] = today.Link{ID: r.ID, JobID: r.JobID, ContactID: byEmail[r.EmailedTo], OpenedAt: r.OpenedAt, LastOpenedAt: r.LastOpenedAt, Waiting: r.Waiting}
 	}
 	return out, err
 }
@@ -156,12 +145,29 @@ func (a todaySources) TickTask(ctx context.Context, tx pgx.Tx, userID, taskID st
 	return a.m.Automations.TickTask(ctx, tx, userID, taskID, done)
 }
 
+func (a todaySources) DoneTasks(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]today.DoneTask, error) {
+	rows, err := a.m.Automations.DoneTasks(ctx, tx, userID, since)
+	out := make([]today.DoneTask, len(rows))
+	for i, r := range rows {
+		out[i] = today.DoneTask{ID: r.ID, At: r.At}
+	}
+	return out, err
+}
+
+func (a todaySources) NotAFit(ctx context.Context, tx pgx.Tx, p authz.Principal, applicationID string, version int) error {
+	return a.m.Pipeline.NotAFit(ctx, tx, p, applicationID, version)
+}
+
+func (a todaySources) FollowUpSent(ctx context.Context, tx pgx.Tx, p authz.Principal, leadID string, version int) error {
+	return a.m.Leads.SentIn(ctx, tx, p, leadID, version)
+}
+
 func (a todaySources) WaitingForOK(ctx context.Context, tx pgx.Tx) ([]today.AutomationRun, error) {
 	rows, err := a.m.Automations.WaitingForOK(ctx, tx)
 	out := make([]today.AutomationRun, len(rows))
 	for i, r := range rows {
 		out[i] = today.AutomationRun{AutomationID: r.AutomationID, Automation: r.Automation, JobID: r.JobID, JobTitle: r.JobTitle,
-			CompanyName: r.CompanyName, Approver: r.Approver, At: r.At}
+			CompanyName: r.CompanyName, Approver: r.Approver, At: r.At, Since: r.Since}
 	}
 	return out, err
 }

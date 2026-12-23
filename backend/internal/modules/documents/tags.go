@@ -133,12 +133,7 @@ func (s *Service) retag(ctx context.Context, tx pgx.Tx, tenantID string, row sto
 	if err := s.cvBinned(ctx, tx, tenantID, row.CandidateID, row.ID, "original", toFormatted); err != nil {
 		return tagged, err
 	}
-	for _, hook := range s.whenRead { // what they sent changed: their jobs' scores are worked out again
-		if err := hook(ctx, tx, tenantID, row.CandidateID); err != nil {
-			return tagged, err
-		}
-	}
-	return tagged, nil
+	return tagged, s.cvChanged(ctx, tx, tenantID, tagged) // what they sent changed: their jobs' scores are worked out again
 }
 
 // TagDocument handles PATCH /v1/documents/{documentId}.

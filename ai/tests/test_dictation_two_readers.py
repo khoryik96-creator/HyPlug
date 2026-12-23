@@ -312,7 +312,7 @@ def test_no_other_slot_takes_whispers_jobs() -> None:
     class Q:
         running = None
 
-        def claim_except(self, _lease: int, kinds: list[str]) -> None:
+        def claim_except(self, _lease: int, kinds: list[str], lowest: int = 9) -> None:
             asked.extend(kinds)
             stop.set()
 

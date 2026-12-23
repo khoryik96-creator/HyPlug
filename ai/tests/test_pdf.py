@@ -28,10 +28,12 @@ class FakeOcr:
     def available(self) -> bool:
         return self.installed
 
-    def read_image(self, data: bytes, limits: Limits) -> str | None:
+    def read_image(self, data: bytes, limits: Limits, *, grid: bool = False) -> str | None:
         return self.texts.get(1)
 
-    def read_pdf_pages(self, data: bytes, pages: list[int], limits: Limits) -> OcrPages:
+    def read_pdf_pages(
+        self, data: bytes, pages: list[int], limits: Limits, *, grid: bool = False
+    ) -> OcrPages:
         self.calls.append(pages)
         return OcrPages(
             texts={n: t for n, t in self.texts.items() if n in pages}, blank=self.blank & set(pages)

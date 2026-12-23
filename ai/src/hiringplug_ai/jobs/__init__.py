@@ -36,6 +36,7 @@ from ..contracts import (
     CompanyIndustryJob,
     CompanyReadBenefitsJob,
     ContactReadLinkedinJob,
+    CvFindContactsJob,
     CvFormatStudioJob,
     CvReaderFeaturesJob,
     CvReaderFitJob,
@@ -67,7 +68,7 @@ from ..dictation.parakeet import Parakeet
 from ..extraction import Limits, OcrEngine
 from ..meaning.model import MeaningModel
 from ..paid_switch import PAID_PAUSED, PaidAIPausedError
-from ..providers import Completion, Provider, ProviderError, ProviderTimeoutError
+from ..providers import Completion, CutOffError, Provider, ProviderError, ProviderTimeoutError
 from ..providers.stream import OnText, complete_streaming
 from ..queue import FollowUp
 from . import (
@@ -83,6 +84,7 @@ from . import (
     dictation_transcribe,
     dictation_whisper,
     extract_text,
+    find_contacts,
     format_studio,
     interview_prep,
     jobadder_cv,
@@ -218,13 +220,20 @@ class _Watched:
     name: str
     log: ProviderLog
 
+    def _failed(self, exc: ProviderError, system: str, user: str) -> None:
+        if isinstance(exc, CutOffError):  # it answered, too long, and charged for all of it
+            self.log.note(self.name, None)
+            self.log.spent(exc.done)
+            return
+        if isinstance(exc, ProviderTimeoutError):
+            self.log.timed_out(system, user)
+        self.log.note(self.name, str(exc))
+
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
         try:
             done = self.inner.complete(system, user, max_tokens=max_tokens)
         except ProviderError as exc:
-            if isinstance(exc, ProviderTimeoutError):
-                self.log.timed_out(system, user)
-            self.log.note(self.name, str(exc))
+            self._failed(exc, system, user)
             raise
         self.log.note(self.name, None)
         self.log.spent(done)
@@ -234,9 +243,7 @@ class _Watched:
         try:
             done = complete_streaming(self.inner, system, user, max_tokens=max_tokens, on_text=on_text)
         except ProviderError as exc:
-            if isinstance(exc, ProviderTimeoutError):
-                self.log.timed_out(system, user)
-            self.log.note(self.name, str(exc))
+            self._failed(exc, system, user)
             raise
         self.log.note(self.name, None)
         self.log.spent(done)
@@ -302,6 +309,11 @@ class Deps:
     # the worker per job, that of this job's company and feature.
     allowance_of: Callable[[str, str], str | None] = lambda tenant, feature: None
     allowance: Callable[[], str | None] = lambda: None
+    # Takes tokens from the budget the AI was given for the archive's CVs
+    # (cv_budget.CvBudget.take), and, set by the worker per job, that of this
+    # job's company: person, run key, tokens. False: the rules alone read.
+    cv_budget_of: Callable[[str, str, str, int], bool] = lambda tenant, person, run, tokens: False
+    cv_budget: Callable[[str, str, int], bool] = lambda person, run, tokens: False
 
     def _chosen(self, access: AiAccess | None) -> Provider | None:
         if access is None:
@@ -364,6 +376,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.contact_read_linkedin: Handler(ContactReadLinkedinJob, read_linkedin.run),
     JobKind.cv_format_studio: Handler(CvFormatStudioJob, format_studio.run),
     JobKind.cv_render_studio: Handler(CvRenderStudioJob, render_studio.run),
+    JobKind.cv_find_contacts: Handler(CvFindContactsJob, find_contacts.run),
     JobKind.company_industry: Handler(CompanyIndustryJob, company_industry.run),
     JobKind.company_read_benefits: Handler(CompanyReadBenefitsJob, read_benefits.run),
     JobKind.claim_read_receipt: Handler(ClaimReadReceiptJob, read_receipt.run),

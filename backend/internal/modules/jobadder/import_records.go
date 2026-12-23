@@ -4,7 +4,9 @@ package jobadder
 // newest whole representation (its own request, else its item in a page of
 // them, else its item in a listing of another's: a company's jobs), kept as
 // extracted in jobadder_record (pay fields apart) with the HyPlug record it
-// is. A record unchanged since the last run is left as it is.
+// is. A record unchanged since the last run is left as it is. What someone
+// changed of one on the Waiting list (00348) stays through every run: a
+// newer record is kept as JobAdder sent it, and read with the changes in it.
 
 import (
 	"context"
@@ -37,15 +39,59 @@ ORDER BY r.source_id, (t.route = '%s') DESC, (t.route = '%s') DESC, f.id DESC`,
 		entity, detail, strings.Join(quoted, ", "), detail, lists[0])
 }
 
-// rec is one record read for writing.
+// rec is one record read for writing (made by newRec).
 type rec struct {
 	jobadderID string
-	raw        []byte // the whole record, to read
+	raw        []byte // the whole record, as JobAdder sent it
+	read       []byte // the whole record with its edits put in: what every reader takes
 	kept       []byte // pay taken out, to keep
 	pay        []PayField
 	sha        string
+	edits      Edits                                  // what someone changed of it on the Waiting list
 	old        *store.JobadderRecordsByJobadderIDsRow // as kept by an earlier run
 	again      bool                                   // written again though unchanged: a job given its contact made live since (1.226.1)
+}
+
+// newRec is a record to write, with what an earlier run kept of it (old)
+// and the edits kept there put in.
+func newRec(entity string, r rec, old *store.JobadderRecordsByJobadderIDsRow) (rec, error) {
+	r.old, r.read = old, r.raw
+	if old == nil || old.Edits == nil {
+		return r, nil
+	}
+	var err error
+	if r.edits, err = ReadEdits(old.Edits); err == nil {
+		r.read, err = ApplyEdits(entity, r.raw, r.edits)
+	}
+	if err != nil {
+		return r, fmt.Errorf("the edits of %s %s: %w", entity, r.jobadderID, err)
+	}
+	return r, nil
+}
+
+// waitsStill reports a record an import leaves waiting: only a release makes
+// live what waits (00348: one put back after Make live waits for the next).
+func (r rec) waitsStill(im *importer) bool {
+	return !im.releasing && r.old != nil && ptr(r.old.LeftOut) == Held
+}
+
+// countWaiting counts a record kept waiting: by the hold or triage, or (one
+// someone left out) as that.
+func (r rec) countWaiting(held, leftOut *int) {
+	if r.old != nil && r.old.SetAside {
+		held = leftOut
+	}
+	*held++
+}
+
+// countWaitingWith counts a record kept waiting with the company or job it
+// hangs off: as that is left out (aside), or as it waits for the next Make
+// live itself (put back after one: only an import meets it).
+func (im *importer) countWaitingWith(aside bool, held, with *int) {
+	if aside || im.releasing {
+		held = with
+	}
+	*held++
 }
 
 // outcome is the HyPlug record a JobAdder one is (or why it is not).
@@ -96,8 +142,10 @@ func (im *importer) eachRecord(ctx context.Context, entity, query string, f func
 			for i := range rows {
 				have[rows[i].JobadderID] = &rows[i]
 			}
-			for i := range recs {
-				recs[i].old = have[recs[i].jobadderID]
+			for i, r := range recs {
+				if recs[i], err = newRec(entity, r, have[r.jobadderID]); err != nil {
+					return err
+				}
 			}
 			return f(ctx, tx, recs)
 		})
@@ -105,13 +153,22 @@ func (im *importer) eachRecord(ctx context.Context, entity, query string, f func
 }
 
 // keep writes the record as extracted, the HyPlug record it is, and its
-// pay fields apart (returning the jobadder_record id).
+// pay fields apart (returning the jobadder_record id). Its edits stay, put
+// into the record now kept.
 func (im *importer) keep(ctx context.Context, q *store.Queries, entity string, r rec, out outcome) (string, error) {
 	id := ""
 	if r.old != nil {
 		id = r.old.ID
-		if err := q.UpdateJobadderRecord(ctx, store.UpdateJobadderRecordParams{ID: id, Record: string(r.kept), RecordSha256: r.sha,
-			TargetID: out.target, TargetVersion: out.version, MatchedBy: opt(out.matchedBy), LeftOut: opt(out.leftOut), ImportID: im.run}); err != nil {
+		in := store.UpdateJobadderRecordParams{ID: id, Record: string(r.kept), RecordSha256: r.sha, TargetID: out.target,
+			TargetVersion: out.version, MatchedBy: opt(out.matchedBy), LeftOut: opt(out.leftOut), ImportID: im.run}
+		if len(r.edits) > 0 {
+			edited, err := ApplyEdits(entity, r.kept, r.edits)
+			if err != nil {
+				return "", fmt.Errorf("the edits of %s %s: %w", entity, r.jobadderID, err)
+			}
+			in.EditedRecord, in.ScoredAs = opt(string(edited)), r.edits.ScoredAs(entity, r.sha)
+		}
+		if err := q.UpdateJobadderRecord(ctx, in); err != nil {
 			return "", err
 		}
 	} else {
@@ -138,7 +195,7 @@ func (r rec) unchanged() bool {
 // targets are the HyPlug records of some JobAdder ids of an entity, and
 // which are in HyPlug's Bin or hang off one there (only in the archive as
 // such this run, or brought over by an earlier run and binned since):
-// nothing is put on those.
+// nothing is put on those, nor on a job deleted for good since.
 func (im *importer) targets(ctx context.Context, tx pgx.Tx, q *store.Queries, entity string, ids []string) (map[string]string, map[string]bool, error) {
 	found, inBin := map[string]string{}, map[string]bool{}
 	if len(ids) == 0 {
@@ -161,10 +218,16 @@ func (im *importer) targets(ctx context.Context, tx pgx.Tx, q *store.Queries, en
 	if err != nil {
 		return nil, nil, err
 	}
+	var there map[string]bool
+	if entity == "jobs" {
+		if there, err = im.s.deps.Jobs.JobsThere(ctx, tx, made); err != nil {
+			return nil, nil, err
+		}
+	}
 	for jobadderID, id := range found {
-		if binned[id] {
+		if gone := entity == "jobs" && !there[id]; binned[id] || gone {
 			delete(found, jobadderID)
-			inBin[jobadderID] = true
+			inBin[jobadderID] = binned[id]
 		}
 	}
 	return found, inBin, nil

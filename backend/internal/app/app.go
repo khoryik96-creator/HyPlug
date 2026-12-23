@@ -238,7 +238,9 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // the weekly gather of calls with an outcome when none is waiting (none done
 // yet, or one given up), queues each company's check of its open and
 // on-hold jobs for new possible candidates (Bola's alerts) when none is
-// waiting, and forgets dictations and call outcome suggestions over an hour old.
+// waiting, has the previews of formatted CVs made again where they may leave
+// part of the CV out, and forgets dictations and call outcome suggestions
+// over an hour old.
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		upkeepOnce(ctx, d, m)
@@ -321,6 +323,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	} else if n > 0 {
 		d.Logger.Info("checks for new possible candidates queued", "companies", n)
 	}
+	// Previews of formatted CVs that may leave part of the CV out.
+	if n, err := remakePDFs(ctx, d.Pool, m); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("previews of formatted CVs not all made again", "error", err, "queued", n)
+		}
+	} else if n > 0 {
+		d.Logger.Info("previews of formatted CVs being made again", "count", n)
+	}
 	// Dictations (and recordings of call parts kept to read again) are kept an hour, also where no one dictates since.
 	if n, err := m.Dictations.ForgetOld(ctx); err != nil {
 		if ctx.Err() == nil {
@@ -328,6 +338,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if n > 0 {
 		d.Logger.Info("old dictations forgotten", "count", n)
+	}
+	// The Today list's Archive keeps what was finished for 30 days, also of someone who no longer opens HyPlug.
+	if n, err := m.Today.ForgetOldDone(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("old done items not deleted from the Today archive", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("done items over 30 days old deleted from the Today archive", "count", n)
 	}
 	// Outcome suggestions are kept an hour, also where no one asked for one since.
 	if err := m.Notes.ForgetOldSuggestions(ctx); err != nil && ctx.Err() == nil {

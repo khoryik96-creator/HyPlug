@@ -164,15 +164,11 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 		if run, err = q.StartStudioCvEdit(ctx, store.StartStudioCvEditParams{ID: id, Draft: content, DraftLevels: levels}); err != nil {
 			return err
 		}
-		job := api.CvRenderStudioJob{
-			StudioCvId: id, Version: in.Version, SavedAt: *run.DraftSince, Cv: in.Cv, BulletLevels: cleanLevels(in.BulletLevels),
-			Alignment: api.StudioCvAlignment(run.Alignment),
+		own, err := s.deps.Files.ContactsInOwnCVs(ctx, tx, run.CandidateID)
+		if err != nil {
+			return err
 		}
-		job.Identity.SetNull()
-		if run.Blind {
-			job.Identity.Set(identityFor(cand))
-		}
-		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindCvRenderStudio, job); err != nil {
+		if err := layOut(ctx, tx, p.TenantID, run, in.Cv, in.BulletLevels, cand, reachOf(cand, own), false); err != nil {
 			return err
 		}
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "cv.edit_saving", EntityType: "candidate", EntityID: run.CandidateID, Changes: map[string]any{
@@ -184,6 +180,26 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 		return err
 	})
 	return out, err
+}
+
+// layOut has a run's draft laid out by CV Studio's renderer (the AI worker),
+// without anything known to reach the candidate by. earlier: HyPlug cleans a
+// CV made earlier by itself, and a number that may be no phone stays in it.
+func layOut(ctx context.Context, tx pgx.Tx, tenantID string, run StudioCV, cv map[string]any, levels []api.StudioCvBulletLevel, cand Candidate, reach api.StudioCvIdentity, earlier bool) error {
+	job := api.CvRenderStudioJob{
+		StudioCvId: run.ID, Version: int(run.ContentVersion), SavedAt: *run.DraftSince, Cv: cv, BulletLevels: cleanLevels(levels),
+		Alignment: api.StudioCvAlignment(run.Alignment),
+	}
+	job.Reach.Set(reach)
+	if earlier {
+		job.Earlier = &earlier
+	}
+	job.Identity.SetNull()
+	if run.Blind {
+		job.Identity.Set(identityFor(cand))
+	}
+	_, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindCvRenderStudio, job)
+	return err
 }
 
 // identityFor is a blind CV's candidate as the AI worker's check takes them.
@@ -209,10 +225,11 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	if run.DraftSince == nil || int(run.ContentVersion) != r.Version || !run.DraftSince.Equal(r.SavedAt) {
 		return nil // a repeated answer, or one to a save taken as lost and made again since
 	}
-	fail := func(msg string) error {
-		msg = clip(msg, 2000)
-		return q.FailStudioCvEdit(ctx, store.FailStudioCvEditParams{ID: run.ID, DraftError: &msg, ContentVersion: run.ContentVersion})
+	leak, err := leakOf(ctx, q, run) // laid out again to take contact details out, perhaps
+	if err != nil {
+		return err
 	}
+	fail := func(msg string) error { return notLaidOut(ctx, q, run, leak, msg) }
 	encoded, err := r.DocxBase64.Get()
 	if err != nil || encoded == "" {
 		msg := "It could not be laid out."
@@ -248,17 +265,41 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 			return fail("This blind CV would show the candidate's " + strings.Join(leaks, " and ") + ": take it out and save again.")
 		}
 	}
+	var content []byte // what the file says, where the worker took something out of the edit
+	if cv, err := r.Cv.Get(); err == nil && cv != nil {
+		if content, err = json.Marshal(cv); err != nil {
+			return err
+		}
+	}
+	clean, sent := false, []byte(nil)
+	if leak != nil {
+		if clean, err = s.cleanNow(ctx, tx, q, leak, docx, cand); err != nil {
+			return err
+		}
+		if leak.ours && (!clean || content == nil) { // content nil: nothing was taken out of it, so it would be found again
+			return fail("It still shows the candidate's contact details.")
+		}
+		if clean {
+			if sent, err = s.sentBefore(ctx, tx, job.TenantID, leak); err != nil {
+				return err
+			}
+		}
+	}
 	actor := run.CreatedBy
 	if run.EditedBy != nil {
 		actor = *run.EditedBy
 	}
 	old := *run.DocumentID
-	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, job.TenantID, actor, run.CandidateID, old, val(run.FileName), docx)
+	replace := s.deps.Documents.ReplaceFormatted
+	if leak != nil && leak.ours { // no one made it now
+		replace = s.deps.Documents.CleanFormatted
+	}
+	docID, undo, err := replace(ctx, tx, job.TenantID, actor, run.CandidateID, old, val(run.FileName), docx)
 	if err != nil {
 		undo()
 		return err
 	}
-	if _, err := q.SaveStudioCvEdit(ctx, store.SaveStudioCvEditParams{ID: run.ID, DocumentID: &docID, ContentVersion: run.ContentVersion}); err != nil {
+	if _, err := q.SaveStudioCvEdit(ctx, store.SaveStudioCvEditParams{ID: run.ID, DocumentID: &docID, ContentVersion: run.ContentVersion, Content: content}); err != nil {
 		undo()
 		return err
 	}
@@ -274,6 +315,15 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		return err
 	}
 	logx.From(ctx).Info("studio cv edited", "studio_cv_id", run.ID, "document_id", docID)
+	if clean {
+		if err := s.cleaned(ctx, tx, q, leak, docID, sent, leak.ours && noJobLeft(run.Content, content)); err != nil {
+			undo()
+			return err
+		}
+		if leak.ours {
+			return nil // no one edited it
+		}
+	}
 	return audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: run.CandidateID, Changes: map[string]any{
 		"studioCvId": run.ID, "documentId": docID, "replaced": old, "blind": run.Blind,
 	}})
@@ -293,11 +343,14 @@ func (s *Service) renderDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 	if err != nil {
 		return err
 	}
-	if run.DraftSince == nil || !run.DraftSince.Equal(r.SavedAt) {
+	if run.DraftSince == nil || int(run.ContentVersion) != r.Version || !run.DraftSince.Equal(r.SavedAt) {
 		return nil // a save made again since
 	}
-	msg := "It could not be laid out: save again."
-	return q.FailStudioCvEdit(ctx, store.FailStudioCvEditParams{ID: r.StudioCvId, DraftError: &msg, ContentVersion: int32(r.Version)}) //nolint:gosec // a small count
+	leak, err := leakOf(ctx, q, run)
+	if err != nil {
+		return err
+	}
+	return notLaidOut(ctx, q, run, leak, "It could not be laid out: save again.")
 }
 
 // savedDead handles a cv.studio_rendered job given up (saving the laid-out
@@ -318,6 +371,9 @@ func (s *Service) savedDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 	if run.DraftSince == nil || int(run.ContentVersion) != r.Version || !run.DraftSince.Equal(r.SavedAt) {
 		return nil // saved, or a save made again since
 	}
-	msg := "It was laid out but could not be saved: save again."
-	return q.FailStudioCvEdit(ctx, store.FailStudioCvEditParams{ID: r.StudioCvId, DraftError: &msg, ContentVersion: run.ContentVersion})
+	leak, err := leakOf(ctx, q, run)
+	if err != nil {
+		return err
+	}
+	return notLaidOut(ctx, q, run, leak, "It was laid out but could not be saved: save again.")
 }

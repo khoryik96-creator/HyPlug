@@ -25,6 +25,7 @@ function serve({ enabled = true, companies = [NORTHWIND], read = reading() }: { 
     if (path === "/v1/assistant") return Promise.resolve(ok({ enabled, usedPercent: 10 }));
     if (path === "/v1/assistant/answers") return Promise.resolve(ok({ items: [] }));
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path === "/v1/companies/named-like") return Promise.resolve(ok({ items: [] }));
     if (path === "/v1/companies/{companyId}") return Promise.resolve(ok(NORTHWIND));
     if (path === "/v1/companies") return Promise.resolve(ok({ items: companies, total: companies.length }));
     if (path === "/v1/companies/{companyId}/benefits/readings/{readingId}") return Promise.resolve(ok(read));
@@ -46,6 +47,8 @@ async function openChat() {
   return chat;
 }
 const paste = (box: HTMLElement, text: string) => fireEvent.paste(box, { clipboardData: { getData: () => text } });
+/** 1.256.0: Bola asks first, whatever the words; yes is the card's one button. */
+const yes = async (chat: HTMLElement) => { fireEvent.click(await within(chat).findByRole("button", { name: "Read into Northwind Trading Sdn Bhd" })); };
 
 beforeEach(() => { localStorage.removeItem("hyplug.bola.spot"); localStorage.removeItem("hyplug.bola.side"); window.location.hash = ""; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); clearFill(NORTHWIND.id); window.location.hash = ""; });
@@ -63,6 +66,7 @@ describe("a client's benefits given to Bola", () => {
     expect(within(chat).getByText(`Pasted: ${String(PASTED.length)} characters`)).toBeTruthy();
     fireEvent.change(box, { target: { value: "fill these benefits" } });
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    await yes(chat);
 
     await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
     const [url, init] = fetch.mock.calls[0] ?? [];
@@ -77,7 +81,25 @@ describe("a client's benefits given to Bola", () => {
     expect(window.location.hash).toBe(`#/companies/${NORTHWIND.id}`);
   });
 
-  it("asks one short question when the paste comes without words", async () => {
+  it("lists what Bola's own check of its reading found beside Not placed, so nothing is lost quietly (1.254.2)", async () => {
+    const check = "RM 2,000 in \u201cMedical: RM 2,000 a year, family included\u201d";
+    serve({ read: reading({ checkThese: [check] }) });
+    posting();
+    window.location.hash = `#/companies/${NORTHWIND.id}`;
+    renderWithClient(<Bola permissions={EDITOR} />);
+    const chat = await openChat();
+    const box = within(chat).getByLabelText("Ask Bola");
+    paste(box, PASTED);
+    fireEvent.change(box, { target: { value: "fill these benefits" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    await yes(chat);
+    const checks = await within(chat).findByRole("region", { name: "Check these" });
+    expect(within(checks).getByText(check)).toBeTruthy();
+    expect(checks.textContent).toContain("compare them with the form before you save");
+    expect(within(within(chat).getByRole("region", { name: "Not placed" })).getByText("Free parking")).toBeTruthy();
+  });
+
+  it("asks one plain question when the paste comes without words", async () => {
     serve();
     const fetch = posting();
     window.location.hash = `#/companies/${NORTHWIND.id}`;
@@ -85,9 +107,9 @@ describe("a client's benefits given to Bola", () => {
     const chat = await openChat();
     paste(within(chat).getByLabelText("Ask Bola"), PASTED);
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
-    expect(await within(chat).findByText("Fill Northwind Trading Sdn Bhd's benefits with this?")).toBeTruthy();
+    expect(await within(chat).findByRole("group", { name: "These look like a client's benefits. Put them into HyPlug?" })).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
-    fireEvent.click(within(chat).getByRole("button", { name: "Yes, read them" }));
+    await yes(chat);
     await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
   });
 
@@ -109,7 +131,7 @@ describe("a client's benefits given to Bola", () => {
     expect(within(chat).queryByText(/No client named/)).toBeNull();
   });
 
-  it("asks Bola about the paste when the recruiter says No to filling the benefits, or names no client away from one", async () => {
+  it("asks Bola about the paste when the recruiter says No, just chat, on a client's page or away from one", async () => {
     serve({ companies: [] });
     const fetch = posting();
     const asked = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "ans_1" }));
@@ -119,14 +141,16 @@ describe("a client's benefits given to Bola", () => {
     const box = within(chat).getByLabelText("Ask Bola");
     paste(box, PASTED);
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
-    fireEvent.click(await within(chat).findByRole("button", { name: "No" }));
+    fireEvent.click(await within(chat).findByRole("button", { name: "No, just chat" }));
     await waitFor(() => { expect(asked).toHaveBeenCalledTimes(1); });
     expect((asked.mock.calls[0] as unknown as [string, { body: { question: string } }])[1].body.question).toBe(PASTED);
-    expect(within(chat).queryByText("Fill Northwind Trading Sdn Bhd's benefits with this?")).toBeNull();
+    expect(within(chat).queryByRole("group", { name: /Put them into HyPlug/ })).toBeNull();
 
     window.location.hash = "#/candidates";
     paste(box, PASTED);
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    expect(await within(chat).findByLabelText("Which company?"), "no company to pick for them").toBeTruthy();
+    fireEvent.click(within(chat).getByRole("button", { name: "No, just chat" }));
     await waitFor(() => { expect(asked).toHaveBeenCalledTimes(2); });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -141,25 +165,24 @@ describe("a client's benefits given to Bola", () => {
     paste(box, PASTED);
     fireEvent.change(box, { target: { value: "fill Northwind's benefits with this" } });
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    await yes(chat);
     await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
     const asked = vi.mocked(api.GET).mock.calls as unknown as [string, unknown][];
-    expect(asked.find(([path]) => path === "/v1/companies")?.[1]).toEqual({ params: { query: { q: "Northwind", limit: 5 } } });
+    expect(asked.find(([path]) => path === "/v1/companies")?.[1]).toEqual({ params: { query: { q: "northwind", limit: 8 } } });
   });
 
-  it("reads a file dropped on a company's page, and offers to keep it; elsewhere a file is left alone", async () => {
+  it("reads a file dropped on a company's page once told to, and offers to keep it", async () => {
     serve({ read: reading({ source: "file", fileName: "benefits.pdf" }) });
     const fetch = posting();
-    window.location.hash = "#/jobs/jo_1";
+    window.location.hash = `#/companies/${NORTHWIND.id}`;
     renderWithClient(<Bola permissions={EDITOR} />);
     const ball = screen.getByRole("button", { name: "Bola" });
     const file = new File(["%PDF-1.4 made-up"], "benefits.pdf", { type: "application/pdf" });
     const files = { types: ["Files"], files: [file], getData: () => "", dropEffect: "" };
-    expect(fireEvent.dragOver(ball, { dataTransfer: files }), "not on a company's page").toBe(true);
-
-    window.location.hash = `#/companies/${NORTHWIND.id}`;
-    expect(fireEvent.dragOver(ball, { dataTransfer: files }), "taken on a company's page").toBe(false);
+    expect(fireEvent.dragOver(ball, { dataTransfer: files }), "taken").toBe(false);
     fireEvent.drop(ball, { dataTransfer: files });
     const chat = await screen.findByRole("dialog", { name: "Bola" });
+    await yes(chat);
     await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
     expect(fetch.mock.calls[0]?.[1].body.get("file")).toBeInstanceOf(File);
     expect(within(chat).getByText("Dropped: benefits.pdf")).toBeTruthy();
@@ -178,6 +201,7 @@ describe("a client's benefits given to Bola", () => {
     const file = new File(["%PDF-1.4 made-up"], "benefits.pdf", { type: "application/pdf" });
     fireEvent.drop(screen.getByRole("button", { name: "Bola" }), { dataTransfer: { types: ["Files"], files: [file], getData: () => "", dropEffect: "" } });
     let chat = await screen.findByRole("dialog", { name: "Bola" });
+    await yes(chat);
     await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
     fireEvent.click(within(chat).getByRole("button", { name: "Back to a ball" }));
     window.location.hash = "#/companies/comp_other";
@@ -198,6 +222,7 @@ describe("a client's benefits given to Bola", () => {
     paste(box, PASTED);
     fireEvent.change(box, { target: { value: "fill these benefits" } });
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    await yes(chat);
     const said = await within(chat).findByText(/Bola could not read these benefits/);
     expect(said.textContent).toBe("Bola could not read these benefits: your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)");
     expect(within(said).getByRole("link", { name: "Settings > AI provider" }).getAttribute("href")).toBe("#/ai-provider");
@@ -215,6 +240,7 @@ describe("a client's benefits given to Bola", () => {
       paste(box, PASTED);
       fireEvent.change(box, { target: { value: "fill these benefits" } });
       fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+      await yes(chat);
       const polls = () => vi.mocked(api.GET).mock.calls.filter((c) => (c[0] as string).endsWith("/readings/{readingId}")).length;
       await waitFor(() => { expect(polls()).toBeGreaterThan(0); });
       await act(async () => { await vi.advanceTimersByTimeAsync(READING_PATIENCE_MS + 1000); });
@@ -225,9 +251,9 @@ describe("a client's benefits given to Bola", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("hides Review and save without permission to edit companies, and says why", async () => {
+  it("reads nothing without permission to edit companies, and says why", async () => {
     serve();
-    posting();
+    const fetch = posting();
     window.location.hash = `#/companies/${NORTHWIND.id}`;
     renderWithClient(<Bola permissions={["assistant:use", "companies:read"]} />);
     const chat = await openChat();
@@ -235,8 +261,8 @@ describe("a client's benefits given to Bola", () => {
     paste(box, PASTED);
     fireEvent.change(box, { target: { value: "fill these benefits" } });
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
-    expect(await within(chat).findByText(/saving a client's benefits needs permission to edit companies/)).toBeTruthy();
-    expect(within(chat).queryByRole("button", { name: "Review and save" })).toBeNull();
+    expect(await within(chat).findByText("Your role can't change a client's benefits, so nothing was read.")).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("says plainly when the AI is off, and sends nothing", async () => {

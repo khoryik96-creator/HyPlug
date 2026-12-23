@@ -124,6 +124,105 @@ func TestJobAdderWaitingListSaysWhatStaysAsTheReleaseLeavesIt(t *testing.T) {
 	assert.Equal(t, said, leftOut(t, tenant.ID, said), "as the release then leaves them")
 }
 
+// A placement put back once its job is live and its company in the Bin: it
+// waits for the Bin, not for a job.
+func TestJobAdderWaitingListSaysThatAPlacementsLiveJobIsInTheBin(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.holdJobAdder(tenant.ID, twoClients("https://northwind.example"), false)
+	require.NoError(t, err)
+	placed := waitingOne(t, tenant.ID, "placements", "1502")
+	a.leaveOut(admin, placed)
+	a.releaseJobAdder(tenant.ID, false)
+	res := a.bin(admin, map[string]any{"kind": "company", "id": recordTarget(t, tenant.ID, "companies", "1002")})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	a.putBack(admin, placed)
+
+	said := a.waitingStays(admin, "placements")
+	assert.Equal(t, jobadder.InBin, said["placements 1502"], "%v", said)
+	a.releaseJobAdder(tenant.ID, false)
+	assert.Equal(t, said, leftOut(t, tenant.ID, said), "as the release then leaves it")
+}
+
+// The same with a company, a contact and a job left out of Make live: what
+// waits with them is kept waiting (held), so that it goes live once they are
+// put back.
+func TestJobAdderWaitingListSaysWhatStaysWithWhatIsLeftOut(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	e := a.withSomeInTheBin(admin)
+	e.List("contacts", "/contacts", "/contacts?Limit=100&Offset=100", []string{"1106"}, []string{ // at a company JobAdder only names
+		`{"contactId":1106,"firstName":"Farah","lastName":"Aziz","company":{"companyId":1996,"name":"NORTHWIND  Trading Sdn Bhd"}}`})
+	e.List("jobs", "/jobs", "/jobs?Limit=100&Offset=100", []string{"706"}, []string{
+		`{"jobId":706,"jobTitle":"Packer","company":{"companyId":1996,"name":"Northwind Trading Sdn Bhd"}}`})
+	e.List("placements", "/placements", "/placements?Limit=100&Offset=100", []string{"807", "808"}, []string{
+		`{"placementId":807,"job":{"jobId":705},"startDate":"2022-01-03"}`, `{"placementId":808,"job":{"jobId":706},"startDate":"2022-01-03"}`})
+	_, err := a.holdJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	before := a.waitingStays(admin, "companies", "contacts", "jobs", "placements")
+	northwind := map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", "1001")}}
+	// Renamed first: what JobAdder gave no record of still gives its old name.
+	a.edit(admin, waitingID(t, tenant.ID, "companies", "1001"), setTo("name", "NW Trading Malaysia"))
+	res := a.request(http.MethodPost, waitingPath+"/leave-out/check", admin, northwind)
+	var with api.JobadderLeaveOutCheck
+	res.JSON(&with)
+	assert.Equal(t, api.JobadderLeaveOutCheck{Count: 1, Contacts: 3, Jobs: 2, Placements: 3}, with, "also those that only name it")
+	a.leaveOut(admin, northwind)
+	a.leaveOut(admin, map[string]any{"entity": "contacts", "ids": []string{waitingID(t, tenant.ID, "contacts", "607")}})
+	a.leaveOut(admin, map[string]any{"entity": "jobs", "ids": []string{waitingID(t, tenant.ID, "jobs", "705")}})
+
+	want := map[string]string{}
+	for key, stays := range before {
+		want[key] = stays
+	}
+	for _, key := range []string{"companies 1001", "contacts 607", "jobs 705"} {
+		delete(want, key)
+	}
+	for _, key := range []string{"contacts 1101", "contacts 1106", "contacts 608", "jobs 701", "jobs 706", "placements 801", "placements 802", "placements 808"} {
+		want[key] = jobadder.CompanyLeftOut
+	}
+	want["placements 807"] = jobadder.JobLeftOut
+	want["jobs 704"], want["placements 805"] = "", "" // without their contact, who is in the Bin
+	said := a.waitingStays(admin, "companies", "contacts", "jobs", "placements")
+	assert.Equal(t, want, said)
+	withThem := map[string]int{} // of each kind, those that stay with what is left out
+	for key, stays := range said {
+		if stays == jobadder.CompanyLeftOut || stays == jobadder.JobLeftOut {
+			entity, _, _ := strings.Cut(key, " ")
+			withThem[entity]++
+		}
+	}
+	assert.Equal(t, api.JobadderWaitingStaying{Contacts: withThem["contacts"], Jobs: withThem["jobs"], Placements: withThem["placements"],
+		Buckets: api.JobadderWaitingBuckets{Unsorted: withThem["contacts"]}}, a.staying(admin), "counted as each says")
+
+	a.releaseJobAdder(tenant.ID, false)
+	for key, stays := range said {
+		if stays == jobadder.CompanyLeftOut || stays == jobadder.JobLeftOut {
+			said[key] = jobadder.Held
+		}
+	}
+	assert.Equal(t, said, leftOut(t, tenant.ID, said), "as the release then leaves them")
+	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM company WHERE tenant_id = $1 AND name ILIKE '%trading%'`, tenant.ID),
+		"a company left out is not made by the name its contacts and jobs give")
+	l, _ := a.waiting(admin, url.Values{"entity": {"companies"}})
+	assert.Equal(t, api.JobadderWaitingCounts{Companies: 1, Contacts: 1, Jobs: 1}, l.LeftOut, "and what was left out still is")
+	assert.Equal(t, api.JobadderWaitingCounts{Contacts: 3, Jobs: 2, Placements: 4}, l.Counts, "with what waits for it")
+}
+
+// staying is what stays with the companies and jobs left out.
+func (a *testApp) staying(token string) api.JobadderWaitingStaying {
+	a.t.Helper()
+	res := a.request(http.MethodGet, waitingPath+"/staying", token, nil)
+	require.Equal(a.t, http.StatusOK, res.Status, "%s", res.Body)
+	var s api.JobadderWaitingStaying
+	res.JSON(&s)
+	return s
+}
+
 func first[T, U any](v T, _ U) T { return v }
 
 // The contacts an earlier Make live left out, at companies it dealt with.
@@ -207,8 +306,8 @@ func TestJobAdderWaitingListShowsNoPayInAnyShape(t *testing.T) {
 	res := a.request(http.MethodGet, "/v1/jobadder/transfer/waiting/"+l.Items[0].Id, admin, nil)
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	assert.Contains(t, string(res.Body), "Night")
-	assert.NotContains(t, string(res.Body), "7000")
-	assert.NotContains(t, string(res.Body), "7001")
+	assert.NotContains(t, withoutIDsAndTimes(string(res.Body)), "7000")
+	assert.NotContains(t, withoutIDsAndTimes(string(res.Body)), "7001")
 	assert.NotContains(t, string(res.Body), "70,0")
 }
 

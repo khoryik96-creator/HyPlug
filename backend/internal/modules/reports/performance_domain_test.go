@@ -83,7 +83,7 @@ func TestPerformanceCountsCalls(t *testing.T) {
 	a, b := "usr_a", "usr_b"
 	late := time.Date(2026, 1, 31, 20, 0, 0, 0, time.UTC) // 1 February in the company's day below
 	f := PerfFacts{Activity: Facts{
-		ScreeningCalls: []ScreeningCall{{ID: "sc1", CandidateID: "c1", By: a, Day: date("2026-01-31")}}, // a screening call's day: not moved
+		ScreeningCalls: []ScreeningCall{{ID: "sc1", Kind: KindScreening, CandidateID: "c1", By: a, Day: date("2026-01-31")}}, // a screening call's day: not moved
 		CallNotes: []CallNote{
 			{ID: "n1", Kind: "call", By: a, At: late, SubjectType: "candidate", SubjectID: "c2"},
 			{ID: "n2", Kind: "bd_call", By: a, At: date("2026-01-05").Add(9 * time.Hour), SubjectType: "contact", SubjectID: "k1"},

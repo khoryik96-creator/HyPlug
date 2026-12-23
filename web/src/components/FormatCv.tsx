@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, ApiError, type Document, type Permission, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Document, type Permission, unwrap } from "../api/client";
 import { loadApplications } from "../api/applications";
 import { candidateApplicationsKey } from "../api/keys";
 import { EditIcon } from "./ActionIcons";
+import { CvFormatOptions, formatFields, type SentFormat, useCvFormat } from "./cvFormatChoices";
 import { ErrorMessage } from "./ErrorMessage";
 import { fieldErrors } from "./forms";
 import { isReferenceFile, withReferencesKey } from "./referenceFiles";
@@ -70,33 +71,6 @@ export function FormatCv({ candidateId, permissions, onDone }: { candidateId: st
   );
 }
 
-type SummaryLength = Exclude<Schemas["StudioCvSummary"], "none">;
-type SummaryFocus = Schemas["StudioCvSummaryFocus"];
-/** How the About Him / Her summary is written. Whether, its length and its focus are remembered in this browser for the next CV; the direction is about one candidate, so it starts empty each time. */
-export type SummaryChoice = { write: boolean; length: SummaryLength; focus: SummaryFocus; direction: string };
-
-const SUMMARY_KEY = "hiringplug.studio.summary";
-const SUMMARY_DEFAULT: SummaryChoice = { write: true, length: "normal", focus: "general", direction: "" };
-const LENGTHS: [SummaryLength, string][] = [["short", "Short (4-5)"], ["normal", "Normal (6-7)"], ["detailed", "Detailed (8-10)"]];
-const FOCUSES: [SummaryFocus, string][] = [["general", "General focus"], ["technology", "Technology"], ["leadership", "Leadership"], ["commercial", "Commercial"]];
-
-export function loadSummaryChoice(): SummaryChoice {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SUMMARY_KEY) ?? "{}") as Partial<SummaryChoice>;
-    return {
-      write: typeof saved.write === "boolean" ? saved.write : SUMMARY_DEFAULT.write,
-      length: LENGTHS.some(([k]) => k === saved.length) ? saved.length as SummaryLength : SUMMARY_DEFAULT.length,
-      focus: FOCUSES.some(([k]) => k === saved.focus) ? saved.focus as SummaryFocus : SUMMARY_DEFAULT.focus,
-      direction: "",
-    };
-  } catch { return SUMMARY_DEFAULT; }
-}
-
-export function saveSummaryChoice(choice: SummaryChoice) {
-  const { write, length, focus } = choice;
-  try { localStorage.setItem(SUMMARY_KEY, JSON.stringify({ write, length, focus })); } catch { /* private window: not remembered */ }
-}
-
 type Replacement = { ids: string[]; ready: boolean; refresh: (error: unknown) => void; choice: React.ReactNode };
 
 /** Whether a formatted CV is a blind one: both ways of making one name it "… (Blinded).docx". */
@@ -115,31 +89,28 @@ function StudioForm({ candidateId, cvs, formatted, selection, onDone }: {
   candidateId: string; cvs: Document[]; formatted: Document[]; selection: Replacement; onDone: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({
-    documentId: "", blind: false, neutralGender: false, correctLanguage: true, alignment: "left" as "left" | "justify",
-  });
-  const [summary, setSummary] = useState(loadSummaryChoice);
+  const [form, setForm] = useState({ documentId: "", blind: false, neutralGender: false, correctLanguage: true });
+  const format = useCvFormat();
+  const { sent } = format;
   const documentId = form.documentId || cvs[0]?.id || "";
-  const writes = summary.write;
   const start = useMutation({
-    mutationFn: async () => unwrap(await api.POST("/v1/candidates/{candidateId}/studio-cvs", {
+    mutationFn: async (chosen: SentFormat) => unwrap(await api.POST("/v1/candidates/{candidateId}/studio-cvs", {
       params: { path: { candidateId } },
       body: {
         ...(selection.ids.length ? { replaceDocumentIds: selection.ids } : {}),
         documentId, blind: form.blind, neutralGender: form.blind && form.neutralGender, correctLanguage: form.correctLanguage,
-        alignment: form.alignment, summary: writes ? summary.length : "none",
-        ...(writes ? { summaryFocus: summary.focus, ...(summary.direction.trim() ? { summaryDirection: summary.direction.trim() } : {}) } : {}),
+        ...formatFields(chosen),
       },
     })),
     onError: selection.refresh,
-    onSuccess: async () => {
-      saveSummaryChoice(summary);
+    onSuccess: async (_, chosen) => {
+      format.keep(chosen);
       await queryClient.invalidateQueries({ queryKey: studioCvsKey(candidateId) });
       onDone();
     },
   });
   return (
-    <form className="form-grid" aria-label="Format their CV" onSubmit={(e) => { e.preventDefault(); if (selection.ready) start.mutate(); }}>
+    <form className="form-grid" aria-label="Format their CV" onSubmit={(e) => { e.preventDefault(); if (selection.ready && sent) start.mutate(sent); }}>
       <label className="field full">CV
         <select required value={documentId} onChange={(e) => { setForm({ ...form, documentId: e.target.value }); }}>
           {cvs.map((d) => <option key={d.id} value={d.id}>{d.fileName} ({d.source}, {new Date(d.createdAt).toLocaleDateString("en-GB")})</option>)}
@@ -159,46 +130,15 @@ function StudioForm({ candidateId, cvs, formatted, selection, onDone }: {
           &ldquo;The candidate&rdquo; instead of he or she
         </label>
       )}
-      <SummaryOptions choice={summary} onChange={setSummary} error={fieldErrors(start.error).summaryDirection} />
-      <label className="field">Paragraphs
-        <select value={form.alignment} onChange={(e) => { setForm({ ...form, alignment: e.target.value === "justify" ? "justify" : "left" }); }}>
-          <option value="left">Aligned left</option>
-          <option value="justify">Justified</option>
-        </select>
-      </label>
+      <CvFormatOptions format={format} error={fieldErrors(start.error).summaryDirection} />
       <AlreadySaved formatted={formatted} blind={form.blind} />
       {selection.choice}
       <ErrorMessage error={fieldErrors(start.error).summaryDirection ? null : start.error} />
       <div className="row full">
-        <button type="submit" disabled={start.isPending || !selection.ready}>{formatted.some((d) => isBlindCv(d.fileName) === form.blind) ? "Format again" : "Format CV"}</button>
+        <button type="submit" disabled={start.isPending || !selection.ready || !sent}>{formatted.some((d) => isBlindCv(d.fileName) === form.blind) ? "Format again" : "Format CV"}</button>
         <button type="button" className="link" onClick={onDone}>Cancel</button>
       </div>
     </form>
-  );
-}
-
-/** The About Him / Her summary: whether the AI writes one, and how (CV Studio's lengths and focus, and your own direction and tone). */
-export function SummaryOptions({ choice, onChange, error }: { choice: SummaryChoice; onChange: (c: SummaryChoice) => void; error?: string }) {
-  return (
-    <div className="full summary-options">
-      <label className="row">
-        <input type="checkbox" checked={choice.write} onChange={(e) => { onChange({ ...choice, write: e.target.checked }); }} /> AI summary
-      </label>
-      {choice.write && (
-        <>
-          <select aria-label="Summary length" value={choice.length} onChange={(e) => { onChange({ ...choice, length: e.target.value as SummaryLength }); }}>
-            {LENGTHS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-          <select aria-label="Summary focus" value={choice.focus} onChange={(e) => { onChange({ ...choice, focus: e.target.value as SummaryFocus }); }}>
-            {FOCUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-          <input className="summary-direction" aria-label="Direction and tone" maxLength={500} value={choice.direction}
-            placeholder="Direction & tone (optional)" title="e.g. Confident, concise; lead with team leadership"
-            onChange={(e) => { onChange({ ...choice, direction: e.target.value }); }} />
-        </>
-      )}
-      {error && <small className="error">{error}</small>}
-    </div>
   );
 }
 

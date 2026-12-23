@@ -1,0 +1,17 @@
+/* The dashboard's list of formatted CVs that showed contact details (ContactLeaks.tsx). */
+.leaks h3 { margin: 0; }
+.leaks-about { margin: 0.25rem 0 0.5rem; max-width: 60rem; }
+.leaks-rows, .leaks-sent { list-style: none; margin: 0; padding: 0; }
+.leaks-row { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 0.35rem 0.95rem; align-items: center; padding: 0.65rem 0.25rem; border-top: 1px solid var(--line); }
+.leaks-status { font-size: 0.8rem; font-weight: 650; border-radius: 6px; padding: 0.25rem 0.45rem; text-align: center; background: #f1f0f5; color: #4b4763; }
+.leaks-status.by_hand { background: #fff4e0; color: #8a4b00; }
+.leaks-status.cleaned { background: #e7f6ec; color: #17733a; }
+.leaks-what { min-width: 0; overflow-wrap: anywhere; }
+.leaks-file { color: var(--muted); }
+.leaks-sent li:not(.muted) { color: #b91c1c; }
+.leaks-foot { gap: 1rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.leaks-foot:empty { display: none; }
+@media (max-width: 760px) {
+  .leaks-row { grid-template-columns: minmax(0, 1fr); }
+  .leaks-status, .leaks-row > button { justify-self: start; }
+}

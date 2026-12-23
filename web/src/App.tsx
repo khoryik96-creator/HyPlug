@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
-import { api, ApiError, type Permission, unwrap } from "./api/client";
+import { api, ApiError, dropReads, type Permission, unwrap } from "./api/client";
 import { askSignIn, authLinkRoute, clearToken, getToken, setToken, shareSignIn, shareSignOut } from "./auth";
 import { AiLimitNotice } from "./components/AiLimitNotice";
 import { AiNotice } from "./components/AiNotice";
@@ -56,6 +56,7 @@ function useHash(): string {
 export async function pauseReads(client: QueryClient): Promise<void> {
   onlineManager.setOnline(false);
   await client.cancelQueries();
+  dropReads(); // after: a cancelled query says nothing of its read's end
 }
 
 /** Lets reads go again (signed out: the sign-in page's). */

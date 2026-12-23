@@ -21,8 +21,9 @@ from pathlib import Path
 from typing import Any
 
 from . import cvstudio_blind_guard as blind_guard
+from . import cvstudio_contacts as contacts
+from . import cvstudio_phone, docx_repair
 from . import cvstudio_shape as shape
-from . import docx_repair
 
 ROOT = Path(os.environ.get("HP_AI_CVSTUDIO_DIR") or Path(__file__).resolve().parents[2] / "cvstudio")
 ENGINE = ROOT / "engine"
@@ -30,7 +31,9 @@ if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
 
 import cvstudio_blind_mask as blind_mask  # type: ignore[import-not-found]  # noqa: E402
+import cvstudio_cv_fidelity as fidelity  # type: ignore[import-not-found]  # noqa: E402
 import cvstudio_cv_normalize as normal  # type: ignore[import-not-found]  # noqa: E402
+import cvstudio_cv_reconcile as reconcile  # type: ignore[import-not-found]  # noqa: E402
 import portable_pipeline as pipeline  # type: ignore[import-not-found]  # noqa: E402
 from cvstudio_docx_extract import (  # type: ignore[import-not-found]  # noqa: E402
     _cv_bullet_match_key,
@@ -45,6 +48,13 @@ from cvstudio_prompts import (  # type: ignore[import-not-found]  # noqa: E402
 )
 
 RENDER_TIMEOUT_SECONDS = 120
+
+# The engine puts back jobs the AI missed from lines reading "dates | company |
+# role": never from a line of contact details (a phone number's dash is not a
+# range of dates). Both modules that read them, by the name each looks it up.
+_job_rows = contacts.only_jobs(reconcile._extract_authoritative_work_rows)
+reconcile._extract_authoritative_work_rows = _job_rows
+fidelity._extract_authoritative_work_rows = _job_rows
 
 # The engine's name rules, also read by the test that keeps Go's word lists equal to them.
 NAME_RULES = blind_mask
@@ -107,14 +117,16 @@ def after_parse(
     About / Summary section is kept as written (CV Studio's blind mode): the
     blind step then anonymises those same bullets, one for one. Then HyPlug's
     own touches (cvstudio_shape): groups inside groups lifted out, so nothing
-    under them is lost, and a school's single finishing date kept."""
+    under them is lost, a school's single finishing date kept, and the
+    candidate's contact details taken out of all the template prints."""
     checked = dict(
         pipeline.postprocess_parse(
             parsed, source, preserve_source_summary=keep_source_summary, correct_language=correct_language
         )
     )
     if isinstance(checked.get("data"), dict):
-        checked["data"] = shape.shaped(checked["data"], source)
+        cvstudio_phone.no_phone_made_up(checked["data"], given=parsed, source=source)
+        checked["data"] = contacts.swept(shape.shaped(checked["data"], source), source)
     return checked
 
 
@@ -200,12 +212,24 @@ def blind_levels(levels: list[Any], prepared: dict[str, Any], blinded: dict[str,
     return out
 
 
-def render(data: dict[str, Any], *, alignment: str, bullet_levels: list[Any]) -> bytes:
+def render(
+    data: dict[str, Any],
+    *,
+    alignment: str,
+    bullet_levels: list[Any],
+    identity: dict[str, Any] | None = None,
+    earlier: bool = False,
+) -> bytes:
     """The Word file, from CV Studio's renderer and template. A group inside a
     group (a CV formatted before HyPlug lifted them out) is lifted out here too:
-    the renderer would print its name only."""
+    the renderer would print its name only. Contact details are swept once
+    more, for a CV edited on the page or formatted before 1.254.5; a blind
+    one's data no longer says whose they are, so ``identity`` does. earlier:
+    one HyPlug cleans by itself (contacts.swept)."""
     prepared = pipeline.prepare_export(
-        shape.flat_groups(data), alignment=alignment, bullet_levels=bullet_levels
+        contacts.swept(shape.flat_groups(data), identity=identity, earlier=earlier),
+        alignment=alignment,
+        bullet_levels=bullet_levels,
     )
     with tempfile.TemporaryDirectory(prefix="hp-cvstudio-") as tmp:
         payload, output = Path(tmp) / "render-input.json", Path(tmp) / "cv.docx"
@@ -232,7 +256,8 @@ def answer_json(text: str) -> dict[str, Any] | None:
     if start < 0 or end <= start:
         return None
     try:
-        value = json.loads(clean[start : end + 1])
+        # not strict: a line break written as it is inside a value is a line break
+        value = json.loads(clean[start : end + 1], strict=False)
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
@@ -264,6 +289,26 @@ def word_text(docx: bytes) -> str:
             elif name.endswith(".xml"):  # properties: author, title, company...
                 out.append(html.unescape(_TAG.sub(b"\n", data).decode("utf-8", "replace")))
     return "\n".join(out)
+
+
+def without_contacts(
+    cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None, *, earlier: bool = False
+) -> dict[str, Any]:
+    """A copy of the CV that shows no way to reach the candidate (cvstudio_contacts)."""
+    return contacts.swept(cv, source, identity, earlier=earlier)
+
+
+def contacts_left(
+    docx: bytes,
+    cv: dict[str, Any],
+    source: str = "",
+    identity: dict[str, Any] | None = None,
+    *,
+    earlier: bool = False,
+) -> list[str]:
+    """The ways to reach the candidate a finished Word file still shows
+    anywhere (body, headers, footers, properties, links)."""
+    return contacts.left_in(word_text(docx), cv, source, identity, earlier=earlier)
 
 
 # What CV Studio's sweep puts in place of each kind of identity.

@@ -82,6 +82,8 @@ type Deps struct {
 		ForJob(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, exclude []string, words []CVHit, limit int) (MeaningFound, error)
 		// ForJobAmong reads only these candidates for a job (a new profile against the open jobs, 1.252.0).
 		ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (MeaningFound, error)
+		// ForRole reads only these candidates for a role a search is for, as typed in a search by meaning (1.254.8).
+		ForRole(ctx context.Context, tx pgx.Tx, p authz.Principal, role string, among []string) (MeaningFound, error)
 	}
 	// AI is the AI provider the company uses (aiproviders).
 	AI interface {

@@ -198,20 +198,17 @@ func (s *Service) StartRun(ctx context.Context, p authz.Principal, in RunIn) (st
 	var run store.JobadderTransferRun
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := q.LockJobadderWaitingChanges(ctx); err != nil { // a change to the Waiting list is kept first, or refused
+			return err
+		}
 		if active, err := q.ActiveJobadderTransferRun(ctx); err != nil {
 			return err
 		} else if active {
 			return busy()
 		}
 		if in.Action == "release" && len(in.Buckets) > 0 {
-			sc, err := q.CountJobadderContactScores(ctx)
-			if err != nil {
+			if err := sorted(ctx, q); err != nil {
 				return err
-			}
-			if sc.Scored == 0 && sc.NotScored > 0 { // the release would make every contact live, whatever was ticked
-				return apperr.New(api.ErrorCodeJOBADDERCONTACTSNOTSORTED,
-					fmt.Sprintf("The %d contacts waiting are not sorted yet, so the ones ticked cannot be picked. Press Sort contacts first.", sc.NotScored)).
-					WithDetail("notSorted", sc.NotScored)
 			}
 		}
 		var manifest *string
@@ -238,6 +235,26 @@ func (s *Service) StartRun(ctx context.Context, p authz.Principal, in RunIn) (st
 			map[string]any{"action": in.Action, "buckets": in.Buckets})
 	})
 	return run, err
+}
+
+// sorted refuses a release by bucket while contacts are not sorted: with
+// none, it would make every contact live, whatever was ticked; with some,
+// it stops (errScoresOld).
+func sorted(ctx context.Context, q *store.Queries) error {
+	sc, err := q.CountJobadderContactScores(ctx)
+	if err != nil || sc.NotScored == 0 {
+		return err
+	}
+	said := fmt.Sprintf("The %d contacts waiting are not sorted yet, so the ones ticked cannot be picked. Press Sort contacts first.", sc.NotScored)
+	if sc.Scored > 0 {
+		contacts := "contacts are"
+		if sc.NotScored == 1 {
+			contacts = "contact is"
+		}
+		said = fmt.Sprintf("%d %s not sorted yet (new, or changed since they were sorted). Press Sort contacts first, then Make live.",
+			sc.NotScored, contacts)
+	}
+	return apperr.New(api.ErrorCodeJOBADDERCONTACTSNOTSORTED, said).WithDetail("notSorted", sc.NotScored)
 }
 
 // readyManifest is the digest of the manifest to import (digest, or the

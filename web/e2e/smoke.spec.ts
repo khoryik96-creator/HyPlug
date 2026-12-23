@@ -127,10 +127,18 @@ test("signing out ends the session on the server", async ({ page, request }) => 
   const res = await request.post("/v1/auth/sign-in", { data: { email, password } });
   expect(res.status()).toBe(200);
   const { token } = (await res.json()) as { token: string };
+  // The page's reads are slow to reach the server: those still on their way
+  // are dropped, not refused after the session's end (1.254.15).
+  let late = 0;
+  await page.route((url) => url.pathname.startsWith("/v1/") && url.pathname !== "/v1/me", async (route) => {
+    if (route.request().method() === "GET") { late++; await new Promise((go) => setTimeout(go, 1500)); late--; }
+    await route.continue().catch(() => undefined); // dropped meanwhile
+  });
   const errors = await signIn(page, "viewer", token);
   await page.getByLabel(/^Your account:/).click(); // Sign out is under the person's name
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect.poll(() => late).toBe(0); // the last would have reached the server by now
   const after = await request.get("/v1/me", { headers: { Authorization: `Bearer ${token}` } });
   expect(after.status(), "a copied token stops working at sign-out").toBe(401);
   expect(errors).toEqual([]);

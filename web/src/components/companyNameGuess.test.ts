@@ -14,6 +14,9 @@ describe("a new company's name, guessed from its addresses", () => {
     expect(guessCompanyName("grab.com", "")).toBe("Grab");
     expect(guessCompanyName("careers.petronas.com", "")).toBe("Petronas");
     expect(guessCompanyName("www.bnm.gov.my", "")).toBe("Bnm");
+    expect(guessCompanyName("www.contohlogistik.com.sa", ""), "any country's address").toBe("Contohlogistik");
+    expect(guessCompanyName("contohlogistik.qa", "")).toBe("Contohlogistik");
+    expect(guessCompanyName("careers.tm.com.my", ""), "a name of two letters stays").toBe("Tm");
     expect(guessCompanyName("localhost", "")).toBe("");
     expect(guessCompanyName("", "")).toBe("");
   });

@@ -12,7 +12,8 @@ function parse(html: string): HTMLElement {
 /** The node where the quoted message starts (a rule or a quote at the top level), if any. */
 function quoteStart(root: HTMLElement): Element | null {
   for (const node of Array.from(root.children)) {
-    if (node.matches(TEMPLATE)) continue; // a template put in is what is being written, a rule in it too (review of 1.136.0)
+    // A template put in is what is being written, a rule in it too (review of 1.136.0); a signature's rule is its own.
+    if (node.matches(TEMPLATE) || node.matches(SIGNATURE)) continue;
     if (node.matches("hr, blockquote") || node.querySelector(":scope > hr")) return node;
   }
   return null;

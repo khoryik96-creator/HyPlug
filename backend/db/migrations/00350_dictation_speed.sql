@@ -1,5 +1,5 @@
 -- +goose Up
--- Recorded calls read as they are spoken (1.258.0). What read a recording
+-- Recorded calls read as they are spoken (1.261.0). What read a recording
 -- (parakeet: the fast English reader; whisper; both: the fast reader was
 -- unsure, and Whisper read it again) and how long that took, so
 -- Settings > System can say how fast speech is read. asked_at: when it was

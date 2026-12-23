@@ -35,7 +35,7 @@ describe("the message box", () => {
     fireEvent.click(screen.getByRole("button", {name: "More formatting"}));
     const tools = screen.getAllByRole("button");
     expect(tools.map((b) => b.getAttribute("aria-label"))).toEqual(["Bold", "Italic", "Underline", "Strike", "Bullets", "Numbered list", "Indent",
-      "Outdent", "Left", "Center", "Right", "Link", "Clear format", "Less formatting"]);
+      "Outdent", "Left", "Center", "Right", "Line spacing", "Link", "Insert table", "Clear format", "Less formatting"]);
     for (const tool of tools) {
       expect(tool.getAttribute("data-tip")).toBe(tool.getAttribute("aria-label"));
       // An icon, or one letter (B, I, U): no word squeezed into a round button.
