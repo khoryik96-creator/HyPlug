@@ -1,5 +1,5 @@
 // LinkedIn's number for a company, for every search and check that starts
-// from it (1.254.3). It never changes, so the one HyPlug keeps for the whole
+// from it (1.254.4). It never changes, so the one HyPlug keeps for the whole
 // agency is used at once; only a company without one has its LinkedIn page
 // opened by the companion, in the recruiter's browser, and what it reads is
 // kept for everyone. One kept over 180 days ago is read again first, and

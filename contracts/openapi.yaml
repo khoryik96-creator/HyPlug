@@ -3301,7 +3301,7 @@ paths:
             schema:
               type: object
               properties:
-                text: {type: string, maxLength: 20000, description: The benefits as pasted.}
+                text: {type: string, maxLength: 60000, description: The benefits as pasted.}
                 file: {type: string, format: binary}
       responses:
         '201':
@@ -16926,7 +16926,7 @@ components:
       example: brd_01jbz6w0m0k8q9x2r3s4t5v6w7
     CompanyBenefitsReading:
       type: object
-      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, createdAt]
+      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, checkThese, createdAt]
       properties:
         id: {$ref: '#/components/schemas/CompanyBenefitsReadingId'}
         companyId: {$ref: '#/components/schemas/CompanyId'}
@@ -16943,6 +16943,10 @@ components:
           type: array
           items: {type: string}
           description: Things the text says that fit no item of the template, to show the recruiter (never saved).
+        checkThese:
+          type: array
+          items: {type: string}
+          description: "What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         createdAt: {type: string, format: date-time}
     CompanyBenefitFound:
       type: object
@@ -16950,8 +16954,8 @@ components:
       required: [key]
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
-        value: {type: string, nullable: true, maxLength: 1000}
-        remarks: {type: string, nullable: true, maxLength: 2000}
+        value: {type: string, nullable: true, maxLength: 4000}
+        remarks: {type: string, nullable: true, maxLength: 8000}
         byGrade:
           type: array
           maxItems: 12
@@ -17001,6 +17005,10 @@ components:
         benefits: {type: array, items: {$ref: '#/components/schemas/CompanyBenefitFound'}}
         preOffer: {type: array, items: {$ref: '#/components/schemas/CompanyPreOfferFound'}}
         notPlaced: {type: array, items: {type: string}}
+        checkThese:
+          type: array
+          items: {type: string}
+          description: "What the worker's check of the AI's answer against the text found to look at (left out: nothing)."
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
@@ -17014,8 +17022,8 @@ components:
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
         label: {type: string, minLength: 1, maxLength: 100}
-        value: {type: string, nullable: true, maxLength: 1000, description: "e.g. 18 days, rising to 21 after 3 years."}
-        remarks: {type: string, nullable: true, maxLength: 2000, description: Remarks or clauses.}
+        value: {type: string, nullable: true, maxLength: 4000, description: "e.g. 18 days, rising to 21 after 3 years."}
+        remarks: {type: string, nullable: true, maxLength: 8000, description: Remarks or clauses.}
         byGrade:
           type: array
           maxItems: 12
@@ -17027,7 +17035,7 @@ components:
       required: [grade, value]
       properties:
         grade: {type: string, minLength: 1, maxLength: 60}
-        value: {type: string, minLength: 1, maxLength: 1000, description: "e.g. 18 days."}
+        value: {type: string, minLength: 1, maxLength: 4000, description: "e.g. 18 days."}
     CompanyPreOfferStep:
       type: object
       additionalProperties: false

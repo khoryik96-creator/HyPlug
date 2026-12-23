@@ -24,7 +24,7 @@ const reads = (what: { number: string; name?: string } | Error) => vi.spyOn(comp
     : Promise.resolve({ company_url: args.company_url, company_id: what.number, company_name: what.name ?? "" })
 )) as never);
 
-describe("LinkedIn's number for a company (1.254.3)", () => {
+describe("LinkedIn's number for a company (1.254.4)", () => {
   it("is the one kept, at once: LinkedIn is not opened", async () => {
     serve(kept());
     const put = keeps(), call = reads({ number: "9" });

@@ -197,7 +197,7 @@ describe("Find on LinkedIn in Job leads", () => {
     expect(companion.asked.some((a) => a.action === "jobSearchBegin")).toBe(false);
   });
 
-  it("a company's jobs by its kept number: its page is opened only when none are found and that is asked (1.254.3)", async () => {
+  it("a company's jobs by its kept number: its page is opened only when none are found and that is asked (1.254.4)", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: "https://www.linkedin.com/company/maju-foods/", linkedinCompanyId: "11", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
     leads();

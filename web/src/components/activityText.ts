@@ -91,7 +91,7 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     case "contact.merged_into":
     case "company.merged_into":
       return "merged this record into another one";
-    // Only the first read and a different number are noted, never the same one read again (1.254.3).
+    // Only the first read and a different number are noted, never the same one read again (1.254.4).
     case "company.linkedin_number_kept": {
       const n = entry.changes.linkedinCompanyId as { from?: unknown; to?: unknown } | undefined;
       const page = typeof entry.changes.page === "string" ? ` from ${entry.changes.page}` : "";

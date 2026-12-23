@@ -19,9 +19,14 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.3
+## 1.254.4
 
 - HyPlug now remembers a company on LinkedIn once it has read its page, so Find HR, Job leads and contact checks start faster and keep working when LinkedIn redraws company pages. If Find HR finds nobody, a button checks the company's LinkedIn page again.
+
+## 1.254.2
+
+- Bola reads a client's benefits in full: single and married amounts, each grade's own figures, dental and optical in their own row, from pasted text, tables in PDF and Word files, scans and pictures. A long write-up (up to 60,000 characters) is read in parts.
+- What the text says but Bola did not place (an amount, a percentage, a number of days, a benefit) is listed under Check these, beside Not placed. Compare each with the form before you save, and every figure read from a scan or a picture.
 
 ## 1.254.1
 

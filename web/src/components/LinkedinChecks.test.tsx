@@ -29,7 +29,7 @@ const started = {
 };
 
 describe("checking employment on LinkedIn", () => {
-  it("starts from LinkedIn's number for the company when HyPlug keeps it: its page is not opened (1.254.3)", async () => {
+  it("starts from LinkedIn's number for the company when HyPlug keeps it: its page is not opened (1.254.4)", async () => {
     const asked = companion((action, args) => (action === "employment"
       ? { result: { url: args.url, company_url: args.company_url, company_id: args.company_id, joined: "2019-04", left: "", current: true } } : { error: `unexpected ${action}` }));
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: started.companyUrl, linkedinCompanyId: "123456", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
