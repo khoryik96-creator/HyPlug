@@ -161,3 +161,19 @@ func (m *Module) MentionsOf(ctx context.Context, tx pgx.Tx, userID string, since
 	}
 	return out, err
 }
+
+// Tagging returns some notes with what each is on now and who tagged the
+// user there (Yourself: they did; AuthorName "": no longer tagged), as the
+// user in tx may see them; those deleted or hidden are left out. Never a
+// note's words.
+func (m *Module) Tagging(ctx context.Context, tx pgx.Tx, userID string, ids []string) ([]Mentioned, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := store.New(tx).NotesTagging(ctx, store.NotesTaggingParams{UserID: userID, Ids: ids})
+	out := make([]Mentioned, len(rows))
+	for i, r := range rows {
+		out[i] = Mentioned{NoteID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID}
+	}
+	return out, err
+}

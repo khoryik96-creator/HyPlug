@@ -3,9 +3,10 @@ import { createPortal } from "react-dom";
 
 import { CloseIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
-import type { TodayItem } from "../today/todayModel";
-import { plainTitle } from "../today/TodayRow";
-import { useTodayChoices } from "../today/useToday";
+import { useNextDone } from "../today/nextDone";
+import { TodayLast } from "../today/TodayLast";
+import { leadsOwn, plainTitle, type TodayItem } from "../today/todayModel";
+import { type Choice, useTodayChoices } from "../today/useToday";
 import { BolaOrb } from "./BolaBall";
 import type { Vec } from "./bolaThrow";
 import { type BubbleAt, bubbleAt, type Nudges, nudgeLine } from "./nudgeRows";
@@ -16,30 +17,40 @@ const BUBBLE_MS = 15_000;
 /**
  * What needs the recruiter now (1.233.0), at the end of Bola's chat: their
  * follow-ups due and the jobs with possible candidates nobody has looked at,
- * each opening where it is done, with Done and Later as on the dashboard's
- * Today list (the same marks). The rest stay on Today.
+ * each opening where it is done, with Done on every one (first, on a line of
+ * its own) and Later as on the dashboard's Today list (the same marks), and
+ * Undo. The rest stay on Today.
  */
 export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) {
-  const { choose } = useTodayChoices(zone);
+  const { choose, undo } = useTodayChoices(zone);
+  const [last, setLast] = useState<Choice | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const goOnFrom = useNextDone(list, !choose.isPending, nudges);
   const rows = [...nudges.follow, ...nudges.matches];
-  if (rows.length === 0) return null;
-  const pick = (it: TodayItem, gone: "done" | "later") => { choose.mutate({ it, gone, ...(gone === "later" ? { later: "tomorrow" as const } : {}) }); };
+  if (rows.length === 0 && !last) return null;
+  const pick = (it: TodayItem, gone: "done" | "later") => {
+    const c: Choice = { it, gone, ...(gone === "later" ? { later: "tomorrow" as const } : {}) };
+    setLast(c);
+    choose.mutate(c, { onError: () => { setLast(null); } });
+  };
   return (
     <div className="bola-says bola-nudges" role="region" aria-label="Needs you now">
       <BolaOrb size="s" />
       <div className="bola-msg bola">
-        <p><strong>Needs you now:</strong> {nudgeLine(nudges)}.</p>
-        <ul className="bola-nudge-list">
-          {rows.slice(0, SHOWN).map((it) => {
+        <p><strong>Needs you now:</strong> {rows.length > 0 ? nudgeLine(nudges) : "nothing else"}.</p>
+        {last && <TodayLast last={last} className="small bola-nudge-last" busy={undo.isPending || choose.isPending} onUndo={() => { undo.mutate(last.it); setLast(null); }} />}
+        <ul className="bola-nudge-list" ref={list}>
+          {rows.slice(0, SHOWN).map((it, at) => {
             const named = plainTitle(it);
-            const lead = it.kind === "lead_follow_up";
+            const lead = leadsOwn(it);
             return (
               <li key={it.key}>
                 <a href={it.action.href}>{it.title.map((t, i) => (t.strong ? <b key={i}>{t.text}</b> : <span key={i}>{t.text}</span>))}</a>
                 <span className="muted small"> · {it.why}</span>
                 <span className="bola-nudge-act">
-                  {it.choices.includes("done") && <button type="button" className="link small" disabled={choose.isPending} aria-label={`${lead ? "Sent" : "Done"}: ${named}`}
-                    onClick={() => { pick(it, "done"); }}>{lead ? "Sent" : "Done"}</button>}
+                  <button type="button" className="link small td-finish" disabled={choose.isPending} aria-label={`Done: ${named}`}
+                    title={lead ? "Done: the follow-up counts as sent" : "Done: off your list, into the Archive"}
+                    onClick={(e) => { if (e.detail === 0) goOnFrom(at); pick(it, "done"); }}>Done</button>
                   {it.choices.includes("later") && <button type="button" className="link small" disabled={choose.isPending} aria-label={`${lead ? "In 2 days" : "Tomorrow"}: ${named}`}
                     onClick={() => { pick(it, "later"); }}>{lead ? "In 2 days" : "Tomorrow"}</button>}
                 </span>
@@ -48,7 +59,7 @@ export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) 
           })}
         </ul>
         {rows.length > SHOWN && <p className="small"><a href="#/">{rows.length - SHOWN} more on your Today list</a></p>}
-        <ErrorMessage error={choose.error} />
+        <ErrorMessage error={choose.error ?? undo.error} />
       </div>
     </div>
   );

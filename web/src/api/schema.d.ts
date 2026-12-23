@@ -8648,6 +8648,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/today/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What you finished from your Today list in the last 30 days, newest first, with how many each day (1.259.0)
+         * @description Your own only, whatever your role: rows you marked done, applicants you marked Not a fit, lead follow-ups you sent, and your tasks ticked off anywhere. Nothing older than 30 days is shown.
+         */
+        get: operations["getTodayArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/today/marks": {
         parameters: {
             query?: never;
@@ -8658,11 +8678,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
-         * @description A lead follow-up's row keeps its own Sent, Later and Stop (the lead's endpoints, with refs.leadVersion): it cannot be marked here.
+         * Mark a row done (off your list, into your Archive), for later (gone until then), stopped (no more chasers of that kind for it) or not a fit
+         * @description Done takes the row off your own list and changes nothing else, but for a task, which is ticked off, and a lead's follow-up, which is recorded as sent (the lead's own action, with `version`; for who may not manage leads it is only off their list). not_a_fit closes a new applicant's application (the pipeline's move to rejected, reason not_qualified, with `version`). A lead's Later and Stop stay the lead's own endpoints: they cannot be marked here.
          */
         post: operations["markToday"];
-        /** Undo a mark (the row comes back; a task ticked off from here is open again) */
+        /** Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again) */
         delete: operations["unmarkToday"];
         options?: never;
         head?: never;
@@ -18919,7 +18939,7 @@ export interface components {
         /** @enum {string} */
         TodayCategory: "candidates" | "clients" | "approvals" | "tasks";
         /**
-         * @description The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks). On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+         * @description The buttons a row offers beside its main one, all marks (POST /v1/today/marks). done is on every row (1.259.0). not_a_fit closes the application (with refs.applicationVersion). On a lead_follow_up row done records the follow-up as sent (with refs.leadVersion), and later and stop are the lead's own: later moves the follow-up two days on and stop ends the follow-ups (the lead's update).
          * @enum {string}
          */
         TodayChoice: "done" | "later" | "stop" | "not_a_fit";
@@ -18988,6 +19008,13 @@ export interface components {
              * @description A task's day, or the day an offer lapses.
              */
             due?: string;
+            /**
+             * Format: date-time
+             * @description What the row is about, as a time, to send back with Done: only something newer brings it back (someone else reaching 7 days at Submitted, new emails to approve, approval asked for again...), or for an interview another time.
+             */
+            fact: string;
+            /** @description What to say after Done when the work itself is still to do ("Off your list. The offer to Dana Lim still waits for your approval."). */
+            doneSays?: string;
             action: components["schemas"]["TodayAction"];
             choices: components["schemas"]["TodayChoice"][];
             refs: components["schemas"]["TodayRefs"];
@@ -19005,7 +19032,9 @@ export interface components {
             /** @description How many rows there are (in the filter asked for); at most 30 are listed. */
             total: number;
             counts: components["schemas"]["TodayCounts"];
-            /** @description Rows you marked done today (agency time). */
+            /** @description What you finished today (agency time), newest first, as in the Archive; the newest 50. Empty when only some kinds are asked for. */
+            done: components["schemas"]["TodayFinished"][];
+            /** @description How many things you finished today (agency time): marked done, sent or not a fit, and tasks ticked off anywhere. */
             doneToday: number;
             /** @description Done today plus the rows still on the list. */
             totalToday: number;
@@ -19014,10 +19043,64 @@ export interface components {
             /** Format: date-time */
             asOf: string;
         };
+        /**
+         * @description How it was finished: marked done (or a task ticked off), a lead's follow-up sent, or an applicant marked not a fit.
+         * @enum {string}
+         */
+        TodayHow: "done" | "sent" | "not_a_fit";
+        /** @description One thing finished, its words made from the records as you may see them now. */
+        TodayFinished: {
+            key: components["schemas"]["TodayKey"];
+            kind: components["schemas"]["TodayKind"];
+            /** @description Its tag, as on the list. */
+            label: string;
+            title: components["schemas"]["TodayText"][];
+            how: components["schemas"]["TodayHow"];
+            /** Format: date-time */
+            doneAt: string;
+            /**
+             * Format: date
+             * @description The agency's day it was finished.
+             */
+            day: string;
+            /** @description Where its record opens in the app; left out when there is nothing to open. */
+            href?: string;
+            /** @description Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). */
+            gone: boolean;
+            /** @description Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again. */
+            canPutBack: boolean;
+        };
+        TodayDay: {
+            /** Format: date */
+            day: string;
+            count: number;
+        };
+        TodayArchive: {
+            items: components["schemas"]["TodayFinished"][];
+            /** @description Every day with something finished in the last 30, newest first, with how many (all pages'). */
+            days: components["schemas"]["TodayDay"][];
+            total: number;
+            /** @description How many days a finished thing is kept (30). */
+            keptDays: number;
+            /**
+             * Format: date
+             * @description The agency's day now.
+             */
+            today: string;
+            /** @description The next page; null on the last. */
+            nextCursor: string | null;
+        };
         TodayMarkCreate: {
             key: components["schemas"]["TodayKey"];
             /** @enum {string} */
-            mark: "done" | "later" | "stop";
+            mark: "done" | "later" | "stop" | "not_a_fit";
+            /**
+             * Format: date-time
+             * @description done: the row's fact as you saw it, so something that happened since you looked still brings it back (left out: as it is now).
+             */
+            fact?: string;
+            /** @description not_a_fit: refs.applicationVersion; done on a lead's follow-up: refs.leadVersion. */
+            version?: number;
             /**
              * @description For later: in 3 hours, tomorrow at 8:00 or next Monday at 8:00 (agency time); tomorrow when left out.
              * @enum {string}
@@ -19026,8 +19109,11 @@ export interface components {
         };
         TodayMark: {
             key: components["schemas"]["TodayKey"];
-            /** @enum {string} */
-            mark: "done" | "later" | "stop";
+            /**
+             * @description sent: a lead's follow-up recorded as sent.
+             * @enum {string}
+             */
+            mark: "done" | "later" | "stop" | "sent" | "not_a_fit";
             /**
              * Format: date-time
              * @description later: hidden until then.
@@ -35561,6 +35647,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getTodayArchive: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayArchive"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     markToday: {
         parameters: {
             query?: never;
@@ -35587,6 +35700,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     unmarkToday: {

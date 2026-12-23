@@ -7,6 +7,8 @@
 .td-filters { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.7rem 0 0.4rem; }
 .td-filters button { min-height: 32px; padding: 0.2rem 0.85rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 0.9rem; font-weight: 500; }
 .td-filters button.on, .td-filters button.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.td-filters .td-archive { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; min-height: 32px; font-size: 0.9rem; font-weight: 600; }
+.td-archive svg { width: 1rem; height: 1rem; }
 .td-last { margin: 0.4rem 0 0; color: var(--muted); }
 .td-empty { margin: 1rem 0 0.25rem; }
 .td-rows { position: relative; list-style: none; margin: 0.5rem 0 0; padding: 0; border-top: 1px solid var(--line); }
@@ -30,6 +32,10 @@
 .td-row .td-main { display: inline-flex; align-items: center; min-height: 36px; box-sizing: border-box; background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: 0.35rem 0.8rem; font-weight: 600; font-size: 0.87rem; text-decoration: none; }
 .td-row .td-main:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); text-decoration: none; }
 .td-row .td-sm { min-height: 36px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0.3rem 0.6rem; font-size: 0.8rem; font-weight: 600; color: #4b4763; }
+/* Done, last on every row and as wide on each: one straight column of them. */
+.td-row .td-finish { min-width: 4.2rem; justify-content: center; text-align: center; }
+.td-row .td-sm.td-finish { border-color: var(--accent); color: var(--accent-dark); }
+.td-row .td-sm.td-finish:hover:not(:disabled) { background: var(--accent-soft); }
 .td-menu { position: relative; display: inline-flex; }
 .td-menu .menu-list { min-width: 9rem; }
 /* Call: the numbers, under the row (the first already copied). */
@@ -42,6 +48,26 @@
 .td-bar { height: 8px; background: var(--accent-soft); border-radius: 6px; overflow: hidden; margin: 0.5rem 0 0.35rem; }
 .td-bar i { display: block; height: 100%; background: var(--accent); }
 .td-later { font-size: 0.87rem; color: var(--muted); margin-top: 0.6rem; }
+/* Done rows: beside the list (four shown, the rest scroll) and in the Archive. */
+.td-finished { position: relative; list-style: none; margin: 0.75rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+.td-side .td-finished[data-capped] { max-height: var(--rows-high); overflow-y: auto; border-bottom: 1px solid var(--line); }
+.td-fin { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 0.4rem 0.95rem; align-items: center; padding: 0.6rem 0.25rem; border-top: 1px solid var(--line); }
+.td-fin:first-child { border-top: 0; }
+.td-fin-what { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.td-fin-what a { color: inherit; }
+.td-fin.gone .td-fin-what { color: var(--muted); }
+.td-fin-when { display: inline-block; margin-left: 0.6rem; white-space: nowrap; }
+.td-fin .td-back { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 32px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0.2rem 0.6rem; font-size: 0.8rem; font-weight: 600; color: #4b4763; }
+.td-back svg { width: 0.95rem; height: 0.95rem; }
+/* Beside the list there is little room: the words under the tag, Put back as its icon. */
+.td-side .td-fin { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; font-size: 0.87rem; }
+.td-side .td-fin .td-kind { justify-self: start; font-size: 0.65rem; padding: 0.1rem 0.4rem; }
+.td-side .td-fin-what { grid-column: 1 / -1; grid-row: 2; }
+.td-side .td-fin .td-back { padding: 0.2rem 0.4rem; min-height: 28px; }
+.td-side .td-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.td-arch h2 { display: flex; align-items: center; gap: 0.6rem; }
+.td-arch h3 { margin: 0; }
+.td-none p { margin: 0.25rem 0; }
 dialog.td-compose { width: min(46rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
 .td-compose::backdrop { background: rgb(24 17 40 / 40%); }
 .td-compose h3 { margin: 0; }
@@ -50,6 +76,10 @@ dialog.td-compose { width: min(46rem, calc(100% - 2rem)); max-height: calc(100% 
   .td-row { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
   .td-kind { justify-self: start; }
   .td-act { flex-wrap: wrap; justify-content: flex-start; white-space: normal; }
+  .td-act .td-finish { margin-left: auto; } /* at the end of the last line, on every row */
+  .td-arch .td-fin { grid-template-columns: minmax(0, 1fr) auto; }
+  .td-arch .td-fin .td-kind { justify-self: start; }
+  .td-arch .td-fin-what { grid-column: 1 / -1; grid-row: 2; }
   .td-call { grid-column: 1; }
   .td-head { padding-right: 0; }
 }

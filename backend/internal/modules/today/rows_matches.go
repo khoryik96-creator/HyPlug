@@ -38,10 +38,10 @@ func matchRows(in Inputs) []Item {
 		}
 		out = append(out, Item{
 			Key:  KindPossibleMatch + ":" + m.JobID + ":" + strconv.FormatInt(m.At.Unix(), 10),
-			Kind: KindPossibleMatch, Category: CatCandidates, Label: "Possible match",
+			Kind: KindPossibleMatch, Category: CatCandidates, Label: labels[KindPossibleMatch],
 			Title: []Text{strong(plural(len(m.People), "possible candidate")), plain(" for " + jobAt(j.Title, j.Company))},
 			Why:   why, At: m.At, Action: Action{Kind: "open", Label: "See them", Href: jobHref(m.JobID)},
-			Choices: []string{Done, Later}, Refs: refs, People: people,
+			Fact: m.At, Number: len(m.People), Choices: []string{Done, Later}, Refs: refs, People: people,
 		})
 	}
 	return out

@@ -1,20 +1,37 @@
 package app
 
-// The Today list's names: the user's tasks with what they are about, and
-// applications, jobs and contacts as the user may see them.
+// The Today list's names, and its Archive's: the user's tasks with what they
+// are about, notes that tag them, and applications, candidates, jobs,
+// contacts, automations and leads as the user may see them.
 
 import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/automations"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today"
 )
 
 func (a todaySources) Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]today.Task, error) {
 	rows, err := a.m.Automations.OpenTasks(ctx, tx, userID)
-	if err != nil || len(rows) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	return a.namedTasks(ctx, tx, rows)
+}
+
+func (a todaySources) TasksByID(ctx context.Context, tx pgx.Tx, userID string, ids []string) ([]today.Task, error) {
+	rows, err := a.m.Automations.TasksByID(ctx, tx, userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	return a.namedTasks(ctx, tx, rows)
+}
+
+func (a todaySources) namedTasks(ctx context.Context, tx pgx.Tx, rows []automations.DueTask) ([]today.Task, error) {
+	if len(rows) == 0 {
+		return nil, nil
 	}
 	ids := map[string][]string{}
 	for _, r := range rows {
@@ -24,6 +41,7 @@ func (a todaySources) Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]to
 	}
 	names := map[string]map[string]string{}
 	if len(ids) > 0 {
+		var err error
 		if names, err = notificationSources(a).recordNames(ctx, tx, ids); err != nil {
 			return nil, err
 		}
@@ -95,6 +113,62 @@ func (a todaySources) Jobs(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 			OwnerID: deref(b.OwnerID)}
 	}
 	return out, nil
+}
+
+// Tags is what some notes that tag the user are on, named as they may see it.
+func (a todaySources) Tags(ctx context.Context, tx pgx.Tx, userID string, noteIDs []string) ([]today.Mention, error) {
+	rows, err := a.m.Notes.Tagging(ctx, tx, userID, noteIDs)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	ids := map[string][]string{}
+	for _, r := range rows {
+		ids[r.SubjectType] = append(ids[r.SubjectType], r.SubjectID)
+	}
+	names, err := notificationSources(a).recordNames(ctx, tx, ids)
+	out := make([]today.Mention, 0, len(rows))
+	for _, r := range rows {
+		if name, ok := names[r.SubjectType][r.SubjectID]; ok {
+			out = append(out, today.Mention{NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: name,
+				AuthorName: r.AuthorName, Yourself: r.Yourself})
+		}
+	}
+	return out, err
+}
+
+// People names candidates, each by the id asked for: one merged into
+// another in the last 30 days is the one kept.
+func (a todaySources) People(ctx context.Context, tx pgx.Tx, ids []string) (map[string]today.Named, error) {
+	out := map[string]today.Named{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	kept, err := a.m.Candidates.KeptOf(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	now := make([]string, len(ids))
+	for i, id := range ids {
+		now[i] = id
+		if to, ok := kept[id]; ok {
+			now[i] = to
+		}
+	}
+	briefs, err := a.m.Candidates.Briefs(ctx, tx, now)
+	for i, id := range ids {
+		if b, ok := briefs[now[i]]; ok {
+			out[id] = today.Named{ID: now[i], Name: b.Name}
+		}
+	}
+	return out, err
+}
+
+func (a todaySources) AutomationNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	return a.m.Automations.Names(ctx, tx, ids)
+}
+
+func (a todaySources) LeadNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	return a.m.Leads.Names(ctx, tx, ids)
 }
 
 func (a todaySources) Contacts(ctx context.Context, tx pgx.Tx, ids []string) (map[string]today.Contact, error) {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Permission } from "../../api/client";
 import { renderWithClient } from "../../test-utils";
-import { ROWS, serveToday } from "../today/todayFixtures";
+import { FACT, ROWS, serveToday } from "../today/todayFixtures";
 import type { TodayItem } from "../today/todayModel";
 import { Bola } from "./Bola";
 
@@ -13,7 +13,7 @@ vi.mock("../dictation/Dictate", () => ({ DictateButton: () => null }));
 const MAY: Permission[] = ["assistant:use", "today:read"];
 const match = { ...ROWS[6], key: "possible_match:job_9", kind: "possible_match", category: "candidates", label: "Possible match", due: undefined,
   title: [{ text: "2 possible candidates", strong: true }, { text: " for Talent Acquisition Lead", strong: false }], why: "Found by meaning this week",
-  action: { kind: "open", label: "See them", href: "#/jobs/job_9?tab=suggestions" }, choices: ["later"], refs: { jobId: "job_9" } } as TodayItem;
+  action: { kind: "open", label: "See them", href: "#/jobs/job_9?tab=suggestions" }, choices: ["done", "later"], refs: { jobId: "job_9" } } as TodayItem;
 const rows = [...ROWS, match];
 
 beforeEach(() => { localStorage.removeItem("hyplug.bola.nudges.seen"); });
@@ -71,8 +71,27 @@ describe("Bola nudges about what needs you", () => {
     fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
     const now = await screen.findByRole("region", { name: "Needs you now" });
     fireEvent.click(within(now).getByRole("button", { name: "Done: Call Ahmad back · Ahmad Faizal" }));
-    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/today/marks", { body: { key: "task:task_1", mark: "done" } }); });
+    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/today/marks", { body: { key: "task:task_1", mark: "done", fact: FACT } }); });
     await waitFor(() => { expect(within(now).queryByRole("link", { name: /^Call Ahmad back/ })).toBeNull(); });
+  });
+
+  it("has a Done on every row, first on its own line, and Undo after it", async () => {
+    const { post, del } = serveToday(MAY, rows);
+    renderWithClient(<Bola permissions={MAY} />);
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
+    const now = await screen.findByRole("region", { name: "Needs you now" });
+    const listed = within(now).getAllByRole("listitem");
+    expect(listed).toHaveLength(3);
+    for (const li of listed) expect(li.querySelector(".bola-nudge-act")?.firstElementChild?.getAttribute("aria-label")).toMatch(/^Done: /);
+    fireEvent.click(within(now).getByRole("button", { name: /^Done: Follow up\s*Sinar Kapital/ }));
+    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/today/marks", { body: { key: "lead_follow_up:lead_1", mark: "done", fact: FACT, version: 4 } }); });
+    expect(within(now).getByRole("status").textContent.trim()).toBe("The follow-up to Sinar Kapital counts as sent.");
+    await waitFor(() => { expect(within(now).getByRole<HTMLButtonElement>("button", { name: /^Done: 2 possible candidates/ }).disabled).toBe(false); });
+    fireEvent.click(within(now).getByRole("button", { name: /^Done: 2 possible candidates/ }));
+    await waitFor(() => { expect(within(now).getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(false); });
+    fireEvent.click(within(now).getByRole("button", { name: "Undo" }));
+    await waitFor(() => { expect(del).toHaveBeenCalledWith("/v1/today/marks", { params: { query: { key: "possible_match:job_9" } } }); });
+    expect(await within(now).findByRole("link", { name: /^2 possible candidates/ })).toBeTruthy();
   });
 
   it("lets the bubble go by itself after 15 seconds, keeping the dot; ✕ counts them seen", async () => {

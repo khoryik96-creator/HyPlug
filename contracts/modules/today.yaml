@@ -1,4 +1,4 @@
-# Module contract: today (the dashboard's Today list, 1.191.0).
+# Module contract: today (the dashboard's Today list, 1.191.0, and its Archive).
 # See contracts/README.md for the format.
 x-module:
   name: today
@@ -17,10 +17,20 @@ x-module:
     tasks, notes that tag you and the leads you follow up, and the approvals
     asked of you; never a teammate's, even one you may see.
     This module keeps only each person's marks on the rows: done, later
-    (until a time) and stop (no more chasers of that kind for that item).
+    (until a time) and stop (no more chasers of that kind for that item),
+    and their Archive (1.259.0): what they finished in the last 30 days, by
+    ids and numbers alone, its words made from the records when shown, as the
+    person may see them then. Done is on every row and takes it off that
+    person's list only: it approves, closes, records and moves nothing. A
+    row about something that goes on is back when something new happens to it
+    (someone else waits, the interview is moved, approval is asked for
+    again), never for the same facts. Tasks ticked off anywhere are in the
+    Archive too, read from the automations module. After 30 days an entry is
+    deleted from the Archive, and only there: the row stays off the list and
+    a task keeps its own record.
   permissions:
     today:read:
-      description: See your own Today list and mark its rows done, for later or stopped.
+      description: See your own Today list and Archive, and mark the list's rows done, for later or stopped.
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   errorCodes: {}
   jobs: {}
@@ -60,14 +70,45 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/today/archive:
+    get:
+      operationId: getTodayArchive
+      tags: [today]
+      summary: What you finished from your Today list in the last 30 days, newest first, with how many each day (1.259.0)
+      description: >
+        Your own only, whatever your role: rows you marked done, applicants you marked Not a fit, lead
+        follow-ups you sent, and your tasks ticked off anywhere. Nothing older than 30 days is shown.
+      x-permission: today:read
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page.
+          schema: { type: string, maxLength: 400 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayArchive' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/today/marks:
     post:
       operationId: markToday
       tags: [today]
-      summary: Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
+      summary: Mark a row done (off your list, into your Archive), for later (gone until then), stopped (no more chasers of that kind for it) or not a fit
       description: >
-        A lead follow-up's row keeps its own Sent, Later and Stop (the lead's
-        endpoints, with refs.leadVersion): it cannot be marked here.
+        Done takes the row off your own list and changes nothing else, but for a task, which is ticked
+        off, and a lead's follow-up, which is recorded as sent (the lead's own action, with `version`; for who
+        may not manage leads it is only off their list). not_a_fit closes a new applicant's application (the
+        pipeline's move to rejected, reason not_qualified, with `version`). A lead's Later and Stop stay the
+        lead's own endpoints: they cannot be marked here.
       x-permission: today:read
       requestBody:
         required: true
@@ -84,10 +125,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       operationId: unmarkToday
       tags: [today]
-      summary: Undo a mark (the row comes back; a task ticked off from here is open again)
+      summary: Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again)
       x-permission: today:read
       parameters:
         - name: key
@@ -144,10 +186,10 @@ components:
       type: string
       enum: [done, later, stop, not_a_fit]
       description: >
-        The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move
-        to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks).
-        On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the
-        follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+        The buttons a row offers beside its main one, all marks (POST /v1/today/marks). done is on every row
+        (1.259.0). not_a_fit closes the application (with refs.applicationVersion). On a lead_follow_up row
+        done records the follow-up as sent (with refs.leadVersion), and later and stop are the lead's own:
+        later moves the follow-up two days on and stop ends the follow-ups (the lead's update).
     TodayActionKind:
       type: string
       enum: [open, call, screen, review, reply, tell, send_chaser, give_feedback, send_follow_up, done]
@@ -203,7 +245,7 @@ components:
         automationId: { type: string }
     TodayItem:
       type: object
-      required: [key, kind, category, label, title, why, at, action, choices, refs]
+      required: [key, kind, category, label, title, why, at, fact, action, choices, refs]
       properties:
         key: { $ref: '#/components/schemas/TodayKey' }
         kind: { $ref: '#/components/schemas/TodayKind' }
@@ -215,6 +257,16 @@ components:
         why: { type: string, description: 'The line under it, e.g. "2 hours ago, from the careers page".' }
         at: { type: string, format: date-time, description: "When it happened or is due (an interview: when it starts)." }
         due: { type: string, format: date, description: "A task's day, or the day an offer lapses." }
+        fact:
+          type: string
+          format: date-time
+          description: >
+            What the row is about, as a time, to send back with Done: only something newer brings it back
+            (someone else reaching 7 days at Submitted, new emails to approve, approval asked for again...), or
+            for an interview another time.
+        doneSays:
+          type: string
+          description: 'What to say after Done when the work itself is still to do ("Off your list. The offer to Dana Lim still waits for your approval.").'
         action: { $ref: '#/components/schemas/TodayAction' }
         choices:
           type: array
@@ -232,7 +284,7 @@ components:
         tasks: { type: integer, minimum: 0 }
     TodayList:
       type: object
-      required: [items, total, counts, doneToday, totalToday, putOff, asOf]
+      required: [items, total, counts, done, doneToday, totalToday, putOff, asOf]
       properties:
         items:
           type: array
@@ -240,17 +292,67 @@ components:
           items: { $ref: '#/components/schemas/TodayItem' }
         total: { type: integer, minimum: 0, description: "How many rows there are (in the filter asked for); at most 30 are listed." }
         counts: { $ref: '#/components/schemas/TodayCounts' }
-        doneToday: { type: integer, minimum: 0, description: Rows you marked done today (agency time). }
+        done:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/TodayFinished' }
+          description: What you finished today (agency time), newest first, as in the Archive; the newest 50. Empty when only some kinds are asked for.
+        doneToday: { type: integer, minimum: 0, description: "How many things you finished today (agency time): marked done, sent or not a fit, and tasks ticked off anywhere." }
         totalToday: { type: integer, minimum: 0, description: Done today plus the rows still on the list. }
         putOff: { type: integer, minimum: 0, description: Rows you put off today until tomorrow or later. }
         asOf: { type: string, format: date-time }
+    TodayHow:
+      type: string
+      enum: [done, sent, not_a_fit]
+      description: "How it was finished: marked done (or a task ticked off), a lead's follow-up sent, or an applicant marked not a fit."
+    TodayFinished:
+      type: object
+      required: [key, kind, label, title, how, doneAt, day, gone, canPutBack]
+      description: One thing finished, its words made from the records as you may see them now.
+      properties:
+        key: { $ref: '#/components/schemas/TodayKey' }
+        kind: { $ref: '#/components/schemas/TodayKind' }
+        label: { type: string, description: "Its tag, as on the list." }
+        title:
+          type: array
+          items: { $ref: '#/components/schemas/TodayText' }
+        how: { $ref: '#/components/schemas/TodayHow' }
+        doneAt: { type: string, format: date-time }
+        day: { type: string, format: date, description: "The agency's day it was finished." }
+        href: { type: string, description: "Where its record opens in the app; left out when there is nothing to open." }
+        gone: { type: boolean, description: 'Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug").' }
+        canPutBack: { type: boolean, description: "Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again." }
+    TodayDay:
+      type: object
+      required: [day, count]
+      properties:
+        day: { type: string, format: date }
+        count: { type: integer, minimum: 1 }
+    TodayArchive:
+      type: object
+      required: [items, days, total, keptDays, today, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/TodayFinished' }
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/TodayDay' }
+          description: "Every day with something finished in the last 30, newest first, with how many (all pages')."
+        total: { type: integer, minimum: 0 }
+        keptDays: { type: integer, description: How many days a finished thing is kept (30). }
+        today: { type: string, format: date, description: "The agency's day now." }
+        nextCursor: { type: string, nullable: true, description: The next page; null on the last. }
     TodayMarkCreate:
       type: object
       additionalProperties: false
       required: [key, mark]
       properties:
         key: { $ref: '#/components/schemas/TodayKey' }
-        mark: { type: string, enum: [done, later, stop] }
+        mark: { type: string, enum: [done, later, stop, not_a_fit] }
+        fact: { type: string, format: date-time, description: "done: the row's fact as you saw it, so something that happened since you looked still brings it back (left out: as it is now)." }
+        version: { type: integer, minimum: 1, description: "not_a_fit: refs.applicationVersion; done on a lead's follow-up: refs.leadVersion." }
         later:
           type: string
           enum: [later_today, tomorrow, next_week]
@@ -260,5 +362,5 @@ components:
       required: [key, mark]
       properties:
         key: { $ref: '#/components/schemas/TodayKey' }
-        mark: { type: string, enum: [done, later, stop] }
+        mark: { type: string, enum: [done, later, stop, sent, not_a_fit], description: "sent: a lead's follow-up recorded as sent." }
         until: { type: string, format: date-time, description: "later: hidden until then." }

@@ -56,9 +56,10 @@ func noteRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		refs := Refs{NoteID: m.NoteID}
 		refs.about(m.SubjectType, m.SubjectID)
 		out = append(out, Item{
-			Key: KindMention + ":" + m.NoteID, Kind: KindMention, Category: cat, Label: "You were mentioned",
+			Key: KindMention + ":" + m.NoteID, Kind: KindMention, Category: cat, Label: labels[KindMention],
 			Title: title, Why: Ago(m.At, now, loc), At: m.At,
 			Action:  Action{Kind: "reply", Label: "Reply", Href: recordHref(m.SubjectType, m.SubjectID, m.NoteID)},
+			Fact:    m.At,
 			Choices: []string{Done}, Refs: refs,
 		})
 	}
@@ -69,6 +70,32 @@ func noteRows(in Inputs, now time.Time, loc *time.Location) []Item {
 // offer"), that starts with call, ring or phone, after the time of day when
 // Bola was told one ("Reminder: 15:00 Call back about the offer").
 var callBack = regexp.MustCompile(`(?i)^\s*(reminder:\s*)?(\d{1,2}:\d{2}\s+)?(call|ring|phone)\b`)
+
+const callBackLabel = "Call back"
+
+// taskLabel is a task's tag: Call back, Reminder (a note's) or Task.
+func taskLabel(t Task) string {
+	switch {
+	case callBack.MatchString(t.Title):
+		return callBackLabel
+	case t.NoteID != "":
+		return "Reminder"
+	}
+	return labels[KindTask]
+}
+
+// taskWords is a task's words with who or what it is about, and where that
+// opens ("": nothing to open).
+func taskWords(t Task, apps map[string]Application) ([]Text, string) {
+	title, href := []Text{plain(t.Title)}, ""
+	if a, ok := apps[t.ApplicationID]; ok {
+		title, href = append(title, plain(" · "), strong(a.CandidateName)), candidateHref(a.CandidateID)
+	}
+	if t.SubjectName != "" {
+		title, href = append(title, plain(" · "), strong(t.SubjectName)), recordHref(t.SubjectType, t.SubjectID, t.NoteID)
+	}
+	return title, href
+}
 
 // dueWords says when a task is due: "Overdue, due Wed 9 Dec", "Due today", "Due Mon 21 Dec".
 func dueWords(due, today time.Time) string {
@@ -86,29 +113,21 @@ func dueWords(due, today time.Time) string {
 func taskRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	var out []Item
 	today := Day(now, loc)
-	choices := []string{Later}
-	if in.May.TickTasks {
-		choices = []string{Done, Later}
+	says := ""
+	if !in.May.TickTasks {
+		says = "Off your list. The task stays open."
 	}
 	for _, t := range in.Tasks {
-		label, kind := "Task", "open"
-		if t.NoteID != "" {
-			label = "Reminder"
+		label, kind := taskLabel(t), "open"
+		if label == callBackLabel {
+			kind = "call"
 		}
-		if callBack.MatchString(t.Title) {
-			label, kind = "Call back", "call"
-		}
-		title := []Text{plain(t.Title)}
+		title, href := taskWords(t, in.Apps)
 		refs := Refs{TaskID: t.ID, NoteID: t.NoteID}
-		href := ""
 		if a, ok := in.Apps[t.ApplicationID]; ok {
-			title = append(title, plain(" · "), strong(a.CandidateName))
 			refs.CandidateID, refs.ApplicationID, refs.JobID = a.CandidateID, a.ID, a.JobID
-			href = candidateHref(a.CandidateID)
 		}
 		if t.SubjectName != "" {
-			title = append(title, plain(" · "), strong(t.SubjectName))
-			href = recordHref(t.SubjectType, t.SubjectID, t.NoteID)
 			refs.about(t.SubjectType, t.SubjectID) // whose numbers a Call back copies
 		}
 		action := Action{Kind: kind, Label: map[string]string{"open": "Open", "call": "Call"}[kind], Href: href}
@@ -119,7 +138,7 @@ func taskRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		out = append(out, Item{
 			Key: KindTask + ":" + t.ID, Kind: KindTask, Category: CatTasks, Label: label,
 			Title: title, Why: dueWords(t.DueOn, today), At: t.DueOn, Due: &due, Action: action,
-			Choices: slices.Clone(choices), Refs: refs,
+			Fact: noFact, DoneSays: says, Choices: []string{Done, Later}, Refs: refs,
 		})
 	}
 	out = append(out, runRows(in)...)
@@ -150,32 +169,37 @@ func runRows(in Inputs) []Item {
 		if r.At.After(g.run.At) {
 			g.run.At = r.At
 		}
+		if r.Since.After(g.run.Since) {
+			g.run.Since = r.Since
+		}
 	}
 	var out []Item
 	for _, key := range keys {
 		g := groups[key]
-		verb := "wait"
+		verb, says := "wait", fmt.Sprintf("The %d emails from %q still wait for your OK.", g.n, g.run.Automation)
 		if g.n == 1 {
-			verb = "waits"
+			verb, says = "waits", fmt.Sprintf("The email from %q still waits for your OK.", g.run.Automation)
 		}
 		out = append(out, Item{
-			Key: key, Kind: KindAutomation, Category: CatApprovals, Label: "To approve",
+			Key: key, Kind: KindAutomation, Category: CatApprovals, Label: labels[KindAutomation],
 			Title: []Text{strong(plural(g.n, "email")), plain(fmt.Sprintf(" from %q %s for your OK", g.run.Automation, verb))},
 			Why:   jobAt(g.run.JobTitle, g.run.CompanyName), At: g.run.At,
-			Action:  Action{Kind: "review", Label: "Review", Href: "#/automations"},
-			Choices: []string{Later}, Refs: Refs{AutomationID: g.run.AutomationID, JobID: g.run.JobID},
+			Action: Action{Kind: "review", Label: "Review", Href: "#/automations"},
+			Fact:   g.run.Since, DoneSays: "Off your list. " + says, Number: g.n,
+			Choices: []string{Done, Later}, Refs: Refs{AutomationID: g.run.AutomationID, JobID: g.run.JobID},
 		})
 	}
 	return out
 }
 
-// followUpRows: Leads › Today's follow-ups; Done, Later and Stop are the
-// lead's own (Sent, in 2 days, no more follow-ups), for who manages leads.
+// followUpRows: Leads › Today's follow-ups; for who manages leads, Done,
+// Later and Stop are the lead's own (Sent, in 2 days, no more follow-ups).
+// Done only takes it off the list of who may only read leads.
 func followUpRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	var out []Item
-	choices := []string{}
+	choices, says := []string{Done}, "Off your list. The follow-up to %s is still due."
 	if in.May.FollowLeads {
-		choices = []string{Done, Later, Stop}
+		choices, says = []string{Done, Later, Stop}, "The follow-up to %s counts as sent."
 	}
 	for _, f := range in.FollowUps {
 		why := "Follow-up " + fmt.Sprint(f.Nudges+1)
@@ -191,10 +215,11 @@ func followUpRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		}
 		due := f.Due
 		out = append(out, Item{
-			Key: KindLeadFollowUp + ":" + f.LeadID, Kind: KindLeadFollowUp, Category: CatClients, Label: "Follow up",
+			Key: KindLeadFollowUp + ":" + f.LeadID, Kind: KindLeadFollowUp, Category: CatClients, Label: labels[KindLeadFollowUp],
 			Title: []Text{plain("Follow up "), strong(f.CompanyName), plain(" about " + f.Title)},
 			Why:   why, At: f.Due, Due: &due,
-			Action:  Action{Kind: "send_follow_up", Label: "Follow up", Href: "#/leads/today"},
+			Action: Action{Kind: "send_follow_up", Label: "Follow up", Href: "#/leads/today"},
+			Fact:   f.Due, DoneSays: fmt.Sprintf(says, f.CompanyName),
 			Choices: slices.Clone(choices), Refs: Refs{LeadID: f.LeadID, LeadVersion: f.Version, CompanyID: f.CompanyID},
 			Draft: &Draft{Subject: f.Subject, Body: f.Body},
 		})

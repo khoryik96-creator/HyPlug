@@ -14,7 +14,9 @@ type QuietLink struct {
 	ID, JobID string
 	EmailedTo string // the address it was emailed to, "" when it was copied
 	OpenedAt  time.Time
-	Waiting   int // candidates on it
+	// LastOpenedAt is the client's latest visit (OpenedAt: the first).
+	LastOpenedAt time.Time
+	Waiting      int // candidates on it
 }
 
 // QuietLinksBy returns the open links a user sent that the client first
@@ -27,7 +29,7 @@ func (m *Module) QuietLinksBy(ctx context.Context, tx pgx.Tx, userID string, ope
 	}
 	out := make([]QuietLink, len(rows))
 	for i, r := range rows {
-		out[i] = QuietLink{ID: r.ID, JobID: r.JobID, OpenedAt: r.OpenedAt, Waiting: int(r.Waiting)}
+		out[i] = QuietLink{ID: r.ID, JobID: r.JobID, OpenedAt: r.OpenedAt, LastOpenedAt: r.LastOpenedAt, Waiting: int(r.Waiting)}
 		if r.EmailedTo != nil {
 			out[i].EmailedTo = *r.EmailedTo
 		}

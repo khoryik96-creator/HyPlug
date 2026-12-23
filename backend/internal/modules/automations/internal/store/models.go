@@ -266,6 +266,7 @@ type AutomationRun struct {
 	CreatedAt     time.Time
 	FinishedAt    *time.Time
 	FinishedBy    *string
+	WaitingSince  *time.Time
 }
 
 type AutomationSetting struct {
@@ -2933,6 +2934,19 @@ type TenantPolicy struct {
 	Value    string
 }
 
+type TodayDone struct {
+	TenantID      string
+	UserID        string
+	ItemKey       string
+	FactAt        time.Time
+	How           string
+	DoneAt        time.Time
+	CandidateID   *string
+	ApplicationID *string
+	JobID         *string
+	Number        int32
+}
+
 type TodayMark struct {
 	TenantID string
 	UserID   string
@@ -2940,6 +2954,7 @@ type TodayMark struct {
 	Mark     string
 	Until    *time.Time
 	MarkedAt time.Time
+	FactAt   *time.Time
 }
 
 type UserLink struct {

@@ -12,14 +12,18 @@
 // for a recruiter: their jobs, offers, links, interviews, notes, tasks and
 // leads, and the approvals asked of them; never a teammate's. This module
 // keeps only each user's marks on the rows: done, later (until a time) and
-// stop (no more chasers for that item).
+// stop (no more chasers for that item), and what they finished in the last
+// 30 days (their Archive, 1.259.0), by ids and numbers alone.
 //
 // Layout (the same in every module):
 //
 //	today.go       the module's public API: what internal/app and other modules may use
 //	domain.go      the rows' shared rules: keys, ranking, marks, times (unit tested)
+//	facts.go       what brings a done row back (unit tested)
 //	rows_*.go      each kind of row, made from plain values (unit tested)
+//	archive.go     what was finished: its days, pages and words (unit tested)
 //	service.go     use cases: one transaction each, rules + storage + audit
+//	finished.go    the Archive's use cases, and reading its records at once
 //	http.go        HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store generated SQL (db/queries/today.sql); private to this module
 package today
@@ -31,6 +35,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
@@ -70,6 +76,24 @@ type Sources interface {
 	Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error)
 	// TickTask ticks one of the user's tasks off or back on (false: not theirs).
 	TickTask(ctx context.Context, tx pgx.Tx, userID, taskID string, done bool) (bool, error)
+	// DoneTasks is the user's tasks ticked off since then, wherever they
+	// ticked them, newest first.
+	DoneTasks(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]DoneTask, error)
+	// TasksByID is some of the user's tasks, open or done, named (those deleted are left out).
+	TasksByID(ctx context.Context, tx pgx.Tx, userID string, ids []string) ([]Task, error)
+	// NotAFit closes an application as not qualified (the pipeline's rules, permission and audit).
+	NotAFit(ctx context.Context, tx pgx.Tx, p authz.Principal, applicationID string, version int) error
+	// FollowUpSent records a lead's follow-up as sent (the lead's own Sent, its permission and audit), and calls FollowedUp.
+	FollowUpSent(ctx context.Context, tx pgx.Tx, p authz.Principal, leadID string, version int) error
+	// Tags is some notes with what each is on and who tagged the user there,
+	// named (those deleted, or on a record they do not see, are left out).
+	Tags(ctx context.Context, tx pgx.Tx, userID string, noteIDs []string) ([]Mention, error)
+	// AutomationNames and LeadNames name them ("Accountant · Maju Foods"; missing ones are left out).
+	AutomationNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+	LeadNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+	// People names candidates, each by the id asked for: one merged into
+	// another is the one kept (those deleted or not seen are left out).
+	People(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Named, error)
 	// WaitingForOK is the automation emails waiting for an OK (all the user
 	// may see), each with who must give it.
 	WaitingForOK(ctx context.Context, tx pgx.Tx) ([]AutomationRun, error)
@@ -138,7 +162,9 @@ type Link struct {
 	ID, JobID string
 	ContactID string // the contact it was emailed to, when known
 	OpenedAt  time.Time
-	Waiting   int
+	// LastOpenedAt is the client's latest visit (OpenedAt: the first).
+	LastOpenedAt time.Time
+	Waiting      int
 }
 
 // Mention is a note that tags the user (its words are never in the list).
@@ -157,6 +183,12 @@ type Task struct {
 	NoteID, SubjectType, SubjectID, SubjectName string
 }
 
+// DoneTask is one of the user's tasks ticked off at At.
+type DoneTask struct {
+	ID string
+	At time.Time
+}
+
 // AutomationRun is an automation's emails about one application waiting for an OK.
 type AutomationRun struct {
 	AutomationID, Automation     string
@@ -166,6 +198,7 @@ type AutomationRun struct {
 	// may); "" when neither may: then it is every approver's.
 	Approver string
 	At       time.Time
+	Since    time.Time // when its emails came up for the OK
 }
 
 // FollowUp is a lead's follow-up due today.
@@ -220,6 +253,26 @@ func New(pool *pgxpool.Pool, src Sources, cfg Settings) *Module {
 
 // UseClock replaces the clock (tests: a row put off comes back).
 func (m *Module) UseClock(now func() time.Time) { m.service.now = now }
+
+// ForgetOldDone deletes what was finished over 30 days ago from every
+// person's Archive, in every company (the worker's upkeep). Only there: a
+// done row stays off the list, and a task keeps its own record. Returns how
+// many went.
+func (m *Module) ForgetOldDone(ctx context.Context) (int, error) {
+	n, err := store.New(m.service.pool).ForgetOldDone(ctx)
+	return int(n), err
+}
+
+// FollowedUp keeps a lead's follow-up p sent in their Archive, wherever they
+// pressed Sent (the list, Leads › Today's follow-ups, the lead's page), in
+// the caller's transaction.
+func (m *Module) FollowedUp(ctx context.Context, tx pgx.Tx, p authz.Principal, leadID string) error {
+	if !p.Can(api.PermissionTodayRead) { // no Today list of theirs to keep it for
+		return nil
+	}
+	now := m.service.now()
+	return archive(ctx, tx, Finished{Key: KindLeadFollowUp + ":" + leadID, How: Sent, Fact: now, At: now})
+}
 
 // ItemsIn is the user's Today list as they see it (at most Shown rows, best
 // first), in the caller's transaction: what Bola reads (1.215.0).
