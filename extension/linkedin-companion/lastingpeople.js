@@ -36,19 +36,19 @@
     if (!list.cards.length) return L.nothing(page, []) ? {value: {people: [], signature: '', empty: true, hasNext: false}} : refuse('no result');
     if (L.nothing(page, list.cards)) return refuse('it says it found nothing, and shows people', true);
     const people = [], seen = new Set();
-    let unread = 0;
+    const unread = [];
     for (const card of list.cards) {
       if (seen.has(card.key)) continue;
       const name = L.nameOf(page, card), [title, place] = name ? L.saysAfter(page, card, name, 2) : [];
-      if (!name || !title || own(name.name)) { unread++; continue; }
+      if (!name || !title || own(name.name)) { unread.push(card.to.url); continue; }
       seen.add(card.key);
       const matched = hits(args.keywords, title.text);
       if (matched.length) people.push({url: card.to.url, name: name.name.slice(0, 200), title: title.text.slice(0, 500), location: isPlace(place) ? place.text.slice(0, 240) : '', matched: matched.join(', ')});
       if (seen.size >= 40) break;
     }
-    if (!seen.size || unread > seen.size / 2) return refuse('its results do not say who they are for sure');
+    if (!seen.size || unread.length > seen.size / 2) return refuse('its results do not say who they are for sure');
     const n = Number(new URLSearchParams(location.search).get('page')) || 1;
-    return {value: {people, signature: [...seen].join('|'), empty: false, hasNext: L.goesOn(page, n) === true}};
+    return {value: {people, signature: [...seen].join('|'), empty: false, hasNext: L.goesOn(page, n) === true, ...(unread.length ? {unread} : {})}};
   };
   /** Whether a line can be a place: short, no sentence. */
   const isPlace = l => !!l && l.text.split(' ').length <= 10 && !/[?!:]|\.$/.test(l.text) && !/\bcurrent\b.*\bat\b/i.test(l.text);
@@ -70,7 +70,7 @@
       const names = [title, title.split(/\s+[-–|]\s+/)[0]].map(lower), first = plain.find(l => names.includes(lower(bare(l.text))) || names.includes(lower(l.text)));
       const line = first || plain.find(l => names.some(n => n.split(' ').length > 1 && lower(l.text).startsWith(`${n}, `) && l.text.split(' ').length <= n.split(' ').length + 4));
       if (!line) return refuse('the name in the page\'s title is not on the page');
-      const name = bare(line.text);
+      const said = bare(line.text), name = lower(said) === lower(title) ? title : said; // in capitals: as the title writes it
       return {name, id: want.id, key: want.key, lines: plain.filter(l => lower(bare(l.text)) === lower(name))};
     }
     const named = plain.filter(l => { const t = bare(l.text); return t.split(' ').length <= 10 && !SECTION.test(t) && L.slugWords(want.id).length > 0 && L.agrees(t, want.id) && !/[:?!]|\bat\b/i.test(t); });
@@ -90,15 +90,17 @@
     const who = whose(page, asked);
     if (who.refused) return {refused: who.refused, name: ''};
     const apart = L.site(page), mutual = L.mutualLinks(page);
+    const blocks = [], controls = [];
     for (const line of who.lines) {
       const block = L.largest(line.up, b => !apart.some(a => a.from < b.to && a.to > b.from && !(a.from === a.to)) &&
         !L.linesOf(page, b).some(l => l.i !== line.i && (SECTION.test(l.text) && !l.control || L.suggests(l.text))) && !L.linksOf(page, b).some(k => k.to?.kind === 'person' && k.to.key !== who.key && !mutual.has(k)));
       if (!block) continue;
       const contact = L.linksOf(page, block).some(k => k.to?.key === who.key && k.to.page.startsWith('overlay/contact-info'));
       const inside = page.controls.filter(c => c.block.from >= block.from && c.block.to <= block.to && within(c.block, block));
-      if (contact || inside.some(c => /^(?:connect|message|pending|follow|invite .+ to connect|message .+|follow .+)$/i.test(c.words) || /^(?:invite|message|follow) /i.test(c.label))) return {block, name: who.name, controls: inside};
+      if (contact || inside.some(c => /^(?:connect|message|pending|follow|invite .+ to connect|message .+|follow .+)$/i.test(c.words) || /^(?:invite|message|follow) /i.test(c.label))) { blocks.push(block); controls.push(...inside); }
     }
-    return {refused: 'the profile\'s own top part is not on the page', name: who.name};
+    // More than one: LinkedIn keeps a bar with their name, and a More of its own, as the page scrolls.
+    return blocks.length ? {blocks, controls, name: who.name} : {refused: 'the profile\'s own top part is not on the page', name: who.name};
   }
   const within = (block, outer) => { for (let b = block; b; b = b.up) if (b === outer) return true; return false; };
 

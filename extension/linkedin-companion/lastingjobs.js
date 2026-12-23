@@ -17,7 +17,7 @@
 (() => {
   const L = globalThis.HyplugLasting;
   const {compact, lower, own, bare, refuse} = L;
-  const ABOUT = /^about (?:the|this) job$/i;
+  const ABOUT = /^(?:about (?:the|this) (?:job|role|position)|job description)$/i;
   const AGO = /\b(?:\d{1,3}\+?\s+(?:minute|hour|day|week|month|year)s?\s+ago|just now|moments? ago|yesterday)\b/i;
   // The parts of a job's page around its text, by their heads.
   const PART = /^(?:about the company|meet the (?:hiring )?team|people you can reach out to|similar jobs|more jobs|people also viewed|set alert for similar jobs|job alert|how you match|job search faster.*|see how you compare.*|company photos|interested in working with us.*|benefits found in job post|looking for talent\??|commitments|requirements added by the job poster|salary insights|hiring insights|job activity)\b/i;
@@ -49,20 +49,20 @@
     if (!list.cards.length) return L.nothing(page, []) ? {value: {...base, jobs: [], signature: '', empty: true, loading: false, hasNext: false}} : refuse('no job with a link of its own');
     if (L.nothing(page, list.cards)) return refuse('it says it found nothing, and shows jobs', true);
     const jobs = [], seen = new Set();
-    let unread = 0;
+    const unread = [];
     const first = wholeLinks(page, list.cards);
     for (const card of list.cards) {
       if (seen.has(card.key)) continue;
       const name = L.nameOf(page, card) || first(card), [company, place] = name ? L.saysAfter(page, card, name, 2) : [];
-      if (!name || !company || AGO.test(company.text) || ABOUT.test(name.name)) { unread++; continue; }
+      if (!name || !company || AGO.test(company.text) || ABOUT.test(name.name)) { unread.push(card.to.url); continue; }
       seen.add(card.key);
       const to = companyOf(company.links), words = L.linesOf(page, card.block).filter(l => !l.said).map(l => l.text).join(' ');
       jobs.push({url: card.to.url, role: name.name.slice(0, 240), company: company.text.slice(0, 200), ...(to ? {company_url: `${to.url}/`} : {}), location: place && !AGO.test(place.text) ? place.text.slice(0, 240) : '',
         date_posted: '', date_posted_estimate: posted(words), description: words.slice(0, 6500), description_truncated: true});
       if (jobs.length >= 40) break;
     }
-    if (!jobs.length || unread > jobs.length / 2) return refuse('its jobs do not say what they are for sure');
-    return {value: {...base, jobs, empty: false, loading: false, signature: jobs.map(j => j.url).join('|'), hasNext: L.goesOn(page, current(page) || base.page) === true}};
+    if (!jobs.length || unread.length > jobs.length / 2) return refuse('its jobs do not say what they are for sure');
+    return {value: {...base, jobs, ...(unread.length ? {unread} : {}), empty: false, loading: false, signature: jobs.map(j => j.url).join('|'), hasNext: L.goesOn(page, current(page) || base.page) === true}};
   };
   /**
    * Where each card is one link around everything, nothing in it says which line is its title: the first line is, when
@@ -89,7 +89,7 @@
     if (abouts.length !== 1) return refuse('no one "About the job" on the page');
     const about = abouts[0], plain = page.lines.filter(l => l.i < about.i && !l.said && !l.control);
     // The ad's head: its title, and its company as a link to its page near it.
-    const [role, company] = alone ? L.titled().split(/\s+\|\s+/) : [];
+    const parts = alone ? L.titled().split(L.titled().includes(' | ') ? /\s+\|\s+/ : /\s+[-–—]\s+(?=(?:(?!\s[-–—]\s).)*$)/) : [], [role, company] = parts;
     const mine = page.links.filter(k => k.to?.key === want.key && k.block.from < about.i), told = mine.filter(k => page.lines.slice(k.block.from, k.block.to).length === 1).at(-1);
     let title;
     if (role && company) {
@@ -110,7 +110,7 @@
     const {text, more} = body(page, about);
     if (!text) return refuse('the ad has no text yet');
     const closed = page.lines.some(l => l.i > from && l.i <= from + 14 && /^no longer accepting applications$/i.test(l.text));
-    return {value: {url: want.url, role: bare(title.text).slice(0, 240), company: its[0].text.slice(0, 200), company_url: `${companyOf(its[0].links).url}/`, location: place && !own(place) ? place.slice(0, 240) : '',
+    return {value: {url: want.url, role: (role && lower(role) === lower(bare(title.text)) ? role : bare(title.text)).slice(0, 240), company: (company || its[0].text).slice(0, 200), company_url: `${companyOf(its[0].links).url}/`, location: place && !own(place) ? place.slice(0, 240) : '',
       date_posted: '', date_posted_estimate: when >= 0 ? posted(facts[when]) : '', description: text.slice(0, 20000), description_html: '',
       description_truncated: more || text.length > 20000, closed}};
   };

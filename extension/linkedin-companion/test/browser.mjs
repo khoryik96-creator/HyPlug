@@ -29,7 +29,7 @@ export const plain = value => (value === undefined ? value : JSON.parse(JSON.str
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
   hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}, session = {},
-  open = [], justLoaded = false, sample = null, home = '', took = undefined} = {}) {
+  open = [], justLoaded = false, sample = null, home = '', took = undefined, second = undefined} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   // open: other tabs already open when the worker starts (after an install, update or reload).
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}],
@@ -74,6 +74,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
         if (files) {
           if (!tab || tab.discarded) throw Error(`No tab with id: ${target.tabId}.`);
           calls.injected.push({tabId: target.tabId, files: [...files], world: world || 'ISOLATED'}); // files put into a tab, in order
+          if (files[0] === 'lasting.js') { tab.lasting = true; return [{}]; } // the second way's own files
           tab.reader = (tab.reader || 0) + 1; return [{}];
         }
         if (world === 'MAIN') return [{result: args === undefined && func.length === 0 && tab.noted ? tab.noted : undefined}]; // the page's own world: what it noted
@@ -89,6 +90,14 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
         if (func?.name === 'takeFind') {
           calls.taken.push({tabId: target.tabId});
           return [{result: took === undefined ? !!tab.reader : typeof took === 'function' ? plain(took(tab, calls.taken.length - 1)) : plain(took)}];
+        }
+        // 1.27.0: the second way of reading (secondway.js): what it says of the page, a value or a function of the tab, what
+        // it is asked, and how many times it was asked before ({value, lines}, {refused} or {loading}; undefined: refused).
+        if (func?.name === 'lastingThere') return [{result: !!tab.lasting}];
+        if (func?.name === 'readLasting') {
+          calls.second.push({tabId: target.tabId, read: args[0], args: plain(args[1])});
+          const says = typeof second === 'function' ? second(tab, {read: args[0], args: plain(args[1])}, calls.second.length - 1) : second;
+          return [{result: plain(says) ?? {refused: 'not in this test'}}];
         }
         if (func?.name === 'pageSample') {
           calls.sampled.push({tabId: target.tabId, asked: plain(args[0]), ...(args[1]?.words2 || args[1]?.found ? {how: plain(args[1])} : {})});
@@ -129,7 +138,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   }
   // Shortcuts, capture and the toolbar icon. hyplug(tabId, ask) is the HyPlug
   // page's answer through bridge.js (undefined: no bridge in that tab).
-  const calls = {asked: [], captured: [], chosen: [], focused: [], injected: [], given: [], sampled: [], served: [], builtin: [], taken: []};
+  const calls = {asked: [], captured: [], chosen: [], focused: [], injected: [], given: [], sampled: [], served: [], builtin: [], taken: [], second: []};
   const icon = {text: '', title: '', color: ''};
   chrome.action = {
     setBadgeText: async ({text}) => { icon.text = text; },

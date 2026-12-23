@@ -34,7 +34,7 @@
  * - agrees(name, slug): whether an address has the name's words.
  */
 (() => {
-  const HOST = 'www.linkedin.com';
+  const HOST = 'www.linkedin.com', LINKEDIN = /^(?:www|[a-z]{2})\.linkedin\.com$/; // a country's own LinkedIn (my.linkedin.com) has the same pages
   const compact = v => String(v ?? '').replace(/[\s\u00a0\u200b-\u200f\u2060\ufeff]+/g, ' ').trim();
   const lower = v => compact(v).toLocaleLowerCase();
 
@@ -50,7 +50,7 @@
   function address(value, base = location.href) {
     let u;
     try { u = new URL(value, base); } catch { return null; }
-    if (!/^https?:$/.test(u.protocol) || u.hostname !== HOST || u.username || u.password || u.port) return null;
+    if (!/^https?:$/.test(u.protocol) || !LINKEDIN.test(u.hostname) || u.username || u.password || u.port) return null;
     const parts = u.pathname.split('/').filter(Boolean), [first, second = '', ...rest] = parts;
     const of = (kind, id, url, page) => ({kind, id, key: `${kind}/${decoded(id).toLowerCase()}`, url, page: page.join('/').toLowerCase()});
     if (KINDS[first] && /^[^\s\\]+$/.test(decoded(second)) && second) return of(KINDS[first], second, `https://${HOST}/${first}/${second}`, rest);

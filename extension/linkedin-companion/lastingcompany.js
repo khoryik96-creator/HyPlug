@@ -45,12 +45,14 @@
     }
     const among = new Set(others), numbered = page.links.filter(k => k.to?.ids);
     const heads = L.heads(page, [...others, ...numbered, ...page.links.filter(k => k.to?.kind === 'person')]).filter(h => h.no);
-    const has = b => L.inBlock(b, line.i);
+    // The name can stand on the page more than once (a bar that stays as one scrolls): near any of them is near it.
+    const said = plain.filter(l => lower(l.text) === lower(line.text)), has = b => said.some(l => L.inBlock(b, l.i));
     const isOwn = (from, i, link) => {
       for (let b = from; b && !has(b); b = b.up) if (L.linksOf(page, b).some(k => among.has(k))) return false;
       return !heads.some(h => { let b = from; while (b && b !== h.block) b = b.up; return !!b && (h.line.said || i > h.line.i) && i <= h.end && !(link && has(from)); });
     };
-    return {name: line.text, line, own: x => (x.block ? isOwn(x.block, x.block.from, true) : isOwn(x.up, x.i))};
+    // Drawn in capitals, the page's title has it as it is written.
+    return {name: title || line.text, line, own: x => (x.block ? isOwn(x.block, x.block.from, true) : isOwn(x.up, x.i))};
   }
 
   L.reads.company_people = (args, page) => {
@@ -70,7 +72,7 @@
 
   // ---- About
 
-  const LABEL = /^(industry|industries|company size|website|headquarters|type|company type|founded|specialties|phone|verified page|verified since|locations?)\s*:?$/i;
+  const LABEL = /^[^\p{L}\d]*(industry|industries|company size|website|headquarters|type|company type|founded|specialties|phone|verified page|verified since|locations?)[^\p{L}\d]*$/iu;
   const URLISH = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i;
   /** The labels in a run of lines, each with the lines after it: the run that has most, or null when two have as many. */
   function facts(lines) {
@@ -101,7 +103,11 @@
     }
     const size = /^[\d,.+km\s–-]+employees?/i.exec(out['company size'])?.[0] || '';
     const before = mine.slice(0, run.at), head = before.findLastIndex(l => /^(?:overview|about us)$/i.test(l.text) && l !== c.line);
-    const about = head < 0 ? '' : compact(before.slice(head + 1).map(l => l.text).join(' '));
+    // A few words each after the last whole sentence are labels and values of a kind not known here, not the overview's.
+    let text = head < 0 ? [] : before.slice(head + 1).map(l => l.text);
+    const last = text.findLastIndex(t => /[.!?…]["'”’)]?$/.test(t) || t.split(' ').length > 8);
+    if (last >= 0 && text.slice(last + 1).every(t => t.split(' ').length <= 6)) text = text.slice(0, last + 1);
+    const about = compact(text.join(' '));
     return {value: {name: c.name.slice(0, 200), industry: out.industry, size, website: out.website, headquarters: out.headquarters, about: about.slice(0, 4000)}};
   };
 
@@ -115,19 +121,19 @@
     // Nothing found, or another spelling's results: no company of this name.
     if (L.nothing(page, list.cards) || L.respelt(page)) return {value: {companies: [], empty: true}};
     const companies = [], seen = new Set();
-    let unread = 0;
+    const unread = [];
     for (const card of list.cards) {
       if (card.to.kind !== 'company' || seen.has(card.key)) continue;
       const name = L.nameOf(page, card);
-      if (!name) { unread++; continue; }
+      if (!name) { unread.push(`${card.to.url}/`); continue; }
       if (all && !lower(name.name).includes(lower(args.name))) continue;
       seen.add(card.key);
       const line = L.saysAfter(page, card, name, 1)[0];
       companies.push({url: `${card.to.url}/`, name: name.name.slice(0, 200), subtitle: (line?.text || '').slice(0, 300)});
       if (companies.length >= 10) break;
     }
-    if (!companies.length || unread > companies.length / 2) return refuse('no result says its name for sure');
-    return {value: {companies, empty: false}};
+    if (!companies.length || unread.length > companies.length / 2) return refuse('no result says its name for sure');
+    return {value: {companies, empty: false, ...(unread.length ? {unread} : {})}};
   };
   L.company = company;
 })();

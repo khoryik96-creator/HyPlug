@@ -74,6 +74,30 @@
   let openedAt = 0;
 
   /**
+   * The profile's own top part, by its address, title and words (lastingpeople.js, 1.27.0): {name, blocks, controls}, or
+   * null when it cannot be told. Told, only a More in it is pressed; not told, and LinkedIn's marks for the page's main
+   * part gone too, none is: the site's bar and a post have one each.
+   */
+  function topPart(url) {
+    const L = globalThis.HyplugLasting;
+    if (!L) return null;
+    try { const top = L.top(L.look(), url); return top.name ? top : null; } catch { return null; }
+  }
+  const within = (el, block) => { for (let n = el; n; n = n.parentNode || n.host) if (n === block) return true; return false; };
+  /** "Save to PDF" by its words alone, in a menu opened a moment ago that LinkedIn drew of plain parts. */
+  function saidPdf() {
+    if (!tried.size) return null;
+    const all = deepAll('*').filter(isPdfItem);
+    return all.find(el => !all.some(o => o !== el && el.contains(o))) || null;
+  }
+
+  /** The More buttons of the profile's own top part: today's places, else what is a button there that says More. */
+  function moresOf(top) {
+    const found = deepAll(clickable()).filter(el => isMore(el) && top.blocks.some(b => within(el, b.el)));
+    return found.length ? found : top.controls.filter(c => /^more(?: actions)?$/i.test(c.label || c.words) && visible(c.el)).map(c => c.el);
+  }
+
+  /**
    * One step towards the PDF: {clicked} once "Save to PDF" was clicked;
    * {loading} while the profile or its More menu is still opening (each of
    * the profile's More buttons is opened in turn, top-most first, until one
@@ -84,14 +108,14 @@
     const problem = issue();
     if (problem) return {blocked: problem};
     if (profileURL(location.href).toLowerCase() !== String(expectedURL).toLowerCase()) return {failed: true};
-    const main = document.querySelector('main') || document.body;
-    if (!main || text(main).length < 30) return {loading: true, step: 'profile'};
-    const name = text(main.querySelector('h1') || document.querySelector('h1')).slice(0, 150);
-    const item = deepAll(clickable()).filter(isPdfItem).pop(); // the menu's own (innermost) one
+    const landmark = document.querySelector('main'), main = landmark || document.body, top = topPart(expectedURL);
+    if (!main || !top?.blocks && text(main).length < 30) return {loading: true, step: 'profile'};
+    const name = (top?.name || text(main.querySelector('h1') || document.querySelector('h1'))).slice(0, 150);
+    const item = deepAll(clickable()).filter(isPdfItem).pop() || saidPdf(); // the menu's own (innermost) one
     if (item) { press(item.closest(own('pdf.menuItem')) || item); return {clicked: true, name}; }
     // A More opened a moment ago: its menu is given time to draw before the next is tried.
     if (openedAt && Date.now() - openedAt < 2500) return {loading: true, step: 'menu', name};
-    const mores = deepAll(clickable()).filter(isMore);
+    const mores = top?.blocks ? moresOf(top) : landmark || !globalThis.HyplugLasting ? deepAll(clickable()).filter(isMore) : [];
     const outer = mores.filter(el => !mores.some(o => o !== el && o.contains(el)));
     // One already open (opening by itself, or by the recruiter): its menu is still drawing, never clicked shut.
     const open = outer.find(el => el.getAttribute('aria-expanded') === 'true' && !tried.has(el));

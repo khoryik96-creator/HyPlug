@@ -23,7 +23,7 @@
   const FULL = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'sept'];
   const TYPE = /^(?:full-time|part-time|self-employed|freelance|contract(?: \S+)?|internship|apprenticeship|seasonal|temporary|casual|permanent(?: \S+)?)$/i;
   const LASTED = /(?:^|·\s*)(?:(\d{1,2})\s*yrs?)?\s*(?:(\d{1,2})\s*mos?)?(?:less than a year)?$/i;
-  const RANGE = /^((?:[A-Za-z]+\.? )?(?:19|20)\d{2})\s*[-–—]\s*(present|(?:[A-Za-z]+\.? )?(?:19|20)\d{2})(?:\s*·\s*(.*))?$/i;
+  const RANGE = /^((?:[A-Za-z]+\.? )?(?:19|20)\d{2})\s*(?:[-–—]|to|until)\s*(present|now|(?:[A-Za-z]+\.? )?(?:19|20)\d{2})(?:\s*[·•|,(]\s*(.*?)\)?)?$/i;
   const OVER = /^(?:education|volunteer(?:ing)?(?: experience)?|licenses(?: & certifications)?|skills|projects|courses|honors & awards|languages|publications|organizations|recommendations)$/i;
 
   /** "Jan 2020", "2017": {value: "2020-01", year, month (0: not said), order}. */
@@ -36,7 +36,7 @@
   function range(text) {
     const m = RANGE.exec(compact(text));
     if (!m) return null;
-    const start = date(m[1]), current = /^present$/i.test(m[2]), end = current ? null : date(m[2]);
+    const start = date(m[1]), current = /^(?:present|now)$/i.test(m[2]), end = current ? null : date(m[2]);
     return start && (current || end && end.year * 12 + (end.month || 12) >= start.order) ? {start, end, current, lasted: /\d+\s*(?:yrs?|mos?)\b|less than/i.test(m[3] || '')} : null;
   }
   const months = text => { const m = LASTED.exec(compact(text)); return m && (m[1] || m[2]) ? Number(m[1] || 0) * 12 + Number(m[2] || 0) : 0; };
@@ -110,15 +110,18 @@
   L.reads.experience = (args, page) => {
     const got = experience(page, args.url);
     if (got.refused) return got;
-    if (got.entries.some(e => e.partial)) return drawing;
-    const left = L.address(args.left || 'x:')?.key, roles = [];
+    return got.entries.some(e => e.partial) ? drawing : {value: {roles: held(got, L.address(args.left || 'x:')?.key)}};
+  };
+  /** The roles held now, at a company with a page, but for one at the company they left: three at most. */
+  function held(got, left) {
+    const roles = [];
     for (const e of got.entries) {
       const now = e.roles.filter(r => r.current).sort((a, b) => a.start.order - b.start.order)[0];
       if (!now || e.to?.kind !== 'company' || e.to.key === left || roles.some(r => r.company_url === `${e.to.url}/`)) continue;
       roles.push({company_url: `${e.to.url}/`, company_name: e.name.slice(0, 200), title: now.title.slice(0, 200), since: now.start.value});
     }
-    return {value: {roles: roles.slice(0, 3)}};
-  };
+    return roles.slice(0, 3);
+  }
 
   // ---- Someone's time at one company: the rules of today's reader (reader.js readHRJoined).
 
@@ -147,7 +150,9 @@
     if (mine.some(e => e.hidden)) return refuse('more roles there than the page shows');
     const times = mine.map(e => time(e.roles)), now = times.filter(t => t?.current);
     if (times.includes(null) || now.length > 1 || !now.length && times.length > 1) return refuse('more than one time there');
-    return {value: {...(now[0] || times[0]), ...(there.length ? {} : {by_name: true})}};
+    const is = now[0] || times[0];
+    // Their time there ended: where they work now, from the same page.
+    return {value: {...is, ...(there.length ? {} : {by_name: true}), ...(is.current ? {} : {moved: held(got, keys[0])})}};
   };
   Object.assign(L, {experience, range});
 })();

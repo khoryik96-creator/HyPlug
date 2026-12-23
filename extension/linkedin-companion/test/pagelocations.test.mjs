@@ -117,9 +117,14 @@ test('a read LinkedIn redraws mid-way is read again, twice at most, then said to
   assert.equal((await gone.send(check)).result.joined, '2019-04', 'the page drawn again under the script: read again');
 
   let tries = 0;
-  const broken = browser({page: (tab, args) => (args.length === 2 ? [] : (tries++, {failed: true}))});
-  assert.match((await broken.send(check)).error, /could not be confirmed/);
-  assert.equal(tries, 3, 'read once, then again twice');
+  const page = (tab, args) => (args.length === 2 ? [] : (tries++, {failed: true}));
+  const other = browser({page, second: {refused: 'the address is another page', disagree: true}});
+  assert.match((await other.send(check)).error, /could not be confirmed/);
+  assert.equal(tries, 3, 'another page than the one asked for: read once, then again twice');
+  // Not for sure another page (1.27.0): waited for as long as the second way of reading needs, no longer.
+  tries = 0;
+  assert.match((await browser({page}).send(check)).error, /could not be confirmed/);
+  assert.equal(tries, 16);
 });
 
 test('how the reads went is told to HyPlug (counts and the failed page\'s private sample only), then forgotten', async () => {

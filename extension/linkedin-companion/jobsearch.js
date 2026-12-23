@@ -187,8 +187,16 @@
       const took = list ? await reads.takeFind(tabId) : null; // how this read found its places, on its own
       // A list still loading is counted once the run ends still so (stillLoading); the jobs read are checked (readtab.js).
       if (bound) bound.loading = list && out?.loading === true ? took : null;
+      if (list && (out === LAYOUT || out?.loading === true)) {
+        const other = await otherWay(tabId, out, took); // the second way (secondway.js, 1.27.0)
+        if (other) return other;
+      }
       if (out === LAYOUT || (list && Array.isArray(out?.jobs) && out.loading !== true)) {
-        if (out !== LAYOUT && await reads.checkedRead(null, tabId, 'job_search', out, took)) return out;
+        if (out !== LAYOUT) {
+          const good = await reads.agreedRead(null, tabId, 'job_search', SEARCH, out, took,
+            async () => { const v = await runOnce(tabId, method, values); return Array.isArray(v?.jobs) && v.loading !== true ? v : null; });
+          if (good.value) { second = null; if (bound) bound.good = true; return good.value; }
+        }
         const again = list ? await reads.fellBack(null, tabId, 'job_search', id => runOnce(id, method, values), took) : null;
         if (again) return again;
         await failedRead('job_search', tabId, took);
@@ -197,6 +205,27 @@
       if (out !== REFRESH && out?.loading !== true) void pages.note('job_search', true);
       return out;
     }
+  }
+  const SEARCH = {read: 'job_search', args: {}};
+  let second = null; // the second way's looks at one page of a run: {tabId, url, rescuer}
+  /**
+   * The list as the second way reads it, once today's reader gave nothing for a fair wait (HyPlug asks every half second;
+   * a list it cannot read at all is waited for here; twice as long in a run whose lists today's reader read). Only what is drawn: the companion scrolls and turns pages by
+   * today's reader alone, so there is no next page.
+   */
+  async function otherWay(tabId, out, took) {
+    const ways = globalThis.hyplugSecondWay, {url} = await chrome.tabs.get(tabId).catch(() => ({}));
+    if (second?.tabId !== tabId || second.url !== url) second = {tabId, url, rescuer: ways.rescuer('job_search', SEARCH, bound?.good ? ways.FAIR * 2 : ways.FAIR)};
+    for (let n = 0; n < (out === LAYOUT ? ways.FAIR + ways.SAME : 1); n++) {
+      if (n) await pause(500);
+      if (current?.cancelled) return null;
+      const value = await second.rescuer.look(tabId, out);
+      if (!value) continue;
+      if (bound) bound.loading = null;
+      await globalThis.hyplugReadTab.secondRead(null, tabId, 'job_search', took);
+      return {...value, hasNext: false, atBottom: true};
+    }
+    return null;
   }
   const LAYOUT = Symbol('layout'); // the read broke under a page not as expected
 
@@ -379,9 +408,11 @@
     }, [url], 'The LinkedIn job ad could not be read. Refresh it and try again.');
     // The ad read again with the companion's own places, when it was read with HyPlug's fixes (readtab.js): with its text.
     const again = took => reads.fellBack(null, tabId, 'job_ad', async () => {
-      const out = await pick(), got = out?.value && out.value.from_card !== true ? ad(out.value, url) : null;
+      const out = await pick(), got = whole(out);
       return got?.description ? got : {loading: true};
     }, took);
+    const spec = {read: 'job_ad', args: {url}}, second = globalThis.hyplugSecondWay.rescuer('job_ad', spec);
+    const whole = out => (out?.value && out.value.from_card !== true ? ad(out.value, url) : null);
     let redraws = 0, took = null;
     for (let poll = 0; poll < READ_POLLS; poll++) {
       if (!(await stillShown())) throw safeError('The LinkedIn tab moved to another job. Nothing was saved; try again.');
@@ -397,15 +428,19 @@
       // Only the results card (reader.js readJobPick: the ad beside it not drawn yet): its summary is never the ad's text.
       const card = out?.value?.from_card === true;
       if (read && !card && (read.description || poll >= 8)) { // the text can draw after the title
-        const good = await reads.checkedRead(null, tabId, 'job_ad', read, took) || await again(took);
+        const held = await reads.agreedRead(null, tabId, 'job_ad', spec, read, took, () => pick().then(whole, () => null));
+        if (!(await stillShown())) throw safeError('The LinkedIn tab moved to another job. Nothing was saved; try again.');
+        const good = held.neither ? null : held.value || await again(took);
         if (good) return good;
         await failedRead('job_ad', tabId, took);
-        throw safeError('LinkedIn showed this job ad in a way the companion could not read for sure. Nothing was saved; try again.');
+        throw safeError(held.neither ? globalThis.hyplugSecondWay.DISAGREE : 'LinkedIn showed this job ad in a way the companion could not read for sure. Nothing was saved; try again.');
       }
+      const other = ad(await second.look(tabId, out?.value), url); // nothing but a card, or no ad: the second way
+      if (other?.description) { await reads.secondRead(null, tabId, 'job_ad', took); return other; }
       // Only the card, never the ad (1.26.0): worked, and doubted, with the page's sample (once a day), so HyPlug hears of it.
       if (read && card && poll === READ_POLLS - 1) {
-        const whole = await again(took);
-        if (whole) return whole;
+        const full = await again(took);
+        if (full) return full;
         const sample = (await pages.wants('job_ad', 'doubted')) ? await pages.sampleOf(tabId, {}, 'failed') : null;
         await pages.note('job_ad', true, sample, {took, doubted: true});
         return {...read, description: '', truncated: false, from_card: true};

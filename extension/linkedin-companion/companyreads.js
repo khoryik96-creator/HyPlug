@@ -24,6 +24,7 @@ async function companySearch(op, args) {
   url.searchParams.set('keywords', name);
   url.searchParams.set('origin', 'SWITCH_SEARCH_VERTICAL');
   op.asked = {company: name};
+  op.second = {read: 'company_search', args: {name}}; // the second way of reading it (secondway.js)
   const value = await withTab(op, url.href, tabId => injectCompany(tabId, n => {
     try { return globalThis.HiringplugCompany.readSearch(n); } catch { return {failed: true}; }
   }, [name], 'The LinkedIn results could not be read.'), undefined,
@@ -48,6 +49,7 @@ async function companyAbout(op, args) {
   let slug = '';
   try { slug = decodeURIComponent(/\/company\/([^/]+)\//.exec(args.company_url)?.[1] || '').replace(/[-_]+/g, ' ').replace(/\d+/g, '').replace(/\s+/g, ' ').trim(); } catch { /* none */ }
   if (slug.length >= 4) op.asked = {company: slug};
+  op.second = {read: 'company_about', args: {url: args.company_url}};
   const value = await withTab(op, args.company_url + 'about/', tabId => injectCompany(tabId, u => {
     try { return globalThis.HiringplugCompany.readAbout(u); } catch { return {failed: true}; }
   }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.'));

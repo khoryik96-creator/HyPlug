@@ -18,6 +18,7 @@
   const {compact, lower, own, suggests, bare, named, MUTUAL, NOTHING} = L;
   const COUNT = /^(?:about |showing )?[\d,.]+[km]?\+? (?:\w+ )?results?\b/i;
   const RESPELT = /^\W*(?:showing results for|did you mean|search instead for|including results for)\b/i; // LinkedIn searched for other words
+  const PAID = /^(?:promoted|sponsored|ad|advertisement)$/i; // (LinkedIn's jobs are results, promoted or not)
   const LONE = /^(?:promoted|sponsored|ads?)$/i; // a badge on one card, the head of several
 
   const after = (link, i) => link.block.from > i;
@@ -72,6 +73,7 @@
       if (!block) continue;
       const its = L.linksOf(page, block).filter(x => among.has(x));
       its.forEach(x => taken.add(x));
+      if (!kinds.includes('job') && L.linesOf(page, block).some(l => PAID.test(l.text))) continue; // an advert among the results
       found.push({key: k.to.key, to: k.to, links: its, block});
     }
     // A line after a card's first link, in that card, is the card's own; any other that heads a list, and is not about the search, is unknown.

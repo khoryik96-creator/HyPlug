@@ -32,7 +32,7 @@ export function liveBrowser({html, draw = () => undefined, ready = () => undefin
     const {func, args = []} = details, name = func.name;
     if (name === 'useFind') b.calls.given.push({tabId: tab.id, find: plain(args[0]), served: plain(args[1]?.served || {})});
     if (name === 'useBuiltin') b.calls.builtin.push({tabId: tab.id});
-    if (details.args && !['useFind', 'pageSample'].includes(name)) { // a read
+    if (details.args && !['useFind', 'pageSample', 'readLasting'].includes(name)) { // a read (the second way's look is not one)
       const n = reads.get(tab.id) || 0;
       reads.set(tab.id, n + 1);
       draw(window, n);

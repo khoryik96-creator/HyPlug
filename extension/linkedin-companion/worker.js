@@ -220,12 +220,15 @@ async function currentRoles(tabId, url, leftCompany, op) {
     const result = await injectReader(tabId, 'roles.js', () => !!globalThis.HiringplugRoles && !!globalThis.HyplugFind, (u, c) => {
       try { return globalThis.HiringplugRoles.readCurrentRoles(u, c); } catch { return []; }
     }, [url, leftCompany], '');
-    const read = {result};
-    const text = (v, n) => typeof v === 'string' && v.length <= n;
-    return (Array.isArray(read?.result) ? read.result : []).filter(r => r && companyRe.test(r.company_url) && text(r.company_name, 200) && r.company_name &&
-      text(r.title, 200) && typeof r.since === 'string' && /^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/.test(r.since)).slice(0, 3)
-      .map(r => ({company_url: r.company_url, company_name: r.company_name, title: r.title, since: r.since}));
+    return shownRoles(result);
   } catch { if (op) op.readFailed = true; return []; }
+}
+/** Roles as read from the page, as HyPlug takes them: three at most, each with its company's page. */
+function shownRoles(list) {
+  const text = (v, n) => typeof v === 'string' && v.length <= n;
+  return (Array.isArray(list) ? list : []).filter(r => r && companyRe.test(r.company_url) && text(r.company_name, 200) && r.company_name &&
+      text(r.title, 200) && typeof r.since === 'string' && /^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/.test(r.since)).slice(0, 3)
+    .map(r => ({company_url: r.company_url, company_name: r.company_name, title: r.title, since: r.since}));
 }
 
 // LinkedIn's number for a company, from its People page. A page that links only to the people of several pages
@@ -236,6 +239,7 @@ async function currentRoles(tabId, url, leftCompany, op) {
 async function companyId(op, args) {
   if (!companyRe.test(args.company_url || '')) throw safeError("Add the company's LinkedIn page in HyPlug first.");
   let since = 0;
+  op.second = {read: 'company_people', args: {url: args.company_url}}; // the second way of reading it (secondway.js)
   const value = await withTab(op, args.company_url + 'people/', async tabId => {
     const read = await inject(tabId, expected => {
       try { return globalThis.SourcerReader.readHRCompany(expected, '', true); } catch (e) { return /^LinkedIn (?:needs|is showing)/.test(e?.message) ? {blocked: e.message.replace(/ The agent will stop\.$/, ' Nothing was read.')} : {failed: true}; }
@@ -259,6 +263,7 @@ async function companyId(op, args) {
 // since when (Experience page). Two background tabs, one after the other.
 async function profile(op, args) {
   if (!profileRe.test(args.url || '')) throw safeError('Enter their LinkedIn profile (linkedin.com/in/…) first.');
+  op.second = {read: 'profile', args: {url: args.url}};
   const top = await withTab(op, args.url + '/', tabId => inject(tabId, url => {
     try { return globalThis.SourcerReader.readProfile(url); } catch (e) { return /^LinkedIn (?:needs|is showing)/.test(e?.message) ? {blocked: e.message.replace(/ The agent will stop\.$/, ' Nothing was read.')} : {failed: true}; }
   }, [args.url], 'The LinkedIn profile could not be read.'), undefined,
@@ -267,13 +272,13 @@ async function profile(op, args) {
   const name = clip(top.name, 150);
   if (!name) throw safeError('LinkedIn showed no name on this profile.');
   if (op.cancelled) throw safeError('The check was stopped. Nothing more was saved.');
-  let roles = [];
-  await withTab(op, args.url + '/details/experience/', async tabId => {
-    roles = await currentRoles(tabId, args.url, '', op);
+  op.second = {read: 'experience', args: {url: args.url, left: ''}, empty: v => !v.roles?.length};
+  const {roles} = await withTab(op, args.url + '/details/experience/', async tabId => {
+    const found = await currentRoles(tabId, args.url, '', op);
     // The Experience page can draw its roles after the page loads: wait a little for them.
-    return roles.length || ++op.rolePolls > 12 ? {roles} : {loading: true};
+    return found.length || ++op.rolePolls > 12 ? {roles: found} : {loading: true};
   });
-  return {url: args.url, name, roles};
+  return {url: args.url, name, roles: shownRoles(roles)};
 }
 
 // One page of a people search at a company (Find HR): the people whose title
@@ -299,13 +304,16 @@ async function peoplePage(op, args) {
   let waiting = '';
   let shown = [], said = [], bar = true;
   let value;
+  const pinned = {company_id: args.company_id, geo_id: args.geo_id || ''};
+  // Never for a page whose filter bar offers the company without having chosen it: LinkedIn did not apply it (reader.js).
+  op.second = {read: 'people_search', args: {company: args.company_name, country: args.country || '', keywords: args.keywords, pinned}, not: last => !!last?.wait_stage};
   op.asked = {company: args.company_name, country: args.country || '', keywords: `${args.keywords}, ${args.query}`}; // kept as {{company}}... in a failed page's sample
   try {
     value = await withTab(op, url.href, async tabId => {
       // The numbers in the search's address (companion 1.24.0): the company's, from its LinkedIn page, and the country's.
       const read = await inject(tabId, (company, country, keywords, pinned) => {
         try { return globalThis.SourcerReader.readHRSearch(company, country, keywords, pinned); } catch (e) { return /^LinkedIn (?:needs|is showing)/.test(e?.message) ? {blocked: e.message.replace(/ The agent will stop\.$/, ' Nothing was read.')} : {failed: true}; }
-      }, [args.company_name, args.country || '', args.keywords, {company_id: args.company_id, geo_id: args.geo_id || ''}], 'The LinkedIn results could not be read.');
+      }, [args.company_name, args.country || '', args.keywords, pinned], 'The LinkedIn results could not be read.');
       waiting = read?.wait_stage || '';
       const words = list => (Array.isArray(list) ? list.filter(l => typeof l === 'string' && l).slice(0, 8) : []);
       shown = words(read?.shown); said = words(read?.said); bar = read?.bar !== false;
@@ -341,14 +349,14 @@ async function employment(op, args) {
     ? args.company_names.filter(n => typeof n === 'string' && n.trim() && n.length <= 200).slice(0, 3) : [];
   let moves = [];
   let absent = 0;
+  op.second = {read: 'employment', args: {url: args.url, company_url: args.company_url, id: args.company_id, names}};
   const value = await withTab(op, args.url + '/details/experience/', async tabId => {
     const read = await inject(tabId, (url, company, id, known) => {
       try { return globalThis.SourcerReader.readHRJoined(url, company, id, known); } catch (e) { return /^LinkedIn (?:needs|is showing)/.test(e?.message) ? {blocked: e.message.replace(/ The agent will stop\.$/, ' Nothing was read.')} : {failed: true}; }
     }, [args.url, args.company_url, args.company_id, names], 'The LinkedIn profile could not be read.');
     // Every role shown with its dates, none at the company's page: twice in a row, so not a page still drawing.
     if (read?.absent === true) { // (a role matching by name is never absent)
-      if (++absent >= 2) throw safeError("Their LinkedIn Experience shows no role at this company's LinkedIn page, nor one typed in under the company's name. Check the company's LinkedIn page and name in HyPlug, or update the contact by hand.");
-      return {loading: true};
+      return ++absent >= 2 ? {absent: true} : {loading: true};
     }
     absent = 0;
     // Their time there ended: where they work now, from the same page (best effort).
@@ -362,6 +370,7 @@ async function employment(op, args) {
     roles: 'LinkedIn did not finish showing their roles. Check again.',
     dates: "LinkedIn did not show the dates of their role at this company. Check again.",
   })[last?.wait] || 'LinkedIn did not finish loading. Check again.');
+  if (value.absent === true) throw safeError("Their LinkedIn Experience shows no role at this company's LinkedIn page, nor one typed in under the company's name. Check the company's LinkedIn page and name in HyPlug, or update the contact by hand.");
   const {joined, left, current: now} = value;
   if (!dateRe.test(joined) || !dateRe.test(left) || ![true, false, null].includes(now) ||
       (now === true && (!joined || left)) || (now === false && (!joined || !left)) || (now === null && (joined || left)) ||
@@ -369,7 +378,7 @@ async function employment(op, args) {
     throw safeError('The employment dates could not be confirmed.');
   }
   return {url: args.url, company_url: args.company_url, company_id: args.company_id, joined, left, current: now,
-    ...(value.by_name === true && names.length && now !== null ? {matched_by_name: true} : {}), ...(now === false ? {moved_to: moves} : {})};
+    ...(value.by_name === true && names.length && now !== null ? {matched_by_name: true} : {}), ...(now === false ? {moved_to: value.moved ? shownRoles(value.moved) : moves} : {})};
 }
 
 async function handle(message, sender) {
@@ -442,7 +451,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 // whose scripts are registered again with this version's files after an update (whatsappsetup.js); the side panel,
 // and its Add to HyPlug (sidepanelimport.js, 1.15.0).
 // Where things are on LinkedIn's pages, healed (1.26.0: the places, recipes and checks; reads in a tab, readtab.js).
-importScripts('linkedinwords.js', 'linkedinplaces.js', 'findcheck.js', 'findrecipe.js', 'linkedinfind.js', 'heal.js', 'readchecks.js', 'pagefallback.js', 'readtab.js',
+importScripts('linkedinwords.js', 'linkedinplaces.js', 'findcheck.js', 'findrecipe.js', 'linkedinfind.js', 'heal.js', 'readchecks.js', 'pagefallback.js', 'secondway.js', 'readtab.js',
   'companyreads.js');
 importScripts('pagelocations.js', 'profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js', 'sidepanel.js', 'sidepanelimport.js');
 // LinkedIn jobs for Job leads: a job search read page by page, and Save this job ad in the side panel (1.17.0).
