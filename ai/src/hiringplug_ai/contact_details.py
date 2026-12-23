@@ -374,7 +374,7 @@ def _labelled(m: re.Match[str]) -> tuple[str, bool] | None:
     sure = "+" in said or digits_of(said).startswith("0") or len(digits_of(said)) >= 10
     if sure:
         return number
-    if not (m.group("colon") or m.group("one") or m.group("tag")) or _from_to(said):
+    if not (m.group("colon") or m.group("one") or m.group("tag")) or from_to(said):
         return None  # "HP 5406 5412 switches", "calls by phone: 3000-4000 a month"
     counted = re.match(r"[ \t]+(?!or\b|and\b|e-?mail)[a-z]{3,}", m.string[m.end() :])
     return None if counted else number  # "Mobile: 5000-6010 users"
@@ -387,7 +387,7 @@ def is_labelled(before: str, said: str, after: str) -> bool:
     return any(m.start("n") < end and m.end("n") > at and _labelled(m) is not None for m in found)
 
 
-def _from_to(said: str) -> bool:
+def from_to(said: str) -> bool:
     """ "3000-4000", "1200 to 1500": round figures, one up to another."""
     two = re.fullmatch(r"\(?(\d{3,5})\s*(?:-|to)\s*(\d{3,5})", said.strip(), re.I)
     if two is None:
@@ -412,7 +412,7 @@ def _made_up(who: str) -> bool:
     """A messenger name by its look: "danalim88", "dana_lim", 60123456789."""
     who = who.strip(".-")
     if re.fullmatch(r"[\d.\-]+", who):
-        return len(digits_of(who)) >= 7 and not is_dates(who) and not _from_to(who)
+        return len(digits_of(who)) >= 7 and not is_dates(who) and not from_to(who)
     return bool(
         re.fullmatch(r"@?[a-z._\-]*[a-z]{3}[a-z._\-]*\d{1,8}|@?wxid_\w+|@?[a-z]+\d*_[a-z\d]+", who, re.I)
     )

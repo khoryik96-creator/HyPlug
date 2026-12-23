@@ -149,7 +149,20 @@ def test_the_box_at_the_top_is_the_first_real_jobs_again() -> None:
     assert (box["current_company"], box["current_position"]) == ("Contoh Logistik Sdn Bhd", "Senior Engineer")
 
 
-@pytest.mark.parametrize("dates", DATES)
+# The length beside them, and the two ends set apart, in less usual ways.
+ODD_DATES = [
+    "0215 to 0821 / 3 years",
+    "0215 to 0821 approx 6 years",
+    "0824 / 0426 (2年)",
+    "0221 > 0123 (1年3个月)",
+    "0908 → 0912 (4年)",
+    "0215 hingga 0821",
+    "070897 -> 250599 (32 mths)",
+    "03/2563 / 04/2565: 2 years",
+]
+
+
+@pytest.mark.parametrize("dates", [*DATES, *ODD_DATES])
 def test_a_job_or_a_school_with_real_dates_is_not_a_contact_detail(dates: str) -> None:
     job = {
         "date_range": dates,
@@ -165,7 +178,13 @@ def test_a_job_or_a_school_with_real_dates_is_not_a_contact_detail(dates: str) -
 
 @pytest.mark.parametrize(
     ("dates", "kinds"),
-    [("Part 1 to 2", ["personal"]), ("9101 to 1204", ["phone"]), ("9123 to 4567", ["phone"])],
+    [
+        ("Part 1 to 2", ["personal"]),
+        ("9101 to 1204", ["phone"]),
+        ("9123 to 4567", ["phone"]),
+        # A 0 in front makes no phone of what may be dates, set apart in a way not foreseen.
+        ("070897 .. 250599", ["phone"]),
+    ],
 )
 def test_a_job_with_odd_dates_and_nothing_else_is_told_and_stays(dates: str, kinds: list[str]) -> None:
     """It may be a real one: HyPlug takes nothing out, so a person looks at it."""
@@ -282,6 +301,87 @@ def test_a_number_that_is_surely_a_phone_goes_from_a_cv_made_earlier(said: str) 
     clean = contacts.swept(cv, identity=DANA, earlier=True)
     assert shows(clean) == []
     assert not re.search(r"6789|5432|5678|example", str([clean["summary_bullets"], clean["skills"]]))
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "WhatsApp me on 9553 9081 (SG)",
+        "Contact me at 9553 9081",
+        "My number is 138 5553 9081",
+        "Mobile 9553 9081 anytime",
+        "9553 9081 (SG)",
+        "SG: 9553 9081",
+        "(M) 9553 9081",
+        "Sila hubungi saya di 60125539081",
+        "Dana Lim 9553 9081",
+        "98555 39081, Dana Lim",
+        "Kuala Lumpur | 9553 9081",
+        "60125539081",
+        "018 to 9623746",  # CV Studio's writing of 018-9623746
+    ],
+)
+def test_a_number_hyplug_does_not_know_is_told_and_stays_in_a_cv_made_earlier(said: str) -> None:
+    """It has no "+" and no 0 in front: any figure looks so, so a person looks at it."""
+    alone = answer()
+    alone["summary_bullets"] = [said, "Site supervisor."]
+    assert shows(alone) == ["phone"]
+    assert contacts.swept(alone, identity=DANA, earlier=True) == alone, "nothing is taken out for it"
+    cv = leaked(FALSE_JOB, summary_bullets=alone["summary_bullets"])
+    clean = contacts.swept(cv, identity=DANA, earlier=True)
+    assert clean["work_experiences"] == answer()["work_experiences"], "the false job goes"
+    assert shows(clean) == ["phone"], "found again, so the clean CV is a person's to do"
+
+
+def test_a_company_with_a_superiors_number_is_told() -> None:
+    cv = answer()
+    cv["work_experiences"][0]["company"] = "Contoh Berhad, Farah Aziz 9553 9081"
+    assert shows(cv) == ["phone"]
+
+
+@pytest.mark.parametrize(
+    ("said", "left"),
+    [
+        ("someone@example.com 9553 9081", ""),
+        ("9553 9081 / someone@example.com", ""),
+        ("Kuala Lumpur | 60125539081 | Email: someone@example.com", "Kuala Lumpur"),
+        ("Tel: 019-876 5432 or 9553 9081", ""),
+        # Not beside it: words stand between.
+        ("Wrote to someone@example.com of 9553 9081 units", "Wrote to of 9553 9081 units"),
+        ("someone@example.com, staff no. 95539081", "staff no. 95539081"),
+    ],
+)
+def test_a_plain_number_beside_an_email_goes_with_it(said: str, left: str) -> None:
+    cv = answer()
+    cv["summary_bullets"] = ["Site supervisor.", said]
+    assert ("phone" in shows(cv)) is not bool(re.search(r"9081", left)), "told when it goes"
+    clean = contacts.swept(cv, identity=DANA, earlier=True)
+    assert clean["summary_bullets"] == ["Site supervisor.", *([left] if left else [])]
+    assert shows(clean) == []
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Processed 9553 9081 records a year.",
+        "Managed mobile sales of 95 539 081 a year.",
+        "HP: 3000-5000, kVA: 200",
+        "HP 5406 5412 switches",
+        "HS code 8517.12.0000, 8471.30.1000",
+        "Text 5000-6000 SMS a day",
+        "Forklift licence no. 8471 3012",
+        "Project 81234567, Contract 91234567",
+        "Contact centre of 40 for 81234567 accounts",
+        "Loan 9553908112 restructured",
+        "2015 2019, 201503 201906",
+    ],
+)
+def test_a_figure_of_the_work_is_not_told(said: str) -> None:
+    cv = answer()
+    cv["summary_bullets"] = [said]
+    cv["certifications"] = [said]
+    assert shows(cv) == []
+    assert contacts.swept(cv, identity=DANA, earlier=True) == cv
 
 
 def test_a_number_next_to_a_line_with_an_email_is_a_phone() -> None:

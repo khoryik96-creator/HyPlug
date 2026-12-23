@@ -526,10 +526,16 @@ sweep that lays a CV out would take out of it, so what is found is what is
 cleaned, and gone once it is: a text of several lines is read whole and line by
 line, and swept until nothing in it reads as one. A blind CV's line of blanked
 details read as a job counts too. Two cases are told but not cleaned. A job or
-school whose dates only look odd ("Part 1-2"), with nothing else on it that
-reaches anyone, may be real, so it stays and the CV is left to a person. So
+school whose dates only look odd ("Part 1-2", figures with a 0 in front), with
+nothing else on it that reaches anyone, may be real, so it stays and the CV is
+left to a person. So
 does a number that may be a registration's (`contact_doubt`): Go asks for such
-a CV with `earlier` set, which a person's own edit has not. (`shown_in` is for
+a CV with `earlier` set, which a person's own edit has not. A number that is
+not known and has no "+" or 0 in front ("WhatsApp me on 9553 9081",
+"60125539081") is told too when it stands after a phone's words, beside the
+candidate's name or alone in its field; it is taken out only right beside an
+email or another sure detail. In a CV cleaned of the rest it is found again, so
+that CV is a person's to do. (`shown_in` is for
 a file's text, where a number counts only when it is the candidate's; Go takes
 out what the agency's own templates say first.) Only the kinds
 found go back (`cv.contacts_found`), never the detail. Go then lists the CV and

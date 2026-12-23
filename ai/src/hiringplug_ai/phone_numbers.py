@@ -107,11 +107,17 @@ def is_dates(text: str) -> bool:
     return reads(0)
 
 
-# How long it lasted, beside the dates: "(2 years)", "| 2 yrs 1 mth", "(6 to month contract)" once "6-month".
+# How long it lasted, beside the dates: "(2 years)", "| 2 yrs 1 mth", "| 6y", "(6y 3m)", "(6 to
+# month contract)" once "6-month"; and at their end "(2年)", "2年3个月", never the "19年" of a year.
 _LASTED = re.compile(
-    r"(?<![\d/.])\d{1,2}(?:[.+]\d)?\s*\+?\s*(?:(?:-|to\b)\s*)?(?:y(?:ea)?rs?|m(?:on)?ths?|mos?|w(?:ee)?ks?|days?|"
-    r"seasons?|sem(?:ester)?s?|terms?|tahun|bulan|minggu|hari)(?![a-z])\.?",
+    r"(?<![\d/.])\d{1,2}(?:[.+]\d)?\s*\+?\s*(?:(?:-|to\b)\s*)?(?:y(?:(?:ea)?rs?)?|m(?:(?:on)?ths?)?|mos?|w(?:ee)?ks?|"
+    r"days?|seasons?|sem(?:ester)?s?|terms?|tahun|thn|bulan|bln|minggu|hari|năm|tháng)(?![^\W\d_])\.?"
+    r"|(?<=[(\[|,/;:~\s约約共])\d{1,2}(?:\.\d)?\s*(?:年半?(?:\s*\d{1,2}\s*[个個]?月)?|[个個]月)(?=\W*$)",
     re.I,
+)
+# What is left before it: "0215 to 0821 / ", "2019 to 2021 (approx".
+_BEFORE_LENGTH = re.compile(
+    r"[\s(\[|,;:/~\-]+(?:(?:approx\w*|about|total|ca)\b\.?|[约約共])?[\s(\[|,;:/~\-]*$", re.I
 )
 # A remark after them, with too few digits for a number to call: "(contract)", "(2)".
 _REMARK = re.compile(r"\s*[(\[][^()\[\]\d]*(?:\d[^()\[\]\d]*){0,4}[)\]]\s*$")
@@ -122,18 +128,21 @@ def without_length(dates: str) -> str:
     part of the dates, nor of a number. What is only a length stays as it is."""
     left = _LASTED.sub(" ", dates)
     if left != dates:
-        left = re.sub(r"[(\[][\s,+&]*[)\]]", " ", left).rstrip(" \t\n(|,;:")
+        left = _BEFORE_LENGTH.sub("", re.sub(r"[(\[][\s,+&~]*[)\]]", " ", left))
     return left if re.search(r"\d", left) else dates
 
 
 _MM, _DD = r"(?:0[1-9]|1[0-2])", r"(?:0[1-9]|[12]\d|3[01])"
 _BE_YEAR = r"(?:24[5-9]\d|25[0-7]\d)"  # Thailand's: 2564 is 2021
-_ENDS = re.compile(r"\s*(?:[-~&,;]|\bto\b|\band\b)\s*")
+_ENDS = re.compile(
+    r"\s*(?:->|=>|[-~&,;>→至到]|\b(?:(?:up )?to|and|until|till?|through|thru|hingga|sampai|s[/.]?d)\b\.?"
+    r"|(?<=\s)/(?=\s))\s*"
+)
 _SHORT_END = re.compile(
     rf"{_MM}\d\d|\d\d{_MM}{_DD}|{_DD}{_MM}\d\d"  # 0215; 150201, 010215
     rf"|(?:b\.?\s?e\.?\s*)?(?:0?[1-9][/.]|1[0-2][/.])?{_BE_YEAR}"  # 2562, 03/2562
     r"|1[01]\d[/.](?:0?[1-9]|1[0-2])"  # Taiwan's 104/05
-    r"|[fac]y\s?'?\d\d(?:/\d\d)?|present|current|now|kini|sekarang"  # FY18, FY18/19
+    r"|[fac]y\s?'?\d\d(?:/\d\d)?|present|current|now|today|date|kini|sekarang|今"  # FY18, FY18/19
 )
 
 

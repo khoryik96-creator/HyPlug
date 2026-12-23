@@ -839,7 +839,9 @@ Word, uploaded or made before its words were kept, is left as it is, for a
 person. So is a number that may be a phone or not: a job's dates that look odd,
 or a number in a sentence or a certificate line that is not known to be the
 candidate's, with no "+", no word for a phone near it and no other contact
-detail beside it (the rest is taken out all the same). A CV whose every job was
+detail beside it (the rest is taken out all the same); and one not known, with
+no "+" or 0 in front, after a phone's words or the candidate's name or by itself
+("WhatsApp me on 9553 9081"). A CV whose every job was
 a line of contact details has none left once they are out: it is told to be
 formatted again, not called cleaned. A few that cannot be looked through are passed over,
 and the rest go on. The agency's own is not the

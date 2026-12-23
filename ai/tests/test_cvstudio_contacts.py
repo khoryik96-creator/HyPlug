@@ -219,6 +219,10 @@ DATES = [
     "FY18 to 19",
     "2562 to 2564",
     "104/05 to 107/06",
+    # The length written short.
+    "0215 to 0821 | 6y",
+    "0215 to 0821, 1y",
+    "0215 to 0821 (6y 3m)",
 ]
 
 

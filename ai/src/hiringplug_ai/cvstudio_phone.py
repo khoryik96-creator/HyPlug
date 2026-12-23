@@ -49,7 +49,7 @@ _OF_WORK = re.compile(
     re.I,
 )
 # "81234567 records", "3000 5000 kVA units": of something, but not "9123 4567 dana.lim@example.com".
-_COUNTED = re.compile(
+COUNTED = re.compile(
     r"\s?%|\s+(?:[a-z]{3,}(?![\w.]*@)|(?i:k?va|[km]?w|[km]g|k?m|psi|hz|rpm|bbl|pax|units?)\b)"
 )
 _TOP = 12  # lines: the name, the address, how to reach them
@@ -68,7 +68,7 @@ def _among_details(phone: str, source: str) -> bool:
             continue
         before, after = line[: m.start()], line[m.end() :]
         coded = is_coded(before[-40:], bare=phone.isdigit()) or re.match(r"-[A-Z]{1,2}\d", after)
-        if coded or _OF_WORK.search(before) or _COUNTED.match(after):
+        if coded or _OF_WORK.search(before) or COUNTED.match(after):
             continue
         if i < _TOP or "@" in line or re.search(rf"(?<![a-z]){LABEL}(?![a-z])", before, re.I):
             return True

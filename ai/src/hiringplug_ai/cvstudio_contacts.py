@@ -28,7 +28,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from .contact_details import LABEL, Known, Span, is_coded
-from .contact_doubt import Doubt, neighbours, numbers_left, of_reach
+from .contact_doubt import Doubt, neighbours, numbers_left, of_reach, to_call
 from .cvstudio_box import box_from_jobs
 from .cvstudio_phone import KEPT, printed
 from .parsing.contacts import DEMONYMS
@@ -145,10 +145,10 @@ _REACH_WORDS = re.compile(
 )
 
 
-def out_of(text: str, known: Known, stays: Sequence[Span] = ()) -> str:
-    """The text without contact details, but those that stay, tidied; "" when
-    it said nothing else. A text that shows none is given back as it is."""
-    spans = [span for span in known.spans(text) if span not in stays]
+def out_of(text: str, known: Known, stays: Sequence[Span] = (), more: Sequence[Span] = ()) -> str:
+    """The text without contact details (and ``more``), but those that stay,
+    tidied; "" when it said nothing else. One that shows none is given back as it is."""
+    spans = sorted([*(span for span in known.spans(text) if span not in stays), *more])
     if not spans:
         return text
     out, last = "", 0
@@ -175,7 +175,8 @@ def _walk(
         if doubt is None or not known.spans(value):
             return out_of(value, known)
         near = doubt.shows_sure(list(beside), known)
-        return out_of(value, known, doubt.spans(value, known, beside=near, named=named))
+        stays = doubt.spans(value, known, beside=near, named=named)
+        return out_of(value, known, stays, doubt.beside(value, known))
     if isinstance(value, list):
         out = [
             (item, _walk(item, known, doubt, neighbours(value, i), named=named))
@@ -242,8 +243,9 @@ _ADDRESS = re.compile(
     r"drive|lane|crescent)\b",
     re.I,
 )
-# As only a phone number begins: "+60 12", "0987 654 321", not "081989 to 95".
-_PHONES_ONLY = re.compile(r"\W*\+|(?!.*(?:19|20)\d\d)\W*0\d*\D*\d{3}", re.S)
+# As only a phone number is written: "+60 12", "0987 654 321". Any other number with a 0 in front may be
+# short dates, however they are set apart: "0215 / 0821", "070897 > 250599".
+_PHONES_ONLY = re.compile(r"\W*\+|\W*0(?=.*(?<!\d)\d{3}(?!\d))\d{1,3}(?:\D{1,4}\d{3,4}){2}\W*$", re.S)
 
 
 def _in_doubt(entry: dict[str, Any], known: Known) -> bool:
@@ -405,9 +407,18 @@ def shown_by(cv: dict[str, Any], identity: dict[str, Any] | None = None) -> list
     """What a CV made earlier shows that ``swept`` takes out of it, by kind.
     A job that is really a line of contact details is one, blanked or not: a
     blind CV with "[Email Redacted]" for its last company is laid out again
-    too. One in doubt is told as well, and as it stays, it is a person's to do."""
+    too. One in doubt is told as well, and as it stays, it is a person's to do;
+    so is a number that only may be one to call ("WhatsApp me on 9553 9081")."""
     known = known_of(cv, "", identity)
     found = {_kind(kind, text[a:b]) for text in printed(cv) for a, b, kind in known.spans(text)}
+    jobs = [job for job in cv.get("work_experiences") or [] if isinstance(job, dict)]
+    roles = [role for job in jobs for role in job.get("roles") or [] if isinstance(role, dict)]
+    cells = [str(job.get("company") or "") for job in jobs] + [str(role.get("title") or "") for role in roles]
+    doubt = Doubt(Known.of(identity or {}))
+    if any(to_call(t, known) or doubt.beside(t, known) for t in printed(cv)) or any(
+        to_call(t, known, cell=True) for t in cells
+    ):
+        found.add("phone")
     for key in ("work_experiences", "education"):
         entries = [e for e in cv.get(key) or [] if isinstance(e, dict)]
         for entry in entries:

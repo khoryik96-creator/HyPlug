@@ -7,6 +7,11 @@ HyPlug does not know to be the candidate's, with no "+", no word for a phone
 near it and no other contact detail beside it, may be a registration's: it
 stays, and the CV is listed for a person to look at. In a new CV, or one a
 person just edited, it is taken out as ever (contact_details).
+
+A number written with no "+" and no 0 in front ("9553 9081", "60125539081")
+that HyPlug does not know is not found at all there, as any figure looks so.
+Of a CV made earlier a person is told of one that may be to call (``to_call``);
+it goes only from beside an email or another sure detail (``Doubt.beside``).
 """
 
 from __future__ import annotations
@@ -15,8 +20,9 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .contact_details import LABEL, Known, Span, is_labelled
-from .phone_numbers import digits_of, folded
+from .contact_details import LABEL, Known, Span, from_to, is_coded, is_labelled
+from .cvstudio_phone import COUNTED
+from .phone_numbers import digits_of, folded, may_be_dates, number_of
 
 # "Mobile no. is 012...", "Contact Mr Tan at 012...", not "Contact centre agent 012...", "Reach truck".
 _BEFORE = re.compile(
@@ -36,6 +42,32 @@ _OF_REACH = re.compile(
     rf"(?:\W*(?:{LABEL}|details|info(?:rmation)?|personal|and|e-?mail|no|num(?:ber)?)\b)+\W*", re.I
 )
 _BESIDE = 60  # characters between two details that stand side by side
+
+# ---------------------------------------------------------------- "9553 9081": a number, or any figure
+# "018 to 9623746" is how CV Studio writes one with a dash.
+_PLAIN = re.compile(r"(?<![\w.,/+\-])\(?\d(?:(?:[ .\-()]{0,3}| to )\d){7,12}(?![\w%]|[.,/\-]\d)")
+_AMOUNT = re.compile(r"\d{1,3}(?:[ .]\d{3}){2,}")  # "50 000 000"
+_PLACES = (
+    r"singapore|sg|hong\s?kong|hk|malaysia|my|china|cn|india|in|indonesia|id|philippines|ph|thailand|th|vietnam|"
+    r"vn|usa?|uk|local|overseas"
+)
+# "My number is", "Second line:", "SG:", "(M)", "Bengaluru, India -", "me on".
+_FOR_CALLS = re.compile(
+    rf"(?<![\w/&'])(?:(?:(?:my|home|house|office|rumah|pejabat|personal|second|other|alternat\w+|new|best|"
+    rf"emergency|{_PLACES})[ \t]*(?:number|nombor|line|no\b\.?)|me|saya)[ \t]*(?:is|at|on|di|ialah|adalah)?"
+    rf"|(?:home|house|office|rumah|pejabat|(?-i:SG|HK|MY|CN|IN|ID|PH|TH|VN|US|UK)|singapore|hong\s?kong|india|china)"
+    r"|[mhptcow](?=[ ]?[):.]))[ ]?\)?[ \t]*[:.\-]?[ \t]*$"
+    r"|(?:^|[|;,\n])\W*(?:number|nombor|no|num)\b\.?\s*:?\s*$"
+    r"|(?:致电|致電|拨打|撥打|号码|號碼)(?:是|为|為)?\s*:?\s*$",
+    re.I,
+)
+_PLACE_AFTER = re.compile(rf"\s*[(\[]\s*(?:{_PLACES})\s*[)\]]", re.I)
+# "9553 9081 anytime" is to call, "9553 9081 records" a count.
+_CALL_WHEN = re.compile(
+    r"\s+(?:any\s?time|only|after|before|for|if|when|from|during|between|preferred|thanks)\b"
+)
+_FIELD_ENDS = r"[|;,、/\n\t•·]"
+_ONLY_BETWEEN = re.compile(rf"(?:[\s|;,/•·:()\-]|(?<![a-z])(?:{LABEL}|or|and|no|e-?mail)(?![a-z])\.?)*", re.I)
 
 
 @dataclass(frozen=True)
@@ -63,6 +95,16 @@ class Doubt:
         """Whether any of the texts shows a contact detail for certain."""
         return any(self._sure(text, span) for text in texts for span in known.spans(text))
 
+    def beside(self, text: str, known: Known) -> list[Span]:
+        """The plain numbers with nothing but a mark or a label between them
+        and a sure detail: "dana.lim@example.com 9553 9081" is one line of them."""
+        sure = [span for span in known.spans(text) if self._sure(text, span)]
+        return [
+            (a, b, "phone")
+            for a, b in (_plain_numbers(text, known) if sure else [])
+            if any(_ONLY_BETWEEN.fullmatch(text[min(b, d) : max(a, c)]) for c, d, _ in sure)
+        ]
+
     def _sure(self, text: str, span: Span) -> bool:
         start, end, kind = span
         before, said, after = (folded(t)[0] for t in (text[:start], text[start:end], text[end:]))
@@ -74,6 +116,53 @@ class Doubt:
             or is_labelled(before, said, after)
             or bool(_BEFORE.search(before[-60:]) or _AFTER.match(after))
         )
+
+
+def _plain_numbers(text: str, known: Known) -> list[tuple[int, int]]:
+    """The numbers of a phone's length and first figures that ``known`` does
+    not find: no amount, count or document's number."""
+    plain, at = folded(text)
+    found = [(at[a], at[b]) for a, b in (m.span() for m in _PLAIN.finditer(plain)) if _may_call(plain, a, b)]
+    spans = known.spans(text) if found else []
+    return [(a, b) for a, b in found if not any(a < d and c < b for c, d, _ in spans)]
+
+
+def _may_call(plain: str, start: int, end: int) -> bool:
+    said, after = plain[start:end], plain[end:]
+    return (
+        number_of(said) is not None
+        and not (_AMOUNT.fullmatch(said) or from_to(said))
+        and not is_coded(plain[max(0, start - 40) : start], bare=said.isdigit())
+        and (not COUNTED.match(after) or bool(_CALL_WHEN.match(after)))
+    )
+
+
+def to_call(text: str, known: Known, *, cell: bool = False) -> bool:
+    """Whether a text shows a plain number that may be one to call, for a
+    person to look at: after a phone's words ("WhatsApp me on 9553 9081",
+    "SG:"), beside the candidate's name, or with nothing else in its field.
+    cell: a company's or a role's, where it is one at the end too ("Tan Mei Ling 9876 5432")."""
+    for a, b in _plain_numbers(text, known):
+        before, said, after = (folded(t)[0] for t in (text[:a], text[a:b], text[b:]))
+        if re.search(r"\bhp\s*$", before, re.I) and said[0] not in "689":
+            continue  # "HP 5406 5412" is a switch
+        name = "|".join(map(re.escape, known.names)) or r"(?!)"
+        # "HS code 8517.12.0000, 8471.30.1000": with dots it needs a word.
+        alone = not ("." in said or may_be_dates(said)) and bool(
+            re.search(rf"(?:^|{_FIELD_ENDS})\W*$", before) and re.match(rf"\W*(?:$|{_FIELD_ENDS})", after)
+        )
+        if (
+            _BEFORE.search(before[-60:])
+            or _AFTER.match(after)
+            or _FOR_CALLS.search(before[-60:])
+            or _PLACE_AFTER.match(after)
+            or re.search(rf"(?<![a-z])(?:{name})[\s,:(\-|/]*$", before, re.I)
+            or re.match(rf"[\s,:)\-|/]*(?:{name})(?![a-z])", after, re.I)
+            or alone
+            or (cell and not after.strip(" )"))
+        ):
+            return True
+    return False
 
 
 def of_reach(name: str) -> bool:
