@@ -269,3 +269,15 @@ test("whose name the title gives goes with the run; a title still the last perso
   const opts = plain(injected.at(-1).args)[1];
   assert.deepEqual([opts.expectName, opts.staleTitle], [undefined, 'Ana Lim | LinkedIn']);
 });
+
+test('how long ago the address changed, and whose page the tab showed before, go with the run (companion 1.25.4)', async () => {
+  const {b, panel, show, injected} = setup();
+  show(ben);
+  Object.assign(b.tabs.get(20), {title: 'Ben Ong | LinkedIn'});
+  await panel('panelState');
+  b.navigate(20, ana);
+  await panel('connect', {note: 'Hi'});
+  const {since, lastName, lastSlug, staleTitle} = plain(injected.at(-1).args)[1];
+  assert.ok(since >= 0 && since < 5000, String(since));
+  assert.deepEqual([lastName, lastSlug, staleTitle], ['Ben Ong', 'ben-ong-example', 'Ben Ong | LinkedIn']);
+});

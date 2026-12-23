@@ -115,11 +115,18 @@
     return {tab, url};
   }
 
-  /** Whose name the tab's title gives (expectName), or the title still the last profile's (staleTitle). */
-  async function expected(windowId, tab, url) {
-    const seen = await globalThis.hyplugSidePanel.activeTab(windowId).catch(() => null);
-    if (seen?.kind !== 'profile' || profileKey(seen.url) !== url) return {};
-    return seen.name ? {expectName: seen.name} : {staleTitle: String(tab.title ?? '')};
+  /**
+   * What the tab's changes say of whose page it is (sidepanel.js): the name its title gives (expectName), or the title
+   * it still has from before its address changed (staleTitle); how long ago the address changed (since); and whose page
+   * the tab showed before (lastName, lastSlug), which the page must not still be showing. connect/page.js decides.
+   */
+  async function expected(tab, url) {
+    const seen = await globalThis.hyplugSidePanel.titleOf(tab).catch(() => null);
+    if (!seen || profileKey(seen.url) !== url) return {};
+    const own = globalThis.hyplugSidePanel.profileOf(tab.url); // a section's title may name the section
+    return {...(seen.stale ? {staleTitle: String(tab.title ?? '')} : own && seen.name ? {expectName: seen.name} : {}),
+      ...(seen.at ? {since: Math.max(0, Date.now() - seen.at)} : {}), ...(seen.last ? {lastName: seen.last} : {}),
+      ...(profileKey(seen.from) ? {lastSlug: decodeURIComponent(profileKey(seen.from).split('/in/')[1])} : {})};
   }
 
   async function state(windowId) {
@@ -240,7 +247,7 @@
       me.tabId = tab.id;
       ({tab, url} = await settled(tab, url));
       if (me.stopped) return stopped;
-      const who = await expected(windowId, tab, url);
+      const who = await expected(tab, url);
       const settings = await claim(url, me.run);
       const note = typeof args.note === 'string' ? args.note.slice(0, 20000) : '';
       let res = null, started = false, failure = null;

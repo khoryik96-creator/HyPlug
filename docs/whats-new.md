@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.15
+
+- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info or coming from Recruiter. It now goes by the profile itself, finds a Connect at the foot of the top card, and never invites anyone else.
+- Update the LinkedIn companion to 1.25.4 for this (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. If it is ever not sure whose profile is showing, it says so: open the profile in a new tab and press Connect there.
+
 ## 1.254.13
 
 - A full Outlook calendar now syncs to its end, and one odd appointment (no minutes, or over 100 people) no longer stops it. A calendar on "Sync needs attention" is read again within a few minutes of the update. Press Reconnect only if the Calendar page asks for it.

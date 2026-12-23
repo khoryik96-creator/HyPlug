@@ -2358,8 +2358,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   in the rail or the main column; also on LinkedIn's server-driven More
   popover and a top card that is no section, as Kano finds them), only
   while the tab still shows that profile and its top card is that person's
-  (LinkedIn changes the address before it redraws the page; otherwise
-  nothing is pressed). Any section of a profile (/details/…) on any
+  (from 1.254.15 its own links say so, else its name, address and title
+  together; otherwise nothing is pressed, and it says to open the profile in
+  a new tab). Any section of a profile (/details/…) on any
   LinkedIn host counts as the profile; Recruiter and Sales Navigator pages
   are said to be unsupported. Then
   **Add a note**, and fills the note, checking it went in and is on screen.

@@ -36,6 +36,26 @@
   };
   /** This page's address as the worker keys it. */
   ns.here = () => ns.key(location.href);
+  /** A tab title less its unread count; '' for one that says nobody ("LinkedIn", an address while a page loads). */
+  ns.bareTitle = title => {
+    const t = String(title || '').replace(/^\(\d+\+?\)\s*/, '').replace(/\s+/g, ' ').trim();
+    return /^linkedin$/i.test(t) || /^(https?:\/\/)?(www\.)?linkedin\.com(\/|$)/i.test(t) ? '' : t;
+  };
+  /** The name a tab title gives: "(3) Ana Lim - Talent Lead | LinkedIn" is Ana Lim (a dash inside a name stays). */
+  ns.titleName = title => ns.bareTitle(title).replace(/^(experience|education|skills|contact info)\s+\|\s+(?=.+\|)/i, '')
+    .replace(/\s*\|.*$/, '').replace(/\s+[–-]\s.*$/, '').trim();
+  /** Whom a link names: {slug, deep (a section of their profile, an invitation: never a plain mention)}, or null. */
+  ns.linked = a => {
+    try {
+      const href = a.getAttribute('href');
+      if (!href) return null;
+      const u = new URL(href, location.href);
+      const vanity = u.searchParams.get('vanityName');
+      const m = /^\/in\/([^/]+)(\/[^/]{3,})?/.exec(u.pathname);
+      const slug = vanity || (/(^|\.)linkedin\.com$/i.test(u.hostname) && m ? decodeURIComponent(m[1]) : '');
+      return slug ? {slug: slug.toLowerCase(), deep: !!vanity || !!m[2]} : null;
+    } catch { return null; }
+  };
 
   ns.dom = function dom(profile) {
     const want = typeof profile === 'string' && profile ? ns.key(profile) : '';
@@ -162,14 +182,30 @@
         } catch { /* detached */ }
       }
     };
-    // The person's name: the top card's heading, else the tab title less "(3) " and " | LinkedIn".
-    function profileName() {
-      const h = document.querySelector('main h1') || document.querySelector('h1');
-      let n = h ? String(h.textContent || '').replace(/\s+/g, ' ').trim() : '';
-      if (!n) n = String(document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*[|–-].*$/, '').trim();
-      return n;
+    /**
+     * The heading on screen that names the person, {el, kind}, or null: an h1 (never a hidden one, a dialog's or the
+     * side column's); else, where LinkedIn heads a profile otherwise, the heading or the plain text in the page that is
+     * the name its title gives (as reader.js finds it), never one in a link to somebody (a mutual connection).
+     */
+    function heading() {
+      const shown = el => {
+        const r = el.getBoundingClientRect();
+        return r.width > 1 && r.height > 1 && visible(el) && !!norm(el.textContent)
+          && !el.closest('aside, .scaffold-layout__aside, nav, [role="banner"], [role="navigation"], [role="dialog"], dialog');
+      };
+      const h1 = [...document.querySelectorAll('main h1'), ...document.querySelectorAll('h1')].find(shown);
+      if (h1) return {el: h1, kind: 'h1'};
+      const name = norm(ns.titleName(document.title)), main = document.querySelector('main, [role="main"]');
+      if (!name || !main) return null;
+      const free = el => { const a = el.closest('a[href]'); return !a || !!ns.linked(a)?.deep; };
+      const said = [...main.querySelectorAll('h2, h3, [role="heading"]')].find(el => norm(el.textContent) === name && shown(el) && free(el));
+      if (said) return {el: said, kind: 'heading'};
+      const text = [...main.querySelectorAll('p, span, div, strong, a')].find(el => !el.childElementCount && norm(el.textContent) === name && shown(el) && free(el));
+      return text ? {el: text, kind: 'text'} : null;
     }
+    // The person's name: that heading, else the tab title less "(3) " and " | LinkedIn".
+    const profileName = () => String(heading()?.el.textContent || '').replace(/\s+/g, ' ').trim() || ns.titleName(document.title);
     const pressedConnect = () => { connectPressed = true; };
-    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, press, profileName};
+    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, press, heading, profileName};
   };
 })();

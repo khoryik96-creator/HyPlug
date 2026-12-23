@@ -3,16 +3,20 @@
  * kanoLiPageConnectWithNote in HyPlug's files (dom.js, find.js, note.js and
  * send.js come first). The worker calls
  * hyplugLiConnect.connectWithNote(note, {autoSend, cap, profile, run,
- * stopped, expectName, staleTitle}) in the recruiter's active profile tab,
+ * stopped, expectName, staleTitle, since, lastName, lastSlug}) in the recruiter's active profile tab,
  * once per click: profile is the address the worker checked (the run ends
  * as 'moved', before any press, once the tab shows another page); run and
  * stopped carry a Stop the recruiter pressed before the run began.
  *
- * 0. Whose top card it is: LinkedIn changes the address before it redraws
- *    the page, so the heading must agree with the name the tab's title gave
- *    (expectName), or the title must have changed since the address did
- *    (staleTitle), and no contact-info or invitation link in the top card
- *    may name another profile. Waited for; never agreeing: nothing pressed
+ * 0. Whose top card it is (whose() below): LinkedIn changes the address, the
+ *    title and the page one after the other, in any order. The card's own
+ *    links decide (its contact info, its sections, an invitation, the link
+ *    around its heading): one to this address is proof, one to another
+ *    person is a refusal, whatever the title does. With neither, the heading
+ *    must agree with the title, and the address's words, a page loaded at
+ *    this address, or the time since the address changed must bear it out;
+ *    never while it is, or may be, the last person's name (lastName) at an
+ *    address without it. Waited for; never agreeing: nothing pressed
  *    ('profile-mismatch'). Checked again just before Connect is pressed.
  * 1. The note's {name}/{first}, {fullname}/{full} and {last} are filled from
  *    the person's name (none found: 'profile-name').
@@ -43,32 +47,48 @@
       .replace(/\{\s*(?:last\s*name|last)\s*\}/gi, last);
   };
 
-  const MISMATCH = {ok: false, step: 'profile-mismatch', reason: "LinkedIn is still showing another person's top card, so nothing was pressed. Try again in a moment."};
-  const titleName = title => String(title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*\|.*$/, '').replace(/\s+[–-]\s.*$/, '').trim();
+  const mismatch = debug => ({ok: false, step: 'profile-mismatch', debug, reason: "HyPlug could not be sure whose profile LinkedIn is showing, so nothing was pressed. Open the profile in a new tab (copy its address into one), then press Connect + fill note there."});
 
-  /** Whether the page in front is the person the worker checked (see 0. above); true when nothing can be compared. */
-  function whose(d, opts) {
-    const expectName = String(opts?.expectName || '');
-    const staleTitle = String(opts?.staleTitle || '');
-    const heading = d.profileName();
-    if (expectName && !ns.sameName(heading, expectName)) return false;
-    if (!expectName && staleTitle) {
-      if (document.title === staleTitle) return false;
-      const now = titleName(document.title);
-      if (now && !/^linkedin$/i.test(now) && !ns.sameName(heading, now)) return false;
+  /**
+   * Whether the page in front is the person the worker checked (see 0. above): {why: ''} when it is, else what is
+   * missing, with what was seen, for Details (never a name). began: when the run began.
+   */
+  function whose(d, opts, began) {
+    const {expectName = '', staleTitle = '', lastName = '', lastSlug = ''} = opts || {};
+    const h = d.heading(), name = d.profileName();
+    const links = ns.finder(d, name).linkedTo(lastSlug);
+    const changed = Number.isFinite(opts?.since); // the worker saw the address change that long before the run
+    const since = changed || staleTitle ? (opts.since || 0) + Date.now() - began : Infinity;
+    const same = !!staleTitle && ns.bareTitle(document.title) === ns.bareTitle(staleTitle);
+    // Loaded at this address (a new tab, a reload): nothing in it can be the last person's.
+    const nav = performance.getEntriesByType?.('navigation')[0];
+    const loaded = changed && !!nav?.domInteractive && performance.now() - nav.domInteractive <= since + 500;
+    const named = ns.addressNames(d.slug, name);
+    const last = !!lastName && ns.sameName(name, lastName);
+    const why = () => {
+      if (links.other) return 'the card links to another profile';
+      if (links.own && h) return '';
+      const title = expectName || (staleTitle ? ns.titleName(document.title) : '');
+      if (title && !ns.sameName(name, title)) return 'heading and title disagree';
+      if (since === Infinity || loaded) return '';
+      // The last person's name, or a title that may be theirs (who came before is not known), and not in the address.
+      if ((last || (same && !lastName)) && (!named || !h)) return "may still be the last person's";
+      const need = !same && !last ? (named ? 0 : 2000) : named && !last ? 2000 : 10000;
+      return since < need ? 'too soon' : '';
+    };
+    const said = why();
+    return {why: said, debug: `Whose page: ${said} || heading=${h?.kind || 'none'} card=${links.card ? 'yes' : 'no'} own links=${links.own} other links=${links.other}`
+      + ` title=${expectName ? 'new' : same ? 'as before the address changed' : staleTitle ? 'changed' : 'not known'} address says name=${named ? 'yes' : 'no'}`
+      + ` last person=${last ? 'same name' : lastName ? 'other name' : 'not known'} address changed=${since === Infinity ? 'not seen' : Math.round(since / 1000) + ' s ago'} loaded here=${loaded ? 'yes' : 'no'}`};
+  }
+  /** Waits until it is theirs: 3 seconds, or until enough time has passed when time is all that is missing. */
+  async function theirs(d, opts, began) {
+    let seen = whose(d, opts, began);
+    for (let i = 0; seen.why && i < (seen.why === 'too soon' ? 80 : 20); i++) {
+      await d.sleep(150);
+      seen = whose(d, opts, began);
     }
-    if (!d.slug || /^acoa/.test(d.slug)) return true; // a member-id address: the page's links name the person's own
-    // Address evidence in the profile's own top card: its contact-info link, and an invitation link naming them.
-    const card = ns.finder(d, heading).topCard();
-    const links = d.deepAll('a[href*="/overlay/contact-info"]').filter(a => d.visible(a) && !d.inSuggestionRail(a))
-      .concat(card ? d.deepAll('a[href*="vanityName="]', card) : []);
-    return links.every(a => {
-      try {
-        const u = new URL(a.getAttribute('href'), location.href);
-        const named = u.searchParams.get('vanityName') || (/^\/in\/([^/]+)/.exec(u.pathname) || [])[1];
-        return !named || decodeURIComponent(named).toLowerCase() === d.slug;
-      } catch { return true; }
-    });
+    return seen;
   }
 
   async function run(noteText, opts, mark) {
@@ -76,7 +96,9 @@
     const noteCap = Math.max(1, Math.min(3000, Math.round(Number(opts && opts.cap)) || 300));
     const d = ns.dom(opts && opts.profile);
     d.stopIfAsked();
-    if (!await d.waitFor(() => whose(d, opts), 20, 150)) return MISMATCH;
+    const began = Date.now();
+    const seen = await theirs(d, opts, began);
+    if (seen.why) return mismatch(seen.debug);
     const rawNote = String(noteText || '');
     const fullName = d.profileName();
     if (PLACEHOLDER.test(rawNote) && !fullName) {
@@ -96,8 +118,8 @@
     // LinkedIn redraws the action bar: a node found a moment ago may be gone. Find it again if so.
     if (connect.isConnected === false) connect = find.findConnect(document) || connect;
     // Still the same person: the top card may have been redrawn for another while Connect was looked for.
-    const nowName = d.profileName();
-    if ((nowName !== fullName && !ns.sameName(nowName, fullName)) || !whose(d, opts)) return MISMATCH;
+    const nowName = d.profileName(), still = whose(d, opts, began);
+    if (still.why || (nowName !== fullName && !ns.sameName(nowName, fullName))) return mismatch(still.why ? still.debug : 'Whose page: the name changed while Connect was looked for');
     // Kano takes the open dialogs just before Connect: a More menu drawn as a dialog is never this run's either.
     for (const el of d.deepAll(ns.SURFACES + ', [role="alertdialog"], .artdeco-toast-item, [role="alert"]').filter(d.ownVisible)) before.add(el);
     const inv = ns.invitation(d, before);

@@ -49,6 +49,16 @@
     const [short, long] = wa.length <= wb.length ? [wa, new Set(wb)] : [wb, new Set(wa)];
     return short.every(w => long.has(w));
   };
+  /** Whether an address's words are the name's: its first and last word both in /in/dana-lim-12b3, or /in/danalim. */
+  ns.addressNames = (slug, name) => {
+    const words = nameWords(name), parts = nameWords(String(slug || '').replace(/-/g, ' '));
+    if (!words.length || !parts.length) return false;
+    const ends = [words[0], words[words.length - 1]];
+    return ends.every(w => w.length > 1 && parts.includes(w)) || (words.length > 1 && parts[0].replace(/\d+$/, '') === words.join(''));
+  };
+  // What LinkedIn heads other people's cards with, where it draws them outside its side column.
+  const SUGGESTED = /^(more profiles for you|explore premium|people you may know|people also viewed|people similar|you might also)/;
+  const memberId = slug => /^acoa/.test(slug);
   const CANDS = 'button, [role="button"], a, [role="menuitem"], [componentkey], [aria-label]';
   const TEXTS = 'button, [role="button"], [role="menuitem"], a, .artdeco-dropdown__item, span, div';
 
@@ -64,27 +74,60 @@
     /** The label names someone, and not this person (its first and last word are not both in their name). */
     const someoneElse = el => {
       const name = invitee(el);
+      const link = ns.linked(el);
+      if (link?.deep && d.slug && link.slug !== d.slug && !memberId(link.slug) && !memberId(d.slug)) return true; // an invitation link to another
       if (name === null || !want.size) return false; // no name read: the place decides (top card or menu)
       const named = nameWords(name);
       return !named.length || !want.has(named[0]) || !want.has(named[named.length - 1]);
     };
     const namesThem = el => want.size > 0 && invitee(el) !== null && !someoneElse(el);
     const elsewhere = el => d.inSuggestionRail(el) || !!el.closest(ELSEWHERE);
-    const heading = () => document.querySelector('main h1') || document.querySelector('h1');
     const isAction = el => {
       const al = d.norm(el.getAttribute('aria-label')), tx = d.norm(el.textContent);
       return ACTION.test(al) || ACTION.test(tx) || moreAria.test(al) || moreExact.test(al) || (tx.length < 12 && moreExact.test(tx));
     };
-    /** The top card: the section (or card) holding the heading, else its nearest block with the profile's actions. */
+    const linksIn = n => Array.from(n.querySelectorAll('a[href]')).map(ns.linked).filter(Boolean);
+    /** An unnamed Connect that stands with another person's link and nothing of this profile's: a suggestion's, wherever it is drawn. */
+    const beside = el => {
+      if (!d.slug || memberId(d.slug) || namesThem(el)) return false;
+      const h = d.heading()?.el;
+      for (let n = el.parentElement || el.getRootNode()?.host; n && n !== document.body && !n.matches('main'); n = n.parentElement || n.getRootNode()?.host) {
+        if (h && n.contains(h)) return false;
+        const who = linksIn(n);
+        if (who.length) return !who.some(l => l.slug === d.slug) && !Array.from(n.querySelectorAll('button, [role="button"], a')).some(o => !el.contains(o) && isAction(o));
+      }
+      return false;
+    };
+    /** Other people's cards are in this block too (LinkedIn may draw one section around the whole page). */
+    const crowded = n => Array.from(n.querySelectorAll('h2, h3, [role="heading"]')).some(h => SUGGESTED.test(d.norm(h.textContent)) && !elsewhere(h))
+      || Array.from(n.querySelectorAll(CANDS)).some(el => !elsewhere(el) && (CONNECT_TEXT.includes(d.norm(el.textContent)) || ariaIsConnect(d.norm(el.getAttribute('aria-label'))))
+        && ((invitee(el) !== null && someoneElse(el)) || beside(el)));
+    const contactLinks = () => d.deepAll('a[href*="/overlay/contact-info"]').filter(a => d.visible(a) && !elsewhere(a));
+    /** The top card: the section (or card) holding the heading, else its nearest block with the profile's actions; never one with other people's cards. */
     const topCard = () => {
-      const h = heading();
+      const h = d.heading()?.el || contactLinks()[0];
       if (!h) return null;
       const card = h.closest('section, .artdeco-card, .pv-top-card, [data-view-name="profile-top-card"]');
-      if (card) return card;
-      for (let n = h.parentElement; n && n !== document.body && !n.matches('main'); n = n.parentElement) {
-        if (Array.from(n.querySelectorAll('button, [role="button"], a')).some(el => d.visible(el) && !elsewhere(el) && isAction(el))) return n;
+      if (card && !crowded(card)) return card;
+      let found = null;
+      for (let n = h.parentElement; n && n !== document.body && n !== card && !n.matches('main') && !crowded(n); n = n.parentElement) {
+        // The block with the actions, and what stands right around it (the strip "Connect if you know each other").
+        if (found && Array.from(n.querySelectorAll('section, article, h2')).some(x => x !== h && !x.contains(h))) break;
+        if (found || Array.from(n.querySelectorAll('button, [role="button"], a')).some(el => d.visible(el) && !elsewhere(el) && isAction(el))) found = n;
       }
-      return null;
+      return found;
+    };
+    /**
+     * Whose profile the top card itself links to: own (this address) and other, counted. Its contact info, its sections
+     * and its invitation, or the link around its heading; never a plain link to a profile (a mutual connection's).
+     * last: the address the tab showed before (at a member number, which the page's links never use, only that is another's).
+     */
+    const linkedTo = last => {
+      const card = topCard(), h = d.heading()?.el;
+      const links = new Set([...contactLinks(), ...(card ? d.deepAll('a[href]', card).filter(a => !elsewhere(a) && (ns.linked(a)?.deep || (h && (a.contains(h) || h.contains(a))))) : [])]);
+      const slugs = [...links].map(a => ns.linked(a)?.slug).filter(Boolean);
+      return {card: !!card, own: slugs.filter(s => s === d.slug).length,
+        other: slugs.filter(s => s !== d.slug && (memberId(d.slug) ? s === last : !memberId(s))).length};
     };
     const inCardOrMenu = (el, card) => (!!card && card.contains(el)) || !!el.closest(MENU);
     /** Every Connect-looking control: by label or componentkey, and by its exact text (the control it sits in). */
@@ -93,7 +136,7 @@
         && (ariaIsConnect(d.norm(el.getAttribute('aria-label'))) || ckIsConnect(String(el.getAttribute('componentkey') || ''))));
       const text = d.deepAll(TEXTS, scope).filter(el => CONNECT_TEXT.includes(d.norm(el.textContent)) && d.visible(el) && !elsewhere(el)
         && !someoneElse(d.clickTarget(el)));
-      return {aria, text};
+      return {aria: aria.filter(el => !beside(el)), text: text.filter(el => !beside(d.clickTarget(el)))};
     }
     /** One control each: the outermost of those nested in another. */
     const outermost = list => [...new Set(list)].filter(el => !list.some(o => o !== el && o.contains && o.contains(el)));
@@ -179,6 +222,6 @@
       return debug;
     }
 
-    return {findConnect, pendingShown, locate, controlsSeen, topCard};
+    return {findConnect, pendingShown, locate, controlsSeen, linkedTo};
   };
 })();
