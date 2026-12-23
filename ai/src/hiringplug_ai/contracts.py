@@ -2988,7 +2988,7 @@ class CompanyLinkedinNumber(BaseModel):
     linkedinCompanyName: Annotated[
         str | None,
         Field(
-            description="The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.4): a page that uses the name too reads the company's page again first."
+            description="The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.7): a page that uses the name too reads the company's page again first."
         ),
     ]
     readAt: Annotated[AwareDatetime, Field(description="When it was last read from the page.")]
@@ -8036,7 +8036,7 @@ class LeadFollow(BaseModel):
     linkedinCompanyId: Annotated[
         str | None,
         Field(
-            description="LinkedIn's number for the company as this person's pulls sent it before 1.254.4; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does).",
+            description="LinkedIn's number for the company as this person's pulls sent it before 1.254.7; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does).",
             pattern="^[0-9]{1,24}$",
         ),
     ]
@@ -8055,7 +8055,7 @@ class LeadFollowPulled(BaseModel):
     linkedinCompanyId: Annotated[
         str | None,
         Field(
-            description="Sent by pages from before 1.254.4 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number.",
+            description="Sent by pages from before 1.254.7 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number.",
             pattern="^[0-9]{1,24}$",
         ),
     ] = None
