@@ -3,7 +3,7 @@
 // is; a Word, RTF or ODT file as its PDF copy; a picture browsers cannot draw,
 // HEIC or TIFF, as its text), else the description pasted in.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { jobJdFilesKey } from "../api/keys";
@@ -33,8 +33,8 @@ export function JobDescriptionView({ jobId, pasted }: { jobId: string; pasted: s
   return <JdFilePreview jobId={jobId} file={latest} />;
 }
 
-/** One uploaded job description as it looks. */
-export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) {
+/** One uploaded job description as it looks. choose: shown in place of its name, to pick another. */
+export function JdFilePreview({ jobId, file, choose }: { jobId: string; file: JdFile; choose?: ReactNode }) {
   const queryClient = useQueryClient();
   // A Word file uploaded before previews began: its PDF copy is made once, on first view.
   const make = useMutation({
@@ -48,7 +48,7 @@ export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) 
   useEffect(() => { if (needsCopy && isIdle) mutate(); }, [needsCopy, isIdle, mutate]);
   return (
     <div className="jd-preview">
-      <p className="muted small">From the uploaded file <strong>{file.fileName}</strong></p>
+      <p className="muted small">From the uploaded file {choose || <strong>{file.fileName}</strong>}</p>
       {inline(file)
         ? <InlineFile path={`/v1/jd-files/${file.id}/file`} type={file.contentType} title={file.fileName} />
         : file.pdfStatus === "ready"
@@ -60,7 +60,7 @@ export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) 
             <ErrorMessage error={make.error} />
             {file.details?.description
               ? <p className="pre job-description cv-like">{file.details.description}</p>
-              : <p className="muted">{file.status === "reading" ? "Reading the file…" : "The file's text could not be shown: download it below to see it."}</p>}
+              : <p className="muted">{file.status === "reading" ? "Reading the file…" : "The file's text could not be shown: download it from the job's Job details to see it."}</p>}
           </>}
     </div>
   );

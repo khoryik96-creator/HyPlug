@@ -4313,6 +4313,23 @@ named *Contact update call* in Settings, to tell the two apart. What is typed
 is kept through a reload of the page in that browser tab, until it is saved,
 the tab is closed, or you sign out (1.145.0).
 
+✅ **A job's description beside a call** (1.255.0; candidate page: *Screening
+call*, *Update call*, *Internal interview*): the CV on the left is the first of
+two tabs, and *Job description* the second, for roles that see jobs
+(`jobs:read`), to read what the client asks for while talking. The jobs the
+candidate is on are offered first, the latest open one chosen by itself, then
+those on hold and earlier ones (`pipeline:read`); any other job is searched for
+by title or company, open ones first, closed ones after. The job chosen is kept
+for that candidate in that browser tab, after a reload too, as what is typed on
+a call is. It shows what the job's own page shows: its description file (the
+newest, or another picked), else the text on the job, else its ad's text (the
+published one first), else a line saying there is none; never its budget or
+fee. *Open job* opens the job in a new browser tab, so the call is never left.
+Both tabs stay loaded once opened: switching keeps the page and place in the CV
+and in the description, the notes and a recording. The tabs stay in view, under
+the bars at the top, while the notes scroll. In a narrow window (900 px or
+less) the notes are under the CV again, not squeezed beside it.
+
 ✅ **An internal interview and a client meeting** (1.145.0): the candidate's
 page has *Internal interview* (beside *Update call*) for the agency's own
 interview of a candidate, beside their CV, written up in the sections set in

@@ -45,7 +45,7 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
         <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>
         <h2>{call.label}: {c.fullName}</h2>
         <div className="screening">
-          <CallCv candidateId={candidateId} canSeeCv={permissions.includes("documents:read")} />
+          <CallCv candidateId={candidateId} permissions={permissions} />
           <div className="screening-side">
             {/* What was said on the last screening call, to refer to (1.133.6). */}
             <LastScreeningCall candidateId={candidateId} permissions={permissions} />

@@ -135,12 +135,36 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .screening-side .form-grid { grid-template-columns: 1fr; }
 .screening-cv { position: sticky; top: 0.5rem; }
 .screening-cv pre.extracted { max-height: 85vh; overflow: auto; }
+/* Its tabs (1.255.0): the CV, and a job's description to read from. */
+.call-tabs .candidate-tablist { margin-bottom: 0.5rem; }
+.call-tabs .candidate-tablist [role=tab] { font-size: 0.9rem; font-weight: 600; padding: 0.3rem 0 0.4rem; }
+.call-tabs .jd-preview { grid-template-columns: minmax(0, 1fr); }
+.call-tabs .jd-preview-body { height: 85vh; }
+.call-tabs .job-description { max-height: 85vh; }
+.call-tabs .jd-preview select { padding-top: 0.2rem; padding-bottom: 0.2rem; min-height: 0; font-size: 0.85rem; max-width: 100%; }
+.call-job-row { margin-bottom: 0.5rem; align-items: flex-start; }
+.call-job-row > select { max-width: 100%; }
+.call-job-row > .doc-btn { margin-top: 0.3rem; }
+.call-job-search { flex: 1 1 17rem; min-width: 0; }
+.call-job-search input { width: 100%; }
+/* Beside the notes: under the bars kept at the top, so the tabs stay in reach as the notes scroll, and as tall as the
+   screen below them, whatever rows a tab has above its CV or description (that shrinks to fit). 4rem: the gap above it and
+   the page's bottom margin, or it would be pushed up behind the bars at the end of the page. */
+@media (width > 900px) {
+  .screening-cv.call-tabs { top: calc(var(--under-bars, 4rem) + 0.5rem); height: calc(100vh - var(--under-bars, 4rem) - 4rem); min-height: 24rem; }
+  .call-tabs > .candidate-tabs { height: 100%; }
+  .call-tabs :is(.candidate-tabs, [role=tabpanel]:not([hidden]), [role=tabpanel] > .panel, .jd-preview) { display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
+  .call-tabs :is(.cv-frame, .jd-preview-body) { height: 100vh; min-height: 0; }
+  .call-tabs :is(pre.extracted, .job-description, .cv-picture) { max-height: none; min-height: 0; overflow: auto; }
+  .call-tabs :is(.candidate-tablist, .row) { flex-shrink: 0; }
+}
 .screening-side textarea { width: 100%; box-sizing: border-box; }
 /* The last screening call above an update call's form (1.133.6). */
 .last-screening { margin-bottom: 0.75rem; padding: 0.7rem 0.9rem; }
 .last-screening > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem; }
 .last-screening .call-qa { margin: 0.5rem 0 0; }
-@media (max-width: 900px) { .screening { grid-template-columns: 1fr; } .screening-cv { position: static; } }
+/* One under the other (minmax: a wide row inside never widens the page; :not(.badge) as above, or that rule wins). */
+@media (max-width: 900px) { .screening:not(.badge) { grid-template-columns: minmax(0, 1fr); } .screening-cv { position: static; } }
 /* Timeline of stage moves. */
 .timeline { list-style: none; margin: 0 0 0.75rem; padding-left: 0.9rem; border-left: 2px solid #e5e7eb; }
 .timeline li { position: relative; padding: 0.2rem 0 0.2rem 0.4rem; }
