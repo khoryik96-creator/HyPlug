@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Recorded calls for 20 consultants at once (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/calls-at-scale (on top of claude/faster-calls)
+- Touches: ai/src/hiringplug_ai/dictation, worker.py's slots, jobs/dictation_*.py, dictations module and contract, web/src/components/dictation, the call pages' Sort, deploy (speech and AI worker settings)
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (the owner put it first)
+- Next: measure, design, build, a test with 20 calls at once, review; words no worse than today is the hard limit.
+
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
@@ -33,16 +41,16 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/faster-calls
 - Touches: ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py, worker.py's dictation slots, web/src/components/dictation (waiting words), deploy/ai.Dockerfile and compose settings for speech
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress again, the owner put it first (23 Dec): odd Malay/Chinese words, then review
-- Next: joins main 1.260.0, build in, review, PR; provisional 1.261.0, migration 00350.
+- State: in progress, the owner put it first (23 Dec): built, being reviewed and retested
+- Next: fixes, PR, merge, server tonight; provisional 1.261.0, migration 00350.
 
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/companion-self-heal
 - Touches: extension/linkedin-companion (linkedinfind.js, pagesample.js, pagelocations.js, readers), companion module (fixes, samples, page locations), ai companion_fix job, Settings › LinkedIn companion
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
+- Started: 22 Dec 2026    Last update: 23 Dec 2026
+- State: in progress again (the owner's word, 23 Dec)
+- Next: built and green on an older main; joining main 1.260.1, then a replay of past LinkedIn changes, three reviews, fixes, PR.
 
 ### JobAdder: bring in everyone in one press (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
