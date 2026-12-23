@@ -492,7 +492,7 @@ What Make live and `hp jobadder-release` then do:
 
 | Left out | What stays in the archive with it | What does not |
 | --- | --- | --- |
-| A company | Its contacts, its jobs, their placements and invoices, also when JobAdder gave no record of the company and they only name it: it is never made by its name. | HyPlug's own company of that name or website is not touched, and gets nothing from JobAdder. To bring one contact or job anyway, edit it and choose the company in HyPlug. |
+| A company | Its contacts, its jobs, their placements and invoices, also when JobAdder gave no record of the company and they only name it: it is never made by its name, as edited or as JobAdder sent it. | HyPlug's own company of that name or website is not touched, and gets nothing from JobAdder. To bring one contact or job anyway, edit it and choose the company in HyPlug. |
 | A contact | Nothing. | Their jobs go live without them. |
 | A job | Its placements and invoices. | Its company and contact go live. |
 | A placement | Nothing. | |

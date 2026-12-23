@@ -143,6 +143,8 @@ func TestJobAdderWaitingListSaysWhatStaysWithWhatIsLeftOut(t *testing.T) {
 	require.NoError(t, err)
 	before := a.waitingStays(admin, "companies", "contacts", "jobs", "placements")
 	northwind := map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", "1001")}}
+	// Renamed first: what JobAdder gave no record of still gives its old name.
+	a.edit(admin, waitingID(t, tenant.ID, "companies", "1001"), setTo("name", "NW Trading Malaysia"))
 	res := a.request(http.MethodPost, waitingPath+"/leave-out/check", admin, northwind)
 	var with api.JobadderLeaveOutCheck
 	res.JSON(&with)
@@ -173,7 +175,7 @@ func TestJobAdderWaitingListSaysWhatStaysWithWhatIsLeftOut(t *testing.T) {
 		}
 	}
 	assert.Equal(t, said, leftOut(t, tenant.ID, said), "as the release then leaves them")
-	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM company WHERE tenant_id = $1 AND name ILIKE 'northwind%'`, tenant.ID),
+	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM company WHERE tenant_id = $1 AND name ILIKE '%trading%'`, tenant.ID),
 		"a company left out is not made by the name its contacts and jobs give")
 	l, _ := a.waiting(admin, url.Values{"entity": {"companies"}})
 	assert.Equal(t, api.JobadderWaitingCounts{Companies: 1, Contacts: 1, Jobs: 1}, l.LeftOut, "and what was left out still is")

@@ -44,12 +44,18 @@ func (q *Queries) EditJobadderWaiting(ctx context.Context, arg EditJobadderWaiti
 }
 
 const jobadderCompanyNamesSetAside = `-- name: JobadderCompanyNamesSetAside :many
+WITH aside AS MATERIALIZED (
+  SELECT r.list_name AS name FROM jobadder_record r WHERE r.entity = 'companies' AND r.set_aside_at IS NOT NULL
+  UNION
+  SELECT app_normalize_text(CASE WHEN pg_input_is_valid(r.record, 'json') THEN r.record::json ->> 'name' END) FROM jobadder_record r
+  WHERE r.entity = 'companies' AND r.set_aside_at IS NOT NULL AND r.edited_record IS NOT NULL
+)
 SELECT DISTINCT n::text AS name FROM unnest($1::text[]) AS n
-WHERE EXISTS (SELECT 1 FROM jobadder_record r WHERE r.entity = 'companies' AND r.set_aside_at IS NOT NULL
-  AND r.list_name <> '' AND r.list_name = app_normalize_text(n))
+WHERE app_normalize_text(n) IN (SELECT a.name FROM aside a WHERE a.name <> '')
 `
 
-// Of these company names, those of a company left out: one of the same name
+// Of these company names, those of a company left out, as edited or as
+// JobAdder sent it (its contacts and jobs give that): one of the same name
 // that JobAdder gives no record of is not made by its name either.
 func (q *Queries) JobadderCompanyNamesSetAside(ctx context.Context, names []string) ([]string, error) {
 	rows, err := q.db.Query(ctx, jobadderCompanyNamesSetAside, names)
@@ -231,6 +237,11 @@ WITH waiting AS MATERIALIZED (
     AND r.set_aside_at IS NULL
 ), chosen AS MATERIALIZED (
   SELECT jobadder_id, list_name FROM jobadder_record WHERE entity = 'companies' AND id = ANY($1::text[])
+), names AS MATERIALIZED (
+  SELECT c.list_name AS name FROM chosen c
+  UNION
+  SELECT app_normalize_text(CASE WHEN pg_input_is_valid(r.record, 'json') THEN r.record::json ->> 'name' END) FROM jobadder_record r
+  WHERE r.entity = 'companies' AND r.id = ANY($1::text[]) AND r.edited_record IS NOT NULL
 ), unknown AS MATERIALIZED (
   SELECT w.id, w.company_ref FROM waiting w
   WHERE w.entity <> 'placements' AND w.company_ref IS NOT NULL AND w.company_ref NOT LIKE 'comp\_%'
@@ -240,7 +251,7 @@ WITH waiting AS MATERIALIZED (
     SELECT DISTINCT u.company_ref, CASE WHEN pg_input_is_valid(t.said, 'json') THEN t.said::json -> 'company' ->> 'name' END AS name
     FROM unknown u JOIN jobadder_record r ON r.id = u.id,
          LATERAL (SELECT coalesce(r.edited_record, r.record) || '' AS said OFFSET 0) t
-  ) n WHERE (app_normalize_text(n.name) IN (SELECT list_name FROM chosen WHERE list_name <> '')) IS TRUE
+  ) n WHERE (app_normalize_text(n.name) IN (SELECT m.name FROM names m WHERE m.name <> '')) IS TRUE
 ), gone AS MATERIALIZED (
   SELECT jobadder_id FROM chosen UNION SELECT jobadder_id FROM named
 ), stay AS MATERIALIZED (
@@ -261,10 +272,10 @@ type JobadderWithCompaniesRow struct {
 
 // What stays in the archive with these companies when they are left out:
 // their waiting contacts and jobs (also those of a company JobAdder gives no
-// record of, with a name of one of these: never made by its name), the
-// waiting placements of those jobs, and those jobs' invoices. Each such
-// record is read once (said) and as json, not jsonb: 10,000 of them take a
-// fraction of a second.
+// record of, with a name of one of these, as edited or as JobAdder sent it:
+// never made by its name), the waiting placements of those jobs, and those
+// jobs' invoices. Each such record is read once (said) and as json, not
+// jsonb: 10,000 of them take a fraction of a second.
 func (q *Queries) JobadderWithCompanies(ctx context.Context, ids []string) (JobadderWithCompaniesRow, error) {
 	row := q.db.QueryRow(ctx, jobadderWithCompanies, ids)
 	var i JobadderWithCompaniesRow

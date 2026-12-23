@@ -124,6 +124,32 @@ func TestAJobAdderCompanyLeftOutThatIsInHyPlugIsLeftAsItIs(t *testing.T) {
 	assert.Equal(t, "none", adminText(t, `SELECT coalesce(website, 'none') FROM company WHERE id = $1`, here.Id))
 }
 
+// An edit decides which company and contact in HyPlug a record is, by the
+// duplicate rules; those are then used as they are, and none is made beside them.
+func TestAnEditedJobAdderRecordIsTheOneInHyPlugItMatches(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	here := a.createCompany(admin, map[string]any{"name": "Contoh Logistik Sdn Bhd"})
+	farah := a.createContact(admin, map[string]any{"companyId": here.Id, "firstName": "Farah", "lastName": "Aziz", "email": "farah@contoh.example"})
+	_, err := a.holdJobAdder(tenant.ID, twoClients("https://northwind.example"), false)
+	require.NoError(t, err)
+	bluewater, arif := waitingID(t, tenant.ID, "companies", "1002"), waitingID(t, tenant.ID, "contacts", "1102")
+	assert.True(t, a.opened(admin, arif).InHyplug.IsNull())
+
+	r := a.edit(admin, bluewater, setTo("name", "Contoh Logistik Sdn Bhd", "phone", "03-5555 1002"))
+	assert.Equal(t, api.JobadderWaitingInHyplug{Id: here.Id, By: "name"}, r.InHyplug.MustGet())
+	r = a.edit(admin, arif, setTo("email", "farah@contoh.example"))
+	assert.Equal(t, api.JobadderWaitingInHyplug{Id: farah.Id, By: "email"}, r.InHyplug.MustGet())
+
+	a.releaseJobAdder(tenant.ID, false)
+	assert.Equal(t, [2]string{here.Id, farah.Id}, [2]string{recordTarget(t, tenant.ID, "companies", "1002"), recordTarget(t, tenant.ID, "contacts", "1102")})
+	assert.Equal(t, "Contoh Logistik Sdn Bhd|no phone|Farah Aziz", adminText(t, `SELECT c.name || '|' || coalesce(c.phone, 'no phone') || '|' || string_agg(ct.first_name || ' ' || ct.last_name, ',')
+		FROM company c JOIN contact ct ON ct.company_id = c.id WHERE c.id = $1 GROUP BY c.id`, here.Id), "as it was in HyPlug")
+	assert.Equal(t, here.Id+" "+farah.Id, adminText(t, `SELECT company_id || ' ' || contact_id FROM job_order WHERE id = $1`, recordTarget(t, tenant.ID, "jobs", "1402")))
+}
+
 func TestANewerJobAdderExportKeepsEditsAndWhatIsLeftOut(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -187,7 +213,8 @@ func TestEveryReaderOfAJobAdderRecordReadsItAsEdited(t *testing.T) {
 	files, err := filepath.Glob("../../db/queries/jobadder*.sql")
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
-	allowed := map[string]bool{"GetJobadderWaiting": true, "JobadderHeldRecords": true} // sent; the release's
+	allowed := map[string]bool{"GetJobadderWaiting": true, "JobadderHeldRecords": true, // sent; the release's
+		"JobadderCompanyNamesSetAside": true, "JobadderWithCompanies": true} // beside its edited name, the one its contacts and jobs give
 	comments, edited := regexp.MustCompile(`--[^\n]*`), regexp.MustCompile(`coalesce\((\w+\.)?edited_record, (\w+\.)?record\)`)
 	alone, read := regexp.MustCompile(`(^|[^\w@])(\w+\.)?record\b`), 0
 	for _, f := range files {
