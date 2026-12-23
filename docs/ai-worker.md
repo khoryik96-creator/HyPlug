@@ -494,8 +494,8 @@ swept as in step 6. The Word file, or why not, goes back as
 `cv.studio_rendered`; Go checks a blind one again and saves it in place of the
 formatted CV it was made from. Contact details are swept as when a CV is
 formatted, with every phone, email and profile known to be the candidate's
-(`reach`), and what the CV then says goes back too (`cv`), for Go to keep in
-the edit's place. What the CV says is never logged.
+(`reach`), and what the CV then says goes back too when something was taken out
+(`cv`), for Go to keep in the edit's place. What the CV says is never logged.
 
 ### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.13)
 
@@ -505,8 +505,11 @@ Each batch goes to the worker as `cv.find_contacts`: what each CV says as
 kept, or its file's text where that is not kept, with what is known to reach
 the candidate by. No AI is asked: `cvstudio_contacts.shown_by` tells what the
 sweep that lays a CV out would take out of it, so what is found is what is
-cleaned (`shown_in` for a file's text, where a number counts only when it is
-the candidate's: the agency's own may stand on its template). Only the kinds
+cleaned, and gone once it is: a text of several lines is read whole and line by
+line, and swept until nothing in it reads as one. A blind CV's line of blanked
+details read as a job counts too. (`shown_in` is for a file's text, where a
+number counts only when it is the candidate's; Go takes out what the agency's
+own templates say first.) Only the kinds
 found go back (`cv.contacts_found`), never the detail. Go then lists the CV and
 has it laid out again (`cv.render_studio`), or leaves it to a person.
 

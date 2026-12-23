@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.254.13
 
 - HyPlug checks formatted CVs made before 1.254.5 once and takes out the candidate's phone, email, LinkedIn or messaging link. Your dashboard lists each that showed one, and the client links and emails it went out on. Those edited in Word, uploaded or made long ago stay as they are: do them by hand.
-- An email to a client now says before it goes when a CV attached to it shows the candidate's contact details, as a client link already does. You can still send it.
+- An email to a client, from a contact's page too, now says before it goes when a CV attached to it shows the candidate's contact details, as a client link already does. You can still send it.
 
 ## 1.254.11
 

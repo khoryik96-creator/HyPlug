@@ -832,17 +832,23 @@ saved. Dates, amounts, certificate and model numbers, a company's own pages and
 links to work (GitHub, a portfolio) stay.
 Formatted CVs made before that are looked through once, by the server itself
 after the update to 1.254.13 (`cv.contact_check`, no AI): one whose words HyPlug
-kept is laid out again without the details, and takes the old one's place on
-client links too; one edited in Word, uploaded or made before its words were
-kept is never changed. **Formatted CVs that showed contact details** on the
+kept is laid out again without the details, once, and takes the old one's
+place on client links and among the candidate's CVs (one a recruiter made
+since is still the newest, and the one suggested for a client); one edited in
+Word, uploaded or made before its words were kept, or that shows some still
+once cleaned, is left as it is, for a person. The agency's own is not the
+candidate's: its team's addresses, and the address, numbers and links on its
+own CV templates. **Formatted CVs that showed contact details** on the
 dashboard lists them, what needs a person first: the candidate, the file, what
 kind of detail (never the detail), cleaned or to do by hand, and each client
-link or email it went out on, with when and to which client (an email is told
-by the CV's file on it; one written on the Outlook page or in Outlook, or a
+link or email it went out on, with when and to which client, up to the moment
+it was cleaned or deleted: a link opened later never showed the details (an
+email is told by the CV's file on it; one written on the Outlook page or in Outlook, or a
 file sent another way, is not known). A recruiter sees
 the CVs they made or sent; owners and those who see the team's reports see
-all. **Done** takes one off the list for everyone. An email to a client says,
-as a client link does, when a CV on it shows contact details, before it goes.
+all. **Done** takes one off the list for everyone. An email to a client,
+written from the client's email window or a contact's page, says, as a client
+link does, when a CV on it shows contact details, before it goes.
 
 **Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
 one) docks on the left and the candidate's screening, update and reference
