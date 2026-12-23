@@ -429,6 +429,79 @@ until all are found by meaning. Scans and photos take longer (OCR). A CV
 uploaded meanwhile was read within 0.4 to 1.0 seconds, and the time the AI took
 to answer.
 
+## Implemented: Bring in all (1.261.0)
+
+One press brings everyone left in the archive into HyPlug, in the background:
+`GET/POST /v1/jobadder/bring-all`, `/plan`, `/{runId}/pause`, `/resume`,
+`/stop` and `/refused` (`jobadder.bring_all:manage`: owners and admins; to
+start or go on also `candidates:create`, a role that sees every candidate,
+and a person, not an API key). Everyone else keeps the people ticked and the
+200 found.
+
+**What it does.** Each person exactly as **Bring into HyPlug** does it
+(`Service.bring`): the same duplicate rules, notes, résumés, pay and accepted
+fixes of the CV check, in a transaction of their own, with the run's counter
+in that same transaction. So the counters always equal what is in the
+database, and a server killed half-way loses no one and brings no one in
+twice. Those a rule refuses are kept with why (`jobadder_bring_refused`) and
+not tried again in that run; one something went wrong with is tried once more
+at the end. People deleted for good (`erased_at`) are never brought in.
+
+**How it runs.** `jobadder_bring_run` holds one unfinished run per company (a
+unique index), and where it is in the walk: most recently active first, by
+`jobadder_person_waiting_idx`, never a list of ids. The job
+(`jobadder.bring_all`, core queue, the lowest rank) does a slice of at most
+30 seconds and queues the next, so there is never more than one. It ends its
+slice early when anything of a higher rank waits, and waits for a batch of
+200 to end first. The hourly upkeep, and opening the page, queue the job
+again when it is missing. It pauses by itself, says why and tells whoever
+started it with the bell when: ten people in a row fail; less than 3 GB of
+disk is free; the database cannot write; the virus scanner is silent for half
+an hour; or the person it runs as was disabled or may no longer do this
+(another owner or admin can press Go on, and it goes on as them).
+
+**Owner.** Whoever pressed Bring in all (or Go on, for those after it) owns
+the candidates made, as when they press Bring into HyPlug. Roles see every
+candidate unless narrowed; a role narrowed to its own or its team's
+candidates does not see these unless they are the owner's team or are on
+their jobs. **Owner: Me** lists all of them for that person. There is no
+change of many owners at once.
+
+**What one more candidate starts.** Counted per person, so that nothing is
+paid, emailed or said 80,000 times: one job at the lowest rank reads each
+résumé (the free rules), then its PDF copy and its search by meaning; the
+audit trail has the candidate, the CV, the notes and "brought in". No
+webhook (`audit.NoWebhooks`: a run announces no one; one person or a batch
+still does), no automation, email or notification, no fit score, new-CV check
+or hourly match check (the section above), no calendar entry. The alert email
+"jobs are stuck" does not count work of the lowest rank while that rank moves.
+
+**Measured** (80,000 made-up people with a file each, half with a note, 4
+cores shared with other work, no virus scanner):
+
+- Bringing in: 5,200 to 7,900 people a minute, the same with 72,000
+  candidates as with 1,000. It was 420 before each person's files were found
+  by index (every file of the archive was read for each person), and fell to
+  750 with 69,000 candidates before the LinkedIn duplicate check was (it read
+  every candidate; adding a candidate by hand is quicker too). A server with
+  a virus scanner, fewer cores and bigger files is slower: the plan says 600
+  a minute, about 2 hours and a quarter, until the run has a pace of its own.
+- Reading their CVs: 232 a minute with their PDF copies, so about 6 hours for
+  80,000, beside it and after it; then search by meaning as above. This, not
+  bringing in, is the long part.
+- The page: the plan 0.3 seconds, the progress 2 to 35 ms, the refused list
+  3 ms, a pause 19 ms. With 73,500 candidates the candidate list takes 2 ms
+  at the start and at the end, sorted by name 0.5 seconds; a word searched for
+  30 to 70 ms; a boolean search 0.4 seconds; a job's possible candidates up
+  to 4 seconds when every CV has its words; Possible duplicates 5.7 seconds.
+- Disk: about 60 KB a person in the database (two thirds is search by
+  meaning), 4.6 GB for 80,000, and their résumés once more, as a candidate's
+  file is a copy of the archive's; a Word file also has a PDF of about 90 KB.
+  Each nightly backup copies a new file once and then shares it with the
+  backups after it; its database part grows by up to 6 KB a person, 0.5 GB,
+  in each of the backups kept (`HP_BACKUP_KEEP`, 14). The start is refused
+  when less than 3 GB would stay free.
+
 ## Implemented: cleaning up the contacts before they go live (1.226.0)
 
 Of the ~30,000 contacts JobAdder kept, many have left their company, moved

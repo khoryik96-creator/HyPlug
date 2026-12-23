@@ -1,6 +1,6 @@
--- Bring in all (1.261.0; jobadder, documents, notifications, integrations
--- modules and the job queue): everyone left in the JobAdder archive brought
--- into HyPlug in one run, in the background.
+-- Bring in all (1.261.0; jobadder, documents, candidates, notifications,
+-- integrations modules and the job queue): everyone left in the JobAdder
+-- archive brought into HyPlug in one run, in the background.
 --
 --  * jobadder_bring_run: one run, never a list of its 80,000 people. It
 --    walks the archive (jobadder_person_waiting_idx: most recently active
@@ -16,6 +16,10 @@
 --    9), for hours with 80,000 CVs. It is stuck only when none of that rank
 --    in its queue was done in all that time; the server's alert email then
 --    does not say a worker stopped while it works through them.
+--  * app_candidate_with_linkedin(_except): who has this LinkedIn profile, by
+--    its two indexes. It read the candidates in order until one fitted: all
+--    of them for someone new (240 ms with 69,000 candidates), each time one
+--    with LinkedIn is added or brought in.
 --  * notification_state: the bell's jobadder_brought can be turned off.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
@@ -129,6 +133,28 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 -- +goose StatementEnd
 
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION app_candidate_with_linkedin_except(p_url text, p_self text) RETURNS TABLE (id text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  WITH same AS MATERIALIZED ( -- each half by its own index, then the oldest: never the candidates in order until one fits
+    SELECT c.id FROM candidate c
+     WHERE c.tenant_id = app_current_tenant() AND c.linkedin_url IS NOT NULL AND c.binned_at IS NULL
+       AND lower(rtrim(c.linkedin_url, '/')) = lower(rtrim(p_url, '/'))
+    UNION ALL
+    SELECT c.id FROM candidate c
+     WHERE c.tenant_id = app_current_tenant() AND c.linkedin_url IS NOT NULL AND c.binned_at IS NULL
+       AND app_linkedin_profile(c.linkedin_url) = app_linkedin_profile(p_url)
+  )
+  SELECT s.id FROM same s WHERE s.id <> p_self ORDER BY s.id LIMIT 1
+$$;
+-- +goose StatementEnd
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION app_candidate_with_linkedin(p_url text) RETURNS TABLE (id text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT id FROM app_candidate_with_linkedin_except(p_url, '')
+$$;
+-- +goose StatementEnd
+
 ALTER TABLE notification_state DROP CONSTRAINT notification_state_muted_kinds_check;
 ALTER TABLE notification_state ADD CONSTRAINT notification_state_muted_kinds_check
   CHECK (muted_kinds <@ ARRAY['applicant', 'task', 'offer_approval', 'interview', 'cv_formatted', 'profile_created', 'job_created',
@@ -168,6 +194,26 @@ BEGIN
   END LOOP;
   RETURN NULL;
 END
+$$;
+-- +goose StatementEnd
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION app_candidate_with_linkedin_except(p_url text, p_self text) RETURNS TABLE (id text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT c.id FROM candidate c
+    WHERE c.tenant_id = app_current_tenant() AND c.binned_at IS NULL AND c.linkedin_url IS NOT NULL AND c.id <> p_self
+      AND (lower(rtrim(c.linkedin_url, '/')) = lower(rtrim(p_url, '/'))
+           OR app_linkedin_profile(c.linkedin_url) = app_linkedin_profile(p_url))
+    ORDER BY c.id LIMIT 1
+$$;
+-- +goose StatementEnd
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION app_candidate_with_linkedin(p_url text) RETURNS TABLE (id text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT c.id FROM candidate c
+    WHERE c.tenant_id = app_current_tenant() AND c.binned_at IS NULL AND c.linkedin_url IS NOT NULL
+      AND (lower(rtrim(c.linkedin_url, '/')) = lower(rtrim(p_url, '/'))
+           OR app_linkedin_profile(c.linkedin_url) = app_linkedin_profile(p_url))
+    ORDER BY c.id LIMIT 1
 $$;
 -- +goose StatementEnd
 DROP INDEX IF EXISTS document_imported_waiting_idx;

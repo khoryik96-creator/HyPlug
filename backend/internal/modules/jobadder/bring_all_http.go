@@ -36,7 +36,7 @@ func (h *HTTP) PlanJobadderBringAll(ctx context.Context, _ api.PlanJobadderBring
 	}
 	return api.PlanJobadderBringAll200JSONResponse{People: plan.People, WithResume: plan.WithResume, Files: plan.Files, FilesBytes: plan.FileBytes,
 		NotChecked: plan.NotChecked, Checking: plan.Checking, FixesWaiting: plan.FixesWaiting, OwnerName: p.Name, PerMinute: plan.PerMinute,
-		Minutes: plan.Minutes, NeedBytes: r.Need, FreeBytes: orNull(free), KeepFreeBytes: r.Keep, EnoughRoom: r.Enough(), BackupBytes: r.Backup,
+		Minutes: plan.Minutes, CvMinutes: plan.CVMinutes, NeedBytes: r.Need, FreeBytes: orNull(free), KeepFreeBytes: r.Keep, EnoughRoom: r.Enough(), BackupBytes: r.Backup,
 		EnoughForBackup: r.ForBackup(), ImportRunning: plan.ImportRunning}, nil
 }
 

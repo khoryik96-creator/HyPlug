@@ -146,7 +146,7 @@ func TestBringInAllGoesOnAfterTheServerIsKilled(t *testing.T) {
 	var once sync.Once
 	looks := 0
 	killed.modules.Jobadder.LimitBringAll(func(l *jobadder.BringAllLimits) {
-		l.People = 100
+		l.People, l.OthersFor = 100, aloneFor
 		l.Free = func(string) int64 { // asked before each person
 			if looks++; looks == 4 {
 				once.Do(func() { close(stuck) })
@@ -280,7 +280,9 @@ func TestBringInAllMindsTheDiskAndTheVirusScanner(t *testing.T) {
 	_, err := a.importJobAdder(tenant.ID, manyInJobAdder(5), false)
 	require.NoError(t, err)
 	free := int64(2 << 30)
-	a.modules.Jobadder.LimitBringAll(func(l *jobadder.BringAllLimits) { l.People, l.Free = 2, func(string) int64 { return free } })
+	a.modules.Jobadder.LimitBringAll(func(l *jobadder.BringAllLimits) {
+		l.People, l.OthersFor, l.Free = 2, aloneFor, func(string) int64 { return free }
+	})
 	res := a.request(http.MethodPost, bringAllPath, owner, nil)
 	require.Equal(t, http.StatusInsufficientStorage, res.Status, "%s", res.Body)
 	assert.Equal(t, api.ErrorCodeJOBADDERBRINGALLDISKFULL, res.Error().Error.Code)

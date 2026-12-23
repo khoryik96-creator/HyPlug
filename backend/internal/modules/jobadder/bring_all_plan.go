@@ -21,7 +21,7 @@ type BringAllPlan struct {
 	People, WithResume, Files          int
 	FileBytes                          int64
 	NotChecked, Checking, FixesWaiting int
-	PerMinute, Minutes                 int
+	PerMinute, Minutes, CVMinutes      int
 	Room                               room
 	ImportRunning                      bool
 }
@@ -41,7 +41,7 @@ func (s *Service) PlanBringAll(ctx context.Context, p authz.Principal) (BringAll
 		}
 		out = BringAllPlan{People: int(cvs.People), WithResume: int(cvs.WithFiles), Files: int(files.Files), FileBytes: files.Bytes,
 			NotChecked: max(0, int(cvs.WithFiles-cvs.Read-cvs.Reading-cvs.Failed)), Checking: int(cvs.Reading), FixesWaiting: int(files.FixesWaiting),
-			PerMinute: perMinuteFirst, Room: s.roomOf(int(cvs.People), files)}
+			PerMinute: perMinuteFirst, CVMinutes: minutesFor(int(cvs.WithFiles), cvsPerMinute), Room: s.roomOf(int(cvs.People), files)}
 		last, err := q.LastJobadderBringRun(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err

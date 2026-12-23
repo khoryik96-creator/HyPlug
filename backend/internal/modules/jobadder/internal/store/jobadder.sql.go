@@ -666,8 +666,8 @@ func (q *Queries) JobadderPeopleOfCandidate(ctx context.Context, candidateID str
 const jobadderPersonFiles = `-- name: JobadderPersonFiles :many
 SELECT f.id, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.meta, f.storage_key, f.imported_at
 FROM jobadder_file f
-WHERE f.person_id = $1::text
-   OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = $1::text)
+WHERE f.id IN (SELECT o.id FROM jobadder_file o WHERE o.person_id = $1::text
+  UNION ALL SELECT o.id FROM jobadder_note_person l JOIN jobadder_file o ON o.note_id = l.note_id WHERE l.person_id = $1::text)
 ORDER BY f.person_id IS NULL, f.file_name, f.id
 `
 
@@ -683,7 +683,9 @@ type JobadderPersonFilesRow struct {
 	ImportedAt  time.Time
 }
 
-// A person's files and their notes' files (the reader's documents:read decides).
+// A person's files and their notes' files (the reader's documents:read
+// decides). Each half reads its own index: an OR of the two read every file
+// of the archive for each person (140 ms of 80,000's, 1.261.0).
 func (q *Queries) JobadderPersonFiles(ctx context.Context, personID string) ([]JobadderPersonFilesRow, error) {
 	rows, err := q.db.Query(ctx, jobadderPersonFiles, personID)
 	if err != nil {

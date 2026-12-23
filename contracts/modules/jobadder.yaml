@@ -1311,7 +1311,7 @@ components:
         run: { nullable: true, allOf: [{ $ref: '#/components/schemas/JobadderBringRun' }], description: "The run under way, else the last one; null: never run." }
     JobadderBringAllPlan:
       type: object
-      required: [people, withResume, files, filesBytes, notChecked, checking, fixesWaiting, ownerName, perMinute, minutes, needBytes, freeBytes,
+      required: [people, withResume, files, filesBytes, notChecked, checking, fixesWaiting, ownerName, perMinute, minutes, cvMinutes, needBytes, freeBytes,
         keepFreeBytes, enoughRoom, backupBytes, enoughForBackup, importRunning]
       properties:
         people: { type: integer, description: "How many are left in the archive: all of them are brought in." }
@@ -1322,8 +1322,9 @@ components:
         checking: { type: integer, description: "People whose résumé the Archive CV check is reading now." }
         fixesWaiting: { type: integer, description: "People with a fix of the Archive CV check still to decide on: brought in without it." }
         ownerName: { type: string, description: "Who will own the candidates made: the user." }
-        perMinute: { type: integer, description: "People a minute: the last run's own pace, else what HyPlug was measured to do." }
+        perMinute: { type: integer, description: "People a minute: the last run's own pace, else a careful guess (more was measured)." }
         minutes: { type: integer, description: "About how long it takes." }
+        cvMinutes: { type: integer, description: "About how long reading the CVs of all of them takes, beside bringing them in and after it: only then are they found by what their CV says." }
         needBytes: { type: integer, format: int64, description: "About how much disk they take: their résumés copied, a PDF copy of each Word file, and the database." }
         freeBytes: { type: integer, format: int64, nullable: true, description: "Free space where the files are kept (null: the server cannot tell)." }
         keepFreeBytes: { type: integer, format: int64, description: "What has to stay free: a run pauses by itself below it." }

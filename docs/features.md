@@ -604,7 +604,15 @@ JobAdder ×N** when JobAdder kept them more than once; their page lists those
 records ("Also in JobAdder as"), and bringing one in brings them all in as
 one candidate. Those with `candidates:create` bring in the people ticked, or
 all matching (up to 200), in the background, with a summary of those made,
-joined and refused (and why). Whoever runs the server can import with
+joined and refused (and why). **Bring in all** (owners and admins, 1.261.0)
+brings everyone left in the archive in with one press: first a plan (how many,
+how long, the disk they take, résumés not checked yet and fixes still to
+decide on, who will own them, that it cannot be undone), then progress every
+owner and admin sees, with Pause, Go on and Stop, the time left and those not
+brought in with why. It goes on after a restart, never gets in the way of
+other work, uses no paid AI, sends no webhook, and tells whoever started it
+with the bell when it ends or pauses
+([how](jobadder-migration.md)). Whoever runs the server can import with
 `-archive-only` (companies, contacts, jobs, placements and invoices held in
 the archive until `hp jobadder-release`) and remove what never went live with
 `hp jobadder-clear` (`-dry-run` first, then `-yes`).

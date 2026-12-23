@@ -7456,9 +7456,17 @@ class JobadderBringAllPlan(BaseModel):
     ownerName: Annotated[str, Field(description="Who will own the candidates made: the user.")]
     perMinute: Annotated[
         int,
-        Field(description="People a minute: the last run's own pace, else what HyPlug was measured to do."),
+        Field(
+            description="People a minute: the last run's own pace, else a careful guess (more was measured)."
+        ),
     ]
     minutes: Annotated[int, Field(description="About how long it takes.")]
+    cvMinutes: Annotated[
+        int,
+        Field(
+            description="About how long reading the CVs of all of them takes, beside bringing them in and after it: only then are they found by what their CV says."
+        ),
+    ]
     needBytes: Annotated[
         int,
         Field(

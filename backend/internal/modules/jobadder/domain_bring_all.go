@@ -169,10 +169,11 @@ func minutesFor(left, per int) int {
 
 // What someone brought in takes on the server, as measured (docs/jobadder-migration.md).
 const (
-	bytesPerPerson = 45 << 10 // the database: the candidate, notes, CV text, what search by meaning keeps, history
+	bytesPerPerson = 60 << 10 // the database: what search by meaning keeps of a two-page CV (two thirds of it), the candidate, notes, CV text, history
 	bytesPerPDF    = 90 << 10 // the PDF copy of a Word file
 	dumpPerPerson  = 6 << 10  // the database in a backup (compressed, without what is read again)
-	perMinuteFirst = 300      // people a minute, before a run has a pace of its own
+	perMinuteFirst = 600      // people a minute, before a run has a pace of its own (far more were measured, without a virus scanner)
+	cvsPerMinute   = 220      // CVs the AI worker reads a minute, with their PDF copies
 	keepFree       = 3 << 30  // what has to stay free on the disk for HyPlug and its database to work
 )
 

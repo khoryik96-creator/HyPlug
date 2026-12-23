@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -92,10 +93,14 @@ func (a *testApp) bringAllAgrees(tenantID string, run api.JobadderBringRun) {
 		GROUP BY entity_id HAVING count(*) > 1) twice`, tenantID), "no one brought in twice")
 }
 
+// aloneFor is how long others' work may wait in these tests: jobs of the tests
+// beside them, whatever company's, would end a slice where a test counts on it.
+const aloneFor = 24 * time.Hour
+
 // sliceOf makes a's runs do this many people a slice, on a disk with room.
 func (a *testApp) sliceOf(people int) {
 	a.modules.Jobadder.LimitBringAll(func(l *jobadder.BringAllLimits) {
-		l.People, l.Free = people, func(string) int64 { return 500 << 30 }
+		l.People, l.OthersFor, l.Free = people, aloneFor, func(string) int64 { return 500 << 30 }
 	})
 }
 
@@ -146,6 +151,7 @@ func TestBringInAllBringsEveryoneIntoHyPlugInSlices(t *testing.T) {
 	assert.True(t, plan.EnoughRoom)
 	assert.Positive(t, plan.NeedBytes)
 	assert.Positive(t, plan.Minutes)
+	assert.Positive(t, plan.CvMinutes)
 
 	run := a.startBringAll(admin)
 	assert.Equal(t, api.JobadderBringRunStatus("queued"), run.Status)

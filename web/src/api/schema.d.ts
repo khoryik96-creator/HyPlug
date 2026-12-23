@@ -15263,10 +15263,12 @@ export interface components {
             fixesWaiting: number;
             /** @description Who will own the candidates made: the user. */
             ownerName: string;
-            /** @description People a minute: the last run's own pace, else what HyPlug was measured to do. */
+            /** @description People a minute: the last run's own pace, else a careful guess (more was measured). */
             perMinute: number;
             /** @description About how long it takes. */
             minutes: number;
+            /** @description About how long reading the CVs of all of them takes, beside bringing them in and after it: only then are they found by what their CV says. */
+            cvMinutes: number;
             /**
              * Format: int64
              * @description About how much disk they take: their résumés copied, a PDF copy of each Word file, and the database.

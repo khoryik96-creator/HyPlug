@@ -93,12 +93,14 @@ FROM jobadder_note n JOIN jobadder_note_person l ON l.note_id = n.id
 WHERE l.person_id = @person_id
 ORDER BY n.noted_at DESC NULLS LAST, n.id DESC;
 
--- A person's files and their notes' files (the reader's documents:read decides).
+-- A person's files and their notes' files (the reader's documents:read
+-- decides). Each half reads its own index: an OR of the two read every file
+-- of the archive for each person (140 ms of 80,000's, 1.261.0).
 -- name: JobadderPersonFiles :many
 SELECT f.id, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.meta, f.storage_key, f.imported_at
 FROM jobadder_file f
-WHERE f.person_id = @person_id::text
-   OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = @person_id::text)
+WHERE f.id IN (SELECT o.id FROM jobadder_file o WHERE o.person_id = @person_id::text
+  UNION ALL SELECT o.id FROM jobadder_note_person l JOIN jobadder_file o ON o.note_id = l.note_id WHERE l.person_id = @person_id::text)
 ORDER BY f.person_id IS NULL, f.file_name, f.id;
 
 -- name: GetJobadderFile :one
