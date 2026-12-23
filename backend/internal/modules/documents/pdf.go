@@ -34,36 +34,63 @@ func (s *Service) queuePdf(ctx context.Context, tx pgx.Tx, tenantID string, doc 
 	return err
 }
 
-// savePdf handles document.pdf_rendered: the PDF, or why it failed.
-func (s *Service) savePdf(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+// savePdf handles document.pdf_rendered: the PDF, or why there is none. It
+// opens its own transaction (OutsideJobHandlers), so that a file is deleted
+// only once nothing refers to it for good. Run again, it changes nothing.
+func (s *Service) savePdf(ctx context.Context, job jobqueue.Job) error {
 	var result api.DocumentPdfRenderedJob
 	if err := job.Decode(&result); err != nil {
 		return err
 	}
-	saved, err := pdfcopy.Save(s.files, job.TenantID, result.DocumentId, job.ID, result.PdfBase64, result.Error)
+	save := pdfcopy.Save
+	if result.Refused == nil { // a worker from before PDFs were compared with their Word file
+		save = pdfcopy.SaveUnchecked
+	}
+	saved, err := save(s.files, job.TenantID, result.DocumentId, job.ID, result.PdfBase64, result.Error)
 	if err != nil {
 		return err
 	}
-	_, err = store.New(tx).SavePdf(ctx, store.SavePdfParams{ID: result.DocumentId, PdfStatus: &saved.Status, PdfKey: saved.Key, PdfError: saved.Error})
-	if database.IsNoRows(err) {
-		// Gone, or not waited for: this result's own file goes, unless it is
-		// the live copy (this same job, run twice at once, saved it first).
-		logx.From(ctx).Info("document gone or its PDF not waited for; dropping it", "document_id", result.DocumentId)
-		var live *string
-		if row, err := store.New(tx).GetDocument(ctx, result.DocumentId); err == nil {
-			live = row.PdfKey
-		} else if !database.IsNoRows(err) {
+	var gone *string // the file nothing refers to any more
+	err = database.InTx(ctx, s.pool, authz.System(job.TenantID), func(tx pgx.Tx) error {
+		var kept bool
+		var err error
+		gone, kept, err = s.setPdf(ctx, tx, store.SavePdfParams{ID: result.DocumentId, PdfStatus: &saved.Status, PdfKey: saved.Key, PdfError: saved.Error},
+			result.Refused != nil && *result.Refused)
+		if database.IsNoRows(err) {
+			// Gone, or not waited for: this result's own file goes, unless it is
+			// the live copy (this same job, run twice at once, saved it first).
+			logx.From(ctx).Info("document gone or its PDF not waited for; dropping it", "document_id", result.DocumentId)
+			gone, err = s.unwanted(ctx, tx, result.DocumentId, saved.Key)
 			return err
 		}
-		if pdfcopy.Superseded(saved.Key, live) {
-			_ = s.files.Delete(*saved.Key)
+		if err != nil {
+			return err
 		}
-		return nil
+		if kept {
+			return pdfNotRemade(ctx, tx, result.DocumentId, string(job.Kind))
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "document.pdf_rendered", EntityType: "document", EntityID: result.DocumentId, Changes: map[string]any{"status": saved.Status}})
+	})
+	if err == nil && gone != nil {
+		s.removeFiles(ctx, result.DocumentId, []string{*gone})
 	}
-	if err != nil {
-		return err
+	return err
+}
+
+// unwanted is the file of a PDF no one waits for, to delete: none when it is
+// the document's live copy.
+func (s *Service) unwanted(ctx context.Context, tx pgx.Tx, id string, saved *string) (*string, error) {
+	var live *string
+	row, err := store.New(tx).GetDocument(ctx, id)
+	if err == nil {
+		live = row.PdfKey
+	} else if !database.IsNoRows(err) {
+		return nil, err
 	}
-	return audit.Record(ctx, tx, audit.Entry{Action: "document.pdf_rendered", EntityType: "document", EntityID: result.DocumentId, Changes: map[string]any{"status": saved.Status}})
+	if !pdfcopy.Superseded(saved, live) {
+		return nil, nil //nolint:nilnil // nothing to delete
+	}
+	return saved, nil
 }
 
 // Pdf opens a document's PDF.
@@ -110,10 +137,11 @@ func (h *HTTP) GetDocumentPdf(ctx context.Context, req api.GetDocumentPdfRequest
 
 // MakePdf queues a Word document's PDF copy when it has none (one uploaded
 // before previews began), or, again (a person asked: "Make the PDF
-// again"), when it failed: from its file, through a newly signed link
-// (one from a failed attempt may have expired, or been signed elsewhere).
-// Anything else is returned as it is: a failed copy is never tried again on
-// its own, on every view.
+// again"), when it failed, or is from before PDFs were compared with their
+// Word file (that one stays until the new one is saved): from its file,
+// through a newly signed link (one from a failed attempt may have expired,
+// or been signed elsewhere). Anything else is returned as it is: a failed
+// copy is never tried again on its own, on every view.
 func (s *Service) MakePdf(ctx context.Context, p authz.Principal, id string, again bool) (Document, error) {
 	var out Document
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -144,7 +172,8 @@ func (s *Service) MakePdf(ctx context.Context, p authz.Principal, id string, aga
 }
 
 // pdfCopy queues an Office document's PDF copy when it has none, or, again,
-// when it failed; queued says whether it did.
+// when it failed or was never compared with its Word file; queued says
+// whether it did.
 func (s *Service) pdfCopy(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document, again bool) (queued bool, err error) {
 	var key string
 	q := store.New(tx)
@@ -154,6 +183,8 @@ func (s *Service) pdfCopy(ctx context.Context, tx pgx.Tx, tenantID string, row s
 		key, err = q.QueuePdfIfNone(ctx, row.ID) // two asking at once: one queues it
 	case failed && again:
 		key, err = q.QueuePdfAgain(ctx, row.ID)
+	case again && row.PdfKey != nil && !pdfcopy.Checked(*row.PdfKey):
+		key, err = s.uncheckedFile(ctx, tx, row)
 	}
 	if database.IsNoRows(err) || (key == "" && err == nil) {
 		return false, nil

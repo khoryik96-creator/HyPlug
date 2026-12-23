@@ -157,11 +157,16 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
 		api.JobKindDocumentTextExtracted: m.service.saveExtraction,
 		api.JobKindDocumentCvParsed:      m.service.saveParse,
-		api.JobKindDocumentPdfRendered:   m.service.savePdf,
 		api.JobKindDocumentCvRechecked:   m.service.saveRecheck,
 		api.JobKindCvReaderFeatured:      m.service.saveLearnBatch,
 		api.JobKindCvReaderFitted:        m.service.saveLearned,
 	}
+}
+
+// OutsideJobHandlers save a PDF in a transaction of their own, so the file it
+// replaces is deleted only once that is committed.
+func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
+	return jobqueue.OutsideHandlers{api.JobKindDocumentPdfRendered: m.service.savePdf}
 }
 
 // NameUsersWith names who corrected a CV reading (identity; called by internal/app).

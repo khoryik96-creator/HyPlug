@@ -84,13 +84,13 @@ func Enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, 
 // EnqueueAt queues a job inside tx that runs no earlier than runAfter (now
 // when zero), e.g. a reminder the day before an interview.
 func EnqueueAt(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, runAfter time.Time) (string, error) {
-	return enqueue(ctx, tx, tenantID, kind, payload, runAfter, 0)
+	return enqueue(ctx, tx, tenantID, kind, payload, runAfter, Kinds()[kind].Rank())
 }
 
 // Ranks for EnqueueRanked: lower runs first (KindInfo.Rank).
 const (
 	RankNormal = 5 // someone's own work: a CV just uploaded
-	RankLow    = 9 // what came with an import: after everyone's own work
+	RankLow    = 9 // what came with an import, and upkeep: after everyone's own work
 )
 
 // EnqueueRanked is Enqueue with a rank of its own, for a kind whose jobs
@@ -100,7 +100,14 @@ func EnqueueRanked(ctx context.Context, tx pgx.Tx, tenantID string, kind api.Job
 	return enqueue(ctx, tx, tenantID, kind, payload, time.Time{}, rank)
 }
 
-// enqueue queues a job at rank (0: its kind's).
+// EnqueueLow is Enqueue for upkeep no one waits for (previews made again on
+// their own): it runs after every other job of the queue, whatever its kind's
+// priority, so what a person asked for never waits behind it.
+func EnqueueLow(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any) (string, error) {
+	return EnqueueRanked(ctx, tx, tenantID, kind, payload, RankLow)
+}
+
+// enqueue queues a job with a rank (KindInfo.Rank).
 func enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, runAfter time.Time, rank int) (string, error) {
 	info, ok := Kinds()[kind]
 	if !ok {
@@ -121,9 +128,6 @@ func enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, 
 	var after *time.Time
 	if !runAfter.IsZero() {
 		after = &runAfter
-	}
-	if rank == 0 {
-		rank = info.Rank()
 	}
 	err = tx.QueryRow(ctx, `SELECT job_enqueue($1, $2, $3, $4::jsonb, $5, coalesce($6, now()), p_priority => $7::smallint)`,
 		tenantID, info.Queue, string(kind), string(data), reqID, after, rank).Scan(&id)
