@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### JobAdder: bring in everyone in one press (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bring-in-all (stands on claude/import-no-ai)
+- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: background run with progress, pause and stop; then review, PR and merge after claude/import-no-ai and the Waiting list branch.
+
 ### Every country in every country list (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/all-countries
