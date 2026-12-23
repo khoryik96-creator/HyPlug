@@ -17,8 +17,8 @@ UPDATE jobadder_import SET people_in_at = now() WHERE id = @id;
 -- Whether an import writes people, their notes or files now (free: none; and
 -- none starts to before this transaction ends), whether one was asked for on
 -- the page or by MigratorX and is not done, and the last import when it
--- stopped before everyone's were in ('': none; a release, which has a row here
--- too, writes no people).
+-- stopped before everyone's were in (else empty; a release, which has a row
+-- here too, writes no people).
 -- name: JobadderImportNow :one
 SELECT pg_try_advisory_xact_lock_shared(hashtextextended('hp.jobadder-people:' || app_current_tenant(), 0))::boolean AS free,
   EXISTS (SELECT 1 FROM jobadder_transfer_run t WHERE t.action = 'import' AND t.status IN ('queued', 'running'))::boolean AS coming,

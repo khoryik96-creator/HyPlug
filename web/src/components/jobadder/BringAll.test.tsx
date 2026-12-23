@@ -77,7 +77,7 @@ describe("Bring in everyone: offered, asked once, started once", () => {
     fireEvent.click(button("Bring in 5,995 people"));
     await pass(800);
     expect(sent()).toEqual(["bring-all"]);
-    expect(dialog.textContent?.match(/is being imported now/g)).toHaveLength(1);
+    expect(dialog.textContent.match(/is being imported now/g)).toHaveLength(1);
     expect(button("Bring in 5,995 people").disabled).toBe(true);
   });
 

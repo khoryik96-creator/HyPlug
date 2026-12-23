@@ -1956,6 +1956,9 @@ type JobadderBringRun struct {
 	Joined       int32
 	Refused      int32
 	FilesAdded   int32
+	ResumesLeft  int32
+	ToReview     int32
+	Owners       []byte
 	WalkAt       *time.Time
 	WalkID       string
 	WalkFrom     int32
@@ -1966,6 +1969,7 @@ type JobadderBringRun struct {
 	PaceSince    *time.Time
 	PaceFrom     int32
 	PerMinute    *int32
+	ImportSeen   string
 	PausedWhy    *string
 	PausedBy     *string
 	PausedAt     *time.Time
@@ -2047,6 +2051,7 @@ type JobadderFile struct {
 	Meta        *string
 	ImportID    string
 	ImportedAt  time.Time
+	IsResume    *bool
 }
 
 type JobadderHold struct {
@@ -2063,6 +2068,7 @@ type JobadderImport struct {
 	Counts     []byte
 	StartedAt  time.Time
 	FinishedAt *time.Time
+	PeopleInAt *time.Time
 }
 
 type JobadderInvoice struct {

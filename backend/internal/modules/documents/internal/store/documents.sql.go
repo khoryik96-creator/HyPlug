@@ -1001,8 +1001,9 @@ func (q *Queries) HighlightDocumentText(ctx context.Context, arg HighlightDocume
 }
 
 const insertDocument = `-- name: InsertDocument :one
-INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free)
-VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free, created_at)
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $10,
+  coalesce($11::timestamptz, now()))
 RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source, imported, read_free
 `
 
@@ -1017,10 +1018,12 @@ type InsertDocumentParams struct {
 	StorageKey  string
 	CreatedBy   string
 	Imported    bool
+	CreatedAt   *time.Time
 }
 
 // created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
 // imported: it came with an import (AddImported): the free rules alone read it (read_free), until a person asks.
+// created_at: now, or an archive's date (PlaceArchivedDocument).
 func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) (Document, error) {
 	row := q.db.QueryRow(ctx, insertDocument,
 		arg.ID,
@@ -1033,6 +1036,7 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 		arg.StorageKey,
 		arg.CreatedBy,
 		arg.Imported,
+		arg.CreatedAt,
 	)
 	var i Document
 	err := row.Scan(
@@ -1621,6 +1625,35 @@ func (q *Queries) ParsedCVsOf(ctx context.Context, candidateID string) ([]Parsed
 		return nil, err
 	}
 	return items, nil
+}
+
+const placeArchivedDocument = `-- name: PlaceArchivedDocument :one
+SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
+FROM (SELECT least(now(),
+  coalesce($1::timestamptz, (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = $2), now()),
+  (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = $3::text)) AS at) m
+`
+
+type PlaceArchivedDocumentParams struct {
+	At          *time.Time
+	CandidateID string
+	Behind      string
+}
+
+type PlaceArchivedDocumentRow struct {
+	ID        string
+	CreatedAt time.Time
+}
+
+// A CV from an archive, put among the candidate's by the date it has there
+// (at; none: behind them all), and behind the one added just before it: an old
+// CV never passes for their newest. Its id is made from that date too, as
+// which is the newest is asked by either.
+func (q *Queries) PlaceArchivedDocument(ctx context.Context, arg PlaceArchivedDocumentParams) (PlaceArchivedDocumentRow, error) {
+	row := q.db.QueryRow(ctx, placeArchivedDocument, arg.At, arg.CandidateID, arg.Behind)
+	var i PlaceArchivedDocumentRow
+	err := row.Scan(&i.ID, &i.CreatedAt)
+	return i, err
 }
 
 const purgeBinnedDocument = `-- name: PurgeBinnedDocument :one

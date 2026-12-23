@@ -12,15 +12,15 @@ import (
 
 const beginJobadderBringSlice = `-- name: BeginJobadderBringSlice :one
 UPDATE jobadder_bring_run r SET status = 'running', slice = slice + 1, updated_at = now(),
-  waiting_for = CASE WHEN waiting_for = 'batch' THEN NULL ELSE waiting_for END,
-  waiting_since = CASE WHEN waiting_for = 'batch' THEN NULL ELSE waiting_since END,
+  waiting_for = CASE WHEN waiting_for IN ('batch', 'import') THEN NULL ELSE waiting_for END,
+  waiting_since = CASE WHEN waiting_for IN ('batch', 'import') THEN NULL ELSE waiting_since END,
   total = made + joined + refused
     + (SELECT count(*) FROM jobadder_person p WHERE p.candidate_id IS NULL AND p.erased_at IS NULL)::int
     - (SELECT count(*) FROM jobadder_bring_refused f JOIN jobadder_person p ON p.id = f.person_id
         WHERE f.run_id = r.id AND p.candidate_id IS NULL AND p.erased_at IS NULL)::int,
   pace_since = $1, pace_from = $2, per_minute = $3
 WHERE r.id = $4
-RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
+RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
 `
 
 type BeginJobadderBringSliceParams struct {
@@ -52,6 +52,9 @@ func (q *Queries) BeginJobadderBringSlice(ctx context.Context, arg BeginJobadder
 		&i.Joined,
 		&i.Refused,
 		&i.FilesAdded,
+		&i.ResumesLeft,
+		&i.ToReview,
+		&i.Owners,
 		&i.WalkAt,
 		&i.WalkID,
 		&i.WalkFrom,
@@ -62,6 +65,7 @@ func (q *Queries) BeginJobadderBringSlice(ctx context.Context, arg BeginJobadder
 		&i.PaceSince,
 		&i.PaceFrom,
 		&i.PerMinute,
+		&i.ImportSeen,
 		&i.PausedWhy,
 		&i.PausedBy,
 		&i.PausedAt,
@@ -75,24 +79,29 @@ func (q *Queries) BeginJobadderBringSlice(ctx context.Context, arg BeginJobadder
 
 const countJobadderBringMade = `-- name: CountJobadderBringMade :one
 UPDATE jobadder_bring_run SET made = made + $1, joined = joined + $2, files_added = files_added + $3,
-  refused = refused - $4::int,
-  walk_at = CASE WHEN $5::boolean THEN walk_at ELSE $6::timestamptz END,
-  walk_id = CASE WHEN $5::boolean THEN walk_id ELSE $7::text END,
+  resumes_left = resumes_left + $4, to_review = to_review + $5,
+  owners = CASE WHEN $1 = 0 THEN owners
+    ELSE jsonb_set(owners, ARRAY[runs_as], to_jsonb(coalesce((owners ->> runs_as)::int, 0) + $1)) END,
+  refused = refused - $6::int,
+  walk_at = CASE WHEN $7::boolean THEN walk_at ELSE $8::timestamptz END,
+  walk_id = CASE WHEN $7::boolean THEN walk_id ELSE $9::text END,
   failed_in_row = 0, waiting_for = NULL, waiting_since = NULL, updated_at = now()
-WHERE id = $8 AND slice = $9
+WHERE id = $10 AND slice = $11
 RETURNING status, failed_in_row
 `
 
 type CountJobadderBringMadeParams struct {
-	Made      int32
-	Joined    int32
-	Files     int32
-	Unrefused int32
-	Again     bool
-	WalkAt    *time.Time
-	WalkID    string
-	ID        string
-	Slice     int32
+	Made        int32
+	Joined      int32
+	Files       int32
+	ResumesLeft int32
+	ToReview    int32
+	Unrefused   int32
+	Again       bool
+	WalkAt      *time.Time
+	WalkID      string
+	ID          string
+	Slice       int32
 }
 
 type CountJobadderBringMadeRow struct {
@@ -104,11 +113,14 @@ type CountJobadderBringMadeRow struct {
 // another slice has the run now (this one does nothing more). unrefused:
 // how many refused before are in HyPlug with them (UnrefuseJobadderBring);
 // again: they were a failure tried once more, so the walk stays where it is.
+// owners: one made is whoever's it runs as.
 func (q *Queries) CountJobadderBringMade(ctx context.Context, arg CountJobadderBringMadeParams) (CountJobadderBringMadeRow, error) {
 	row := q.db.QueryRow(ctx, countJobadderBringMade,
 		arg.Made,
 		arg.Joined,
 		arg.Files,
+		arg.ResumesLeft,
+		arg.ToReview,
 		arg.Unrefused,
 		arg.Again,
 		arg.WalkAt,
@@ -200,7 +212,7 @@ UPDATE jobadder_bring_run SET status = $1, ended_by = $2, ended_at = now(), upda
   total = CASE WHEN $1 = 'done' THEN made + joined + refused ELSE total END,
   paused_why = NULL, paused_by = NULL, paused_at = NULL, waiting_for = NULL, waiting_since = NULL, pace_since = NULL
 WHERE id = $3 AND status IN ('queued', 'running', 'paused')
-RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
+RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
 `
 
 type EndJobadderBringRunParams struct {
@@ -225,6 +237,9 @@ func (q *Queries) EndJobadderBringRun(ctx context.Context, arg EndJobadderBringR
 		&i.Joined,
 		&i.Refused,
 		&i.FilesAdded,
+		&i.ResumesLeft,
+		&i.ToReview,
+		&i.Owners,
 		&i.WalkAt,
 		&i.WalkID,
 		&i.WalkFrom,
@@ -235,6 +250,7 @@ func (q *Queries) EndJobadderBringRun(ctx context.Context, arg EndJobadderBringR
 		&i.PaceSince,
 		&i.PaceFrom,
 		&i.PerMinute,
+		&i.ImportSeen,
 		&i.PausedWhy,
 		&i.PausedBy,
 		&i.PausedAt,
@@ -247,7 +263,7 @@ func (q *Queries) EndJobadderBringRun(ctx context.Context, arg EndJobadderBringR
 }
 
 const getJobadderBringRun = `-- name: GetJobadderBringRun :one
-SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run WHERE id = $1
+SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run WHERE id = $1
 `
 
 func (q *Queries) GetJobadderBringRun(ctx context.Context, id string) (JobadderBringRun, error) {
@@ -265,6 +281,9 @@ func (q *Queries) GetJobadderBringRun(ctx context.Context, id string) (JobadderB
 		&i.Joined,
 		&i.Refused,
 		&i.FilesAdded,
+		&i.ResumesLeft,
+		&i.ToReview,
+		&i.Owners,
 		&i.WalkAt,
 		&i.WalkID,
 		&i.WalkFrom,
@@ -275,6 +294,7 @@ func (q *Queries) GetJobadderBringRun(ctx context.Context, id string) (JobadderB
 		&i.PaceSince,
 		&i.PaceFrom,
 		&i.PerMinute,
+		&i.ImportSeen,
 		&i.PausedWhy,
 		&i.PausedBy,
 		&i.PausedAt,
@@ -317,19 +337,25 @@ func (q *Queries) InsertJobadderBringRefused(ctx context.Context, arg InsertJoba
 }
 
 const insertJobadderBringRun = `-- name: InsertJobadderBringRun :one
-INSERT INTO jobadder_bring_run (tenant_id, started_by, runs_as, people, total, per_minute)
-VALUES (app_current_tenant(), $1, $1, $2, $2, $3)
-RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
+INSERT INTO jobadder_bring_run (tenant_id, started_by, runs_as, people, total, per_minute, import_seen)
+VALUES (app_current_tenant(), $1, $1, $2, $2, $3, $4)
+RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
 `
 
 type InsertJobadderBringRunParams struct {
-	UserID    string
-	People    int32
-	PerMinute *int32
+	UserID     string
+	People     int32
+	PerMinute  *int32
+	ImportSeen string
 }
 
 func (q *Queries) InsertJobadderBringRun(ctx context.Context, arg InsertJobadderBringRunParams) (JobadderBringRun, error) {
-	row := q.db.QueryRow(ctx, insertJobadderBringRun, arg.UserID, arg.People, arg.PerMinute)
+	row := q.db.QueryRow(ctx, insertJobadderBringRun,
+		arg.UserID,
+		arg.People,
+		arg.PerMinute,
+		arg.ImportSeen,
+	)
 	var i JobadderBringRun
 	err := row.Scan(
 		&i.ID,
@@ -343,6 +369,9 @@ func (q *Queries) InsertJobadderBringRun(ctx context.Context, arg InsertJobadder
 		&i.Joined,
 		&i.Refused,
 		&i.FilesAdded,
+		&i.ResumesLeft,
+		&i.ToReview,
+		&i.Owners,
 		&i.WalkAt,
 		&i.WalkID,
 		&i.WalkFrom,
@@ -353,6 +382,7 @@ func (q *Queries) InsertJobadderBringRun(ctx context.Context, arg InsertJobadder
 		&i.PaceSince,
 		&i.PaceFrom,
 		&i.PerMinute,
+		&i.ImportSeen,
 		&i.PausedWhy,
 		&i.PausedBy,
 		&i.PausedAt,
@@ -365,13 +395,22 @@ func (q *Queries) InsertJobadderBringRun(ctx context.Context, arg InsertJobadder
 }
 
 const jobadderBringAllFiles = `-- name: JobadderBringAllFiles :one
-SELECT count(*)::int AS files, coalesce(sum(f.size_bytes), 0)::bigint AS bytes,
-  count(*) FILTER (WHERE lower(f.file_name) ~ '\.docx?$')::int AS word_files,
+SELECT count(*)::int AS files, coalesce(sum(n.size_bytes), 0)::bigint AS bytes,
+  count(*) FILTER (WHERE lower(n.file_name) ~ '\.docx?$')::int AS word_files,
   (SELECT count(DISTINCT x.person_id) FROM jobadder_cv_fix x JOIN jobadder_person w ON w.id = x.person_id
      WHERE w.candidate_id IS NULL AND w.erased_at IS NULL AND x.state = 'pending')::int AS fixes_waiting
-FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE f.note_id IS NULL AND p.candidate_id IS NULL AND p.erased_at IS NULL
+FROM (
+  SELECT f.size_bytes, f.file_name, row_number() OVER (PARTITION BY f.person_id ORDER BY f.size_bytes DESC, f.id) AS nth
+  FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+  WHERE f.note_id IS NULL AND f.is_resume AND f.size_bytes <= $1::bigint AND p.candidate_id IS NULL AND p.erased_at IS NULL
+) n
+WHERE n.nth <= $2::int
 `
+
+type JobadderBringAllFilesParams struct {
+	MaxBytes int64
+	Kept     int32
+}
 
 type JobadderBringAllFilesRow struct {
 	Files        int32
@@ -380,10 +419,12 @@ type JobadderBringAllFilesRow struct {
 	FixesWaiting int32
 }
 
-// What a run would bring in: their own files (not their notes'), how many
-// are Word files (each gets a PDF copy), and who has a fix to decide on.
-func (q *Queries) JobadderBringAllFiles(ctx context.Context) (JobadderBringAllFilesRow, error) {
-	row := q.db.QueryRow(ctx, jobadderBringAllFiles)
+// What a run would copy: their résumés HyPlug takes (no larger than
+// @max_bytes), as many of each person's as a profile has room for (@kept,
+// the largest ones: at most this much), how many are Word files (each gets a
+// PDF copy), and who has a fix to decide on.
+func (q *Queries) JobadderBringAllFiles(ctx context.Context, arg JobadderBringAllFilesParams) (JobadderBringAllFilesRow, error) {
+	row := q.db.QueryRow(ctx, jobadderBringAllFiles, arg.MaxBytes, arg.Kept)
 	var i JobadderBringAllFilesRow
 	err := row.Scan(
 		&i.Files,
@@ -407,7 +448,7 @@ func (q *Queries) JobadderBringRunGoing(ctx context.Context) (string, error) {
 }
 
 const jobadderBringRunsToTell = `-- name: JobadderBringRunsToTell :many
-SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run
+SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run
 WHERE (started_by = $1::text OR runs_as = $1::text)
   AND ((status = 'paused' AND paused_at >= $2 AND paused_by IS DISTINCT FROM $1::text)
     OR (status IN ('done', 'stopped') AND ended_at >= $2 AND ended_by IS DISTINCT FROM $1::text))
@@ -442,6 +483,9 @@ func (q *Queries) JobadderBringRunsToTell(ctx context.Context, arg JobadderBring
 			&i.Joined,
 			&i.Refused,
 			&i.FilesAdded,
+			&i.ResumesLeft,
+			&i.ToReview,
+			&i.Owners,
 			&i.WalkAt,
 			&i.WalkID,
 			&i.WalkFrom,
@@ -452,6 +496,7 @@ func (q *Queries) JobadderBringRunsToTell(ctx context.Context, arg JobadderBring
 			&i.PaceSince,
 			&i.PaceFrom,
 			&i.PerMinute,
+			&i.ImportSeen,
 			&i.PausedWhy,
 			&i.PausedBy,
 			&i.PausedAt,
@@ -501,7 +546,7 @@ func (q *Queries) JobadderBringToRetry(ctx context.Context, arg JobadderBringToR
 }
 
 const lastJobadderBringRun = `-- name: LastJobadderBringRun :one
-SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run ORDER BY id DESC LIMIT 1
+SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run ORDER BY id DESC LIMIT 1
 `
 
 // The run under way, else the last one (one at a time: the newest).
@@ -520,6 +565,9 @@ func (q *Queries) LastJobadderBringRun(ctx context.Context) (JobadderBringRun, e
 		&i.Joined,
 		&i.Refused,
 		&i.FilesAdded,
+		&i.ResumesLeft,
+		&i.ToReview,
+		&i.Owners,
 		&i.WalkAt,
 		&i.WalkID,
 		&i.WalkFrom,
@@ -530,6 +578,7 @@ func (q *Queries) LastJobadderBringRun(ctx context.Context) (JobadderBringRun, e
 		&i.PaceSince,
 		&i.PaceFrom,
 		&i.PerMinute,
+		&i.ImportSeen,
 		&i.PausedWhy,
 		&i.PausedBy,
 		&i.PausedAt,
@@ -583,7 +632,7 @@ func (q *Queries) ListJobadderBringRefused(ctx context.Context, arg ListJobadder
 }
 
 const lockJobadderBringRun = `-- name: LockJobadderBringRun :one
-SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at FROM jobadder_bring_run WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockJobadderBringRun(ctx context.Context, id string) (JobadderBringRun, error) {
@@ -601,6 +650,9 @@ func (q *Queries) LockJobadderBringRun(ctx context.Context, id string) (Jobadder
 		&i.Joined,
 		&i.Refused,
 		&i.FilesAdded,
+		&i.ResumesLeft,
+		&i.ToReview,
+		&i.Owners,
 		&i.WalkAt,
 		&i.WalkID,
 		&i.WalkFrom,
@@ -611,6 +663,7 @@ func (q *Queries) LockJobadderBringRun(ctx context.Context, id string) (Jobadder
 		&i.PaceSince,
 		&i.PaceFrom,
 		&i.PerMinute,
+		&i.ImportSeen,
 		&i.PausedWhy,
 		&i.PausedBy,
 		&i.PausedAt,
@@ -718,19 +771,20 @@ func (q *Queries) RestartJobadderBringWalk(ctx context.Context, arg RestartJobad
 }
 
 const resumeJobadderBringRun = `-- name: ResumeJobadderBringRun :one
-UPDATE jobadder_bring_run SET status = 'queued', runs_as = $1, failed_in_row = 0, paused_why = NULL, paused_by = NULL, paused_at = NULL,
-  pace_since = NULL, updated_at = now()
-WHERE id = $2 AND status = 'paused'
-RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
+UPDATE jobadder_bring_run SET status = 'queued', runs_as = $1, import_seen = $2, failed_in_row = 0, paused_why = NULL,
+  paused_by = NULL, paused_at = NULL, pace_since = NULL, updated_at = now()
+WHERE id = $3 AND status = 'paused'
+RETURNING id, tenant_id, status, started_by, runs_as, people, total, made, joined, refused, files_added, resumes_left, to_review, owners, walk_at, walk_id, walk_from, failed_in_row, slice, waiting_for, waiting_since, pace_since, pace_from, per_minute, import_seen, paused_why, paused_by, paused_at, ended_by, ended_at, created_at, updated_at
 `
 
 type ResumeJobadderBringRunParams struct {
-	RunsAs string
-	ID     string
+	RunsAs     string
+	ImportSeen string
+	ID         string
 }
 
 func (q *Queries) ResumeJobadderBringRun(ctx context.Context, arg ResumeJobadderBringRunParams) (JobadderBringRun, error) {
-	row := q.db.QueryRow(ctx, resumeJobadderBringRun, arg.RunsAs, arg.ID)
+	row := q.db.QueryRow(ctx, resumeJobadderBringRun, arg.RunsAs, arg.ImportSeen, arg.ID)
 	var i JobadderBringRun
 	err := row.Scan(
 		&i.ID,
@@ -744,6 +798,9 @@ func (q *Queries) ResumeJobadderBringRun(ctx context.Context, arg ResumeJobadder
 		&i.Joined,
 		&i.Refused,
 		&i.FilesAdded,
+		&i.ResumesLeft,
+		&i.ToReview,
+		&i.Owners,
 		&i.WalkAt,
 		&i.WalkID,
 		&i.WalkFrom,
@@ -754,6 +811,7 @@ func (q *Queries) ResumeJobadderBringRun(ctx context.Context, arg ResumeJobadder
 		&i.PaceSince,
 		&i.PaceFrom,
 		&i.PerMinute,
+		&i.ImportSeen,
 		&i.PausedWhy,
 		&i.PausedBy,
 		&i.PausedAt,
