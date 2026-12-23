@@ -102,7 +102,7 @@ describe("LinkedIn's number for a company (1.254.4)", () => {
     for (const end of ["read", "failed"]) {
       vi.mocked(api.GET).mockResolvedValue(ok({ kept: kept({ due: true }) }));
       let done: (v: unknown) => void = () => undefined, fail: (e: Error) => void = () => undefined;
-      call.mockImplementation((() => new Promise((r, x) => { done = r; fail = x; })) as never);
+      call.mockImplementation(() => new Promise((r, x) => { done = r; fail = x; }));
       const a = asked();
       await vi.waitFor(() => { expect(a.onRead).toHaveBeenCalled(); });
       a.run.stopped = true;
