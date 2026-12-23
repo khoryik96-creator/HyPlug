@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -26,6 +27,13 @@ func people(records ...string) *jobaddertest.Export {
 		e.Candidate(fmt.Sprint(i+1), fmt.Sprintf(`{"candidateId":%d,"updatedAt":"%d-01-01T00:00:00Z",%s}`, i+1, 2025-i, r))
 	}
 	return e
+}
+
+// given is a nullable's value, the zero one for none: a test that finds none
+// fails, and the others go on (MustGet's panic ends them all).
+func given[T any](n nullable.Nullable[T]) T {
+	v, _ := n.Get()
+	return v
 }
 
 func (a *testApp) bringEveryone(tenantID, token string) api.JobadderBringRun {
@@ -78,8 +86,8 @@ func TestPeopleWhoShareAnEmailAreBroughtInAsTwo(t *testing.T) {
 		seen[p.FullName] = p
 		assert.Zero(t, p.AlsoInJobadder, p.FullName)
 	}
-	assert.Equal(t, api.JobadderMatch{CandidateId: mei.Id, CandidateName: "Mei Tan", By: "email", Possible: true}, seen["Arif Rahman"].InHyplug.MustGet())
-	assert.Equal(t, api.JobadderMatch{CandidateId: ben.Id, CandidateName: "Benjamin Ong", By: "email"}, seen["Ben Ong"].InHyplug.MustGet())
+	assert.Equal(t, api.JobadderMatch{CandidateId: mei.Id, CandidateName: "Mei Tan", By: "email", Possible: true}, given(seen["Arif Rahman"].InHyplug))
+	assert.Equal(t, api.JobadderMatch{CandidateId: ben.Id, CandidateName: "Benjamin Ong", By: "email"}, given(seen["Ben Ong"].InHyplug))
 
 	run := a.bringEveryone(tenant.ID, owner)
 	assert.Equal(t, [3]int{8, 1, 0}, [3]int{run.Made, run.Joined, run.Refused}, "one candidate each; only Ben joins himself")
@@ -92,15 +100,15 @@ func TestPeopleWhoShareAnEmailAreBroughtInAsTwo(t *testing.T) {
 	now := a.candidate(owner, arif)
 	assert.Equal(t, "Arif Rahman", now.FullName)
 	assert.True(t, now.Email.IsNull(), "one candidate per email")
-	assert.Equal(t, "+60123000088", now.Phone.MustGet())
+	assert.Equal(t, "+60123000088", given(now.Phone))
 	still := a.candidate(owner, mei.Id)
-	assert.Equal(t, [2]string{"Mei Tan", "family@example.test"}, [2]string{still.FullName, string(still.Email.MustGet())})
+	assert.Equal(t, [2]string{"Mei Tan", "family@example.test"}, [2]string{still.FullName, string(given(still.Email))})
 	assert.True(t, still.Phone.IsNull())
 	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM document WHERE candidate_id = $1`, mei.Id), "no one else's CV on hers")
 	pair, listed := a.duplicatePairs(owner)[pairOf(mei.Id, arif)]
 	require.True(t, listed, "on Possible duplicates, side by side")
 	assert.Equal(t, []string{"same_email"}, reasonsOf(pair))
-	assert.Equal(t, "jobadder", pair.Via.MustGet())
+	assert.Equal(t, "jobadder", given(pair.Via))
 	assert.Equal(t, []map[string]any{{"otherId": mei.Id, "reason": "same_email", "via": "jobadder"}}, auditChanges(t, arif, "candidate.duplicate_flagged"), "ids only")
 	assert.Equal(t, "1", adminText(t, `SELECT count(*)::text FROM candidate WHERE tenant_id = $1 AND email = 'noemail@northwind.example'`, tenant.ID))
 }
@@ -149,9 +157,9 @@ func TestSomeoneKeptThreeTimesInJobAdderIsOneCandidateWithAllOfTheirDetails(t *t
 	mei := broughtAs(t, tenant.ID, "1")
 	assert.Equal(t, [2]string{mei, mei}, [2]string{broughtAs(t, tenant.ID, "2"), broughtAs(t, tenant.ID, "3")})
 	c := a.candidate(owner, mei)
-	assert.Equal(t, "+60123000012", c.Phone.MustGet())
-	assert.Equal(t, "https://www.linkedin.com/in/mei-tan-nurse", c.LinkedinUrl.MustGet())
-	assert.Equal(t, [3]string{"Nurse", "Maju Foods Bhd", "Ipoh"}, [3]string{c.CurrentTitle.MustGet(), c.CurrentCompany.MustGet(), c.Location.MustGet()})
+	assert.Equal(t, "+60123000012", given(c.Phone))
+	assert.Equal(t, "https://www.linkedin.com/in/mei-tan-nurse", given(c.LinkedinUrl))
+	assert.Equal(t, [3]string{"Nurse", "Maju Foods Bhd", "Ipoh"}, [3]string{given(c.CurrentTitle), given(c.CurrentCompany), given(c.Location)})
 }
 
 func TestSomeoneInTheBinIsNotBroughtInBesideThemselves(t *testing.T) {
