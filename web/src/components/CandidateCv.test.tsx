@@ -54,6 +54,14 @@ describe("the candidate's CV", () => {
     await waitFor(() => { expect(screen.getByText("text of cv.docx")).toBeTruthy(); });
   });
 
+  it("says that no preview could be made, rather than only showing the text", async () => {
+    serve([doc("doc_w", WORD, "failed")]);
+    renderWithClient(<CandidateCv candidateId="cand_1" />);
+    expect(await screen.findByText(/No preview of this Word file could be made, so this is its text/)).toBeTruthy();
+    expect(screen.getByText("text of cv.docx")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download the Word file, cv.docx" })).toBeTruthy();
+  });
+
   it("asks once for the preview of a Word CV that has none", async () => {
     serve([doc("doc_w", WORD, null)]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(doc("doc_w", WORD, "queued")));
