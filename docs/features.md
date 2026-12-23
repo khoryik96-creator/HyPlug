@@ -314,6 +314,16 @@ for accounts executive (accounting), executive level first, whatever their
 titles say") and, while the company's CVs are still being read, how far it
 has got. When a word search finds few, it offers to search the same words
 by meaning. **Export** of a search by meaning exports its best 100, in order.
+A role with a level in its name ("business analyst", "finance director"; in
+the plural or a short form too) also puts anyone whose title now is three or
+more levels away lower (1.254.8), and the Match column says why ("Far more senior: listed lower"); "recruiter" says
+none, so finds them at any level.
+**Bola's Open in search** (1.254.8) brings the role along, shown as **Best for:
+business analyst**, a chip that comes off like the others: the list is best for
+the role first, with how each stands to it in the Match column ("Role now",
+"Past role · Was Business Analyst until 2019", "Words only"), those far from
+it last with why. Taking the chip off, or choosing an order, goes back to that
+order. A boolean typed by hand stays newest first, or as sorted.
 **Say who you need** ✅ (1.165.0): with Meaning on, the **🎤 mic** beside the
 switch (for those who may dictate) records what you say; Whisper writes it into
 the search box, after any words typed, and the search by meaning runs on it.
@@ -355,7 +365,9 @@ the choices offered. Counted in Settings › AI usage as *AI candidate search*
 the company's own candidates): drop the client's JD (PDF, Word or text; it is
 read as for a new job) or paste it, and/or write a boolean; the same filters
 as the advanced search narrow who may be considered. With a JD, those found
-(up to 300) are ordered by how many words their CVs share with it; the first
+(up to 300) are ordered by how many words their CVs share with it; with a
+boolean alone, by how they fit the job title it plainly names (as Bola's
+search ranks them, 1.254.8), else the newest first. The first
 10, 15 or 20 are sent to the AI by reference (C1, C2...) with their profile
 and CV, without names, contact details or salary, and none who withdrew
 consent. The AI reads what the job needs as CV Studio's Job Fit does
@@ -790,13 +802,13 @@ Carlito for Calibri, Caladea for Cambria, and Quattrocento Sans), so lines
 break where Word breaks them; before, the server had none of them and drew
 every PDF in a wider font, cutting off the name and overflowing the About box.
 A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
-**Always the whole CV ✅ (1.254.7)**: once the About box of a formatted CV
+**Always the whole CV ✅ (1.254.10)**: once the About box of a formatted CV
 touches the table above it (dragged there in the Word editor, or the table grew
 down to it), LibreOffice may hide the table behind the box and leave the jobs
 out, though the Word file is fine. So each PDF is compared with its Word file
 before it is kept: where text is missing or hidden it is made again from a copy
 with the box just below the table, and one still wrong is not shown (the CV's
-text is, with a line saying why). PDFs of formatted CVs made before 1.254.7 are
+text is, with a line saying why). PDFs of formatted CVs made before 1.254.10 are
 made again on their own, 40 an hour per company and only while the server has
 nothing else to do: those edited in Word first, then CV Studio's and uploaded
 ones, the newest first. Until then, or when making one again fails (it is tried
@@ -1480,9 +1492,10 @@ skills and tools said, and a place; years of experience are no filter, and
 Bola says so), kept by Go as a `search` offer (one per answer; none for a
 question asking to export). The app runs it as the recruiter through the
 Candidates page's search (`candidates:read`, row-level security), so only
-those they may see are found: "Found 23; top 10:" with each name opening the
-record, their title and company and why (the CV's matched words), **Open in
-search** (the Candidates page with the same boolean and place, by words) and
+those they may see are found: "Found 23 for business analyst; top 10:" with
+each name opening the record, their title and company and why (the CV's
+matched words), **Open in search** (the Candidates page with the same boolean,
+place and role, so the same people in the same order) and
 **Save to folder** (`folders:use`): a new folder with Bola's suggested name,
 or one of theirs (shared ones too; the one named is chosen), and the top 10,
 20 or all found up to 50. Only Save calls the folders endpoints (create, then
@@ -1494,6 +1507,39 @@ saved to last, and later questions are told what was saved where. The search's
 words never go to the audit or logs. Without the AI, "search data engineer
 snowflake" runs the same card as a plain search of those words. Nothing is
 exported, downloaded or made a file; the chat lists at most 10.
+**Those found are ranked for the role asked for** (1.254.8), by the rule a
+job's Possible candidates use, not newest first: Bola says which role the
+search is for ("business analyst", "Head of Finance"; none for "people who
+know Snowflake"); if it leaves it out, or the AI is off, the role is read from
+the search's own words where they plainly name one. Everyone found (the newest
+20,000 when more) is ranked: first those whose title now is the role, in
+English or the common Malay forms; then those doing it now under another name
+(a strong match by meaning); then those who held it before, the latest first;
+then those whose CV or profile only has the words. Within each, the closest by
+meaning come first. **Anyone whose title now is three or more levels away** (a
+manager, head, director, VP or C-level for an analyst; an analyst for a Head
+of Finance) **or clearly in another job function** is not among them, nor in
+what Save to folder takes: one line under the list, "6 more senior or in
+another role: show", opens them, each with why ("Far more senior · was
+Business Analyst until 2010"). When everyone found is far from the role, the
+card says so and shows them. A role that says no level ("recruiter") puts no
+one apart for theirs; a search for no role lists the newest 10, and says so.
+The role's words are read by meaning in a moment; without the meaning model,
+or while it is busy (at most a second and a half), the list is ordered by
+title, level and job function alone, and does not move afterwards. A "VP" at a
+bank, a middle grade there, counts as a manager.
+**Titles are read as recruiters write them**: short forms in full ("Sr. BA",
+"HR Exec", "TA Mgr", "HRBP"), plurals and the common Malay words as one title,
+the same for a search, a job's Possible candidates and a search by meaning.
+Those with several meanings (AM, SM, SA, RM) are left as they are. A title is
+the role when it says the same thing with the same kind of job word: a
+production supervisor is not a production manager, and a sales team's back
+office (sales admin, coordinator, support, assistant) does not sell. Asked for
+a senior one, those a level below come after them. **Up to three jobs** may be
+asked for at once ("accountants and finance managers", "business analyst or
+project manager"): each person is measured against the nearest of them, and
+those who do one of them now come in turn, so each job is at the top. When the
+role Bola gives is no job title, the search's own words are read instead.
 
 Bola **knows what's new** (1.235.0): a chat question that asks what is new
 ("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's
@@ -2947,7 +2993,9 @@ the ad you are viewing, and AI-suggested titles.
   Your account) is pasted from Outlook or Word as it looks there, with its
   pictures and the links on them, or written with **Add a picture**; each
   picture is shrunk to fit an email and kept as the person's own, and a click
-  on it sets its link and width (1.254.6). In Outlook, the first
+  on it sets its link and width (1.254.6). Fonts, sizes, colours, lines and the
+  spacing of its tables stay as they were, also when Word keeps them in the
+  copy's style block (1.254.7); what cannot be kept is said. In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,

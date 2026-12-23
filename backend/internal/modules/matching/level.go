@@ -18,7 +18,7 @@ import (
 // Levels, low to high.
 const (
 	LevelIntern        = 0 // intern, trainee
-	LevelExecutive     = 1 // executive, associate, analyst, officer, junior, assistant
+	LevelExecutive     = 1 // executive, associate, analyst, officer, junior, assistant, staff (nurse)
 	LevelSenior        = 2 // senior
 	LevelLead          = 3 // lead, supervisor, principal, assistant manager
 	LevelManager       = 4 // manager, controller (a financial controller is a senior manager)
@@ -29,21 +29,23 @@ const (
 
 // levelWords are the words that say how senior, by level. The longest are
 // read first, each once ("assistant manager" is 3, not 1 and 4), and a title
-// takes the highest it names.
+// takes the highest it names. Short forms (exec, asst, mgr) are spelled out
+// before (title_forms.go).
 var levelWords = map[int]string{
 	LevelIntern: "intern|internship|trainee|graduate trainee|management trainee|apprentice|industrial training|student|" +
 		"pelatih|pelajar|latihan industri|praktikal",
-	LevelExecutive: "executive|associate|analyst|officer|junior|jr|assistant|asst|clerk|admin|administrator|coordinator|" +
-		"specialist|consultant|engineer|developer|programmer|accountant|auditor|representative|technician|" +
+	LevelExecutive: "executive|associate|analyst|officer|junior|assistant|clerk|admin|administrator|coordinator|" +
+		"specialist|consultant|engineer|developer|programmer|accountant|auditor|representative|technician|scientist|designer|tester|staff|" +
 		"executive assistant|personal assistant|account executive|sales executive|" +
 		"eksekutif|pegawai|penolong|pembantu|kerani|jurutera|akauntan|juruaudit|penganalisis|perunding|juruteknik",
-	LevelSenior: "senior|sr|kanan|senior executive|senior analyst|senior engineer|senior consultant|senior accountant|eksekutif kanan|pegawai kanan",
-	LevelLead: "lead|team lead|tech lead|principal|supervisor|team leader|section head|assistant manager|asst manager|deputy manager|" +
+	LevelSenior: "senior|kanan|senior executive|senior analyst|senior engineer|senior consultant|senior accountant|eksekutif kanan|pegawai kanan|" +
+		"counsel|lawyer",
+	LevelLead: "lead|team lead|tech lead|principal|supervisor|team leader|section head|assistant manager|deputy manager|" +
 		"assistant vice president|avp|chief accountant|chief engineer|penyelia|penolong pengurus|timbalan pengurus|ketua unit",
-	LevelManager:       "manager|mgr|controller|pengurus|ketua bahagian",
+	LevelManager:       "manager|controller|pengurus|ketua bahagian",
 	LevelSeniorManager: "senior manager|associate director|senior controller|financial controller|finance controller|group controller|regional manager|pengurus kanan",
 	LevelDirector: "head|head of|director|general manager|gm|country manager|senior director|pengarah|ketua jabatan|pengurus besar|" +
-		"timbalan pengarah",
+		"timbalan pengarah|general counsel",
 	LevelTop: "vice president|vp|svp|evp|senior vice president|executive vice president|chief|managing director|md|" +
 		"executive director|ceo|cfo|coo|cto|cio|chro|cmo|president|founder|co founder|group managing director|" +
 		"chief executive officer|chief financial officer|chief operating officer|chief technology officer|" +
@@ -71,6 +73,7 @@ const (
 	famAdmin     = "administration"
 	famHealth    = "healthcare"
 	famEducation = "education"
+	famNone      = "" // says none
 )
 
 var familyWords = map[string]string{
@@ -80,7 +83,7 @@ var familyWords = map[string]string{
 	famFinance: "finance|financial|accountant|accounting|accounts|audit|auditor|tax|taxation|treasury|controller|cfo|fico|fi co|" +
 		"credit control|bookkeeper|costing|kewangan|akaun|perakaunan|akauntan|juruaudit|cukai",
 	famIT: "software|developer|programmer|it|ict|system|systems|sap|erp|abap|data|database|network|cloud|devops|cyber|" +
-		"cybersecurity|web|frontend|backend|full stack|fullstack|technology|business analyst|cto|cio|teknologi maklumat",
+		"cybersecurity|web|frontend|backend|full stack|fullstack|technology|business analyst|business analysis|cto|cio|teknologi maklumat",
 	famHR: "hr|human resource|human resources|talent|recruitment|recruiter|people|payroll|learning and development|chro|" +
 		"sumber manusia|perekrutan",
 	famSales: "sales|marketing|business development|account manager|account executive|key account|brand|digital marketing|" +
@@ -94,6 +97,8 @@ var familyWords = map[string]string{
 	famAdmin:     "admin|administrative|administration|secretary|receptionist|clerk|pentadbiran|setiausaha|kerani",
 	famHealth:    "nurse|doctor|pharmacist|medical|clinic|clinical|jururawat|doktor|farmasi",
 	famEducation: "teacher|lecturer|tutor|guru|pensyarah",
+	// A vice president is no president: the rest of the title says of what.
+	famNone: "vice president|naib presiden",
 }
 
 type phrase struct {
@@ -107,7 +112,13 @@ var (
 	familyPhrases = phrasesOf(nil, familyWords)
 	nonWord       = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 	// "Personal Assistant to the CEO": whom they work for says nothing of their level or function.
-	forWhom = regexp.MustCompile(`(?i)\s(?:reporting\s|reports\s)?to\s(?:the\s)?(?:ceo|cfo|coo|md|managing director|chief|director|president|founder|head|general manager|gm)\b.*$`)
+	forWhom = regexp.MustCompile(`(?i)\s(?:reporting\s|reports\s)?to\s(?:the\s)?(?:group\s|regional\s|deputy\s)?(?:ceo|cfo|coo|md|managing director|chief|director|president|founder|head|general manager|gm)\b.*$`)
+	// "Business Analyst, CEO's Office": where they sit says nothing of it either.
+	whoseOffice = regexp.MustCompile(`(?i)(?:\boffice of the (?:group\s)?(?:ceo|cfo|coo|md|managing director|chief \w+ officer)\b|\b(?:ceo|cfo|coo|md|managing director|chief \w+ officer)(?:['’]?s)?\s+office\b)`)
+	// Bank grades: a "VP" at a bank is a middle grade, a manager elsewhere.
+	aBank      = regexp.MustCompile(`(?i)\b(?:bank|banking|banque|bankers|maybank|cimb|rhb|hsbc|ocbc|uob|dbs|ambank|citi(?:bank|group)?|barclays|jp\s?morgan|goldman sachs|morgan stanley|standard chartered|deutsche|bnp paribas|nomura|macquarie|ubs|hong leong)\b`)
+	bankGrades = map[string]int{"vice president": LevelManager, "vp": LevelManager, "senior vice president": LevelSeniorManager,
+		"svp": LevelSeniorManager, "executive vice president": LevelDirector, "evp": LevelDirector}
 )
 
 func phrasesOf(levels map[int]string, families map[string]string) []phrase {
@@ -131,11 +142,13 @@ func phrasesOf(levels map[int]string, families map[string]string) []phrase {
 	return out
 }
 
-// normalTitle is a title in lower case, words only, with spaces around.
+// normalTitle is a title in lower case, words only, with spaces around, its
+// short forms spelled out and its job words in the singular: "Sr. BA" is a
+// senior business analyst, "Sales Execs" a sales executive.
 func normalTitle(title string) string {
-	t := forWhom.ReplaceAllString(" "+strings.TrimSpace(title), "")
+	t := whoseOffice.ReplaceAllString(forWhom.ReplaceAllString(" "+strings.TrimSpace(title), ""), " ")
 	t = strings.ReplaceAll(strings.ToLower(t), "co-founder", "co founder")
-	return " " + strings.Join(strings.Fields(nonWord.ReplaceAllString(t, " ")), " ") + " "
+	return " " + strings.Join(spelledOut(strings.Fields(nonWord.ReplaceAllString(t, " "))), " ") + " "
 }
 
 // findAll marks each phrase found once, longest first, and returns them.
@@ -155,10 +168,18 @@ func findAll(title string, phrases []phrase) []phrase {
 
 // TitleLevel is how senior a title says its holder is, LevelIntern to
 // LevelTop; ok is false when it does not say ("Recruiter" alone says the job).
-func TitleLevel(title string) (level int, ok bool) {
+func TitleLevel(title string) (level int, ok bool) { return levelAt(title, "") }
+
+// levelAt is TitleLevel at an employer: a bank's grades are its own.
+func levelAt(title, employer string) (level int, ok bool) {
 	level = -1
+	bank := employer != "" && aBank.MatchString(employer)
 	for _, p := range findAll(title, levelPhrases) {
-		level = max(level, p.level)
+		n := p.level
+		if grade, graded := bankGrades[p.words]; bank && graded {
+			n = grade
+		}
+		level = max(level, n)
 	}
 	return level, level >= 0
 }
@@ -167,7 +188,9 @@ func TitleLevel(title string) (level int, ok bool) {
 func TitleFamilies(title string) map[string]bool {
 	out := map[string]bool{}
 	for _, p := range findAll(title, familyPhrases) {
-		out[p.value] = true
+		if p.value != famNone {
+			out[p.value] = true
+		}
 	}
 	return out
 }
@@ -183,6 +206,20 @@ const (
 	leadersFit = LevelSeniorManager
 )
 
+// reading is what the guard reads of a title: its level, when it says one,
+// and the job functions it names.
+type reading struct {
+	level    int
+	levelled bool
+	families map[string]bool
+}
+
+func readTitle(title, employer string) reading {
+	r := reading{families: TitleFamilies(title)}
+	r.level, r.levelled = levelAt(title, employer)
+	return r
+}
+
 // Guard is what a candidate's place in a job's possible candidates counts
 // for (1: in full), from their current title and the job's, and why when
 // less ("Far more senior: Managing Director for a SAP FICO Business Analyst
@@ -192,12 +229,20 @@ func Guard(jobTitle, candidateTitle string) (factor float64, why string) {
 	if jobTitle == "" || candidateTitle == "" {
 		return 1, ""
 	}
+	factor, differs := readTitle(jobTitle, "").guard(readTitle(candidateTitle, ""))
+	if differs == "" {
+		return 1, ""
+	}
+	return factor, differs + ": " + candidateTitle + " for a " + jobTitle + " role"
+}
+
+// guard is the rule: what a candidate counts for against the job's title,
+// and how they differ from it in a few words ("" when they do not).
+func (job reading) guard(cand reading) (factor float64, differs string) {
 	factor = 1
 	var said []string
-	jl, jok := TitleLevel(jobTitle)
-	cl, cok := TitleLevel(candidateTitle)
-	if jok && cok {
-		gap := cl - jl
+	if job.levelled && cand.levelled {
+		gap := cand.level - job.level
 		switch d := max(gap, -gap); {
 		case d >= 4:
 			factor *= levelFarAway
@@ -217,27 +262,26 @@ func Guard(jobTitle, candidateTitle string) (factor float64, why string) {
 			said = append(said, "more junior")
 		}
 	}
-	if functionDiffers(TitleFamilies(jobTitle), TitleFamilies(candidateTitle), jl, jok, cl, cok) {
+	if functionDiffers(job.families, cand.families, job.level, job.levelled, cand.level, cand.levelled) {
 		factor *= otherFunction
 		said = append(said, "another job function")
 	}
 	if len(said) == 0 {
 		return 1, ""
 	}
-	first := strings.ToUpper(said[0][:1]) + said[0][1:]
-	return factor, first + strings.Join(append([]string{""}, said[1:]...), " and ") + ": " + candidateTitle + " for a " + jobTitle + " role"
+	return factor, strings.ToUpper(said[0][:1]) + said[0][1:] + strings.Join(append([]string{""}, said[1:]...), " and ")
 }
+
+// farDown says the guard pushed someone well down: three or more levels from
+// the job, or another job function, not just a step or two. They are never
+// alerted about (watch.go), nor among the best of a search for the role.
+func farDown(factor float64) bool { return factor > 0 && factor < levelTwoAway }
 
 // functionDiffers: both titles name a function and they share none; general
 // management fits a role (or a person) from senior manager up.
 func functionDiffers(job, cand map[string]bool, jl int, jok bool, cl int, cok bool) bool {
-	if len(job) == 0 || len(cand) == 0 {
+	if len(job) == 0 || len(cand) == 0 || shareFunction(job, cand) {
 		return false
-	}
-	for f := range job {
-		if cand[f] {
-			return false
-		}
 	}
 	switch {
 	case cand[famGeneral]:
@@ -246,6 +290,15 @@ func functionDiffers(job, cand map[string]bool, jl int, jok bool, cl int, cok bo
 		return !cok || cl < leadersFit
 	}
 	return true
+}
+
+func shareFunction(a, b map[string]bool) bool {
+	for f := range a {
+		if b[f] {
+			return true
+		}
+	}
+	return false
 }
 
 // LevelName names a level ("" when unknown).

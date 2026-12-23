@@ -19,10 +19,20 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.7
+## 1.254.10
 
 - After you edit a formatted CV, its preview, its PDF and what a client sees on a link show the whole CV again, not only the summary. CVs already edited are put right on their own within a few hours of the update.
-- If a preview still cannot be made right, HyPlug says so and shows the CV's text: download the Word file, which is always complete.
+- If a preview still cannot be made right, HyPlug says so and shows the CV's text: download the Word file, which is always complete. Formatted CVs also leave out a phone number with an unusual label, such as "Mobile (SG):".
+
+## 1.254.8
+
+- Ask Bola for business analysts and those whose job it is now come first. Heads, directors and C-level stay out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first. Open in search shows the same people in the same order.
+- Short forms and Malay titles count (BA, HRBP, sales exec, Eksekutif Jualan), and you can ask for two jobs at once: "accountants or finance managers". A search by meaning for "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.
+
+## 1.254.7
+
+- A signature pasted from Outlook or Word now looks as it did there: fonts, sizes, colours, coloured lines, and the logo, icons and banner at their own size, each with its own link. If you added yours today and something came out plain, paste it once more and save.
+- When a picture cannot come along with the paste, HyPlug says so: right-click it where you copied it, choose Copy image, and paste it on its own, or use Add a picture. Words you type while the signature is being saved now stay.
 
 ## 1.254.6
 

@@ -40,6 +40,7 @@ type Service struct {
 	zone        *time.Location      // the agency's time zone: what day it is (UseTimeZone)
 	folderItems folderfilter.Items  // a folder's candidates (UseFolders)
 	meaning     Meaning             // search by meaning (SearchByMeaningWith)
+	roles       RoleRanker          // a search for a role (RankRolesWith)
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	cvReadings  CVReadings          // told when a person corrects what a CV read (RecordCVCorrectionsWith)
 }

@@ -24,11 +24,11 @@ function shown(blob: Blob): Promise<HTMLImageElement> {
   }).finally(() => { URL.revokeObjectURL(url); });
 }
 
-function drawn(img: HTMLImageElement, width: number, type: "image/png" | "image/jpeg", quality?: number): Promise<Blob | null> {
+function drawn(img: HTMLImageElement, width: number, type: "image/png" | "image/jpeg", quality?: number, height?: number): Promise<Blob | null> {
   const natural = img.naturalWidth || SHOWN;
   const canvas = document.createElement("canvas");
   canvas.width = width;
-  canvas.height = Math.max(1, Math.round((img.naturalHeight || natural / 4) * (width / natural)));
+  canvas.height = height ?? Math.max(1, Math.round((img.naturalHeight || natural / 4) * (width / natural)));
   const g = canvas.getContext("2d");
   if (!g) return Promise.resolve(null);
   if (type === "image/jpeg") { g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); } // JPEG has no see-through
@@ -42,8 +42,28 @@ const named = (blob: Blob, name: string) => {
   return new File([blob], `${stem}.${blob.type === "image/png" ? "png" : blob.type === "image/gif" ? "gif" : "jpg"}`, { type: blob.type });
 };
 
+/** What else says how large a picture was shown where it was copied from: its height, and the most it may be wide (px). */
+export type Fit = { height: number | undefined; most: number | undefined };
+
+/** How wide to show it: as wide as asked, else by its height and its own proportions, else its own size, no wider than an email. */
+function shownWidth(img: HTMLImageElement, width?: number, fit?: Fit): number {
+  const natural = img.naturalWidth || SHOWN;
+  const byHeight = fit?.height && img.naturalHeight ? (fit.height * natural) / img.naturalHeight : 0;
+  const asked = width && width > 0 ? width : byHeight;
+  return Math.max(1, Math.round(Math.min(asked || Math.min(natural, SHOWN), fit?.most ?? WIDEST, WIDEST)));
+}
+
+/** How thin (px) a picture is shown to be a line, not a picture to look at. */
+const LINE = 8;
+/** A line made of a dot of colour drawn out (1 x 1 shown 480 x 2): by its own proportions it would be a square 480 high. */
+function drawnOut(img: HTMLImageElement, width?: number, height?: number): height is number {
+  if (!width || !height || !img.naturalWidth || !img.naturalHeight || Math.min(width, height) > LINE) return false;
+  const off = (width / height) / (img.naturalWidth / img.naturalHeight);
+  return off > 2 || off < 0.5;
+}
+
 /** The picture as it can be uploaded, and how wide to show it; an error that says what to do when it cannot be. */
-export async function readyPicture(blob: Blob, name = "Picture", width?: number): Promise<ReadyPicture> {
+export async function readyPicture(blob: Blob, name = "Picture", width?: number, fit?: Fit): Promise<ReadyPicture> {
   let img: HTMLImageElement;
   try {
     img = await shown(blob);
@@ -51,7 +71,11 @@ export async function readyPicture(blob: Blob, name = "Picture", width?: number)
     throw new Error("This file is not a picture HyPlug can read. Save it as a PNG or JPG and try again.");
   }
   const natural = img.naturalWidth || SHOWN;
-  const show = Math.max(1, Math.round(width && width > 0 ? Math.min(width, WIDEST) : Math.min(natural, SHOWN)));
+  const show = shownWidth(img, width, fit);
+  if (drawnOut(img, width, fit?.height)) {
+    const line = await drawn(img, 2 * show, "image/png", undefined, Math.max(1, Math.round(2 * fit.height)));
+    if (line) return { file: named(line, name), width: show };
+  }
   if (TAKEN.test(blob.type) && blob.size <= MOST && natural <= 2 * WIDEST) return { file: named(blob, name), width: show };
   if (blob.type === "image/gif") throw new Error("This GIF is over 1 MB. Make it smaller, or save it as a PNG or JPG, and try again.");
   for (let wide = Math.min(natural, WIDEST); wide >= 200; wide = Math.round(wide * 0.75)) {

@@ -6,8 +6,11 @@
 import { isPicture } from "./pictures";
 import { type Look, pastedHtml } from "./pasteHtml";
 
+/** How large a picture was shown, in px: `most` is its max-width (its own size, or its height's, no wider than that). */
+type Shown = { width: number | undefined; height: number | undefined; most: number | undefined };
+
 /** The message's HTML with each picture as `<img data-adding="k">`, and picture k. */
-export type PastedPictures = { html: string; pictures: { key: string; blob: Blob; name: string; width: number | undefined }[]; lost: number };
+export type PastedPictures = { html: string; pictures: ({ key: string; blob: Blob; name: string } & Shown)[]; lost: number };
 
 function bytesOf(data: string): Blob | null {
   const m = /^data:(image\/[\w.+-]+)(;[^,]*)?,([\s\S]*)$/i.exec(data);
@@ -31,8 +34,10 @@ export function rtfPictures(rtf: string): Blob[] {
     for (let i = at; i < rtf.length && depth >= 0; i += 1) {
       const c = rtf[i] ?? "";
       if (c === "{") depth += 1;
-      else if (c === "}") depth -= 1;
-      else if (depth === 0) {
+      else if (c === "}") {
+        depth -= 1;
+        head += "\n"; // Word's picture stands right after its {\*\blipuid}: never joined to the word before the group
+      } else if (depth === 0) {
         const next = rtf.slice(i).search(/[{}]/); // whole runs at a time: a picture is millions of letters
         const end = next < 0 ? rtf.length : i + next;
         head += rtf.slice(i, end);
@@ -50,15 +55,38 @@ export function rtfPictures(rtf: string): Blob[] {
   return out;
 }
 
-const widthOf = (img: Element) => {
-  const style = /(?:^|;)\s*width\s*:\s*([\d.]+)(px|pt)?\s*(?:;|$)/i.exec(img.getAttribute("style") ?? "");
-  const attr = /^\s*([\d.]+)(?:px)?\s*$/.exec(img.getAttribute("width") ?? "")?.[1];
-  const px = attr ? Number(attr) : style ? Number(style[1]) * (style[2] === "pt" ? 4 / 3 : 1) : 0;
-  return px > 0 ? Math.round(px) : undefined;
-};
+const PX: Record<string, number> = { px: 1, pt: 4 / 3, rem: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
 
+/** The size of its letters, in px: what an em is. */
+const letters = (el: Element | null): number => (el ? styled(el, "font-size") ?? letters(el.parentElement) : 16);
+
+/** A length its style sets, in px; undefined for none, or one that depends on what is around it (%, auto). */
+function styled(el: Element, name: string): number | undefined {
+  const length = new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([\\d.]+)\\s*(px|pt|r?em|in|cm|mm)?\\s*(?:!\\s*important\\s*)?(?=;|$)`, "gi");
+  const [, value, unit = "px"] = [...(el.getAttribute("style") ?? "").matchAll(length)].at(-1) ?? [];
+  if (value === undefined) return undefined;
+  const one = PX[unit.toLowerCase()] ?? letters(name === "font-size" ? el.parentElement : el);
+  return Number(value) * one || undefined;
+}
+
+/** How large it is shown where it was copied from: its style first, as a browser does, then its attributes. */
+function shownAs(img: Element): Shown {
+  const size = (name: "width" | "height") => {
+    const own = styled(img, name);
+    if (own || new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*auto`, "i").test(img.getAttribute("style") ?? "")) return own;
+    return Number(/^\s*([\d.]+)(?:px)?\s*$/.exec(img.getAttribute(name) ?? "")?.[1]) || undefined;
+  };
+  const width = size("width");
+  const most = styled(img, "max-width");
+  return { width: width && Math.max(1, Math.round(Math.min(width, most ?? width))), height: size("height"), most };
+}
+
+const sides = (img: Element) => [img.getAttribute("width"), img.getAttribute("height")].filter((v) => v !== null);
+const barely = (side: string) => /^\s*[012]\s*(?:px)?\s*$/.test(side);
 /** A dot that only tells the sender the email was read, not a picture anyone sees. */
-const dot = (img: Element) => [img.getAttribute("width"), img.getAttribute("height")].some((v) => v !== null && /^\s*[012]\s*(?:px)?\s*$/.test(v));
+const dot = (img: Element) => sides(img).length > 0 && sides(img).every(barely);
+/** One side of it next to nothing: a line drawn with a picture, or an unseen spacer (nothing to say when it could not be copied). */
+const thin = (img: Element) => sides(img).some(barely);
 
 let keys = 0;
 const newKey = () => { keys += 1; return `p${String(keys)}`; };
@@ -73,34 +101,36 @@ export function pastedPictures(data: DataTransfer): PastedPictures | null {
   // A picture on its own: the file is the picture, whatever its HTML names (a web address, a file on the computer).
   if (files.length > 0 && !says) {
     const linked = source?.body.querySelector("a[href] img") ? source.body.querySelector("a[href]")?.getAttribute("href") ?? "" : "";
-    const width = source?.body.querySelector("img") ? widthOf(source.body.querySelector("img") as Element) : undefined;
-    const pictures = files.map((f) => ({ key: newKey(), blob: f, name: /^image\.\w+$/i.test(f.name) ? "Picture" : f.name, width }));
+    const as = source?.body.querySelector("img");
+    const size = as ? shownAs(as) : { width: undefined, height: undefined, most: undefined };
+    const pictures = files.map((f) => ({ key: newKey(), blob: f, name: /^image\.\w+$/i.test(f.name) ? "Picture" : f.name, ...size }));
     const safe = /^(?:https?:\/\/|mailto:)[^"<>\s]+$/i.test(linked) ? linked : "";
     return { html: pictures.map((p) => (safe ? `<a href="${safe}">${placeholder(p.key)}</a>` : placeholder(p.key))).join(" "), pictures, lost: 0 };
   }
   if (!source) return null;
-  const imgs = [...source.querySelectorAll("img")].filter((img) => !dot(img));
-  const unnamed = imgs.filter((img) => bytesOf(img.getAttribute("src") ?? "") === null && !img.dataset.bannerId);
-  unnamed.forEach((img, i) => { img.setAttribute("data-nth", String(i)); }); // pastedHtml reads the HTML anew
-  // Told apart by their order only when none is missing: never one picture in another's place.
-  const inOrder = unnamed.length === 0 ? [] : unnamed.length === files.length ? (files as Blob[]) : rtfPictures(data.getData("text/rtf"));
+  const unnamed = [...source.querySelectorAll("img")].filter((img) => bytesOf(img.getAttribute("src") ?? "") === null && !img.dataset.bannerId);
+  const each = [unnamed, unnamed.filter((img) => !dot(img)), unnamed.filter((img) => !thin(img))];
+  // Told apart by their order only when none is missing: never one picture in another's place. Outlook copies the dots along, too.
+  const inOrder: Blob[] = unnamed.every(dot) ? [] : files.length > 0 && each.some((some) => some.length === files.length) ? files : rtfPictures(data.getData("text/rtf"));
+  const named = each.find((some) => some.length === inOrder.length) ?? [];
+  unnamed.forEach((img) => { img.setAttribute("data-nth", String(named.indexOf(img))); }); // pastedHtml reads the HTML anew
   const pictures: PastedPictures["pictures"] = [];
   let lost = 0;
   const look: Look = {
     picture: (img, doc) => {
       if (dot(img)) return null;
       const out = doc.createElement("img");
-      const width = widthOf(img);
+      const size = shownAs(img);
       if (/^ebn_\w{26}$/.test((img as HTMLElement).dataset.bannerId ?? "")) { // copied within HyPlug: the same picture
         out.setAttribute("data-banner-id", (img as HTMLElement).dataset.bannerId ?? "");
-        if (width) out.setAttribute("width", String(width));
+        if (size.width) out.setAttribute("width", String(size.width));
         return out;
       }
-      const at = Number(img.getAttribute("data-nth") ?? -1);
-      const blob = at < 0 ? bytesOf(img.getAttribute("src") ?? "") : inOrder.length === unnamed.length ? inOrder[at] ?? null : null;
-      if (!blob) { lost += 1; return null; }
+      const nth = img.getAttribute("data-nth");
+      const blob = nth === null ? bytesOf(img.getAttribute("src") ?? "") : inOrder[Number(nth)] ?? null;
+      if (!blob) { if (!thin(img)) lost += 1; return null; }
       const key = newKey();
-      pictures.push({ key, blob, name: img.getAttribute("alt")?.trim().slice(0, 60) || "Picture", width });
+      pictures.push({ key, blob, name: img.getAttribute("alt")?.trim().slice(0, 60) || "Picture", ...size });
       out.setAttribute("data-adding", key);
       out.setAttribute("alt", "");
       return out;
