@@ -8,6 +8,8 @@ export interface SalaryFormState {
   calculationPending?: boolean;
   currentNeedsReview?: boolean;
   expectedNeedsReview?: boolean;
+  /** On an update call: a figure, the currency or the period of the expected salary was typed over by hand (not worked out). */
+  expectedByHand?: boolean;
   currentAmount: string;
   currentCurrency: string;
   currentPeriod: Schemas["PayPeriod"];
@@ -25,6 +27,7 @@ export const SALARY_PATHS: Record<keyof SalaryFormState, string> = {
   calculationPending: "currentSalary.description",
   currentNeedsReview: "currentSalary.description",
   expectedNeedsReview: "expectedSalary.description",
+  expectedByHand: "expectedSalary.min",
   currentAmount: "currentSalary.amount",
   currentCurrency: "currentSalary.currency",
   currentPeriod: "currentSalary.period",
@@ -128,4 +131,15 @@ export function toCompensationBody(f: SalaryFormState, expectedVersion: number):
       ? { ...(f.expectedDescription !== undefined ? { description: f.expectedDescription } : {}), min, max: max || null, currency: f.expectedCurrency.trim().toUpperCase(), period: f.expectedPeriod }
       : null,
   };
+}
+
+/** Saved figures shown as wording when no breakdown was recorded: "MYR 8500 per month". */
+export function describeCurrent(f: SalaryFormState): string {
+  return f.currentAmount ? `${f.currentCurrency} ${f.currentAmount} per ${f.currentPeriod}` : "";
+}
+
+export function describeExpected(f: SalaryFormState): string {
+  if (!f.expectedMin) return "";
+  const range = f.expectedMax ? `${f.expectedMin} - ${f.expectedMax}` : f.expectedMin;
+  return `${f.expectedCurrency} ${range} per ${f.expectedPeriod}`;
 }

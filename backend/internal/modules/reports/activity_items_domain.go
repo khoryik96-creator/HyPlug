@@ -24,8 +24,11 @@ const (
 	categoryPrefix        = "category:"
 )
 
-// The note kinds of an internal interview and of a meeting with a client.
+// The note kinds of a screening call, an update call, an internal interview
+// and a meeting with a client.
 const (
+	KindScreening         = "screening"
+	KindUpdateCall        = "update_call"
 	KindInternalInterview = "internal_interview"
 	KindClientMeeting     = "client_meeting"
 )
@@ -54,7 +57,7 @@ type Item struct {
 	Activity      string
 	By            string
 	At            time.Time
-	DayOnly       bool   // At is a day: a screening call is logged by its day
+	DayOnly       bool   // At is a day: a screening call is logged by its day, as an update call made on another
 	Kind          string // calls: the note's kind; CVs: submitted, emailed or both
 	Subject       Ref    // who it was about (interviews and placements: from the application)
 	ApplicationID string // the candidate on a job, when known
@@ -65,8 +68,12 @@ type Item struct {
 	With          []string    // the others credited with it (several joined a meeting or interview)
 }
 
-// ItemsOf lists what each user did. A screening call is one item (its note
-// is the call); a client meeting or internal interview is one for its writer
+// withCall: a note of a kind that may have been written with one of the
+// ScreeningCalls, which is then the call.
+func withCall(n CallNote) bool { return n.Kind == KindScreening || n.Kind == KindUpdateCall }
+
+// ItemsOf lists what each user did. A screening call, or an update call
+// recorded as one is, is one item (its note is the call); a client meeting or internal interview is one for its writer
 // and one for each who joined it (Credited); a CV sent is one per candidate per day for the same user,
 // however it was sent (moved to submitted and emailed: both); a candidate
 // moved into a category is one per category however often. The app's own
@@ -75,10 +82,14 @@ type Item struct {
 func ItemsOf(f Facts, day func(time.Time) time.Time) []Item {
 	var out []Item
 	for _, c := range f.ScreeningCalls {
-		out = append(out, Item{Activity: ActCalls, By: c.By, At: c.Day, DayOnly: true, Kind: "screening", Subject: Ref{"candidate", c.CandidateID}})
+		it := Item{Activity: ActCalls, By: c.By, At: c.Day, DayOnly: true, Kind: c.Kind, Subject: Ref{"candidate", c.CandidateID}}
+		if c.Kind == KindUpdateCall && day(c.LoggedAt).Equal(c.Day) { // with its time, as an update call that is a note alone
+			it.At, it.DayOnly = c.LoggedAt, false
+		}
+		out = append(out, it)
 	}
 	for _, n := range f.CallNotes {
-		if n.Kind == "screening" && f.ScreeningNotes[n.ID] {
+		if withCall(n) && f.ScreeningNotes[n.ID] {
 			continue
 		}
 		credited := Credited(n)

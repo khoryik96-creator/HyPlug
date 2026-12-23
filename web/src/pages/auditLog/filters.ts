@@ -47,7 +47,7 @@ export const SALARY_KIND: Record<SalaryKind, string> = {
   client_link: "Sent a client link with salary (note or CV)",
   email_read: "Read an email with salary",
   cv: "Formatted CV with salary",
-  screening: "Screening call salary",
+  screening: "Salary given on a call",
   offer: "Offer salary",
   placement: "Placement salary",
   jobadder: "Opened a JobAdder record with pay",

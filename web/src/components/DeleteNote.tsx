@@ -3,8 +3,8 @@
 // by default), a call's notes too (a call's whole recording is its own,
 // sensitive note, deleted on its own). Asked first: it cannot be undone. The
 // record's Activity says it was deleted (never what it said). The call no
-// longer counts on the dashboard and in reports (a screening call's own
-// record goes with its note).
+// longer counts on the dashboard and in reports (a screening or update call's
+// own record goes with its note).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
