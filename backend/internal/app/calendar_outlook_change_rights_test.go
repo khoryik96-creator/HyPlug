@@ -119,7 +119,7 @@ func TestOutlookInvitationBeyondTheWindowWithTooManyPeopleStopsTheSyncCleanly(t 
 	var syncError string
 	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(),
 		"SELECT coalesce(sync_error,'') FROM calendar_connection WHERE tenant_id=$1 AND user_id=$2", c.tenant, c.userID).Scan(&syncError))
-	assert.Contains(t, syncError, "event limit", "and says why")
+	assert.Equal(t, "An appointment in your Outlook calendar has more than 100 people, more than HyPlug can read, so HyPlug kept the busy times it had. It tries again by itself every few minutes.", syncError, "and says why")
 	_, _, status, still := c.stored("interview_invitation")
 	assert.Equal(t, key, still, "nothing of Outlook's change is written")
 	assert.Equal(t, "synced", status)

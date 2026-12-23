@@ -37,10 +37,12 @@ type outlookFixture struct {
 	nextID                      int
 	writeStatus                 int
 	brokenPages                 bool
-	account                     string         // the signed-in Microsoft account ("synthetic-account" when empty)
-	loseCreateAnswer            int            // creates whose event is stored but whose answer is lost (a 503)
-	lastPatch                   map[string]any // what the last change sent
-	deleteStatus                int            // answer to deletes when not 0 (a broken or busy Outlook)
+	pages                       func(r *http.Request, items []map[string]any) (page []map[string]any, next string) // the calendar given in pages
+	hang                        bool                                                                               // the calendar is never given
+	account                     string                                                                             // the signed-in Microsoft account ("synthetic-account" when empty)
+	loseCreateAnswer            int                                                                                // creates whose event is stored but whose answer is lost (a 503)
+	lastPatch                   map[string]any                                                                     // what the last change sent
+	deleteStatus                int                                                                                // answer to deletes when not 0 (a broken or busy Outlook)
 	trialJoinURL                string
 	onWrite                     func()          // runs as Outlook takes a create or change, before it answers
 	strictMatch                 bool            // a change or delete whose If-Match is not the event's changeKey is refused (412)
@@ -72,7 +74,15 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 				items = append(items, answered(r, e))
 			}
 		}
+		if f.hang {
+			<-r.Context().Done()
+			return
+		}
 		body := map[string]any{"value": items}
+		if f.pages != nil {
+			page, next := f.pages(r, items)
+			body = map[string]any{"value": page, "@odata.nextLink": next}
+		}
 		if f.brokenPages {
 			body["@odata.nextLink"] = "https://evil.test/steal"
 		}

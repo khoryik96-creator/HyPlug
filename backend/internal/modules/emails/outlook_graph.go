@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlink"
 )
 
 type outlookGraphError struct {
@@ -227,59 +228,10 @@ func (b *turnBody) Close() error {
 	return err
 }
 
-func outlookContinuation(initial, next string) bool {
-	base, e1 := url.Parse(initial)
-	target, e2 := url.Parse(next)
-	if e1 != nil || e2 != nil || target.User != nil || target.Fragment != "" || target.Scheme != base.Scheme || target.Host != base.Host {
-		return false
-	}
-	return graphScope(outlookFolderPath(base.Path)) == graphScope(outlookFolderPath(target.Path))
-}
-
-// graphScope is a Graph path from its mail folders on, with its version: the
-// same mailbox's folder whether a link says /me/... or /users/{id}/...
-// (Microsoft writes either in the links it hands back).
-func graphScope(path string) string {
-	at := strings.Index(path, "/mailfolders")
-	if at < 0 && strings.HasSuffix(path, "/messages") {
-		at = len(path) - len("/messages") // the whole mailbox's mail (a search across its folders)
-	}
-	if at < 0 {
-		return path
-	}
-	return graphMailbox.ReplaceAllString(path[:at], "") + path[at:]
-}
-
-// graphMailbox is the mailbox part of a Graph path: /me, or /users/{id}.
-var graphMailbox = regexp.MustCompile(`/(me|users/[^/]+)$`)
-
-// Graph may return either /mailFolders/ID or /mailfolders('ID').
-// Normalize route segments while preserving the case of opaque folder IDs.
-func outlookFolderPath(path string) string {
-	lower := strings.ToLower(path)
-	marker := "/mailfolders"
-	start := strings.Index(lower, marker)
-	if start < 0 {
-		return path
-	}
-	start += len(marker)
-	tail := path[start:]
-	if strings.HasPrefix(tail, "('") {
-		end := strings.Index(tail, "')")
-		if end > 2 {
-			return lower[:start] + "/" + tail[2:end] + strings.ToLower(tail[end+2:])
-		}
-	}
-	if !strings.HasPrefix(tail, "/") {
-		return lower[:start] + tail
-	}
-	for _, suffix := range []string{"/messages/delta", "/childfolders", "/messagerules"} {
-		if strings.HasSuffix(strings.ToLower(tail), suffix) {
-			return lower[:start] + tail[:len(tail)-len(suffix)] + suffix
-		}
-	}
-	return lower[:start] + tail
-}
+// outlookContinuation is whether next, a link Microsoft gave to the rest of
+// the answer to initial, may be followed with the mailbox's token. How its
+// path is written is Microsoft's own business (graphlink).
+func outlookContinuation(initial, next string) bool { return graphlink.Safe(initial, next) }
 
 type outlookRecipient struct {
 	EmailAddress struct {

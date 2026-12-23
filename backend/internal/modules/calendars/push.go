@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
 func (s *Service) push(ctx context.Context, job jobqueue.Job) error {
@@ -90,13 +91,13 @@ func (s *Service) push(ctx context.Context, job jobqueue.Job) error {
 				return err
 			}
 			if !active || !organizer.Can(api.PermissionInterviewsSchedule) || !organizer.Can(api.PermissionCalendarsUse) {
-				return s.pushFailure(ctx, conn, p, row, current, errors.New("the original organizer no longer has permission to send interview invitations"))
+				return s.pushFailure(ctx, conn, p, row, current, &stoppedPush{"The person who arranged this interview may no longer send interview invitations."})
 			}
 			err = database.InTx(ctx, conn, organizer, func(tx pgx.Tx) error {
 				return s.validateInvitationPush(ctx, tx, row, current)
 			})
 			if problem, ok := apperr.As(err); ok {
-				return s.pushFailure(ctx, conn, p, row, current, errors.New(problem.Message))
+				return s.pushFailure(ctx, conn, p, row, current, &stoppedPush{problem.Message})
 			}
 			if err != nil {
 				return err
@@ -152,7 +153,7 @@ func (s *Service) push(ctx context.Context, job jobqueue.Job) error {
 			latest, readErr := s.oneRemote(ctx, current, *row.RemoteID, token)
 			// Changed in Outlook as well, and too big to sync (over the attendee
 			// limit): still both sides changed, so it is flagged for review.
-			if readErr != nil && !errors.Is(readErr, errEventLimit) {
+			if readErr != nil && !errors.Is(readErr, errTooManyPeople) {
 				return s.pushFailure(ctx, conn, p, row, current, readErr)
 			}
 			snapshot, _ := json.Marshal(latest)
@@ -171,7 +172,7 @@ func (s *Service) push(ctx context.Context, job jobqueue.Job) error {
 				err = json.Unmarshal(raw, &remote)
 			}
 			if err != nil || remote.ID == "" {
-				return s.pushFailure(ctx, conn, p, row, current, errors.New("outlook returned no usable event receipt; retry the appointment"))
+				return s.pushFailure(ctx, conn, p, row, current, &outlookProblem{what: "Outlook did not confirm the change", check: "the answer to a write has no event id"})
 			}
 		}
 		return s.receipt(ctx, conn, p, row, current, remote)
@@ -236,13 +237,14 @@ func (s *Service) pushFailure(ctx context.Context, conn *pgx.Conn, p authz.Princ
 		}
 		return jobqueue.Later(s.now().Add(delay))
 	}
+	logx.From(ctx).Warn("outlook calendar: an appointment was not sent", "error", cause)
 	if err := database.InTx(ctx, conn, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.CalendarPushFailed(ctx, store.CalendarPushFailedParams{ID: row.ID, ExpectedVersion: row.Version, SyncError: ptr(cause.Error())}); err != nil {
+		if err := q.CalendarPushFailed(ctx, store.CalendarPushFailedParams{ID: row.ID, ExpectedVersion: row.Version, SyncError: ptr(pushWords(cause))}); err != nil {
 			return err
 		}
 		if needsReconnect(cause) {
-			if _, err := q.FailOutlookRefresh(ctx, store.FailOutlookRefreshParams{ID: c.ID, Sequence: c.SyncSequence, Status: "reconnect", SyncError: ptr(cause.Error())}); err != nil {
+			if _, err := q.FailOutlookRefresh(ctx, store.FailOutlookRefreshParams{ID: c.ID, Sequence: c.SyncSequence, Status: "reconnect", SyncError: ptr(pushWords(cause))}); err != nil {
 				return err
 			}
 			return q.SaveOutlookAvailability(ctx, store.SaveOutlookAvailabilityParams{UserID: c.UserID, ConnectionID: c.ID, Status: "reconnect"})

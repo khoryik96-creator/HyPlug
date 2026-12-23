@@ -3,7 +3,6 @@ package calendars
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/mail"
 	"net/url"
 	"strconv"
@@ -27,12 +26,12 @@ func (t graphTime) instant() (time.Time, error) {
 		var err error
 		loc, err = time.LoadLocation(t.TimeZone)
 		if err != nil {
-			return time.Time{}, errors.New("outlook returned an unsupported event time zone")
+			return time.Time{}, &outlookProblem{what: unreadableTime, check: "an event's time zone is unknown"}
 		}
 	}
 	value, err := time.ParseInLocation("2006-01-02T15:04:05.999999999", t.DateTime, loc)
 	if err != nil {
-		return time.Time{}, errors.New("outlook returned an invalid event time")
+		return time.Time{}, &outlookProblem{what: unreadableTime, check: "an event's time is not a time"}
 	}
 	return value, nil
 }
@@ -61,7 +60,7 @@ func (e graphEvent) times() (time.Time, time.Time, error) {
 	}
 	end, err := e.End.instant()
 	if err != nil || !end.After(start) {
-		return start, end, errors.New("outlook returned an invalid event interval")
+		return start, end, &outlookProblem{what: unreadableTime, check: "an event does not end after it starts"}
 	}
 	return start, end, nil
 }
@@ -99,52 +98,6 @@ func (e graphEvent) join() *string {
 	return safeWebURL(e.OnlineMeeting.JoinURL)
 }
 
-// maxEventAttendees is the most people an event a sync reads may have (an
-// interview invitation holds no more).
-const maxEventAttendees = 100
-
-var errEventLimit = errors.New("outlook calendar exceeds this sync's event limit; previous busy times were kept")
-
-func (s *Service) readEvents(ctx context.Context, c store.CalendarConnection, token string, from, to time.Time) ([]graphEvent, error) {
-	path := s.calendarPath(c.CalendarID) + "/calendarView"
-	q := url.Values{"startDateTime": {from.UTC().Format(time.RFC3339)}, "endDateTime": {to.UTC().Format(time.RFC3339)}, "$top": {"250"}, "$select": {"id,subject,body,bodyPreview,start,end,isAllDay,isCancelled,isOrganizer,sensitivity,showAs,location,onlineMeeting,webLink,changeKey,attendees,transactionId"}}
-	next := s.graph(path) + "?" + q.Encode()
-	seen := map[string]bool{}
-	ids := map[string]bool{}
-	out := []graphEvent{}
-	for page := 0; next != ""; page++ {
-		if page >= 100 || seen[next] || !s.validNext(next, path) {
-			return nil, errors.New("outlook calendar pagination could not be verified; previous busy times were kept")
-		}
-		seen[next] = true
-		raw, err := s.request(ctx, "GET", next, token, nil, "")
-		if err != nil {
-			return nil, err
-		}
-		var p struct {
-			Value *[]graphEvent `json:"value"`
-			Next  string        `json:"@odata.nextLink"`
-		}
-		if json.Unmarshal(raw, &p) != nil || p.Value == nil {
-			return nil, errors.New("outlook returned an invalid calendar page")
-		}
-		for _, e := range *p.Value {
-			if e.ID == "" || ids[e.ID] {
-				return nil, errors.New("outlook repeated or omitted an event identity; refresh again")
-			}
-			if _, _, err := e.times(); err != nil {
-				return nil, err
-			}
-			if len(e.Attendees) > maxEventAttendees || len(out) >= 10000 {
-				return nil, errEventLimit
-			}
-			ids[e.ID] = true
-			out = append(out, e)
-		}
-		next = p.Next
-	}
-	return out, nil
-}
 func (s *Service) oneRemote(ctx context.Context, c store.CalendarConnection, id, token string) (graphEvent, error) {
 	raw, err := s.request(ctx, "GET", s.graph(s.calendarPath(c.CalendarID)+"/events/"+url.PathEscape(id)), token, nil, "")
 	if err != nil {
@@ -152,10 +105,10 @@ func (s *Service) oneRemote(ctx context.Context, c store.CalendarConnection, id,
 	}
 	var e graphEvent
 	if json.Unmarshal(raw, &e) != nil || e.ID == "" {
-		return e, errors.New("outlook returned an invalid event")
+		return e, &outlookProblem{what: unreadableAnswer, check: "an event read on its own has no id or is not JSON"}
 	}
 	if len(e.Attendees) > maxEventAttendees {
-		return e, errEventLimit // as for the events in the window
+		return e, errTooManyPeople // as for the events in the window
 	}
 	return e, nil
 }

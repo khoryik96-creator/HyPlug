@@ -16,7 +16,7 @@ import (
 )
 
 func TestOutlookPagingNeverForwardsCredentialsToAnotherHost(t *testing.T) {
-	for _, kind := range []string{"foreign", "repeat", "duplicate", "missing"} {
+	for _, kind := range []string{"foreign", "repeat", "missing"} {
 		t.Run(kind, func(t *testing.T) {
 			count := 0
 			var server *httptest.Server
@@ -32,14 +32,13 @@ func TestOutlookPagingNeverForwardsCredentialsToAnotherHost(t *testing.T) {
 					_, _ = fmt.Fprintf(w, `{"value":[%s],"@odata.nextLink":"https://untrusted.test/steal"}`, event)
 				case "repeat":
 					_, _ = fmt.Fprintf(w, `{"value":[%s],"@odata.nextLink":%q}`, event, server.URL+r.URL.RequestURI())
-				case "duplicate":
-					_, _ = fmt.Fprintf(w, `{"value":[%s,%s]}`, event, event)
 				}
 			}))
 			defer server.Close()
 			m := New(nil)
 			m.ConnectOutlookWith(Deps{}, Config{HTTP: server.Client(), Provider: Provider{AuthorizeURL: server.URL, TokenURL: server.URL, GraphURL: server.URL}})
-			_, err := m.service.readEvents(context.Background(), store.CalendarConnection{CalendarID: "default"}, "private-access", time.Now(), time.Now().Add(24*time.Hour))
+			from := time.Now()
+			_, err := m.service.readEvents(context.Background(), store.CalendarConnection{CalendarID: "default"}, "private-access", from, from.Add(smallestPeriod))
 			require.Error(t, err)
 			assert.Equal(t, 1, count, "bad continuation must not make another provider request")
 		})

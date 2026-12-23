@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.12
+
+- A full Outlook calendar now syncs to its end. Before, a busy calendar could stay on "Sync needs attention" and its interviews and busy times were not up to date. It puts itself right within a few minutes of the update: nothing to press.
+- If Outlook cannot be read, the Calendar page now says in plain words what happened and what comes next.
+
 ## 1.254.11
 
 - Several scanned CVs read, or CV previews made, at the same moment could stop the part of HyPlug that reads CVs and recorded calls until it started again. They now wait their turn, which takes a moment, and nothing stops.

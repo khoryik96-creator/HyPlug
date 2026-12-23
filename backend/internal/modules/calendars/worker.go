@@ -89,25 +89,25 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 			return err
 		}
 		if row.ID != expected.ID {
-			return &reconnectError{"The Outlook connection changed; stale operations were cancelled"}
+			return &reconnectError{"Your Outlook connection was changed meanwhile. Check it on the Calendar page."}
 		}
 		active, err := s.deps.Users.CalendarUserActive(ctx, tx, row.UserID)
 		if err != nil {
 			return err
 		}
 		if !active {
-			return &reconnectError{"Calendar access is no longer enabled for this HyPlug user"}
+			return &reconnectError{"Your HyPlug account may no longer use the calendar. Ask your HyPlug admin."}
 		}
 		app, err := s.deps.Apps.MicrosoftApp(ctx, tx, row.TenantID)
 		if err != nil {
 			return err
 		}
 		if app.ClientID != row.AppClientID || app.ClientSecret == "" {
-			return &reconnectError{"The Microsoft application changed; reconnect Outlook"}
+			return &reconnectError{"Your company's Microsoft connection was changed. Press Reconnect on the Calendar page."}
 		}
 		var secret tokens
 		if err := s.open(row.TenantID, row.UserID, "tokens", row.SealedTokens, &secret); err != nil {
-			return &reconnectError{"Outlook credentials cannot be opened; reconnect Outlook"}
+			return &reconnectError{"HyPlug can no longer open your saved Outlook sign-in. Press Reconnect on the Calendar page."}
 		}
 		if secret.ExpiresAt.Sub(s.now()) > time.Minute {
 			token = secret.AccessToken
@@ -115,13 +115,13 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 			return nil
 		}
 		if secret.RefreshToken == "" {
-			return &reconnectError{"Outlook authorization expired; reconnect Outlook"}
+			return &reconnectError{"Your Outlook sign-in has ended. Press Reconnect on the Calendar page."}
 		}
 		next, err := s.exchange(ctx, app, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {secret.RefreshToken}})
 		if err != nil {
 			var provider *providerError
 			if errors.As(err, &provider) && provider.Status == 400 {
-				return &reconnectError{"Outlook authorization expired; reconnect Outlook"}
+				return &reconnectError{"Your Outlook sign-in has ended. Press Reconnect on the Calendar page."}
 			}
 			return err
 		}
@@ -132,7 +132,7 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 			next.Scope = secret.Scope
 		}
 		if !writeScope(next.Scope) {
-			return &reconnectError{"Approve calendar permissions and reconnect Outlook"}
+			return &reconnectError{accessWords}
 		}
 		sealed, err := s.seal(row.TenantID, row.UserID, "tokens", next)
 		if err != nil {

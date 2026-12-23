@@ -12,6 +12,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
 // Refresh replaces a complete window atomically. Partial pages never erase
@@ -129,14 +130,32 @@ func syncWindow(now time.Time) (time.Time, time.Time) {
 	day := now.UTC().Truncate(24 * time.Hour)
 	return day.AddDate(0, 0, -31), day.AddDate(0, 0, 94)
 }
+
+// refreshFailure says on the Calendar page why a refresh failed (the log says
+// which check did), keeps the busy times, and queues the next refresh unless
+// only the person can mend it (reconnect).
 func (s *Service) refreshFailure(ctx context.Context, conn *pgx.Conn, p authz.Principal, c store.CalendarConnection, cause error) error {
-	return database.InTx(ctx, conn, p, func(tx pgx.Tx) error {
-		status := "failed"
-		if needsReconnect(cause) {
-			status = "reconnect"
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) { // its time ran out: that is said too, and the next refresh queued
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		if !needsReconnect(cause) {
+			cause = errOutOfTime
 		}
+	}
+	status := "failed"
+	if needsReconnect(cause) {
+		status = "reconnect"
+	}
+	var problem *outlookProblem
+	link := ""
+	if errors.As(cause, &problem) {
+		link = problem.link
+	}
+	logx.From(ctx).Warn("outlook calendar: not refreshed", "status", status, "error", cause, "link", link)
+	return database.InTx(ctx, conn, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		changed, err := q.FailOutlookRefresh(ctx, store.FailOutlookRefreshParams{ID: c.ID, Sequence: c.SyncSequence, Status: status, SyncError: ptr(cause.Error())})
+		changed, err := q.FailOutlookRefresh(ctx, store.FailOutlookRefreshParams{ID: c.ID, Sequence: c.SyncSequence, Status: status, SyncError: ptr(refreshWords(cause))})
 		if err != nil || changed == 0 {
 			return err
 		}
