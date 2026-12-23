@@ -994,7 +994,7 @@ components:
       required: [companyId, linkedinCompanyId, lastPulledAt, createdAt]
       properties:
         companyId: { $ref: '#/components/schemas/CompanyId' }
-        linkedinCompanyId: { type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.4; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)." }
+        linkedinCompanyId: { type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.5; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)." }
         lastPulledAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
     LeadFollowList:
@@ -1006,7 +1006,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.4 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number." }
+        linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.5 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number." }
     LeadPeopleAsk:
       type: object
       additionalProperties: false

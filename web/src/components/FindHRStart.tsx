@@ -1,5 +1,5 @@
 // Find HR's start and its LinkedIn page (1.240.0), and what it offers when it
-// found nobody or stopped (1.254.4). Find HR searches LinkedIn by
+// found nobody or stopped (1.254.5). Find HR searches LinkedIn by
 // the company's own LinkedIn page (LinkedIn's number for the company, read
 // from it), never by typing its name: without a saved page it asks for one,
 // saying why, and can save it right there. When "Find HR people" has to open

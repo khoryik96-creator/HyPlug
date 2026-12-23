@@ -422,7 +422,7 @@ RETURNING b.asked_by, old.read_key::text AS read_key;
 DELETE FROM company_benefit_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
 RETURNING coalesce(storage_key, '')::text AS storage_key;
 
--- LinkedIn's number for a company, kept by the LinkedIn page it was read from (00342, 1.254.4).
+-- LinkedIn's number for a company, kept by the LinkedIn page it was read from (00342, 1.254.5).
 -- name: GetLinkedinNumber :one
 SELECT * FROM company_linkedin_number WHERE page = @page;
 

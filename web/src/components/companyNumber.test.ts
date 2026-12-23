@@ -24,7 +24,7 @@ const reads = (what: { number: string; name?: string } | Error) => vi.spyOn(comp
     : Promise.resolve({ company_url: args.company_url, company_id: what.number, company_name: what.name ?? "" })
 )) as never);
 
-describe("LinkedIn's number for a company (1.254.4)", () => {
+describe("LinkedIn's number for a company (1.254.5)", () => {
   it("is the one kept, at once: LinkedIn is not opened", async () => {
     serve(kept());
     const put = keeps(), call = reads({ number: "9" });
@@ -78,7 +78,7 @@ describe("LinkedIn's number for a company (1.254.4)", () => {
     expect(call.mock.calls.map((c) => c[0]), "the companion is free again before the search asks it").toEqual(["companyId", "cancel"]);
   });
 
-  // Filled in from before 1.254.4: a contact's check or a client's pull noted the number, not the name LinkedIn shows.
+  // Filled in from before 1.254.5: a contact's check or a client's pull noted the number, not the name LinkedIn shows.
   it("kept without LinkedIn's name is read again first where the name is used too, and then has it", async () => {
     serve(kept({ linkedinCompanyName: null }));
     const put = keeps();

@@ -53,7 +53,7 @@ describe("starting Find HR (1.240.0)", () => {
     answer({ company_id: "123", company_name: "Northwind Trading" });
     await waitFor(() => { expect(started(put)).toHaveLength(1); });
     expect(started(put)[0]?.linkedinCompanyId, "the number read from its LinkedIn page").toBe("123");
-    expect(put.mock.calls[0], "kept for the whole agency first (1.254.4)").toEqual([NUMBER, { params: { path: { companyId: company.id } },
+    expect(put.mock.calls[0], "kept for the whole agency first (1.254.5)").toEqual([NUMBER, { params: { path: { companyId: company.id } },
       body: { companyUrl: "https://www.linkedin.com/company/northwind-trading/", linkedinCompanyId: "123", linkedinCompanyName: "Northwind Trading" } }]);
     await screen.findByText(/Done · 3 pages read/);
     expect(screen.queryByText(/Opening Northwind Trading Sdn Bhd/)).toBeNull();
@@ -128,7 +128,7 @@ describe("starting Find HR (1.240.0)", () => {
 });
 
 // LinkedIn redrew the People page on 22 December 2026 and Find HR stopped for every company, also those read before.
-describe("Find HR on a company whose LinkedIn number is kept (1.254.4)", () => {
+describe("Find HR on a company whose LinkedIn number is kept (1.254.5)", () => {
   const nobody = { ...scan, people: [], country: "MY" as const, keywords: ["HR", "talent"], pages: 5 };
 
   it("searches at once: the company's page is not opened, nor said to be", async () => {

@@ -125,7 +125,7 @@ describe("a new contact from LinkedIn", () => {
   it.each([
     ["kept with LinkedIn's name for it: at once", "Maju Bank", []],
     ["kept without that name: once the page was read for it", null, ["companyId"]],
-  ])("once saved: checks their time by the company's number %s (1.254.4)", async (_, name, first) => {
+  ])("once saved: checks their time by the company's number %s (1.254.5)", async (_, name, first) => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: page, linkedinCompanyId: "123", linkedinCompanyName: name, readAt: "2026-12-01T00:00:00Z", due: false } }));
     vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
     vi.spyOn(api, "POST").mockResolvedValue(ok({ companyId: "comp_1", companyUrl: page, companyName: "Maju Bank Berhad",

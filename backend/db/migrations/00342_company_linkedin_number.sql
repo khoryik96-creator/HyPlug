@@ -1,4 +1,4 @@
--- companies module (1.254.4): LinkedIn's number for a company, kept once the
+-- companies module (1.254.5): LinkedIn's number for a company, kept once the
 -- companion has read it from the company's LinkedIn page, for the whole
 -- agency. Kept by the page it was read from, not by the company: a company
 -- has the number of the page it has now, so one whose page is changed or
