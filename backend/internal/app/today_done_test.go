@@ -69,18 +69,6 @@ func todayCount(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-// A stored row's words without its times and ids.
-const todayWords = `regexp_replace(words, '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.+]+|[a-z]+_[0-9a-z]{26}', '', 'g')`
-
-func TestTodayWordsHoldNoTimesOrIDs(t *testing.T) {
-	t.Parallel()
-	found := func(words string) int {
-		return todayCount(t, `SELECT count(*) FROM (VALUES ($1::text)) r (words) WHERE `+todayWords+` ~ '9123|8513'`, words)
-	}
-	assert.Zero(t, found(`{"done_at": "2026-12-23T09:37:14.912345+00:00", "job_id": "job_01mah48513x44v6pjsw7x0ezfj"}`))
-	assert.Equal(t, 1, found(`{"done_at": "2026-12-23T09:37:14.5+00:00", "changes": {"salary": "9123.00"}}`))
-}
-
 // Every one of the 14 kinds of row has Done: it takes the row off that
 // person's list and into their Archive, and does nothing else to what the
 // row is about (but for the task, ticked off, and the lead, followed up).
@@ -147,14 +135,13 @@ func TestTodayEveryKindOfRowHasDoneAndGoesToTheArchive(t *testing.T) {
 	assert.Equal(t, api.TodayHowSent, finishedItem(t, a.today(s.rec.Token, "").Done, api.TodayKindLeadFollowUp).How)
 	assert.Contains(t, todayKinds(a.today(s.owner.Token, "")), api.TodayKindOfferApproval, "still on the owner's list: Done is each person's own")
 
-	// By ids and numbers alone, in the archive and the audit log. The times
-	// and ids themselves are left out of what is searched: their digits hold
-	// one of these numbers now and then.
-	for _, sql := range []string{`SELECT to_jsonb(d)::text FROM today_done d WHERE tenant_id = $1`,
-		`SELECT to_jsonb(d)::text FROM audit_log d WHERE tenant_id = $1 AND action LIKE 'today.%'`} {
-		assert.Zero(t, todayCount(t, `SELECT count(*) FROM (`+sql+`) r (words) WHERE `+todayWords+` ~ $2`,
-			s.tenant.ID, `Nurul|Aisyah|Wei Jie|Farah|Kumar|Maju|Sinar|Finance|9123|8513|marmalade`))
-	}
+	// By ids and numbers alone, in the archive and the audit log.
+	var kept string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT string_agg(words, ' ') FROM (
+		SELECT to_jsonb(d)::text FROM today_done d WHERE tenant_id = $1
+		UNION ALL SELECT to_jsonb(l)::text FROM audit_log l WHERE tenant_id = $1 AND action LIKE 'today.%') r (words)`, s.tenant.ID).Scan(&kept))
+	assert.Contains(t, kept, "offer_approval:ofr_")
+	assert.NotRegexp(t, `Nurul|Aisyah|Wei Jie|Farah|Kumar|Maju|Sinar|Finance|9123|8513|marmalade`, withoutIDsAndTimes(kept))
 }
 
 // A row about something that goes on is back when something new happens to

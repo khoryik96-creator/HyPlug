@@ -28,7 +28,7 @@ func (a *testApp) opened(token, id string) api.JobadderWaitingRecord {
 	res := a.request(http.MethodGet, waitingPath+"/"+id, token, nil)
 	require.Equal(a.t, http.StatusOK, res.Status, "%s", res.Body)
 	for _, pay := range waitingPay {
-		assert.NotContains(a.t, string(res.Body), pay, "never a pay or fee value")
+		assert.NotContains(a.t, withoutIDsAndTimes(string(res.Body)), pay, "never a pay or fee value")
 	}
 	var r api.JobadderWaitingRecord
 	res.JSON(&r)

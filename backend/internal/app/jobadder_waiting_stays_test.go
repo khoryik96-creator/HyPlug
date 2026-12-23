@@ -306,8 +306,8 @@ func TestJobAdderWaitingListShowsNoPayInAnyShape(t *testing.T) {
 	res := a.request(http.MethodGet, "/v1/jobadder/transfer/waiting/"+l.Items[0].Id, admin, nil)
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	assert.Contains(t, string(res.Body), "Night")
-	assert.NotContains(t, string(res.Body), "7000")
-	assert.NotContains(t, string(res.Body), "7001")
+	assert.NotContains(t, withoutIDsAndTimes(string(res.Body)), "7000")
+	assert.NotContains(t, withoutIDsAndTimes(string(res.Body)), "7001")
 	assert.NotContains(t, string(res.Body), "70,0")
 }
 
