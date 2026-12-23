@@ -12,6 +12,7 @@ import re
 from .choice import Choice, first, ordered
 from .countries import nationality_named
 from .layout import Line, heading_key
+from .particulars import NATIONALITY, family_lines, of_a_relative, values_under
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -89,7 +90,7 @@ _HEADING_WORDS = frozenset(
 )
 
 
-def _starts_section(line: Line) -> bool:
+def starts_section(line: Line) -> bool:
     """A heading: one the layout reader knows, or a short line naming a part
     of a CV ("PERSONAL PARTICULARS & PREFERENCES", "Contact Me"), in any case,
     with no digits or "@" (a referee's line has them)."""
@@ -110,7 +111,7 @@ def referee_lines(lines: list[Line]) -> set[int]:
     out: set[int] = set()
     left = 0  # lines of a references section still to come
     for n, line in enumerate(lines):
-        if _starts_section(line):
+        if starts_section(line):
             key = heading_key(line.text.rstrip(":："))
             left = _REFEREES_AT_MOST if key in REFEREE_HEADINGS and not _ON_REQUEST.search(line.text) else 0
             continue
@@ -287,14 +288,13 @@ DEMONYMS = {
     "taiwanese": "TW",
     "hongkonger": "HK",
 }
-NATIONALITY_RE = re.compile(
-    r"\b(?:nationality|citizenship|warganegara(?:an)?)\s*[:：]?\s*([A-Za-z][A-Za-z ]{2,30})", re.I
-)
+# "Nationality: Malaysian", and a table's "Nationality | Malaysian" or "Nationality | : | Malaysian".
+NATIONALITY_RE = re.compile(rf"\b{NATIONALITY}\s*(?:[:：|]\s*)*([A-Za-z][A-Za-z ]{{2,30}})", re.I)
 # The same field, for every nationality (countries.py), and all that is in it. Without a colon its label
 # starts the line and a nationality is all it has: not "Citizenship Georgia programme", nor a sentence.
 _NATIONALITY_FIELD = re.compile(
-    r"(?:\b(?:nationality|citizenship|warganegara(?:an)?)\s*(?P<colon>[:：])"
-    r"|^(?:nationality|citizenship|warganegara(?:an)?)\b)\s*([^\W\d_][^|•·,;/\t]{1,40}?)(?=[|•·,;/\t]|\s{3}|$)",
+    rf"(?:\b{NATIONALITY}\s*(?P<colon>[:：|])(?:\s*[:：|])*|^{NATIONALITY}\b|(?<=\s{{3}}){NATIONALITY}(?=\s\s))"
+    r"\s*([^\W\d_][^|•·,;/\t]{1,40}?)(?=[|•·,;/\t]|\s{3}|$)",
     re.I,
 )
 # Singapore's name and then a residence there, and nothing more in the field
@@ -312,31 +312,44 @@ _RESIDENT_THERE = re.compile(
 )
 
 
-def nationality_choices(lines: list[Line]) -> list[Choice]:
-    """Each stated nationality ("Nationality: Malaysian"), not a country its
-    holder only lives in ("Citizenship: Singapore PR"): only what the CV
-    states, never one guessed from a name or anything else."""
-    out: list[Choice] = []
+def _nationality_on(text: str) -> tuple[str, re.Match[str]] | None:
+    """The first nationality of the candidate's a line states in a field of
+    its own, not a relative's ("Spouse Nationality: Egyptian")."""
+    for m in NATIONALITY_RE.finditer(text):
+        word = m.group(1).strip().lower()
+        demonym = next((d for d in sorted(DEMONYMS, key=len, reverse=True) if word.startswith(d)), None)
+        if demonym and not of_a_relative(text, m.start()):
+            there = demonym == "singapore" and _RESIDENT_THERE.match(text, m.start(1) + len(demonym))
+            return None if there else (DEMONYMS[demonym], m)  # there: a permanent resident of Singapore
+    for m in _NATIONALITY_FIELD.finditer(text):
+        code = nationality_named(m.group(2), whole=not m.group("colon"))
+        if code and not of_a_relative(text, m.start()):
+            return code, m
+    return None
 
-    def state(code: str, m: re.Match[str], n: int) -> None:
-        said = m.group(0).strip(" \t|•·,;/")
-        clues = {"citizenship": float(said.lower().startswith("citizen")), "at": float(m.start() > 0)}
+
+def nationality_choices(lines: list[Line]) -> list[Choice]:
+    """Each stated nationality ("Nationality: Malaysian", or under its label),
+    not a relative's, nor a country its holder only lives in ("Citizenship:
+    Singapore PR"): only what the CV states, never one guessed from a name or
+    anything else."""
+    out: list[Choice] = []
+    family = family_lines(lines)
+
+    def state(code: str, said: str, n: int, at: int) -> None:
+        clues = {"citizenship": float(said.lower().startswith("citizen")), "at": float(at > 0)}
         out.append(Choice(code, said, n, 0, clues))
 
+    under = {u.line: u for u in values_under(lines) if u.nationality}
     for n, line in enumerate(lines):
-        demonym = None
-        if m := NATIONALITY_RE.search(line.text):
-            word = m.group(1).strip().lower()
-            demonym = next((d for d in sorted(DEMONYMS, key=len, reverse=True) if word.startswith(d)), None)
-            there = demonym == "singapore" and _RESIDENT_THERE.match(line.text, m.start(1) + len(demonym))
-            if demonym and not there:  # there: a permanent resident of Singapore
-                state(DEMONYMS[demonym], m, n)
-        if (
-            not demonym
-            and (m := _NATIONALITY_FIELD.search(line.text))
-            and (code := nationality_named(m.group(2), whole=not m.group("colon")))
-        ):
-            state(code, m, n)
+        if n in family:
+            continue
+        if found := _nationality_on(line.text):
+            state(found[0], found[1].group(0).strip(" \t|•·,;/"), n, found[1].start())
+        elif u := under.get(n):
+            said = line.text[u.start : u.end].strip()
+            if code := nationality_named(said, whole=len(said.split()) > 3 and "(" not in said):
+                state(code, f"{lines[u.label].text} {said}" if u.joined else said, n, u.start)
     return out
 
 

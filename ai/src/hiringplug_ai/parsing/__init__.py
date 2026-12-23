@@ -16,11 +16,12 @@ from .choice import Choice
 from .education import education
 from .experience import experience
 from .file_title import title_from_file_name
+from .home import home_country
 from .layout import Line, read_lines
 from .location import location_choices
 from .names import name_choices
 from .pick import Picker
-from .residence import home_country, residence_choices
+from .residence import residence_choices
 from .skills import skills
 from .work_pass import work_pass_choices
 

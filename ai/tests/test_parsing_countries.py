@@ -10,6 +10,7 @@ import pytest
 
 from hiringplug_ai.contracts import SourcedText
 from hiringplug_ai.parsing import parse_cv
+from hiringplug_ai.parsing.calling import CALLING, SHARED, calling_countries
 from hiringplug_ai.parsing.countries import ALSO_CALLED, NAMES, PEOPLES, country_named, nationality_named
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +18,7 @@ JOB = (
     "\n\nWork Experience\nSite Engineer\nContoh Logistik\nJan 2019 - Present\n"
     "- Built roads in Jordan and Chad\n"
 )
+AT_HOME = "\n\nWork Experience\nSite Engineer\nContoh Logistik, Malaysia\nJan 2019 - Present\n- Built roads\n"
 
 
 def value(found: SourcedText | None) -> str | None:
@@ -143,12 +145,84 @@ def test_a_projects_or_a_referees_country_is_not_theirs() -> None:
 
 def test_living_somewhere_is_not_being_its_citizen() -> None:
     """ "City: Jeddah", "Country: Saudi Arabia": many who live there are not Saudi."""
-    p = parse_cv(f"Arif Rahman\nCity: Jeddah\nCountry: Saudi Arabia{JOB}")
+    for header in (
+        "City: Jeddah\nCountry: Saudi Arabia",
+        "12 King Fahd Road, Riyadh, Saudi Arabia\n+966 50 123 4567",
+        "Dubai, UAE | +971 50 123 4567",
+    ):
+        p = parse_cv(f"Arif Rahman\n{header}{AT_HOME.replace('Malaysia', 'Saudi Arabia')}")
+        assert p.nationality is None, header
+    mine = "Arif Rahman\nJalan Ipoh, Kuala Lumpur, Malaysia\nCountry: Malaysia\n+60 12-345 6789"
+    assert value(parse_cv(mine + AT_HOME).nationality) == "MY", "as before, from the address"
+    assert parse_cv(mine + JOB).nationality is None, "worked in Jordan and Chad"
+
+
+@pytest.mark.parametrize(
+    "country",
+    [
+        "Yemen", "Iraq", "Iran", "Sudan", "Syria", "Jordan", "Libya", "Lebanon", "Morocco", "Afghanistan",
+        "Kazakhstan", "Uzbekistan", "Ukraine", "Romania", "Greece", "Türkiye", "Ivory Coast",
+        "Trinidad & Tobago", "Côte d\u2019Ivoire", "Kyrgyz Republic", "PRC",
+    ],
+)  # fmt: skip
+def test_a_country_named_anywhere_else_stops_the_guess(country: str) -> None:
+    """Studied in Yemen, lives in Kuala Lumpur: not said to be Malaysian."""
+    mine = f"Arif Rahman\nNo 5, Jalan Ipoh, Kuala Lumpur, Malaysia\n+60 12-345 6789{AT_HOME}"
+    assert value(parse_cv(mine).nationality) == "MY"
+    studied = f"{mine}\nEducation\nDegree in Engineering\nContoh University, {country}\n2010 - 2014\n"
+    p = parse_cv(studied)
     assert p.nationality is None
-    home = parse_cv(
-        f"Arif Rahman\nJalan Ipoh, Kuala Lumpur, Malaysia\nCountry: Malaysia\n+60 12-345 6789{JOB}"
-    )
-    assert value(home.nationality) == "MY", "as before, from the address"
+    assert value(p.residenceCountry) == "MY"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Address: 12 Holland Drive, Singapore", "Showroom on Holland Road", "Lunch at Holland Village",
+        "Contact us today", "Kept a guinea pig shelter", "St. Helena Secondary School", "Jalan Jordan 5",
+    ],
+)  # fmt: skip
+def test_a_word_or_a_street_that_is_no_country_does_not_stop_it(line: str) -> None:
+    mine = f"Dana Lim\nBlk 5, Tampines Street 11, Singapore 521005\n+65 9123 4567\n{line}"
+    assert value(parse_cv(mine + AT_HOME.replace("Malaysia", "Singapore")).nationality) == "SG", line
+
+
+@pytest.mark.parametrize(
+    ("header", "code"),
+    [
+        ("Amman, Jordan | +962 7 9123 4567", "JO"),
+        ("arif@example.com | Nairobi, Kenya | +254 712 345678", "KE"),
+        ("Cairo, Egypt\n+20 10 1234 5678", "EG"),
+        ("Beirut, Lebanon   +961 3 123 456", "LB"),
+        ("Kuwait City, Kuwait", "KW"),
+        ("Kuwait City, Kuwait | +965 5123 4567", "KW"),
+        # The phone number alone.
+        ("+966 50 123 4567", "SA"),
+        ("Mobile: +974 5512 3456", "QA"),
+        ("+965 5123 4567", "KW"),
+        ("+94 77 123 4567", "LK"),
+        ("+973 3612 3456", "BH"),
+        # A code of several countries says none, but is each's.
+        ("+1 416 555 0123", None),
+        ("+7 701 123 4567", None),
+        ("Almaty, Kazakhstan | +7 701 123 4567", "KZ"),
+        ("Kingston, Jamaica | +1 876 555 0123", "JM"),
+        # A name, or somewhere else than the phone's country: the phone's.
+        ("Smith, Kenya\n+60 12-345 6789", "MY"),
+        ("Open to relocating to Amman, Jordan\n+60 12-345 6789", "MY"),
+    ],
+)
+def test_the_headers_city_and_country_and_every_calling_code(header: str, code: str | None) -> None:
+    assert lives(header) == code
+
+
+def test_every_calling_code_is_a_countrys_and_none_starts_another() -> None:
+    codes = [*CALLING, *SHARED]
+    assert not [(a, b) for a in codes for b in codes if a != b and b.startswith(a)]
+    assert {*CALLING.values()}.union(*SHARED.values()) <= NAMES.keys()
+    assert calling_countries("+966501234567") == {"SA"}
+    assert calling_countries("(+60) 12-345 6789") == {"MY"}
+    assert calling_countries("012-345 6789") == calling_countries("966 50 123 4567") == frozenset()
 
 
 def test_the_nationality_a_field_starts_with() -> None:

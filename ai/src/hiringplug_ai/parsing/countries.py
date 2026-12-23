@@ -155,12 +155,16 @@ _TITLES = (
 )  # fmt: skip
 
 
+def plain(text: str) -> str:
+    """Text without its accents: "Türkiye" is "Turkiye"."""
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+
+
 def fold(text: str) -> str:
     """Small letters without accents, full stops, apostrophes or "the":
     "St. Kitts & Nevis" is "st kitts and nevis"."""
-    plain = unicodedata.normalize("NFD", text.lower().replace("&", " and "))
-    plain = re.sub(r"[.'\u2019]", "", "".join(c for c in plain if not unicodedata.combining(c)))
-    words = ("st" if w == "saint" else w for w in re.findall(r"[^\W_]+", plain))
+    small = re.sub(r"[.'\u2019]", "", plain(text.lower().replace("&", " and ")))
+    words = ("st" if w == "saint" else w for w in re.findall(r"[^\W_]+", small))
     return " ".join(w for w in words if w != "the")
 
 
@@ -168,8 +172,8 @@ def _by(lists: dict[str, str]) -> dict[str, str]:
     return {name: code for code, names in lists.items() for name in names.split("|")}
 
 
-_BY_NAME = {**_by(ALSO_CALLED), **{fold(name): code for code, name in NAMES.items()}}
-_BY_PEOPLE = {**_by(PEOPLES), **_BY_NAME}
+BY_NAME = {**_by(ALSO_CALLED), **{fold(name): code for code, name in NAMES.items()}}
+_BY_PEOPLE = {**_by(PEOPLES), **BY_NAME}
 _LONGEST = max(len(name.split()) for name in _BY_PEOPLE)
 
 
@@ -177,7 +181,7 @@ def country_named(text: str) -> str | None:
     """The code of the country a text is the name of ("Saudi Arabia", "KSA", "Republic of Korea")."""
     name = fold(text)
     for title in ("", *_TITLES):
-        if name.startswith(title) and (code := _BY_NAME.get(name[len(title) :])):
+        if name.startswith(title) and (code := BY_NAME.get(name[len(title) :])):
             return code
     return None
 

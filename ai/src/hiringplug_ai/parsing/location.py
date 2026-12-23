@@ -16,7 +16,8 @@ from .dates import RANGE_RE
 from .job_groups import role_title
 from .layout import Line, heading_key
 from .linkedin_pdf import linkedin_marked
-from .residence import ABROAD, COUNTRY_RE, ELSEWHERE_RE, address_country
+from .particulars import up_to_a_blank
+from .residence import ABROAD, COUNTRY_RE, ELSEWHERE_RE, address_country, home_lines
 from .vocab import COMPANY_RE, INSTITUTION_RE, PLACES, SG_ESTATES, TABLE_HEADER_RE, WANTS, is_town
 
 # "Address:", "Home Address :", "Alamat Rumah:", "Address | : | ..." (a Word
@@ -380,15 +381,17 @@ def _value(quote: str) -> str:
 def location_choices(lines: list[Line]) -> list[Choice]:
     """In order: labelled addresses ("Address: ..."); a place among the
     header's contacts; places after a title in the header; a town alone at
-    the top. Never a job's, a school's or a referee's place."""
+    the top. Never a job's, a school's or a referee's place, nor a nationality or a place of birth."""
     out: list[Choice] = []
+    written, lines = lines, home_lines(lines)
     referees = referee_lines(lines)
     for n, line in enumerate(lines[:60]):
         if n in referees or line.section == "experience":
             continue
         m = LOCATION_LABEL_RE.match(line.text)
         if m and not WANTS.search(line.text) and not TABLE_HEADER_RE.match(line.text):
-            quote = _with_next_lines(lines, n, (m.group(1) or m.group(2) or "").strip())
+            said = up_to_a_blank((m.group(1) or m.group(2) or "").strip(), written[n], line)
+            quote = _with_next_lines(lines, n, said)
             if quote and len(quote) <= _ABOUT and "@" not in quote:
                 out.append(Choice(_value(quote), quote, n, 0, _place_clues(quote, labelled=True)))
     titled: list[Choice] = []
