@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.6
+
+- Your email signature saves again, with its banner, logo and icons: paste it from Outlook or Word as it is, or use Add a picture (Settings › Your account › Email signature). Links on a pasted picture are kept.
+- Click a picture in your signature to set what it opens when clicked, or to change its width. Then send yourself an email from Outlook Mail and click the banner to check it.
+
 ## 1.254.5
 
 - A formatted CV no longer shows the candidate's phone, email or LinkedIn. Some CVs with these on one line near the top had them come out as the first job and as Last company. HyPlug now takes them out, reads the finished Word file once more, and does not save one that still shows any.
