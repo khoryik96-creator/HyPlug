@@ -95,7 +95,7 @@ func (a *testApp) bringAllAgrees(tenantID string, run api.JobadderBringRun) {
 
 // aloneFor is how long others' work may wait in these tests: jobs of the tests
 // beside them, whatever company's, would end a slice where a test counts on it.
-const aloneFor = 24 * time.Hour
+const aloneFor = 365 * 24 * time.Hour
 
 // sliceOf makes a's runs do this many people a slice, on a disk with room.
 func (a *testApp) sliceOf(people int) {
@@ -329,12 +329,12 @@ func TestBringInAllPausesWhenWhoeverItRunsAsMayNoLonger(t *testing.T) {
 	owner, admin := tenant.Users[api.RoleOwner], tenant.Users[api.RoleAdmin]
 	_, err := a.importJobAdder(tenant.ID, manyInJobAdder(7), false)
 	require.NoError(t, err)
-	run := a.startBringAll(admin.Token)
+	a.startBringAll(admin.Token)
 	require.True(t, a.oneCoreJob(tenant.ID))
 	res := a.request(http.MethodPatch, "/v1/team/"+admin.ID, owner.Token, map[string]any{"active": false})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
-	run = a.bringAllNow(owner.Token)
+	run := a.bringAllNow(owner.Token)
 	assert.Equal(t, api.JobadderBringRunStatus("paused"), run.Status)
 	assert.Equal(t, api.JobadderBringPausedWhy("access"), run.PausedWhy.MustGet())
 	assert.Contains(t, run.PausedMessage.MustGet(), "Test admin can no longer sign in")

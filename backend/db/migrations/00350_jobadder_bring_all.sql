@@ -93,8 +93,19 @@ CREATE POLICY tenant_isolation ON jobadder_bring_refused
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
 CREATE POLICY archive_scope ON jobadder_bring_refused AS RESTRICTIVE FOR SELECT USING (app_scope_all());
 
--- How many imported CVs still wait to be read, for the run's progress.
+-- How many imported CVs still wait to be read, for the run's progress: a
+-- number for owners and admins alone, so it does not ask of each of 80,000
+-- whether its candidate may be seen (340 ms each time the page looks).
 CREATE INDEX document_imported_waiting_idx ON document (tenant_id) WHERE imported AND (status = 'queued' OR parse_status = 'queued');
+-- +goose StatementBegin
+CREATE FUNCTION document_imported_waiting() RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT count(*)::integer FROM document
+  WHERE tenant_id = app_current_tenant() AND imported AND (status = 'queued' OR parse_status = 'queued')
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION document_imported_waiting() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION document_imported_waiting() TO hiringplug_app;
 
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION webhook_fan_out() RETURNS trigger
@@ -216,6 +227,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY c.id LIMIT 1
 $$;
 -- +goose StatementEnd
+DROP FUNCTION IF EXISTS document_imported_waiting();
 DROP INDEX IF EXISTS document_imported_waiting_idx;
 DROP TABLE IF EXISTS jobadder_bring_refused;
 DROP TABLE IF EXISTS jobadder_bring_run;

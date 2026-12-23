@@ -292,11 +292,11 @@ func TestBringInAllMindsTheDiskAndTheVirusScanner(t *testing.T) {
 	assert.False(t, plan.EnoughRoom)
 
 	free = 100 << 30
-	run := a.startBringAll(owner)
+	a.startBringAll(owner)
 	require.True(t, a.oneCoreJob(tenant.ID))
 	free = 1 << 30
 	require.True(t, a.oneCoreJob(tenant.ID))
-	run = a.bringAllNow(owner)
+	run := a.bringAllNow(owner)
 	assert.Equal(t, api.JobadderBringPausedWhy("disk"), run.PausedWhy.MustGet())
 	assert.Equal(t, 2, run.Made)
 	assert.Equal(t, http.StatusInsufficientStorage, a.request(http.MethodPost, bringAllPath+"/"+run.Id+"/resume", owner, nil).Status, "still full")
@@ -330,7 +330,7 @@ func TestBringInAllMindsTheDiskAndTheVirusScanner(t *testing.T) {
 func TestBringInAllEndsItsSliceWhenOthersWait(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
-	const patience = time.Minute // what is due this long, so that other tests' jobs never count
+	const patience = 30 * 24 * time.Hour // longer than any other test's job is due, so that only those below count
 	a.modules.Jobadder.LimitBringAll(func(l *jobadder.BringAllLimits) {
 		l.Slice, l.Free, l.OthersFor = 10*time.Minute, func(string) int64 { return 500 << 30 }, patience
 	})
@@ -341,7 +341,7 @@ func TestBringInAllEndsItsSliceWhenOthersWait(t *testing.T) {
 	a.startBringAll(owner)
 	waiting := func(rank int) {
 		_, err := testutil.Current.Admin.Exec(t.Context(), `INSERT INTO job (tenant_id, queue, kind, payload, priority, run_after)
-			VALUES ($1, 'core', 'nobody.takes', '{}', $2, now() - interval '1 hour')`, tenant.ID, rank)
+			VALUES ($1, 'core', 'nobody.takes', '{}', $2, now() - interval '31 days')`, tenant.ID, rank)
 		require.NoError(t, err)
 	}
 	outside := a.modules.OutsideJobHandlers()[api.JobKindJobadderBringAll]
