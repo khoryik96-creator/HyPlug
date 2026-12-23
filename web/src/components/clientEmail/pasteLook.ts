@@ -103,6 +103,7 @@ function rule(el: Element, d: Styles): void {
   const [top, , bottom] = borders(d);
   const line = [top, bottom].find(drawn);
   const thick = pixels(d.get("height")) ?? pixels(el.getAttribute("size"));
+  if (d.get("display")?.startsWith("none")) return; // hidden where it was copied from: left out with what else is
   const filled = framed && !d.has("height") ? undefined : background; // a rule keeps its own frame: its background is not seen
   const colour = line?.color || filled || (framed ? frame ?? text : undefined);
   d.clear();

@@ -77,6 +77,7 @@ describe("a signature's lines, rules and headings", () => {
       "<hr size=2 width=\"100%\" noshade style='color:#7352D8' align=center>", "<hr>"];
     const line = (width: number) => `border: none; border-top: ${String(width)}px solid #7352D8; color: #7352D8`;
     expect([...box(`<p>Dana</p>${rules.join("")}`).querySelectorAll("hr")].map(styleOf)).toEqual([line(2), line(3), line(1), line(2), null]);
+    expect(box('<p>Dana</p><hr style="display:none;border-top:1px solid red"><p>Lim</p>').querySelector("hr"), "hidden where it was copied from").toBeNull();
     // Chrome writes the page's own white and black on a copy's outermost elements: a plain rule stays plain.
     const chrome = "color: rgb(0, 0, 0); background-color: rgb(255, 255, 255); -webkit-text-stroke-width: 0px";
     expect(box(`<hr style="${chrome}"><div style="${chrome}">Dana</div>`).innerHTML).toBe('<hr><div style="color: rgb(0, 0, 0)">Dana</div>');
