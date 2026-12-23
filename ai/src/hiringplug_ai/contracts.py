@@ -5340,7 +5340,13 @@ class EmailSignatureInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    bodyHtml: Annotated[str, Field(max_length=20000)]
+    bodyHtml: Annotated[
+        str,
+        Field(
+            description="As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters.",
+            max_length=500000,
+        ),
+    ]
     version: int
 
 

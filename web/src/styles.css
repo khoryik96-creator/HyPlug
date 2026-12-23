@@ -211,6 +211,7 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich .tool { font-size: 0.8rem; padding: 0.25rem 0.55rem; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; cursor: pointer; }
 /* An icon tool (meeting and Outlook windows): no text padding, so the icon sits in the middle of its circle. */
 .rich .tool.format-tool { padding: 0; }
+.rich label.add-picture { display: inline-flex; align-items: center; margin: 0; font-weight: 600; }
 .rich .toolbar select, .rich .toolbar input[type="color"] { font-size: 0.8rem; width: auto; }
 .subject-fields select { font-size: 0.85rem; width: auto; }
 .rich .toolbar input[type="color"] { width: 2.4rem; height: 2rem; padding: 2px; }
@@ -227,6 +228,11 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich-box img:not(:is([height], [style^="height:"], [style*=" height:"]):not([width], [style^="width:"], [style*=" width:"])) { height: auto !important; }
 /* A quoted heading looks as its email says, not as HyPlug's own: dark ink on a navy email could not be read (1.253.17). */
 .rich-box :is(h1, h2) { font-family: inherit; color: inherit; line-height: normal; letter-spacing: normal; }
+.rich-box img[data-adding] { opacity: 0.55; min-width: 4rem; min-height: 1.5rem; outline: 1px dashed var(--line-strong); }
+.picture-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin-bottom: 0.4rem; padding: 0.4rem 0.6rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); }
+.picture-tools label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.8rem; }
+.picture-tools input { width: min(20rem, 60vw); font-size: 0.8rem; }
+.picture-tools select { width: auto; font-size: 0.8rem; }
 .rich-box table { max-width: 100% !important; }
 /* A table column's right edge drags to resize it (1.141.0). */
 .rich-box.col-edge, .rich-box.col-resizing, .rich-box.col-resizing * { cursor: col-resize; }
