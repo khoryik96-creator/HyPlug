@@ -20,32 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Email editor: line spacing, and tables made by hand (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/email-spacing-tables
-- Touches: web/src/components/clientEmail (RichEditor, table tools), what the server keeps of an email's styles
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (owner's request)
-- Next: build, review, merge when green.
-
-### Job description beside the CV on screening and update calls (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/call-job-description
-- Touches: web/src/components/CallCv.tsx and the call pages (ScreeningCall, the update call), JobDescriptionView; help topic, no server change expected
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (owner's request)
-- Next: build, review, merge when green, ships with the 8 pm update.
-
-
-### Update call takes salary and notice period, as the screening call does (next free minor at merge)
-
-- Who: Claude (session 01YVRGF2PLWLP4scbQx8dEbz)
-- Branch: claude/update-call-salary (stands on claude/call-job-description)
-- Touches: candidates module (recording a call with salary and notice; perhaps a small migration), contracts/modules/candidates.yaml, web CallNoteForm, ScreeningForm, ScreeningSalary, ReferenceCheck.tsx, Settings' Candidate update call sections
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress
-- Next: the update call saves only what was typed or changed there; its own notice section goes. Tests, review, PR, merge when green.
-
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
@@ -61,22 +35,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress
 - Next: drill, second way of reading, testers who try to break it, review, PR after the self-healing one.
-
-### Today list: Done on every row, and an archive of what was done, kept 30 days (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/today-done-archive
-- Touches: today module (contract, service, a new table), web/src/components/today, Bola's Needs you now rows (same marks), the hourly upkeep
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: Done on interviews, approvals, chasers and waiting rows too; done rows listed by day in the archive with Put back; gone from the archive after 30 days. Tests, screenshots, review, PR, merge when green.
-
-### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/waiting-list-edit (its web half first on claude/waiting-list-edit-web)
-- Touches: jobadder module (waiting list, release rules, a new migration), contracts/modules/jobadder.yaml, web/src/components/jobadder/Waiting*, MakeLive, Settings › JobAdder import
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: on the Waiting list, edit what a company, contact, job or placement comes in with, and take records out one by one or many at once (kept in the archive, can be put back), respected by Make live and hp jobadder-release and by a newer JobAdder upload. Tests, review, PR, merge when green.
 
 ### Recorded calls read faster (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
