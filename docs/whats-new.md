@@ -24,6 +24,11 @@ number is not the top one here.
 - Owners and admins: Bring in everyone (Import, then The archive) brings everyone left in the JobAdder archive into HyPlug in the background, with their résumés and notes. Whoever is here already is joined, never added twice. No paid AI is used.
 - Pause, go on or stop it at any time; it goes on by itself after a server update, and those not brought in are listed with why. What to check: do the Archive CV check first, and try 200 people before everyone.
 
+## 1.260.1
+
+- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.
+- Update the LinkedIn companion to 1.25.4 for this (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. When it is not sure, it says so: open the profile in a new tab and press Connect there.
+
 ## 1.260.0
 
 - When you write an email, Line spacing sets 1.0 to 3.0 for a paragraph or the whole message and adds or removes the space before and after it, as in Outlook.
