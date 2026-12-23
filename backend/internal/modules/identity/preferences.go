@@ -1,8 +1,8 @@
 package identity
 
 // Each person's own settings, such as the columns of their candidate list,
-// whether they hid the dashboard's getting-started checklist and the newest
-// version whose What's new they have seen.
+// whether they hid the dashboard's getting-started checklist, the newest
+// version whose What's new they have seen and how they last formatted a CV.
 // The database lets a person see and change only their own.
 
 import (
@@ -128,6 +128,19 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 				changes["whatsNewSeen"] = *in.WhatsNewSeen
 			}
 		}
+		if in.CvFormat != nil {
+			raw, err := json.Marshal(in.CvFormat)
+			if err != nil {
+				return err
+			}
+			changed, err := q.SetCvFormat(ctx, raw)
+			if err != nil {
+				return err
+			}
+			if changed > 0 { // the same choices again (chosen anew, or in another tab) are not audited as a change
+				changes["cvFormat"] = in.CvFormat
+			}
+		}
 		row, err := q.GetPreferences(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -156,6 +169,7 @@ func preferencesOf(row store.GetPreferencesRow) api.Preferences {
 	dismissed := row.GuideDismissed
 	out.GuideDismissed = &dismissed
 	out.WhatsNewSeen = row.WhatsNewSeen
+	out.CvFormat = cvFormatOf(row.CvFormat)
 	if row.CandidateColumns != nil {
 		cols := make([]api.CandidateColumn, 0, len(row.CandidateColumns))
 		for _, c := range row.CandidateColumns {
@@ -175,6 +189,19 @@ func preferencesOf(row store.GetPreferencesRow) api.Preferences {
 		out.DashboardBlocks.Set(blocks)
 	}
 	return out
+}
+
+// cvFormatOf reads how someone last formatted a CV. None kept, or one with a
+// choice since retired: nil, so they are asked again.
+func cvFormatOf(raw []byte) *api.CvFormatChoices {
+	var c api.CvFormatChoices
+	if len(raw) == 0 || json.Unmarshal(raw, &c) != nil {
+		return nil
+	}
+	if !c.Alignment.Valid() || !c.SummaryLength.Valid() || !c.SummaryFocus.Valid() {
+		return nil
+	}
+	return &c
 }
 
 // GetMyPreferences handles GET /v1/me/preferences.

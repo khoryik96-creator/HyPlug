@@ -4531,7 +4531,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen */
+        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs */
         get: operations["getMyPreferences"];
         /** Change your own settings (no one else's) */
         put: operations["putMyPreferences"];
@@ -13649,7 +13649,21 @@ export interface components {
              * @example 1.190.0
              */
             whatsNewSeen?: string;
+            cvFormat?: components["schemas"]["CvFormatChoices"];
         };
+        /** @description How you last formatted a CV (or several) CV Studio's way: the start for your next one, on any computer. Left out until you format one. What is about one candidate (blind, the summary's direction) is not kept. */
+        CvFormatChoices: {
+            alignment: components["schemas"]["StudioCvAlignment"];
+            /** @description The AI writes the About Him / Her summary (false: the CV's own is kept). */
+            summary: boolean;
+            summaryLength: components["schemas"]["CvFormatSummaryLength"];
+            summaryFocus: components["schemas"]["StudioCvSummaryFocus"];
+        };
+        /**
+         * @description The summary's length when the AI writes one (StudioCvSummary without none); kept while it is off, for when it is on again.
+         * @enum {string}
+         */
+        CvFormatSummaryLength: "short" | "normal" | "detailed";
         /** @description Your favourites in the dropdowns, shown first for you only. Saving sends the kinds it changes; a kind left out keeps its favourites. Nothing is removed from the lists themselves, and every item can still be chosen. */
         Favourites: {
             specialization?: components["schemas"]["FavouriteWords"];
