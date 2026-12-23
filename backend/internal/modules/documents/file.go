@@ -124,7 +124,7 @@ func (m *Module) CVFile(ctx context.Context, tx pgx.Tx, id string, asPDF bool) (
 			return Document{}, nil, apperr.NotFound("PDF of this CV (make it first)")
 		}
 		key = *row.PdfKey
-		doc.FileName = strings.TrimSuffix(doc.FileName, filepath.Ext(doc.FileName)) + ".pdf"
+		doc.FileName = PDFName(doc.FileName)
 		doc.ContentType = "application/pdf"
 	}
 	data, err := m.stored(ctx, key)
@@ -132,6 +132,11 @@ func (m *Module) CVFile(ctx context.Context, tx pgx.Tx, id string, asPDF bool) (
 		return Document{}, nil, err
 	}
 	return doc, data, nil
+}
+
+// PDFName is the name of a file's PDF copy.
+func PDFName(fileName string) string {
+	return strings.TrimSuffix(fileName, filepath.Ext(fileName)) + ".pdf"
 }
 
 // stored reads a stored file; NOT_FOUND when it is not there.

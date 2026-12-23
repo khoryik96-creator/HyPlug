@@ -973,6 +973,23 @@ type ContactMailboxCheck struct {
 	CheckedAt        *time.Time
 }
 
+type CvContactLeak struct {
+	TenantID        string
+	DocumentID      string
+	CandidateID     string
+	MadeBy          string
+	FileName        string
+	Kinds           []string
+	Status          string
+	CleaningSince   *time.Time
+	CleanDocumentID *string
+	Sent            []byte
+	FoundAt         time.Time
+	CleanedAt       *time.Time
+	DoneAt          *time.Time
+	DoneBy          *string
+}
+
 type CvImport struct {
 	ID        string
 	TenantID  string
