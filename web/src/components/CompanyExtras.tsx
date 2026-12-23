@@ -6,6 +6,7 @@
 import type { Schemas } from "../api/client";
 import { COMPANY_SIZE, keysOf } from "../labels";
 import { ALL_COUNTRIES } from "./countries";
+import { countryNamed } from "./countryNames";
 import { CountryList, useFavourites } from "./favourites";
 import { type IndustryChoices, IndustryPicker } from "./IndustryPicker";
 import { useFieldSettings } from "./useFieldSettings";
@@ -56,11 +57,14 @@ export const NAMED_BY_EVERY_PLACE = ["MY", "SG", "US"];
 /** The countries countryIn names by some of their places: a guess of one of them goes with a place it does not name. */
 export const NAMED_BY_PLACES = ["MY", "SG", "ID", "PH", "TH", "VN", "HK", "IN", "AU", "GB", "US", "AE"];
 
-/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY", "Tampa, Florida"), else "". A
- *  place's own name counts first, another country's or a US state's before Malaysia's places ("Georgetown, Texas");
- *  a closing code only when it is a country's ("Austin, TX" is not). */
+/** A country a place names ("Petaling Jaya, Malaysia", "Jeddah, Saudi Arabia", "…, MY", "Tampa, Florida"), else "". A
+ *  closing country counts first, any of them by its usual names (Georgia is a US state too: not said), then a place's
+ *  own name, another country's or a US state's before Malaysia's places ("Georgetown, Texas"); a closing code only when
+ *  it is a country's ("Austin, TX" is not). */
 export function countryIn(place: string | null | undefined): string {
   const p = (place ?? "").trim();
+  const last = countryNamed(p.slice(p.lastIndexOf(",") + 1));
+  if (last && last !== "GE") return last;
   const known: [RegExp, string][] = [
     [/\bsingapore\b/i, "SG"], [/\bindonesia\b|jakarta/i, "ID"], [/\bphilippines\b|manila/i, "PH"], [/\bthailand\b|bangkok/i, "TH"],
     [/\bvietnam\b|ho chi minh|hanoi/i, "VN"], [/\bhong kong\b/i, "HK"], [/\bindia\b/i, "IN"], [/\baustralia\b/i, "AU"],

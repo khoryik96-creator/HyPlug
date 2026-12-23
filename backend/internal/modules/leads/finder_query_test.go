@@ -27,7 +27,11 @@ func TestWebSearchesCoverEverySiteFirst(t *testing.T) {
 	assert.Equal(t, []string{
 		`site:jobstreet.com/job/ "Data Engineer" Malaysia job Databricks Senior / Specialist -night-shift -Acme`,
 		`careers jobs "Data Engineer" Malaysia job Databricks Senior / Specialist -night-shift -Acme`,
-		`site:jobstreet.com/job/ "Analytics Engineer" Malaysia job Databricks Senior / Specialist -night-shift -Acme`,
+		`site:jobstreet.com/job/ "Data Engineer" Singapore job Databricks Senior / Specialist -night-shift -Acme`,
 	}, got)
+	standard := leads.WebQueries([]string{"jobstreet", "linkedin"}, []string{"Data Engineer", "Analytics Engineer", "ETL Developer", "BI Developer"},
+		[]string{"Malaysia", "Saudi Arabia"}, "Data Engineer", leads.FinderFilters{}, leads.QueryBudget("standard", 2))
+	assert.Contains(t, standard, `site:linkedin.com/jobs/view/ "Data Engineer" Saudi Arabia job`, "a country added to the first is searched too")
+	assert.Contains(t, standard, `site:linkedin.com/jobs/view/ "Analytics Engineer" Malaysia job`)
 	assert.Equal(t, []string{`jobs "job" job`}, leads.WebQueries(nil, nil, nil, "", leads.FinderFilters{}, 5))
 }

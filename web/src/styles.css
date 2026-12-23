@@ -1423,6 +1423,8 @@ button.danger.link { background: transparent; border-color: transparent; color: 
 /* Company > Find HR */
 .hr-settings { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
 .hr-settings .grow { flex: 1 1 18rem; }
+/* The longest country's name does not take the job titles' room. */
+.find-hr:not(.compact) .hr-settings select { max-width: 13rem; }
 .hr-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
 .hr-status > span:first-child { flex: 1; }
 .hr-status.stopped > span:first-child { color: #b45309; }

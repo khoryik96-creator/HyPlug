@@ -230,19 +230,37 @@ old .doc files):
   Honorifics ("Ts.", "Dr."), letters after the
   name (", PMP"), nicknames ("(Aaron)") and OCR's "BINT]" are handled.
 - `residence.py`: country of residence (address, places near the top, phone's
-  country code). With no nationality written, the CV's one country is taken
+  country code, any country's: `calling.py`; +1 and +7 are several countries'
+  and say none alone). "Amman, Jordan" in the header counts when the phone is
+  Jordan's too ("Smith, Kenya" may be a name). A "Country:" counts last, and
+  only in the header or among the person's own particulars, not beside a
+  company, a client, a project or dates.
+- `particulars.py`: a nationality or a place of birth beside its label, in a
+  table ("Nationality | Saudi"), or under it. It is never where someone lives,
+  nor a town of their address; a relative's ("Spouse Nationality", "Father's
+  Nationality") is not theirs.
+- `home.py`: with no nationality written, the CV's one country is taken
   as the nationality when every country it names, in places and phone codes,
-  is where the person lives, named on two lines or more (rules@5, 1.124.0):
+  is where the person lives, named on two lines or more (rules@5, 1.124.0;
+  every country's name counts, with a capital: "Contoh University, Yemen"
+  stops it), except in the Gulf, where most residents are not citizens:
   someone who lived, studied or worked in another country is not guessed,
   however it is written (UK, Dubai, London, a "+" code from elsewhere:
   rules@7, 1.127.1), nor is a CV that writes a nationality HyPlug has no
-  word for ("Nationality: German") or a status that is not a citizen's:
+  word for ("Nationality: Arab") or a status that is not a citizen's:
   permanent resident, PR (in capitals, as a status: "Singapore PR", not
   "PR Executive"), or a pass, permit or visa ("Dependant's Pass", "S Pass",
   "EP holder"; rules@9). A
   number without a country code is then read in that country by Go, not the
   agency's (`candidates.cvPhone`). Employer-sector classification runs in the Go industries
   module after extraction/grounding; see [industries.md](industries.md).
+- `countries.py`: every country by its names (the server's, `platform/country`;
+  a test compares them) and what its people are called, for a CV's own fields
+  only: "Nationality: Saudi", "Country of residence: Kuwait", "City: Jeddah |
+  Country: Saudi Arabia" (`residence.py`), and the
+  country an address ends in ("Kampala, Uganda"; not Georgia, a US state
+  too). Never from a sentence, a name or an employer: Jordan, Chad or Kenya
+  there says nothing. A "Country" field alone never makes someone its citizen.
 - `location.py`: where the candidate lives, as town, state and country
   ("Ipoh, Perak, Malaysia"; "Pune, Maharashtra, India"; "Tampines, Singapore"
   from a Blk address), without postcodes, units, "Federal Territory of" or

@@ -27,10 +27,14 @@ describe("My dropdowns", () => {
     renderWithClient(<MyDropdowns />);
     const countries = await screen.findByRole("region", { name: /Countries/ });
     expect(within(countries).getByText("Malaysia")).toBeTruthy();
-    const add = within(countries).getByLabelText<HTMLSelectElement>("Add a country");
-    expect([...add.options].some((o) => o.text.startsWith("Malaysia")), "one chosen is not offered again").toBe(false);
-    expect([...add.options].some((o) => o.text.startsWith("Germany")), "every country can be chosen").toBe(true);
-    fireEvent.change(add, { target: { value: "SG" } });
+    fireEvent.click(within(countries).getByRole("button", { name: "Add a country" }));
+    const offered = within(countries).getAllByRole("listitem").map((x) => x.textContent);
+    expect(offered, "one chosen is not offered again").not.toContain("Malaysia (MY)");
+    expect(offered, "every country can be chosen").toContain("Germany (DE)");
+    const puts = put.mock.calls.length;
+    for (const typed of ["s", "si", "sin", "singapore"]) fireEvent.change(within(countries).getByLabelText("Find countries"), { target: { value: typed } });
+    expect(put.mock.calls.length, "nothing is added while typing").toBe(puts);
+    fireEvent.click(within(countries).getByRole("button", { name: "Singapore (SG)" }));
     await waitFor(() => { expect(last(put)).toEqual({ favourites: { country: ["MY", "SG"] } }); });
     fireEvent.click(await within(countries).findByRole("button", { name: "Move Singapore up" }));
     await waitFor(() => { expect(last(put)).toEqual({ favourites: { country: ["SG", "MY"] } }); });

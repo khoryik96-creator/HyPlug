@@ -119,7 +119,12 @@ func TestSizesAndCountries(t *testing.T) {
 	assert.Empty(t, SizeOf(nil))
 	assert.Equal(t, "SG", CountryCode("Singapore"))
 	assert.Equal(t, "MY", CountryCode("my"))
+	for said, code := range map[string]string{"Saudi Arabia": "SA", "KSA": "SA", "SAU": "SA", "Kuwait": "KW", "UAE": "AE", "UK": "GB", "USA": "US",
+		"Türkiye": "TR", "Turkey": "TR", "Viet Nam": "VN", "Czech Republic": "CZ", "Korea": "KR", "Kenya": "KE", "Ivory Coast": "CI", "eg": "EG"} {
+		assert.Equal(t, code, CountryCode(said), said)
+	}
 	assert.Empty(t, CountryCode("Atlantis"))
+	assert.Empty(t, CountryCode("KL"), "two letters that are no country's code")
 	found := Merge([]Suggestion{{Field: "name", Value: "A"}}, []Suggestion{{Field: "name", Value: "B"}, {Field: "phone", Value: "1"}})
 	assert.Len(t, found, 2, "a later page only adds what is missing")
 }

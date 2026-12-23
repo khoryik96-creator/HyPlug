@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.12
+## 1.254.13
 
 - A full Outlook calendar now syncs to its end, and one odd appointment (no minutes, or over 100 people) no longer stops it. A calendar on "Sync needs attention" is read again within a few minutes of the update. Press Reconnect only if the Calendar page asks for it.
 - If Outlook cannot be read, the Calendar page now says in plain words what happened and what comes next. Connection details says when the calendar permission is approved.
+
+## 1.254.12
+
+- Every country can now be chosen, for example Saudi Arabia, Qatar or Kuwait: on a job ad, in Find HR, in Lead finder (+ Add a country) and in Job leads when you find ads on JobStreet. On the first three, the countries you starred come first.
+- HyPlug also understands every country and nationality in new CVs, imports, job ads and company websites. JobStreet itself has sites in Malaysia, Singapore, Indonesia and the Philippines only: for another country, HyPlug looks there for jobs based in it.
 
 ## 1.254.11
 

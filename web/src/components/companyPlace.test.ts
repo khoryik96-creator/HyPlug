@@ -70,7 +70,7 @@ describe("a company's place from LinkedIn (1.240.0)", () => {
 
   it("never moves a US company to Malaysia for a city name Malaysia has too", () => {
     expect(placeFill({ city: "Round Rock", country: "US" }, {}, "Georgetown, Texas", true)).toEqual({ city: "Georgetown", country: "US" });
-    expect(placeFill({ city: "", country: "" }, {}, "George Town, Cayman Islands", true)).toEqual({ city: "George Town", country: "" });
+    expect(placeFill({ city: "", country: "" }, {}, "George Town, Cayman Islands", true)).toEqual({ city: "George Town", country: "KY" });
   });
 
   it("knows a Malaysian place however it is written, and city-only headquarters, beside a kept Malaysia", () => {

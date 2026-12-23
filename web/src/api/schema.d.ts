@@ -11566,11 +11566,6 @@ export interface components {
         ContactApolloLookupJob: {
             lookupId: string;
         };
-        /**
-         * @description A country LinkedIn's people search is narrowed to (its two-letter code).
-         * @enum {string}
-         */
-        HrCountry: "MY" | "SG" | "ID" | "PH" | "TH" | "VN" | "HK" | "TW" | "CN" | "JP" | "KR" | "IN" | "AU" | "NZ" | "AE" | "GB" | "US";
         HrScanStart: {
             /** @description LinkedIn's number for the company (the companion reads it). */
             linkedinCompanyId: string;
@@ -11578,8 +11573,8 @@ export interface components {
             linkedinCompanyName: string;
             /** @description The company page the companion used to resolve the LinkedIn ID. Required for Apollo lookup. */
             linkedinCompanyUrl?: string;
-            /** @description Only people in this country; none means anywhere. */
-            country?: components["schemas"]["HrCountry"];
+            /** @description Only people in this country; none means anywhere. A country HyPlug has no LinkedIn number for is refused (HRCountries in the contacts module has them). */
+            country?: components["schemas"]["CountryCode"];
             keywords: string[];
             /** @description Pages read for each search. */
             pages: number;
@@ -11669,10 +11664,10 @@ export interface components {
             companyId: components["schemas"]["CompanyId"];
             linkedinCompanyId: string;
             linkedinCompanyName: string;
-            country: components["schemas"]["HrCountry"] | null;
+            country: components["schemas"]["CountryCode"] | null;
             /** @description The country as LinkedIn names it ("Hong Kong SAR"). */
             countryName: string | null;
-            /** @description LinkedIn's number for the country (its geoUrn). */
+            /** @description LinkedIn's number for the country (its geoUrn); null for anywhere, and when HyPlug has none for it: such a scan is shown, not read on. */
             geoId: string | null;
             keywords: string[];
             /** @description The searches run, a few keywords each (LinkedIn returns nothing for long ORs). */
