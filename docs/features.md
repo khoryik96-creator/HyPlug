@@ -1683,8 +1683,10 @@ for 1 job"), with **Show** to open the chat; the note goes by itself after 15
 seconds, or with ✕. The chat ends with **Needs you now**: those rows (at most
 five, the rest on Today), each opening where it is done, with **Done** on
 every one and **Tomorrow** (In 2 days for a lead), the same marks as on
-Today, and Undo (1.259.0). It is read from the Today list itself (its rows of those kinds alone,
-so a long list never pushes them out of its 30), so the two always agree, and
+Today, and Undo (1.259.0). Something asked in the open chat stays in view with
+its answer, or Bola's own question, and these rows under it (1.259.0). It is
+read from the Today list itself (its rows of those kinds alone, so a long list
+never pushes them out of its 30), so the two always agree, and
 needs no AI; a nudge counts as seen once the chat was open with it or ✕ was
 pressed (kept in that browser), and new rows nudge again, as does a follow-up
 due on another day (a lead's next one, or one moved on). The note does not

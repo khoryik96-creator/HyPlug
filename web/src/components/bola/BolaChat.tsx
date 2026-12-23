@@ -29,7 +29,7 @@ import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
 import { isPastedBlock, PASTE_MAX } from "./benefitsIntent";
 import { pasteHint } from "./benefitsSpot";
-import { useKeptInView } from "./keptInView";
+import { useKeptInView, useNewestInView } from "./keptInView";
 import { AiError } from "../AiError";
 
 const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text.";
@@ -74,7 +74,6 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const [text, setText] = useState("");
   const [found, setFound] = useState<Found[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
-  const body = useRef<HTMLDivElement>(null);
   // 1.223.0: answers read aloud, as the recruiter reads them (with the names), when switched on.
   const voice = useBolaVoice(chat.data, (id) => { const a = chat.data?.find((x) => x.id === id); return a ? withNames(a.answer ?? "", a.people) : ""; });
   const ask = useMutation({
@@ -146,7 +145,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const restore = useRef<HTMLButtonElement>(null);
   // Focus follows: to the box when open, to the bar's Open button when folded (the Minimise button is gone).
   useEffect(() => { (minimised ? restore.current : box.current)?.focus(); }, [minimised]);
-  useEffect(() => { const b = body.current; if (b) b.scrollTop = b.scrollHeight; }, [count, newest, written, minimised]);
+  // Asked since the chat opened: that is kept in view, not the end of the chat, where "Needs you now" stands (1.259.0).
+  const asked = newestOf(chat.data) !== first || found.length > 0 || benefits.turns.length > 0;
+  const body = useNewestInView({ asked, count, newest, written, minimised });
   // Folded to a bar, an answer that comes in shows as "New answer" until the chat is opened again.
   const [seen, setSeen] = useState({ newest, minimised, unseen: false }); // worked out while rendering, as React advises
   if (seen.newest !== newest || seen.minimised !== minimised) {

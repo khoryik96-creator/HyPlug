@@ -4,7 +4,9 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
-import { failure, ok, renderWithClient, testFieldSettings } from "../../test-utils";
+import { failure, ok, renderWithClient, testFieldSettings, testMe } from "../../test-utils";
+import { listOf } from "../today/todayFixtures";
+import type { TodayItem } from "../today/todayModel";
 import { Bola } from "./Bola";
 import { COMPANIES, CS } from "./benefitsMessagesFixtures";
 import { companySearch } from "./benefitsSearchFixture";
@@ -14,13 +16,15 @@ export const READER: Permission[] = ["assistant:use", "companies:read"];
 export const idOf = (name: string) => `comp_${String(COMPANIES.indexOf(name))}`;
 export const pageOf = (name: string) => `#/companies/${idOf(name)}`;
 
-/** HyPlug, with the five companies, its clock some ms ahead of this computer's; get and post are the searches and questions sent, reads the readings asked for. */
-export function serve({ enabled = true, searchFails = false, clock = 0 } = {}) {
+/** HyPlug, with the five companies, its clock some ms ahead of this computer's; get and post are the searches and questions sent, reads the readings asked for; today: the rows on the recruiter's Today list. */
+export function serve({ enabled = true, searchFails = false, clock = 0, today = [] as TodayItem[] } = {}) {
   const search = companySearch(COMPANIES, { [CS]: "Singapore" });
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string, o?: { params?: { path?: { companyId?: string }; query?: object } }) => {
     const id = o?.params?.path?.companyId ?? "";
     if (path === "/v1/assistant") return Promise.resolve(ok({ enabled, usedPercent: 10 }));
     if (path === "/v1/assistant/answers") return Promise.resolve(ok({ items: [] }));
+    if (path === "/v1/today") return Promise.resolve(ok(listOf(today)));
+    if (path === "/v1/me") return Promise.resolve(ok(testMe([])));
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
     if (path === "/v1/companies/{companyId}") return Promise.resolve(ok({ id, name: COMPANIES[Number(id.slice(5))] }));
     if (path === "/v1/companies/{companyId}/benefits/readings/{readingId}") {
