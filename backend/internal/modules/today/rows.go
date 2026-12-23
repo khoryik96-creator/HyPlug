@@ -86,10 +86,10 @@ func offerRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		refs := appRefs(a)
 		refs.OfferID = o.ID
 		out = append(out, Item{
-			Key: KindOfferEnds + ":" + o.ID, Kind: KindOfferEnds, Category: CatCandidates, Label: "Offer ends",
+			Key: KindOfferEnds + ":" + o.ID, Kind: KindOfferEnds, Category: CatCandidates, Label: labels[KindOfferEnds],
 			Title: []Text{strong(a.CandidateName), plain("'s offer for " + jobAt(a.JobTitle, a.Company) + " ends "), strong(DaysWord(days))},
 			Why:   why, At: at, Due: &due, Action: Action{Kind: "call", Label: "Call " + a.FirstName, Href: candidateHref(a.CandidateID)},
-			Choices: []string{Done, Later}, Refs: refs,
+			Fact: o.Due, Choices: []string{Done, Later}, Refs: refs,
 		})
 	}
 	for _, o := range in.ToApprove {
@@ -97,17 +97,18 @@ func offerRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		if !ok {
 			continue
 		}
-		at, why := now, "Waiting for your approval"
+		at, why, fact := now, "Waiting for your approval", noFact
 		if o.At != nil {
-			at, why = *o.At, "Sent for approval "+Ago(*o.At, now, loc)
+			at, why, fact = *o.At, "Sent for approval "+Ago(*o.At, now, loc), *o.At
 		}
 		refs := appRefs(a)
 		refs.OfferID = o.ID
 		out = append(out, Item{
-			Key: KindOfferApproval + ":" + o.ID, Kind: KindOfferApproval, Category: CatApprovals, Label: "To approve",
+			Key: KindOfferApproval + ":" + o.ID, Kind: KindOfferApproval, Category: CatApprovals, Label: labels[KindOfferApproval],
 			Title: []Text{plain("Offer to "), strong(a.CandidateName), plain(" for " + jobAt(a.JobTitle, a.Company) + " waits for your approval")},
 			Why:   why, At: at, Action: Action{Kind: "review", Label: "Review", Href: candidateHref(a.CandidateID)},
-			Choices: []string{Later}, Refs: refs,
+			Fact: fact, DoneSays: "Off your list. The offer to " + a.CandidateName + " still waits for your approval.",
+			Choices: []string{Done, Later}, Refs: refs,
 		})
 	}
 	return out
@@ -149,9 +150,9 @@ func answerRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		}
 		out = append(out, Item{
 			// The answer is in the key: a Done on the client's question does not hide their later approval.
-			Key: KindClientAnswer + ":" + ans.ID + ":" + ans.Decision, Kind: KindClientAnswer, Category: CatClients, Label: "Client answered",
+			Key: KindClientAnswer + ":" + ans.ID + ":" + ans.Decision, Kind: KindClientAnswer, Category: CatClients, Label: labels[KindClientAnswer],
 			Title: []Text{strong(who), plain(verb), strong(a.CandidateName), plain(" for " + a.JobTitle + " on the shortlist link")},
-			Why:   why, At: ans.At, Action: action, Choices: []string{Done, Later}, Refs: appRefs(a), Draft: draft,
+			Why:   why, At: ans.At, Fact: ans.At, Action: action, Choices: []string{Done, Later}, Refs: appRefs(a), Draft: draft,
 		})
 	}
 	return out
@@ -185,9 +186,9 @@ var channels = map[string]string{
 
 func applicantRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	var out []Item
-	choices := []string{Later}
+	choices := []string{Done, Later}
 	if in.May.Move {
-		choices = []string{NotAFit, Later}
+		choices = []string{Done, NotAFit, Later}
 	}
 	for _, s := range in.Applicants {
 		a, ok := in.Apps[s.ID]
@@ -203,10 +204,11 @@ func applicantRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		refs := appRefs(a)
 		refs.ApplicationVersion = a.Version
 		out = append(out, Item{
-			Key: KindNewApplicant + ":" + s.ID, Kind: KindNewApplicant, Category: CatCandidates, Label: "New applicant",
+			Key: KindNewApplicant + ":" + s.ID, Kind: KindNewApplicant, Category: CatCandidates, Label: labels[KindNewApplicant],
 			Title: []Text{strong(a.CandidateName), plain(" applied for " + jobAt(a.JobTitle, a.Company))},
 			Why:   why, At: s.CreatedAt, Action: Action{Kind: "screen", Label: "Screen", Href: candidateHref(a.CandidateID)},
-			Choices: choices, Refs: refs,
+			Fact: s.CreatedAt, DoneSays: "Off your list. " + a.CandidateName + " stays at Applied.",
+			Choices: slices.Clone(choices), Refs: refs,
 		})
 	}
 	return out
@@ -236,9 +238,10 @@ func interviewRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		refs := appRefs(a)
 		refs.InterviewID = iv.ID
 		out = append(out, Item{
-			Key: KindInterview + ":" + iv.ID, Kind: KindInterview, Category: CatCandidates, Label: "Interview",
+			Key: KindInterview + ":" + iv.ID, Kind: KindInterview, Category: CatCandidates, Label: labels[KindInterview],
 			Title: []Text{strong(a.CandidateName), plain(" · " + iv.Title + " for " + jobAt(a.JobTitle, a.Company))},
 			Why:   When(iv.StartsAt, now, loc), At: iv.StartsAt, Action: Action{Kind: "open", Label: "Open", Href: candidateHref(a.CandidateID)},
+			Fact: iv.StartsAt, DoneSays: "Off your list. The interview stays as arranged.",
 			Choices: []string{Done}, Refs: refs,
 		})
 	}
@@ -250,11 +253,12 @@ func interviewRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		refs := appRefs(a)
 		refs.InterviewID = iv.ID
 		out = append(out, Item{
-			Key: KindFeedbackDue + ":" + iv.ID, Kind: KindFeedbackDue, Category: CatCandidates, Label: "Your feedback",
+			Key: KindFeedbackDue + ":" + iv.ID, Kind: KindFeedbackDue, Category: CatCandidates, Label: labels[KindFeedbackDue],
 			Title: []Text{plain("Give your feedback on "), strong(a.CandidateName), plain(" · " + iv.Title)},
 			Why:   jobAt(a.JobTitle, a.Company) + " · " + Ago(iv.EndsAt, now, loc), At: iv.EndsAt,
-			Action:  Action{Kind: "give_feedback", Label: "Give feedback", Href: candidateHref(a.CandidateID)},
-			Choices: []string{Later}, Refs: refs,
+			Action: Action{Kind: "give_feedback", Label: "Give feedback", Href: candidateHref(a.CandidateID)},
+			Fact:   iv.StartsAt, DoneSays: "Off your list. Your feedback on " + a.CandidateName + " is still to give.",
+			Choices: []string{Done, Later}, Refs: refs,
 		})
 	}
 	return out

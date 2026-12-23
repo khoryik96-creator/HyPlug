@@ -59,16 +59,21 @@ func linkRows(in Inputs, now time.Time, loc *time.Location) []Item {
 			title = []Text{strong(c.Name), plain(" (" + j.Company + ")")}
 		}
 		title = append(title, plain(" opened the "+j.Title+" shortlist "), strong(Ago(l.OpenedAt, now, loc)), plain(" and hasn't answered"))
+		why := candidatesWord(l.Waiting) + " waiting on that link"
+		if DaysBetween(l.OpenedAt, l.LastOpenedAt, loc) > 0 {
+			why += " · opened again " + Ago(l.LastOpenedAt, now, loc)
+		}
 		draft := chaser(c, known, j.Title+": the shortlist I sent",
 			fmt.Sprintf("I hope you are well. Have you had a chance to look at the %s I shared for the %s role? "+
 				"A quick note on who you would like to meet is enough, and I am happy to send more profiles or set up interviews.",
 				profiles(l.Waiting), j.Title))
 		refs := Refs{JobID: l.JobID, CompanyID: j.CompanyID, LinkID: l.ID, ContactID: draft.ContactID}
 		out = append(out, Item{
-			Key: KindClientQuiet + ":" + l.ID, Kind: KindClientQuiet, Category: CatClients, Label: "Client quiet",
-			Title: title, Why: candidatesWord(l.Waiting) + " waiting on that link", At: l.OpenedAt,
-			Action:  Action{Kind: "send_chaser", Label: "Send chaser", Href: jobHref(l.JobID)},
-			Choices: []string{Later, Stop}, Refs: refs, Draft: draft,
+			Key: KindClientQuiet + ":" + l.ID, Kind: KindClientQuiet, Category: CatClients, Label: labels[KindClientQuiet],
+			Title: title, Why: why, At: l.OpenedAt,
+			Action: Action{Kind: "send_chaser", Label: "Send chaser", Href: jobHref(l.JobID)},
+			Fact:   l.LastOpenedAt, DoneSays: "Off your list. It is back if the client opens the link again and stays quiet.",
+			Choices: []string{Done, Later, Stop}, Refs: refs, Draft: draft,
 		})
 	}
 	return out
@@ -131,10 +136,13 @@ func submittedRows(in Inputs, now time.Time, loc *time.Location) []Item {
 			people[i] = in.Apps[s.ID].CandidateID
 		}
 		out = append(out, Item{
-			Key: KindNoFeedback + ":" + jobID, Kind: KindNoFeedback, Category: CatClients, Label: "No feedback",
+			Key: KindNoFeedback + ":" + jobID, Kind: KindNoFeedback, Category: CatClients, Label: labels[KindNoFeedback],
 			Title: title, Why: why, At: waiting[0].Since,
-			Action:  Action{Kind: "send_chaser", Label: "Send chaser", Href: jobHref(jobID) + "?stage=submitted"},
-			Choices: []string{Later, Stop}, Refs: refs, Draft: draft, People: people,
+			Action: Action{Kind: "send_chaser", Label: "Send chaser", Href: jobHref(jobID) + "?stage=submitted"},
+			// The one who reached 7 days last: someone else reaching them is new.
+			Fact: waiting[len(waiting)-1].Since.AddDate(0, 0, SubmittedDays), Number: len(waiting),
+			DoneSays: "Off your list. It is back when someone else has waited " + plural(SubmittedDays, "day") + ".",
+			Choices:  []string{Done, Later, Stop}, Refs: refs, Draft: draft, People: people,
 		})
 	}
 	return out
@@ -173,12 +181,13 @@ func heldRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		refs := appRefs(a)
 		refs.InterviewID, refs.ContactID = iv.ID, draft.ContactID
 		out = append(out, Item{
-			Key: KindInterviewQuiet + ":" + iv.ID, Kind: KindInterviewQuiet, Category: CatClients, Label: "No feedback",
+			Key: KindInterviewQuiet + ":" + iv.ID, Kind: KindInterviewQuiet, Category: CatClients, Label: labels[KindInterviewQuiet],
 			Title: []Text{strong(a.CandidateName), plain("'s " + iv.Title + with + " was "), strong(Ago(iv.EndsAt, now, loc)),
 				plain(" and no feedback is recorded")},
 			Why: a.JobTitle + " · no feedback from the client yet", At: iv.EndsAt,
-			Action:  Action{Kind: "send_chaser", Label: "Send chaser", Href: candidateHref(a.CandidateID)},
-			Choices: []string{Later, Stop}, Refs: refs, Draft: draft,
+			Action: Action{Kind: "send_chaser", Label: "Send chaser", Href: candidateHref(a.CandidateID)},
+			Fact:   iv.StartsAt, DoneSays: "Off your list. The interview still has no feedback recorded.",
+			Choices: []string{Done, Later, Stop}, Refs: refs, Draft: draft,
 		})
 	}
 	return out

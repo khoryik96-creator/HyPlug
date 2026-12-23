@@ -19,6 +19,36 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.260.0
+
+- When you write an email, Line spacing sets 1.0 to 3.0 for a paragraph or the whole message and adds or removes the space before and after it, as in Outlook.
+- Insert table puts in a table with the rows and columns you choose. Click in any table to add or delete rows and columns, colour cells and lines, or delete the table.
+
+## 1.259.0
+
+- Every row of your Today list has Done, also in Bola's Needs you now. It takes the row off your own list only, with Undo: an offer still waits for your approval, a candidate stays where they are. It is back only for something new, such as an interview moved or another candidate waiting 7 days.
+- Done rows go to the new Archive, beside the filters: the last 30 days by day, with tasks ticked and lead follow-ups sent, and Put back. After 30 days they leave the Archive only: a task stays on its record. What to check: press Done on a few rows, then open Archive.
+
+## 1.258.0
+
+- Settings › JobAdder import, Waiting list: leave out what you do not want before Make live: one row, those you tick, or all that match a search. A company's contacts, jobs and placements stay out with it; HyPlug says how many first. Nothing is deleted: Undo, or Put back under Left out.
+- Open a row and press Edit to correct what comes in: a name, email or phone, the company of a contact or job, a placement's missing start date. What JobAdder sent stays shown under it, and a newer upload keeps your changes.
+
+## 1.257.0
+
+- An update call with a candidate now has the screening call's notice period and salary, filled in with what the profile has. Change what you hear and save: only what you changed goes on the profile. Left as they were, or emptied, the profile stays as it is.
+- The update call's Availability and notice box is gone: the notice buttons take its place. Update calls with a salary are listed with the screening calls on top of Activity, for those who see salaries.
+
+## 1.256.0
+
+- Give Bola a client's benefits any way you like: paste them, type them in one line, or drop a PDF, Word file or picture on it from any page. It asks once whether to put them into HyPlug and for which company, already chosen when it can tell.
+- Nothing is read until you say yes, or saved until you press Save. No, just chat sends your message to Bola as usual. If two companies match, choose one, or search for another.
+
+## 1.255.0
+
+- On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
+- On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
+
 ## 1.254.15
 
 - Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.

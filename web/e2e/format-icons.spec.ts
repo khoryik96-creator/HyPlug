@@ -24,6 +24,6 @@ test("centres each formatting icon in its button", async ({ page }) => {
       dy: Math.round(Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2))),
     };
   }));
-  expect(offsets).toHaveLength(14);
+  expect(offsets).toHaveLength(15);
   for (const o of offsets) expect(o, `${o.tool ?? ""} off centre`).toEqual({ tool: o.tool, dx: 0, dy: 0 });
 });

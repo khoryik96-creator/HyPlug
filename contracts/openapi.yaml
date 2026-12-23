@@ -304,11 +304,15 @@ x-error-codes:
   JOBADDER_CONTACTS_NOT_SORTED:
     module: jobadder
     status: 422
-    description: 'A release with contact buckets was asked for, but the contacts it would make live are not sorted: sort the contacts first (or release every contact).'
+    description: 'A release with contact buckets was asked for, but contacts it would make live are not sorted (never, or changed since: a newer export, an edit): sort the contacts first (or release every contact). details: notSorted.'
   JOBADDER_NOTHING_TO_BRING:
     module: jobadder
     status: 422
     description: 'No one to bring in: the people chosen were all brought in already, or none match the search and filter.'
+  JOBADDER_NOT_WAITING:
+    module: jobadder
+    status: 409
+    description: 'The record (or one of those chosen) is not where this change needs it any more: made live, left out, put back or cleared since. Nothing was changed. details: count (how many of those chosen).'
   JOBADDER_TRANSFER_BAD_FILE:
     module: jobadder
     status: 422
@@ -333,6 +337,10 @@ x-error-codes:
     module: jobadder
     status: 409
     description: 'This piece of the file does not start where HyPlug''s copy ends. details: received (the bytes HyPlug holds), to go on from there.'
+  JOBADDER_WAITING_CHANGED:
+    module: jobadder
+    status: 409
+    description: '"All that match" was asked for, but another number matches now than the page showed: nothing was changed. details: matched (now).'
   JOB_AD_BLIND_AI_OFF:
     module: jobs
     status: 409
@@ -2342,9 +2350,9 @@ paths:
     post:
       operationId: recordScreeningCall
       tags: [candidates]
-      summary: Record a screening call, updating the candidate from it
+      summary: Record a screening or update call, updating the candidate from it
       description: >
-        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false). With a saveKey sent before, the call kept then is answered, not a second one kept.
+        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false), whichever kind of call either was. With a saveKey sent before, the call kept then is answered, not a second one kept. An update call (kind update_call) takes only the notice period and the salary, and never empties anything: a part left out, null or empty was not said on the call, so the profile keeps what it has. The parts sent go over those the profile has, each on its own; where they change nothing, neither the profile nor its salary is touched. It always leaves an update_call note (needs notes:create): the notes, or without any one naming what was updated, never a value. An update call by someone who may not change candidates is a note (POST /v1/notes), as before.
 
       x-permission: candidates:update
       requestBody:
@@ -2366,8 +2374,15 @@ paths:
     get:
       operationId: listScreeningCalls
       tags: [candidates]
-      summary: A candidate's screening calls, latest first
+      summary: A candidate's screening calls (and update calls, when asked), latest first
       x-permission: candidates:read
+      parameters:
+        - name: includeUpdateCalls
+          in: query
+          description: >
+            Also the update calls recorded here (kind update_call), each with the salary given on it for roles that see salaries. Without it, screening calls only.
+
+          schema: {type: boolean, default: false}
       responses:
         '200':
           description: OK
@@ -9214,9 +9229,9 @@ paths:
     get:
       operationId: listJobadderWaiting
       tags: ["jobadder"]
-      summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)"
+      summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live, or those left out of it"
       description: >
-        What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+        What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here. A record edited here (edited) is shown, searched and sorted as edited. view=left_out: those someone left out of Make live, with who and when, by the same search and bucket; buckets counts the contacts of the view asked for, counts and leftOut are always every kind's.
 
       x-permission: jobadder.transfer:manage
       parameters:
@@ -9224,6 +9239,10 @@ paths:
           in: query
           required: true
           schema: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        - name: view
+          in: query
+          description: "waiting: what Make live would take. left_out: what someone left out of it."
+          schema: {$ref: '#/components/schemas/JobadderWaitingView'}
         - name: bucket
           in: query
           description: "contacts only: those of this bucket, or not sorted yet (unsorted)."
@@ -9253,7 +9272,7 @@ paths:
     get:
       operationId: getJobadderWaiting
       tags: ["jobadder"]
-      summary: "One record of the Waiting list: what is shown in the list, and every field of the record as extracted (never pay or fee)"
+      summary: "One record of the Waiting list (waiting or left out): what is shown in the list, the fields that can be edited, and every field of the record as extracted (never pay or fee)"
       x-permission: jobadder.transfer:manage
       responses:
         '200':
@@ -9264,6 +9283,159 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      operationId: editJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Change what Make live writes into HyPlug for a waiting record (JobAdder's own record is kept as it is)"
+      description: >
+        Only the fields sent change. set: a field's new value (null or blank: none, for a field that is not required), checked as HyPlug's own forms check it. reset: fields back to what JobAdder sent. A newer export keeps the edited fields and updates the others. A name, email or company changed on a contact makes them not sorted yet. A new company on a job empties its contact unless they work there.
+
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderWaitingEdit'}
+      responses:
+        '200':
+          description: The record as it is now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingRecord'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Not waiting any more, a run is queued or running, or edited by someone else since (JOBADDER_NOT_WAITING, JOBADDER_TRANSFER_BUSY, CONFLICT_STALE_VERSION).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting/choices:
+    get:
+      operationId: listJobadderWaitingChoices
+      tags: ["jobadder"]
+      summary: "The companies (or a company's contacts) a waiting contact or job can be put on: those waiting, and those in HyPlug"
+      description: >
+        At most 20, by name: every word of q in the name. Never one left out, or in HyPlug's Bin. contacts: only those of the company given.
+
+      x-permission: jobadder.transfer:manage
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema: {type: string, enum: [companies, contacts]}
+        - name: company
+          in: query
+          description: "contacts only, and needed for them: the company they work at, by its choice id."
+          schema: {$ref: '#/components/schemas/JobadderWaitingChoiceId'}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/JobadderWaitingChoice'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/staying:
+    get:
+      operationId: getJobadderWaitingStaying
+      tags: ["jobadder"]
+      summary: "How many waiting records would stay in the archive at a Make live as their company or job is left out"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingStaying'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/leave-out/check:
+    post:
+      operationId: checkJobadderLeaveOut
+      tags: ["jobadder"]
+      summary: "What leaving these waiting records out would keep in the archive with them (nothing is changed)"
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderWaitingChosen'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderLeaveOutCheck'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: One is not waiting any more, or another number matches now (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting/leave-out:
+    post:
+      operationId: leaveOutJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Leave waiting records out of Make live, all or none (they stay in the archive and can be put back)"
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderWaitingChosen'}
+      responses:
+        '200':
+          description: Left out
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingChange'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: One is not waiting any more, another number matches now, or a run is queued or running (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED, JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting/put-back:
+    post:
+      operationId: putBackJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Put records left out back on the Waiting list, all or none: those chosen, or all one leave-out took (Undo)"
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderPutBack'}
+      responses:
+        '200':
+          description: Put back
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingChange'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: One is not left out any more, another number matches now, or a run is queued or running (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED, JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /v1/jobs/export:
     get:
       operationId: exportJobs
@@ -13386,13 +13558,41 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/today/archive:
+    get:
+      operationId: getTodayArchive
+      tags: [today]
+      summary: What you finished from your Today list in the last 30 days, newest first, with how many each day (1.259.0)
+      description: >
+        Your own only, whatever your role: rows you marked done, applicants you marked Not a fit, lead follow-ups you sent, and your tasks ticked off anywhere. Nothing older than 30 days is shown.
+
+      x-permission: today:read
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page.
+          schema: {type: string, maxLength: 400}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TodayArchive'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/today/marks:
     post:
       operationId: markToday
       tags: [today]
-      summary: Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
+      summary: Mark a row done (off your list, into your Archive), for later (gone until then), stopped (no more chasers of that kind for it) or not a fit
       description: >
-        A lead follow-up's row keeps its own Sent, Later and Stop (the lead's endpoints, with refs.leadVersion): it cannot be marked here.
+        Done takes the row off your own list and changes nothing else, but for a task, which is ticked off, and a lead's follow-up, which is recorded as sent (the lead's own action, with `version`; for who may not manage leads it is only off their list). not_a_fit closes a new applicant's application (the pipeline's move to rejected, reason not_qualified, with `version`). A lead's Later and Stop stay the lead's own endpoints: they cannot be marked here.
 
       x-permission: today:read
       requestBody:
@@ -13410,10 +13610,11 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
     delete:
       operationId: unmarkToday
       tags: [today]
-      summary: Undo a mark (the row comes back; a task ticked off from here is open again)
+      summary: Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again, whatever its mark)
       x-permission: today:read
       parameters:
         - name: key
@@ -13869,12 +14070,14 @@ components:
         - JOBADDER_ALREADY_BROUGHT
         - JOBADDER_CONTACTS_NOT_SORTED
         - JOBADDER_NOTHING_TO_BRING
+        - JOBADDER_NOT_WAITING
         - JOBADDER_TRANSFER_BAD_FILE
         - JOBADDER_TRANSFER_BUSY
         - JOBADDER_TRANSFER_DISK_FULL
         - JOBADDER_TRANSFER_INCOMPLETE
         - JOBADDER_TRANSFER_OFF
         - JOBADDER_TRANSFER_OFFSET
+        - JOBADDER_WAITING_CHANGED
         - JOB_AD_BLIND_AI_OFF
         - JOB_AD_BLIND_TOO_SHORT
         - JOB_AD_NOT_PUBLISHABLE
@@ -15068,7 +15271,7 @@ components:
     SalaryViewKind:
       type: string
       description: >
-        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
+        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (the salary of a screening or update call), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
 
       enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link, jobadder]
     SalaryView:
@@ -16363,28 +16566,37 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/SimilarCandidate'}
+    CandidateCallKind:
+      type: string
+      description: A first call (screening) or a later one to catch up (update_call).
+      enum: [screening, update_call]
     ScreeningCallInput:
       type: object
       additionalProperties: false
       required: [version]
       properties:
+        kind:
+          description: >
+            Which call it was; screening when left out. An update call takes only version, saveKey, notes, sensitive, outcome, reminders, transcript, noticePeriod, compensation, calledOn and calledBy: another field is refused.
+
+          allOf: [{$ref: '#/components/schemas/CandidateCallKind'}]
         saveKey: {$ref: '#/components/schemas/SaveKey'}
         industrySelections: {$ref: '#/components/schemas/IndustrySelections'}
         version:
           type: integer
           minimum: 1
           description: The candidate's version you loaded.
-        notes: {type: string, maxLength: 10000, description: What was said; empty for no note.}
+        notes: {type: string, maxLength: 10000, description: "What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused."}
         sensitive: {type: boolean, description: 'Make the note sensitive (needs notes.sensitive:read). Defaults to false.'}
         outcome:
           allOf: [{$ref: '#/components/schemas/CallOutcome'}]
-          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes).
+          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or on an update call that leaves its note without them).
         reminders:
           type: array
           maxItems: 5
           uniqueItems: true
           description: >
-            Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes).
+            Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or on an update call that leaves its note without them).
 
           items: {type: string, format: date}
         transcript:
@@ -16400,6 +16612,7 @@ components:
           allOf: [{$ref: '#/components/schemas/WorkAuthorization'}]
           nullable: true
         noticePeriod:
+          description: "Left out: not changed. Null clears it on a screening call; on an update call it is not changed either."
           allOf: [{$ref: '#/components/schemas/NoticePeriod'}]
           nullable: true
         availability:
@@ -16410,7 +16623,9 @@ components:
           description: Set only when the candidate has no source yet.
           allOf: [{$ref: '#/components/schemas/CandidateSource'}]
         compensation:
-          description: Current and expected salary, replacing both (needs candidates.compensation:update).
+          description: >
+            Current and expected salary (needs candidates.compensation:update). A screening call replaces both. On an update call send only what was changed on the call: a currentSalary or expectedSalary that is null, and salaryNotes left out, null or empty, are not changed, so nothing is ever cleared (it needs candidates.compensation:read too). Its expectedVersion is compared only when the parts sent change something.
+
           allOf: [{$ref: '#/components/schemas/CompensationUpdate'}]
         calledOn: {type: string, format: date, description: "When the call was (today when left out; not in the future)."}
         calledBy:
@@ -16431,12 +16646,13 @@ components:
         sourceKept: {type: boolean, description: True when a source was sent but the candidate already had one.}
         salaryApplied:
           type: boolean
-          description: "False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call."
+          description: "False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. An update call whose salary is the one the profile has: true."
         call: {$ref: '#/components/schemas/ScreeningCallSummary'}
     ScreeningCallSummary:
       type: object
-      required: [id, calledOn, calledBy, calledByName, noteId, salaryRecorded, createdAt]
+      required: [id, kind, calledOn, calledBy, calledByName, noteId, salaryRecorded, createdAt]
       properties:
+        kind: {$ref: '#/components/schemas/CandidateCallKind'}
         salarySnapshot: {$ref: '#/components/schemas/ScreeningSalarySnapshot'}
         id: {type: string, example: scl_01jbz6w0m0k8q9x2r3s4t5v6w7}
         calledOn: {type: string, format: date}
@@ -16640,7 +16856,7 @@ components:
       type: object
       additionalProperties: false
       required: [currentSalary, expectedSalary]
-      description: Salary recorded on this call; visible only with compensation read permission.
+      description: Salary recorded on this call; visible only with compensation read permission. An update call's holds only the parts given on it (null, or no salaryNotes, for one not given).
       properties:
         currentSalary:
           allOf: [{$ref: '#/components/schemas/SalaryAmount'}]
@@ -22967,6 +23183,10 @@ components:
     JobadderWaitingEntity:
       type: string
       enum: [companies, contacts, jobs, placements]
+    JobadderWaitingView:
+      type: string
+      enum: [waiting, left_out]
+      default: waiting
     JobadderWaitingBucket:
       type: string
       enum: [keep, check, moved, dead, unsorted]
@@ -22988,16 +23208,25 @@ components:
         moved: {type: integer}
         dead: {type: integer}
         unsorted: {type: integer}
+    JobadderWaitingStaying:
+      type: object
+      description: "Counted among those waiting: they go live with a Make live once their company or job is put back."
+      required: [contacts, jobs, placements, buckets]
+      properties:
+        contacts: {type: integer}
+        jobs: {type: integer}
+        placements: {type: integer}
+        buckets: {$ref: '#/components/schemas/JobadderWaitingBuckets'}
     JobadderWaitingStays:
       type: string
-      enum: [in_bin, no_company, no_job, no_start_date]
+      enum: [in_bin, no_company, no_job, no_start_date, company_left_out, job_left_out]
       description: >
-        Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date.
+        Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date; a contact, job or placement whose company was left out, or a placement whose job was (these two go on waiting: they go live at the next Make live once it is put back).
 
     JobadderWaitingItem:
       type: object
-      description: "A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record)."
-      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten]
+      description: "A record waiting in the archive: what is read from it as JobAdder wrote it, or as edited since (null: not in the record)."
+      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten, edited, leftOut]
       properties:
         id: {$ref: '#/components/schemas/JobadderRecordId'}
         jobadderId: {type: string, description: "Its id in JobAdder."}
@@ -23023,13 +23252,22 @@ components:
           description: "Why the contact is in its bucket, the strongest first."
           items: {type: string}
         keptBack: {type: boolean, description: "A contact an earlier Make live left in the archive (its bucket was not ticked)."}
-        stays: {allOf: [{$ref: '#/components/schemas/JobadderWaitingStays'}], nullable: true, description: "Why Make live would leave it in the archive (null: it goes live)."}
+        stays: {allOf: [{$ref: '#/components/schemas/JobadderWaitingStays'}], nullable: true, description: "Why Make live would leave it in the archive (null: it goes live, or it was itself left out)."}
         forgotten: {type: boolean, description: "A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."}
+        edited: {type: boolean, description: "Someone changed what Make live writes of it."}
+        leftOut: {allOf: [{$ref: '#/components/schemas/JobadderLeftOut'}], nullable: true, description: "Who left it out of Make live, and when (null: it is waiting)."}
+    JobadderLeftOut:
+      type: object
+      required: [by, at]
+      properties:
+        by: {type: string, nullable: true, description: "The person's name (null: no longer in HyPlug)."}
+        at: {type: string, format: date-time}
     JobadderWaitingList:
       type: object
-      required: [counts, buckets, items, matched, next]
+      required: [counts, leftOut, buckets, items, matched, next]
       properties:
         counts: {$ref: '#/components/schemas/JobadderWaitingCounts'}
+        leftOut: {allOf: [{$ref: '#/components/schemas/JobadderWaitingCounts'}], description: "How many of each kind are left out."}
         buckets: {$ref: '#/components/schemas/JobadderWaitingBuckets'}
         items:
           type: array
@@ -23038,13 +23276,139 @@ components:
         next: {type: integer, nullable: true, description: "The after that goes on from here (null at the end)."}
     JobadderWaitingRecord:
       type: object
-      required: [item, fields]
+      required: [item, inHyplug, version, editedBy, editedAt, editable, fields]
       properties:
         item: {$ref: '#/components/schemas/JobadderWaitingItem'}
+        inHyplug: {allOf: [{$ref: '#/components/schemas/JobadderWaitingInHyplug'}], nullable: true, description: "The company or contact in HyPlug it already is by the duplicate rules (null: none, Make live makes one; always null for jobs and placements)."}
+        version: {type: integer, description: "Sent back with an edit: refused when someone edited the record since."}
+        editedBy: {type: string, nullable: true, description: "Who edited it last (null: nobody, or no longer in HyPlug)."}
+        editedAt: {type: string, format: date-time, nullable: true}
+        editable:
+          type: array
+          description: "What Make live writes into HyPlug for this kind of record, in the form's order (read only while it is left out)."
+          items: {$ref: '#/components/schemas/JobadderWaitingField'}
         fields:
           type: array
           description: "Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
           items: {$ref: '#/components/schemas/JobadderField'}
+    JobadderWaitingInHyplug:
+      type: object
+      description: "Make live uses it as it is: nothing in it changes, by an edit made here either."
+      required: [id, by]
+      properties:
+        id: {type: string}
+        by: {type: string, enum: [website, name, email]}
+    JobadderWaitingFieldName:
+      type: string
+      enum: [name, website, phone, firstName, lastName, position, company, email, mobile, title, contact, location, status, description, startDate, endDate, jobTitle, companyName, type, guaranteeDays]
+      description: >
+        companies: name, website, phone. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
+
+    JobadderWaitingField:
+      type: object
+      required: [field, value, sent, shown, sentShown, changed, required, hidesMoney, locked]
+      properties:
+        field: {$ref: '#/components/schemas/JobadderWaitingFieldName'}
+        value:
+          type: string
+          nullable: true
+          description: >
+            What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).
+
+        sent: {type: string, nullable: true, description: "The same, as JobAdder sent it."}
+        shown: {type: string, nullable: true, description: "company and contact: the name of value."}
+        sentShown: {type: string, nullable: true, description: "company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)."}
+        changed: {type: boolean, description: "Edited here (it wins over any newer export until it is reset)."}
+        required: {type: boolean, description: "Cannot be emptied."}
+        hidesMoney: {type: boolean, description: "An amount of money was taken out of the text shown (value or sent)."}
+        locked: {type: boolean, description: "Shown but not editable here: a long text with an amount of money taken out, which saving would lose."}
+    JobadderWaitingEdit:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 0}
+        set:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, value]
+            properties:
+              field: {$ref: '#/components/schemas/JobadderWaitingFieldName'}
+              value: {type: string, nullable: true, maxLength: 20000}
+        reset:
+          type: array
+          maxItems: 20
+          description: "Fields back to what JobAdder sent (all of those changed: the whole record)."
+          items: {$ref: '#/components/schemas/JobadderWaitingFieldName'}
+    JobadderWaitingChoiceId:
+      type: string
+      pattern: '^(jar|comp|cont)_[0-9a-hjkmnp-tv-z]{26}$'
+      description: "A record waiting (jar_), or a company or contact in HyPlug (comp_, cont_)."
+    JobadderWaitingChoice:
+      type: object
+      required: [id, name, detail, where]
+      properties:
+        id: {$ref: '#/components/schemas/JobadderWaitingChoiceId'}
+        name: {type: string}
+        detail: {type: string, nullable: true, description: "To tell two apart: a company's website, a contact's position."}
+        where: {type: string, enum: [waiting, hyplug]}
+    JobadderWaitingMatch:
+      type: object
+      description: "All that match, as the list shows them now: decided by HyPlug from the same search and bucket."
+      additionalProperties: false
+      required: [matched]
+      properties:
+        bucket: {$ref: '#/components/schemas/JobadderWaitingBucket'}
+        q: {type: string, maxLength: 200}
+        matched: {type: integer, minimum: 1, description: "The list's matched, as shown: another number now is refused."}
+    JobadderWaitingChosen:
+      type: object
+      description: "Either ids or match."
+      additionalProperties: false
+      required: [entity]
+      properties:
+        entity: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {$ref: '#/components/schemas/JobadderRecordId'}
+        match: {$ref: '#/components/schemas/JobadderWaitingMatch'}
+    JobadderLeaveOutId:
+      type: string
+      pattern: '^jlo_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderPutBack:
+      type: object
+      description: "One of ids, match (both with entity) or change."
+      additionalProperties: false
+      properties:
+        entity: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {$ref: '#/components/schemas/JobadderRecordId'}
+        match: {$ref: '#/components/schemas/JobadderWaitingMatch'}
+        change: {$ref: '#/components/schemas/JobadderLeaveOutId'}
+    JobadderLeaveOutCheck:
+      type: object
+      required: [count, contacts, jobs, placements, invoices, jobsWithoutContact]
+      properties:
+        count: {type: integer, description: "The records chosen."}
+        contacts: {type: integer, description: "Waiting contacts that stay in the archive with their company."}
+        jobs: {type: integer, description: "Waiting jobs that stay in the archive with their company."}
+        placements: {type: integer, description: "Waiting placements that stay in the archive with their job."}
+        invoices: {type: integer, description: "Invoices that stay in the archive with their job."}
+        jobsWithoutContact: {type: integer, description: "contacts: waiting jobs that go live without their contact."}
+    JobadderWaitingChange:
+      type: object
+      required: [count, change]
+      properties:
+        count: {type: integer, description: "How many were left out or put back."}
+        change: {allOf: [{$ref: '#/components/schemas/JobadderLeaveOutId'}], nullable: true, description: "A leave-out's id, for Undo (null after a put back)."}
     BlindRewriteId:
       type: string
       pattern: '^jbr_[0-9a-hjkmnp-tv-z]{26}$'
@@ -26896,8 +27260,8 @@ components:
       type: object
       required: [at, dayOnly, kind, by, with, subject, job, interviewAt, startDate, fee]
       properties:
-        at: {type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."}
-        dayOnly: {type: boolean, description: A screening call is logged by its day; there is no time.}
+        at: {type: string, format: date-time, description: "When it was done; for a call logged by its day (dayOnly), that day as midnight UTC (a date, whatever the viewer's time zone)."}
+        dayOnly: {type: boolean, description: "A screening call is logged by its day, and so is an update call logged on another day than it was made: there is no time."}
         kind:
           type: string
           nullable: true
@@ -27528,7 +27892,7 @@ components:
     FieldListName:
       type: string
       description: >
-        candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary), and contact_client_meeting (what to cover at a meeting with a client's contact).
+        candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary, nor on an update call the notice period: both have their own fields there), and contact_client_meeting (what to cover at a meeting with a client's contact).
 
       enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call, candidate_internal_interview, contact_client_meeting]
     FieldListKind:
@@ -27882,7 +28246,7 @@ components:
       type: string
       enum: [done, later, stop, not_a_fit]
       description: >
-        The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks). On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+        The buttons a row offers beside its main one, all marks (POST /v1/today/marks). done is on every row (1.259.0). not_a_fit closes the application (with refs.applicationVersion). On a lead_follow_up row done records the follow-up as sent (with refs.leadVersion), and later and stop are the lead's own: later moves the follow-up two days on and stop ends the follow-ups (the lead's update).
 
     TodayActionKind:
       type: string
@@ -27935,7 +28299,7 @@ components:
         automationId: {type: string}
     TodayItem:
       type: object
-      required: [key, kind, category, label, title, why, at, action, choices, refs]
+      required: [key, kind, category, label, title, why, at, fact, action, choices, refs]
       properties:
         key: {$ref: '#/components/schemas/TodayKey'}
         kind: {$ref: '#/components/schemas/TodayKind'}
@@ -27947,6 +28311,15 @@ components:
         why: {type: string, description: 'The line under it, e.g. "2 hours ago, from the careers page".'}
         at: {type: string, format: date-time, description: "When it happened or is due (an interview: when it starts)."}
         due: {type: string, format: date, description: "A task's day, or the day an offer lapses."}
+        fact:
+          type: string
+          format: date-time
+          description: >
+            What the row is about, as a time, to send back with Done: only something newer brings it back (someone else reaching 7 days at Submitted, new emails to approve, approval asked for again...), or for an interview another time.
+
+        doneSays:
+          type: string
+          description: 'What to say after Done when the work itself is still to do ("Off your list. The offer to Dana Lim still waits for your approval.").'
         action: {$ref: '#/components/schemas/TodayAction'}
         choices:
           type: array
@@ -27964,7 +28337,7 @@ components:
         tasks: {type: integer, minimum: 0}
     TodayList:
       type: object
-      required: [items, total, counts, doneToday, totalToday, putOff, asOf]
+      required: [items, total, counts, done, doneToday, totalToday, putOff, asOf]
       properties:
         items:
           type: array
@@ -27972,17 +28345,67 @@ components:
           items: {$ref: '#/components/schemas/TodayItem'}
         total: {type: integer, minimum: 0, description: "How many rows there are (in the filter asked for); at most 30 are listed."}
         counts: {$ref: '#/components/schemas/TodayCounts'}
-        doneToday: {type: integer, minimum: 0, description: Rows you marked done today (agency time).}
+        done:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/TodayFinished'}
+          description: What you finished today (agency time), newest first, as in the Archive; the newest 50. Empty when only some kinds are asked for.
+        doneToday: {type: integer, minimum: 0, description: "How many things you finished today (agency time): marked done, sent or not a fit, and tasks ticked off anywhere."}
         totalToday: {type: integer, minimum: 0, description: Done today plus the rows still on the list.}
         putOff: {type: integer, minimum: 0, description: Rows you put off today until tomorrow or later.}
         asOf: {type: string, format: date-time}
+    TodayHow:
+      type: string
+      enum: [done, sent, not_a_fit]
+      description: "How it was finished: marked done (or a task ticked off), a lead's follow-up sent, or an applicant marked not a fit."
+    TodayFinished:
+      type: object
+      required: [key, kind, label, title, how, doneAt, day, gone, canPutBack]
+      description: One thing finished, its words made from the records as you may see them now.
+      properties:
+        key: {$ref: '#/components/schemas/TodayKey'}
+        kind: {$ref: '#/components/schemas/TodayKind'}
+        label: {type: string, description: "Its tag, as on the list."}
+        title:
+          type: array
+          items: {$ref: '#/components/schemas/TodayText'}
+        how: {$ref: '#/components/schemas/TodayHow'}
+        doneAt: {type: string, format: date-time}
+        day: {type: string, format: date, description: "The agency's day it was finished."}
+        href: {type: string, description: "Where its record opens in the app; left out when there is nothing to open."}
+        gone: {type: boolean, description: 'Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). A task about such a record too, as its own words can name them.'}
+        canPutBack: {type: boolean, description: "Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again."}
+    TodayDay:
+      type: object
+      required: [day, count]
+      properties:
+        day: {type: string, format: date}
+        count: {type: integer, minimum: 1}
+    TodayArchive:
+      type: object
+      required: [items, days, total, keptDays, today, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/TodayFinished'}
+        days:
+          type: array
+          items: {$ref: '#/components/schemas/TodayDay'}
+          description: "Every day with something finished in the last 30, newest first, with how many (all pages')."
+        total: {type: integer, minimum: 0}
+        keptDays: {type: integer, description: How many days a finished thing is kept (30).}
+        today: {type: string, format: date, description: "The agency's day now."}
+        nextCursor: {type: string, nullable: true, description: The next page; null on the last.}
     TodayMarkCreate:
       type: object
       additionalProperties: false
       required: [key, mark]
       properties:
         key: {$ref: '#/components/schemas/TodayKey'}
-        mark: {type: string, enum: [done, later, stop]}
+        mark: {type: string, enum: [done, later, stop, not_a_fit]}
+        fact: {type: string, format: date-time, description: "done: the row's fact as you saw it, so something that happened since you looked still brings it back (left out: as it is now)."}
+        version: {type: integer, minimum: 1, description: "not_a_fit: refs.applicationVersion; done on a lead's follow-up: refs.leadVersion."}
         later:
           type: string
           enum: [later_today, tomorrow, next_week]
@@ -27992,7 +28415,7 @@ components:
       required: [key, mark]
       properties:
         key: {$ref: '#/components/schemas/TodayKey'}
-        mark: {type: string, enum: [done, later, stop]}
+        mark: {type: string, enum: [done, later, stop, sent, not_a_fit], description: "sent: a lead's follow-up recorded as sent."}
         until: {type: string, format: date-time, description: "later: hidden until then."}
   parameters:
     AiProviderPath:
@@ -28828,7 +29251,7 @@ x-permissions:
     roles: [owner, admin, recruiter]
   today:read:
     module: today
-    description: See your own Today list and mark its rows done, for later or stopped.
+    description: See your own Today list and Archive, and mark the list's rows done, for later or stopped.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
 x-jobs:
@@ -29607,4 +30030,4 @@ x-modules:
   - name: shortlists
     description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with any one of their CVs (one HyPlug made, blind or with the name, one edited in HyPlug, or one uploaded, their own included), and gets a link to send the client (copied, or emailed to the job''s hiring contact). Before the link is made the recruiter is told what each CV itself shows: the name, email, phone, LinkedIn profile or salary (listClientCvs). The client needs no account: the link opens a page with only those candidates and CVs. The page itself never has the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links. A salary in a note, or in a CV made with it, counts as a salary shown when the link is made. The client approves or rejects each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
   - name: today
-    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item).'
+    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item), and their Archive (1.259.0): what they finished in the last 30 days, by ids and numbers alone, its words made from the records when shown, as the person may see them then. Done is on every row and takes it off that person''s list only: it approves, closes, records and moves nothing. A row about something that goes on is back when something new happens to it (someone else waits, the interview is moved, approval is asked for again), never for the same facts. Tasks ticked off anywhere are in the Archive too, read from the automations module. After 30 days an entry is deleted from the Archive, and only there: the row stays off the list and a task keeps its own record.'

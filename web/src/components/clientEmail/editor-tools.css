@@ -1,0 +1,48 @@
+/* The message as it is sent: single spacing and a paragraph's own room, as mail apps give them, not HyPlug's
+   (1.260.0). Line spacing chosen in the message then looks here as it does there. */
+:is(.rich-box, .email-preview, .email-body.formatted) { line-height: normal; }
+:is(.rich-box, .email-preview, .email-body.formatted) :where(p) { margin: 1em 0; }
+:is(.rich-box, .email-preview, .email-body.formatted) > :where(:first-child) { margin-top: 0; }
+
+/* The panel under a toolbar button: the line spacing menu, the table picker, a table's colours. */
+.tool-popover { position: relative; display: inline-flex; }
+.tool-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 25; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 6px;
+  border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 10px 30px rgba(29, 21, 48, 0.18); font-size: 0.88rem; }
+.outlook-draft-dialog .tool-panel { z-index: 32; } /* over Save and Send, which stay at the bottom of that window */
+.tool-panel[role="menu"] { display: grid; gap: 1px; min-width: 13.5rem; }
+.tool-panel button[role^="menuitem"]:not(.swatches *) { display: flex; align-items: center; gap: 0.4rem; min-height: 32px; padding: 0.25rem 0.7rem 0.25rem 0.4rem; border: 0; border-radius: 8px; background: none;
+  box-shadow: none; color: var(--ink); font-size: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.tool-panel button[role^="menuitem"]:not(.swatches *):is(:hover, :focus-visible) { background: var(--accent-soft); outline: none; }
+.tool-panel button[aria-checked="true"] { color: var(--accent-dark); font-weight: 650; }
+.tool-panel .tick { display: inline-flex; width: 18px; flex: none; color: var(--accent); }
+.tool-panel .tick svg { width: 16px; height: 16px; }
+.tool-panel-note { padding: 0 0.4rem 0.2rem calc(0.8rem + 18px); }
+.tool-panel-line { height: 1px; margin: 4px 6px; background: var(--line, #e5e7eb); }
+
+.tool-panel[role="dialog"] { display: grid; gap: 0.55rem; padding: 12px; }
+.table-size { font-size: 0.95rem; color: var(--ink); }
+.table-grid { display: grid; grid-template-columns: repeat(10, 22px); gap: 3px; }
+.table-grid button { width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--surface, #fff); box-shadow: none; cursor: pointer; }
+.table-grid button.on { background: var(--accent-soft); border-color: var(--accent); }
+.table-grid button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.table-numbers { display: flex; gap: 0.75rem; }
+.table-numbers label { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-size: inherit; }
+.table-numbers input { width: 4.2rem; min-height: 34px; padding: 0.25rem 0.5rem; }
+.tool-panel label.check { margin: 0; font-size: inherit; }
+@media (pointer: coarse) { .table-grid { grid-template-columns: repeat(10, 28px); } .table-grid button { width: 28px; height: 28px; } }
+
+/* A table's colours: small squares, each named. */
+.tool-panel [role="group"] { display: grid; gap: 0.3rem; padding: 0.3rem 0.4rem 0.5rem; }
+.swatches { display: flex; gap: 6px; }
+.swatches button { width: 26px; height: 26px; min-height: 0; padding: 0; border: 1px solid rgba(29, 21, 48, 0.25); border-radius: 6px; box-shadow: none; cursor: pointer; }
+.swatches button.none { background: linear-gradient(to top right, transparent 47%, #dc2626 47%, #dc2626 53%, transparent 53%), #fff; }
+.swatches button:is(:hover, :focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* A table's tools: one pill, narrow enough for the toolbar's own line. */
+.toolbar .table-tools { display: inline-flex; box-sizing: border-box; max-width: 100%; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; }
+.rich .table-tools .tool.icon-tool { width: 2rem; min-width: 0; min-height: 34px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.rich .table-tools > :first-child { border-radius: 999px 0 0 999px; }
+.rich .table-tools > :last-child { border-radius: 0 999px 999px 0; }
+.rich .table-tools .tool:is(:hover, :focus-visible, [aria-expanded="true"]):not([aria-disabled]) { background: var(--accent-soft); color: var(--accent-dark); }
+.rich .table-tools .tool[aria-disabled] { color: #a8a4b8; cursor: default; }
+.toolbar .table-tools > :last-child[data-tip]::after { left: auto; right: 0; transform: none; } /* at a phone's edge */
+.rich .toolbar select[aria-label="Insert field"] { max-width: 11.5rem; } /* its longest field made it half the line */

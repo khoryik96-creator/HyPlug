@@ -64,7 +64,7 @@ func (a *testApp) waiting(token string, query url.Values) (api.JobadderWaitingLi
 	if res.Status == http.StatusOK {
 		res.JSON(&l)
 		for _, pay := range waitingPay {
-			assert.NotContains(a.t, string(res.Body), pay, "never a pay or fee value")
+			assert.NotContains(a.t, withoutIDsAndTimes(string(res.Body)), pay, "never a pay or fee value")
 		}
 	}
 	return l, res
@@ -192,7 +192,7 @@ func TestJobAdderWaitingListShowsWhatIsHeld(t *testing.T) {
 			assert.NotContains(t, []string{"fee", "salary"}, f.Path[0], "pay left out")
 		}
 		for _, pay := range waitingPay {
-			assert.NotContains(t, string(res.Body), pay)
+			assert.NotContains(t, withoutIDsAndTimes(string(res.Body)), pay)
 		}
 	}
 	res = a.request(http.MethodGet, "/v1/jobadder/transfer/waiting/"+pl.Id, admin, nil)

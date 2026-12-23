@@ -2,8 +2,8 @@
 // pipeline, interviews, offers, placements and invoices. Summarised from
 // docs/features.md; keep them short and in the words the screens use.
 import type { HelpTopic } from "./help";
+import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
-import { REFERENCE_FILE_HELP } from "./topicsReferenceFile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
   {
@@ -130,7 +130,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage",
+    words: "profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call notice period interview job description jd beside",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
@@ -159,7 +159,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Compare side by side shows two CVs and what they disagree on: the check before sending a formatted CV.",
         ],
       },
-      REFERENCE_FILE_HELP,
+      ...CALL_HELP,
       {
         heading: "Formatted and blind CVs",
         needs: ["cvformats:create"],
@@ -284,7 +284,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["placements:read"],
         points: [
           "At the offer stage, Record placement: the start date, guarantee period, the recruiter credited, the salary and the fee (a % of the yearly salary or a fixed amount).",
-          "Recording the placement marks the candidate Placed, makes the salary agreed (or, without one, the salary offered) their current salary and clears their expected salary; a later screening call sets both again.",
+          "Recording the placement marks the candidate Placed, makes the salary agreed (or, without one, the salary offered) their current salary and clears their expected salary; a later screening call sets both again, an update call what is given on it.",
           "The fee starts from the client's terms of business (on the company's page) and can be changed for that placement.",
           "The Placements page shows starts, guarantees ending, invoices not sent and overdue, with the fees billed and paid.",
           "If someone leaves within the guarantee, mark it fell through: the client is owed a replacement until you mark it provided or refunded.",

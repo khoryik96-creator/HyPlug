@@ -115,8 +115,10 @@ SELECT (SELECT count(*) FROM jobadder_person)::bigint AS people,
 -- Part 2 (1.196.0): companies, contacts, jobs and placements as extracted,
 -- and the HyPlug records they are.
 -- name: JobadderRecordsByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256, target_id, target_version, matched_by, left_out FROM jobadder_record
-WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]);
+SELECT r.id, r.jobadder_id, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
+       r.edits, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
+FROM jobadder_record r
+WHERE r.entity = @entity AND r.jobadder_id = ANY(@jobadder_ids::text[]);
 
 -- name: InsertJobadderRecord :one
 INSERT INTO jobadder_record (tenant_id, entity, jobadder_id, record, record_sha256, target_id, target_version, matched_by, left_out, import_id)
@@ -124,10 +126,22 @@ VALUES (app_current_tenant(), @entity, @jobadder_id, @record, @record_sha256, sq
   sqlc.narg(matched_by), sqlc.narg(left_out), @import_id)
 RETURNING id;
 
+-- edited_record, scored_as: worked out again from the record now kept, when
+-- it is edited (the edits themselves stay: 00348). A company or contact in
+-- HyPlug stays the one it is: merged into another since this run read it,
+-- it is that one's (MoveJobadderTarget).
 -- name: UpdateJobadderRecord :exec
-UPDATE jobadder_record SET record = @record, record_sha256 = @record_sha256, target_id = sqlc.narg(target_id),
+UPDATE jobadder_record SET record = @record, record_sha256 = @record_sha256,
+  target_id = CASE WHEN entity IN ('companies', 'contacts') THEN coalesce(target_id, sqlc.narg(target_id)) ELSE sqlc.narg(target_id) END,
   target_version = sqlc.narg(target_version), matched_by = sqlc.narg(matched_by), left_out = sqlc.narg(left_out),
-  import_id = @import_id, imported_at = now()
+  edited_record = sqlc.narg(edited_record), scored_as = sqlc.narg(scored_as), import_id = @import_id, imported_at = now()
+WHERE id = @id;
+
+-- A record found in HyPlug's Bin before, made live since by what hangs off
+-- it (its record as it was kept).
+-- name: PutJobadderRecordLive :exec
+UPDATE jobadder_record SET target_id = @target_id::text, matched_by = sqlc.narg(matched_by), left_out = NULL, import_id = @import_id,
+  imported_at = now()
 WHERE id = @id;
 
 -- name: SetJobadderRecordPay :exec

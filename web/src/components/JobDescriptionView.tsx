@@ -3,7 +3,7 @@
 // is; a Word, RTF or ODT file as its PDF copy; a picture browsers cannot draw,
 // HEIC or TIFF, as its text), else the description pasted in.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { jobJdFilesKey } from "../api/keys";
@@ -33,8 +33,9 @@ export function JobDescriptionView({ jobId, pasted }: { jobId: string; pasted: s
   return <JdFilePreview jobId={jobId} file={latest} />;
 }
 
-/** One uploaded job description as it looks. */
-export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) {
+/** One uploaded job description as it looks. choose: shown in place of its name, to pick another. readable: a picture
+ * at its full width, to scroll in, as a CV's is (beside a call, 1.255.0); else the whole of it at once. */
+export function JdFilePreview({ jobId, file, choose, readable = false }: { jobId: string; file: JdFile; choose?: ReactNode; readable?: boolean }) {
   const queryClient = useQueryClient();
   // A Word file uploaded before previews began: its PDF copy is made once, on first view.
   const make = useMutation({
@@ -48,9 +49,9 @@ export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) 
   useEffect(() => { if (needsCopy && isIdle) mutate(); }, [needsCopy, isIdle, mutate]);
   return (
     <div className="jd-preview">
-      <p className="muted small">From the uploaded file <strong>{file.fileName}</strong></p>
+      <p className="muted small">From the uploaded file {choose || <strong>{file.fileName}</strong>}</p>
       {inline(file)
-        ? <InlineFile path={`/v1/jd-files/${file.id}/file`} type={file.contentType} title={file.fileName} />
+        ? <InlineFile path={`/v1/jd-files/${file.id}/file`} type={file.contentType} title={file.fileName} readable={readable} />
         : file.pdfStatus === "ready"
           ? <InlineFile path={`/v1/jd-files/${file.id}/pdf`} type="application/pdf" title={file.fileName} />
           : <>
@@ -60,17 +61,18 @@ export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) 
             <ErrorMessage error={make.error} />
             {file.details?.description
               ? <p className="pre job-description cv-like">{file.details.description}</p>
-              : <p className="muted">{file.status === "reading" ? "Reading the file…" : "The file's text could not be shown: download it below to see it."}</p>}
+              : <p className="muted">{file.status === "reading" ? "Reading the file…" : "The file's text could not be shown: download it from the job's Job details to see it."}</p>}
           </>}
     </div>
   );
 }
 
 /** A PDF or picture inside the page, as the CV preview shows one. */
-function InlineFile({ path, type, title }: { path: string; type: string; title: string }) {
+function InlineFile({ path, type, title, readable = false }: { path: string; type: string; title: string; readable?: boolean }) {
   const { url, blob, error } = useFileUrl(path, type);
   if (error) return <ErrorMessage error={error} />;
   if (!url || !blob) return <p className="muted">Making the preview…</p>;
+  if (readable && type.startsWith("image/")) return <div className="cv-picture"><img src={url} alt={title} /></div>;
   return type.startsWith("image/")
     ? <img className="jd-preview-body" src={url} alt={title} />
     : <PdfFrame className="jd-preview-body" title={title} url={url} file={blob} />;

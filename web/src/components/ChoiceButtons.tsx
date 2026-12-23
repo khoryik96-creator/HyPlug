@@ -2,11 +2,11 @@
 // they do not fit), each with its colour: a radio group, so Tab reaches the
 // chosen one and the arrow keys move the choice. Drawn like the work
 // authorization's choices (the .wa-console look).
-import type { CSSProperties, KeyboardEvent } from "react";
+import { type CSSProperties, type KeyboardEvent, useId } from "react";
 
 export type Choice = { key: string; label: string; color?: string };
 
-export function ChoiceButtons({ label, choices, value, onChange, disabled = false, error, hideLabel = false }: {
+export function ChoiceButtons({ label, choices, value, onChange, disabled = false, error, hint, hideLabel = false }: {
   label: string;
   choices: Choice[];
   /** The chosen key ("" for a choice meaning none). */
@@ -14,9 +14,12 @@ export function ChoiceButtons({ label, choices, value, onChange, disabled = fals
   onChange: (key: string) => void;
   disabled?: boolean;
   error?: string;
+  /** A short line on what is chosen. */
+  hint?: string | undefined;
   /** The label is said by something around it (a heading). */
   hideLabel?: boolean;
 }) {
+  const hintId = useId();
   const at = Math.max(0, choices.findIndex((c) => c.key === value)); // the one reached with Tab
   const choose = (i: number, e?: KeyboardEvent<HTMLButtonElement>) => {
     const c = choices[(i + choices.length) % choices.length];
@@ -28,7 +31,7 @@ export function ChoiceButtons({ label, choices, value, onChange, disabled = fals
   return (
     <div className="field full">
       {!hideLabel && <span>{label}</span>}
-      <div className="wa-console" role="radiogroup" aria-label={label} aria-disabled={disabled || undefined}>
+      <div className="wa-console" role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} aria-describedby={hint ? hintId : undefined}>
         {choices.map((c, i) => {
           const on = c.key === value;
           return (
@@ -44,6 +47,7 @@ export function ChoiceButtons({ label, choices, value, onChange, disabled = fals
           );
         })}
       </div>
+      {hint && <small id={hintId} className="muted">{hint}</small>}
       {error && <small className="error">{error}</small>}
     </div>
   );

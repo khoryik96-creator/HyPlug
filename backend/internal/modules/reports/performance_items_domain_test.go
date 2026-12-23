@@ -19,7 +19,7 @@ func perfFixture() PerfFacts {
 	note := "n_screen"
 	return PerfFacts{
 		Activity: Facts{
-			ScreeningCalls: []ScreeningCall{{ID: "sc1", CandidateID: "c1", By: a, Day: date("2026-01-12"), NoteID: &note}},
+			ScreeningCalls: []ScreeningCall{{ID: "sc1", Kind: KindScreening, CandidateID: "c1", By: a, Day: date("2026-01-12"), NoteID: &note}},
 			CallNotes: []CallNote{
 				{ID: note, Kind: "screening", By: a, At: at("2026-01-12"), SubjectType: "candidate", SubjectID: "c1"}, // the call's own note
 				{ID: "n2", Kind: "bd_call", By: b, At: at("2026-02-03"), SubjectType: "contact", SubjectID: "k1"},

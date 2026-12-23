@@ -95,75 +95,82 @@ func (s *Service) Add(ctx context.Context, p authz.Principal, jobID, candidateID
 func (s *Service) Move(ctx context.Context, p authz.Principal, id string, expectedVersion int, m Move) (View, error) {
 	var out View
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		row, err := q.GetApplication(ctx, id)
-		if database.IsNoRows(err) {
-			return apperr.NotFound("application")
-		}
-		if err != nil {
-			return err
-		}
-		if int(row.Version) != expectedVersion {
-			return apperr.StaleVersion("application").WithDetail("currentVersion", row.Version)
-		}
-		current := fromRow(row)
-		move, changed, err := CheckMove(current, m)
-		var notAllowed MoveNotAllowedError
-		if errors.As(err, &notAllowed) {
-			return apperr.New(api.ErrorCodeSTAGEMOVENOTALLOWED, notAllowed.Message)
-		}
-		if err != nil {
-			return err
-		}
-		var js JobStages
-		var cats []Category
-		if !IsClosed(move.To) { // the job's stages: the step moved to, and the category it falls under
-			if js, cats, err = s.jobStagesAndCategories(ctx, tx, current.JobID); err != nil {
-				return err
-			}
-		}
-		if move.Step != nil { // one of the job's own stages, of the kind moved to
-			if _, ok := StepFor(js.Steps, *move.Step, move.To); !ok {
-				var errs apperr.FieldErrors
-				errs.Add("step", "is not one of this job's "+move.To+" stages")
-				return errs.Err()
-			}
-		}
-		if changed {
-			row, err = q.MoveApplication(ctx, store.MoveApplicationParams{
-				ID: id, ExpectedVersion: int32(expectedVersion), //nolint:gosec // versions are small positive integers
-				Stage: move.To, Step: move.Step, Category: AppCategory(js.Steps, cats, move.To, move.Step), Reason: move.Reason, ReasonNote: move.Note,
-			})
-			if database.IsNoRows(err) {
-				return apperr.StaleVersion("application")
-			}
-			if err != nil {
-				return err
-			}
-			if err := audit.Record(ctx, tx, audit.Entry{
-				Action: "application.moved", EntityType: "application", EntityID: id,
-				Changes: audit.Diff(
-					map[string]any{"stage": current.Stage, "step": current.Step, "reason": current.Reason, "reasonNote": current.ReasonNote},
-					map[string]any{"stage": move.To, "step": move.Step, "reason": move.Reason, "reasonNote": move.Note},
-				),
-			}); err != nil {
-				return err
-			}
-			if current.Stage == Placed && move.To != Placed { // pulled out: the placement is backed out, its sheet kept
-				for _, hook := range s.whenUnplaced {
-					if err := hook(ctx, tx, id); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		views, err := s.views(ctx, tx, []store.Application{row})
-		if err == nil {
-			out = views[0]
-		}
+		var err error
+		out, err = s.moveIn(ctx, tx, id, expectedVersion, m)
 		return err
 	})
 	return out, err
+}
+
+// moveIn is Move in the caller's transaction.
+func (s *Service) moveIn(ctx context.Context, tx pgx.Tx, id string, expectedVersion int, m Move) (View, error) {
+	q := store.New(tx)
+	row, err := q.GetApplication(ctx, id)
+	if database.IsNoRows(err) {
+		return View{}, apperr.NotFound("application")
+	}
+	if err != nil {
+		return View{}, err
+	}
+	if int(row.Version) != expectedVersion {
+		return View{}, apperr.StaleVersion("application").WithDetail("currentVersion", row.Version)
+	}
+	current := fromRow(row)
+	move, changed, err := CheckMove(current, m)
+	var notAllowed MoveNotAllowedError
+	if errors.As(err, &notAllowed) {
+		return View{}, apperr.New(api.ErrorCodeSTAGEMOVENOTALLOWED, notAllowed.Message)
+	}
+	if err != nil {
+		return View{}, err
+	}
+	var js JobStages
+	var cats []Category
+	if !IsClosed(move.To) { // the job's stages: the step moved to, and the category it falls under
+		if js, cats, err = s.jobStagesAndCategories(ctx, tx, current.JobID); err != nil {
+			return View{}, err
+		}
+	}
+	if move.Step != nil { // one of the job's own stages, of the kind moved to
+		if _, ok := StepFor(js.Steps, *move.Step, move.To); !ok {
+			var errs apperr.FieldErrors
+			errs.Add("step", "is not one of this job's "+move.To+" stages")
+			return View{}, errs.Err()
+		}
+	}
+	if changed {
+		row, err = q.MoveApplication(ctx, store.MoveApplicationParams{
+			ID: id, ExpectedVersion: int32(expectedVersion), //nolint:gosec // versions are small positive integers
+			Stage: move.To, Step: move.Step, Category: AppCategory(js.Steps, cats, move.To, move.Step), Reason: move.Reason, ReasonNote: move.Note,
+		})
+		if database.IsNoRows(err) {
+			return View{}, apperr.StaleVersion("application")
+		}
+		if err != nil {
+			return View{}, err
+		}
+		if err := audit.Record(ctx, tx, audit.Entry{
+			Action: "application.moved", EntityType: "application", EntityID: id,
+			Changes: audit.Diff(
+				map[string]any{"stage": current.Stage, "step": current.Step, "reason": current.Reason, "reasonNote": current.ReasonNote},
+				map[string]any{"stage": move.To, "step": move.Step, "reason": move.Reason, "reasonNote": move.Note},
+			),
+		}); err != nil {
+			return View{}, err
+		}
+		if current.Stage == Placed && move.To != Placed { // pulled out: the placement is backed out, its sheet kept
+			for _, hook := range s.whenUnplaced {
+				if err := hook(ctx, tx, id); err != nil {
+					return View{}, err
+				}
+			}
+		}
+	}
+	views, err := s.views(ctx, tx, []store.Application{row})
+	if err != nil {
+		return View{}, err
+	}
+	return views[0], nil
 }
 
 // ForJob returns a job's pipeline, in the order candidates were added.

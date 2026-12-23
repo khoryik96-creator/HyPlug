@@ -106,6 +106,9 @@ LIMIT @row_limit;
 -- name: LeadIDsIn :many
 SELECT id FROM job_lead WHERE id = ANY (@ids::text[]);
 
+-- name: LeadNames :many
+SELECT id, title, company_name FROM job_lead WHERE id = ANY (@ids::text[]);
+
 -- name: LeadFavorite :one
 SELECT EXISTS (SELECT 1 FROM job_lead_favorite WHERE lead_id = @lead_id AND user_id = app_current_user())::boolean AS favorite;
 

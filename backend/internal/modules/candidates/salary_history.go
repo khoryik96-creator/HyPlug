@@ -19,7 +19,11 @@ func saveCallSalary(ctx context.Context, tx pgx.Tx, p authz.Principal, call *Scr
 	if !p.Can(api.PermissionCandidatesCompensationRead) || in == nil {
 		return nil
 	}
+	// An update call's is only what was given on it, never the rest of the profile's.
 	recorded := current
+	if recorded != nil && call.Kind == CallUpdate {
+		recorded = in.givenOf(*current)
+	}
 	if !call.SalaryRecorded {
 		recorded = &Compensation{Current: in.Current, Expected: in.Expected, SalaryNotes: in.SalaryNotes.Value}
 	}

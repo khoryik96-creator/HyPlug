@@ -40,7 +40,7 @@ func (a reportActivity) ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, 
 	err = tooMuch(err)
 	out := make([]reports.ScreeningCall, len(calls))
 	for i, c := range calls {
-		out[i] = reports.ScreeningCall{ID: c.ID, CandidateID: c.CandidateID, By: c.CalledBy, Day: c.CalledOn, NoteID: c.NoteID}
+		out[i] = reports.ScreeningCall{ID: c.ID, CandidateID: c.CandidateID, Kind: c.Kind, By: c.CalledBy, Day: c.CalledOn, LoggedAt: c.LoggedAt, NoteID: c.NoteID}
 	}
 	return out, err
 }

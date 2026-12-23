@@ -112,6 +112,16 @@ func (m *Module) AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subj
 	return n.ID, err
 }
 
+// SavedUnder reports whether the caller has a call kept as a note under a
+// save key (save_once.go), in the caller's transaction.
+func (m *Module) SavedUnder(ctx context.Context, tx pgx.Tx, saveKey string) (bool, error) {
+	_, err := store.New(tx).NoteSavedUnder(ctx, saveKey)
+	if database.IsNoRows(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // ImportNote writes a note copied from elsewhere (from: "jobadder", Bring
 // into HyPlug) as a plain note for p in the caller's transaction: history,
 // not new work, so it keeps the date it was written there (writtenAt; now

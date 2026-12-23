@@ -8,6 +8,7 @@ package today
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -35,16 +36,26 @@ func (x *ids) add(id string) {
 	x.list = append(x.list, id)
 }
 
-func (s *Service) gather(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time) (Inputs, error) {
-	in := Inputs{User: p.UserID, May: May{
-		TickTasks: p.Can(api.PermissionAutomationsTasksUpdate), Move: p.Can(api.PermissionPipelineUpdate), FollowLeads: p.Can(api.PermissionLeadsManage),
-	}}
+// only is the kinds of row to read for (empty: all).
+type only []string
+
+func (o only) wants(kinds ...string) bool {
+	return len(o) == 0 || slices.ContainsFunc(kinds, func(k string) bool { return slices.Contains(o, k) })
+}
+
+func mayOf(p authz.Principal) May {
+	return May{TickTasks: p.Can(api.PermissionAutomationsTasksUpdate), Move: p.Can(api.PermissionPipelineUpdate), FollowLeads: p.Can(api.PermissionLeadsManage)}
+}
+
+// gather reads what the rows of these kinds are made from (none given: every kind's).
+func (s *Service) gather(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, o only) (Inputs, error) {
+	in := Inputs{User: p.UserID, May: mayOf(p)}
 	var apps, jobs ids
 	var err error
-	if err = s.gatherPipeline(ctx, tx, p, now, &in, &apps, &jobs); err != nil {
+	if err = s.gatherPipeline(ctx, tx, p, now, o, &in, &apps, &jobs); err != nil {
 		return in, err
 	}
-	if err = s.gatherPeople(ctx, tx, p, now, &in, &apps); err != nil {
+	if err = s.gatherPeople(ctx, tx, p, now, o, &in, &apps); err != nil {
 		return in, err
 	}
 	if in.Apps, err = s.src.Applications(ctx, tx, apps.list); err != nil {
@@ -120,29 +131,29 @@ func (s *Service) noContact(ctx context.Context, tx pgx.Tx, in Inputs) (map[stri
 // gatherPipeline reads offers, the client's answers and links, and the
 // user's own open jobs: new applicants, who sits at Submitted and who waits
 // on them.
-func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, in *Inputs, apps, jobs *ids) error {
+func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, o only, in *Inputs, apps, jobs *ids) error {
 	today := Day(now, s.zone)
 	var yours []string
 	var err error
-	if p.Can(api.PermissionPipelineRead) {
+	if p.Can(api.PermissionPipelineRead) && o.wants(KindNewApplicant, KindNoFeedback) {
 		if yours, err = s.src.YourJobs(ctx, tx, p.UserID); err != nil {
 			return err
 		}
 	}
-	if p.Can(api.PermissionOffersRead) { // those on the user's jobs or that they sent make rows
+	if p.Can(api.PermissionOffersRead) && o.wants(KindOfferEnds) { // those on the user's jobs or that they sent make rows
 		if in.Lapsing, err = s.src.LapsingOffers(ctx, tx, today, today.AddDate(0, 0, OfferDays)); err != nil {
 			return err
 		}
 	}
-	if p.Can(api.PermissionOffersApprove) {
+	if p.Can(api.PermissionOffersApprove) && o.wants(KindOfferApproval) {
 		if in.ToApprove, err = s.src.OffersToApprove(ctx, tx, p.UserID); err != nil {
 			return err
 		}
 	}
-	for _, o := range append(append([]Offer{}, in.Lapsing...), in.ToApprove...) {
-		apps.add(o.ApplicationID)
+	for _, of := range append(append([]Offer{}, in.Lapsing...), in.ToApprove...) {
+		apps.add(of.ApplicationID)
 	}
-	if p.Can(api.PermissionShortlistsShare) {
+	if p.Can(api.PermissionShortlistsShare) && o.wants(KindClientAnswer, KindClientQuiet) {
 		if in.Answers, err = s.src.ClientAnswers(ctx, tx, p.UserID, now.Add(-AnswerDays*day)); err != nil {
 			return err
 		}
@@ -171,7 +182,7 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 		apps.add(a.ID)
 		jobs.add(a.JobID)
 	}
-	if p.Can(api.PermissionCandidatesRead) && p.Can(api.PermissionDocumentsRead) { // as the job's possible candidates are found
+	if p.Can(api.PermissionCandidatesRead) && p.Can(api.PermissionDocumentsRead) && o.wants(KindPossibleMatch) { // as the job's possible candidates are found
 		if in.Matches, err = s.src.PossibleMatches(ctx, tx, p.UserID, now.Add(-MatchDays*day)); err != nil {
 			return err
 		}
@@ -184,9 +195,9 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 
 // gatherPeople reads the user's interviews, mentions, tasks, the emails
 // waiting for an OK and the lead follow-ups.
-func (s *Service) gatherPeople(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, in *Inputs, apps *ids) error {
+func (s *Service) gatherPeople(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, o only, in *Inputs, apps *ids) error {
 	var err error
-	if p.Can(api.PermissionInterviewsRead) {
+	if p.Can(api.PermissionInterviewsRead) && o.wants(KindInterview, KindInterviewQuiet, KindFeedbackDue) {
 		start, _ := DayStart(now, s.zone)
 		if in.Interviews, err = s.src.Interviews(ctx, tx, p.UserID, start, start.AddDate(0, 0, InterviewAhead+1)); err != nil {
 			return err
@@ -205,12 +216,12 @@ func (s *Service) gatherPeople(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 		}
 	}
-	if p.Can(api.PermissionNotesRead) {
+	if p.Can(api.PermissionNotesRead) && o.wants(KindMention) {
 		if in.Mentions, err = s.src.Mentions(ctx, tx, p.UserID, now.Add(-MentionDays*day)); err != nil {
 			return err
 		}
 	}
-	if p.Can(api.PermissionAutomationsTasksRead) {
+	if p.Can(api.PermissionAutomationsTasksRead) && o.wants(KindTask) {
 		if in.Tasks, err = s.src.Tasks(ctx, tx, p.UserID); err != nil {
 			return err
 		}
@@ -218,12 +229,12 @@ func (s *Service) gatherPeople(ctx context.Context, tx pgx.Tx, p authz.Principal
 			apps.add(t.ApplicationID)
 		}
 	}
-	if p.Can(api.PermissionAutomationsApprove) { // those the user must approve make rows
+	if p.Can(api.PermissionAutomationsApprove) && o.wants(KindAutomation) { // those the user must approve make rows
 		if in.Runs, err = s.src.WaitingForOK(ctx, tx); err != nil {
 			return err
 		}
 	}
-	if p.Can(api.PermissionLeadsRead) { // the leads the user follows up
+	if p.Can(api.PermissionLeadsRead) && o.wants(KindLeadFollowUp) { // the leads the user follows up
 		in.FollowUps, err = s.src.LeadFollowUps(ctx, tx, p)
 	}
 	return err

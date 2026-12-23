@@ -36,7 +36,7 @@ const TIMELINE = new Set([
   "client_shortlist.shared", "client_shortlist.opened", "client_shortlist.revoked", "client_shortlist.answered", "client_shortlist.answer_changed",
   "job.jd_uploaded", "job.jd_deleted", "job.jd_kept", "contact.employment_check_started", "contact.employment_checked",
   "candidate.joined", "candidate.duplicate_flagged", "candidate.contact_filled", "candidate.merge_undone", "candidate.unmerged",
-  "candidate.merge_purged", "candidate.not_duplicate",
+  "candidate.merge_purged", "candidate.not_duplicate", "candidate.update_call_recorded", "candidate.update_call_removed",
 ]);
 
 /** Verbs that, on a setting, mean it was changed (the rest are things done in Settings, e.g. a backup downloaded). */
@@ -103,7 +103,8 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "job_ad.blind_rewritten": return "Rewrote a job ad without the client's name";
     case "today.marked": // a row of the dashboard's Today list (1.191.0)
       return changes.mark === "later" ? "Put off a row of the Today list" : changes.mark === "stop" ? "Stopped a chaser on the Today list"
-        : "Marked a row of the Today list done";
+        : changes.mark === "not_a_fit" ? "Marked a row of the Today list not a fit" : changes.mark === "sent" ? "Marked a lead's follow-up on the Today list sent"
+          : "Marked a row of the Today list done";
     case "today.unmarked": return "Undid a mark on the Today list";
     // LinkedIn early warning (1.207.0): a failed read's private page sample, and a fix the AI suggested.
     case "companion_sample.kept": return "Kept a LinkedIn page sample from a failed companion read";
