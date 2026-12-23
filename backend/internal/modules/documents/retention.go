@@ -227,6 +227,9 @@ func (m *Module) RestoreDocument(ctx context.Context, tx pgx.Tx, id string) erro
 
 // PurgeDocument removes a binned document and returns the files to delete after commit.
 func (m *Module) PurgeDocument(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
+	if err := m.service.whenGoing(ctx, tx, id); err != nil {
+		return nil, err
+	}
 	row, err := store.New(tx).PurgeBinnedDocument(ctx, id)
 	if database.IsNoRows(err) {
 		return nil, nil

@@ -57,6 +57,7 @@ export const cvImportsKey = ["cv-imports"] as const;
 export const stageMovesKey = (candidateId?: string) => ["applications", "moves", candidateId ?? "all"] as const;
 export const emailBannersKey = ["email-banners"] as const;
 export const policiesKey = ["settings", "policies"] as const;
+/** A candidate's screening calls, with their update calls (their salary given on each). */
 export const screeningCallsKey = (candidateId: string) => ["screening-calls", candidateId] as const;
 export const stageTemplatesKey = ["stage-templates"] as const;
 export const stageCategoriesKey = ["stage-categories"] as const;

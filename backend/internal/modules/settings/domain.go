@@ -176,13 +176,14 @@ var lists = []listDef{
 	{name: "contact_client_meeting", label: "Client meeting", defaults: opts(
 		"attendees", "Who attended", "agenda", "Agenda", "roles", "Roles discussed", "feedback", "Feedback on candidates",
 		"terms", "Fees and terms", "next_steps", "Next steps")},
-	// What to cover on an update call with a candidate (never salary: that is
-	// the screening call's, behind its own permission).
+	// What to cover on an update call with a candidate (never salary, behind
+	// its own permission, nor the notice period: both have their own fields
+	// on the call, as on a screening call, 1.257.0).
 	{name: "candidate_update_call", label: "Candidate update call", defaults: opts(
 		"interest", "Interest and motivation", "interviews", "Interviews and offers elsewhere",
-		"availability", "Availability and notice", "feedback", "Feedback", "next_steps", "Next steps")},
+		"feedback", "Feedback", "next_steps", "Next steps")},
 	// What to cover when the agency interviews a candidate itself, before
-	// putting them forward (never salary, as above).
+	// putting them forward (never salary, which only roles that see it may read).
 	{name: "candidate_internal_interview", label: "Candidate internal interview", defaults: opts(
 		"background", "Background and experience", "motivation", "Motivation and reasons for moving",
 		"skills", "Skills and achievements", "fit", "Fit for the role and culture",

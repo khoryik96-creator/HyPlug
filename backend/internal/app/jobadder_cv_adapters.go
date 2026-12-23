@@ -19,8 +19,8 @@ type jobadderCVReader struct{ d *documents.Module }
 
 func (r jobadderCVReader) CleanText(text string) string { return documents.CleanExtractedText(text) }
 
-func (r jobadderCVReader) ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer) (api.DocumentParseCvJob, error) {
-	return r.d.ReadingOf(ctx, tx, tenantID, text, fileName, kept)
+func (r jobadderCVReader) ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer, ask bool) (api.DocumentParseCvJob, error) {
+	return r.d.ReadingOf(ctx, tx, tenantID, text, fileName, kept, ask)
 }
 
 func (r jobadderCVReader) Grounded(ctx context.Context, tx pgx.Tx, text, fileName string, profile api.ParsedProfile) (api.ParsedProfile, error) {

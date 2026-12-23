@@ -11,9 +11,9 @@ const note = (id: string, kind: Note["kind"], body: string, at: string): Note =>
   id, subjectType: "candidate", subjectId: "cand_1", kind, body, sensitive: false, authorId: "usr_1", authorName: "Aina Rahman", createdAt: at, mentions: [], attendees: [], version: 1,
 });
 
-const serve = (notes: Note[]) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+const serve = (notes: Note[], later: object[] = []) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
   path === "/v1/notes" ? { hiddenSensitive: 0, items: notes }
-    : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [{ id: "scl_2", kind: "screening", calledOn: "2026-12-02", calledBy: "usr_1", calledByName: "Aina",
+    : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [...later, { id: "scl_2", kind: "screening", calledOn: "2026-12-02", calledBy: "usr_1", calledByName: "Aina",
       noteId: "note_2", salaryRecorded: true, createdAt: "2026-12-02T09:00:00Z",
       salarySnapshot: { currentSalary: { amount: "8500", currency: "MYR", period: "month" }, expectedSalary: null, salaryNotes: null } }] }
       : {},
@@ -32,6 +32,21 @@ it("shows the last screening call beside an update call, with the salary given o
   expect(within(box).getByText("Contract role")).toBeTruthy();
   expect(within(box).queryByText("An older call")).toBeNull(); // the last one only
   expect(await within(box).findByText("RM 8,500 / month")).toBeTruthy();
+  expect(within(box).queryByText(/Salary updated since/)).toBeNull();
+});
+
+it("says when a later update call changed the salary, so its own is not taken for the one now (1.257.0)", async () => {
+  const update = { id: "scl_3", kind: "update_call", calledOn: "2026-12-04", calledBy: "usr_2", calledByName: "Hafiz", noteId: "note_3", createdAt: "2026-12-04T09:00:00Z",
+    salarySnapshot: { currentSalary: null, expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month" } } };
+  const notes = [note("note_2", "screening", "RFL: Contract role", "2026-12-02T09:00:00Z")];
+  serve(notes, [{ ...update, salaryRecorded: true }]);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read", "candidates.compensation:read"]} />);
+  expect(await screen.findByText("Salary updated since, on the update call of 4 Dec 2026 by Hafiz.")).toBeTruthy();
+  cleanup();
+  serve(notes, [{ ...update, salaryRecorded: false }]); // a call without a salary, or an older one's kept off the profile
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read", "candidates.compensation:read"]} />);
+  expect(await screen.findByText("RM 8,500 / month")).toBeTruthy();
+  expect(screen.queryByText(/Salary updated since/)).toBeNull();
 });
 
 it("shows nothing without a screening call, or to a role that may not read notes", async () => {

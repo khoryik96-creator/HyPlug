@@ -28,22 +28,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's request)
 - Next: build, review, merge when green.
 
-### JobAdder: bring in everyone in one press (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bring-in-all (stands on claude/import-no-ai)
-- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (owner's request)
-- Next: background run with progress, pause and stop; then review, PR and merge after claude/import-no-ai and the Waiting list branch.
-
-### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-contact-cleanup
-- Touches: ai/src/hiringplug_ai/cvstudio*.py, jobs/format_studio.py, jobs/render_studio.py; then cvformats module and its screens
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (urgent, owner's request)
-- Next: review, checks, merge, server update.
-
 ### Job description beside the CV on screening and update calls (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/call-job-description
@@ -78,14 +62,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: drill, second way of reading, testers who try to break it, review, PR after the self-healing one.
 
-### A JobAdder migration never uses up the AI quota (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/import-no-ai
-- Touches: jobadder module (reading the archive's CVs, bringing people in, making records live), documents (how an imported CV is read), matching (the new-CV check's queue), the archive's CV check page
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: imports read CVs by the free rules only unless an owner gives the AI a fixed budget; nothing imported queues a paid check; an answer paid for once is never paid again when the person is brought in. Tests, review, PR, merge when green.
-
 ### Today list: Done on every row, and an archive of what was done, kept 30 days (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/today-done-archive
@@ -118,3 +94,10 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
 
+### JobAdder: bring in everyone in one press (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bring-in-all (stands on claude/tonight-dec-23, PR 253)
+- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: finish the build, review, PR and merge after PR 253 (migration 00350).

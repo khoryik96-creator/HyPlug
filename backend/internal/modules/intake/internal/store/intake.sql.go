@@ -35,7 +35,7 @@ func (q *Queries) FinishItem(ctx context.Context, arg FinishItemParams) error {
 }
 
 const getImport = `-- name: GetImport :one
-SELECT id, tenant_id, source, created_by, created_at FROM cv_import WHERE id = $1 AND created_by = app_current_user()
+SELECT id, tenant_id, source, created_by, created_at, read_free FROM cv_import WHERE id = $1 AND created_by = app_current_user()
 `
 
 func (q *Queries) GetImport(ctx context.Context, id string) (CvImport, error) {
@@ -47,19 +47,25 @@ func (q *Queries) GetImport(ctx context.Context, id string) (CvImport, error) {
 		&i.Source,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.ReadFree,
 	)
 	return i, err
 }
 
 const insertImport = `-- name: InsertImport :one
 
-INSERT INTO cv_import (tenant_id, source, created_by) VALUES (app_current_tenant(), $1, app_current_user())
-RETURNING id, tenant_id, source, created_by, created_at
+INSERT INTO cv_import (tenant_id, source, read_free, created_by) VALUES (app_current_tenant(), $1, $2, app_current_user())
+RETURNING id, tenant_id, source, created_by, created_at, read_free
 `
 
+type InsertImportParams struct {
+	Source   string
+	ReadFree bool
+}
+
 // Queries owned by the intake module. Run inside a tenant-scoped transaction.
-func (q *Queries) InsertImport(ctx context.Context, source string) (CvImport, error) {
-	row := q.db.QueryRow(ctx, insertImport, source)
+func (q *Queries) InsertImport(ctx context.Context, arg InsertImportParams) (CvImport, error) {
+	row := q.db.QueryRow(ctx, insertImport, arg.Source, arg.ReadFree)
 	var i CvImport
 	err := row.Scan(
 		&i.ID,
@@ -67,6 +73,7 @@ func (q *Queries) InsertImport(ctx context.Context, source string) (CvImport, er
 		&i.Source,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.ReadFree,
 	)
 	return i, err
 }
@@ -124,7 +131,7 @@ func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) (CvImpor
 }
 
 const listImports = `-- name: ListImports :many
-SELECT id, tenant_id, source, created_by, created_at FROM cv_import WHERE created_by = app_current_user() ORDER BY created_at DESC, id DESC LIMIT 30
+SELECT id, tenant_id, source, created_by, created_at, read_free FROM cv_import WHERE created_by = app_current_user() ORDER BY created_at DESC, id DESC LIMIT 30
 `
 
 // The user's latest imports.
@@ -143,6 +150,7 @@ func (q *Queries) ListImports(ctx context.Context) ([]CvImport, error) {
 			&i.Source,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.ReadFree,
 		); err != nil {
 			return nil, err
 		}

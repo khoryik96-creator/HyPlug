@@ -230,7 +230,7 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 			assert.False(t, row.Typed)
 		}
 		for _, amount := range []string{"12000", "9600", "8000", "6720"} {
-			assert.False(t, strings.Contains(string(res.Body), amount), "no %s in the answer", amount)
+			assert.False(t, strings.Contains(withoutIDsAndTimes(string(res.Body)), amount), "no %s in the answer", amount)
 		}
 		assert.Equal(t, http.StatusForbidden, typeForecast(a, recruiter.Token, bea, "1", "MYR").Status)
 		assert.Equal(t, http.StatusForbidden, a.request(http.MethodDelete, "/v1/reports/forecast/candidates/"+bea.Id, recruiter.Token, nil).Status)

@@ -103,3 +103,11 @@ SELECT pg_advisory_xact_lock(hashtextextended('ai-usage-alerts:' || app_current_
 -- name: ForgetLevels :exec
 DELETE FROM ai_usage_alert WHERE month = @month::date
   AND ((level = 100 AND NOT @reached::boolean) OR (level < 100 AND NOT @warned::boolean));
+
+-- What one use of a feature takes on average: of its last 200 uses (failed
+-- attempts aside), and how many those were.
+-- name: AverageUse :one
+SELECT count(*)::int AS uses, coalesce(avg(u.tokens), 0)::bigint AS tokens FROM (
+  SELECT input_tokens + output_tokens AS tokens FROM ai_use
+  WHERE feature = @feature AND run_key NOT LIKE 'attempt-%' AND used_at >= @since
+  ORDER BY used_at DESC LIMIT 200) u;

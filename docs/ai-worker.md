@@ -191,7 +191,11 @@ text's fingerprint and the reader (`document_reading`). When the same text is
 read again (a newer reader, "Read again"), Go sends them back with the job,
 even with the allowance used up while the AI is on; the worker answers a
 question asked again word for word from them (no tokens) and asks the AI only
-what is new (another industry list, more of the CV), with `useAi`.
+what is new (another industry list, more of the CV), with `useAi`. Where it
+may not ask, or gets no answer, what the AI said of that text before stands,
+whatever the question was word for word then (`earlier`, 1.254.15), so an
+answer paid for in the JobAdder archive still serves once the person is
+brought in and an industry was added meanwhile.
 
 **The JD's details** (`jobs/jd_ai.py`, `job.read_jd` with `useAi`): the AI
 reads the title, hiring company, location, country, work type and
@@ -510,7 +514,36 @@ then CV Studio's renderer lays it out as in step 5, and a blind one (its
 `identity` set: the candidate's name, email and phone as HyPlug holds them) is
 swept as in step 6. The Word file, or why not, goes back as
 `cv.studio_rendered`; Go checks a blind one again and saves it in place of the
-formatted CV it was made from. What the CV says is never logged.
+formatted CV it was made from. Contact details are swept as when a CV is
+formatted, with every phone, email and profile known to be the candidate's
+(`reach`), and what the CV then says goes back too when something was taken out
+(`cv`), for Go to keep in the edit's place. What the CV says is never logged.
+
+### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.14)
+
+After the update to 1.254.14 the server looks once through the formatted CVs
+already made (`cv.contact_check`, five at a time, one batch after the other).
+Each batch goes to the worker as `cv.find_contacts`: what each CV says as
+kept, or its file's text where that is not kept, with what is known to reach
+the candidate by. No AI is asked: `cvstudio_contacts.shown_by` tells what the
+sweep that lays a CV out would take out of it, so what is found is what is
+cleaned, and gone once it is: a text of several lines is read whole and line by
+line, and swept until nothing in it reads as one. A blind CV's line of blanked
+details read as a job counts too. Two cases are told but not cleaned. A job or
+school whose dates only look odd ("Part 1-2", figures with a 0 in front), with
+nothing else on it that reaches anyone, may be real, so it stays and the CV is
+left to a person. So
+does a number that may be a registration's (`contact_doubt`): Go asks for such
+a CV with `earlier` set, which a person's own edit has not. A number that is
+not known and has no "+" or 0 in front ("WhatsApp me on 9553 9081",
+"60125539081") is told too when it stands after a phone's words, beside the
+candidate's name or alone in its field; it is taken out only right beside an
+email or another sure detail. In a CV cleaned of the rest it is found again, so
+that CV is a person's to do. (`shown_in` is for
+a file's text, where a number counts only when it is the candidate's; Go takes
+out what the agency's own templates say first.) Only the kinds
+found go back (`cv.contacts_found`), never the detail. Go then lists the CV and
+has it laid out again (`cv.render_studio`), or leaves it to a person.
 
 ### Blind job ads, CV Studio's way (built: `jd.blind`)
 
@@ -710,7 +743,13 @@ right people first more often (NDCG@10 0.875 against 0.835), at the same
 speed and size. It has its own slot (`job_claim_kinds`), so
 searches are read in a moment even while CVs are being read; searches first.
 The other slots never take its jobs (`job_claim_except_kinds`), so reading a
-whole company in the background never holds up CV reading or AI jobs. The
+whole company in the background never holds up CV reading or AI jobs. Nor
+does an import (1.254.15): with two general slots or more, only the last one
+takes upkeep and an import's work (`p_lowest` of `job_claim_except_kinds`,
+migration 00346), so a CV someone uploads finds a slot while thousands from an
+import are read, some of them waiting on the paid AI. That slot takes upkeep
+(priority `low`, such as formatted CVs' previews made again) before the
+import's (`lowest`), so upkeep that queues a few at a time goes on meanwhile. The
 model uses at most half the cores (up to 4), without spinning while idle, and
 reads texts in batches of about the same length.
 
@@ -910,6 +949,13 @@ queued within the allowance makes no call once the month's, today's or its
 feature's own limit is reached meanwhile. A reached limit raises
 `AllowanceReachedError`, a `PaidAIPausedError`, handled as paid AI paused
 below (the rules alone, or an answer saying which limit).
+
+The JobAdder archive's résumés are read by the rules; where an owner or admin
+gave the AI a budget for some of them (1.254.15), the worker first takes the
+most a résumé's calls could use from it (`jobadder_cv_ai_take()`, migration
+00346, `cv_budget.py`), and reads by the rules alone when it is not covered or
+cannot be asked. Besides the queue, the paid-AI switch, the heartbeat and
+`ai_allowance_reached()`, it is the only thing the worker's role may call.
 
 What a failed attempt spent is reported (`ai.attempt_spent`, with the
 attempt's own `attemptId`, so a job tried again from attempt 1 counts each

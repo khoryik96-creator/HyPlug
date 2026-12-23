@@ -27,16 +27,18 @@ export const baseOf = (c: Candidate): Base => ({
  *  a work authorization's status, basis and note, a notice period's number and unit. */
 const ASKED = [["nationality"], ["waStatus", "waBasis", "waNote"], ["noticeValue", "noticeUnit"]] as const;
 /** A salary figure goes with its currency, period and wording (1.146.1): never one side's amount in the other's currency. */
-const FIGURES: (keyof SalaryFormState)[][] = [
-  ["currentAmount", "currentCurrency", "currentPeriod", "currentDescription", "currentNeedsReview"],
-  ["expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod", "expectedDescription", "expectedNeedsReview"],
-];
+export const CURRENT: (keyof SalaryFormState)[] = ["currentAmount", "currentCurrency", "currentPeriod", "currentDescription", "currentNeedsReview"];
+export const EXPECTED: (keyof SalaryFormState)[] = ["expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod", "expectedDescription", "expectedNeedsReview"];
+const FIGURES = [CURRENT, EXPECTED];
 
 export interface Draft {
   profile: CandidateFormState;
   availability: Availability | null;
   salary: SalaryFormState;
 }
+
+/** A draft over a newer version of the candidate (rebase). */
+export type Rebased = Draft & { base: Base; clash: boolean };
 
 /**
  * The draft on top of the newer version: each field typed on the call is kept,
@@ -45,7 +47,7 @@ export interface Draft {
  * was changed both here and there, to different values (what was typed is
  * kept, to be looked at).
  */
-export function rebase(old: Base, fresh: Candidate, draft: Draft): Draft & { base: Base; clash: boolean } {
+export function rebase(old: Base, fresh: Candidate, draft: Draft): Rebased {
   const base = baseOf(fresh);
   let clash = false;
   /** Into out (theirs, as it comes), each group typed on the call, from mine. */

@@ -10,6 +10,35 @@ import (
 	"time"
 )
 
+const automationNames = `-- name: AutomationNames :many
+SELECT id, name FROM automation WHERE id = ANY($1::text[])
+`
+
+type AutomationNamesRow struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) AutomationNames(ctx context.Context, ids []string) ([]AutomationNamesRow, error) {
+	rows, err := q.db.Query(ctx, automationNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AutomationNamesRow
+	for rows.Next() {
+		var i AutomationNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteAutomation = `-- name: DeleteAutomation :execrows
 DELETE FROM automation WHERE id = $1
 `
@@ -48,6 +77,53 @@ type DeleteSubjectRemindersParams struct {
 func (q *Queries) DeleteSubjectReminders(ctx context.Context, arg DeleteSubjectRemindersParams) error {
 	_, err := q.db.Exec(ctx, deleteSubjectReminders, arg.SubjectType, arg.SubjectIds)
 	return err
+}
+
+const doneTasksSince = `-- name: DoneTasksSince :many
+SELECT id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id FROM recruiter_task
+WHERE user_id = $1 AND done_at > $2::timestamptz
+ORDER BY done_at DESC, id DESC LIMIT 5000
+`
+
+type DoneTasksSinceParams struct {
+	UserID string
+	Since  time.Time
+}
+
+// A user's tasks ticked off since a moment, wherever they ticked them (the
+// Today list's Archive, 1.259.0), newest first.
+func (q *Queries) DoneTasksSince(ctx context.Context, arg DoneTasksSinceParams) ([]RecruiterTask, error) {
+	rows, err := q.db.Query(ctx, doneTasksSince, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecruiterTask
+	for rows.Next() {
+		var i RecruiterTask
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UserID,
+			&i.Title,
+			&i.DueOn,
+			&i.ApplicationID,
+			&i.RunID,
+			&i.AutomationName,
+			&i.DoneAt,
+			&i.CreatedAt,
+			&i.NoteID,
+			&i.SubjectType,
+			&i.SubjectID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const dueTasks = `-- name: DueTasks :many
@@ -159,9 +235,10 @@ func (q *Queries) EnsureSettings(ctx context.Context) (AutomationSetting, error)
 const finishRun = `-- name: FinishRun :one
 UPDATE automation_run SET status = $1, detail = $2,
   finished_at = CASE WHEN $1::text = 'to_approve' THEN NULL ELSE now() END,
+  waiting_since = CASE WHEN $1::text = 'to_approve' THEN now() ELSE waiting_since END,
   finished_by = $3
 WHERE id = $4
-RETURNING id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by
+RETURNING id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by, waiting_since
 `
 
 type FinishRunParams struct {
@@ -192,6 +269,7 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (Automatio
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.FinishedBy,
+		&i.WaitingSince,
 	)
 	return i, err
 }
@@ -233,7 +311,7 @@ func (q *Queries) GetAutomation(ctx context.Context, id string) (Automation, err
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by FROM automation_run WHERE id = $1
+SELECT id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by, waiting_since FROM automation_run WHERE id = $1
 `
 
 func (q *Queries) GetRun(ctx context.Context, id string) (AutomationRun, error) {
@@ -252,6 +330,7 @@ func (q *Queries) GetRun(ctx context.Context, id string) (AutomationRun, error) 
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.FinishedBy,
+		&i.WaitingSince,
 	)
 	return i, err
 }
@@ -454,7 +533,7 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT r.id, r.tenant_id, r.automation_id, r.subject_type, r.subject_id, r.application_id, r.due_at, r.status, r.detail, r.created_at, r.finished_at, r.finished_by, a.name AS automation_name, a.actions, a.created_by AS automation_by
+SELECT r.id, r.tenant_id, r.automation_id, r.subject_type, r.subject_id, r.application_id, r.due_at, r.status, r.detail, r.created_at, r.finished_at, r.finished_by, r.waiting_since, a.name AS automation_name, a.actions, a.created_by AS automation_by
 FROM automation_run r JOIN automation a ON a.tenant_id = r.tenant_id AND a.id = r.automation_id
 WHERE ($1::text IS NULL OR r.status = $1::text)
 ORDER BY CASE WHEN r.status = 'scheduled' THEN r.due_at END, r.id DESC
@@ -474,6 +553,7 @@ type ListRunsRow struct {
 	CreatedAt      time.Time
 	FinishedAt     *time.Time
 	FinishedBy     *string
+	WaitingSince   *time.Time
 	AutomationName string
 	Actions        []byte
 	AutomationBy   string
@@ -501,6 +581,7 @@ func (q *Queries) ListRuns(ctx context.Context, status *string) ([]ListRunsRow, 
 			&i.CreatedAt,
 			&i.FinishedAt,
 			&i.FinishedBy,
+			&i.WaitingSince,
 			&i.AutomationName,
 			&i.Actions,
 			&i.AutomationBy,
@@ -558,7 +639,7 @@ func (q *Queries) ListTasks(ctx context.Context, userID string) ([]RecruiterTask
 }
 
 const lockRun = `-- name: LockRun :one
-SELECT id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by FROM automation_run WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by, waiting_since FROM automation_run WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockRun(ctx context.Context, id string) (AutomationRun, error) {
@@ -577,6 +658,7 @@ func (q *Queries) LockRun(ctx context.Context, id string) (AutomationRun, error)
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.FinishedBy,
+		&i.WaitingSince,
 	)
 	return i, err
 }
@@ -773,7 +855,7 @@ INSERT INTO automation_run (tenant_id, automation_id, subject_type, subject_id, 
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5)
 ON CONFLICT (automation_id, subject_id) DO UPDATE SET due_at = EXCLUDED.due_at
   WHERE automation_run.status = 'scheduled' AND automation_run.due_at <> EXCLUDED.due_at
-RETURNING id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by
+RETURNING id, tenant_id, automation_id, subject_type, subject_id, application_id, due_at, status, detail, created_at, finished_at, finished_by, waiting_since
 `
 
 type ScheduleRunParams struct {
@@ -808,6 +890,7 @@ func (q *Queries) ScheduleRun(ctx context.Context, arg ScheduleRunParams) (Autom
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.FinishedBy,
+		&i.WaitingSince,
 	)
 	return i, err
 }
@@ -876,6 +959,49 @@ func (q *Queries) SkipScheduledRun(ctx context.Context, arg SkipScheduledRunPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const tasksByIDs = `-- name: TasksByIDs :many
+SELECT id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id FROM recruiter_task WHERE user_id = $1 AND id = ANY($2::text[])
+`
+
+type TasksByIDsParams struct {
+	UserID string
+	Ids    []string
+}
+
+func (q *Queries) TasksByIDs(ctx context.Context, arg TasksByIDsParams) ([]RecruiterTask, error) {
+	rows, err := q.db.Query(ctx, tasksByIDs, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecruiterTask
+	for rows.Next() {
+		var i RecruiterTask
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UserID,
+			&i.Title,
+			&i.DueOn,
+			&i.ApplicationID,
+			&i.RunID,
+			&i.AutomationName,
+			&i.DoneAt,
+			&i.CreatedAt,
+			&i.NoteID,
+			&i.SubjectType,
+			&i.SubjectID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateAutomation = `-- name: UpdateAutomation :one

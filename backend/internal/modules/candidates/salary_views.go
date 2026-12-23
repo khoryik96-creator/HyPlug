@@ -2,10 +2,11 @@ package candidates
 
 // Who was shown a salary: a candidate's page with their salary (and the
 // candidate a change sends back with it: a profile change, their history, a
-// merge, a screening call that did not set it), their screening calls'
+// merge, a screening call that did not set it, an update call), their calls'
 // salaries, a list or search page with salaries and an export with them
-// are each counted (salaryview), in the transaction that read them. What other modules read through this module's public API (the
-// AI, emails, formatted CVs) is counted where they show it, if at all.
+// are each counted (salaryview), in the transaction that read them. What
+// other modules read through this module's public API (the AI, emails,
+// formatted CVs) is counted where they show it, if at all.
 
 import (
 	"context"

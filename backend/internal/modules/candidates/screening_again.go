@@ -23,12 +23,17 @@ import (
 // screeningPrint says what was said on the call, to tell a change since (""
 // for one with no save key). The profile and the salary are compared with
 // what they are now instead: a form brought back after a reload no longer
-// sends what the first try already changed.
+// sends what the first try already changed. A screening call's says no kind,
+// as before there were others: one saved then is known when sent again.
 func screeningPrint(id string, in Screening) string {
 	if in.SaveKey == "" {
 		return ""
 	}
-	return saveonce.Print(id, in.Notes, in.Sensitive, in.Transcript, in.Outcome, in.Reminders, in.CalledOn, in.CalledBy)
+	said := []any{id, in.Notes, in.Sensitive, in.Transcript, in.Outcome, in.Reminders, in.CalledOn, in.CalledBy}
+	if in.Kind == CallUpdate {
+		said = append(said, in.Kind)
+	}
+	return saveonce.Print(said...)
 }
 
 // screenedAlready is the call this person kept under the save key, with the
@@ -44,6 +49,13 @@ func (s *Service) screenedAlready(ctx context.Context, tx pgx.Tx, p authz.Princi
 	}
 	call, err := q.ScreeningCallSavedUnder(ctx, in.SaveKey)
 	if database.IsNoRows(err) {
+		if in.Kind == CallUpdate && s.notes != nil { // kept as a note alone, by a page from before 1.257.0
+			if noted, err := s.notes.SavedUnder(ctx, tx, in.SaveKey); err != nil {
+				return nil, err
+			} else if noted {
+				return nil, saveonce.Changed()
+			}
+		}
 		return nil, nil //nolint:nilnil // the first try
 	}
 	if err != nil {
@@ -67,18 +79,30 @@ func (s *Service) screenedAlready(ctx context.Context, tx pgx.Tx, p authz.Princi
 	if err := loadCallSalaries(ctx, tx, calls); err != nil {
 		return nil, err
 	}
-	before := fromRow(row).Profile
-	after, errs := NormalizeProfile(in.Patch.Apply(before), s.phoneRegion)
-	if deref(call.SavePrint) != print || len(errs) > 0 || len(audit.Diff(profileFields(before), profileFields(after))) > 0 ||
-		(in.Salary != nil && p.Can(api.PermissionCandidatesCompensationRead) && !sameSalary(calls[0].SalarySnapshot, *in.Salary)) {
-		return nil, saveonce.Changed()
-	}
-	out := ScreeningResult{NoteID: call.NoteID, TranscriptNoteID: call.TranscriptNoteID, SalaryApplied: call.SalaryRecorded, Call: calls[0],
-		SourceKept: in.Source != nil && deref(before.Source) != *in.Source}
-	if out.View, err = s.loadView(ctx, tx, s.users, p, fromRow(row)); err != nil {
+	view, err := s.loadView(ctx, tx, s.users, p, fromRow(row))
+	if err != nil {
 		return nil, err
 	}
-	return &out, s.pageShown(ctx, tx, out.View)
+	kept, salaryApplied := calls[0].SalarySnapshot, call.SalaryRecorded
+	salaryAsKept := in.Salary == nil || !p.Can(api.PermissionCandidatesCompensationRead)
+	switch {
+	case salaryAsKept:
+	case in.Kind == CallUpdate:
+		salaryAsKept = saidAgain(kept, view.Compensation, *in.Salary)
+		salaryApplied = salaryApplied || kept == nil // it was the profile's already
+	default:
+		salaryAsKept = sameSalary(kept, *in.Salary)
+	}
+	before := fromRow(row).Profile
+	changed := in.Patch.Apply(before)
+	after, errs := NormalizeProfile(changed, s.phoneRegion)
+	profileAsNow := altersNothing(before, changed) || len(errs) == 0 && len(audit.Diff(profileFields(before), profileFields(after))) == 0
+	if deref(call.SavePrint) != print || !profileAsNow || !salaryAsKept {
+		return nil, saveonce.Changed()
+	}
+	out := ScreeningResult{View: view, NoteID: call.NoteID, TranscriptNoteID: call.TranscriptNoteID, SalaryApplied: salaryApplied, Call: calls[0],
+		SourceKept: in.Source != nil && deref(before.Source) != *in.Source}
+	return &out, s.pageShown(ctx, tx, view)
 }
 
 // sameSalary reports whether a salary sent again is the one kept with the
@@ -87,9 +111,14 @@ func sameSalary(kept *api.ScreeningSalarySnapshot, sent SalaryInput) bool {
 	if kept == nil {
 		return false
 	}
-	current, expected := salaryFromAPI(api.CompensationUpdate{CurrentSalary: kept.CurrentSalary, ExpectedSalary: kept.ExpectedSalary})
-	return sameAmount(current, sent.Current) && sameRange(expected, sent.Expected) &&
-		(!sent.SalaryNotes.Set || deref(valueOrNil(kept.SalaryNotes)) == deref(sent.SalaryNotes.Value))
+	k := fromSnapshot(*kept)
+	return sameAmount(k.Current, sent.Current) && sameRange(k.Expected, sent.Expected) &&
+		(!sent.SalaryNotes.Set || deref(k.SalaryNotes) == deref(sent.SalaryNotes.Value))
+}
+
+func fromSnapshot(s api.ScreeningSalarySnapshot) Compensation {
+	current, expected := salaryFromAPI(api.CompensationUpdate{CurrentSalary: s.CurrentSalary, ExpectedSalary: s.ExpectedSalary})
+	return Compensation{Current: current, Expected: expected, SalaryNotes: valueOrNil(s.SalaryNotes)}
 }
 
 func sameAmount(a, b *SalaryAmount) bool {

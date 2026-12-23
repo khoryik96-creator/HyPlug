@@ -16,6 +16,18 @@ group("logged screening calls in the timeline", () => {
   });
 });
 
+group("logged update calls in the timeline", () => {
+  const recorded = (changes: Record<string, unknown>) => describe(entry("candidate.update_call_recorded", { calledOn: "2026-12-23", note: true, noticePeriod: false, salary: false, salarySentButOlder: false, ...changes }));
+  it("says what of the profile the call changed, never the values", () => {
+    expect(recorded({ noticePeriod: true, salary: true })).toBe("logged an update call on 23 Dec 2026 and updated the notice period and salary");
+    expect(recorded({ salary: true })).toBe("logged an update call on 23 Dec 2026 and updated the salary");
+    expect(recorded({ noticePeriod: true, salarySentButOlder: true }))
+      .toBe("logged an update call on 23 Dec 2026 and updated the notice period (its salary was kept with the call; a later call's salary stays current)");
+    expect(recorded({})).toBe("logged an update call on 23 Dec 2026");
+    expect(describe(entry("candidate.update_call_removed", { callId: "scl_1", noteId: "note_1" }))).toBe("removed an update call (its note was deleted): it no longer counts as a call");
+  });
+});
+
 group("client shortlist links in the timeline", () => {
   it("says what the recruiter and the client did", () => {
     expect(describe(entry("client_shortlist.created", { candidates: 2, emailedTo: "aisyah@maju.test" })))

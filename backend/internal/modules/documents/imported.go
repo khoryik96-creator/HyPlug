@@ -1,0 +1,198 @@
+package documents
+
+// CVs that came with an import (1.254.15): JobAdder's archive brought in, or
+// very many files dropped at once and given to the free rules. A migration of
+// 80,000 people must not use the company's AI up, so the free rules alone
+// read them (read_free), until a person asks for one to be read again
+// (Parse), and after everyone's own work in the queue, unless someone waits
+// for that one (Imported.Waited, lookedAt); and nothing paid ever starts
+// by itself from them (imported: no fit score, no check of a new profile).
+// What the AI answered about the very same text elsewhere is given back,
+// never paid twice, also when it answers after they were brought in.
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+)
+
+// Imported is what is known of a CV that came with an import: what the AI
+// answered about its text before (AiAnswer rows as JSON; none: ""), and
+// whether someone waits for it (a person brought in on their own, files
+// dropped on Import profiles).
+type Imported struct {
+	TextSHA256 string
+	Answers    []byte
+	Waited     bool
+}
+
+// rank is where a new CV's first jobs go in the queue (nil: one uploaded):
+// an import's after everything else, unless someone waits for that one. What
+// follows them keeps their place (rankOf).
+func (i *Imported) rank() int {
+	if i == nil || i.Waited {
+		return jobqueue.RankNormal
+	}
+	return jobqueue.RankImport
+}
+
+// keep saves what the AI answered before with the document, for its first
+// reading (keptAnswers gives it back when its text is the same).
+func (i *Imported) keep(ctx context.Context, q *store.Queries, documentID string) error {
+	if i == nil || !answered(i.Answers) || i.TextSHA256 == "" {
+		return nil
+	}
+	return q.SaveReading(ctx, store.SaveReadingParams{DocumentID: documentID, TextSha256: i.TextSHA256, Reader: readerWaiting, AiAnswers: i.Answers})
+}
+
+// readerWaiting is a document_reading's reader while its answers were handed
+// over and no reading has ended with them yet.
+const readerWaiting = "archive"
+
+// GiveAnswers hands a candidate's CV what the paid AI answered about its text
+// elsewhere, after it was added (the archive's reading of it ended once they
+// were brought in), in the caller's transaction, and has it read again with
+// that: nothing new is asked, nothing paid. One that has the AI's answers
+// about that text already keeps its own.
+func (m *Module) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Imported) error {
+	return m.service.giveAnswers(ctx, tx, tenantID, documentID, known)
+}
+
+func (s *Service) giveAnswers(ctx context.Context, tx pgx.Tx, tenantID, id string, known Imported) error {
+	if !answered(known.Answers) || known.TextSHA256 == "" {
+		return nil
+	}
+	q := store.New(tx)
+	if _, err := q.LockDocument(ctx, id); database.IsNoRows(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	row, err := q.GetDocument(ctx, id)
+	if err != nil {
+		return err
+	}
+	read := hasText(row.ExtractedText)
+	if read && TextFingerprint(*row.ExtractedText) != known.TextSHA256 {
+		return nil // its text is another here: they are not about it
+	}
+	own, err := q.GetReading(ctx, id)
+	if err != nil && !database.IsNoRows(err) {
+		return err
+	}
+	if err == nil && own.TextSha256 == known.TextSHA256 && answered(own.AiAnswers) {
+		return nil
+	}
+	if err := known.keep(ctx, q, id); err != nil {
+		return err
+	}
+	if !read || row.BinnedAt != nil {
+		return nil // read with them once its text is in, or once it is back and asked for
+	}
+	if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil || active {
+		return err // that reading was queued without them: read again when it ends (answersWaiting)
+	}
+	if err := s.queueParse(ctx, tx, tenantID, row, jobqueue.RankImport); err != nil {
+		return err
+	}
+	return audit.Record(ctx, tx, audit.Entry{Action: "document.parse_requested", EntityType: "document", EntityID: id, Changes: map[string]any{"via": "jobadder"}})
+}
+
+// answersWaiting says whether the AI's answers about a document's text were
+// handed over while it was being read without them (used: those it took).
+func answersWaiting(ctx context.Context, q *store.Queries, row store.Document, used *[]api.AiAnswer) (bool, error) {
+	if used != nil && len(*used) > 0 {
+		return false, nil
+	}
+	r, err := q.GetReading(ctx, row.ID)
+	if database.IsNoRows(err) {
+		return false, nil
+	}
+	return err == nil && r.Reader == readerWaiting && answered(r.AiAnswers) && r.TextSha256 == TextFingerprint(*row.ExtractedText), err
+}
+
+// answered: some answers are there (rows of AiAnswer as JSON).
+func answered(answers []byte) bool {
+	var list []json.RawMessage
+	return json.Unmarshal(answers, &list) == nil && len(list) > 0
+}
+
+// cvChanged tells whoever works on what a candidate sent (whenRead: their
+// open jobs scored again, a new profile checked against the open jobs) that a
+// CV of theirs was read, or moved to or from formatted. Nothing paid starts
+// by itself from a CV that came with an import: not for this one, whoever
+// had it read again or tagged it, nor when one is what that work would read
+// (their newest).
+func (s *Service) cvChanged(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document) error {
+	if row.Imported {
+		return nil
+	}
+	imported, err := store.New(tx).LatestCvImported(ctx, row.CandidateID)
+	if err != nil && !database.IsNoRows(err) || imported {
+		return err
+	}
+	for _, hook := range s.whenRead {
+		if err := hook(ctx, tx, tenantID, row.CandidateID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AddImported is AddFileAs for a CV that came with an import.
+func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, known Imported) (documentID string, undo func(), err error) {
+	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
+}
+
+// readWithAI says whether the paid AI had a part in what a reading found
+// (its parser, e.g. rules@17+ai-history): an import's too, when what it
+// answered in the archive was given back.
+func readWithAI(parser *string) bool { return parser != nil && strings.Contains(*parser, "+ai") }
+
+// rankOf is where a CV's next job goes in the queue: where the one before it
+// was, and no later than people's own work when the CV is not an import's
+// (or a person asked for it since).
+func rankOf(row store.Document, before int) int {
+	if row.ReadFree {
+		return before
+	}
+	return min(before, jobqueue.RankNormal)
+}
+
+// lookedAt moves what is still to be made of these CVs (their text, details
+// and PDF copy) up to people's own work: someone looks at them, and one
+// brought in with thousands of others would wait behind them for hours.
+func lookedAt(ctx context.Context, tx pgx.Tx, docs []Document) error {
+	var waited []string
+	for _, d := range docs {
+		if beingRead(d) || (d.PdfStatus != nil && *d.PdfStatus == string(api.PdfStatusQueued)) {
+			waited = append(waited, d.ID)
+		}
+	}
+	return jobqueue.Raise(ctx, tx, slices.Concat(readingKinds, pdfKinds), "documentId", waited, jobqueue.RankNormal)
+}
+
+// mayAsk says whether a reading may ask the paid AI now (use: wanted, the AI
+// on and allowance left), whether the AI is on at all (what it answered
+// before still serves then), and which AI it is.
+func (s *Service) mayAsk(ctx context.Context, tx pgx.Tx, tenantID string, wanted bool) (ai *api.AiAccess, use, on bool, err error) {
+	if s.ai == nil {
+		return nil, false, false, nil
+	}
+	if wanted {
+		if ai, use, err = s.ai.Allowed(ctx, tx, tenantID, "cv_reading"); err != nil || use {
+			return ai, use, use, err
+		}
+	}
+	ai, on, err = s.ai.Access(ctx, tx)
+	return ai, false, on, err
+}

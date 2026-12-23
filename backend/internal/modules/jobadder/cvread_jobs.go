@@ -1,8 +1,8 @@
 package jobadder
 
 // The CV check, step 2 (1.206.0): the AI worker's results. A résumé's text
-// is kept beside its archive person and read as a CV's is (the rules, the
-// AI only as a CV's reading would use it); what comes back is grounded in
+// is kept beside its archive person and read by the rules (and the paid AI
+// where an owner or admin chose it, cvai.go); what comes back is grounded in
 // the text, kept, and each field sorted against JobAdder's (SortFields). A
 // person's earlier decision on the same values stays theirs. Audited with
 // ids, counts and field names only.
@@ -81,7 +81,7 @@ func (s *Service) queueCVRead(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	if err := q.SaveJobadderCvText(ctx, store.SaveJobadderCvTextParams{PersonID: row.PersonID, Text: &text, TextSha256: &sha}); err != nil {
 		return err
 	}
-	how, err := s.deps.Reader.ReadingOf(ctx, tx, tenantID, text, row.FileName, kept)
+	how, err := s.deps.Reader.ReadingOf(ctx, tx, tenantID, text, row.FileName, kept, row.AiBudgetID != nil)
 	if err != nil {
 		return err
 	}
@@ -100,6 +100,9 @@ func (s *Service) saveCVReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 		return err
 	}
 	q := store.New(tx)
+	if err := q.HoldJobadderPerson(ctx, r.PersonId); err != nil { // being brought in now: that ends first
+		return err
+	}
 	row, err := q.GetJobadderCvReading(ctx, r.PersonId)
 	found := err == nil
 	if err != nil && !database.IsNoRows(err) {
@@ -111,6 +114,15 @@ func (s *Service) saveCVReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 			key = *r.RunKey
 		}
 		if err := s.deps.Reader.ReadingAI(ctx, tx, job.TenantID, r.PersonId, key, row.RequestedBy, int64(*r.AiTokens)); err != nil {
+			return err
+		}
+	}
+	if found && row.AiBudgetID != nil && r.RunKey != nil && *r.RunKey == row.RunKey { // what it held of its budget becomes what it spent
+		spent := int64(0)
+		if r.AiTokens != nil {
+			spent = max(int64(*r.AiTokens), 0)
+		}
+		if err := q.SettleJobadderCvAI(ctx, store.SettleJobadderCvAIParams{PersonID: r.PersonId, Spent: spent}); err != nil {
 			return err
 		}
 	}
@@ -142,6 +154,11 @@ func (s *Service) saveCVReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 	reader := clipped(grounded.Parser, 100)
 	if err := q.SaveJobadderCvProfile(ctx, store.SaveJobadderCvProfileParams{PersonID: r.PersonId, Profile: data, Reader: &reader, AiAnswers: answers}); err != nil {
 		return err
+	}
+	if row.DocumentID != nil && answers != nil { // brought in while it was read: what was paid for reaches their CV
+		if err := s.deps.Documents.GiveAnswers(ctx, tx, job.TenantID, *row.DocumentID, Answered{TextSHA256: ptr(row.TextSha256), Answers: answers}); err != nil {
+			return err
+		}
 	}
 	var meta json.RawMessage
 	if row.Meta != nil {

@@ -78,8 +78,9 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
   }, [readingNow, candidateId, queryClient]);
 
   const parse = useMutation({
-    mutationFn: async (documentId: string) =>
-      unwrap(await api.POST("/v1/documents/{documentId}/parse", { params: { path: { documentId } } })),
+    // automatic: HyPlug reads it again by itself (older rules read it), so a CV read by the free rules stays so.
+    mutationFn: async ({ id, automatic = false }: { id: string; automatic?: boolean }) =>
+      unwrap(await api.POST("/v1/documents/{documentId}/parse", { params: { path: { documentId: id }, ...(automatic && { query: { automatic } }) } })),
     onSuccess: (d) => {
       // The list shows it being read at once (an earlier "read" must not open the old review).
       queryClient.setQueryData<Document[]>(withReferencesKey(candidateId), (list) => list?.map((x) => (x.id === d.id
@@ -170,7 +171,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
     const d = all.find((x) => x.id === id);
     if (d?.readOutdated && canUpload && !refreshed.has(id) && !isReading(d)) {
       setRefreshed(new Set([...refreshed, id]));
-      parse.mutate(id);
+      parse.mutate({ id, automatic: true });
       return;
     }
     setReviewing(id);
@@ -210,7 +211,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
             </button>}
             {word && d.pdfStatus === "ready" && <button type="button" role="menuitem" onClick={(e) => { void downloadDocumentPdf(d); e.currentTarget.closest("details")?.removeAttribute("open"); }}>Download as PDF</button>}
             {rereadFormatted && <button type="button" role="menuitem" disabled={parse.isPending}
-              onClick={(e) => { parse.mutate(d.id); e.currentTarget.closest("details")?.removeAttribute("open"); }}>
+              onClick={(e) => { parse.mutate({ id: d.id }); e.currentTarget.closest("details")?.removeAttribute("open"); }}>
               Read details again (for comparing)
             </button>}
             {d.pdfStatus === "failed" && <>
@@ -310,6 +311,10 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
       {docs.data && all.length === 0 && <p className="muted">No CV yet.{canUpload ? " Upload one to read their details from it." : ""}</p>}
       {selected && comparing && cvs.length >= 2 && <CvCompare docs={cvs} firstId={isReferenceFile(selected) ? (cvs[0]?.id ?? "") : selected.id} />}
       {oneCv && selected.extractionWarnings.map((w) => <p key={w} className="warning small">{w}</p>)}
+      {oneCv && selected.freeReading && canUpload && !isReading(selected) && <p className="muted small">
+        This CV came with an import, so HyPlug&apos;s free rules read it. Reading it again uses the AI, when yours is on.{" "}
+        <button type="button" className="link" disabled={parse.isPending} onClick={() => { parse.mutate({ id: selected.id }); }}>Read it again</button>
+      </p>}
       {oneCv && <ReadProgress doc={selected} finished={finished(selected)}
         action={selected.parseStatus === "parsed" && canEdit && selected.source !== "formatted" && reviewing !== selected.id
           ? <IconButton label="Review details" icon={<ReferenceIcon />} className="icon-done" onClick={() => { review(selected.id); }} /> : null}
@@ -317,7 +322,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
       {oneCv && <div className={reviewed ? "cv-workspace reviewing" : "cv-workspace"}>
         {/* Reviewing: the details beside the CV they came from, in place of the list of files. */}
         {reviewed ? <CvReview key={reviewed.id} documentId={reviewed.id} candidate={candidate} canMerge={permissions.includes("candidates:merge")} canFlag={canUpload} onDone={() => { setReviewing(null); }}
-          onReread={canUpload ? () => { parse.mutate(reviewed.id); } : undefined} /> : <nav className="cv-library" aria-label="Candidate files">{groups.map(group => <div key={group.title}>
+          onReread={canUpload ? () => { parse.mutate({ id: reviewed.id }); } : undefined} /> : <nav className="cv-library" aria-label="Candidate files">{groups.map(group => <div key={group.title}>
           <h4>{group.title}</h4>{group.items.map(d => <div key={d.id} className="cv-entry"><CvGrip doc={d} canAsk={canAsk} /><button type="button" aria-pressed={selected.id === d.id}
             onClick={() => { setPicked(d.id); }}>{d.main && <em className="cv-main-badge">Main CV</em>}<strong>{d.fileName}</strong><span>{SOURCE_LABEL[d.source]} · {added(d.createdAt)} · {STATUS_NOTE[d.status] ?? "Text read"}{d.parseStatus === "failed" ? " · Details could not be read" : d.parseStatus === "queued" ? " · Reading details…" : d.parseStatus === "parsed" ? " · Details read" : ""}{d.pdfStatus === "queued" ? " · Making PDF…" : ""}</span></button></div>)}
         </div>)}</nav>}
@@ -326,7 +331,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
             {canFormat && selected.source === "formatted" && edit.button(selected)}
             <DetailsButton doc={selected} ready={finished(selected)} reviewing={reviewing === selected.id}
               canReview={canEdit && !isReferenceFile(selected)} canRead={canUpload && !isReferenceFile(selected) && (selected.status === "extracted" || selected.status === "failed")} busy={parse.isPending}
-              onRead={() => { parse.mutate(selected.id); }} onReview={() => { review(selected.id); }} /></> }} />
+              onRead={() => { parse.mutate({ id: selected.id }); }} onReview={() => { review(selected.id); }} /></> }} />
       </div>}
     </section>
   );

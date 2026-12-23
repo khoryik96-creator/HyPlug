@@ -19,10 +19,50 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.260.1
+
+- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info or coming from Recruiter. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.
+- Update the LinkedIn companion to 1.25.4 for this (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. When it is not sure, it says so: open the profile in a new tab and press Connect there.
+
+## 1.260.0
+
+- When you write an email, Line spacing sets 1.0 to 3.0 for a paragraph or the whole message and adds or removes the space before and after it, as in Outlook.
+- Insert table puts in a table with the rows and columns you choose. Click in any table to add or delete rows and columns, colour cells and lines, or delete the table.
+
+## 1.259.0
+
+- Every row of your Today list has Done, also in Bola's Needs you now. It takes the row off your own list only, with Undo: an offer still waits for your approval, a candidate stays where they are. It is back only for something new, such as an interview moved or another candidate waiting 7 days.
+- Done rows go to the new Archive, beside the filters: the last 30 days by day, with tasks ticked and lead follow-ups sent, and Put back. After 30 days they leave the Archive only: a task stays on its record. What to check: press Done on a few rows, then open Archive.
+
+## 1.258.0
+
+- Settings › JobAdder import, Waiting list: leave out what you do not want before Make live: one row, those you tick, or all that match a search. A company's contacts, jobs and placements stay out with it; HyPlug says how many first. Nothing is deleted: Undo, or Put back under Left out.
+- Open a row and press Edit to correct what comes in: a name, email or phone, the company of a contact or job, a placement's missing start date. What JobAdder sent stays shown under it, and a newer upload keeps your changes.
+
+## 1.257.0
+
+- An update call with a candidate now has the screening call's notice period and salary, filled in with what the profile has. Change what you hear and save: only what you changed goes on the profile. Left as they were, or emptied, the profile stays as it is.
+- The update call's Availability and notice box is gone: the notice buttons take its place. Update calls with a salary are listed with the screening calls on top of Activity, for those who see salaries.
+
+## 1.256.0
+
+- Give Bola a client's benefits any way you like: paste them, type them in one line, or drop a PDF, Word file or picture on it from any page. It asks once whether to put them into HyPlug and for which company, already chosen when it can tell.
+- Nothing is read until you say yes, or saved until you press Save. No, just chat sends your message to Bola as usual. If two companies match, choose one, or search for another.
+
+## 1.255.0
+
+- On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
+- On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
+
 ## 1.254.15
 
-- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info or coming from Recruiter. It now goes by the profile itself, finds a Connect at the foot of the top card, and never invites anyone else.
-- Update the LinkedIn companion to 1.25.4 for this (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. If it is ever not sure whose profile is showing, it says so: open the profile in a new tab and press Connect there.
+- Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.
+- Archive CV check: owners and admins can have the AI read some of the CVs too, within a budget they choose. Import profiles asks first when very many CVs would take over a quarter of what is left of the month's AI. A CV you upload or open is read at once, even while thousands wait.
+
+## 1.254.14
+
+- HyPlug checks formatted CVs made before 1.254.5 once and takes out the candidate's phone, email, LinkedIn or messaging link. Your dashboard lists each, and the client links and emails it went out on. Do by hand those edited in Word, uploaded, made long ago or with a number that may not be a phone.
+- An email to a client, from a contact's page too, now says before it goes when a CV attached to it shows the candidate's contact details, as a client link already does. You can still send it.
 
 ## 1.254.13
 

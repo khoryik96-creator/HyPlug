@@ -18,6 +18,12 @@ from .contracts import JobKind
 
 AI_QUEUE = "ai"
 
+# The least urgent priorities (jobqueue/rank.go): HyPlug's own upkeep (the
+# contract's "low"), then an import's work ("lowest": thousands of CVs at
+# once). Anything more urgent is someone's own.
+UPKEEP = 8
+BACKGROUND = 9
+
 
 @dataclass(frozen=True)
 class ClaimedJob:
@@ -28,7 +34,7 @@ class ClaimedJob:
     attempts: int
     max_attempts: int
     request_id: str | None
-    # 1 (someone waits on screen) to 9 (background upkeep); its results inherit it.
+    # 1 (someone waits on screen) to 9 (an import's); its results inherit it.
     priority: int = 5
 
 
@@ -108,14 +114,17 @@ class Queue:
             return None
         return ClaimedJob(*row)
 
-    def claim_except(self, lease_seconds: int, kinds: list[str], queue: str = AI_QUEUE) -> ClaimedJob | None:
-        """Claim the next job of any kind but these (the meaning slot's are left to it)."""
+    def claim_except(
+        self, lease_seconds: int, kinds: list[str], queue: str = AI_QUEUE, lowest: int = BACKGROUND
+    ) -> ClaimedJob | None:
+        """Claim the next job of any kind but these (the meaning slot's are left
+        to it), and none less urgent than `lowest`."""
         row = (
             self._connection()
             .execute(
                 "SELECT id, tenant_id, kind, payload, attempts, max_attempts, request_id, priority"
-                " FROM job_claim_except_kinds(%s, %s, %s, %s)",
-                (queue, self.worker_id, lease_seconds, kinds),
+                " FROM job_claim_except_kinds(%s, %s, %s, %s, %s::smallint)",
+                (queue, self.worker_id, lease_seconds, kinds, lowest),
             )
             .fetchone()
         )

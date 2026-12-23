@@ -46,7 +46,7 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 	offer := todayItem(t, l, api.TodayKindOfferEnds)
 	assert.Equal(t, api.TodayAction{Kind: api.TodayActionKindCall, Label: "Call Nurul", Href: "#/candidates/" + s.apps["Nurul"].CandidateId}, offer.Action)
 	applicant := todayItem(t, l, api.TodayKindNewApplicant)
-	assert.Equal(t, []api.TodayChoice{api.TodayChoiceNotAFit, api.TodayChoiceLater}, applicant.Choices)
+	assert.Equal(t, []api.TodayChoice{api.TodayChoiceDone, api.TodayChoiceNotAFit, api.TodayChoiceLater}, applicant.Choices)
 	assert.Equal(t, "Screen", applicant.Action.Label)
 	call := todayItem(t, l, api.TodayKindTask)
 	assert.Equal(t, "Call back", call.Label)
@@ -60,7 +60,7 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 	assert.Equal(t, s.contactID, *quiet.Draft.ContactId)
 	assert.True(t, strings.HasPrefix(quiet.Draft.Body, "Hi Mei,\n\n"), quiet.Draft.Body)
 	assert.Contains(t, quiet.Draft.Body, "the profile I shared for the Finance Manager role")
-	assert.Equal(t, []api.TodayChoice{api.TodayChoiceLater, api.TodayChoiceStop}, quiet.Choices)
+	assert.Equal(t, []api.TodayChoice{api.TodayChoiceDone, api.TodayChoiceLater, api.TodayChoiceStop}, quiet.Choices)
 	for _, kind := range []api.TodayKind{api.TodayKindNoFeedback, api.TodayKindInterviewQuiet} {
 		d := todayItem(t, l, kind).Draft
 		require.NotNil(t, d, kind)
@@ -162,7 +162,7 @@ func TestTodayDoneLaterAndStop(t *testing.T) {
 	assert.True(t, gone(quiet.Key))
 	assert.Equal(t, http.StatusBadRequest, a.markToday(rec, todayItem(t, l, api.TodayKindTask).Key, "stop").Status)
 	assert.Equal(t, http.StatusBadRequest, a.markToday(rec, todayItem(t, l, api.TodayKindLeadFollowUp).Key, "done").Status,
-		"a lead's follow-up keeps its own Sent, Later and Stop")
+		"a lead's Done is its follow-up sent, which needs the version seen")
 	assert.Equal(t, http.StatusBadRequest, a.markToday(rec, "offer_ends:Nurul Huda", "done").Status, "keys hold ids, never names")
 
 	// Undo: the row is back.

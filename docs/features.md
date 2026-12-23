@@ -530,9 +530,9 @@ names only.
 before anyone is brought in, owners and admins (`jobadder.cv_check:manage`)
 **Read the archive's CVs** (Import › JobAdder archive › **Archive CV check**,
 `#/jobadder/cv-check`, or `hp jobadder-read-cvs`): each archive person's newest
-résumé is read in the background by HyPlug's own CV reader (the rules first,
-the AI only where reading a CV would use it, through the company's provider and
-allowance, never the salary), and nobody becomes a candidate. What it says is
+résumé is read in the background by HyPlug's own CV reader (the free rules and
+the learned scorer; since 1.254.15 no paid AI unless it is chosen, below), and
+nobody becomes a candidate. What it says is
 compared with JobAdder's fields and sorted: **fixed from the CV** (a name that
 is not one, such as "Resume", "CV Final", "JobAdder Candidate" or an email; a
 name the CV writes fuller, such as "Priya" to "Priya a/p Subramaniam"; a name in
@@ -545,6 +545,26 @@ shows the same under **From their CV** ("Will be brought into HyPlug as …").
 **Bring into HyPlug** uses what was accepted; JobAdder's record stays as it
 was and search finds them by JobAdder's name too (once brought in, that opens
 the candidate). Audited with ids, counts and field names only.
+
+**From JobAdder: an import uses no paid AI** ✅ (1.254.15; the table of every
+path is in [the JobAdder migration](jobadder-migration.md#nothing-an-import-does-asks-the-paid-ai-125413)):
+a migration of 80,000 people must not use up the month's AI that Bola, fit
+scores and everyone's own CVs need. The archive's résumés, and the CVs of
+people brought in (one, many, duplicates together, or joined to a candidate
+already here), are read by the free rules, and nothing paid starts by itself
+from them: no fit score, no check of a new profile against the open jobs (they
+do not take its 200 places a day either), no top 20 of a job made live. They
+are found by meaning and words in every job's Possible candidates, where the
+AI scope check can be asked for by hand, and one person's CV can be **read
+again** with the AI at any time (the profile says when the free rules read
+it). What the AI answered about a résumé in the archive is given back when the
+person is brought in, never paid twice. An owner or admin may give the AI a
+number of the archive's résumés on the **Archive CV check** page (or `hp
+jobadder-read-cvs -ai N`): the page offers at most a quarter of what is left
+of the month, says about how many tokens (and what it costs, with prices set)
+and where it stops, and shows how far it is. The most recently active people
+come first, and the server holds the budget across workers and retries; past
+it the rules read. Imported CVs wait behind everyone's own work in the queue.
 
 **From JobAdder: clients, jobs, placements and invoices** ✅ (1.196.0, part 2
 of 2). The same import brings JobAdder's companies and contacts, found among
@@ -603,14 +623,27 @@ and HyPlug imports it by itself. The same page shows what HyPlug holds, the
 runs with their counts, and buttons to **Import again**, **Sort contacts** and
 **Make live** with the contact buckets ticked (keep and check to start with).
 A code can only send the export, lasts 30 days and can be revoked.
-Its **Waiting list** (1.254.0) shows, read-only, what Make live would bring:
+Its **Waiting list** (1.254.0) shows what Make live would bring:
 the companies, contacts, jobs and placements waiting, a tab each with its count,
 searched by what the row shows, 50 a page; the contacts by bucket with why each
 landed there; which records would stay in the archive and why (no company, no
 job, no start date, or in HyPlug's Bin); and a record's every field on a click,
 never pay or fees, nor anything about a candidate deleted for good in HyPlug.
-After a Make live it lists the contacts left in the archive, and **Make it
-live** can bring in their buckets.
+After a Make live it lists what is left in the archive, and **Make live** can
+bring it in. What should not go live is **left out**: one record, the ticked
+ones, or all that match the search, with what stays with it said first (a
+company's contacts, jobs, placements and invoices, a job's placements); a job
+goes live without a contact left out. **Make it live** says how many of those
+waiting stay with a company or job left out, bucket by bucket, and offers no
+Make live when that is all of them. Nothing is deleted: the **Left out** view
+says who left it out and when, and **Put back** or **Undo** returns it. A
+company left out is never made by the name its contacts or jobs give either.
+A record can also be **edited** first, in the fields Make live writes and by the
+checks of HyPlug's own forms: a contact or job put on another company (waiting
+or in HyPlug), a placement given the start date it lacks. JobAdder's own value
+stays beside each, a field or the whole record goes back to it, and an edit wins
+over a newer export. A company or contact merged in HyPlug takes along the
+waiting records put on it. Never pay or fees.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
@@ -828,8 +861,37 @@ phone numbers, email addresses, LinkedIn profiles and messenger names (WeChat,
 Telegram, Skype and so on), however they are written, are swept from what the
 AI and the rules made, also when an edited or earlier one is laid out again,
 and the finished Word file is read once more; one that still shows any is not
-saved. Dates, amounts, certificate and model numbers, a company's own pages and
-links to work (GitHub, a portfolio) stay.
+saved. Dates, amounts, registration, licence, card, certificate and model
+numbers, a company's own pages and links to work (GitHub, a portfolio) stay.
+Formatted CVs made before that are looked through once, by the server itself
+after the update to 1.254.14 (`cv.contact_check`, no AI): one whose words HyPlug
+kept is laid out again without the details, once, and takes the old one's
+place on client links and among the candidate's CVs (one a recruiter made
+since is still the newest, and the one suggested for a client); one edited in
+Word, uploaded or made before its words were kept, is left as it is, for a
+person. So is a number that may be a phone or not: a job's dates that look odd,
+or a number in a sentence or a certificate line that is not known to be the
+candidate's, with no "+", no word for a phone near it and no other contact
+detail beside it (the rest is taken out all the same); and one not known, with
+no "+" or 0 in front, after a phone's words or the candidate's name or by itself
+("WhatsApp me on 9553 9081"). A CV whose every job was
+a line of contact details has none left once they are out: it is told to be
+formatted again, not called cleaned. A few that cannot be looked through are passed over,
+and the rest go on. The agency's own is not the
+candidate's: its team's addresses and others at their domain, and the very
+address, numbers and links on its own CV templates (no one else at that
+domain: a template made for a client may have the client's address). **Formatted CVs that showed contact details** on the
+dashboard lists them, what needs a person first: the candidate, the file, what
+kind of detail (never the detail), cleaned or to do by hand, and each client
+link or email it went out on (not one to a colleague or to the candidate, at
+their other address too), with when and to which client, up to the moment
+it was cleaned or deleted: a link opened later never showed the details (an
+email is told by the CV's file on it; one written on the Outlook page or in Outlook, or a
+file sent another way, is not known). A recruiter sees
+the CVs they made or sent; owners and those who see the team's reports see
+all. **Done** takes one off the list for everyone. An email to a client,
+written from the client's email window or a contact's page, says, as a client
+link does, when a CV on it shows contact details, before it goes.
 
 **Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
 one) docks on the left and the candidate's screening, update and reference
@@ -837,7 +899,7 @@ call notes show on the right, newest first (Hide call notes keeps it hidden in
 this browser; only roles that read notes see it). From 1.133.5 it starts with
 **Salary & notice** as they are now (notice period, current salary and its
 breakdown written one way, expected salary, salary notes) and each screening
-call shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
+call, and each update call with one (1.257.0), shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
 last screening call above its form: what was said and the salary given on it.
 From 1.245.0 the call notes beside a CV also show each recorded call's AI
 summary ("AI summary", under the same headings as in Activity; **Call
@@ -1668,10 +1730,12 @@ a job with possible candidates nobody has looked at, the ball gets a red dot
 and a small note under it says what ("2 follow-ups due · possible candidates
 for 1 job"), with **Show** to open the chat; the note goes by itself after 15
 seconds, or with ✕. The chat ends with **Needs you now**: those rows (at most
-five, the rest on Today), each opening where it is done, with **Done** (Sent
-for a lead) and **Tomorrow** (In 2 days for a lead), the same marks as on
-Today. It is read from the Today list itself (its rows of those kinds alone,
-so a long list never pushes them out of its 30), so the two always agree, and
+five, the rest on Today), each opening where it is done, with **Done** on
+every one and **Tomorrow** (In 2 days for a lead), the same marks as on
+Today, and Undo (1.259.0). Something asked in the open chat stays in view with
+its answer, or Bola's own question, and these rows under it (1.259.0). It is
+read from the Today list itself (its rows of those kinds alone, so a long list
+never pushes them out of its 30), so the two always agree, and
 needs no AI; a nudge counts as seen once the chat was open with it or ✕ was
 pressed (kept in that browser), and new rows nudge again, as does a follow-up
 due on another day (a lead's next one, or one moved on). The note does not
@@ -1861,14 +1925,16 @@ for each of their jobs, with **Score fit** / **Score again**.
   with its reason, out of the tabs.
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
-  minutes later (once its text and meaning are read) the AI scope check reads
+  minutes later (once its text and meaning are read; never one that came with
+  an import, 1.254.15) the AI scope check reads
   it against its closest open jobs (up to 10 a profile, shortlisted by meaning
   and the job's words, level and function guard applied), as a lean scope
   check (no JD notes, job text up to 8,000 characters). Each new or changed
   open job (the hourly match watch notices its text changed) has its top 20
   possible candidates read the same way, as soon as there is room (a job
-  opened while it was off is checked once it is on); jobs open before 1.252.0
-  are only noted, not checked, until their text changes. Both share the scope check's storage, so their readings
+  opened while it was off is checked once it is on); jobs open before 1.252.0,
+  and jobs made live from JobAdder (1.254.15), are only noted, not checked,
+  until their text changes. Both share the scope check's storage, so their readings
   show under Possible candidates, and a pair of job text and CV text is read
   once, manually or by itself (`match_pair_check`; the job's text being its
   title, description and ad: a client renamed or a new place is no new check;
@@ -2019,14 +2085,32 @@ for each of their jobs, with **Score fit** / **Score again**.
   General (Company benefits template): rename, reorder, hide or add items and
   change their hints; an item taken out keeps what was recorded for it. The
   audit log says which items changed, not what they say.
-  **Filled by Bola ✅ (1.249.0):** paste the client's own benefits text into
-  Bola's chat (it is held beside the box, as "Pasted: N characters") and say
-  "fill these benefits" on the company's page, or name the client ("fill
-  Northwind's benefits with this"); without such words, text that reads like
-  benefits gets one question ("Fill Northwind's benefits with this?"). On a
-  company's page a file dropped on Bola (PDF, Word, text, a picture or a
-  screenshot) is read the same way; elsewhere a file is left alone. The AI
-  reads it into the agency's template in the background (a job on the AI
+  **Filled by Bola ✅ (1.249.0; asks first, 1.256.0):** paste the client's own
+  benefits text into Bola's chat (it is held beside the box, as "Pasted: N
+  characters"), type or say it in one message, or drop a file on Bola (PDF,
+  Word, text, a picture or a screenshot) from any page, with any words or
+  none, in English or with Malay HR words. Bola asks once, before it reads
+  anything: "These look like a client's benefits. Put them into HyPlug?", with
+  the company picked when it can tell (the one the words name, before or
+  after the benefits, matched whole with the agency's companies without legal
+  forms and despite a typo or a space; else the one the text or the file's
+  name names; else the company page open), a choice when several match, a
+  search for another, and **No, just chat**, which sends the message to Bola
+  as an ordinary question. When the text names another company than the page,
+  neither is picked, nor is a company that is only like the one named, that
+  sent the list, or that is named for another reason ("same as Northwind",
+  the insurer); one spelt a letter otherwise is picked with a line that says
+  so, and "yes" with such a name asks once more. "Yes", "no", a company's name or its city ("yes, put
+  them into Bluewater", "the Singapore one") typed or said while the card
+  waits answers it; any other message goes to Bola and reads nothing. Whether
+  a text is benefits is told in the browser by code, never by the AI, over
+  all of it (`benefitsSpot.ts`: several kinds of benefit close together, and
+  not a job ad, a CV, a payslip, an offer, notes, a leave balance or a
+  question; one person's package only when a client is named); a file is told
+  by its name (one that says CV, offer or payslip is left, with a link to
+  read it after all) and a text file by its text. Only the words of a name
+  are looked up. On yes, the
+  AI reads it into the agency's template in the background (a job on the AI
   queue, counted as Bola's AI use): each item's value, remarks and values by
   grade with the grades it names, and the pre-offer steps; an item it does not
   find stays as it is, and what fits no item is a short "Not placed" list
@@ -2035,20 +2119,24 @@ for each of their jobs, with **Score fit** / **Score again**.
   Benefits form filled in, each changed field marked with what it said before;
   nothing is saved until Save (the usual save, with its version check). For a
   dropped file, **Also keep the file** keeps it with the benefits documents.
-  Reading needs `companies:read` and Bola (`assistant:use`: it spends Bola's
-  AI allowance); Review and save needs `companies:update` (without it Bola
-  says so). The form starts from the benefits as saved when Review and save
-  was pressed, and keeps a grade's saved value where the text names only some
-  grades. Words typed with a paste that are not a benefits request, a paste
-  away from any client, or No, send the paste to Bola as a question. A
-  reading whose job is given up ends failed (its file deleted); the chat
-  stops waiting after fifteen minutes. Each reading is its asker's own (the database
+  In the chat this needs `companies:update` and Bola (`assistant:use`: it
+  spends Bola's AI allowance); without `companies:update` there is no card and
+  nothing is read, and Bola says so when asked to put them in. The form starts
+  from the benefits as saved when Review and save was pressed, and keeps a
+  grade's saved value where the text names only some grades. A reading whose
+  job is given up ends failed (its file deleted); the chat stops waiting after
+  fifteen minutes. Each reading is its asker's own (the database
   shows it to no one else); the text is never kept, logged or audited (the
   audit log says that Bola read a benefits document, and the file's name).
   With the AI off or its allowance used up, Bola says so plainly
   (`companies/benefits_read*.go`, `ai/.../jobs/read_benefits.py`,
-  `web/src/components/bola/BolaBenefits.tsx`).
-  **The reading checks itself (1.254.1):** up to 60,000 characters are read,
+  `web/src/components/bola/BolaBenefits.tsx`, `BolaBenefitsAsk.tsx`,
+  `benefitsSpot.ts` and `benefitsKinds.ts` (is it benefits), `benefitsNames.ts`
+  and `ordinaryWords.ts` (the names said), `benefitsCompany.ts` and
+  `findBenefitsCompany.ts` (which company), `benefitsReply.ts`; every way it
+  must understand is a line in `benefitsWaysFixtures.ts`, and every one where
+  it must ask rather than guess in `benefitsDoubtFixtures.ts`).
+  **The reading checks itself (1.254.2):** up to 60,000 characters are read,
   a long text in parts. Tables keep their columns (PDF, Word, pasted, and a
   scan or picture with lines round its cells). The AI's answer is then put
   right by plain rules, not by a second opinion: a fact goes to the row of its
@@ -2358,7 +2446,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   in the rail or the main column; also on LinkedIn's server-driven More
   popover and a top card that is no section, as Kano finds them), only
   while the tab still shows that profile and its top card is that person's
-  (from 1.254.15 its own links say so, else its name, address and title
+  (from 1.260.1 its own links say so, else its name, address and title
   together; otherwise nothing is pressed, and it says to open the profile in
   a new tab). Any section of a profile (/details/…) on any
   LinkedIn host counts as the profile; Recruiter and Sales Navigator pages
@@ -3002,7 +3090,18 @@ the ad you are viewing, and AI-suggested titles.
   picture is shrunk to fit an email and kept as the person's own, and a click
   on it sets its link and width (1.254.6). Fonts, sizes, colours, lines and the
   spacing of its tables stay as they were, also when Word keeps them in the
-  copy's style block (1.254.7); what cannot be kept is said. In Outlook, the first
+  copy's style block (1.254.7); what cannot be kept is said. **Line spacing**
+  on the message's toolbar sets 1.0, 1.15, 1.5, 2.0, 2.5 or 3.0 for the
+  paragraph the cursor is in or all that is selected (list items and table
+  cells too), ticks the present one, and adds or removes the space before and
+  after a paragraph. **Insert table** takes a size from a small grid (mouse or
+  arrow keys) or typed, up to 12 columns and 50 rows, with a heading row if
+  ticked, and puts the table where the cursor is, as wide as the message. In
+  any table, a pasted one with merged cells and the candidates table too, its
+  tools show: row above, row below, column left, column right, delete row,
+  column or table, and a few cell shadings and line colours; each is one step
+  to undo (1.260.0; notes of a calendar event take line spacing but no
+  tables). In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,
@@ -3850,7 +3949,7 @@ over a newer version of the candidate, it is saved as above. A recorded call's
 words brought back in the call notes are sorted into the boxes before the call
 is saved, even when edited since and the call recorded on (1.146.1).
 
-Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. Older calls whose original amounts were never stored cannot be reconstructed.
+Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown with each call on top of the candidate's Activity. Backdated calls keep their supplied figures without replacing a later profile salary. An update call's (1.257.0) holds only the parts given on it, under its own name. Older calls whose original amounts were never stored cannot be reconstructed.
 
 Salary descriptions on a screening call accept shorthand such as `16k`, `10% lateral`,
 AWS and contractual/13th-month bonuses. A basic salary given as a range
@@ -4384,17 +4483,71 @@ affected (team reports are owner and admin, who read sensitive notes).
 the phone icon beside *Reference check*): for keeping in touch with a
 candidate, written up in the sections set in **Settings › Dropdowns &
 categories › Candidate update call** (interest and motivation, interviews
-and offers elsewhere, availability and notice, feedback, next steps; all
-changeable, `candidate_update_call`). Never salary: that stays on the
-screening call, behind its own permission. Spoken or recorded (both sides)
+and offers elsewhere, feedback, next steps; all changeable,
+`candidate_update_call`). The **notice period** and the **salary** have their
+own fields, the screening call's own (1.257.0), filled in with what the
+profile has. Only what is changed on the call goes on the profile: the notice
+period, the current salary, the expected salary and the salary notes each on
+their own. A part left as it was, or emptied, counts as nothing said, so the
+profile keeps what it has (on a screening call emptying a part clears it).
+Who may see and change them is as on a screening call (`candidates:update`;
+the salary also `candidates.compensation:update` and `:read`); someone who may
+write notes but not change candidates still writes an update call as a note
+alone. The salary follows the latest call by its date, whichever of the two it
+was: one dated before a call that set the salary is kept with its own figures,
+and the profile's stay. Beside a part emptied, a line says what the profile
+keeps ("Left empty: the profile keeps 2 months."). Typing the expected salary
+works out that figure alone: the current one is left as it was (an expectation
+that goes by the current salary, "10% more", follows a change of it, and goes
+by the figure shown, not by its wording). Saved,
+the profile says what was updated ("The profile's notice period and salary are
+updated."), and Activity says it without the values. For roles that see
+salaries, the update calls a salary was given on are listed on top of Activity
+with the screening calls (*Screening calls and salary updates*), and the call
+notes beside a CV show it under the call; the *Last screening call* beside the
+form says when a later update call has changed the salary. A candidate changed
+meanwhile, and a draft brought back after a reload, are taken as on the
+screening call; the form also follows their newer notice period and salary
+until Save is pressed, and an expectation typed as a percentage of a current
+salary they changed asks to reload, then is worked out again from theirs.
+With nothing written, the note names what was updated
+("Updated on the call: notice period, salary."), never a figure; nor is one in
+the audit log or sent to the AI. The section *Availability and notice* went
+with it: a company that saved its own list keeps it hidden there, unless it
+gave it another name. Notes written with it read and open for editing as
+before, and words typed in it before the update (a draft in the browser) are
+in *Other notes*. The API is the screening call's (`POST
+/v1/candidates/{id}/screening-calls` with `kind` `update_call`; `GET` lists
+these calls too with `includeUpdateCalls`). Spoken or recorded (both sides)
 and sorted into the sections by the AI, numbers hidden from it, as on a
 reference check; a recorded call may be kept whole as a sensitive note.
 Saved as an *Update call* note (`update_call`, as a contact's) on the
 candidate's timeline, among the calls, pinned as their latest call and
-counted with the calls in the activity report. The contact's list is now
+counted once with the calls in the activity report, as an update call. The contact's list is now
 named *Contact update call* in Settings, to tell the two apart. What is typed
 is kept through a reload of the page in that browser tab, until it is saved,
 the tab is closed, or you sign out (1.145.0).
+
+✅ **A job's description beside a call** (1.255.0; candidate page: *Screening
+call*, *Update call*, *Internal interview*): the CV on the left is the first of
+two tabs, and *Job description* the second, for roles that see jobs
+(`jobs:read`), to read what the client asks for while talking. The jobs the
+candidate is on are offered first, the latest open one chosen by itself, then
+those on hold and earlier ones (`pipeline:read`); any other job is searched for
+by title, place or company, open ones first, closed ones after; the results lie
+over the description, scroll by themselves, and say so when more jobs match
+than they show. The job chosen is kept for that candidate in that browser tab,
+after a reload too, as what is typed on a call is. It shows what the job's own page shows: its description file (the
+newest, or another picked), else the text on the job, else its ad's text (the
+published one first), else a line saying there is none; never its budget or
+fee. *Open job* opens the job in a new browser tab, so the call is never left.
+Both tabs stay loaded once opened: switching keeps the page and place in the CV
+and in the description, the notes and a recording; so does a read in the
+background that fails, or a newer file that comes meanwhile (it is then in the
+choice of files). A picture is shown at full width, to scroll in. The tabs stay
+in view, on the line of the CV's own buttons, while the notes scroll, and the CV
+or description fills the window below them. In a narrow window (900 px or
+less) the notes are under the CV again, not squeezed beside it.
 
 ✅ **An internal interview and a client meeting** (1.145.0): the candidate's
 page has *Internal interview* (beside *Update call*) for the agency's own
@@ -4471,8 +4624,8 @@ scrolled sideways.
   `auditlog.salary_views:read`, sensitive: owners and admins by default). A
   salary counts as shown when it really reaches a person: a candidate's page
   with it, or the candidate a change sends back with it (a profile change,
-  their history, a merge, a screening call that did not set the salary:
-  `candidate`), their screening calls' salaries (`screening`), a
+  their history, a merge, a screening call that did not set the salary, an
+  update call: `candidate`), their calls' salaries (`screening`), a
   candidate list or search that asked for salaries (`candidate_list`), an
   export of candidates or placements with them (`export`), a candidate list
   or search sorted by salary or filtered by the expected salary, salaries or
@@ -4553,6 +4706,11 @@ scrolled sideways.
 one file or many (PDF, .docx, .doc; on LinkedIn: *More → Save to PDF*) and
 their **Source** (1.73.0: a compact row of logos, LinkedIn to start, each
 named in a tooltip on hover; a company's own sources show their initials).
+**Very many at once (1.254.15):** when reading 20 files or more with the AI
+would take more than a quarter of what is left of the month's AI, the page
+says about how much before anything starts and offers **Read by the free
+rules** (that import then uses no paid AI, as JobAdder's does not) beside
+**Read with the AI**; fewer files, or a small share, see no question.
 **From a LinkedIn link (1.80.0):** paste a profile's link
 (`linkedin.com/in/…`, however it is written) under the drop box and **Get
 PDF**: the LinkedIn companion (1.8.0) opens the profile in a background tab in
@@ -4701,14 +4859,68 @@ note tags you (written by someone else, or you tagging yourself as a
 reminder), an applicant applied to your job, you interview on or arranged
 the interview, you sent the link, the task or reminder is yours.
 
-Each row says why it is there, has one main action and offers some of
-**Done** (hidden for good; a task row ticks the task off, and undoing it
-opens it again, as does opening the task again on its own page), **Later** (later today, tomorrow at 8am, the default, or
-next Monday at 8am; the row comes back then), **Stop** (a chaser only) and
-**Not a fit** (a new applicant). Marks are each person's own
+Each row says why it is there, has one main action, and **Done** in the same
+place on every row (1.259.0; seven kinds had none before). Some also offer
+**Later** (later today, tomorrow at 8am, the default, or next Monday at 8am;
+the row comes back then), **Stop** (a chaser only) and **Not a fit** (a new
+applicant: it closes the application). Marks are each person's own
 (`today_mark`, row-level security on the user) and in the audit log by the
 row's key only. The list also counts done today, how many today in all and
 put off until tomorrow. No salary, fee or note text is ever in a row.
+
+**Done** (1.259.0) takes the row off your own list and puts it in your
+Archive. It never approves an offer or emails, closes an application,
+records feedback or moves anyone: the line after pressing says so ("Off your
+list. The offer to Dana Lim still waits for your approval.") with **Undo**,
+and nothing is asked first. Two rows are finished by it: a task is ticked
+off, and a lead's follow-up counts as sent (the lead's own Sent: the next one
+is set). The same facts never bring a done row back; something new does:
+
+| Row | It is back when |
+|---|---|
+| No feedback (a job's candidates at Submitted) | someone else reaches 7 days there |
+| Interview, Your feedback, No feedback (an interview) | the interview is at another time |
+| To approve (an offer) | its approval is asked for again (a changed offer is a draft first) |
+| To approve (emails) | more emails of that automation and job come up for your OK |
+| Client quiet | the client opens the link again and has been quiet for 3 days since |
+| Client answered | the client answers again (another question, another answer) |
+| You were mentioned | you are tagged in the note again |
+| A task | it is opened again (Undo, its own page) |
+| Follow up (a lead) | its next follow-up is due |
+| Possible match | Bola finds someone else for the job |
+| Offer ends, New applicant | never: an offer sent cannot be changed, and one applies once |
+
+What counts is what the list showed you: something that came up since you
+opened the page still brings the row back. Rows marked done before 1.259.0
+come back for what is newer than when they were marked (an offer about to
+lapse stays off, an interview is back when it is moved).
+
+A row leaves at once and the next one comes up in its place, so for a moment
+after a press (a little over half a second) no row's buttons work: a double
+click, or Enter held down, marks the one row. So too in Bola's Needs you now
+and for Put back.
+
+**Archive** (1.259.0; `#/today/archive`, beside the filters, `GET
+/v1/today/archive`): what you finished in the last 30 days, by day (Today,
+Yesterday, Fri 18 Dec) with how many, each with its tag, what it was, when, a
+link to its record and **Put back** where that returns the row (what it was
+about still stands). Only your own, whatever your role. In it are the rows
+you marked done, applicants you marked Not a fit, the lead follow-ups you
+sent (from here or on the lead) and your tasks ticked off anywhere, each
+once; Later and Stop are not done things. **Done today** beside the list
+shows today's the same way, and its count is what is listed. HyPlug keeps no
+name or word of theirs, only ids and how many (`today_done`): the lines are
+made from the records when shown, as you may see them then, so a renamed
+record has its new name, a merged candidate opens the one kept, and one
+deleted (or no longer yours to see) says "A candidate no longer in HyPlug".
+A task's own words can name who it is about (an automation's "30-day
+check-in: call Dana Lim", a reminder with its note's words), so once they are
+gone or hidden it says "A task about a record no longer in HyPlug" instead.
+
+After 30 days an item is deleted from the Archive (the worker's hourly
+upkeep, for every company) and never shown when older. Only there: the row
+does not come back to Today, and a task keeps its own record on the candidate
+or job. Rows marked done in the 30 days before 1.259.0 are in it too.
 
 On the dashboard it comes first (the number tiles above it went in
 1.197.1), five rows high with the rest scrolling inside it: **Today** with its count, the
@@ -4774,7 +4986,7 @@ history before this was rebuilt from the audit log.
 
 - **Activity against targets:** each recruiter's **candidate calls**
   (screening and update calls, reference checks and notes of a call on a
-  candidate; a screening call's own note is not a second call), **client
+  candidate; a screening or update call's own note is not a second call), **client
   calls** (business development and update calls and notes of a call with a
   contact, or about a company or job), **client meetings** and **internal
   interviews** (1.145.0; before, all calls counted as one; since 1.155.0 also

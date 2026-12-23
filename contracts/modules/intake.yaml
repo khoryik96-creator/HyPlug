@@ -84,6 +84,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/cv-imports/ai-use:
+    get:
+      operationId: getCvImportAiUse
+      tags: [intake]
+      summary: How much of the month's AI reading this many files would use
+      description: >
+        Asked before many files start (1.254.15). ask is true when they would
+        use more than a quarter of what is left of the month's AI: the app
+        then offers to have them read by the free rules (freeRules). A few
+        files (under 20) are never asked about.
+      x-permission: intake:create
+      parameters:
+        - name: files
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 100000 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CvImportAiUse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/cv-imports/{cvImportId}:
     parameters:
       - $ref: '#/components/parameters/CvImportIdPath'
@@ -209,6 +235,14 @@ components:
           allOf: [{ $ref: '#/components/schemas/CandidateId' }]
           nullable: true
         candidateName: { type: string, nullable: true, description: Null when nobody has it or you may not see them. }
+    CvImportAiUse:
+      type: object
+      required: [ask, tokens, percentOfLeft, percentOfMonth]
+      properties:
+        ask: { type: boolean, description: "Ask before they start: more than a quarter of what is left." }
+        tokens: { type: integer, format: int64, description: "About how many tokens reading them takes (0: the AI is off, or nothing is left)." }
+        percentOfLeft: { type: integer, minimum: 0, maximum: 100, description: "Of what is left this month, at most 100 (all of it)." }
+        percentOfMonth: { type: integer, minimum: 0, nullable: true, description: "Of the whole month's limit; null when it is an amount of money." }
     CvImportCounts:
       type: object
       required: [reading, created, added, unread, failed, duplicate]
@@ -245,3 +279,6 @@ components:
         source:
           description: The new candidates' source (e.g. linkedin for LinkedIn PDFs), from the company's list.
           allOf: [{ $ref: '#/components/schemas/CandidateSource' }]
+        freeRules:
+          type: boolean
+          description: Read its files by the free rules alone, without the paid AI (offered when many are dropped at once).

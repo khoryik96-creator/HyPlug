@@ -5,7 +5,7 @@
 
 // Each side's line as well as the shorthand (1.228.1): Outlook keeps a table's lines that way.
 const SIDES = ["border-top", "border-right", "border-bottom", "border-left", "border-color", "border-style", "border-width"];
-const TABLE_STYLES = ["border", ...SIDES, "border-collapse", "background-color"];
+const TABLE_STYLES = ["border", ...SIDES, "border-collapse", "background-color", "width"];
 const CELL_STYLES = ["border", ...SIDES, "padding", "width", "text-align", "vertical-align", "background-color", "font-weight", "font-style", "text-decoration"];
 const TEXT_STYLES = ["text-align", "font-weight", "font-style", "text-decoration"];
 const STYLES: Record<string, string[]> = { TABLE: TABLE_STYLES, TD: CELL_STYLES, TH: CELL_STYLES };
@@ -20,6 +20,8 @@ const LOOK: Record<string, string[]> = {
 
 /** A style value that only draws: lengths, words, colours (rgb()/#hex); never url(), expression() or var(). */
 const SAFE_VALUE = /^(?:[#\w.%\s,-]|(?:rgba?|hsla?)\([\d\s.,%/]+\))+$/i;
+/** A table's width: only as a part of the message's (1.260.0); one in pixels was made for another window. */
+export const PART = /^(?:100|[1-9]?\d(?:\.\d+)?)%$/;
 /** A colour on its own, as `background:` often carries it (taken as background-color). */
 export const COLOUR = /^(?:#[0-9a-f]{3,8}|(?:rgba?|hsla?)\([\d\s.,%/]+\)|[a-z]+)$/i;
 
@@ -51,6 +53,7 @@ export function keptStyle(tag: string, style: string, look: boolean): string {
     let value = d.get(name)?.replace(/\s*!important$/i, "");
     if (name === "font-family") value = value?.replace(/["']/g, ""); // "Segoe UI" is a name without its quotes too
     const longest = look && name === "font-family" ? 200 : 80; // a web signature's font, with all it falls back on
+    if (tag === "TABLE" && name === "width" && !PART.test(value ?? "")) continue;
     if (value && value.length <= longest && SAFE_VALUE.test(value)) kept.push(`${name}: ${name === "border" || name === "background-color" ? systemColours(value) : value}`);
   }
   return kept.join("; ");

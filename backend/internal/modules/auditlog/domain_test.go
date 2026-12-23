@@ -65,6 +65,7 @@ func TestEverySalaryViewKindIsKnown(t *testing.T) {
 		assert.Equal(t, salaryview.Grouped(k), Grouped(k), k)
 	}
 	assert.False(t, IsKind("salary"))
+	assert.Equal(t, "Salary given on a call", KindLabels["screening"], "of a screening or an update call, as the page says")
 }
 
 func TestDistinctDropsBlanksAndRepeats(t *testing.T) {

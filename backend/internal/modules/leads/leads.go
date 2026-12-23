@@ -36,7 +36,6 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads/internal/store"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
@@ -143,18 +142,14 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 // left out), in the caller's transaction.
 func (m *Module) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
 	out := make(map[string]string, len(ids))
-	q := store.New(tx)
-	for _, id := range ids {
-		row, err := q.GetLead(ctx, id)
-		if database.IsNoRows(err) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out[id] = strings.TrimSuffix(row.Title+" · "+row.CompanyName, " · ")
+	if len(ids) == 0 {
+		return out, nil
 	}
-	return out, nil
+	rows, err := store.New(tx).LeadNames(ctx, ids)
+	for _, r := range rows {
+		out[r.ID] = strings.TrimSuffix(r.Title+" · "+r.CompanyName, " · ")
+	}
+	return out, err
 }
 
 // Exist returns which of these job leads exist (for a folder: only leads go

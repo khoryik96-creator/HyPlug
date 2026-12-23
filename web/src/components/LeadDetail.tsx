@@ -8,11 +8,11 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { formatDay, formatWhen, keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { handLead } from "./jdHandover";
-import { useUnderBars } from "./LeadFindHR";
 import { adLink, FollowUp, jobLeadsKey, leadSite, LeadStar, localDay } from "./LeadRow";
 import { LeadPeopleList } from "./LeadPeople";
 import { LeadReadAd } from "./LeadReadAd";
 import { SaveError } from "./SaveError";
+import { useUnderBars } from "./useUnderBars";
 
 type Lead = Schemas["JobLead"];
 export const jobLeadKey = (id: string) => ["job-leads", "one", id] as const;

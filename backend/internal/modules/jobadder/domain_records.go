@@ -140,7 +140,8 @@ type Job struct {
 	Title                 *string
 	Company, Contact      Ref
 	SourceStatus          *string
-	Active                *bool // the status's "active" flag, if given
+	Active                *bool  // the status's "active" flag, if given
+	Status                string // HyPlug's: as edited, else read from SourceStatus and Active
 	Location, Description *string
 	CreatedAt             *time.Time
 }
@@ -154,6 +155,9 @@ func ReadJob(record []byte) Job {
 	var active bool
 	if raw, ok := object(o["status"])["active"]; ok && json.Unmarshal(raw, &active) == nil {
 		j.Active = &active
+	}
+	if j.Status = ptr(text(object(o[hyplugMember]), "status")); j.Status == "" {
+		j.Status = JobStatus(j.SourceStatus, j.Active)
 	}
 	return j
 }
@@ -304,6 +308,9 @@ func ReadPlacement(record []byte) Placement {
 				p.Cancelled = true
 			}
 		}
+	}
+	if s := text(object(o[hyplugMember]), "status"); s != nil {
+		p.Cancelled = *s == "cancelled"
 	}
 	for _, key := range []string{"type", "workType", "placementType"} {
 		if kind := named(o, key); kind != nil {

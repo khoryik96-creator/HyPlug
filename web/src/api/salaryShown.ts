@@ -9,7 +9,7 @@ export function candidateShowsSalary(c: Schemas["Candidate"] | undefined): boole
   return !!(c?.compensation?.currentSalary ?? c?.compensation?.expectedSalary);
 }
 
-/** A screening call came back with the salary it took. */
+/** A screening or update call came back with the salary it took. */
 export function callsShowSalary(calls: Schemas["ScreeningCallSummary"][] | undefined): boolean {
   return !!calls?.some((c) => c.salarySnapshot);
 }
