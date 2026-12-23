@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 type cvCandidates struct{ candidates *candidates.Module }
@@ -106,4 +108,25 @@ func (a cvSources) SourceCV(ctx context.Context, tx pgx.Tx, id string) (cvformat
 	d, url, err := a.documents.SourceCV(ctx, tx, id)
 	return cvformats.SourceCV{ID: d.ID, CandidateID: d.CandidateID, Source: d.Source, FileName: d.FileName,
 		ContentType: d.ContentType, SizeBytes: d.SizeBytes}, url, err
+}
+
+// remakePDFs has the previews of formatted CVs made again where they may
+// leave part of the CV out, at every company in use (with or without a job
+// open). It returns how many; one company's trouble does not stop the others.
+func remakePDFs(ctx context.Context, db jobqueue.Querier, m *Modules) (int, error) {
+	tenants, err := jobqueue.Tenants(ctx, db)
+	if err != nil {
+		return 0, err
+	}
+	queued := 0
+	var failed error
+	for _, id := range tenants {
+		n, err := m.Cvformats.RemakePDFs(ctx, id)
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		queued += n
+	}
+	return queued, failed
 }
