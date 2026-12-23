@@ -36,14 +36,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's request)
 - Next: background run with progress, pause and stop; then review, PR and merge after claude/import-no-ai and the Waiting list branch.
 
-### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-contact-cleanup
-- Touches: ai/src/hiringplug_ai/cvstudio*.py, jobs/format_studio.py, jobs/render_studio.py; then cvformats module and its screens
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (urgent, owner's request)
-- Next: review, checks, merge, server update.
-
 ### Job description beside the CV on screening and update calls (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/call-job-description
