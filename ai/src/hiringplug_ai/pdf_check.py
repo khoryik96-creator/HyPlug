@@ -134,6 +134,10 @@ class _Area:
         return self.top - self.bottom
 
 
+def _top(area: _Area) -> float:
+    return area.top
+
+
 def _around(areas: Sequence[_Area]) -> _Area:
     return _Area(
         areas[0].page,
@@ -150,7 +154,7 @@ class _Place:
 
     letters: int  # how many of them are there
     certain: bool  # most are, and the same words are nowhere else
-    area: _Area
+    area: _Area  # theirs, or of its first paragraph when that is not certain
 
 
 @dataclass(frozen=True)
@@ -177,7 +181,7 @@ def _box(anchor: etree._Element, inside: list[list[str]], seen: _Drawn) -> _Box:
     if _word_may_cut(anchor):
         past_foot = False
     elif drawn:
-        text = area or drawn[0].area
+        text = area or max((place.area for place in drawn), key=_top)
         past_foot = text.top < height <= seen.height(text.page)
     else:
         past_foot = height >= _LINE and all(art.get("prst") == "textNoShape" for art in anchor.iter(_ART))
@@ -337,7 +341,8 @@ class _Drawn:
         """Where a text box's own paragraphs are. The same words may be
         elsewhere too, but a box is drawn one paragraph after the other: each
         as far on from the first as in the box, but for the numbers its lists
-        draw. The place with the most of its letters is its own."""
+        draw. The place with the most of its letters is its own. None when it is
+        not in the PDF."""
         found = []
         before = 0
         for n, text in enumerate(texts):
@@ -354,8 +359,11 @@ class _Drawn:
         usual = median_low(one.shift for one in own)
         own.sort(key=lambda one: -abs(one.shift - usual))  # of the same words twice, the one in line stays
         parts = {one.paragraph: self._area(one.spot, one.spot + one.letters) for one in own}
-        certain = letters * 2 > before and others * 2 < letters
-        return _Place(letters, certain, _around(list(parts.values())))
+        if letters * 2 > before and others * 2 < letters:
+            return _Place(letters, True, _around(list(parts.values())))
+        # Cut short or said twice: it still has its first line, at the highest place that can be it.
+        begun = [self._area(one.spot, one.spot + one.letters) for one in found if one.paragraph == 0]
+        return _Place(letters, False, max(begun, key=_top)) if begun else None
 
     def _together(self, found: list[_Found], apart: int) -> tuple[list[_Found], int]:
         """Those that are in line with one another on one page, the ones with

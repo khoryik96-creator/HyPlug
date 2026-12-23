@@ -203,12 +203,29 @@ def test_what_word_cuts_in_a_box_that_is_too_short_is_not_missed() -> None:
     assert wrong(data) == RIGHT
 
 
-def test_a_box_that_word_does_not_show_either_is_not_missed() -> None:
-    """Hidden text's box, and one in a table's cell, which may be cut there."""
-    hidden = box(15).replace("<w:r>", "<w:r><w:rPr><w:vanish/></w:rPr>", 1)
+def test_a_box_too_short_is_not_looked_for_at_another_place() -> None:
+    """Its last point, cut in the box, is said again at the page's foot: that
+    is not where the box is, so not why its other points are cut."""
+    inside = "".join(map(paragraph, [f"Branch {n}" for n in range(12)] + SUMMARY_POINTS[:4]))
+    small = box(0).replace('cy="3780790"', f'cy="{120 * POINT}"')
+    small = small.replace("</w:txbxContent>", f"{inside}</w:txbxContent>")
+    rows = "".join(paragraph(f"Line {n} of the work.") for n in range(39))
+    data = word_file(f"<w:p>{small}</w:p>{rows}{paragraph(SUMMARY_POINTS[3])}")
+    said = [spot[:2] for spot in lines(office_pdf(data)) if SUMMARY_POINTS[3][:40] in spot[2]]
+    assert len(said) == 1, "in the box it is cut, as in Word"
+    assert said[0][0] == 1
+    assert said[0][1] > 725, "at the foot of the page"
+    assert wrong(data) == RIGHT
+
+
+def test_a_box_left_out_is_noticed_unless_it_is_hidden_in_word_too() -> None:
+    """Its first point begins like the position in the table, which is there."""
+    far = box(900)
+    data = word_file(f"{table()}<w:p>{far}</w:p>{work()}")
+    assert wrong(data).cut == (0,)
+    assert SUMMARY[-1] in " ".join(line for _, _, line in made(data))
+    hidden = far.replace("<w:r>", "<w:r><w:rPr><w:vanish/></w:rPr>", 1)
     assert wrong(word_file(f"{table()}<w:p>{hidden}</w:p>{work()}")) == RIGHT
-    low = table().replace("</w:p></w:tc>", f"{box(800)}</w:p></w:tc>", 1)
-    assert wrong(word_file(low + work())) == RIGHT
 
 
 def test_a_box_that_says_what_other_lines_say_is_not_mistaken_for_them() -> None:
