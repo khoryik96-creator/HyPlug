@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
-import { assistantAnswersKey, assistantKey } from "../../api/keys";
+import { assistantKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { BolaActions } from "./BolaActions";
@@ -19,6 +19,7 @@ import type { About, DropAsk } from "./bolaDrop";
 import type { Nudges } from "./nudgeRows";
 import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
+import { chatKey, inOrder, newestOf, type Place, placeNow } from "./bolaTimeline";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import { whatsNewFor } from "./bolaWhatsNew";
 import { asksHowTo } from "../../help/howToAsks";
@@ -27,18 +28,17 @@ import { useBolaVoice } from "./bolaVoice";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
 import { isPastedBlock, PASTE_MAX } from "./benefitsIntent";
+import { pasteHint } from "./benefitsSpot";
+import { useKeptInView } from "./keptInView";
 import { AiError } from "../AiError";
 
-const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text. If these are a client's benefits, say so, e.g. “fill these benefits”.";
+const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text.";
 
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
-type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[];
+type Found = { id: string; place: Place; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[];
   /** 1.250.0: without the AI, "search data engineer snowflake" as a plain search of those words. */
   search?: BolaSearchSpec };
-
-const chatKey = assistantAnswersKey("chat", "me");
-
 
 /** While an answer is written, asked again this often (1.243.0: its sentences show and are read as they come; was 2 s). */
 export const ASK_EVERY_MS = 400;
@@ -63,7 +63,7 @@ export function useBolaChat(enabled: boolean) {
 export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone, droppedFile, onFileDone }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
   onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
-  /** 1.249.0: a file dropped on Bola on a company's page, read as its benefits. */
+  /** 1.249.0: a file dropped on Bola, a client's benefits to read (1.256.0: from any page, and Bola asks first). */
   droppedFile?: { nonce: number; file: File } | null; onFileDone?: () => void;
   /** 1.241.0: why a drop waiting behind others was refused; onDropDone: the drop asked (or failed), so the next is. */
   dropNote?: string | null; onDropDone?: () => void;
@@ -95,7 +95,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     mutationFn: async (q: string) => ({ q, result: await owlFind(client, q) }),
     onSuccess: ({ q, result }) => {
       const got = result as { groups?: OwlFound[]; searched?: string[]; error?: string };
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q, groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) }]);
+      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) }]);
     },
   });
   // "open Dana Lim" (1.219.0): /find's search, then the one record opened or several to choose from.
@@ -113,19 +113,19 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       if (!pick.go && pick.choices.length === 0 && enabled) { ask.mutate({ question: said }); return; }
       // Through the leave guard: a page that must stay (a call being recorded) asks once, and may keep it.
       const went = pick.go && goTo(new URL(pick.go.url).hash);
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q: o.q, groups: [], searched: result.searched ?? [],
+      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q: o.q, groups: [], searched: result.searched ?? [],
         said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go, stayed: !went } : { choices: pick.choices }) }]);
       if (went && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); // a phone: the chat covers the record
     },
   });
   const enabled = status.data?.enabled ?? false;
-  // 1.249.0: a client's benefits pasted (held beside the box) or dropped as a file, read into its Benefits form.
+  // 1.249.0: a client's benefits pasted (held beside the box), typed or dropped as a file (1.256.0: Bola asks first, and for which company).
   const canRead = permissions.includes("companies:read");
   const [pasted, setPasted] = useState<string | null>(null);
   const [pasteNote, setPasteNote] = useState<string | null>(null);
   const benefits = useBolaBenefits(enabled, (question) => {
     if (enabled) ask.mutate({ question: question.slice(0, 1000) }); else setPasteNote(AI_OFF_PASTE);
-  });
+  }, permissions.includes("companies:update"));
   const fileTaken = useRef(0);
   useEffect(() => {
     if (!droppedFile || fileTaken.current === droppedFile.nonce || !status.data) return; // once the AI's state is known
@@ -135,12 +135,12 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   }, [droppedFile, benefits, status.data, onFileDone]);
   const messages = [...(chat.data ?? [])].reverse();
   const count = messages.length + found.length + benefits.turns.length;
+  const [first, setFirst] = useState<string | null>(); // the newest answer when the chat loaded: what was added before stands after it
+  if (first === undefined && chat.data) setFirst(newestOf(chat.data));
   // Questions, finds and benefits read in the order they were asked (finds and benefits are kept in this chat only).
-  const timeline = [
-    ...messages.map((m) => ({ at: Date.parse(m.createdAt), m, f: undefined, b: undefined })),
-    ...found.map((f) => ({ at: Date.parse(f.at), m: undefined, f, b: undefined })),
-    ...benefits.turns.map((b) => ({ at: Date.parse(b.at), m: undefined, f: undefined, b })),
-  ].sort((a, b) => a.at - b.at);
+  const timeline = inOrder(messages, [...found.map((f) => ({ place: f.place, f, b: undefined })), ...benefits.turns.map((b) => ({ place: b.place, f: undefined, b }))], first)
+    .map((x) => (x.m ? { m: x.m, f: undefined, b: undefined } : { m: undefined, ...x.here }));
+  const waiting = timeline.at(-1)?.b; // Bola's card, when nothing came after it: "yes" or a company's name answers it
   const newest = chat.data?.[0]?.status ?? null; // its answer coming in scrolls too
   const written = chat.data?.[0]?.answer?.length ?? 0; // and so does each sentence of it (1.243.0)
   const restore = useRef<HTMLButtonElement>(null);
@@ -182,8 +182,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     if (findMatch) {
       if (findMatch[1]?.trim()) find.mutate(findMatch[1].trim());
     } else if (o) open.mutate({ said: q, o });
-    else if (enabled) ask.mutate({ question: q });
-    else if (plain) setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q, groups: [], searched: [], said: q, search: plain }]);
+    else if (waiting && benefits.reply(waiting, q)) { /* yes, no or a company's name: Bola's card has it */ }
+    else if (enabled) { if (!canRead || !benefits.fromTyped(q)) ask.mutate({ question: q }); }
+    else if (plain) setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, search: plain }]);
     else { if (said) setText(q); return; }
     if (!said) setText("");
   };
@@ -232,15 +233,15 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         {count === 0 && enabled && (
           <p className="bola-note">Ask me anything about your recruiting, or how to do something in HyPlug, or about a candidate by name (or the one you have open),
             drop a candidate, a CV, a job, a company or a contact on me to ask about it,
-            paste a client's benefits (or drop their file on me on the company's page) to fill in its Benefits,
+            give me a client's benefits (paste or type them, or drop their file on me) and I ask before I fill in its Benefits,
             say <em>open</em> and a name to go to a candidate, job, company or contact,
             or type <em>/find</em> and a name, email or phone to search HyPlug.
             This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>
         )}
         {timeline.map(({ m, f, b }) => b ? (
           <div key={b.id} className="bola-turn">
-            <p className="bola-msg you"><span className="bola-chip">{b.chip}</span>{b.said}</p>
-            <BolaSays><BolaBenefitsAnswer turn={b} permissions={permissions} on={benefits} /></BolaSays>
+            <p className="bola-msg you">{b.chip && <span className="bola-chip">{b.chip}</span>}{b.said}</p>
+            <BolaSays keep><BolaBenefitsAnswer turn={b} permissions={permissions} on={benefits} /></BolaSays>
           </div>
         ) : m ? (
           <div key={m.id} className="bola-turn">
@@ -256,7 +257,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           <div key={f.id} className="bola-turn">
             <p className="bola-msg you">{f.said ?? `/find ${f.q}`}</p>
             <BolaSays>
-              {f.search ? <BolaSearch turn={f.at} spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
+              {f.search ? <BolaSearch turn={`find ${String(f.place.turn)}`} spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
                 : f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
                 ? <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>
                 : f.groups.map((g) => (
@@ -272,14 +273,15 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       <form className="bola-chat-ask bola-aurora" onSubmit={send} hidden={minimised}>
         {pasted !== null && (
           <p className="bola-pasted"><span className="bola-chip">Pasted: {pasted.length.toLocaleString("en")} characters</span>
-            <span className="muted">say what to do with it, e.g. “fill these benefits”</span>
+            <span className="muted">{pasteHint(pasted, permissions.includes("companies:update"))}</span>
             <button type="button" className="link" aria-label="Remove the pasted text" onClick={() => { setPasted(null); }}>×</button></p>
         )}
         <div className="bola-pill">
           <textarea ref={box} rows={1} maxLength={1000} aria-label="Ask Bola"
             value={text} onChange={(e) => { setText(e.target.value); }} onKeyDown={keys}
             onPaste={(e) => {
-              const t = e.clipboardData.getData("text/plain");
+              const t = e.clipboardData.getData("text/plain"), picture = t ? undefined : e.clipboardData.files[0];
+              if (canRead && picture && e.clipboardData.files.length === 1) { e.preventDefault(); benefits.fromFile(picture, "Pasted"); return; } // a screenshot
               if (!canRead || !isPastedBlock(t)) return; // a few words: typed in as usual
               e.preventDefault();
               if (t.length > PASTE_MAX) { setPasteNote("That is too long for Bola to read at once: paste at most 60,000 characters."); return; }
@@ -321,7 +323,8 @@ function Opened({ f }: { f: Found }) {
   );
 }
 
-/** One of Bola's answers, with its little orb beside it. */
-function BolaSays({ children }: { children: ReactNode }) {
-  return <div className="bola-says"><BolaOrb size="s" /><div className="bola-msg bola">{children}</div></div>;
+/** One of Bola's answers, with its little orb beside it; keep: its end stays in view as it grows. */
+function BolaSays({ children, keep = false }: { children: ReactNode; keep?: boolean }) {
+  const message = useKeptInView(keep);
+  return <div className="bola-says"><BolaOrb size="s" /><div ref={message} className="bola-msg bola">{children}</div></div>;
 }

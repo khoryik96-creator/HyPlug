@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.256.0
+
+- Give Bola a client's benefits any way you like: paste them, type them in one line, or drop a PDF, Word file or picture on it from any page. It asks once whether to put them into HyPlug and for which company, already chosen when it can tell.
+- Nothing is read until you say yes, or saved until you press Save. No, just chat sends your message to Bola as usual. If two companies match, choose one, or search for another.
+
 ## 1.255.0
 
 - On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.

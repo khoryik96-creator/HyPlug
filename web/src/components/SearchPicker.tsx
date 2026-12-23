@@ -14,9 +14,10 @@ type Found = Picked & { detail?: string | null };
  * `add`, the last choice adds a record by what is typed (`add.label(text)`).
  * `over`: the results lie over what is below instead of pushing it down, until
  * you go elsewhere on the page or press Escape. A search that finds more than
- * it gives says so with `more`.
+ * it gives says so with `more`. `start` is what the search begins with, as if
+ * it had been typed.
  */
-export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, over = false, ...aria }: {
+export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, over = false, start = "", ...aria }: {
   id?: string;
   value: Picked | null;
   onChange: (picked: Picked | null) => void;
@@ -26,10 +27,11 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
   noMatch: string;
   add?: { label: (text: string) => string; onAdd: (text: string) => void } | undefined;
   over?: boolean;
+  start?: string | undefined;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(start);
   const [away, setAway] = useState(false); // over: gone elsewhere on the page, so its results are out of the way
   const text = q.trim();
   const results = useQuery({

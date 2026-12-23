@@ -2019,14 +2019,32 @@ for each of their jobs, with **Score fit** / **Score again**.
   General (Company benefits template): rename, reorder, hide or add items and
   change their hints; an item taken out keeps what was recorded for it. The
   audit log says which items changed, not what they say.
-  **Filled by Bola ✅ (1.249.0):** paste the client's own benefits text into
-  Bola's chat (it is held beside the box, as "Pasted: N characters") and say
-  "fill these benefits" on the company's page, or name the client ("fill
-  Northwind's benefits with this"); without such words, text that reads like
-  benefits gets one question ("Fill Northwind's benefits with this?"). On a
-  company's page a file dropped on Bola (PDF, Word, text, a picture or a
-  screenshot) is read the same way; elsewhere a file is left alone. The AI
-  reads it into the agency's template in the background (a job on the AI
+  **Filled by Bola ✅ (1.249.0; asks first, 1.256.0):** paste the client's own
+  benefits text into Bola's chat (it is held beside the box, as "Pasted: N
+  characters"), type or say it in one message, or drop a file on Bola (PDF,
+  Word, text, a picture or a screenshot) from any page, with any words or
+  none, in English or with Malay HR words. Bola asks once, before it reads
+  anything: "These look like a client's benefits. Put them into HyPlug?", with
+  the company picked when it can tell (the one the words name, before or
+  after the benefits, matched whole with the agency's companies without legal
+  forms and despite a typo or a space; else the one the text or the file's
+  name names; else the company page open), a choice when several match, a
+  search for another, and **No, just chat**, which sends the message to Bola
+  as an ordinary question. When the text names another company than the page,
+  neither is picked, nor is a company that is only like the one named, that
+  sent the list, or that is named for another reason ("same as Northwind",
+  the insurer); one spelt a letter otherwise is picked with a line that says
+  so, and "yes" with such a name asks once more. "Yes", "no", a company's name or its city ("yes, put
+  them into Bluewater", "the Singapore one") typed or said while the card
+  waits answers it; any other message goes to Bola and reads nothing. Whether
+  a text is benefits is told in the browser by code, never by the AI, over
+  all of it (`benefitsSpot.ts`: several kinds of benefit close together, and
+  not a job ad, a CV, a payslip, an offer, notes, a leave balance or a
+  question; one person's package only when a client is named); a file is told
+  by its name (one that says CV, offer or payslip is left, with a link to
+  read it after all) and a text file by its text. Only the words of a name
+  are looked up. On yes, the
+  AI reads it into the agency's template in the background (a job on the AI
   queue, counted as Bola's AI use): each item's value, remarks and values by
   grade with the grades it names, and the pre-offer steps; an item it does not
   find stays as it is, and what fits no item is a short "Not placed" list
@@ -2035,20 +2053,24 @@ for each of their jobs, with **Score fit** / **Score again**.
   Benefits form filled in, each changed field marked with what it said before;
   nothing is saved until Save (the usual save, with its version check). For a
   dropped file, **Also keep the file** keeps it with the benefits documents.
-  Reading needs `companies:read` and Bola (`assistant:use`: it spends Bola's
-  AI allowance); Review and save needs `companies:update` (without it Bola
-  says so). The form starts from the benefits as saved when Review and save
-  was pressed, and keeps a grade's saved value where the text names only some
-  grades. Words typed with a paste that are not a benefits request, a paste
-  away from any client, or No, send the paste to Bola as a question. A
-  reading whose job is given up ends failed (its file deleted); the chat
-  stops waiting after fifteen minutes. Each reading is its asker's own (the database
+  In the chat this needs `companies:update` and Bola (`assistant:use`: it
+  spends Bola's AI allowance); without `companies:update` there is no card and
+  nothing is read, and Bola says so when asked to put them in. The form starts
+  from the benefits as saved when Review and save was pressed, and keeps a
+  grade's saved value where the text names only some grades. A reading whose
+  job is given up ends failed (its file deleted); the chat stops waiting after
+  fifteen minutes. Each reading is its asker's own (the database
   shows it to no one else); the text is never kept, logged or audited (the
   audit log says that Bola read a benefits document, and the file's name).
   With the AI off or its allowance used up, Bola says so plainly
   (`companies/benefits_read*.go`, `ai/.../jobs/read_benefits.py`,
-  `web/src/components/bola/BolaBenefits.tsx`).
-  **The reading checks itself (1.254.1):** up to 60,000 characters are read,
+  `web/src/components/bola/BolaBenefits.tsx`, `BolaBenefitsAsk.tsx`,
+  `benefitsSpot.ts` and `benefitsKinds.ts` (is it benefits), `benefitsNames.ts`
+  and `ordinaryWords.ts` (the names said), `benefitsCompany.ts` and
+  `findBenefitsCompany.ts` (which company), `benefitsReply.ts`; every way it
+  must understand is a line in `benefitsWaysFixtures.ts`, and every one where
+  it must ask rather than guess in `benefitsDoubtFixtures.ts`).
+  **The reading checks itself (1.254.2):** up to 60,000 characters are read,
   a long text in parts. Tables keep their columns (PDF, Word, pasted, and a
   scan or picture with lines round its cells). The AI's answer is then put
   right by plain rules, not by a second opinion: a fact goes to the row of its
