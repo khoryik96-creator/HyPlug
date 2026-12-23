@@ -16,6 +16,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currentjob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/quote"
 )
@@ -107,8 +108,8 @@ func samePlace(a, b string) bool {
 	if len(a) > len(b) {
 		a, b = b, a
 	}
-	rest, country, ok := strings.Cut(strings.TrimPrefix(b, a), ",")
-	return ok && a != "" && strings.TrimSpace(rest) == "" && aCountry.MatchString(strings.TrimSpace(country))
+	rest, added, ok := strings.Cut(strings.TrimPrefix(b, a), ",")
+	return ok && a != "" && strings.TrimSpace(rest) == "" && country.Named(added) != ""
 }
 
 func nameWords(s string) []string {

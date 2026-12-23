@@ -315,11 +315,17 @@ binned meanwhile), takes pay out (`redact.WithoutSalary`), and:
    to 40;
 3. **the leads**: the open leads not ignored (and not ignored for this
    candidate before), on the chosen sites (`FinderPortal`,
-   `finder_urls.go`), in the chosen places (`Placed`: from the lead's location and
-   its ad's host, and place names, never short codes, in its title; the ad's
+   `finder_urls.go`), in the chosen places (`Placed`: from the lead's location, or
+   its ad's host when the location names no place ("Riyadh, Saudi Arabia" on
+   `my.jobstreet.com` is not in Malaysia), and place names, never short codes, in its title; the ad's
    text never places it, since "Job ID" or "?id=" is not Indonesia and "our
    Singapore HQ" is not a job there. Malaysia includes every state and the
-   main cities. APAC is Asia-Pacific (South-East Asia's countries and places,
+   main cities; any other country is placed by its names ("KSA", "Türkiye"),
+   its main cities ("Riyadh", "Jeddah", "Doha") as whole words, or its own
+   site (`sa.linkedin.com`, `.com.sa`): `platform/country`, whose
+   `places.go` says which city is where, and `read.go` how a place is read: one
+   ending in an American state or a Canadian province is there only ("Dublin, OH"
+   is not in Ireland; "Perth, WA" is in Australia). APAC is Asia-Pacific (South-East Asia's countries and places,
    Hong Kong, Japan, India, China, Australia, Korea, Taiwan, New Zealand, ...,
    as whole words: "Indianapolis" is not India), not anywhere: HyPlug weighs
    its own leads from boards all over the world, where CV Studio's web search
@@ -344,7 +350,9 @@ binned meanwhile), takes pay out (`redact.WithoutSalary`), and:
 
 6. with internet search on, **the internet** (`runFinder`, `finder_jobs.go`):
    `WebQueries` and `QueryBudget` (`finder_query.go`, CV Studio's queries:
-   one per site first, at most 5 / 8 / 12 for quick / standard / thorough,
+   the role on each site in the first place, then in the second and third,
+   then the other titles; places after the third count only for the
+   company's own leads, which the form says; at most 5 / 8 / 12 for quick / standard / thorough,
    5 / 7 / 8 results each), stopping early once the run's 20 / 40 / 60 ads
    are in; the ads kept are weighed by the same `Weigh` and kept on the run as
    `lead_web_result` rows (leads they are already, by address or by company
@@ -459,12 +467,21 @@ the company are read from the result's title and words ("Data Engineer at
 Maybank", "Axiata is hiring a ...", "Senior Data Engineer - Maybank -
 LinkedIn", "Grab | Data Engineer", a careers page's address; no AI is paid
 to read them), and the posted day from the provider's date or words ("3
-days ago", "Dec 3, 2026"). HyPlug never opens the pages found.
+days ago", "Dec 3, 2026"). HyPlug never opens the pages found. A result
+without a place is taken to be where its search asked, unless its title
+("... Job in Jakarta at ...") says another place, or its site
+(`my.jobstreet.com`) another country while neither its title nor its words
+name the one asked for (`placeInTitle`, `askedPlace`). Words after an "in" are
+a place only when they are nothing else: "Officer in Charge, Kuala Lumpur" and
+"Specialist in China Tax" stay whole.
 
 **Job leads › Search the internet** (`POST /v1/lead-searches`, 202,
 `leads:manage`; `GET /v1/lead-searches/{id}`; the core-queue job
 `lead_search.run`, outside a transaction): a job title or a company, and a
-place. Up to 4 queries (LinkedIn, JobStreet, careers pages, other sites);
+place: any country, JobStreet's own four first (it has no site for the
+others: their ads are the ones for work abroad on those four, "Electrical
+Engineer Job in Saudi Arabia" on `ph.jobstreet.com`, and the panel says so).
+Up to 4 queries (LinkedIn, JobStreet, careers pages, other sites);
 results need some of the words typed in their title or company (all of them
 score more), the place asked for, and score more when posted in the last 14
 days; at most 40, best first, kept 30 days (`lead_search`,

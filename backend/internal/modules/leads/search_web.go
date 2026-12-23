@@ -97,14 +97,19 @@ func (s *Service) webSearch(ctx context.Context, p authz.Principal, acc searchAc
 	return out
 }
 
-// regionOf is the region a query was made for (the first of them it names),
-// else the only region asked for.
+// regionOf is the region a query was made for (the first of them it names, as
+// whole words: "Niger" is not in "Nigeria", and "Papua New Guinea" is not
+// Guinea when both are asked for), else the only region asked for.
 func regionOf(query string, regions []string) string {
 	q := strings.ToLower(query)
+	found := ""
 	for _, r := range regions {
-		if r != "" && strings.Contains(q, strings.ToLower(r)) {
-			return r
+		if in := strings.ToLower(r); r != "" && hasWord(q, in) && (found == "" || hasWord(in, strings.ToLower(found))) {
+			found = r
 		}
+	}
+	if found != "" {
+		return found
 	}
 	if len(regions) == 1 {
 		return regions[0]

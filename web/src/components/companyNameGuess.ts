@@ -21,6 +21,7 @@ function fromWebsite(url: string): string {
   // The label before the country and kind parts (.com.my, .co.uk, .gov.my…).
   const generic = new Set(["com", "co", "net", "org", "gov", "edu", "biz", "info", "my", "sg", "uk", "id", "ph", "th", "vn", "au", "in", "hk", "io"]);
   let i = labels.length - 1;
+  if (labels[i]?.length === 2) i--; // any country's own (.sa, .qa)
   while (i > 0 && generic.has(labels[i] ?? "")) i--;
   return words(labels[i] ?? "");
 }

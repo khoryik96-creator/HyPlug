@@ -26,6 +26,7 @@ func TestAWorkAuthorizationIsSuggestedFromWhatTheCVSays(t *testing.T) {
 	needs := SuggestWorkAuth("IN", "Worked in Bangalore", "MY")
 	require.NotNil(t, needs)
 	assert.Equal(t, "requires_visa", needs.Status)
+	assert.Equal(t, "Nationality on the CV: Kuwait, and no pass mentioned", SuggestWorkAuth("KW", "Worked in Kuwait City", "MY").Reason, "any country by its name")
 	assert.Nil(t, SuggestWorkAuth("", "Worked in Kuala Lumpur", "MY"), "not enough to tell")
 	assert.Nil(t, SuggestWorkAuth("", "a PRT report", "MY"), "PRT is not RP-T")
 }

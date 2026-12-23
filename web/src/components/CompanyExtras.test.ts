@@ -27,13 +27,21 @@ describe("company extras", () => {
     expect(countryIn("Georgetown, Texas")).toBe("US");
     expect(countryIn("Georgetown, Kentucky, United States")).toBe("US");
     expect(countryIn("George Town, Tasmania, Australia")).toBe("AU");
-    expect(countryIn("George Town, Cayman Islands"), "not Malaysia").toBe("");
+    expect(countryIn("George Town, Cayman Islands"), "not Malaysia").toBe("KY");
     expect(countryIn("Butterworth, Eastern Cape")).toBe("");
     expect(countryIn("Taiping, Taichung")).toBe("");
     expect(countryIn("Georgetown, TX"), "not Malaysia").toBe("");
     expect(countryIn("George Town, Pinang")).toBe("MY");
     expect(countryIn("Butterworth, Penang")).toBe("MY");
     expect(countryIn(null)).toBe("");
+  });
+
+  it("names any country a place ends in, by its usual names", () => {
+    for (const [place, code] of [["Jeddah, Makkah, Saudi Arabia", "SA"], ["Kuwait City, Kuwait", "KW"], ["Istanbul, Türkiye", "TR"], ["Cairo, Egypt", "EG"],
+      ["Prague, Czech Republic", "CZ"], ["Belfast, Northern Ireland", "GB"], ["Nairobi, Kenya", "KE"], ["Qatar", "QA"], ["London, Ontario, Canada", "CA"]] as const) {
+      expect(countryIn(place), place).toBe(code);
+    }
+    expect(countryIn("Atlanta, Georgia"), "a US state too").toBe("");
   });
 
   it("says whether every mandatory field is filled in", () => {

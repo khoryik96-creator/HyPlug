@@ -3612,26 +3612,6 @@ class ContactApolloLookupJob(BaseModel):
     lookupId: Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
 
 
-class HrCountry(StrEnum):
-    MY = "MY"
-    SG = "SG"
-    ID = "ID"
-    PH = "PH"
-    TH = "TH"
-    VN = "VN"
-    HK = "HK"
-    TW = "TW"
-    CN = "CN"
-    JP = "JP"
-    KR = "KR"
-    IN = "IN"
-    AU = "AU"
-    NZ = "NZ"
-    AE = "AE"
-    GB = "GB"
-    US = "US"
-
-
 class Keyword(RootModel[str]):
     root: Annotated[str, Field(max_length=60, min_length=1)]
 
@@ -3657,7 +3637,10 @@ class HrScanStart(BaseModel):
         ),
     ] = None
     country: Annotated[
-        HrCountry | None, Field(description="Only people in this country; none means anywhere.")
+        CountryCode | None,
+        Field(
+            description="Only people in this country; none means anywhere. A country HyPlug has no LinkedIn number for is refused (HRCountries in the contacts module has them)."
+        ),
     ] = None
     keywords: Annotated[list[Keyword], Field(max_length=12, min_length=1)]
     pages: Annotated[int, Field(description="Pages read for each search.", ge=1, le=10)]
@@ -16081,11 +16064,16 @@ class HrScan(BaseModel):
     companyId: CompanyId
     linkedinCompanyId: str
     linkedinCompanyName: str
-    country: Annotated[HrCountry | None, Field(...)]
+    country: Annotated[CountryCode | None, Field(...)]
     countryName: Annotated[
         str | None, Field(description='The country as LinkedIn names it ("Hong Kong SAR").')
     ]
-    geoId: Annotated[str | None, Field(description="LinkedIn's number for the country (its geoUrn).")]
+    geoId: Annotated[
+        str | None,
+        Field(
+            description="LinkedIn's number for the country (its geoUrn); null for anywhere, and when HyPlug has none for it: such a scan is shown, not read on."
+        ),
+    ]
     keywords: list[str]
     queries: Annotated[
         list[str],
