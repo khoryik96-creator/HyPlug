@@ -23,18 +23,23 @@ const (
 	// maxEvents when Outlook gives ten at a time, its smallest usual page
 	// (it is asked for 250, but long descriptions make its pages small).
 	maxEventPages = maxEvents / 10
-	// maxStalePages is how many pages in a row may bring nothing new before
-	// Outlook is taken to be going round in circles.
-	maxStalePages = 5
-	// smallestPeriod is the shortest period not halved again.
-	smallestPeriod = 24 * time.Hour
+	// maxEmptyPages is how many pages in a row may be empty before Outlook is
+	// taken to be going round in circles.
+	maxEmptyPages = 5
+	// smallestPeriod is the shortest period not halved again: a full day may
+	// take several small pages, a few hours fit one.
+	smallestPeriod = 3 * time.Hour
+	// maxLookUps is the most imported events one refresh asks for by id. When
+	// more are gone at once (long series were deleted), the rest are taken as
+	// deleted too, or a refresh might never end in time.
+	maxLookUps = 100
 )
 
 const eventFields = "id,subject,body,bodyPreview,start,end,isAllDay,isCancelled,isOrganizer,sensitivity,showAs,location,onlineMeeting,webLink,changeKey,attendees,transactionId"
 
 // eventList is events in the order Outlook first gave them. One given twice
-// (calendarView repeats events across its pages) is there once, as it was
-// given last.
+// (an event over the middle of a halved period) is there once, as it was given
+// last.
 type eventList struct {
 	at     map[string]int
 	events []graphEvent
@@ -59,13 +64,64 @@ type eventRead struct {
 }
 
 // readEvents is every event of the connected calendar between two moments,
-// or an error: never a part of them as if it were all.
-func (s *Service) readEvents(ctx context.Context, c store.CalendarConnection, token string, from, to time.Time) ([]graphEvent, error) {
+// or an error: never a part of them as if it were all. pages is how many it
+// took: with more than one, an event changed meanwhile may have been passed
+// over (lookUpUnlisted).
+func (s *Service) readEvents(ctx context.Context, c store.CalendarConnection, token string, from, to time.Time) (events []graphEvent, pages int, err error) {
 	read := eventRead{list: eventList{at: map[string]int{}}}
 	if err := s.readPeriod(ctx, c, token, from, to, &read); err != nil {
-		return nil, err
+		return nil, read.pages, err
 	}
-	return read.list.events, nil
+	return read.list.events, read.pages, nil
+}
+
+// lookUpUnlisted asks Outlook by id for the events HyPlug had in the window
+// and the reading did not list. One may have moved out of the window, or been
+// passed over between two pages, so it is never taken as deleted unasked; only
+// a reading of one page is sure of the events it leaves out, and even then
+// HyPlug's own appointments are asked for. It is events with those still there
+// added, and which rows of HyPlug's own Outlook no longer has.
+func (s *Service) lookUpUnlisted(ctx context.Context, c store.CalendarConnection, token string, had []store.CalendarEvent, events []graphEvent, pages int) ([]graphEvent, map[string]bool, error) {
+	listed, missing, lookUps := map[string]bool{}, map[string]bool{}, 0
+	for _, e := range events {
+		listed[e.ID] = true
+	}
+	for _, row := range had {
+		if row.RemoteID == nil || listed[*row.RemoteID] {
+			continue
+		}
+		imported := row.Source == "outlook"
+		if imported {
+			if pages < 2 || lookUps == maxLookUps {
+				continue
+			}
+			lookUps++
+		}
+		e, err := s.oneRemote(ctx, c, *row.RemoteID, token)
+		if noSuchEvent(err, imported) {
+			if !imported {
+				missing[row.ID] = true
+			}
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, _, err := e.times(); err != nil {
+			return nil, nil, err
+		}
+		events = append(events, e)
+	}
+	return events, missing, nil
+}
+
+// noSuchEvent is whether Outlook says it has no event of the id asked for. Of
+// an imported one, any answer that the id is no good says so: it may be a day
+// taken out of a series, and the refresh must not fail on it for ever.
+func noSuchEvent(err error, imported bool) bool {
+	var provider *providerError
+	return errors.As(err, &provider) && (provider.Status == http.StatusNotFound ||
+		imported && (provider.Status == http.StatusBadRequest || provider.Status == http.StatusGone))
 }
 
 // readPeriod reads the events of a period. Where Outlook's way from one page
@@ -98,11 +154,14 @@ func (s *Service) readPeriod(ctx context.Context, c store.CalendarConnection, to
 }
 
 // readPages follows Outlook's links from a period's first page to its last.
-// pages counts those asked for in the whole refresh.
+// pages counts those asked for in the whole refresh. An event given again on a
+// later page means that the pages shifted while they were read (Outlook links
+// them by how many events to skip, in no order it promises), and that another
+// event may have been passed over: these pages are not the whole period.
 func (s *Service) readPages(ctx context.Context, c store.CalendarConnection, token string, from, to time.Time, pages *int) ([]graphEvent, error) {
 	q := url.Values{"startDateTime": {from.UTC().Format(time.RFC3339)}, "endDateTime": {to.UTC().Format(time.RFC3339)}, "$top": {"250"}, "$select": {eventFields}}
 	next := s.graph(s.calendarPath(c.CalendarID)+"/calendarView") + "?" + q.Encode()
-	list, asked, stale := eventList{at: map[string]int{}}, map[string]bool{}, 0
+	list, asked, empty := eventList{at: map[string]int{}}, map[string]bool{}, 0
 	for next != "" {
 		following := len(asked) > 0
 		switch {
@@ -110,8 +169,8 @@ func (s *Service) readPages(ctx context.Context, c store.CalendarConnection, tok
 			return nil, brokenPaging("the next link does not lead to Microsoft Graph", next)
 		case asked[next]:
 			return nil, brokenPaging("the next link was followed before", next)
-		case stale >= maxStalePages:
-			return nil, brokenPaging("page after page brought nothing new", next)
+		case empty >= maxEmptyPages:
+			return nil, brokenPaging("page after page was empty", next)
 		case *pages >= maxEventPages:
 			return nil, &outlookProblem{what: incompleteCalendar, check: "no end within the pages one refresh asks for", link: graphlink.Shape(next)}
 		}
@@ -131,7 +190,10 @@ func (s *Service) readPages(ctx context.Context, c store.CalendarConnection, tok
 		if json.Unmarshal(raw, &page) != nil || page.Value == nil {
 			return nil, &outlookProblem{what: unreadableAnswer, check: "a page has no list of events", link: graphlink.Shape(next), shorter: following}
 		}
-		stale++
+		if empty++; len(*page.Value) > 0 {
+			empty = 0
+		}
+		before := len(list.events)
 		for _, e := range *page.Value {
 			if e.ID == "" {
 				return nil, &outlookProblem{what: unreadableAnswer, check: "an event has no id", link: graphlink.Shape(next)}
@@ -142,8 +204,8 @@ func (s *Service) readPages(ctx context.Context, c store.CalendarConnection, tok
 			if len(e.Attendees) > maxEventAttendees {
 				return nil, errTooManyPeople
 			}
-			if list.take(e) {
-				stale = 0
+			if !list.take(e) && list.at[e.ID] < before {
+				return nil, brokenPaging("an event came again on a later page", next)
 			}
 		}
 		if len(list.events) > maxEvents {

@@ -64,13 +64,17 @@ shared/delegated calendars are not included.
   (1.69.0) finds Outlook invites back to when Outlook was connected.
 - A calendar of more than one page is read to its end by the links Outlook
   gives, however it writes them (`platform/graphlink`: only that the token
-  stays with Microsoft Graph is checked, never the link's path). An event given
-  twice counts once, as given last. When a link goes wrong (leads elsewhere,
-  repeats, brings nothing new, is refused) or an answer is over 5 MB, that
-  period is read again in halves, down to a day, so a period that fits one page
-  needs no link. One refresh asks for at most 1,000 pages and takes at most
-  10,000 events. If the whole calendar still cannot be had, nothing of it is
-  used: the busy times stay, the Calendar page says why in plain words, and the
+  stays with Microsoft Graph is checked, never the link's path). When a link goes
+  wrong (leads elsewhere, repeats, brings only empty pages, is refused), an
+  event comes again on a later page (the order shifted, so another may have
+  been passed over) or an answer is over 5 MB, that period is read again in
+  halves, down to a few hours, so a period that fits one page needs no link.
+  After a reading of more than one page, an imported event it did not list is
+  asked for by id (at most 100 a refresh) before it is taken as deleted, as
+  HyPlug's own appointments always are. A refresh starts with a sign-in that
+  outlasts it (renewed when under five minutes are left). One refresh asks for
+  at most 1,000 pages and takes at most 10,000 events. If the whole calendar
+  still cannot be had, nothing of it is used: the busy times stay, the Calendar page says why in plain words, and the
   next refresh comes by itself five minutes later and clears the message when
   it works. The log ("outlook calendar: not refreshed", "read in shorter
   periods") says which check failed and the link's shape, never its ids.

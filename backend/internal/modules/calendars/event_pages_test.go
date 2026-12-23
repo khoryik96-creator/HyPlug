@@ -31,6 +31,7 @@ type pagedOutlook struct {
 	*httptest.Server
 	events  []pagedEvent
 	perPage int
+	shifts  bool                            // its order shifts between pages: one event is given again, another never
 	link    func(host, query string) string // the next link; the plain one when nil
 	answer  func(w http.ResponseWriter, from, to time.Time, skip int) bool
 	asked   int
@@ -70,6 +71,9 @@ func (o *pagedOutlook) serve(w http.ResponseWriter, r *http.Request) {
 			in = append(in, e)
 		}
 	}
+	if o.shifts && skip > 0 && skip < len(in) {
+		in[skip-1], in[skip] = in[skip], in[skip-1]
+	}
 	page := map[string]any{"value": pagedValues(in[min(skip, len(in)):min(skip+o.perPage, len(in))])}
 	if skip+o.perPage < len(in) {
 		page["@odata.nextLink"] = o.next(from, to, skip+o.perPage)
@@ -100,7 +104,8 @@ func (o *pagedOutlook) read(t *testing.T, ctx context.Context) ([]graphEvent, er
 	t.Helper()
 	m := New(nil)
 	m.ConnectOutlookWith(Deps{}, Config{HTTP: o.Client(), Provider: Provider{AuthorizeURL: o.URL, TokenURL: o.URL, GraphURL: o.URL}})
-	return m.service.readEvents(ctx, store.CalendarConnection{CalendarID: "AAMk="}, "private-access", periodStart, periodStart.Add(period))
+	events, _, err := m.service.readEvents(ctx, store.CalendarConnection{CalendarID: "AAMk="}, "private-access", periodStart, periodStart.Add(period))
+	return events, err
 }
 
 // spread is n one-hour events spread evenly over the period.
@@ -161,28 +166,97 @@ func TestOutlooksNextPageIsReadHoweverItsLinkIsWritten(t *testing.T) {
 	}
 }
 
-// calendarView is known to give an event again on a later page: it is one
-// event, as given last, and no reason to throw the calendar away.
-func TestAnEventOutlookGivesTwiceIsTakenOnce(t *testing.T) {
-	o := newPagedOutlook(t, nil, 2)
-	hour := func(id, subject string, h int) pagedEvent {
-		start := periodStart.Add(time.Duration(h) * time.Hour)
-		return pagedEvent{id: id, subject: subject, start: start, end: start.Add(time.Hour)}
-	}
-	o.answer = func(w http.ResponseWriter, from, to time.Time, skip int) bool {
-		page := map[string]any{"value": pagedValues([]pagedEvent{hour("a", "", 1), hour("b", "Before", 2), hour("b", "Before", 2)}), "@odata.nextLink": o.next(from, to, 1)}
-		if skip > 0 {
-			page = map[string]any{"value": pagedValues([]pagedEvent{hour("b", "Moved", 5), hour("c", "", 6)})}
-		}
-		_ = json.NewEncoder(w).Encode(page)
-		return true
-	}
+// Outlook links its pages by how many events to skip, in no order it
+// promises. When that order shifts, a later page gives an event again and
+// passes another over: taking the repeat once dropped a real meeting, and its
+// busy time, without a word.
+func TestAnEventPassedOverBetweenPagesIsNotLost(t *testing.T) {
+	events := spread(40)
+	o := newPagedOutlook(t, events, 15)
+	o.shifts = true
 	got, err := o.read(t, context.Background())
 	require.NoError(t, err)
-	require.Len(t, got, 3)
-	assert.Equal(t, []string{"a", "b", "c"}, []string{got[0].ID, got[1].ID, got[2].ID})
-	assert.Equal(t, "Moved", got[1].Subject, "as given last")
-	assert.Contains(t, got[1].Start.DateTime, "T05:00")
+	assertAll(t, events, got)
+	assert.Greater(t, len(o.periods), 1, "read in shorter periods")
+
+	o = newPagedOutlook(t, spread(40), 15) // twice on one page: nothing shifted
+	o.answer = func(w http.ResponseWriter, _, _ time.Time, _ int) bool {
+		_ = json.NewEncoder(w).Encode(map[string]any{"value": pagedValues([]pagedEvent{events[0], events[1], events[1]})})
+		return true
+	}
+	got, err = o.read(t, context.Background())
+	require.NoError(t, err)
+	assertAll(t, events[:2], got)
+	assert.Equal(t, 1, o.asked)
+}
+
+// A busy day in small pages is read in parts of a day.
+func TestADayOfManyMeetingsInSmallPagesIsRead(t *testing.T) {
+	events := make([]pagedEvent, 16)
+	for i := range events {
+		start := periodStart.Add(50*24*time.Hour + time.Duration(i)*90*time.Minute)
+		events[i] = pagedEvent{id: fmt.Sprintf("event-%02d", i), start: start, end: start.Add(30 * time.Minute)}
+	}
+	o := newPagedOutlook(t, events, 5)
+	o.shifts = true
+	got, err := o.read(t, context.Background())
+	require.NoError(t, err)
+	assertAll(t, events, got)
+	assert.LessOrEqual(t, o.asked, 60, "a reasonable number of requests")
+}
+
+// An event a reading of several pages did not list is asked for before it is
+// taken as deleted, as often as a refresh has time for.
+func TestAnEventNotListedIsAskedForByID(t *testing.T) {
+	asked, status := 0, http.StatusNotFound
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		if strings.HasSuffix(r.URL.Path, "/still-there") {
+			_ = json.NewEncoder(w).Encode(pagedValues([]pagedEvent{{id: "still-there", start: periodStart, end: periodStart.Add(time.Hour)}})[0])
+			return
+		}
+		w.WriteHeader(status)
+	}))
+	defer server.Close()
+	m := New(nil)
+	m.ConnectOutlookWith(Deps{}, Config{HTTP: server.Client(), Provider: Provider{AuthorizeURL: server.URL, TokenURL: server.URL, GraphURL: server.URL}})
+	row := func(source, id string) store.CalendarEvent {
+		return store.CalendarEvent{ID: "row-" + id, Source: source, RemoteID: &id}
+	}
+	lookUp := func(pages int, had ...store.CalendarEvent) ([]graphEvent, map[string]bool, error) {
+		asked = 0
+		return m.service.lookUpUnlisted(context.Background(), store.CalendarConnection{CalendarID: "AAMk="}, "private-access", had, []graphEvent{{ID: "listed"}}, pages)
+	}
+	had := []store.CalendarEvent{row("outlook", "listed"), row("outlook", "still-there"), row("outlook", "gone"), row("local", "ours")}
+
+	events, missing, err := lookUp(1, had...)
+	require.NoError(t, err)
+	assert.Len(t, events, 1)
+	assert.Equal(t, map[string]bool{"row-ours": true}, missing)
+	assert.Equal(t, 1, asked, "one page passes nothing over: only HyPlug's own is asked for")
+
+	events, missing, err = lookUp(2, had...)
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	assert.Equal(t, "still-there", events[1].ID)
+	assert.Equal(t, map[string]bool{"row-ours": true}, missing)
+
+	status = http.StatusBadRequest // a day taken out of a series, say
+	_, _, err = lookUp(2, had[:3]...)
+	require.NoError(t, err)
+	_, _, err = lookUp(2, had...)
+	require.Error(t, err, "never of HyPlug's own")
+	status = http.StatusServiceUnavailable
+	_, _, err = lookUp(2, had[:3]...)
+	require.Error(t, err, "no answer is not a deleted event")
+
+	status, had = http.StatusNotFound, nil
+	for i := range maxLookUps + 20 {
+		had = append(had, row("outlook", strconv.Itoa(i)))
+	}
+	_, _, err = lookUp(2, had...)
+	require.NoError(t, err)
+	assert.Equal(t, maxLookUps, asked)
 }
 
 // Where the way to the next page goes wrong, the calendar is still read in
@@ -306,10 +380,13 @@ func TestACalendarThatCannotBeReadWholeIsAnErrorSoon(t *testing.T) {
 	}{
 		"every link leads elsewhere": {func(_ *pagedOutlook, w http.ResponseWriter, from, _ time.Time, _ int) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": pagedValues([]pagedEvent{{id: "a", start: from, end: from.Add(time.Hour)}}), "@odata.nextLink": "https://untrusted.test/steal"})
-		}, 10, incompleteCalendar},
+		}, 12, incompleteCalendar},
+		"an event again on every second page": {func(o *pagedOutlook, w http.ResponseWriter, from, to time.Time, skip int) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"value": pagedValues([]pagedEvent{{id: "a", start: from, end: from.Add(time.Hour)}}), "@odata.nextLink": o.next(from, to, skip+1)})
+		}, 24, incompleteCalendar},
 		"always round in circles": {func(o *pagedOutlook, w http.ResponseWriter, from, to time.Time, skip int) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": []any{}, "@odata.nextLink": o.next(from, to, skip+1)})
-		}, 60, incompleteCalendar},
+		}, 70, incompleteCalendar},
 		"always another page": {func(o *pagedOutlook, w http.ResponseWriter, from, to time.Time, skip int) {
 			made++
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": pagedValues([]pagedEvent{{id: "new-" + strconv.Itoa(made), start: from, end: from.Add(time.Hour)}}), "@odata.nextLink": o.next(from, to, skip+1)})

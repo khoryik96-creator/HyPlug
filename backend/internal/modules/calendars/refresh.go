@@ -49,44 +49,21 @@ func (s *Service) refresh(ctx context.Context, job jobqueue.Job) error {
 		from, to := syncWindow(s.now())
 		token, err := s.access(ctx, conn, current)
 		var events []graphEvent
+		pages := 0
 		if err == nil {
-			events, err = s.readEvents(ctx, current, token, from, to)
+			events, pages, err = s.readEvents(ctx, current, token, from, to)
 		}
-		// A missing calendarView entry may simply have moved outside the window.
-		// Resolve our managed entries by identity before declaring them deleted.
+		// Those of HyPlug's own appointments Outlook no longer has.
 		missing := map[string]bool{}
 		if err == nil {
-			var previous []store.CalendarEvent
+			var had []store.CalendarEvent
 			err = database.InTx(ctx, conn, p, func(t pgx.Tx) error {
 				var err error
-				previous, err = store.New(t).RemoteEventsInWindow(ctx, store.RemoteEventsInWindowParams{UserID: current.UserID, ConnectionID: ptr(current.ID), FromTime: from, ToTime: to})
+				had, err = store.New(t).RemoteEventsInWindow(ctx, store.RemoteEventsInWindowParams{UserID: current.UserID, ConnectionID: ptr(current.ID), FromTime: from, ToTime: to})
 				return err
 			})
-			seen := map[string]bool{}
-			for _, e := range events {
-				seen[e.ID] = true
-			}
-			for _, row := range previous {
-				if err != nil {
-					break
-				}
-				if row.Source == "outlook" || row.RemoteID == nil || seen[*row.RemoteID] {
-					continue
-				}
-				e, readErr := s.oneRemote(ctx, current, *row.RemoteID, token)
-				var provider *providerError
-				if errors.As(readErr, &provider) && provider.Status == 404 {
-					missing[row.ID] = true
-					continue
-				}
-				if readErr != nil {
-					err = readErr
-					break
-				}
-				if _, _, err = e.times(); err != nil {
-					break
-				}
-				events = append(events, e)
+			if err == nil {
+				events, missing, err = s.lookUpUnlisted(ctx, current, token, had, events, pages)
 			}
 		}
 		if err != nil {

@@ -38,7 +38,7 @@ func TestOutlookPagingNeverForwardsCredentialsToAnotherHost(t *testing.T) {
 			m := New(nil)
 			m.ConnectOutlookWith(Deps{}, Config{HTTP: server.Client(), Provider: Provider{AuthorizeURL: server.URL, TokenURL: server.URL, GraphURL: server.URL}})
 			from := time.Now()
-			_, err := m.service.readEvents(context.Background(), store.CalendarConnection{CalendarID: "default"}, "private-access", from, from.Add(smallestPeriod))
+			_, _, err := m.service.readEvents(context.Background(), store.CalendarConnection{CalendarID: "default"}, "private-access", from, from.Add(smallestPeriod))
 			require.Error(t, err)
 			assert.Equal(t, 1, count, "bad continuation must not make another provider request")
 		})

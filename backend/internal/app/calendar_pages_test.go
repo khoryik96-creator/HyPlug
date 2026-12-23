@@ -32,8 +32,8 @@ func seedOutlookMeetings(f *outlookFixture, n int) {
 	}
 }
 
-// inPages gives a calendar three events at a time, the last of a page again
-// on the next, by links written as Graph may write them.
+// inPages gives a calendar three events at a time, by links written as Graph
+// may write them.
 func inPages(r *http.Request, items []map[string]any) ([]map[string]any, string) {
 	slices.SortFunc(items, func(a, b map[string]any) int {
 		return strings.Compare(fmt.Sprint(a["id"]), fmt.Sprint(b["id"]))
@@ -43,7 +43,7 @@ func inPages(r *http.Request, items []map[string]any) ([]map[string]any, string)
 	if end == len(items) {
 		return items[at:], ""
 	}
-	return items[at:end], "http://" + r.Host + "/users('0f1e-aaaa')/calendars('default')/calendarView?$skip=" + strconv.Itoa(end-1)
+	return items[at:end], "http://" + r.Host + "/users('0f1e-aaaa')/calendars('default')/calendarView?$skip=" + strconv.Itoa(end)
 }
 
 func busyTimes(t *testing.T, tenant string) (count int) {
@@ -78,6 +78,90 @@ func TestACalendarOfManyPagesIsTakenInWhole(t *testing.T) {
 	assert.Equal(t, "ok", status)
 	assert.Empty(t, message)
 	assert.Equal(t, 11, busyTimes(t, tenant.ID), "each meeting once, to the last page")
+
+	// One the pages passed over, as when another is deleted while they are
+	// read, is asked for by id: its busy time stays until it is really gone.
+	f.mu.Lock()
+	f.outsideWindow = map[string]bool{"meeting-05": true}
+	f.mu.Unlock()
+	refreshOutlook(t, a, token, tenant.ID)
+	assert.Equal(t, 11, busyTimes(t, tenant.ID), "still in Outlook")
+	f.mu.Lock()
+	delete(f.events, "meeting-05")
+	f.mu.Unlock()
+	refreshOutlook(t, a, token, tenant.ID)
+	assert.Equal(t, 10, busyTimes(t, tenant.ID), "deleted in Outlook")
+}
+
+// shiftingPages gives the meetings of the period asked for two at a time, in
+// an order that shifts between requests: the second page gives a meeting again
+// and passes another over.
+func shiftingPages(r *http.Request, items []map[string]any) ([]map[string]any, string) {
+	q := r.URL.Query()
+	items = slices.DeleteFunc(items, func(e map[string]any) bool {
+		at, _ := e["start"].(map[string]string)
+		return at["dateTime"] < q.Get("startDateTime") || at["dateTime"] >= q.Get("endDateTime")
+	})
+	slices.SortFunc(items, func(a, b map[string]any) int {
+		return strings.Compare(fmt.Sprint(a["id"]), fmt.Sprint(b["id"]))
+	})
+	switch {
+	case len(items) <= 2:
+		return items, ""
+	case q.Get("$skip") == "":
+		q.Set("$skip", "2")
+		return items[:2], "http://" + r.Host + r.URL.Path + "?" + q.Encode()
+	default:
+		return append([]map[string]any{items[1]}, items[3:]...), ""
+	}
+}
+
+// A meeting given twice was taken for a harmless repeat, while the one passed
+// over in its place was deleted here with its busy time, and the page said
+// that all was well.
+func TestAMeetingOutlooksPagesPassOverKeepsItsBusyTime(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	f := setupOutlook(t, a)
+	seedOutlookMeetings(f, 4)
+	connectOutlook(t, a, token)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	require.Equal(t, 4, busyTimes(t, tenant.ID))
+
+	seedOutlookMeetings(f, 5) // and one HyPlug does not know yet
+	f.mu.Lock()
+	f.pages = shiftingPages
+	f.mu.Unlock()
+	refreshOutlook(t, a, token, tenant.ID)
+	status, _ := outlookStatus(t, a, token)
+	assert.Equal(t, "ok", status)
+	assert.Equal(t, 5, busyTimes(t, tenant.ID), "all of them, the new one too")
+}
+
+// A sign-in about to end is renewed before a refresh, which may take three
+// minutes: one that ended half-way read as access refused, and the calendar
+// stopped until the person pressed Reconnect.
+func TestASignInAboutToEndIsRenewedBeforeARefresh(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	f := setupOutlook(t, a)
+	seedOutlookMeetings(f, 7)
+	f.pages, f.signInLasts = inPages, 170 // seconds: less than a refresh may take
+	connectOutlook(t, a, token)
+	f.mu.Lock()
+	f.endsMidRead = true
+	f.mu.Unlock()
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	status, message := outlookStatus(t, a, token)
+	assert.Equal(t, "ok", status, message)
+	assert.Equal(t, 7, busyTimes(t, tenant.ID))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Equal(t, 1, f.refreshes, "renewed once")
 }
 
 // A refresh that failed says so in plain words, keeps the busy times, tries

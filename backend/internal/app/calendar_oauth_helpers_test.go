@@ -47,6 +47,8 @@ type outlookFixture struct {
 	onWrite                     func()          // runs as Outlook takes a create or change, before it answers
 	strictMatch                 bool            // a change or delete whose If-Match is not the event's changeKey is refused (412)
 	outsideWindow               map[string]bool // events moved outside the sync's window: read one by one, not listed
+	signInLasts                 int             // seconds the first sign-in lasts (1 when 0; a renewed one an hour)
+	endsMidRead, signInEnded    bool            // the first sign-in ends after the first page of a calendar
 	config                      calendars.Config
 }
 
@@ -57,16 +59,21 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.URL.Path == "/token":
 		_ = r.ParseForm()
-		expires := 1
+		expires, access := max(f.signInLasts, 1), "synthetic-access"
 		if r.Form.Get("grant_type") == "refresh_token" {
 			f.refreshes++
-			expires = 3600
+			expires, access = 3600, "synthetic-access-renewed"
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "synthetic-access", "refresh_token": "synthetic-rotated-refresh", "token_type": "Bearer", "expires_in": expires, "scope": "Calendars.ReadWrite User.Read offline_access"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": access, "refresh_token": "synthetic-rotated-refresh", "token_type": "Bearer", "expires_in": expires, "scope": "Calendars.ReadWrite User.Read offline_access"})
 	case r.URL.Path == "/me":
 		_ = json.NewEncoder(w).Encode(map[string]string{"id": f.signedIn(), "mail": f.signedIn() + "@example.test"})
 	case r.URL.Path == "/me/calendar":
 		_, _ = w.Write([]byte(`{"id":"default","name":"Calendar","canEdit":true,"allowedOnlineMeetingProviders":["teamsForBusiness"]}`))
+	case strings.HasSuffix(r.URL.Path, "/calendarView") && f.endsMidRead && r.URL.Query().Has("$skip") && r.Header.Get("Authorization") == "Bearer synthetic-access":
+		f.signInEnded = true
+		w.WriteHeader(http.StatusUnauthorized)
+	case strings.HasSuffix(r.URL.Path, "/calendarView") && f.signInEnded && r.Header.Get("Authorization") == "Bearer synthetic-access":
+		w.WriteHeader(http.StatusUnauthorized)
 	case strings.HasSuffix(r.URL.Path, "/calendarView"):
 		items := []map[string]any{}
 		for _, e := range f.events {

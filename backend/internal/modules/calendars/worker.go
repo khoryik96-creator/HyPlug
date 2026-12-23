@@ -26,6 +26,14 @@ func needsReconnect(err error) bool {
 // (each holds one while it waits on Microsoft); the rest wait their turn.
 const networkConns = 4
 
+// networkTime is the most time one piece of Outlook work takes.
+const networkTime = 3 * time.Minute
+
+// signInLeft is how long a sign-in must still last to be used: longer than any
+// work that starts with it. One that ended half-way through a long calendar
+// would read as access refused, and stop the sync until the person reconnected.
+const signInLeft = networkTime + 2*time.Minute
+
 // A pooled connection serializes this user's provider operations without
 // holding business-row locks or a transaction while Microsoft answers; at
 // most networkConns background ones are held at once, so Outlook syncs never
@@ -33,7 +41,7 @@ const networkConns = 4
 // Background work (sync, push) waits for a slot; a person connecting or
 // disconnecting does not queue behind it.
 func (s *Service) network(ctx context.Context, tenant, user string, background bool, fn func(context.Context, *pgx.Conn) error) error {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, networkTime)
 	defer cancel()
 	if background {
 		select {
@@ -109,7 +117,7 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 		if err := s.open(row.TenantID, row.UserID, "tokens", row.SealedTokens, &secret); err != nil {
 			return &reconnectError{"HyPlug can no longer open your saved Outlook sign-in. Press Reconnect on the Calendar page."}
 		}
-		if secret.ExpiresAt.Sub(s.now()) > time.Minute {
+		if secret.ExpiresAt.Sub(s.now()) > signInLeft {
 			token = secret.AccessToken
 			s.turns.Name(token, row.Address) // its requests take the mailbox's turns (graphlimit)
 			return nil
