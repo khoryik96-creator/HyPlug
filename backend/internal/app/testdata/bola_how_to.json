@@ -2,10 +2,10 @@
 "How do I find candidates for the Finance Manager job?": [{"id":"search","parts":[0,1]},{"id":"add-candidates","parts":[0,2]}],
 "how to find candidates for the Finance Manager job": [{"id":"search","parts":[0,1]},{"id":"add-candidates","parts":[0,2]}],
 "how do I find candidates?": [{"id":"search","parts":[0,1]},{"id":"add-candidates","parts":[0,2]}],
-"where can I find a Python developer?": [{"id":"search","parts":[0,1]},{"id":"leads","parts":[1,3]},{"id":"bola","parts":[7,0]}],
+"where can I find a Python developer?": [{"id":"search","parts":[0,1]},{"id":"leads","parts":[1,3]},{"id":"bola","parts":[7]}],
 "how can I find someone who knows SAP FICO?": [{"id":"bola","parts":[7,0]}],
 "How do i find candidates who know SAP for Northwind": [{"id":"bola","parts":[7,1]}],
-"how do I find accountants in KL": [{"id":"search","parts":[0,1]},{"id":"leads","parts":[1,3]},{"id":"bola","parts":[7,0]}],
+"how do I find accountants in KL": [{"id":"search","parts":[0,1]},{"id":"leads","parts":[1,3]},{"id":"bola","parts":[7]}],
 "how do I see candidates for the Finance Manager job?": [{"id":"add-candidates","parts":[0]},{"id":"jobs-pipeline","parts":[0,1]},{"id":"exports","parts":[0,1]}],
 "How do I export my candidates to Excel?": [{"id":"exports","parts":[0,1]}]
 }

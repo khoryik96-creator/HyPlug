@@ -52,10 +52,13 @@ export function SavedLine({ said, folderId }: { said: string; folderId?: string 
 
 /**
  * The Save to folder offer under a search: a new folder (its name suggested,
- * editable) or one of theirs, and how many: the top 10, 20, or all found up to
- * 50. Saved only on Save.
+ * editable) or one of theirs, and how many: the top 10, 20 (of a search for a
+ * role; else the newest), or all found up to 50. Saved only on Save.
  */
-export function SaveToFolder({ ids, name, named, onSaved }: { ids: string[]; name: string; named?: string | null; onSaved: (s: Saved) => Promise<void> | void }) {
+export function SaveToFolder({ ids, total: found = ids.length, ranked = false, name, named, onSaved }: {
+  ids: string[]; /** How many were found, when more than ids. */ total?: number; ranked?: boolean;
+  name: string; named?: string | null; onSaved: (s: Saved) => Promise<void> | void;
+}) {
   const [open, setOpen] = useState(false);
   const folders = useFolderList("candidate", open);
   const mine = folders.data ?? [];
@@ -67,7 +70,7 @@ export function SaveToFolder({ ids, name, named, onSaved }: { ids: string[]; nam
   const folderId = chosen || known?.id || "";
   const total = Math.min(ids.length, SAVE_MOST); // "all found, up to 50"
   const counts = [...[SHOWN, 20].filter((n) => n < total), total];
-  const countLabel = (n: number) => (n < total ? `Top ${String(n)}` : ids.length > SAVE_MOST ? `Top ${String(n)}` : `All ${String(n)}`);
+  const countLabel = (n: number) => `${n === total && found <= total ? "All" : ranked ? "Top" : "Newest"} ${String(n)}`;
   const [count, setCount] = useState(Math.min(SHOWN, ids.length));
   const id = useId();
   const save = useMutation({

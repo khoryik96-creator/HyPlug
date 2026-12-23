@@ -110,7 +110,7 @@ function BolaSearchOffer({ a, answerId, index, permissions }: { a: Action; answe
   if (!a.search) return null;
   return (
     <li className="bola-action bola-action-search">
-      <BolaSearch spec={a.search} name={a.text} named={a.folder} done={a.done} folderId={a.folderId} permissions={permissions} onSaved={mark} />
+      <BolaSearch turn={`${answerId} ${String(index)}`} spec={a.search} name={a.text} named={a.folder} done={a.done} folderId={a.folderId} permissions={permissions} onSaved={mark} />
     </li>
   );
 }
