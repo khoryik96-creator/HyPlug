@@ -215,6 +215,26 @@ def test_without_libreoffice_the_reason_goes_back(monkeypatch: pytest.MonkeyPatc
     assert "LibreOffice" in result.error
 
 
+@pytest.mark.parametrize(
+    ("made", "refused"),
+    [
+        ((b"%PDF-1.4", None), False),
+        ((None, "LibreOffice could not turn this document into a PDF"), False),
+        ((None, render_pdf.WRONG), True),
+    ],
+)
+def test_a_wrong_preview_is_told_apart_from_none(
+    monkeypatch: pytest.MonkeyPatch, made: tuple[bytes | None, str | None], refused: bool
+) -> None:
+    """The app keeps an older PDF when a new one could not be made, but not
+    when the new one came out wrong (the older one was made the same way)."""
+    monkeypatch.setattr(render_pdf, "make_pdf", lambda _data: made)
+    [follow_up] = render_pdf.run(payload(), deps_for(a_docx()))
+    result = follow_up.payload
+    assert isinstance(result, DocumentPdfRenderedJob)
+    assert (result.error, result.refused) == (made[1], refused)
+
+
 def test_any_file_gets_an_answer_not_a_crash() -> None:
     [follow_up] = render_pdf.run(payload(), deps_for(b"not a word file"))
     result = follow_up.payload

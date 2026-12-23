@@ -85,6 +85,7 @@ def run(payload: DocumentRenderPdfJob, deps: Deps) -> list[FollowUp]:
                 documentId=payload.documentId,
                 pdfBase64=base64.b64encode(pdf).decode("ascii") if pdf else None,
                 error=error,
+                refused=error == WRONG,  # else a PDF made before stays
             ),
         )
     ]
