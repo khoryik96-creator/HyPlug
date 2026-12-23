@@ -240,7 +240,7 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 			}
 		}
 		if in.Kind == CallUpdate && in.Notes == "" {
-			if in.Notes = updateCallNote(notice, salary); in.Notes == "" {
+			if in.Notes = updateCallNote(notice, salary, in.Transcript != ""); in.Notes == "" {
 				var errs apperr.FieldErrors
 				errs.Add("notes", "write what was said on the call, or change the notice period or the salary")
 				return errs.Err()

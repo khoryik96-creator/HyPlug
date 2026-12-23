@@ -61,9 +61,10 @@ func TestTheSalaryGivenOnAnUpdateCallGoesOverTheProfiles(t *testing.T) {
 
 func TestAnUpdateCallsNoteWithoutWords(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, "Updated on the call: notice period, salary.", updateCallNote(saidNew, saidNew))
-	assert.Equal(t, "Updated on the call: salary.", updateCallNote(notSaid, saidNew))
-	assert.Equal(t, "Updated on the call: notice period.\nGiven on the call, but a later call's stays on the profile: salary.", updateCallNote(saidNew, saidBefore))
-	assert.Equal(t, "Still the same on the call: notice period.", updateCallNote(saidAsIs, notSaid))
-	assert.Empty(t, updateCallNote(notSaid, notSaid))
+	assert.Equal(t, "Updated on the call: notice period, salary.", updateCallNote(saidNew, saidNew, true))
+	assert.Equal(t, "Updated on the call: salary.", updateCallNote(notSaid, saidNew, false))
+	assert.Equal(t, "Updated on the call: notice period.\nGiven on the call, but a later call's stays on the profile: salary.", updateCallNote(saidNew, saidBefore, false))
+	assert.Equal(t, "Still the same on the call: notice period.", updateCallNote(saidAsIs, notSaid, false))
+	assert.Equal(t, "Update call: the whole call is kept as a sensitive note.", updateCallNote(notSaid, notSaid, true))
+	assert.Empty(t, updateCallNote(notSaid, notSaid, false))
 }

@@ -144,8 +144,9 @@ const (
 )
 
 // updateCallNote is the note of an update call written without words: what
-// was said on it, never a value ("" when nothing was).
-func updateCallNote(notice, salary said) string {
+// was said on it, never a value, or that the whole call is kept beside it
+// (recorded) when that is all ("" when nothing was said).
+func updateCallNote(notice, salary said, recorded bool) string {
 	var lines []string
 	for _, l := range []struct {
 		what  said
@@ -161,6 +162,9 @@ func updateCallNote(notice, salary said) string {
 		if len(parts) > 0 {
 			lines = append(lines, l.start+strings.Join(parts, ", ")+".")
 		}
+	}
+	if len(lines) == 0 && recorded {
+		return "Update call: the whole call is kept as a sensitive note."
 	}
 	return strings.Join(lines, "\n")
 }

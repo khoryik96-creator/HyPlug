@@ -10392,13 +10392,13 @@ export interface components {
             industrySelections?: components["schemas"]["IndustrySelections"];
             /** @description The candidate's version you loaded. */
             version: number;
-            /** @description What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary), and is refused when that is nothing. */
+            /** @description What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused. */
             notes?: string;
             /** @description Make the note sensitive (needs notes.sensitive:read). Defaults to false. */
             sensitive?: boolean;
-            /** @description How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or an update call that updated something). */
+            /** @description How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or on an update call that leaves its note without them). */
             outcome?: components["schemas"]["CallOutcome"];
-            /** @description Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or an update call that updated something). */
+            /** @description Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or on an update call that leaves its note without them). */
             reminders?: string[];
             /** @description The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create, notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;

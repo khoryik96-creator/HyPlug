@@ -169,12 +169,15 @@ func TestAnUpdateCallChangesOnlyWhatWasSaidOnIt(t *testing.T) {
 			"nothing said":           {"version": dana.Version},
 			"only emptied parts":     {"version": dana.Version, "noticePeriod": nil, "compensation": pay(1, nil, nil)},
 			"only how it ended":      {"version": dana.Version, "outcome": "no_answer"},
-			"only the whole call":    {"version": dana.Version, "transcript": "Hello Dana"},
 			"only spaces for a note": {"version": dana.Version, "notes": "  "},
 		} {
 			assert.Equal(t, []string{"notes"}, fieldNames(t, a.sendCall(token, dana.Id, "update_call", body).Error()), name)
 		}
 		assert.Len(t, a.candidateNotes(token, dana.Id).Items, 4, "nothing of a refused call is kept")
+		recorded := a.keptCall(a.sendCall(token, dana.Id, "update_call", map[string]any{"version": 1, "transcript": "Hello Dana"}))
+		same(recorded, "only the whole call, recorded")
+		assert.Equal(t, "Update call: the whole call is kept as a sensitive note.", a.noteOf(token, dana.Id, recorded).Body)
+		assert.False(t, recorded.TranscriptNoteId.IsNull())
 	})
 
 	t.Run("the salary changed by someone else meanwhile", func(t *testing.T) {
@@ -227,14 +230,20 @@ func TestWhoMayUpdateTheProfileOnAnUpdateCall(t *testing.T) {
 	assert.False(t, out.Candidate.Compensation.IsSpecified(), "their role sees no salary in the answer")
 	assertNoAmount(t, a.listOfCalls(sourcer, dana.Id, "?includeUpdateCalls=true"), "9,137")
 
-	// To change salaries without seeing them is no way to put a part over the rest.
-	unseen := a.namedRole(owner, "Changes salaries unseen", "admin", withoutPerms(authz.PermissionsForRole(api.RoleAdmin),
-		api.PermissionCandidatesCompensationRead, api.PermissionPlacementsFeesRead))
-	res = a.request(http.MethodPatch, "/v1/team/"+admin.ID, owner, map[string]any{"namedRoleId": unseen.Id})
-	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-	res = a.sendCall(admin.Token, dana.Id, "update_call", map[string]any{"version": 1, "compensation": pay(version, nil, hopedPay("12391"))})
-	assert.Equal(t, http.StatusForbidden, res.Status, "%s", res.Body)
-	assert.Equal(t, dana.Compensation, a.candidateNow(recruiter, dana.Id).Compensation)
+	// Seeing salaries is not changing them; and to change them without seeing them is no way to put a part over the rest.
+	for name, missing := range map[string][]api.Permission{
+		"Sees salaries only":      {api.PermissionCandidatesCompensationUpdate},
+		"Changes salaries unseen": {api.PermissionCandidatesCompensationRead, api.PermissionPlacementsFeesRead},
+	} {
+		role := a.namedRole(owner, name, "admin", withoutPerms(authz.PermissionsForRole(api.RoleAdmin), missing...))
+		res = a.request(http.MethodPatch, "/v1/team/"+admin.ID, owner, map[string]any{"namedRoleId": role.Id})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res = a.sendCall(admin.Token, dana.Id, "update_call", map[string]any{"version": 1, "compensation": pay(version, nil, hopedPay("12391"))})
+		assert.Equal(t, http.StatusForbidden, res.Status, "%s: %s", name, res.Body)
+		assert.Equal(t, dana.Compensation, a.candidateNow(recruiter, dana.Id).Compensation, name)
+		words := a.sendCall(admin.Token, dana.Id, "update_call", map[string]any{"version": 1, "notes": "Hello", "compensation": pay(0, nil, nil)})
+		assert.Equal(t, http.StatusOK, words.Status, "%s, and says nothing of it: %s", name, words.Body)
+	}
 
 	// No candidates:update: not here, but a note as it always was.
 	assert.Equal(t, http.StatusForbidden, a.sendCall(manager, dana.Id, "update_call", map[string]any{"version": 1, "notes": "Hello"}).Status)

@@ -3815,7 +3815,7 @@ over a newer version of the candidate, it is saved as above. A recorded call's
 words brought back in the call notes are sorted into the boxes before the call
 is saved, even when edited since and the call recorded on (1.146.1).
 
-Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. Older calls whose original amounts were never stored cannot be reconstructed.
+Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. An update call's (1.257.0) holds only the parts given on it, under its own name. Older calls whose original amounts were never stored cannot be reconstructed.
 
 Salary descriptions on a screening call accept shorthand such as `16k`, `10% lateral`,
 AWS and contractual/13th-month bonuses. A basic salary given as a range
@@ -4349,14 +4349,30 @@ affected (team reports are owner and admin, who read sensitive notes).
 the phone icon beside *Reference check*): for keeping in touch with a
 candidate, written up in the sections set in **Settings › Dropdowns &
 categories › Candidate update call** (interest and motivation, interviews
-and offers elsewhere, availability and notice, feedback, next steps; all
-changeable, `candidate_update_call`). Never salary: that stays on the
-screening call, behind its own permission. Spoken or recorded (both sides)
+and offers elsewhere, feedback, next steps; all changeable,
+`candidate_update_call`). The **notice period** and the **salary** have their
+own fields, the screening call's own (1.257.0), filled in with what the
+profile has. Only what is changed on the call goes on the profile: the notice
+period, the current salary, the expected salary and the salary notes each on
+their own. A part left as it was, or emptied, counts as nothing said, so the
+profile keeps what it has (on a screening call emptying a part clears it).
+Who may see and change them is as on a screening call (`candidates:update`;
+the salary also `candidates.compensation:update` and `:read`); someone who may
+write notes but not change candidates still writes an update call as a note
+alone. The salary follows the latest call by its date, whichever of the two it
+was: one dated before a call that set the salary is kept with its own figures,
+and the profile's stay. With nothing written, the note names what was updated
+("Updated on the call: notice period, salary."), never a figure; nor is one in
+the audit log or sent to the AI. The section *Availability and notice* went
+with it: a company that saved its own list keeps it hidden there, unless it
+gave it another name. The API is the screening call's (`POST
+/v1/candidates/{id}/screening-calls` with `kind` `update_call`; `GET` lists
+these calls too with `includeUpdateCalls`). Spoken or recorded (both sides)
 and sorted into the sections by the AI, numbers hidden from it, as on a
 reference check; a recorded call may be kept whole as a sensitive note.
 Saved as an *Update call* note (`update_call`, as a contact's) on the
 candidate's timeline, among the calls, pinned as their latest call and
-counted with the calls in the activity report. The contact's list is now
+counted once with the calls in the activity report, as an update call. The contact's list is now
 named *Contact update call* in Settings, to tell the two apart. What is typed
 is kept through a reload of the page in that browser tab, until it is saved,
 the tab is closed, or you sign out (1.145.0).
@@ -4453,8 +4469,8 @@ scrolled sideways.
   `auditlog.salary_views:read`, sensitive: owners and admins by default). A
   salary counts as shown when it really reaches a person: a candidate's page
   with it, or the candidate a change sends back with it (a profile change,
-  their history, a merge, a screening call that did not set the salary:
-  `candidate`), their screening calls' salaries (`screening`), a
+  their history, a merge, a screening call that did not set the salary, an
+  update call: `candidate`), their calls' salaries (`screening`), a
   candidate list or search that asked for salaries (`candidate_list`), an
   export of candidates or placements with them (`export`), a candidate list
   or search sorted by salary or filtered by the expected salary, salaries or
@@ -4755,7 +4771,7 @@ history before this was rebuilt from the audit log.
 
 - **Activity against targets:** each recruiter's **candidate calls**
   (screening and update calls, reference checks and notes of a call on a
-  candidate; a screening call's own note is not a second call), **client
+  candidate; a screening or update call's own note is not a second call), **client
   calls** (business development and update calls and notes of a call with a
   contact, or about a company or job), **client meetings** and **internal
   interviews** (1.145.0; before, all calls counted as one; since 1.155.0 also

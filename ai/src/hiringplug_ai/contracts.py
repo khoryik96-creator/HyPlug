@@ -13069,7 +13069,7 @@ class ScreeningCallInput(BaseModel):
     notes: Annotated[
         str | None,
         Field(
-            description="What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary), and is refused when that is nothing.",
+            description="What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused.",
             max_length=10000,
         ),
     ] = None
@@ -13080,13 +13080,13 @@ class ScreeningCallInput(BaseModel):
     outcome: Annotated[
         CallOutcome | None,
         Field(
-            description="How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or an update call that updated something)."
+            description="How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or on an update call that leaves its note without them)."
         ),
     ] = None
     reminders: Annotated[
         list[date_aliased] | None,
         Field(
-            description="Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or an update call that updated something).\n",
+            description="Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or on an update call that leaves its note without them).\n",
             max_length=5,
         ),
     ] = None
