@@ -354,9 +354,9 @@ async function employment(op, args) {
     const read = await inject(tabId, (url, company, id, known) => {
       try { return globalThis.SourcerReader.readHRJoined(url, company, id, known); } catch (e) { return /^LinkedIn (?:needs|is showing)/.test(e?.message) ? {blocked: e.message.replace(/ The agent will stop\.$/, ' Nothing was read.')} : {failed: true}; }
     }, [args.url, args.company_url, args.company_id, names], 'The LinkedIn profile could not be read.');
-    // Every role shown with its dates, none at the company's page: twice in a row, so not a page still drawing.
+    // Every role shown with its dates, none at the company's page: 3 times in a row, so not a page still drawing (twice until 1.27.0).
     if (read?.absent === true) { // (a role matching by name is never absent)
-      return ++absent >= 2 ? {absent: true} : {loading: true};
+      return ++absent >= 3 ? {absent: true} : {loading: true};
     }
     absent = 0;
     // Their time there ended: where they work now, from the same page (best effort).

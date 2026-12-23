@@ -41,9 +41,9 @@ export const ASK = {
   profile: {file: 'reader.js', poll: (tab, a) => call(tab, function readProfile(url) { try { return globalThis.SourcerReader.readProfile(url); } catch (e) { return {failed: true, why: e.message}; } }, a.url)},
   // No role found: read up to 12 times more, then taken as none (worker.js profile).
   experience: {file: 'roles.js', polls: 14, poll: async (tab, a, n) => { const roles = await call(tab, function readRoles(url, left) { try { return globalThis.HiringplugRoles.readCurrentRoles(url, left); } catch { return []; } }, a.url, a.left); return roles.length || n >= 12 ? {roles} : {loading: true}; }},
-  // Never worked there: said twice running (worker.js employment).
+  // Never worked there: said 3 times running (worker.js employment).
   employment: {file: 'reader.js', kind: 'experience', poll: (tab, a) => call(tab, function readJoined(url, company, id, names) { try { return globalThis.SourcerReader.readHRJoined(url, company, id, names); } catch (e) { return {failed: true, why: e.message}; } }, a.url, a.company_url, a.id, a.names),
-    twice: v => v.absent === true, answers: v => v.current !== null || v.absent === true},
+    thrice: v => v.absent === true, answers: v => v.current !== null || v.absent === true},
   job_search: {file: 'reader.js', poll: (tab) => call(tab, function readJobs() { try { return globalThis.SourcerReader.readJobSearch(); } catch (e) { return {failed: true, why: e.message}; } })},
   // The ad's text may come after its title: waited for 8 polls; the card alone is given at the end, without a text.
   job_ad: {file: 'reader.js', polls: 10, poll: async (tab, a, n) => { const v = await call(tab, function readAd(url) { try { return globalThis.SourcerReader.readJobPick(url); } catch (e) { return {loading: true, why: e.message}; } }, a.url);
@@ -81,7 +81,7 @@ export async function today(tab, page, also = []) {
     if (v?.failed) return redraws++ < REDRAWS ? {why: v.why} : {done: {refused: v.why}};
     const took = await tab.run(function takeFind() { return globalThis.HyplugFind.take(); });
     if (!v || v.loading) { absent = 0; return {why: v?.changed ? 'the page changed' : v?.conflict ? 'numbers disagree' : v?.company_ids ? 'a group of pages' : v?.why || v?.wait_stage || v?.wait || v?.wait_reason || v?.step || 'still loading'}; }
-    if (ask.twice?.(v) && ++absent < 2) return {why: 'once'};
+    if (ask.thrice?.(v) && ++absent < 3) return {why: 'not 3 times yet'};
     if (took.rescued && !settled(v)) return {why: 'not the same yet'};
     if (ask.answers && !ask.answers(v)) return {done: {refused: 'unclear'}};
     const why = checks.hyplugReadChecks.right(ask.kind || page.read, v);
@@ -108,18 +108,26 @@ export async function second(tab, page) {
 }
 
 /**
- * What the worker does (secondway.js): today's answer held against the second way's, on the page whole; where today's
- * gives none, the second's. open(): a tab with the page as it was, whole.
+ * What the worker does (secondway.js): today's answer held against the second way's, on the page as it was then and,
+ * where they differ, on the page whole; where today's gives none, the second's. open(): a tab with the page as it was, whole.
  */
 export async function both(tab, page, open) {
   if (page.read === 'profile_pdf') return today(tab, page, SECOND.files);
   const first = await today(tab, page), whole = page.steps.length > 1 ? {...page, steps: page.steps.slice(-1)} : page;
+  if (first.value) { // one look at the page as today's reader answered on it: the same, or not sure, is today's answer
+    await tab.eval(bundle(...SECOND.files));
+    const glance = await SECOND.poll(tab, page);
+    const agree = glance?.refused ? !first.doubted : !!glance && !glance.loading && checks.hyplugSecondWay.weigh(page.read, first.value, glance, page.asked).by === 'today';
+    if (agree) return {...first, value: checks.hyplugSecondWay.weigh(page.read, first.value, null).value};
+  }
   const again = await open(whole);
   try {
     const wrong = value => checks.hyplugSecondWay.wrong(ASK[page.read].kind || page.read, value, page.asked);
     if (!first.value) { const got = await second(again, whole); return got.value && !wrong(got.value) ? got : first; }
     // The page as it is by then, read once more by today's reader, as settle() does.
-    const now = page.steps.length > 1 ? await today(await open(whole), whole) : first, mine = now.value ? now : first;
+    let now = first;
+    if (page.steps.length > 1) { const later = await open(whole); try { now = await today(later, whole); } finally { await later.close(); } }
+    const mine = now.value ? now : first;
     const other = await second(again, whole), ask = ASK[page.read];
     if (!other.value) return other.partial ? {refused: other.refused} : {...mine, value: checks.hyplugSecondWay.weigh(page.read, mine.value, null).value};
     const {by, value} = checks.hyplugSecondWay.weigh(page.read, mine.value, other.value, page.asked);

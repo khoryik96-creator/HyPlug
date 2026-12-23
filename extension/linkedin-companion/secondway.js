@@ -132,7 +132,11 @@
       return changed(a, {name: called, ...now});
     },
     company_search: (a, b) => (b.empty || a.empty ? (!!a.empty === !!b.empty ? TODAY(a) : b.empty ? SECOND(b) : NEITHER) : lists(a, b, 'companies', 'name', ['subtitle'])),
-    people_search: (a, b) => (b.empty || a.empty ? (!!a.empty === !!b.empty ? TODAY(a) : NEITHER) : lists(a, b, 'people', 'name', ['title', 'location'])),
+    people_search(a, b) {
+      if (b.empty || a.empty) return !!a.empty === !!b.empty ? TODAY(a) : NEITHER;
+      const got = lists(a, b, 'people', 'name', ['title', 'location']);
+      return b.hasNext && !a.hasNext ? SECOND({...got.value, hasNext: true}) : got; // its next page is an address, not a button
+    },
     job_search: (a, b) => (b.empty || a.empty ? (!!a.empty === !!b.empty ? TODAY(a) : NEITHER) : lists(a, b, 'jobs', 'role', ['company', 'location'])),
     job_ad(a, b) {
       if (a.url !== b.url || !share(a.role, b.role) || !share(a.company, b.company) || a.company_url && b.company_url && a.company_url !== b.company_url) return NEITHER;

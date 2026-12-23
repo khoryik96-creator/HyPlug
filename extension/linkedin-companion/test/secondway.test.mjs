@@ -106,6 +106,7 @@ test('whose answer: lists by their links, dates and places as the two say them',
   assert.equal(w('people_search', list(dana), list(dana)).by, 'today');
   assert.deepEqual(w('people_search', list({...dana, name: 'Dana Lim View Dana Lim’s profile'}, cara), list(dana)), {by: 'second', value: list(dana)}, 'a hidden line in a name, and someone suggested');
   assert.deepEqual(w('people_search', list(dana, cara), {...list(dana), unread: [cara.url]}).by, 'today', 'one the second way did not settle stays');
+  assert.equal(w('people_search', {...list(dana), hasNext: false}, list(dana)).value.hasNext, true, 'a next page only the second way sees');
   const at = (joined, left = '') => ({joined, left, current: !left});
   assert.equal(w('employment', at('2019-05'), at('2019-05')).by, 'today');
   assert.equal(w('employment', at('2023-01'), at('2019-05')).by, 'neither');
