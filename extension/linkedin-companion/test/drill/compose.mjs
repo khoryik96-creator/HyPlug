@@ -19,7 +19,7 @@ export const READS = {company_people: models.COMPANY_PEOPLE, people_search: more
 export const BASES = {older, newer};
 
 export function page(model, base, redesigns = []) {
-  const drawn = redraw({tree: BASES[base][model.read](model), title: model.title}, redesigns);
+  const drawn = redraw({tree: BASES[base][model.read](model), title: model.title, model}, redesigns);
   const classes = lookClasses(hash(`${model.read} ${model.id} ${base} ${redesigns.join()}`) % 9973);
   const steps = [...(drawn.before || []), drawn.tree].map((tree, i) => document(tree, drawn.before && i === 0 ? 'LinkedIn' : drawn.title, classes));
   return {read: model.read, model, base, redesigns, url: model.url, title: drawn.title, asked: model.asked, truth: model.truth, classes, steps, elements: [...walk(drawn.tree)].length};

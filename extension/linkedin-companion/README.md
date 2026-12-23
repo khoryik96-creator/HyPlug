@@ -683,6 +683,14 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   own test files), and
   `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
+- `test/drill/`: LinkedIn's redesigns, tried before LinkedIn makes them (1.27.0). Made-up pages for every
+  read (`models.mjs`: what a page means, and the traps around it), drawn as LinkedIn's older and newer
+  pages (`older.mjs`, `newer.mjs`), redrawn in some 30 ways alone and together (`redesigns.mjs`), read as
+  the worker reads them (`ways.mjs`) and scored: right, partly, refused, said there is none, wrong
+  (`score.mjs`). `node test/drill/run.mjs` prints the table in about a minute (one read, `--seed 2`,
+  `--size full`, `--way second`, `--chromium`: see its top; `--page` reads one page again, `--html` keeps
+  it to look at); tests use `drill()` (`drill.mjs`). Run it before and after changing a reader: nothing
+  may become wrong. `drill.test.mjs` holds the drill to its word, `drillbrowser.test.mjs` to Chromium's.
 
 ## WhatsApp Web (from 1.11.0)
 

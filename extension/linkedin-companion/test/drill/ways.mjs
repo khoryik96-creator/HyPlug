@@ -46,6 +46,7 @@ export const ASK = {
   // The ad's text may come after its title: waited for 8 polls; the card alone is given at the end, without a text.
   job_ad: {file: 'reader.js', polls: 10, poll: async (tab, a, n) => { const v = await call(tab, function readAd(url) { try { return globalThis.SourcerReader.readJobPick(url); } catch (e) { return {loading: true, why: e.message}; } }, a.url);
     return v.loading || (!v.from_card && (v.description || n >= 8)) ? v : v.from_card && n >= 9 ? {...v, description: ''} : {loading: true}; }},
+  // No part of the companion asks for this one (CV Studio's reader has it).
   recruiter: {file: 'reader.js', poll: tab => call(tab, function readRecruiter() { try { const v = globalThis.SourcerReader.readSearch('recruiter'); return v.profiles.length || v.empty ? {people: v.profiles} : {loading: true}; } catch (e) { return {failed: true, why: e.message}; } })},
   profile_pdf: {file: 'pdf.js', polls: 14, poll: (tab, a) => call(tab, function pressPdf(url) { globalThis.__drill.clock += 1300; try { return globalThis.HiringplugPdf.saveToPdf(url); } catch (e) { return {failed: true, why: e.message}; } }, a.url)},
 };

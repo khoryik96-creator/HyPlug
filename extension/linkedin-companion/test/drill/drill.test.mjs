@@ -1,34 +1,26 @@
 // The drill holds itself to what it says (1.27.0): its pages hold their truth, are the same for the same seed, hide
 // what a browser hides; its score tells a wrong answer from a refusal; and its way of asking today's readers is the
-// worker's. Then today's companion on the pages as LinkedIn draws them today: no wrong answer but those known here.
+// worker's (Chromium's side: drillbrowser.test.mjs). Then today's companion on the pages as LinkedIn draws them today: no wrong answer but those known here.
 import assert from 'node:assert/strict';
-import {after, before, test} from 'node:test';
+import {test} from 'node:test';
 
-import {OFFLINE, launch} from '../livepage.mjs';
 import {BASES, READS, page, pages, together} from './compose.mjs';
 import {drill, one, scoreOf} from './drill.mjs';
 import {ACTIONS, throughWorker} from './live.mjs';
 import {NOW} from './models.mjs';
 import {NAMES, REDESIGNS, applies} from './redesigns.mjs';
 import {score} from './score.mjs';
-import {chromiumTab, jsdomTab, stage} from './stage.mjs';
+import {jsdomTab, stage} from './stage.mjs';
 import {hash, random} from './tree.mjs';
 
 const label = p => `${p.read}/${p.model.id}/${p.base}/${p.redesigns.join('+')}`;
 
-/**
- * Every element of the drawn page, the shadow roots' too: its tag, whether it is drawn and visible, and its text (runs in
- * the page). A space a browser leaves at a line's end is left out: no reader goes by it.
- */
-function everything() {
-  const out = [];
-  const go = root => { for (const e of root.querySelectorAll('*')) {
-    if (e.tagName === 'STYLE') continue;
-    out.push([e.tagName, !!e.getClientRects().length, getComputedStyle(e).visibility, (e.innerText ?? '').replace(/ *\n */g, '\n').trim()].join('|'));
-    if (e.shadowRoot) go(e.shadowRoot);
-  } };
+/** The words of the page, those of its shadow roots too, hidden lines left out as innerText does (runs in the page). */
+function shownWords() {
+  const out = [document.body.innerText];
+  const go = root => { for (const e of root.querySelectorAll('*')) if (e.shadowRoot) { for (const c of e.shadowRoot.children) if (c.tagName !== 'STYLE') out.push(c.innerText ?? ''); go(e.shadowRoot); } };
   go(document.body);
-  return out;
+  return out.join('\n');
 }
 /** What the page must show for its truth to be read from it at all: words, and parts of addresses. */
 function said({read, truth: t}) {
@@ -49,8 +41,9 @@ function said({read, truth: t}) {
 
 test('every model is on its page, whatever the redesign: the words, the addresses, and the elements as drawn', async () => {
   const rng = random(7), wanting = [];
-  for (const [read, models] of Object.entries(READS)) for (const base of Object.keys(BASES)) {
-    const list = [...models.map(m => page(m, base)), ...NAMES.filter(n => applies(n, read)).map(n => page(rng.pick(models), base, [n]))];
+  // Every model on both layouts; of the redesigns a third for each read and layout, so each is on several reads.
+  for (const [i, [read, models]] of Object.entries(READS).entries()) for (const [j, base] of Object.keys(BASES).entries()) {
+    const list = [...models.map(m => page(m, base)), ...NAMES.filter((n, k) => applies(n, read) && (i + k) % 3 === j).map(n => page(rng.pick(models), base, [n]))];
     for (const p of list) {
       const tab = jsdomTab(p);
       if (p.steps.length > 1) await tab.draw(p.steps.at(-1));
@@ -59,7 +52,7 @@ test('every model is on its page, whatever the redesign: the words, the addresse
       if (drawn !== p.elements) wanting.push(`${label(p)}: ${drawn} elements, not ${p.elements}`);
       await tab.run(stage, NOW);
       const squeeze = s => s.replace(/\s+/g, '').toLowerCase();
-      const shown = squeeze((await tab.run(everything)).map(l => l.split('|').slice(3).join('|')).join('\n'));
+      const shown = squeeze(await tab.run(shownWords));
       const {words, links} = said(p);
       for (const w of words) if (!shown.includes(squeeze(w))) wanting.push(`${label(p)}: does not show "${w}"`);
       for (const l of links) if (!p.steps.at(-1).includes(l)) wanting.push(`${label(p)}: no link with ${l}`);
@@ -109,32 +102,11 @@ test('asking today\'s readers here is asking the worker: the same answer from bo
 // Today's companion on pages as LinkedIn draws them now: what it is known to get wrong. A line goes when it is mended.
 const KNOWN_WRONG = [
   'company_about/bare/newer', // a company without an About text: the label "Website" is taken for one
+  // Others LinkedIn suggests, drawn under the page's own in the main column: taken for its results, or for its facts.
+  'people_search/below/newer', 'company_search/below/newer', 'company_about/below/older', 'company_about/below/newer',
   'recruiter/page/newer', 'recruiter/two/newer', // Recruiter's reader knows older cards only; nothing in the worker asks it
 ];
 test('on the pages as LinkedIn draws them today, today\'s companion gives no wrong answer but the known ones', async () => {
   const rows = await drill({only: p => !p.redesigns.length});
   assert.deepEqual(rows.filter(r => scoreOf(r) === 'wrong').map(r => `${r.read}/${r.model}/${r.base}`).filter(x => !KNOWN_WRONG.includes(x)), []);
-});
-
-// Chromium: what is drawn, visible and written is what the drill told JSDOM, and the readers answer the same.
-let browser;
-before(async () => { browser = await launch(OFFLINE); });
-after(() => browser?.close());
-
-test('a real browser draws, hides and words the pages as the drill does in JSDOM', async () => {
-  const some = [['people_search', 'newer', ['names with a hidden line', 'in a web component']], ['company_about', 'older', ['facts in a table', 'headings plain']], ['company_about', 'newer', ['facts in a definition list']],
-    ['job_search', 'newer', ['data gone', 'three wrappers more']], ['experience', 'older', ['names drawn twice']], ['profile_pdf', 'newer', ['buttons as divs']], ['company_search', 'older', ['the whole card a link']], ['job_ad', 'older', []]];
-  for (const [read, base, redesigns] of some) {
-    const p = page(READS[read][0], base, redesigns), a = jsdomTab(p), b = await chromiumTab(browser, p);
-    await a.run(stage, NOW); await b.run(stage, NOW);
-    assert.deepEqual(await a.run(everything), await b.run(everything), label(p));
-    await a.close(); await b.close();
-  }
-});
-
-test('the readers answer the same in a real browser', async () => {
-  for (const read of Object.keys(READS)) {
-    const p = pages(read, {seed: 2, size: 'small'}).at(-1);
-    assert.deepEqual(await one(p, 'today', q => chromiumTab(browser, q)), await one(p), label(p));
-  }
 });

@@ -22,7 +22,7 @@ function sideBlock(block, withFacts) {
     (block.people || []).map(x => item([h('a', {href: person(x.slug)}, picture(), p(h('span', null, x.name), h('span', null, `• ${x.degree}`)), p(x.title)), button('Connect')]))));
 }
 const frame = (model, main, before = []) => h('body', null, bar(cls), before, h('main', {id: 'workspace', class: cls('main')},
-  h('section', {'aria-label': 'Primary content', class: cls('section'), m: {core: true}}, main),
+  h('section', {'aria-label': 'Primary content', class: cls('section'), m: {core: true}}, main, (model.below || []).map(b => sideBlock(b, model.sideFacts))),
   h('aside', {'aria-label': 'Secondary content', m: {side: true}}, model.side.map(b => sideBlock(b, model.sideFacts)))),
 model.dialog ? dialog(model.dialog, !model.company) : null, chat(cls));
 
@@ -38,7 +38,7 @@ const staff = x => item([h('a', {href: person(x.slug)}, picture(), p(linkSpan(x.
 const company_people = m => frame(m, [companyTop(m, 'People'), lazy(div(h('h2', null, 'People highlights'), p('22 connections')),
   div(h('h2', {m: {late: true}}, counted(`${m.count} associated members`, m.members)), h('input', {placeholder: 'Search associated members by keyword'}), div(p('Where they live'), p('Shah Alam 120')), div(p('What they do'), p('Operations 140')),
     h('h2', null, 'People you may know'), items(m.staff.map(staff))),
-  m.openings ? div(h('h2', null, 'Recently posted jobs'), h('a', {href: jobsLink(m.openings)}, p('See all 12 jobs'))) : null, (m.below || []).map(b => sideBlock(b)))]);
+  m.openings ? div(h('h2', null, 'Recently posted jobs'), h('a', {href: jobsLink(m.openings)}, p('See all 12 jobs'))) : null)]);
 const company_about = m => frame(m, [companyTop(m, 'About'), lazy(div(div(h('h2', null, 'Overview')), div(m.overview ? div(p(m.overview)) : null, facts('rows', Object.entries(m.facts), `${m.count} associated members`, m.size))))]);
 
 const result = r => { const url = `${ORIGIN}/${r.kind}/${r.slug}/`; return item([h('a', {href: url, m: {picture: true}}, picture()),
@@ -66,7 +66,7 @@ const recruiter = m => frame(m, [lazy(h('h2', null, '128 results'), items(m.peop
   div(p(h('a', {href: `${url}?trk=x`, m: {title: true}}, named('span', x.name)), h('span', null, `• ${x.degree}`)), p(x.title), p(x.place), x.mutual.length ? p(`${x.mutual[0]} is a mutual connection`) : null), button('Message')], {card: {url, name: x.name}}); })), pages(m))]);
 
 const menuItem = (words, press) => h('div', {role: 'menuitem', componentkey: key(words), tabindex: '0', m: {press}}, icon(), p(h('span', null, words)));
-const top = (m, tail) => h('section', {componentkey: 'com.linkedin.ProfileTopCard'}, div(picture(m.name)), div(p(h('span', {look: 'bold', m: {name: m.name}}, m.name)), icon('Verified'), p('· 2nd'), p(m.headline), p(h('span', null, m.place), ' · ', h('a', {href: `${person(m.slug)}/overlay/contact-info/`}, 'Contact info')),
+const top = (m, tail) => h('section', {componentkey: 'com.linkedin.ProfileTopCard'}, div(picture(m.name)), div(p(h('span', {look: 'bold', m: {name: m.name}}, m.name)), m.pronouns ? p(m.pronouns) : null, icon('Verified'), p('· 2nd'), p(m.headline), p(h('span', null, m.place), ' · ', h('a', {href: `${person(m.slug)}/overlay/contact-info/`}, 'Contact info')),
   h('a', {href: `${ORIGIN}/search/results/people/?facetNetwork=%5B%22F%22%5D`}, p(mutualWords(m.mutual)))), button('Connect'), button('Message'), tail);
 function entry(e) {
   const link = (...kids) => (e.company.slug ? h('a', {href: co(e.company.slug)}, ...kids) : div(...kids));
@@ -94,9 +94,9 @@ function adPanel(m, j, lines, beside) {
     lines ? h('div', {componentkey: `JobDetails_AboutTheJob_${j.id}`, m: {late: true}}, h('h2', null, 'About the job'), p(lines[0]), p(lines[1]), h('ul', null, lines.slice(2).map(l => h('li', null, l)))) : null,
     h('section', {m: {part: 'About the company'}}, h('h2', {m: {head: true}}, 'About the company'), h('a', {href: co(j.company.slug)}, p(j.company.name)), p('49K followers'), button('Follow')), similar(m)];
 }
-const job_ad = m => h('body', null, bar(cls), h('main', {id: 'workspace', m: {core: true}}, lazy(adPanel(m, m.job, m.lines)), div(p('Set alert for similar jobs'))), chat(cls));
+const job_ad = m => h('body', null, bar(cls), h('main', {id: 'workspace', m: {core: true}}, lazy(adPanel(m, m.job, m.lines, m.beside)), div(p('Set alert for similar jobs'))), chat(cls));
 const pageButtons = m => { const nav = pages(m); return nav ? nav.kids.filter(k => k.tag !== 'button' || k.look !== 'invisible') : null; };
-const job_search = m => h('body', null, bar(cls), h('div', {componentkey: 'searchResultsHeaderComponent'}, h('p', null, 'manager in Malaysia')), h('main', {id: 'workspace', m: {core: true}},
+const job_search = m => h('body', null, bar(cls), h('div', {componentkey: 'searchResultsHeaderComponent'}, h('p', null, 'manager in Malaysia')), h('main', {id: 'workspace', m: {core: true}}, 
   h('div', {componentkey: 'SearchResultsMainContent'}, p(m.jobs.length ? '1,204 results' : '0 results'), m.empty ? h('h2', null, m.empty) : h('div', {m: {list: true}}, m.jobs.map(jobCard)), pageButtons(m)),
   h('div', {componentkey: 'JobDetailsPane', m: {side: true}}, m.shown ? adPanel(m, m.shown, ['Lead a small team.', 'Work with us.', 'English and Malay'], true) : similar(m))), chat(cls));
 

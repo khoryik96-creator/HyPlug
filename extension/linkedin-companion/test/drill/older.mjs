@@ -15,7 +15,7 @@ function sideBlock(block, withFacts) {
     (block.people || []).map(p => h('li', null, h('a', {href: person(p.slug)}, h('img', {alt: p.name, src: 'data:,'}), h('span', null, p.name)), h('span', null, `• ${p.degree}`), div('t-14', p.title), button('Connect')))));
 }
 const frame = (model, main, before = []) => h('body', null, bar(cls), before, div('scaffold-layout__row',
-  h('main', {class: 'scaffold-layout__main', id: 'main', m: {core: true}}, main),
+  h('main', {class: 'scaffold-layout__main', id: 'main', m: {core: true}}, main, (model.below || []).map(b => sideBlock(b, model.sideFacts))),
   h('aside', {class: 'scaffold-layout__aside', m: {side: true}}, model.side.map(b => sideBlock(b, model.sideFacts)))),
 model.dialog ? dialog(model.dialog, !model.company) : null, chat(cls));
 
@@ -35,8 +35,7 @@ const company_people = m => frame(m, [companyTop(m, 'People'),
   div('artdeco-card org-people', h('h2', {m: {late: true}}, counted(`${m.count} associated members`, m.members)), h('input', {placeholder: 'Search employees by title, keyword or school'}),
     h('h3', null, 'Where they live'), h('ul', null, h('li', null, 'Shah Alam 120'), h('li', null, 'Klang 40')), h('h3', null, 'What they do'), h('ul', null, h('li', null, 'Operations 140'), h('li', null, 'Sales 60')),
     h('h2', null, 'People you may know'), h('ul', {m: {list: true}}, m.staff.map(personCard))),
-  m.openings ? h('section', {class: 'artdeco-card'}, h('h2', null, 'Recently posted jobs'), h('a', {href: jobsLink(m.openings)}, 'See all 12 jobs')) : null,
-  (m.below || []).map(b => sideBlock(b))]);
+  m.openings ? h('section', {class: 'artdeco-card'}, h('h2', null, 'Recently posted jobs'), h('a', {href: jobsLink(m.openings)}, 'See all 12 jobs')) : null]);
 
 const company_about = m => frame(m, [companyTop(m, 'About'), h('section', {class: 'artdeco-card org-page-details-module__card-spacing'}, h('h2', null, 'Overview'),
   m.overview ? h('p', {class: 'break-words white-space-pre-wrap'}, m.overview) : null,
@@ -70,7 +69,7 @@ const recruiterCard = p => { const url = `${ORIGIN}/talent/profile/${p.slug}`; r
   div('t-14', p.title), div('t-12', p.place), p.mutual.length ? div('t-12', `${p.mutual[0]} is a mutual connection`) : null, button('Message'))); };
 const recruiter = m => frame(m, [h('h1', null, '128 results'), h('ol', {m: {list: true}}, m.people.map(recruiterCard)), pagination(m)]);
 
-const top = (m, tail) => h('section', {class: 'artdeco-card pv-top-card'}, div('pv-top-card__photo', h('img', {alt: m.name, src: 'data:,'})), named('h1', m.name, {class: 'text-heading-xlarge'}), h('span', null, shown('• 2nd'), h('span', {look: 'vh'}, DEGREE['2nd'])),
+const top = (m, tail) => h('section', {class: 'artdeco-card pv-top-card'}, div('pv-top-card__photo', h('img', {alt: m.name, src: 'data:,'})), named('h1', m.name, {class: 'text-heading-xlarge'}), m.pronouns ? h('span', {class: 'text-body-small'}, m.pronouns) : null, h('span', null, shown('• 2nd'), h('span', {look: 'vh'}, DEGREE['2nd'])),
   div('text-body-medium', m.headline), div('text-body-small', h('span', null, m.place), h('a', {href: `${person(m.slug)}/overlay/contact-info/`}, 'Contact info')), h('a', {href: `${ORIGIN}/search/results/people/?facetNetwork=%5B%22F%22%5D`}, mutualWords(m.mutual)), button('Connect'), button('Message'), tail);
 const item = (words, press) => div('artdeco-dropdown__item', h('div', {role: 'button', 'aria-label': words, m: {press}}, icon(), h('span', null, words)));
 const roleLine = r => [h('span', {class: 'pvs-entity__caption-wrapper'}, rangeWords(r)), h('span', {class: 't-14'}, shown(r.place))];

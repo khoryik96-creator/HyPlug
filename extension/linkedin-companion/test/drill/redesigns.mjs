@@ -1,8 +1,8 @@
-// The ways LinkedIn might redraw a page (1.27.0): each takes a drawn page ({tree, title, ...}) and gives it back redrawn,
+// The ways LinkedIn might redraw a page (1.27.0): each takes a drawn page ({tree, title, model}) and gives it back redrawn,
 // with the same meaning for a person looking at it. group: only one of a group is used at a time (compose.mjs). They
 // work on the meanings the drawings gave (pieces.mjs) and, for wrappers, tags and attributes, on every element.
 import {ORIGIN} from './models.mjs';
-import {facts} from './pieces.mjs';
+import {facts, unseen} from './pieces.mjs';
 import {HEADING, HOLDS, h, hash, isEl, map} from './tree.mjs';
 
 const tree = change => page => ({...page, tree: map(page.tree, change)});
@@ -86,6 +86,7 @@ export const REDESIGNS = {
   'title with a count': {group: 'title', does: page => ({...page, title: `(12) ${page.title}`})},
   'title without LinkedIn': {group: 'title', does: page => ({...page, title: page.title.replace(/ \| LinkedIn$/, '')})},
   'title says LinkedIn': {group: 'title', does: page => ({...page, title: 'LinkedIn'})},
+  'hidden text first': {group: 'hidden', does: page => ({...page, tree: map(page.tree, n => (n.m.core ? {...n, kids: [unseen(page.model), ...n.kids]} : n))})},
   'in a web component': {group: 'shadow', does: tree(n => (n.m.core ? {...n, kids: [h('div', {m: {shadow: true}}, n.kids)]} : n))},
   'filled in later': {group: 'steps', does: page => ({...page, before: [skeleton(page.tree), half(page.tree), half(page.tree)]})},
 };

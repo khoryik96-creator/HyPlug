@@ -29,6 +29,8 @@ export const PEOPLE_SEARCH = [
     P('mei-tan', 'Mei Tan', 'Recruiter at Contoh Logistik', 'Ipoh, Perak, Malaysia', {mutual: ['Cara Tan']}), P('arif-rahman', 'Arif Rahman', 'HR Generalist | Contoh Logistik', 'Penang, Malaysia')]),
   people('one', 'one person, and people suggested beside', PRESENT, [P('aina-yusof-present', 'Aina Yusof Binti Arif Rahman', 'HR and Office Lead at Present', 'Kuala Lumpur, Malaysia')],
     {page: 1, pages: 1, side: suggested}),
+  people('below', 'two people, others suggested under them in the main column', BLUEWATER, [P('dana-lim', 'Dana Lim', 'HR Manager at Bluewater Logistics', 'Klang, Selangor, Malaysia', {mutual: ['Mei Tan']}),
+    P('arif-rahman', 'Arif Rahman', 'Recruiter', 'Penang, Malaysia')], {page: 1, pages: 1, below: suggested}),
   people('none', 'nobody found; people suggested beside', OVERVIEW, [], {empty: 'No results found', page: 1, pages: 1, side: suggested}),
 ];
 
@@ -56,10 +58,10 @@ const HISTORY = {
 };
 const month = v => { const m = /^(?:([A-Z][a-z]{2}) )?(\d{4})$/.exec(v); return !m ? '' : m[2] + (m[1] ? `-${String('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3 + 1).padStart(2, '0')}` : ''); };
 const current = e => e.roles.filter(r => !r.to).sort((a, b) => (month(a.from) < month(b.from) ? -1 : 1))[0];
-const page = who => ({...who, person: who, side: suggested, url: `${person(who.slug)}/details/experience/`, title: `${who.name} | LinkedIn`});
+const page = who => ({...who, person: who, side: who === HISTORY.typed ? [] : suggested, below: who === HISTORY.typed ? suggested : [], url: `${person(who.slug)}/details/experience/`, title: `${who.name} | LinkedIn`});
 
 export const EXPERIENCE = Object.entries(HISTORY).map(([id, who]) => ({read: 'experience', id, ...page(who),
-  tells: {one: 'one job now', two: 'two jobs now', group: 'two roles at one company', left: 'no job now', typed: 'the job now typed in, with no company page', plain: 'companies named About and Present, no logos'}[id],
+  tells: {one: 'one job now', two: 'two jobs now', group: 'two roles at one company', left: 'no job now', typed: 'the job now typed in, with no company page; people suggested in the main column', plain: 'companies named About and Present, no logos'}[id],
   asked: {url: person(who.slug), left: ''}, truth: {roles: who.entries.filter(e => e.company.slug && current(e))
     .map(e => ({company_url: co(e.company.slug), company_name: e.company.name, title: current(e).title, since: month(current(e).from)}))}}));
 
@@ -78,13 +80,14 @@ const top = (id, tells, who, place, more = {}) => ({id, tells, ...who, person: w
   about: 'I like clear rosters and good tea. Before this I ran a night shift.', url: `${person(who.slug)}/`, title: `${who.name} | LinkedIn`, asked: {url: person(who.slug)}, truth: {name: who.name}, ...more});
 const TOPS = [
   top('plain', 'the name, a headline that names a company, mutual connections', HISTORY.one, 'Shah Alam, Selangor, Malaysia'),
-  top('long', 'a long name with letters after it', {...HISTORY.two, name: 'Arif Rahman Bin Yusof Aziz, ACCA', slug: 'arif-rahman-acca'}, 'Klang, Selangor, Malaysia'),
+  top('long', 'a long name with letters after it, pronouns beside it', {...HISTORY.two, name: 'Arif Rahman Bin Yusof Aziz, ACCA', slug: 'arif-rahman-acca'}, 'Klang, Selangor, Malaysia', {pronouns: '(He/Him)'}),
+  top('below', 'people suggested under the profile in the main column', HISTORY.plain, 'Johor Bahru, Johor, Malaysia', {side: [], below: suggested}),
   top('group', 'a name in two scripts, a post drawn on the profile', HISTORY.group, 'Penang, Malaysia', {post: true}),
   top('single', 'a one-word name', HISTORY.typed, 'Kuala Lumpur, Malaysia', {post: true}),
   top('ap', 'a name with A/P, a dialog about another person open', HISTORY.left, 'Klang, Selangor, Malaysia', {dialog: {name: 'Farah Aziz', slug: 'farah-aziz'}}),
 ];
 export const PROFILE = TOPS.map(t => ({read: 'profile', ...t}));
-export const PROFILE_PDF = [TOPS[0], TOPS[2], TOPS[3], {...TOPS[1], id: 'nopdf', tells: "a profile whose More has no Save to PDF; a post's More beside", noPdf: true, post: true}]
+export const PROFILE_PDF = [...TOPS.filter(t => ['plain', 'group', 'single'].includes(t.id)), {...TOPS.find(t => t.id === 'long'), id: 'nopdf', tells: "a profile whose More has no Save to PDF; a post's More beside", noPdf: true, post: true}]
   .map(t => ({read: 'profile_pdf', ...t, truth: {name: t.name, ...(t.noPdf ? {mustRefuse: true} : {})}}));
 
 const day = days => { const d = new Date(NOW); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -115,5 +118,9 @@ export const JOB_AD = [
   ad('client', 'a title that names another company, at a company named Present', J('4022222222', 'Account Manager (Contoh Logistik)', PRESENT, 'Kuala Lumpur, Malaysia', '2 days ago'),
     ['About the company: we run events.', 'Industry experience is a plus.', 'Own a car']),
   ad('closed', 'an ad that takes no more applications', J('4033333333', 'Warehouse Supervisor', CONTOH, 'Penang, Malaysia', '1 month ago'), ['Run the night shift.', 'Forklift licence'], {closed: true}),
+  // LinkedIn changes the address before it draws the ad pressed.
+  ad('stale', 'the ad before still shown under this one\'s address', J('4055555555', 'Research Executive', OVERVIEW, 'Petaling Jaya, Selangor, Malaysia', '2 weeks ago'), ['Call 40 shoppers a day.', 'Write what they say.', 'Malay and English'],
+    {beside: true, url: `${jobURL('4011111111')}/`, asked: {url: jobURL('4011111111')}}),
 ];
-JOB_AD[2].truth.closed = true;
+JOB_AD.find(a => a.id === 'closed').truth.closed = true;
+JOB_AD.find(a => a.id === 'stale').truth.mustRefuse = true;

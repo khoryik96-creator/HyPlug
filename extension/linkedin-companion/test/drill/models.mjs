@@ -53,6 +53,7 @@ export const COMPANY_PEOPLE = [
     {size: ['8008'], below: [{head: 'Pages people also viewed', companies: [CONTOH, BLUEWATER]}], side: []}),
   people('about', 'a company named About, with a dialog about another company open', ABOUT, {size: ['9009'], dialog: CONTOH}),
   people('silent', 'its number is in no link: the side column\'s are all there are', CONTOH, {side: [affiliated(BLUEWATER), ...others(NORTHWIND)]}, {canRefuse: true}),
+  people('disagree', 'its people link and its jobs link hold different numbers', NORTHWIND, {size: ['1001'], openings: ['1201'], side: [affiliated(NORTHWIND_LABS)]}, {canRefuse: true}),
 ];
 
 /** A company's About page: facts as LinkedIn labels them, in its order. */
@@ -77,6 +78,8 @@ export const COMPANY_ABOUT = [
   about('bare', 'no overview, no headquarters', PRESENT, without(facts(PRESENT, '51-200 employees'), 'Headquarters', 'Founded'), ''),
   about('related', 'two related pages in the side column, with facts of their own', NORTHWIND, facts(NORTHWIND, '201-500 employees'),
     'Northwind Trading sells tea and rice to the region.', {side: [affiliated(NORTHWIND_LABS, NORTHWIND_FOODS), ...others(BLUEWATER)]}),
+  about('below', 'other companies viewed drawn in the main column, with facts of their own', CONTOH, without(facts(CONTOH, '51-200 employees'), 'Website', 'Headquarters'),
+    'Contoh Logistik moves goods across the peninsula.', {side: [], below: others(BLUEWATER)}),
 ];
 
 /** A companies search. A result: a company, or a school, showcase page or person LinkedIn shows among them. */
@@ -94,6 +97,7 @@ export const COMPANY_SEARCH = [
   search('words', 'companies named Overview, About and Present', 'Overview', [found(OVERVIEW, 'Market Research • Petaling Jaya'),
     found(ABOUT, 'Advertising Services • Johor Bahru'), found(PRESENT, 'Events Services • Kuala Lumpur')], {side: others(CONTOH)}),
   search('one', 'one result, shown twice', 'Northwind Trading', [found(NORTHWIND, 'Wholesale • Shah Alam, Selangor'), found(NORTHWIND, 'Wholesale • Shah Alam, Selangor')]),
+  search('below', 'one result, other companies viewed drawn under it in the main column', 'Northwind Trading', [found(NORTHWIND, 'Wholesale • Shah Alam, Selangor')], {side: [], below: others(CONTOH, BLUEWATER)}),
   search('none', 'no result; the side column has companies', 'Kedai Contoh', [], {empty: 'No results found'}),
   search('corrected', 'LinkedIn shows results for another spelling: no company of this name', 'Contoh Logistk',
     [found(CONTOH, 'Freight and Package Transportation • Penang')], {notice: 'Showing results for Contoh Logistik', truth: {companies: []}}),

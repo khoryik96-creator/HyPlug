@@ -7,7 +7,7 @@
 // - name: the element's only words are this name; title: a page's or card's name link; picture: a card's picture link.
 // - card: {url, name}: one result. facts: the labels and values it lists (facts() draws them again another way).
 // - part: a section named by its heading (Experience); its heading is marked head. words: a button's or tab's words.
-import {ORIGIN, co, person} from './models.mjs';
+import {BLUEWATER, CONTOH, ORIGIN, co, person} from './models.mjs';
 import {h} from './tree.mjs';
 
 const list = ids => encodeURIComponent(JSON.stringify(ids));
@@ -33,6 +33,11 @@ export const chat = cls => h('div', {class: cls('msg-overlay-list-bubble'), role
 /** A dialog left open, about another company or person. */
 export const dialog = (about, isPerson) => h('div', {role: 'dialog', 'aria-label': 'Verified page'}, h('h1', null, about.name),
   h('a', {href: isPerson ? person(about.slug) : co(about.slug)}, isPerson ? 'See profile' : 'See page'), isPerson ? null : counted('450 employees', [about.number]), button('Dismiss'));
+
+/** What LinkedIn keeps in a page without drawing it (a card to show on hover, a menu): another company, person and job, with a page's own words and links. */
+export const unseen = model => { const c = model.company?.slug === CONTOH.slug ? BLUEWATER : CONTOH; return h('div', {look: 'none'}, h('h1', null, c.name), h('h2', null, c.name), h('a', {href: co(c.slug)}, h('p', null, c.name)), counted('99 employees', [c.number]),
+  h('p', null, 'Industry'), h('p', null, c.industry), h('ul', null, h('li', null, h('a', {href: person('bea-lim-cards')}, h('span', null, 'Bea Lim')), h('p', null, 'Bea Lim'), h('p', null, 'HR Lead'), h('p', null, 'Ipoh, Perak, Malaysia'))),
+  h('a', {href: `${ORIGIN}/jobs/view/4199999999/`}, 'Night Guard')); };
 
 /** The first name in a sentence about connections. */
 export const connectionWords = 'Dana Lim & 1 other connection work here';

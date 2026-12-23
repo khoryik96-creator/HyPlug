@@ -42,8 +42,12 @@ export function report(rows, {wrong = 12} = {}) {
     const t = tally(rows.filter(r => r.read === read && is(r)));
     if (t.pages) out.push(`${pad(kind === 'as today' ? read : '', 16)}${pad(kind, 12)}${['pages', ...SCORES].map(s => left(t[s] || '-', 9)).join('')}`);
   }
-  const all = tally(rows);
-  out.push(`${pad('all', 28)}${['pages', ...SCORES].map(s => left(all[s] || '-', 9)).join('')}`, '');
+  // Nothing in the companion asks for a Recruiter search (its reader came with CV Studio's): counted apart.
+  for (const [what, is] of [['all but recruiter', r => r.read !== 'recruiter'], ['all', () => true]]) {
+    const t = tally(rows.filter(is));
+    if (t.pages && (what === 'all' || t.pages < rows.length)) out.push(`${pad(what, 28)}${['pages', ...SCORES].map(s => left(t[s] || '-', 9)).join('')}`);
+  }
+  out.push('');
   const bad = r => SCORES.indexOf(scoreOf(r));
   const letters = (read, redesign) => ['older', 'newer'].map(base => {
     const all = rows.filter(r => r.read === read && r.base === base), plain = all.filter(r => !r.redesigns.length);
