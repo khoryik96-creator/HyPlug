@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type Permission, unwrap } from "../api/client";
 import { summaryKey } from "../api/keys";
 import { ActivityProgress } from "../components/ActivityProgress";
+import { ContactLeaks } from "../components/ContactLeaks";
 import { CvImports } from "../components/CvImports";
 import { DashboardBlocks } from "../components/DashboardBlocks";
 import { Heat, HeatLegend, lastActivity } from "../components/heat";
@@ -47,6 +48,7 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
         {people !== undefined && <PeoplePicker people={people} onChange={choose} everyone={everyone} meId={meId} />}
       </div>
       <FirstRunGuide permissions={permissions} />
+      {permissions.includes("cvformats:create") && <ContactLeaks />}
       <DashboardBlocks blocks={[
         // The four numbers (open jobs, in progress, moved this week, placed in 30 days) are gone (1.197.1, the
         // owner's call); an order saved with them still works. One Today list (1.191.0) in place of Needs you today,

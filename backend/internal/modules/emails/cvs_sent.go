@@ -5,8 +5,10 @@ package emails
 // in reports.
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"time"
 
@@ -111,4 +113,45 @@ func (m *Module) CVEmailedBefore(ctx context.Context, tx pgx.Tx, applicationIDs 
 		out[id] = true
 	}
 	return out, err
+}
+
+// FileEmailed is an email that carried a file.
+type FileEmailed struct {
+	SenderID  string
+	ContactID *string // the contact it went to, when it was one
+	Addresses []string // everyone it went to, copies too
+	At        time.Time
+}
+
+// EmailsWithFile returns the emails sent from HyPlug that carried any of
+// these files, byte for byte (a CV attached from the ATS, or downloaded and
+// attached again), the oldest first, in the caller's transaction.
+func (m *Module) EmailsWithFile(ctx context.Context, tx pgx.Tx, files ...[]byte) ([]FileEmailed, error) {
+	sizes := make([]int32, 0, len(files))
+	for _, f := range files {
+		sizes = append(sizes, int32(len(f))) //nolint:gosec // an attachment is at most 10 MB
+	}
+	rows, err := store.New(tx).EmailsWithFileOfSize(ctx, sizes)
+	if err != nil {
+		return nil, err
+	}
+	var out []FileEmailed
+	seen := map[string]bool{}
+	for _, r := range rows {
+		if seen[r.ID] {
+			continue
+		}
+		data, err := m.service.read(r.StorageKey)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(files, func(f []byte) bool { return bytes.Equal(f, data) }) {
+			seen[r.ID] = true
+			out = append(out, FileEmailed{SenderID: r.SentBy, ContactID: r.ContactID, Addresses: r.Addresses, At: r.At})
+		}
+	}
+	return out, nil
 }

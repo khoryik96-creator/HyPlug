@@ -403,6 +403,51 @@ func (q *Queries) EmailStates(ctx context.Context, ids []string) ([]EmailStatesR
 	return items, nil
 }
 
+const emailsWithFileOfSize = `-- name: EmailsWithFileOfSize :many
+SELECT a.storage_key, e.id, e.sent_by, e.contact_id, (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
+FROM email_attachment a JOIN email e ON e.id = a.email_id
+WHERE a.size_bytes = ANY($1::integer[]) AND e.status <> 'failed'
+ORDER BY e.id LIMIT 500
+`
+
+type EmailsWithFileOfSizeRow struct {
+	StorageKey string
+	ID         string
+	SentBy     string
+	ContactID  *string
+	Addresses  []string
+	At         time.Time
+}
+
+// The emails with an attachment of one of these sizes, to look in for a CV's
+// own file (cvs_sent.go: byte for byte).
+func (q *Queries) EmailsWithFileOfSize(ctx context.Context, sizes []int32) ([]EmailsWithFileOfSizeRow, error) {
+	rows, err := q.db.Query(ctx, emailsWithFileOfSize, sizes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailsWithFileOfSizeRow
+	for rows.Next() {
+		var i EmailsWithFileOfSizeRow
+		if err := rows.Scan(
+			&i.StorageKey,
+			&i.ID,
+			&i.SentBy,
+			&i.ContactID,
+			&i.Addresses,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const failUnsentEmail = `-- name: FailUnsentEmail :one
 UPDATE email SET status = 'failed', error = $1
 WHERE id = $2 AND status = 'queued' AND delivery_attempted_at IS NULL

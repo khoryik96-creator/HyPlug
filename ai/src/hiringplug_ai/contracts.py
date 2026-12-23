@@ -336,6 +336,7 @@ class JobKind(StrEnum):
     contact_check_mailbox = "contact.check_mailbox"
     contact_linkedin_read = "contact.linkedin_read"
     contact_read_linkedin = "contact.read_linkedin"
+    cv_contact_check = "cv.contact_check"
     cv_format_studio = "cv.format_studio"
     cv_render_studio = "cv.render_studio"
     cv_studio_formatted = "cv.studio_formatted"
@@ -4123,8 +4124,59 @@ class CvStudioRenderedJob(BaseModel):
     version: int
     savedAt: Annotated[AwareDatetime, Field(description="The save this answers (as sent).")]
     docxBase64: Annotated[str | None, Field(description="The Word file laid out again.")]
+    cv: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="What the file says, when the worker took contact details out of what it was sent; kept in its place."
+        ),
+    ] = None
     error: Annotated[
         str | None, Field(description="Why it was not laid out (or not blind).", max_length=2000)
+    ]
+
+
+class CvContactCheckJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[
+        str, Field(description="The last formatted CV looked at; empty at the start.", max_length=40)
+    ]
+
+
+class CvContactKind(StrEnum):
+    phone = "phone"
+    email = "email"
+    linkedin = "linkedin"
+    messaging = "messaging"
+
+
+class CvContactLeakStatus(StrEnum):
+    cleaning = "cleaning"
+    cleaned = "cleaned"
+    by_hand = "by_hand"
+    deleted = "deleted"
+
+
+class How(StrEnum):
+    link = "link"
+    email = "email"
+
+
+class CvSentOut(BaseModel):
+    how: How
+    at: AwareDatetime
+    to: Annotated[
+        str,
+        Field(
+            description="The client: the company's name, or the address when HyPlug has no company for it."
+        ),
+    ]
+    openedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the client first opened the link; null when they did not (or it was an email)."
+        ),
     ]
 
 
@@ -13847,6 +13899,28 @@ class CvRenderStudioJob(BaseModel):
             description="A blind CV's candidate, which must not be left in the file; null for one that is not blind."
         ),
     ]
+
+
+class CvContactLeak(BaseModel):
+    documentId: DocumentId
+    candidateId: CandidateId
+    candidateName: str
+    fileName: str
+    shows: list[CvContactKind]
+    status: CvContactLeakStatus
+    sent: list[CvSentOut]
+    foundAt: AwareDatetime
+
+
+class CvContactLeakList(BaseModel):
+    items: list[CvContactLeak]
+
+
+class CvContactLeaksDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentIds: Annotated[list[DocumentId], Field(max_length=500, min_length=1)]
 
 
 class FormattedCv(BaseModel):

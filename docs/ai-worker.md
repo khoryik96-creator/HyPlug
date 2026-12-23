@@ -492,7 +492,9 @@ then CV Studio's renderer lays it out as in step 5, and a blind one (its
 `identity` set: the candidate's name, email and phone as HyPlug holds them) is
 swept as in step 6. The Word file, or why not, goes back as
 `cv.studio_rendered`; Go checks a blind one again and saves it in place of the
-formatted CV it was made from. What the CV says is never logged.
+formatted CV it was made from. Contact details are swept as when a CV is
+formatted, and what the CV then says goes back too (`cv`), for Go to keep in
+the edit's place. What the CV says is never logged.
 
 ### Blind job ads, CV Studio's way (built: `jd.blind`)
 

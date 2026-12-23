@@ -803,6 +803,17 @@ No formatted CV, blind or not, shows how to reach the candidate (1.254.5):
 phone numbers, email addresses and profile links are swept from what the AI and
 the rules made, also when an edited or earlier one is laid out again, and the
 finished Word file is read once more; one that still shows any is not saved.
+Formatted CVs made before that are looked through once, by the server itself
+after the update to 1.254.6 (`cv.contact_check`, no AI): one whose words HyPlug
+kept is laid out again without the details, and takes the old one's place on
+client links too; one edited in Word, uploaded or made before its words were
+kept is never changed. **Formatted CVs that showed contact details** on the
+dashboard lists them, what needs a person first: the candidate, the file, what
+kind of detail (never the detail), cleaned or to do by hand, and each client
+link or email it went out on, with when and to which client. A recruiter sees
+the CVs they made or sent; owners and those who see the team's reports see
+all. **Done** takes one off the list for everyone. An email to a client says,
+as a client link does, when a CV on it shows contact details, before it goes.
 
 **Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
 one) docks on the left and the candidate's screening, update and reference

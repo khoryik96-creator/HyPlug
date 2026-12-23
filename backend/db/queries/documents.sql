@@ -496,3 +496,14 @@ WHERE candidate_id = @candidate_id AND coalesce(first_source, source) NOT IN ('f
 -- name: CVsStillThere :many
 SELECT id, file_name, content_type, created_at, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
 FROM document WHERE id = ANY(@ids::text[]) AND source <> 'reference' AND binned_at IS NULL;
+
+-- The formatted CVs after one, in the order they were made, those in the Bin
+-- too when the transaction shows it, each with its text (cvformats:
+-- looking through them once for contact details).
+-- name: FormattedCVsAfter :many
+SELECT id, candidate_id, file_name, content_type, coalesce(extracted_text, '')::text AS extracted_text, storage_key, pdf_key, created_by,
+  (binned_at IS NOT NULL)::boolean AS binned
+FROM document WHERE source = 'formatted' AND id > @after::text ORDER BY id LIMIT @max_rows::integer;
+
+-- name: DocumentsShowBinned :exec
+SELECT set_config('app.show_binned', @value::text, true);

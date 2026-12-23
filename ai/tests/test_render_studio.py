@@ -213,3 +213,27 @@ def test_a_long_name_shows_whole_in_the_header() -> None:
         ]
         == "44"
     )
+
+
+def test_contact_details_taken_out_of_the_file_go_from_what_is_kept_too() -> None:
+    """A CV made before 1.254.5, its line of contact details read as the
+    first job: the answer names what the file says, so the page shows it too."""
+    cv = edited()
+    assert laid_out(cv).cv is None, "nothing taken out: the edit itself is kept"
+    cv["candidate"]["current_company"] = "dana.lim@example.com"
+    cv["work_experiences"].insert(
+        0,
+        {
+            "date_range": "+60 12 to 345 6789",
+            "company": "dana.lim@example.com",
+            "roles": [{"title": "Malaysia | LinkedIn: linkedin.com/in/dana-lim-", "bullets": []}],
+        },
+    )
+    done = laid_out(cv)
+    assert done.error is None
+    assert done.docxBase64 is not None
+    assert done.cv is not None
+    assert done.cv["work_experiences"] == edited()["work_experiences"]
+    for shown in ("345 6789", "dana.lim"):
+        assert shown not in word_text(done.docxBase64)
+        assert shown not in json.dumps(done.cv)

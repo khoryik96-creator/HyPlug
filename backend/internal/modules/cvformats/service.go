@@ -26,6 +26,7 @@ type Service struct {
 	files       *blob.Store
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	office      office              // the Word-like editor (UseOffice); off when not set
+	sent        Sent                // where CVs went out from HyPlug (KnowSentWith)
 }
 
 // TemplateView is a template as listed.

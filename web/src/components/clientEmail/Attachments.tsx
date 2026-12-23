@@ -10,6 +10,7 @@ import { getToken } from "../../auth";
 import { FileIcon, PaperclipIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { adLinkHtml, jobFile, JobFilePicker } from "../JobFilePicker";
+import { CvContactWarnings } from "../shortlists/CvContactWarnings";
 import { type AttachedProfile, AttachedProfiles } from "./AttachedProfiles";
 
 export type CvChoice = Schemas["EmailCvAttachment"];
@@ -140,6 +141,8 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
         </div>
       )}
       <AttachedProfiles profiles={others} />
+      <CvContactWarnings cvs={[...cvs.map((c) => ({ candidateId, documentId: c.documentId })),
+        ...others.map((p) => ({ candidateId: p.doc.candidateId, documentId: p.doc.id, who: p.who }))]} />
       {uploads.length > 0 && (
         <ul className="file-chips" aria-label="Files attached">
           {uploads.map((u) => (

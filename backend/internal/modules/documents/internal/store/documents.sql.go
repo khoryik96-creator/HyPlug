@@ -567,6 +567,15 @@ func (q *Queries) DocumentsNamed(ctx context.Context, arg DocumentsNamedParams) 
 	return items, nil
 }
 
+const documentsShowBinned = `-- name: DocumentsShowBinned :exec
+SELECT set_config('app.show_binned', $1::text, true)
+`
+
+func (q *Queries) DocumentsShowBinned(ctx context.Context, value string) error {
+	_, err := q.db.Exec(ctx, documentsShowBinned, value)
+	return err
+}
+
 const documentsWithContent = `-- name: DocumentsWithContent :many
 SELECT id, candidate_id, file_name, sha256, created_at FROM document
 WHERE sha256 = ANY($1::text[]) AND ($2::text IS NULL OR candidate_id = $2::text)
@@ -752,6 +761,62 @@ DELETE FROM document_recheck WHERE tenant_id = app_current_tenant() AND created_
 func (q *Queries) ForgetOldRechecks(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, forgetOldRechecks)
 	return err
+}
+
+const formattedCVsAfter = `-- name: FormattedCVsAfter :many
+SELECT id, candidate_id, file_name, content_type, coalesce(extracted_text, '')::text AS extracted_text, storage_key, pdf_key, created_by,
+  (binned_at IS NOT NULL)::boolean AS binned
+FROM document WHERE source = 'formatted' AND id > $1::text ORDER BY id LIMIT $2::integer
+`
+
+type FormattedCVsAfterParams struct {
+	After   string
+	MaxRows int32
+}
+
+type FormattedCVsAfterRow struct {
+	ID            string
+	CandidateID   string
+	FileName      string
+	ContentType   string
+	ExtractedText string
+	StorageKey    string
+	PdfKey        *string
+	CreatedBy     string
+	Binned        bool
+}
+
+// The formatted CVs after one, in the order they were made, those in the Bin
+// too when the transaction shows it, each with its text (cvformats:
+// looking through them once for contact details).
+func (q *Queries) FormattedCVsAfter(ctx context.Context, arg FormattedCVsAfterParams) ([]FormattedCVsAfterRow, error) {
+	rows, err := q.db.Query(ctx, formattedCVsAfter, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FormattedCVsAfterRow
+	for rows.Next() {
+		var i FormattedCVsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CandidateID,
+			&i.FileName,
+			&i.ContentType,
+			&i.ExtractedText,
+			&i.StorageKey,
+			&i.PdfKey,
+			&i.CreatedBy,
+			&i.Binned,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const formattedDocumentName = `-- name: FormattedDocumentName :one

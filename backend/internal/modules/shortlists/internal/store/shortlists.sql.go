@@ -376,6 +376,51 @@ func (q *Queries) JobShortlists(ctx context.Context, jobID string) ([]ClientShor
 	return items, nil
 }
 
+const linksWithCV = `-- name: LinksWithCV :many
+SELECT DISTINCT s.id, s.job_id, s.emailed_to, s.created_by, s.created_at, s.opened_at
+FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
+WHERE c.document_id = $1::text
+ORDER BY s.created_at, s.id LIMIT 100
+`
+
+type LinksWithCVRow struct {
+	ID        string
+	JobID     string
+	EmailedTo *string
+	CreatedBy string
+	CreatedAt time.Time
+	OpenedAt  *time.Time
+}
+
+// The links a CV is or was on: when each was made, who made it and for whom,
+// and when the client first opened it (cvformats: a CV that showed contact details).
+func (q *Queries) LinksWithCV(ctx context.Context, documentID string) ([]LinksWithCVRow, error) {
+	rows, err := q.db.Query(ctx, linksWithCV, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LinksWithCVRow
+	for rows.Next() {
+		var i LinksWithCVRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.EmailedTo,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.OpenedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockShortlist = `-- name: LockShortlist :one
 SELECT id, tenant_id, token_hash, job_id, message, expires_at, revoked_at, revoked_by, opened_at, last_opened_at, emailed_to, created_by, created_at FROM client_shortlist WHERE id = $1 FOR UPDATE
 `
@@ -595,6 +640,21 @@ func (q *Queries) QuietLinksBy(ctx context.Context, arg QuietLinksByParams) ([]Q
 		return nil, err
 	}
 	return items, nil
+}
+
+const replaceCVOnLinks = `-- name: ReplaceCVOnLinks :exec
+UPDATE client_shortlist_candidate SET document_id = $1::text WHERE document_id = $2::text
+`
+
+type ReplaceCVOnLinksParams struct {
+	ToID   string
+	FromID string
+}
+
+// A CV replaced by the same one without contact details takes its place on links.
+func (q *Queries) ReplaceCVOnLinks(ctx context.Context, arg ReplaceCVOnLinksParams) error {
+	_, err := q.db.Exec(ctx, replaceCVOnLinks, arg.ToID, arg.FromID)
+	return err
 }
 
 const revokeShortlist = `-- name: RevokeShortlist :one
