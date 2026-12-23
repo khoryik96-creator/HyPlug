@@ -166,6 +166,7 @@ class ErrorCode(StrEnum):
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
     CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
     CANDIDATE_DUPLICATE_PHONE = "CANDIDATE_DUPLICATE_PHONE"
+    CANDIDATE_IN_BIN = "CANDIDATE_IN_BIN"
     CANDIDATE_MERGE_CHANGED = "CANDIDATE_MERGE_CHANGED"
     CAREERS_ADDRESS_TAKEN = "CAREERS_ADDRESS_TAKEN"
     CAREERS_TOO_MANY_APPLICATIONS = "CAREERS_TOO_MANY_APPLICATIONS"
@@ -2393,7 +2394,7 @@ class CandidateDuplicatePair(BaseModel):
     via: Annotated[
         str | None,
         Field(
-            description="On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
+            description="On the list to review (the same phone, or JobAdder's same email, and another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
         ),
     ]
 
@@ -7198,13 +7199,13 @@ class JobadderMatch(BaseModel):
     by: Annotated[
         By,
         Field(
-            description="The same email, LinkedIn profile, or phone (and, unless possible, a name that agrees)."
+            description="The same email or LinkedIn profile (and, unless possible, no clearly different name), or phone (and, unless possible, a name that agrees)."
         ),
     ]
     possible: Annotated[
         bool,
         Field(
-            description="Only the same phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."
+            description="The same email, LinkedIn profile or phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."
         ),
     ]
 
@@ -7416,12 +7417,14 @@ class JobadderBringPausedWhy(StrEnum):
     disk = "disk"
     database = "database"
     scanner = "scanner"
+    import_ = "import"
     died = "died"
 
 
 class WaitingFor(StrEnum):
     batch = "batch"
     scanner = "scanner"
+    import_ = "import"
 
 
 class JobadderBringPerson(BaseModel):
@@ -7430,16 +7433,21 @@ class JobadderBringPerson(BaseModel):
     you: Annotated[bool, Field(description="It is the user asking.")]
 
 
+class JobadderBringOwner(BaseModel):
+    person: JobadderBringPerson
+    made: int
+
+
 class JobadderBringAllPlan(BaseModel):
     people: Annotated[int, Field(description="How many are left in the archive: all of them are brought in.")]
-    withResume: Annotated[int, Field(description="Of them, those with a file of their own.")]
+    withResume: Annotated[int, Field(description="Of them, those with a résumé HyPlug can take.")]
     files: Annotated[
         int,
         Field(
-            description="All files of their own. Only their résumés are copied to the candidate, so filesBytes and needBytes are at most."
+            description="Their résumés: as many of each person's as a profile has room for (other files stay on the archive page)."
         ),
     ]
-    filesBytes: int
+    filesBytes: Annotated[int, Field(description="How large those are, at most.")]
     notChecked: Annotated[
         int,
         Field(
@@ -7485,19 +7493,28 @@ class JobadderBringAllPlan(BaseModel):
     backupBytes: Annotated[
         int,
         Field(
-            description="About how much the first nightly backup afterwards takes: each new file once more, however many backups are kept, and the database's growth."
+            description="About how much more the nightly backups take once all that are kept hold these people: each new file once, and the database's growth in each of them."
         ),
+    ]
+    backupsKept: Annotated[
+        int, Field(description="How many nightly backups the server keeps (HP_BACKUP_KEEP).")
     ]
     enoughForBackup: Annotated[
         bool,
         Field(
-            description="False: the disk also holds the backups and has no room for the next one too; the backup would fail."
+            description="False: the disk also holds the backups and has no room for that; a nightly backup would fail."
         ),
     ]
     importRunning: Annotated[
         bool,
         Field(
-            description="An import, sorting or release of JobAdder's data is under way: more people may still come."
+            description="An import, sorting or release of JobAdder's data is queued or under way: starting is refused until it is done (JOBADDER_TRANSFER_BUSY)."
+        ),
+    ]
+    importUnfinished: Annotated[
+        bool,
+        Field(
+            description="The last import stopped before everyone's notes and files were in: some people may be without theirs until it is run again."
         ),
     ]
 
@@ -7543,7 +7560,7 @@ class JobadderBrought(BaseModel):
     filesLeft: Annotated[
         int,
         Field(
-            description="Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)."
+            description="Files that stayed on the archive page (the profile had no room for the older ones, or HyPlug does not take the kind)."
         ),
     ]
     alsoBrought: Annotated[
@@ -15109,6 +15126,18 @@ class JobadderBringRun(BaseModel):
     refused: Annotated[int, Field(description="Not brought in, and why is kept (the refused list).")]
     left: int
     filesAdded: Annotated[int, Field(description="Résumés kept as CVs so far.")]
+    resumesLeft: Annotated[
+        int,
+        Field(
+            description="Résumés that stay on the archive page of the people brought in: older than the ones a profile has room for, too large, or not a file HyPlug takes."
+        ),
+    ]
+    toReview: Annotated[
+        int,
+        Field(
+            description="Of the new candidates, those put on Possible duplicates: the email or phone is a candidate's with another name."
+        ),
+    ]
     cvsWaiting: Annotated[
         int,
         Field(
@@ -15117,6 +15146,12 @@ class JobadderBringRun(BaseModel):
     ]
     startedBy: JobadderBringPerson
     runsAs: JobadderBringPerson
+    owners: Annotated[
+        list[JobadderBringOwner],
+        Field(
+            description="Who owns the new candidates and how many each, the most first (whoever it ran as when each was made)."
+        ),
+    ]
     startedAt: AwareDatetime
     updatedAt: Annotated[
         AwareDatetime, Field(description="When a person was last done, or its status changed.")
@@ -15124,7 +15159,7 @@ class JobadderBringRun(BaseModel):
     waitingFor: Annotated[
         WaitingFor | None,
         Field(
-            description="While running: stepping aside for a colleague's batch of 200 (batch), or waiting for the virus scanner (scanner); null when neither."
+            description="While running: stepping aside for a colleague's batch of 200 (batch), or waiting for the virus scanner (scanner) or for an import that is writing people, notes and files (import); null when none."
         ),
     ]
     perMinute: Annotated[
