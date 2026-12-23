@@ -65,6 +65,14 @@ group("owners in the timeline", () => {
     }
   });
 
+  it("says LinkedIn's number for a company was kept, and when another was read (1.254.9)", () => {
+    const page = "https://www.linkedin.com/company/northwind-trading/";
+    expect(describe(entry("company.linkedin_number_kept", { page, linkedinCompanyId: { from: null, to: "111" } })))
+      .toBe(`kept LinkedIn's number for the company, 111, read from ${page}`);
+    expect(describe(entry("company.linkedin_number_kept", { page, linkedinCompanyId: { from: "111", to: "222" } })))
+      .toBe(`changed LinkedIn's number for the company from 111 to 222, read again from ${page}`);
+  });
+
   it("says a merge took the owner from the duplicate, on contacts and companies too", () => {
     expect(describe(entry("contact.merged", { duplicateId: "cont_01dup", duplicateName: "Aisyah Rahman", filled: ["ownerId", "phone"] })))
       .toBe("merged in a duplicate record (Aisyah Rahman), taking owner, phone from it");

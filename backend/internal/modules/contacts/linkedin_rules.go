@@ -5,40 +5,24 @@ package contacts
 // applies the same rules to what it reads).
 
 import (
-	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
 )
 
 var (
 	profilePathRe = regexp.MustCompile(`^/in/([A-Za-z0-9_%~-]+)/?$`)
-	companyPathRe = regexp.MustCompile(`^/company/((?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+)(?:/.*)?$`)
 	yearMonthRe   = regexp.MustCompile(`^(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?$`)
 	// LinkedIn's number for a company.
 	linkedinCompanyIDRe = regexp.MustCompile(`^[0-9]{1,24}$`)
 )
 
-func linkedinURL(raw string) (*url.URL, bool) {
-	s := strings.TrimSpace(raw)
-	if !strings.Contains(s, "://") {
-		s = "https://" + s
-	}
-	u, err := url.Parse(s)
-	if err != nil || u.User != nil || u.Port() != "" {
-		return nil, false
-	}
-	host := strings.ToLower(u.Hostname())
-	if host != "linkedin.com" && !strings.HasSuffix(host, ".linkedin.com") {
-		return nil, false
-	}
-	return u, true
-}
-
 // ProfileURL returns a contact's LinkedIn profile as the companion opens it,
 // https://www.linkedin.com/in/<name>, or "" when it is not a profile address
 // (an lnkd.in short link, a public /pub/ address).
 func ProfileURL(raw string) string {
-	u, ok := linkedinURL(raw)
+	u, ok := linkedin.Address(raw)
 	if !ok {
 		return ""
 	}
@@ -51,17 +35,7 @@ func ProfileURL(raw string) string {
 
 // CompanyPageURL returns a company's LinkedIn page as the companion compares
 // it, https://www.linkedin.com/company/<name>/, or "".
-func CompanyPageURL(raw string) string {
-	u, ok := linkedinURL(raw)
-	if !ok {
-		return ""
-	}
-	m := companyPathRe.FindStringSubmatch(u.EscapedPath())
-	if m == nil {
-		return ""
-	}
-	return "https://www.linkedin.com/company/" + m[1] + "/"
-}
+func CompanyPageURL(raw string) string { return linkedin.CompanyPage(raw) }
 
 // LinkedinMove is a current role elsewhere of a contact who left, as their
 // profile shows it.

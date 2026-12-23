@@ -2205,8 +2205,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   (with their LinkedIn sign-in; the server never reads LinkedIn), in a
   background tab it closes afterwards, unless the recruiter looked at it. It
   takes the dates of their time at the company's exact LinkedIn page (by its
-  link and LinkedIn's number for the company, never by a similar name or job
-  title), as precise as shown: still there since 2021-06, left in 2025-08, or
+  link and LinkedIn's number for the company, kept once read: see Find HR;
+  never by a similar name or job title), as precise as shown: still there since 2021-06, left in 2025-08, or
   unclear (collapsed, missing or ambiguous roles). The server makes each check
   (bound to the contact, their profile and the company's page; answered only
   by whoever asked, within 15 minutes) and checks the dates make sense. A
@@ -2544,8 +2544,10 @@ Tick followed companies (up to 15; the first 15 to begin with, remembered on
 this computer), choose **Pages each** (1 to 5) and **Save picked into** a
 folder, and **Pull job ads**: the LinkedIn companion reads each company's
 LinkedIn jobs in turn (LinkedIn's number for the company is read once from its
-page and kept), saying which company and page it is on, with Stop; a company
-that fails is said and the next goes on. The jobs found are listed to pick, as
+page and kept for the whole agency, 1.254.9), saying which company and page it
+is on, with Stop; a company that fails is said and the next goes on. When kept
+numbers show no job, or their search fails, "No jobs found at …" offers to check those companies'
+LinkedIn pages again. The jobs found are listed to pick, as
 in Find on LinkedIn (those in Leads already marked); only those saved become
 leads, into the folder chosen.
 
@@ -3102,7 +3104,19 @@ the ad you are viewing, and AI-suggested titles.
   short searches (LinkedIn returns nothing for long ORs) and each page is its
   own address, so a page that fails is tried again on its own (after 5, 15
   and 30 seconds) and the scan then stops at that page, keeping what it
-  found, to resume there. A sign-in or check page is never retried. People
+  found, to resume there. A sign-in or check page is never retried. It
+  searches by LinkedIn's number for the company, read once from the company's
+  LinkedIn page and then kept for the whole agency (1.254.9), so Find HR, Job
+  leads and the contacts' LinkedIn checks no longer open that page to start
+  and go on working when LinkedIn redraws it. The number counts only while
+  the page it was read from is the company's page in HyPlug, and is read
+  again after 180 days (the kept one is used if that fails); so is one noted
+  without LinkedIn's name for the company (by a contact's check or a client's
+  pull before 1.254.9) when Find HR or a contact's check, which use that name
+  too, start from it. When a search with a kept number finds nobody, or stops
+  before it found anyone (but for a sign-in, a busy companion or the
+  country), **Check the company's LinkedIn page again** reads it afresh and
+  searches once more. People
   are ranked A (recruitment and HR leads), B (HR managers and partners), C;
   former staff and interns are hidden. Each is checked against every contact
   in the agency, and the likeliest one is shown with their company, job title,
@@ -4400,15 +4414,19 @@ two tabs, and *Job description* the second, for roles that see jobs
 (`jobs:read`), to read what the client asks for while talking. The jobs the
 candidate is on are offered first, the latest open one chosen by itself, then
 those on hold and earlier ones (`pipeline:read`); any other job is searched for
-by title or company, open ones first, closed ones after. The job chosen is kept
-for that candidate in that browser tab, after a reload too, as what is typed on
-a call is. It shows what the job's own page shows: its description file (the
+by title, place or company, open ones first, closed ones after; the results lie
+over the description, scroll by themselves, and say so when more jobs match
+than they show. The job chosen is kept for that candidate in that browser tab,
+after a reload too, as what is typed on a call is. It shows what the job's own page shows: its description file (the
 newest, or another picked), else the text on the job, else its ad's text (the
 published one first), else a line saying there is none; never its budget or
 fee. *Open job* opens the job in a new browser tab, so the call is never left.
 Both tabs stay loaded once opened: switching keeps the page and place in the CV
-and in the description, the notes and a recording. The tabs stay in view, under
-the bars at the top, while the notes scroll. In a narrow window (900 px or
+and in the description, the notes and a recording; so does a read in the
+background that fails, or a newer file that comes meanwhile (it is then in the
+choice of files). A picture is shown at full width, to scroll in. The tabs stay
+in view, on the line of the CV's own buttons, while the notes scroll, and the CV
+or description fills the window below them. In a narrow window (900 px or
 less) the notes are under the CV again, not squeezed beside it.
 
 ✅ **An internal interview and a client meeting** (1.145.0): the candidate's

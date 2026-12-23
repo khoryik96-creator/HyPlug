@@ -21,20 +21,28 @@ export const jobName = (title: string, company: string, status: Schemas["JobStat
 export function callJobs(items: readonly Application[]): CallJob[] {
   const live = new Set(liveApplications(items).map((a) => a.id));
   const rank = (a: Application) => (!live.has(a.id) ? 2 : a.jobStatus === "on_hold" ? 1 : 0);
-  return [...items].sort((a, b) => rank(a) - rank(b) || b.createdAt.localeCompare(a.createdAt))
-    .map((a) => ({ id: a.jobId, name: jobName(a.jobTitle, a.companyName, a.jobStatus), now: live.has(a.id) }));
+  const jobs = [...items].sort((a, b) => rank(a) - rank(b) || b.createdAt.localeCompare(a.createdAt))
+    .map((a) => ({ id: a.jobId, name: jobName(a.jobTitle, a.companyName, a.jobStatus), now: live.has(a.id), added: a.createdAt }));
+  // A client's same job again: told apart by the day they were added to each.
+  return jobs.map(({ added, ...j }) => (jobs.filter((o) => o.name === j.name).length === 1 ? j
+    : { ...j, name: `${j.name}, added ${new Date(added).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` }));
 }
 
-/** At most this many open jobs in a search's results, and this many others after them. */
-const OPEN_SHOWN = 8;
-const OTHERS_SHOWN = 6;
+/** At most this many of each status when there are too many to list them all. */
+const EACH_SHOWN = 10;
 
-/** Jobs whose title, place or company has every word typed: open ones first, then the others, which say what they are. */
+/** Jobs whose title, place or company has every word typed: open ones first, then the others, which say what they are,
+ * the latest first. more: there are others than these. */
 export async function searchEveryJob(q: string) {
-  const read = async (query: { status?: "open"; limit: number }) => unwrap(await api.GET("/v1/jobs", { params: { query: { q, ...query } } })).items;
-  const [open, all] = await Promise.all([read({ status: "open", limit: OPEN_SHOWN }), read({ limit: 100 })]);
-  return [...open, ...all.filter((j) => j.status !== "open").slice(0, OTHERS_SHOWN)]
-    .map((j) => ({ id: j.id, name: j.title, detail: j.status === "open" ? j.companyName : `${j.companyName} · ${JOB_STATUS[j.status]}` }));
+  const read = async (query: { status?: Schemas["JobStatus"]; limit: number }) => unwrap(await api.GET("/v1/jobs", { params: { query: { q, ...query } } }));
+  const all = await read({ limit: 25 });
+  // Too many for one list: some of each status, or open ones alone could fill it and an older closed one never be found.
+  const pages = all.nextCursor ? await Promise.all((["open", "on_hold", "filled", "closed"] as const).map((status) => read({ status, limit: EACH_SHOWN }))) : [all];
+  const items = pages.flatMap((p) => p.items).sort((a, b) => Number(b.status === "open") - Number(a.status === "open") || b.createdAt.localeCompare(a.createdAt));
+  return {
+    more: pages.some((p) => Boolean(p.nextCursor)),
+    items: items.map((j) => ({ id: j.id, name: j.title, detail: [j.companyName, j.location, j.status !== "open" && JOB_STATUS[j.status]].filter(Boolean).join(" · ") })),
+  };
 }
 
 /** jobId: the job chosen; foundId: the last one found by a search, still offered beside the candidate's own. */

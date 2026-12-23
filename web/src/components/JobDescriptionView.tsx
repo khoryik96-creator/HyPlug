@@ -33,8 +33,9 @@ export function JobDescriptionView({ jobId, pasted }: { jobId: string; pasted: s
   return <JdFilePreview jobId={jobId} file={latest} />;
 }
 
-/** One uploaded job description as it looks. choose: shown in place of its name, to pick another. */
-export function JdFilePreview({ jobId, file, choose }: { jobId: string; file: JdFile; choose?: ReactNode }) {
+/** One uploaded job description as it looks. choose: shown in place of its name, to pick another. readable: a picture
+ * at its full width, to scroll in, as a CV's is (beside a call, 1.255.0); else the whole of it at once. */
+export function JdFilePreview({ jobId, file, choose, readable = false }: { jobId: string; file: JdFile; choose?: ReactNode; readable?: boolean }) {
   const queryClient = useQueryClient();
   // A Word file uploaded before previews began: its PDF copy is made once, on first view.
   const make = useMutation({
@@ -50,7 +51,7 @@ export function JdFilePreview({ jobId, file, choose }: { jobId: string; file: Jd
     <div className="jd-preview">
       <p className="muted small">From the uploaded file {choose || <strong>{file.fileName}</strong>}</p>
       {inline(file)
-        ? <InlineFile path={`/v1/jd-files/${file.id}/file`} type={file.contentType} title={file.fileName} />
+        ? <InlineFile path={`/v1/jd-files/${file.id}/file`} type={file.contentType} title={file.fileName} readable={readable} />
         : file.pdfStatus === "ready"
           ? <InlineFile path={`/v1/jd-files/${file.id}/pdf`} type="application/pdf" title={file.fileName} />
           : <>
@@ -67,10 +68,11 @@ export function JdFilePreview({ jobId, file, choose }: { jobId: string; file: Jd
 }
 
 /** A PDF or picture inside the page, as the CV preview shows one. */
-function InlineFile({ path, type, title }: { path: string; type: string; title: string }) {
+function InlineFile({ path, type, title, readable = false }: { path: string; type: string; title: string; readable?: boolean }) {
   const { url, blob, error } = useFileUrl(path, type);
   if (error) return <ErrorMessage error={error} />;
   if (!url || !blob) return <p className="muted">Making the preview…</p>;
+  if (readable && type.startsWith("image/")) return <div className="cv-picture"><img src={url} alt={title} /></div>;
   return type.startsWith("image/")
     ? <img className="jd-preview-body" src={url} alt={title} />
     : <PdfFrame className="jd-preview-body" title={title} url={url} file={blob} />;

@@ -859,6 +859,14 @@ type CompanyIndustryPick struct {
 	CreatedAt    time.Time
 }
 
+type CompanyLinkedinNumber struct {
+	TenantID          string
+	Page              string
+	LinkedinCompanyID string
+	LinkedinName      *string
+	ReadAt            time.Time
+}
+
 type CompanySuggestion struct {
 	ID        string
 	TenantID  string
