@@ -3,8 +3,10 @@ package app_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -248,4 +250,143 @@ func TestWhatTheAgencysOwnTemplateSaysIsNotTheCandidates(t *testing.T) {
 	require.True(t, json.Valid([]byte(asked)))
 	assert.NotContains(t, asked, "contoh-talent")
 	assert.NotContains(t, asked, "345 6789")
+}
+
+// startLookThrough queues a company's look through its formatted CVs.
+func startLookThrough(t *testing.T, tenantID string) {
+	t.Helper()
+	_, err := testutil.Current.Admin.Exec(t.Context(), `SELECT job_enqueue($1, 'core', 'cv.contact_check', '{"after": ""}'::jsonb, NULL)`, tenantID)
+	require.NoError(t, err)
+}
+
+// askedToFind starts it and is what the AI worker is given, by document
+// (checkGoesOn answers it).
+func (a *testApp) askedToFind(tenantID string) map[string]api.CvToLookThrough {
+	a.t.Helper()
+	startLookThrough(a.t, tenantID)
+	runCoreJobsUntilIdle(a.t, a, tenantID)
+	var raw []byte
+	require.NoError(a.t, testutil.Current.Admin.QueryRow(a.t.Context(), `SELECT payload FROM job
+		WHERE tenant_id = $1 AND kind = 'cv.find_contacts' AND status = 'pending'`, tenantID).Scan(&raw))
+	var ask api.CvFindContactsJob
+	require.NoError(a.t, json.Unmarshal(raw, &ask))
+	out := map[string]api.CvToLookThrough{}
+	for _, cv := range ask.Cvs {
+		out[cv.DocumentId] = cv
+	}
+	return out
+}
+
+// A PDF's own ID, which is not on its pages, may have a zero byte: no job can
+// carry one, and the CVs after it are looked through all the same.
+func TestAPDFWithAZeroByteInItDoesNotStopTheLookThroughTheOthers(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	pdf := []byte("%PDF-1.7\n1 0 obj <</Type/Catalog>> endobj\n2 0 obj <</Type/XRef/Size 3/W[1 4 2]/Root 1 0 R" +
+		"/ID[<1F00A4B2C39D4E8F90A1B2C3D4E5F607><1F00A4B2C39D4E8F90A1B2C3D4E5F607>]/Length 0>>\nstream\n\nendstream\nendobj\nstartxref\n10\n%%EOF\n")
+	made := []string{
+		a.uploadCV(token, tenant.ID, c.Id, "formatted", "Dana.pdf", pdf, "DANA LIM | Mobile: 012-345 6789"),
+		a.uploadCV(token, tenant.ID, c.Id, "formatted", "Dana.docx", simpleDocx(t, "DANA LIM | Mobile: 012-345 6789"), "DANA LIM"),
+	}
+	a.afterTheUpdate(aiConn, tenant.ID)
+	var listed []string
+	for _, l := range a.contactLeaks(token) {
+		listed = append(listed, l.DocumentId)
+	}
+	assert.ElementsMatch(t, made, listed)
+}
+
+// A few that cannot be sent to be looked through, whatever it is, do not stop
+// the rest.
+func TestTheLookThroughFormattedCVsGoesOnPastAFewThatCannotBeSent(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	docs := make([]string, 6)
+	for i := range docs {
+		c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+		docs[i] = a.uploadCV(token, tenant.ID, c.Id, "formatted", "Dana.docx", simpleDocx(t, leakedText), "DANA LIM")
+	}
+	admin := testutil.Current.Admin
+	refuse := "test_not_sent_" + strings.ToLower(docs[0][len(docs[0])-8:])
+	_, err := admin.Exec(t.Context(), `CREATE FUNCTION `+refuse+`() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN IF NEW.payload::text LIKE '%`+docs[0]+`%' THEN RAISE EXCEPTION 'this cannot be sent'; END IF; RETURN NEW; END $$;
+		CREATE TRIGGER `+refuse+` BEFORE INSERT ON job FOR EACH ROW WHEN (NEW.kind = 'cv.find_contacts') EXECUTE FUNCTION `+refuse+`()`)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DROP TRIGGER IF EXISTS `+refuse+` ON job; DROP FUNCTION IF EXISTS `+refuse+`()`)
+	})
+	startLookThrough(t, tenant.ID)
+	_, err = admin.Exec(t.Context(), `UPDATE job SET max_attempts = 1 WHERE tenant_id = $1 AND kind = 'cv.contact_check'`, tenant.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []int{1}, a.checkGoesOn(aiConn, tenant.ID))
+	leaks := a.contactLeaks(token)
+	require.Len(t, leaks, 1)
+	assert.Equal(t, docs[5], leaks[0].DocumentId)
+}
+
+// The other address and number on a candidate's profile are theirs as much as
+// the first: looked for on their CVs, and an email there went to no client.
+func TestTheCandidatesOtherAddressAndNumberAreTheirs(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim", "email": "dana." + tenant.ID + "@mail.test", "phone": "+60 12-345 6789",
+		"altEmail": "dana.home@mail.test", "altPhone": "+60 19-876 5432"})
+	doc := a.uploadCV(token, tenant.ID, c.Id, "formatted", "Dana formatted.docx", simpleDocx(t, "DANA LIM | someone@mail.test"), "DANA LIM")
+	for _, to := range []string{"Dana.Home@mail.test", "hr@client.test"} {
+		res := a.request(http.MethodPost, "/v1/emails", token, map[string]any{"to": []string{to}, "subject": "CV", "body": "As discussed.",
+			"candidateId": c.Id, "cvs": []any{map[string]any{"documentId": doc}}})
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	}
+	reach := a.askedToFind(tenant.ID)[doc].Reach
+	assert.Contains(t, reach.Email, ", dana.home@mail.test")
+	assert.Contains(t, reach.Phone, "123456789")
+	assert.Contains(t, reach.Phone, "198765432")
+	a.checkGoesOn(aiConn, tenant.ID)
+	leaks := a.contactLeaks(token)
+	require.Len(t, leaks, 1)
+	require.Len(t, leaks[0].Sent, 1, "not the one to Dana herself")
+	assert.Equal(t, "hr@client.test", leaks[0].Sent[0].To)
+}
+
+// A template made for a client may have the client's address: the client is no
+// colleague for it, and no one else there is the agency.
+func TestAClientsAddressOnATemplateDoesNotMakeThemTheAgency(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	const letterhead = "Contoh Talent | hello@contoh-talent.example | Prepared for hr@northwind.example"
+	res := a.uploadTemplate(token, "For Northwind", docxWithFooter(t, "{{candidate.fullName}}", letterhead))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	fine := a.uploadCV(token, tenant.ID, c.Id, "formatted", "Dana.docx", docxWithFooter(t, "DANA LIM", letterhead), "DANA LIM")
+	leaking := a.uploadCV(token, tenant.ID, c.Id, "formatted", "Dana at Northwind.docx", docxWithFooter(t, "DANA LIM | 012-345 6789 | dana@northwind.example", letterhead), "DANA LIM")
+	clients := []string{"farah@northwind.example", "hr@northwind.example", "x@other-client.example"}
+	for _, to := range clients {
+		res := a.request(http.MethodPost, "/v1/emails", token, map[string]any{"to": []string{to}, "subject": "CV", "body": "As discussed.",
+			"candidateId": c.Id, "cvs": []any{map[string]any{"documentId": leaking}}})
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	}
+	assert.NotContains(t, a.askedToFind(tenant.ID)[fine].Text.MustGet(), "@", "what the template itself says")
+	a.checkGoesOn(aiConn, tenant.ID)
+	leaks := a.contactLeaks(token)
+	require.Len(t, leaks, 1)
+	assert.Equal(t, leaking, leaks[0].DocumentId)
+	assert.Equal(t, []api.CvContactKind{api.CvContactKindPhone, api.CvContactKindEmail}, leaks[0].Shows, "Dana's own address there")
+	var to []string
+	for _, s := range leaks[0].Sent {
+		to = append(to, s.To)
+	}
+	assert.ElementsMatch(t, clients, to)
 }

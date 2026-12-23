@@ -9,7 +9,7 @@ import pytest
 from hiringplug_ai import cvstudio
 from hiringplug_ai import cvstudio_contacts as contacts
 from hiringplug_ai.contact_details import Known
-from hiringplug_ai.phone_numbers import number_of
+from hiringplug_ai.phone_numbers import may_be_dates, number_of
 
 from .test_cvstudio_contacts import DANA, JOBS, answer
 
@@ -129,3 +129,15 @@ def test_a_number_written_with_its_label_inside_is_a_number() -> None:
     assert number_of("+65 (HP) 9123 4567") == ("91234567", False)
     assert number_of("+60 (M) 12-345 6789") == ("123456789", True)
     assert number_of("Mar 2019 to Jun 2021 (2 years)") is None
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        "9123-4567", "6516 to 2046", "012-345 6789", "0123456789", "03-8090 7060", "0812-0315-0712",
+        "02-2562-2564", "138-0013-8000", "98765 43210", "+60 12-345 6789", "0917 123 4567",
+        "12-3A, Jalan Ampang", "",
+    ],
+)  # fmt: skip
+def test_a_number_is_not_read_as_a_jobs_dates(number: str) -> None:
+    assert not may_be_dates(number)

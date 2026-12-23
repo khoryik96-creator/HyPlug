@@ -835,13 +835,17 @@ after the update to 1.254.13 (`cv.contact_check`, no AI): one whose words HyPlug
 kept is laid out again without the details, once, and takes the old one's
 place on client links and among the candidate's CVs (one a recruiter made
 since is still the newest, and the one suggested for a client); one edited in
-Word, uploaded or made before its words were kept, or that shows some still
-once cleaned, is left as it is, for a person. The agency's own is not the
-candidate's: its team's addresses, and the address, numbers and links on its
-own CV templates. **Formatted CVs that showed contact details** on the
+Word, uploaded or made before its words were kept, that shows some still
+once cleaned, or where a job's dates may or may not be a phone number, is left
+as it is, for a person. A few that cannot be looked through are passed over,
+and the rest go on. The agency's own is not the
+candidate's: its team's addresses and others at their domain, and the very
+address, numbers and links on its own CV templates (no one else at that
+domain: a template made for a client may have the client's address). **Formatted CVs that showed contact details** on the
 dashboard lists them, what needs a person first: the candidate, the file, what
 kind of detail (never the detail), cleaned or to do by hand, and each client
-link or email it went out on, with when and to which client, up to the moment
+link or email it went out on (not one to a colleague or to the candidate, at
+their other address too), with when and to which client, up to the moment
 it was cleaned or deleted: a link opened later never showed the details (an
 email is told by the CV's file on it; one written on the Outlook page or in Outlook, or a
 file sent another way, is not known). A recruiter sees

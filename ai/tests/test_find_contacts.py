@@ -12,7 +12,7 @@ from hiringplug_ai import cvstudio_contacts as contacts
 from hiringplug_ai.contracts import CvContactsFoundJob, CvFindContactsJob, JobKind
 from hiringplug_ai.jobs import find_contacts
 
-from .test_cvstudio_contacts import answer
+from .test_cvstudio_contacts import DATES, answer
 from .test_render_studio import deps
 
 DANA = {
@@ -146,6 +146,78 @@ def test_the_box_at_the_top_is_the_first_real_jobs_again() -> None:
     cv["candidate"] |= {"current_company": FALSE_JOB["company"], "current_position": ""}
     box = contacts.swept(cv, identity=DANA)["candidate"]
     assert (box["current_company"], box["current_position"]) == ("Contoh Logistik Sdn Bhd", "Senior Engineer")
+
+
+@pytest.mark.parametrize("dates", DATES)
+def test_a_job_or_a_school_with_real_dates_is_not_a_contact_detail(dates: str) -> None:
+    job = {
+        "date_range": dates,
+        "company": "Bluewater Logistics",
+        "roles": [{"title": "Clerk", "bullets": []}],
+    }
+    cv = answer()
+    cv["work_experiences"].append(job)
+    cv["education"] = [{"date_range": dates, "institution": "Contoh University", "degree": "BSc"}]
+    assert shows(cv) == []
+    assert contacts.swept(cv, identity=DANA) == cv
+
+
+@pytest.mark.parametrize(
+    ("dates", "kinds"),
+    [("Part 1 to 2", ["personal"]), ("9101 to 1204", ["phone"]), ("9123 to 4567", ["phone"])],
+)
+def test_a_job_with_odd_dates_and_nothing_else_is_told_and_stays(dates: str, kinds: list[str]) -> None:
+    """It may be a real one: HyPlug takes nothing out, so a person looks at it."""
+    cv = answer()
+    cv["work_experiences"].append(
+        {"date_range": dates, "company": "Bluewater Logistics", "roles": [{"title": "Clerk", "bullets": []}]}
+    )
+    assert shows(cv) == kinds
+    assert contacts.swept(cv, identity=DANA) == cv
+
+
+@pytest.mark.parametrize(
+    ("job", "phone"),
+    [
+        ({"date_range": "9123 to 4567", "company": "Singapore"}, "+65 9123 4567"),  # known to be theirs
+        ({"date_range": "2562 to 2564", "company": "Hong Kong"}, "+852 2562 2564"),
+        ({"date_range": "+65 9123 4567", "company": "Singapore"}, ""),  # written as only a number is
+        ({"date_range": "0987 654 321", "company": "Ho Chi Minh City"}, ""),
+        ({"date_range": "9123 to 4567", "company": "someone@example.com"}, ""),  # beside another detail
+        ({"date_range": "9123 to 4567", "company": "[Email Redacted]"}, ""),
+    ],
+)
+def test_a_job_that_is_surely_a_number_goes(job: dict[str, Any], phone: str) -> None:
+    cv = leaked({**job, "roles": [{"title": "Analyst", "bullets": []}]})
+    cv["candidate"]["phone"] = ""
+    reach = {**NOBODY, "phone": phone}
+    assert "phone" in shows(cv, reach=reach)
+    assert contacts.swept(cv, identity=reach)["work_experiences"] == answer()["work_experiences"]
+
+
+@pytest.mark.parametrize(
+    ("dates", "still_there"),
+    [
+        ("Jan 2019 to Present", True),
+        ("Mac 2019 to Kini", True),
+        ("Since 2019", True),
+        ("Jan 2019 to Mar 2021", False),
+        ("02/15 to 03/17", False),
+        ("", None),  # it does not say: as it was
+    ],
+)
+def test_the_box_says_whether_they_are_still_in_the_first_real_job(
+    dates: str, still_there: bool | None
+) -> None:
+    """CV Studio had "last" from the contact line's figures."""
+    for was in (False, True):
+        cv = leaked(FALSE_JOB)
+        cv["candidate"] |= {"is_employed": was, "current_company": "Contoh Logistik Sdn Bhd"}
+        cv["work_experiences"][1]["date_range"] = dates
+        box = contacts.swept(cv, identity=DANA)["candidate"]
+        assert box["is_employed"] is (was if still_there is None else still_there)
+        cv["work_experiences"].pop(0)
+        assert contacts.swept(cv, identity=DANA)["candidate"]["is_employed"] is was, "no line taken out"
 
 
 def test_real_work_is_not_a_contact_detail() -> None:

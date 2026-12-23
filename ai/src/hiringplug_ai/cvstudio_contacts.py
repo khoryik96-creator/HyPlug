@@ -28,8 +28,9 @@ from collections.abc import Callable
 from typing import Any
 
 from .contact_details import LABEL, Known, is_coded, shows_phone
+from .cvstudio_box import box_from_jobs
 from .parsing.contacts import DEMONYMS
-from .phone_numbers import folded, is_dates, number_of
+from .phone_numbers import folded, is_dates, may_be_dates, number_of, without_length
 
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 _RANGE = re.compile(
@@ -74,8 +75,8 @@ def is_job(row: dict[str, Any]) -> bool:
 
 
 def _holds_dates(dates: str) -> bool:
-    said = _dashed(dates)
-    return number_of(said) is None and (is_dates(said) or bool(_YEAR.search(out_of(said, _NOBODY))))
+    said = without_length(_dashed(dates))
+    return may_be_dates(said) or (number_of(said) is None and bool(_YEAR.search(out_of(said, _NOBODY))))
 
 
 def only_jobs(rows_of: Callable[..., list[dict[str, Any]]]) -> Callable[..., list[dict[str, Any]]]:
@@ -186,21 +187,71 @@ def _is_contact_line(
     bullets = _bullets_of(entry)
     if bullets and not elsewhere.issuperset(bullets):
         return False
-    said = str(entry.get("date_range") or "")
-    dates = _MARKER.sub("", _dashed(said)).strip()
-    shown = bool(entry.get("date_range")) and not is_dates(dates)
+    dates = _dates_of(entry)
+    bare = without_length(dates)
     if _PARTICULARS.search(dates) or (
-        shown
+        bool(str(entry.get("date_range") or "").strip())
+        and not is_dates(bare)
         and (
             not dates
-            or number_of(dates)
             or not out_of(dates, known)
-            or (not school and (_NO_DATES.search(dates) or _over_cells(dates, entry, known)))
+            or (
+                not may_be_dates(dates)
+                and (
+                    number_of(bare)
+                    or (not school and (_NO_DATES.search(dates) or _over_cells(dates, entry, known)))
+                )
+            )
         )
     ):
         return True
-    name = str(entry.get("company") or entry.get("institution") or "").strip()
-    return bool(name) and not out_of(_MARKER.sub("", name).strip(), known)
+    return _only_reach(_name_of(entry), known)
+
+
+def _dates_of(entry: dict[str, Any]) -> str:
+    return _MARKER.sub("", _dashed(str(entry.get("date_range") or ""))).strip()
+
+
+def _name_of(entry: dict[str, Any]) -> str:
+    return str(entry.get("company") or entry.get("institution") or "").strip()
+
+
+def _only_reach(cell: str, known: Known) -> bool:
+    """Whether a cell says only how to reach someone, blanked in a blind CV or not."""
+    return bool(cell) and not out_of(_MARKER.sub("", cell).strip(), known)
+
+
+# A street's words, or a unit's number, where dates should be.
+_ADDRESS = re.compile(
+    r"#\s?\d|\b(?:jalan|jln|lorong|lrg|persiaran|lebuh|taman|kampung|blk|blok|condo\w*|street|road|avenue|ave|"
+    r"drive|lane|crescent)\b",
+    re.I,
+)
+# As only a phone number begins: "+60 12", "0987 654 321", not "081989 to 95".
+_PHONES_ONLY = re.compile(r"\W*\+|(?!.*(?:19|20)\d\d)\W*0\d*\D*\d{3}", re.S)
+
+
+def _in_doubt(entry: dict[str, Any], known: Known) -> bool:
+    """Whether a line taken for contact details shows none for certain: only
+    its dates are odd ("Part 1-2", "9101 to 1204"), and it may be a real job
+    or school. It stays, and in a CV already made a person is told (``shown_by``)."""
+    dates = _dates_of(entry)
+    number = number_of(without_length(dates))
+    if (
+        _PARTICULARS.search(dates)
+        or _ADDRESS.search(dates)
+        or known.spans(dates)
+        or (number and _PHONES_ONLY.match(dates))
+        or _over_cells(dates, entry, known)
+    ):
+        return False
+    titles = [str(role.get("title") or "") for role in entry.get("roles") or [] if isinstance(role, dict)]
+    return not any(
+        _MARKER.search(cell)
+        or _only_reach(cell.strip(), known)
+        or any(kind != "phone" for *_, kind in known.spans(cell))  # a superior's number stands by a real job
+        for cell in (str(entry.get("date_range") or ""), _name_of(entry), *titles)
+    )
 
 
 def _bullets_of(entry: dict[str, Any]) -> list[str]:
@@ -284,33 +335,6 @@ def phone_sure(cv: dict[str, Any], reach: dict[str, Any]) -> dict[str, Any]:
     return {**cv, "candidate": {**cv["candidate"], "phone": ""}}
 
 
-def _first_job(jobs: Any) -> dict[str, Any]:
-    return jobs[0] if isinstance(jobs, list) and jobs and isinstance(jobs[0], dict) else {}
-
-
-def _first_title(jobs: Any) -> str:
-    roles = _first_job(jobs).get("roles")
-    first = roles[0] if isinstance(roles, list) and roles else None
-    return str(first.get("title") or "") if isinstance(first, dict) else ""
-
-
-# The box at the top's last position and company, from the jobs: said by a
-# contact line before, they are the first real job's.
-_BOX: dict[str, Callable[[Any], str]] = {
-    "current_position": _first_title,
-    "current_company": lambda jobs: str(_first_job(jobs).get("company") or ""),
-}
-
-
-def _box_from_jobs(cv: dict[str, Any], before: dict[str, Any]) -> None:
-    """The box at the top, where a contact line said the last position or
-    company: now the first real job's, as the renderer does with an empty one."""
-    box, was = cv.get("candidate"), before.get("candidate")
-    if isinstance(box, dict) and isinstance(was, dict) and any(was.get(n) and not box.get(n) for n in _BOX):
-        for name, first in _BOX.items():
-            box[name] = box.get(name) or first(cv.get("work_experiences"))
-
-
 def swept(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None) -> dict[str, Any]:
     """A copy of the CV without the candidate's contact details in anything
     the Word template prints. Sweeping it again changes nothing: what is left
@@ -337,8 +361,10 @@ def _sweep(cv: dict[str, Any], known: Known, before: dict[str, Any]) -> dict[str
             continue
         kept: list[Any] = []
         for entry in entries:
-            if isinstance(entry, dict) and _is_contact_line(
-                entry, known, key == "education", _bullets_elsewhere(entry, entries)
+            if (
+                isinstance(entry, dict)
+                and _is_contact_line(entry, known, key == "education", _bullets_elsewhere(entry, entries))
+                and not _in_doubt(entry, known)
             ):
                 gone.add(str(entry.get("company") or "").strip())
                 gone |= {
@@ -358,7 +384,8 @@ def _sweep(cv: dict[str, Any], known: Known, before: dict[str, Any]) -> dict[str
                     value[name] = "" if given in gone and given else _walk(given, known)
         elif not str(key).startswith("_"):
             out[key] = _walk(value, known)
-    _box_from_jobs(out, before)
+    taken_out = len(out.get("work_experiences") or []) < len(cv.get("work_experiences") or [])
+    box_from_jobs(out, before, line_taken_out=taken_out)
     return out
 
 
@@ -408,16 +435,17 @@ _LONG_NUMBER = re.compile(r"(?<!\w)[+(]*\d(?:[ .\-()/]{0,3}\d){6,}")
 def shown_by(cv: dict[str, Any], identity: dict[str, Any] | None = None) -> list[str]:
     """What a CV made earlier shows that ``swept`` takes out of it, by kind.
     A job that is really a line of contact details is one, blanked or not: a
-    blind CV with "[Email Redacted]" for its last company is laid out again too."""
+    blind CV with "[Email Redacted]" for its last company is laid out again
+    too. One in doubt is told as well, and as it stays, it is a person's to do."""
     known = known_of(cv, "", identity)
     found = {_kind(kind, text[a:b]) for text in _printed(cv) for a, b, kind in known.spans(text)}
     for key in ("work_experiences", "education"):
         entries = [e for e in cv.get(key) or [] if isinstance(e, dict)]
         for entry in entries:
             if _is_contact_line(entry, known, key == "education", _bullets_elsewhere(entry, entries)):
-                dates = _MARKER.sub("", _dashed(str(entry.get("date_range") or "")))
+                dates = _dates_of(entry)
                 if (
-                    number_of(dates)
+                    number_of(without_length(dates))
                     or _over_cells(dates, entry, known)
                     or (_LONG_NUMBER.search(dates) and not _PARTICULARS.search(dates))
                 ):

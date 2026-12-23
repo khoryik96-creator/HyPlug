@@ -507,7 +507,9 @@ the candidate by. No AI is asked: `cvstudio_contacts.shown_by` tells what the
 sweep that lays a CV out would take out of it, so what is found is what is
 cleaned, and gone once it is: a text of several lines is read whole and line by
 line, and swept until nothing in it reads as one. A blind CV's line of blanked
-details read as a job counts too. (`shown_in` is for a file's text, where a
+details read as a job counts too. One case is told but not cleaned: a job or
+school whose dates only look odd ("Part 1-2"), with nothing else on it that
+reaches anyone, may be real, so it stays and the CV is left to a person. (`shown_in` is for a file's text, where a
 number counts only when it is the candidate's; Go takes out what the agency's
 own templates say first.) Only the kinds
 found go back (`cv.contacts_found`), never the detail. Go then lists the CV and

@@ -55,7 +55,7 @@ func (s *Service) sentToClients(ctx context.Context, tx pgx.Tx, tenantID string,
 	if err != nil || len(all) == 0 {
 		return nil, err
 	}
-	own, err := s.agencyOwn(ctx, tx)
+	colleague, err := s.deps.Users.AgencyAddress(ctx, tx) // not what a template says: a client's address may be on one
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (s *Service) sentToClients(ctx context.Context, tx pgx.Tx, tenantID string,
 					}
 				}
 				outside := slices.DeleteFunc(slices.Clone(one.Addresses), func(a string) bool {
-					return own.address(a) || slices.Contains(theirs, strings.ToLower(strings.TrimSpace(a)))
+					return colleague(a) || slices.Contains(theirs, strings.ToLower(strings.TrimSpace(a)))
 				})
 				if len(outside) == 0 {
 					continue

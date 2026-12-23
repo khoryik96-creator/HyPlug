@@ -7,7 +7,6 @@ package app
 import (
 	"cmp"
 	"context"
-	"slices"
 	"strings"
 	"time"
 
@@ -26,13 +25,12 @@ import (
 // cvUsers names people and tells the agency's own addresses (identity).
 type cvUsers struct{ *identity.Module }
 
-// AgencyAddress tells an address of the team or one of also (the agency's own
-// too), or at the domain of one of them (not a free mail service, where
-// candidates have theirs).
-func (a cvUsers) AgencyAddress(ctx context.Context, tx pgx.Tx, also []string) (func(string) bool, error) {
+// AgencyAddress tells an address of the team, or at the domain of one of them
+// (not a free mail service, where candidates have theirs).
+func (a cvUsers) AgencyAddress(ctx context.Context, tx pgx.Tx) (func(string) bool, error) {
 	team, err := a.TeamAddresses(ctx, tx)
 	ours := map[string]bool{}
-	for _, address := range slices.Concat(team, also) {
+	for _, address := range team {
 		address = strings.ToLower(address)
 		ours[address] = true
 		if at := strings.LastIndex(address, "@"); at >= 0 && !contacts.PersonalAddress(address) {

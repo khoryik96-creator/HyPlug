@@ -204,6 +204,21 @@ DATES = [
     "1/9/15 - 30/6/18",
     "01 Sep 15 - 30 Jun 18",
     "042019 - 062021",
+    # Short, or with how long it lasted: their digits alone could be a number to call.
+    "02/15 to 03/17 (2 years)",
+    "02.15 to 03.17 | 2 yrs 1 mth",
+    "02 to 15 to 03 to 17, 2 years",
+    "02/15 to 03/17 (6 to month contract)",
+    "0215 to 0317",
+    "98/99 to 00/01",
+    "3 seasons 18/19 to 20/21",
+    "98/09 to 01/06",
+    "150201 to 170331",
+    "201905 to 2106",
+    "12 to 14 Mar",
+    "FY18 to 19",
+    "2562 to 2564",
+    "104/05 to 107/06",
 ]
 
 

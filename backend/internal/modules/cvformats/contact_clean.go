@@ -122,7 +122,9 @@ func (s *Service) addToLookThrough(ctx context.Context, tx pgx.Tx, tenantID stri
 		if err != nil {
 			return err
 		}
-		one.Text.Set(own.takenOut(strings.ToValidUTF8(text, " "), theirsOf(cand, sent)))
+		// What a PDF holds beyond its pages (the file's own ID) may have a zero byte, which no job can carry.
+		text = strings.ReplaceAll(strings.ToValidUTF8(text, " "), "\x00", "")
+		one.Text.Set(own.takenOut(text, theirsOf(cand, sent)))
 	}
 	ask.Cvs = append(ask.Cvs, one)
 	return nil
@@ -154,7 +156,7 @@ func (s *Service) whoseCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID 
 }
 
 // reachOf is everything known to reach a candidate by: from their profile,
-// and from the CVs they sent.
+// their other address and number too, and from the CVs they sent.
 func reachOf(c Candidate, own []Contact) api.StudioCvIdentity {
 	out := identityFor(c)
 	add := func(to *string, more, between string) {
@@ -162,7 +164,7 @@ func reachOf(c Candidate, own []Contact) api.StudioCvIdentity {
 			*to = strings.TrimPrefix(*to+between+more, between)
 		}
 	}
-	for _, o := range own {
+	for _, o := range append([]Contact{{Email: val(c.AltEmail), Phone: val(c.AltPhone)}}, own...) {
 		add(&out.Email, o.Email, ", ")
 		add(&out.Phone, o.Phone, " / ")
 		add(&out.Linkedin, o.LinkedIn, " ")
@@ -200,6 +202,20 @@ func (s *Service) contactsFound(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 	return s.lookOn(ctx, tx, job.TenantID, in.Last)
 }
 
+// checkGivenUp handles a cv.contact_check given up (a CV that could not be
+// sent to be looked through): on past those few.
+func (s *Service) checkGivenUp(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	var in api.CvContactCheckJob
+	if err := job.Decode(&in); err != nil {
+		return nil //nolint:nilerr // an invalid job names none to go on from
+	}
+	cvs, err := s.deps.Files.FormattedCVsAfter(ctx, tx, in.After, lookedAtOnce)
+	if err != nil || len(cvs) == 0 {
+		return err
+	}
+	return s.goOnPast(ctx, tx, job.TenantID, cvs[len(cvs)-1].ID)
+}
+
 // notLookedThrough handles a few that were given up (the AI worker could not
 // look through them, or what it said could not be kept): on with the next.
 func (s *Service) notLookedThrough(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
@@ -209,8 +225,12 @@ func (s *Service) notLookedThrough(ctx context.Context, tx pgx.Tx, job jobqueue.
 	if err := job.Decode(&in); err != nil || in.Last == "" {
 		return nil //nolint:nilerr // an invalid job names none to go on from
 	}
-	logx.From(ctx).Warn("some formatted cvs were not looked through for contact details", "last_document_id", in.Last)
-	return s.lookOn(ctx, tx, job.TenantID, in.Last)
+	return s.goOnPast(ctx, tx, job.TenantID, in.Last)
+}
+
+func (s *Service) goOnPast(ctx context.Context, tx pgx.Tx, tenantID, last string) error {
+	logx.From(ctx).Warn("some formatted cvs were not looked through for contact details", "last_document_id", last)
+	return s.lookOn(ctx, tx, tenantID, last)
 }
 
 // leakFound records a CV that shows how to reach the candidate, and has it

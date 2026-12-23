@@ -76,9 +76,8 @@ type Deps struct {
 	}
 	Users interface {
 		UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
-		// AgencyAddress tells an email address of the company's own: its team's,
-		// one of also, or at the domain of one of them.
-		AgencyAddress(ctx context.Context, tx pgx.Tx, also []string) (func(email string) bool, error)
+		// AgencyAddress tells an email address of the company's own: its team's, or at the domain of one of them.
+		AgencyAddress(ctx context.Context, tx pgx.Tx) (func(email string) bool, error)
 	}
 	// SourceCVs gives a CV to format CV Studio's way and a signed link to it (documents module).
 	SourceCVs interface {
@@ -153,7 +152,7 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 // and have the look through the CVs already made go on past a few given up.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead, api.JobKindCvStudioRendered: m.svc.savedDead,
-		api.JobKindCvFindContacts: m.svc.notLookedThrough, api.JobKindCvContactsFound: m.svc.notLookedThrough}
+		api.JobKindCvContactCheck: m.svc.checkGivenUp, api.JobKindCvFindContacts: m.svc.notLookedThrough, api.JobKindCvContactsFound: m.svc.notLookedThrough}
 }
 
 // New wires the module. Templates are kept in files, up to maxUploadBytes.

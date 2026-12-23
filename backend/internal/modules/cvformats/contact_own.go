@@ -2,9 +2,10 @@ package cvformats
 
 // The agency's own ways to be reached, which may stand on a formatted CV: its
 // team's email addresses, and what its Word templates say (the general
-// address, number and link on its letterhead, at a domain no one may sign in
-// with). They are taken out of a CV's text before it is looked through for
-// the candidate's.
+// address, number and link on its letterhead), each as it is said there: one
+// made for a client may have the client's address, and no one else there is
+// the agency. They are taken out of a CV's text before it is looked through
+// for the candidate's.
 
 import (
 	"context"
@@ -45,7 +46,7 @@ func isLatin(r rune) bool { return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= '
 
 // agencyOwn is how to reach the agency.
 type agencyOwn struct {
-	address func(email string) bool // the team's, and at its or its templates' own domain
+	address func(email string) bool // the team's, and at its own domain
 	says    map[string]bool         // what its templates say, plainly
 }
 
@@ -75,16 +76,12 @@ func (s *Service) agencyOwn(ctx context.Context, tx pgx.Tx) (agencyOwn, error) {
 		return agencyOwn{}, err
 	}
 	own := agencyOwn{says: map[string]bool{}}
-	var addresses []string
 	for _, r := range rows {
 		for _, detail := range s.templateSays(ctx, r.StorageKey) {
 			own.says[detail] = true
-			if at := strings.Index(detail, "@"); at > 0 {
-				addresses = append(addresses, detail)
-			}
 		}
 	}
-	own.address, err = s.deps.Users.AgencyAddress(ctx, tx, addresses)
+	own.address, err = s.deps.Users.AgencyAddress(ctx, tx)
 	return own, err
 }
 
