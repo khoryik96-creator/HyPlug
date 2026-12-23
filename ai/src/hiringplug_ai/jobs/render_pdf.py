@@ -55,22 +55,29 @@ def make_pdf(data: bytes) -> tuple[bytes | None, str | None]:
 def _checked(data: bytes, pdf: bytes) -> tuple[bytes | None, str | None]:
     """The PDF when it says what the document says, else the one of a copy
     LibreOffice lays out right, or why none is shown."""
-    wrong = pdf_check.compare(data, pdf)
-    for clearance in docx_boxes.CLEARANCES:
+    source, wrong = data, pdf_check.compare(data, pdf)
+    for clearance in (*docx_boxes.CLEARANCES, None):
         if wrong is None or not wrong.any():
             break
-        copy = docx_boxes.below_table(data, clearance)
+        if clearance is not None:
+            copy = docx_boxes.clear_of_text(data, clearance)
+        else:
+            copy = docx_boxes.on_the_page(source, wrong.cut)
         if copy is None or (again := _convert(copy)) is None:
             continue
         left = pdf_check.compare(data, again)
-        if left is not None and left < wrong:
+        if left is not None and (_refused(left), left) < (_refused(wrong), wrong):
             log.info("pdf made from a copy", extra={"clearance": clearance, "lost": round(wrong.lost, 3)})
-            pdf, wrong = again, left
-    if wrong is not None and (wrong.lost > MOST_LOST or wrong.misplaced > MOST_MISPLACED):
+            source, pdf, wrong = copy, again, left
+    if wrong is not None and _refused(wrong):
         shares = {"lost": round(wrong.lost, 3), "misplaced": round(wrong.misplaced, 3)}
         log.warning("pdf refused, text left out or hidden", extra=shares)
         return None, WRONG
     return pdf, None
+
+
+def _refused(wrong: pdf_check.Difference) -> bool:
+    return wrong.lost > MOST_LOST or wrong.misplaced > MOST_MISPLACED
 
 
 def run(payload: DocumentRenderPdfJob, deps: Deps) -> list[FollowUp]:
