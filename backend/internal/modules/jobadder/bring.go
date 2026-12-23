@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
@@ -31,15 +32,28 @@ type Outcome struct {
 
 // Bring brings an archive person into HyPlug.
 func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outcome, error) {
-	return s.bring(ctx, p, id, nil)
+	return s.bring(ctx, p, id, bringing{})
 }
 
-// bring brings them in; then, in the same transaction, done (nil: none).
-func (s *Service) bring(ctx context.Context, p authz.Principal, id string, done func(tx pgx.Tx, out Outcome) error) (Outcome, error) {
+// bringing is how someone is brought in when one press brings in many: done
+// runs in the same transaction, after them (nil: nothing), and with quiet
+// the company's webhooks are not told of them (Bring in all: everyone).
+type bringing struct {
+	done  func(tx pgx.Tx, out Outcome) error
+	quiet bool
+}
+
+func (s *Service) bring(ctx context.Context, p authz.Principal, id string, how bringing) (Outcome, error) {
 	var out Outcome
 	var undo []func()
+	saving := false // all is written, the transaction is ending
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if how.quiet {
+			if err := audit.NoWebhooks(ctx, tx); err != nil {
+				return err
+			}
+		}
 		row, err := q.LockJobadderPerson(ctx, id)
 		if database.IsNoRows(err) {
 			return apperr.NotFound("JobAdder record")
@@ -94,14 +108,21 @@ func (s *Service) bring(ctx context.Context, p authz.Principal, id string, done 
 		if err := s.bringAlike(ctx, tx, p, row, notes, &out, &undo); err != nil {
 			return err
 		}
-		if done != nil {
-			return done(tx, out)
+		if how.done != nil {
+			if err := how.done(tx, out); err != nil {
+				return err
+			}
 		}
+		saving = true
 		return nil
 	})
 	if err != nil {
+		// A connection lost while the transaction ends may have saved it all
+		// the same: their files are then left (at worst unused), never missing.
 		for _, u := range undo {
-			u()
+			if !saving {
+				u()
+			}
 		}
 		return Outcome{}, err
 	}

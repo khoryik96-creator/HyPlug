@@ -16,6 +16,7 @@
 //	import*.go      hp jobadder-import (internal/export reads MigratorX's export)
 //	service.go      use cases: one transaction each, rules + storage + audit
 //	bring.go        Bring into HyPlug (bring_group.go: with JobAdder's own duplicates; bring_batch.go: many at once)
+//	bring_all*.go   Bring in all (1.261.0): everyone left in the archive, in one run in the background
 //	holding.go      hp jobadder-import -archive-only's hold and hp jobadder-release
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
@@ -91,9 +92,11 @@ type Candidates interface {
 }
 
 // Users acts for a user who started a bulk Bring into HyPlug (the identity
-// module): false when they can no longer sign in.
+// module): false when they can no longer sign in. UserNames are who started
+// or changed something, also those who have left.
 type Users interface {
 	PrincipalFor(ctx context.Context, tx pgx.Tx, userID string) (authz.Principal, bool, error)
+	UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 }
 
 // Notes writes a note copied from JobAdder in the caller's transaction (the
@@ -109,10 +112,12 @@ type Notes interface {
 // transaction rolls back. The free rules alone read it (1.254.13); known is
 // what the paid AI answered about it in the archive, given back. GiveAnswers
 // is for what it answers after they were brought in: that CV is read again
-// with it, and nothing is asked anew.
+// with it, and nothing is asked anew. ImportedWaiting is how many imported
+// CVs the free rules have still to read.
 type Documents interface {
 	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered) (documentID string, undo func(), err error)
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
+	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and
@@ -261,6 +266,9 @@ type Deps struct {
 	// (HP_JOBADDER_TRANSFER_DIR, 1.250.0; "": Send to HyPlug is off). Not
 	// the file store: it is not backed up.
 	TransferDir string
+	// FilesDir and BackupDir are where uploads and backups are kept
+	// (HP_FILES_DIR; HP_BACKUP_DIR, "" when not known here): the room Bring in all needs.
+	FilesDir, BackupDir string
 	// MaxUploadBytes is HP_MAX_UPLOAD_BYTES: a piece of a file sent is within it.
 	MaxUploadBytes int64
 	// PublicURL is where people reach HyPlug (HP_PUBLIC_URL): the address MigratorX sends to.
@@ -278,9 +286,12 @@ type Module struct {
 
 // New wires the module.
 func New(pool *pgxpool.Pool, files Files, deps Deps) *Module {
-	svc := &Service{pool: pool, files: files, deps: deps}
+	svc := &Service{pool: pool, files: files, deps: deps, bringAll: bringAllLimits()}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
+
+// LimitBringAll changes how Bring in all goes about it (tests).
+func (m *Module) LimitBringAll(change func(*BringAllLimits)) { change(&m.service.bringAll) }
 
 // Import runs hp jobadder-import.
 func (m *Module) Import(ctx context.Context, opts ImportOptions) (ImportCounts, error) {
@@ -304,12 +315,13 @@ func (m *Module) Clear(ctx context.Context, opts ClearOptions) (Cleared, error) 
 	return m.service.Clear(ctx, opts)
 }
 
-// OutsideJobHandlers runs bulk Bring into HyPlug and Send to HyPlug's runs
+// OutsideJobHandlers runs bulk Bring into HyPlug, Bring in all and Send to HyPlug's runs
 // on the core queue, with no queue transaction open (each person, and each
 // batch of an import, in a transaction of its own).
 func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 	return jobqueue.OutsideHandlers{
 		api.JobKindJobadderBringBatch:  m.service.runBatch,
+		api.JobKindJobadderBringAll:    m.service.runBringAll,
 		api.JobKindJobadderTransferRun: m.service.runTransfer,
 	}
 }
@@ -359,10 +371,12 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 // DeadJobHandlers end a bulk Bring into HyPlug whose job failed for good
 // (an error on every try): failed, those done so far staying done, so its
 // page stops waiting for it. And they mark a résumé's reading failed when
-// its job is given up (the CV check), and a Send to HyPlug run failed.
+// its job is given up (the CV check), and a Send to HyPlug run failed. Bring
+// in all's is paused, to go on with.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
 		api.JobKindJobadderBringBatch:  m.service.batchDied,
+		api.JobKindJobadderBringAll:    m.service.bringAllDied,
 		api.JobKindJobadderCvExtract:   m.service.cvJobDied,
 		api.JobKindJobadderCvRead:      m.service.cvJobDied,
 		api.JobKindJobadderTransferRun: m.service.transferDied,

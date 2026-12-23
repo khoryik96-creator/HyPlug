@@ -92,6 +92,10 @@ WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') 
 ORDER BY id DESC
 LIMIT 1;
 
+-- CVs that came with an import still to be read (document_imported_waiting_idx).
+-- name: CountImportedWaiting :one
+SELECT count(*)::int FROM document WHERE imported AND (status = 'queued' OR parse_status = 'queued');
+
 -- The candidate's newest CV (not one the app made, not in the bin), by when it was added.
 -- name: NewestCVID :one
 SELECT id FROM document

@@ -204,13 +204,13 @@ func (s *Service) runBatch(ctx context.Context, job jobqueue.Job) error {
 // bringOneOf brings one person of a batch in and records what happened (a
 // refusal in a transaction of its own; anything else is the job's error).
 func (s *Service) bringOneOf(ctx context.Context, p authz.Principal, batchID, personID string) error {
-	_, err := s.bring(ctx, p, personID, func(tx pgx.Tx, out Outcome) error {
+	_, err := s.bring(ctx, p, personID, bringing{done: func(tx pgx.Tx, out Outcome) error {
 		r := BatchResult{PersonID: personID, Outcome: "made", CandidateID: &out.CandidateID}
 		if out.Joined {
 			r.Outcome = "joined"
 		}
 		return s.recordResult(ctx, tx, p.TenantID, batchID, r)
-	})
+	}})
 	e, refused := apperr.As(err)
 	if err == nil || !refused {
 		return err

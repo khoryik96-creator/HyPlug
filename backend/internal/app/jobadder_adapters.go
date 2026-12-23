@@ -81,6 +81,10 @@ func (j jobadderDocuments) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID,
 	return j.d.GiveAnswers(ctx, tx, tenantID, documentID, documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers})
 }
 
+func (j jobadderDocuments) ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error) {
+	return j.d.ImportedWaiting(ctx, tx)
+}
+
 // jobadderClients finds or makes JobAdder's companies and contacts through
 // the companies and contacts modules' duplicate rules.
 type jobadderClients struct {

@@ -61,6 +61,9 @@ type Sources interface {
 	// PublishedAds is the ads published since then that the user published,
 	// or on jobs the user owns.
 	PublishedAds(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]PublishedAd, error)
+	// JobadderRuns is the Bring in all runs the user started, or went on
+	// with, that ended or paused since then without them doing it.
+	JobadderRuns(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]JobadderRun, error)
 	// ClientAnswers is the client's answers since then on the shortlist links
 	// the user sent.
 	ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]ClientAnswer, error)

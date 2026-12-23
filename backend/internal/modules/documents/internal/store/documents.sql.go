@@ -462,6 +462,18 @@ func (q *Queries) CountCorrections(ctx context.Context) (int32, error) {
 	return n, err
 }
 
+const countImportedWaiting = `-- name: CountImportedWaiting :one
+SELECT count(*)::int FROM document WHERE imported AND (status = 'queued' OR parse_status = 'queued')
+`
+
+// CVs that came with an import still to be read (document_imported_waiting_idx).
+func (q *Queries) CountImportedWaiting(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countImportedWaiting)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteFormattedDocument = `-- name: DeleteFormattedDocument :one
 DELETE FROM document WHERE id = $1 AND source = 'formatted' AND coalesce(first_source, 'formatted') = 'formatted' -- one the candidate sent, tagged formatted, is kept
 RETURNING storage_key, pdf_key

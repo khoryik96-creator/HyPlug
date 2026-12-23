@@ -138,6 +138,13 @@ func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidate
 	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
 }
 
+// ImportedWaiting is how many CVs that came with an import have still to be
+// read (their text, or what it says), in the caller's transaction.
+func (m *Module) ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error) {
+	n, err := store.New(tx).CountImportedWaiting(ctx)
+	return int(n), err
+}
+
 // readWithAI says whether the paid AI had a part in what a reading found
 // (its parser, e.g. rules@17+ai-history): an import's too, when what it
 // answered in the archive was given back.
