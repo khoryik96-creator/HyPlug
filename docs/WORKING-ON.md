@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Every country in every country list (next free patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/all-countries
+- Touches: the job ad form, Find HR, Lead finder and job leads' country choices; backend/internal/platform/country, companies/autofill.go, contacts/hr_scan_domain.go, leads and jobs country names; ai parsing/residence.py
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: build, review, merge when green, server update.
+
 ### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/edited-cv-preview
