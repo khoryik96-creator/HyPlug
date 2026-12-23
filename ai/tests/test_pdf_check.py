@@ -182,18 +182,33 @@ def test_a_box_level_with_the_first_point_is_not_printed_across_it(points_down: 
 
 
 @pytest.mark.parametrize("points_down", [350, 700])
-def test_a_box_dragged_past_the_foot_of_the_page_keeps_its_last_points(points_down: float) -> None:
-    """Word keeps the box on its page; LibreOffice cut it at the page's foot,
-    or left all of it out."""
+def test_a_box_dragged_past_the_foot_of_the_page_is_shown_whole(points_down: float) -> None:
+    """Word keeps the box on its page. LibreOffice 24.2 cut it at the page's
+    foot, or left all of it out; 25.2 (the server's) and 26.2 printed its text
+    above it, across the jobs, and the PDF was refused."""
     data = edited(cv(SUMMARY_POINTS), lambda _, anchor: dragged(anchor, points_down))
     found = wrong(data)
-    assert found.lost > 0
-    assert found.cut == (0,)
+    assert found.any()
+    assert found.past == (0,)
     pdf, error = render_pdf.make_pdf(data)
     assert pdf is not None, error
     assert pdf_check.compare(data, pdf) == RIGHT
     text = " ".join(line for _, _, line in lines(pdf))
     assert [n for n in range(8) if f"point {n} of the summary" not in text] == []
+
+
+def test_a_box_whose_text_is_printed_above_it_is_past_the_foot() -> None:
+    """As LibreOffice 25.2 draws one dragged 350 points down, whichever version
+    runs here: nothing is cut, so only where the table ends says it."""
+    data = edited(cv(SUMMARY_POINTS), lambda _, anchor: dragged(anchor, 350))
+    # Its text as that version prints it: at its height were it on the page.
+    drawn = office_pdf(edited(cv(SUMMARY_POINTS), lambda _, anchor: dragged(anchor, 60)))
+    found = pdf_check.compare(data, drawn)
+    assert found is not None
+    assert found.lost == 0
+    assert found.past == (0,)
+    near = edited(cv(SUMMARY_POINTS), lambda _, anchor: dragged(anchor, 60))
+    assert wrong(near).past == (), "one that ends on the page is left where it is"
 
 
 def test_what_word_cuts_in_a_box_that_is_too_short_is_not_missed() -> None:
@@ -222,7 +237,7 @@ def test_a_box_left_out_is_noticed_unless_it_is_hidden_in_word_too() -> None:
     """Its first point begins like the position in the table, which is there."""
     far = box(900)
     data = word_file(f"{table()}<w:p>{far}</w:p>{work()}")
-    assert wrong(data).cut == (0,)
+    assert wrong(data).past == (0,)
     assert SUMMARY[-1] in " ".join(line for _, _, line in made(data))
     hidden = far.replace("<w:r>", "<w:r><w:rPr><w:vanish/></w:rPr>", 1)
     assert wrong(word_file(f"{table()}<w:p>{hidden}</w:p>{work()}")) == RIGHT
