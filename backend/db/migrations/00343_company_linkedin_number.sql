@@ -20,9 +20,15 @@
 -- is a number). read_at is when it was read (for a follow at the earliest).
 -- One pass over each table, run as their owner, whom row-level security does
 -- not limit; every step stays inside one agency (tenant_id).
+-- contacts module: a contact's check takes a company page with an encoded
+-- letter in its address (%C3%A9, as LinkedIn writes an accent or a sign), as
+-- the server and the companion do; the table alone refused it.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
+ALTER TABLE contact_linkedin_check DROP CONSTRAINT contact_linkedin_check_company_url_check,
+  ADD CONSTRAINT contact_linkedin_check_company_url_check CHECK (company_url ~ '^https://www\.linkedin\.com/company/([A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+/$');
+
 CREATE TABLE company_linkedin_number (
   tenant_id           text NOT NULL REFERENCES tenant (id),
   page                text NOT NULL CHECK (page ~ '^https://www\.linkedin\.com/company/([a-z0-9_-]|%[0-9a-f]{2})+/$'),
@@ -67,3 +73,6 @@ HAVING count(DISTINCT r.number) = 1 AND (r.slug !~ '^[0-9]+$' OR r.slug = min(r.
 
 -- +goose Down
 DROP TABLE IF EXISTS company_linkedin_number;
+-- Not checked against the rows there: one made since may have an encoded address.
+ALTER TABLE contact_linkedin_check DROP CONSTRAINT contact_linkedin_check_company_url_check,
+  ADD CONSTRAINT contact_linkedin_check_company_url_check CHECK (company_url ~ '^https://www\.linkedin\.com/company/[A-Za-z0-9_-]+/$') NOT VALID;

@@ -71,7 +71,7 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
   };
   // again: the company's LinkedIn page is read again first (the search found nothing with the number kept, or failed).
   const start = async (again = false) => {
-    setMessage(""); setUsedKept(false);
+    setMessage(""); setUsedKept(again); // until its page has said the number now
     let search: Search;
     if (form.mode === "open") {
       const id = Number(form.tab);

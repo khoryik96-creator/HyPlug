@@ -129,7 +129,8 @@ describe("starting Find HR (1.240.0)", () => {
 
 // LinkedIn redrew the People page on 22 December 2026 and Find HR stopped for every company, also those read before.
 describe("Find HR on a company whose LinkedIn number is kept (1.254.9)", () => {
-  const nobody = { ...scan, people: [], country: "MY" as const, keywords: ["HR", "talent"], pages: 5 };
+  const nobody = { ...scan, people: [], country: "SG" as const, // not the form's own
+     keywords: ["HR", "talent"], pages: 5 };
 
   it("searches at once: the company's page is not opened, nor said to be", async () => {
     fresh("1.24.0", { number: kept() });
@@ -156,7 +157,7 @@ describe("Find HR on a company whose LinkedIn number is kept (1.254.9)", () => {
     await waitFor(() => { expect(started(put)).toHaveLength(1); });
     expect(call.mock.calls[0]?.[0]).toBe("companyId");
     expect(started(put)[0], "the same search, by the number read now").toMatchObject(
-      { linkedinCompanyId: "777", linkedinCompanyName: "Northwind Trading Group", country: "MY", keywords: ["HR", "talent"], pages: 5 });
+      { linkedinCompanyId: "777", linkedinCompanyName: "Northwind Trading Group", country: "SG", keywords: ["HR", "talent"], pages: 5 });
     await waitFor(() => { expect(screen.queryByText(/^Nobody found/)).toBeNull(); });
   });
 
@@ -193,8 +194,30 @@ describe("Find HR on a company whose LinkedIn number is kept (1.254.9)", () => {
     await screen.findByText(/Done · 3 pages read/);
     expect(call.mock.calls.map((c) => c[0])).toEqual(["peoplePage", "companyId", "peoplePage"]);
     expect(started(put)[1], "the same search, by the number read now").toMatchObject(
-      { linkedinCompanyId: "777", linkedinCompanyName: "Northwind Trading Group", country: "MY", keywords: ["HR", "talent"], pages: 5 });
+      { linkedinCompanyId: "777", linkedinCompanyName: "Northwind Trading Group", country: "SG", keywords: ["HR", "talent"], pages: 5 });
     expect(screen.queryByRole("button", { name: /LinkedIn page again/ })).toBeNull();
+  });
+
+  it.each([["nobody found", nobody], ["stopped", halted]])("%s: does not offer it under an open New search, whose words it would not use", async (_, last) => {
+    fresh("1.24.0", { number: kept(), last });
+    renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
+    expect(await screen.findByRole("button", { name: /LinkedIn page again/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "New search" }));
+    expect(screen.queryByRole("button", { name: /LinkedIn page again/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("button", { name: /LinkedIn page again/ })).toBeTruthy();
+  });
+
+  it("while the page is opened again, neither Resume nor New search can be pressed", async () => {
+    fresh("1.24.0", { number: kept(), last: halted });
+    vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => (action === "companyId" ? new Promise(() => undefined) : Promise.resolve(true))));
+    renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: /LinkedIn page again/ }));
+    expect(await screen.findByText(/Opening Northwind Trading Sdn Bhd/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New search" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
   });
 
   it.each([

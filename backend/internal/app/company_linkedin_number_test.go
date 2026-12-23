@@ -240,6 +240,11 @@ func TestLinkedinChecksSayTheirCompany(t *testing.T) {
 	dana := a.createContact(token, map[string]any{"companyId": co.Id, "firstName": "Dana", "lastName": "Lim", "linkedinUrl": "https://www.linkedin.com/in/dana-lim"})
 	assert.Equal(t, co.Id, a.startLinkedinChecks(token, map[string]any{"contactId": dana.Id}).CompanyId)
 	assert.Equal(t, co.Id, a.startLinkedinChecks(token, map[string]any{"companyId": co.Id}).CompanyId)
+
+	// A page whose address holds a letter LinkedIn encodes: starting its check failed as "Something went wrong on our side".
+	accent := a.createCompany(token, map[string]any{"name": "Société Contoh", "linkedinUrl": "https://www.linkedin.com/company/soci%C3%A9t%C3%A9-contoh/"})
+	mei := a.createContact(token, map[string]any{"companyId": accent.Id, "firstName": "Mei", "lastName": "Tan", "linkedinUrl": "https://www.linkedin.com/in/mei-tan"})
+	assert.Equal(t, accent.Id, a.startLinkedinChecks(token, map[string]any{"contactId": mei.Id}).CompanyId)
 }
 
 // The company_linkedin_number migration on what was read before it.

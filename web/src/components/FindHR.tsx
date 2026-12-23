@@ -197,7 +197,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
         {compact ? <a className="muted small" href={page} target="_blank" rel="noreferrer">{company.name} on LinkedIn ↗</a>
           : <h3>Find HR <a className="muted small" href={page} target="_blank" rel="noreferrer">on LinkedIn ↗</a></h3>}
         <div className="row">
-          {s && !settings && !running && canCreate && <button type="button" className="doc-btn" onClick={() => { setEditing(true); }}><PlusIcon /> New search</button>}
+          {s && !settings && !running && !starting && canCreate && <button type="button" className="doc-btn" onClick={() => { setEditing(true); }}><PlusIcon /> New search</button>}
           {canUseApollo && <button type="button" className="doc-btn" onClick={() => { setShowApollo(true); }}>Apollo</button>}
         </div>
       </div>
@@ -239,7 +239,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           </span>
           {running && <span className="studio-timer">{seconds}s</span>}
           {running && <button type="button" className="doc-btn" onClick={() => { stopRun(running); }}>Stop</button>}
-          {!running && s.status !== "done" && canCreate && <button type="button" className="doc-btn primary" disabled={!companion.ready || !newer(companion.version)} onClick={() => { void go(s); }}>Resume</button>}
+          {!running && !starting && s.status !== "done" && canCreate && <button type="button" className="doc-btn primary" disabled={!companion.ready || !newer(companion.version)} onClick={() => { void go(s); }}>Resume</button>}
         </div>
       )}
       {note && <p className="muted small" role="status">{note}</p>}
@@ -302,7 +302,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           onUnlock={(fresh) => { setSent((x) => (!fresh && apolloPerson.url in x ? x : { ...x, [apolloPerson.url]: Date.now() })); }}
           openConnection={() => { setShowApollo(true); }} />}
       {s && people.length === 0 && !starting && (s.status === "done" || (s.status === "stopped" && !running && !settings && maybeTheNumber(s.error ?? ""))) &&
-        <FindHRNobody scan={s} page={page} canCheck={canCreate && companion.ready === true && newer(companion.version)} onAgain={() => { void start(s); }} />}
+        <FindHRNobody scan={s} page={page} canCheck={!settings && canCreate && companion.ready === true && newer(companion.version)} onAgain={() => { void start(s); }} />}
     </section>
   );
 }

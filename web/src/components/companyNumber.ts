@@ -28,8 +28,8 @@ const isStopped = (run: Stoppable) => run.stopped; // Stop sets it while a read 
 /** This page stopped waiting for the companion (companionCall's own message). */
 export const gaveUp = (e: unknown) => e instanceof Error && /^The LinkedIn companion did not answer/.test(e.message);
 
-/** What is wrong in this browser, or with the place searched. */
-const NOT_THE_NUMBER = /sign in|verification|restriction|busy|update|connect this|companion did not answer|stopped|location|tab was closed/i;
+/** What is wrong in this browser, with the tab, or with the place or words searched ("f_C" is the company). */
+const NOT_THE_NUMBER = /sign in|verification|restriction|busy|update|connect this|companion did not answer|reloaded|stopped|has ended|location|tab was closed|search changed \((?!f_C)/i;
 
 /**
  * Whether a search by a kept number that ended with this message may do better once the company's page is read again:

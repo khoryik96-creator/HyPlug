@@ -151,6 +151,10 @@ describe("LinkedIn's number for a company (1.254.9)", () => {
     ["Connect this HyPlug first: click the companion icon in its tab.", false],
     ["The LinkedIn job search tab was closed. The jobs found are kept.", false],
     ["LinkedIn did not show the location filter as Malaysia.", false],
+    ["The companion was reloaded. Refresh this page.", false],
+    ["The LinkedIn job search has ended. Start it again from HyPlug.", false],
+    ["The LinkedIn job search changed (keywords). The jobs found are kept: start again to read more.", false],
+    ["The LinkedIn job search changed (the tab left LinkedIn Jobs search). The jobs found are kept: start again to read more.", false],
     ["LinkedIn is showing jobs in Singapore, not Malaysia. Set the location on LinkedIn, then use the search already open.", false],
   ])("may be why a search stopped, or not: %s", (why, may) => {
     expect(maybeTheNumber(why)).toBe(may);

@@ -34,7 +34,7 @@ export async function pullClients({ companies, pages, walk, again = false, onJob
   for (const company of companies.slice(0, MAX_PULL)) {
     if (halted()) { out.stopped = true; break; }
     onStep({ company: company.name, page: 0, pages, found: walk.found() });
-    let kept = false, jobsRead = 0;
+    let kept = again, jobsRead = 0; // kept: by a number its page has not said now
     try {
       if (!company.linkedinUrl) throw new Error("no LinkedIn page in HyPlug: add it on the company's page");
       const number = await companyNumber({ companyId: company.id, linkedinUrl: company.linkedinUrl, run: walk, withName: false, again });

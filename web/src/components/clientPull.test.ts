@@ -56,6 +56,13 @@ describe("pulling followed companies' LinkedIn jobs", () => {
     expect(out.nothing).toEqual([]);
   });
 
+  it("still names a company whose page could not be read again: it can be asked again", async () => {
+    const why = "LinkedIn did not finish loading. Check again.";
+    vi.spyOn(companion, "companionCall").mockRejectedValue(new Error(why));
+    const out = await pullClients({ companies: [northwind], pages: 2, again: true, walk: newWalk(), onJobs: vi.fn(), onStep: vi.fn() });
+    expect(out).toEqual({ done: [], failed: [{ company: "Northwind Trading", why }], stopped: false, unrecorded: [], nothing: [northwind] });
+  });
+
   it("keeps a company whose jobs were read as pulled when only keeping the time fails (review of 1.170.1)", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: null }));
     vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
