@@ -24,6 +24,11 @@ number is not the top one here.
 - Ask Bola for business analysts and those whose job it is now come first. Heads, directors and C-level stay out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first. Open in search shows the same people in the same order.
 - Short forms and Malay titles count (BA, HRBP, sales exec, Eksekutif Jualan), and you can ask for two jobs at once: "accountants or finance managers". A search by meaning for "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.
 
+## 1.254.4
+
+- When LinkedIn is slow or does not answer while you add a company or contact, HyPlug says so within about 10 seconds and offers Fill it in by hand, which takes you to the first empty box. You can type while it looks: nothing you typed is lost or replaced.
+- When Get PDF cannot save a LinkedIn profile, Add them by hand opens a short form with their link in it (and their name, when the link shows it). Someone already in HyPlug is named, with a link to open them. Drop their CV on their page later.
+
 ## 1.254.3
 
 - Format a CV remembers how you like it: once you choose left or justified paragraphs and how the AI summary is written, HyPlug stops asking. The next CV says "As last time", with Change beside it, on any computer and for several CVs at once.

@@ -5,6 +5,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { candidatesKey } from "../api/keys";
 import { ExportButton } from "../components/ExportButton";
 import { downloadExport } from "../api/files";
+import { CandidateByHandAddress } from "../components/byhand/CandidateByHandAddress";
 import { CvImports } from "../components/CvImports";
 import { FromJobAdder } from "../components/jobadder/FromJobAdder";
 import { CV_TYPES } from "../components/DropZone";
@@ -192,6 +193,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     <main className="candidates-page wide" {...drop.props}>
       {drop.overlay}
       <h2 className="visually-hidden">Candidates</h2>
+      <CandidateByHandAddress />
       {canImport && dropped && (
         <div className="dropped-cvs">
           <CvImports key={dropped.at} foldedHistory initialFiles={dropped.files} initialSource="" moreFiles={moreCvs} />

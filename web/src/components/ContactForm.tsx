@@ -137,8 +137,8 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
       {text("mobile", "Mobile", phoneBox((v) => { set("mobile", v); }))}
       {opened.id && text("linkedinUrl", "LinkedIn", { placeholder: "linkedin.com/in/name" })}
       {opened.id && (
-        // Update from LinkedIn: their job title there now replaces this one; a name already here stays.
-        <ContactFromLinkedin update url={form.linkedinUrl} company={form.company}
+        // Update from LinkedIn: their job title there now replaces this one, unless it was typed since the click; a name already here stays.
+        <ContactFromLinkedin update title={form.title} url={form.linkedinUrl} company={form.company}
           onRead={(fill) => { setForm((f) => ({ ...f, firstName: f.firstName || fill.firstName, lastName: f.lastName || fill.lastName, title: fill.title || f.title })); }}
           onCompany={(c) => { if (!companyFixed) set("company", c); }} />
       )}
