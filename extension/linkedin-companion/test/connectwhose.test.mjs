@@ -119,3 +119,117 @@ test("already connected: nobody else's Connect on the page is pressed, named or 
     await page.close();
   }
 });
+
+const AWAY = page => page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 120000; }); // loaded two minutes ago
+const ARIF = {lastName: 'Arif Rahman', lastSlug: 'arif-rahman'};
+const pressedNothing = (out, why) => {
+  assert.deepEqual([out.res.step, out.res.clicked, out.pressed], ['profile-mismatch', undefined, []], JSON.stringify(out.res));
+  assert.match(out.res.debug, why);
+};
+
+test("a card half redrawn: its contact info is the next person's, the name and Connect still the last one's: nobody is invited", async () => {
+  for (const [head, title, why] of [
+    ['h1', 'Dana Lim', /heading and title disagree/],
+    ['h2', 'Dana Lim', /no name on the page yet/], // the title's name is nowhere, the last person's is
+    ['h1', '', /may still be the last person's/], // the title not changed yet either
+    ['h2', '', /may still be the last person's/],
+  ]) {
+    for (const label of [true, false]) {
+      const page = await shown(HOST + '/in/arif-rahman/', 'Arif Rahman', {head, label}, '/in/dana-lim/');
+      await page.evaluate(t => { if (t) document.title = t + ' | LinkedIn'; document.querySelector('#card a').href = '/in/dana-lim/overlay/contact-info/'; }, title);
+      await AWAY(page);
+      const out = await run(page, 'Hi {name}', {profile: DANA, ...(title ? {expectName: title} : {staleTitle: 'Arif Rahman | LinkedIn'}), since: 60000, ...ARIF}, marks);
+      pressedNothing(out, why);
+      await page.close();
+    }
+  }
+});
+
+test("the card is the next person's but the name is drawn late: waited for, and the note has the right name", async () => {
+  for (const head of ['h1', 'h2']) {
+    const page = await shown(HOST + '/in/arif-rahman/', 'Arif Rahman', {}, '/in/dana-lim/', {name: 'Dana Lim', head, label: false});
+    await page.evaluate(h => { const el = document.querySelector('#card ' + h); el.textContent = 'Arif Rahman'; setTimeout(() => { el.textContent = 'Dana Lim'; }, 1200); }, head);
+    const out = await run(page, 'Hi {name}', {profile: DANA, expectName: 'Dana Lim', since: 300, ...ARIF}, marks);
+    assert.deepEqual([out.res.step, out.pressed, out.note], ['filled', ['Dana Lim'], 'Hi Dana'], head + JSON.stringify(out.res));
+    await page.close();
+  }
+});
+
+test('a member number turned into their own address, the name followed by more: the right person, and only the name in the note', async () => {
+  for (const [name, title = name] of [['Dana Lim | PMP'], ['Dana Lim - CFA'], ['Dana Lim, PhD', 'Dana Lim']]) {
+    const page = await shown(HOST + '/in/ACoAAB123/', name, {slug: 'dana-lim'}, '/in/dana-lim/');
+    await page.evaluate(t => { document.title = t + ' | LinkedIn'; }, title); await AWAY(page);
+    const out = await run(page, 'Hi {name} ({fullname})', {profile: DANA, staleTitle: title + ' | LinkedIn', since: 3000, lastName: 'Dana Lim', lastSlug: 'acoaab123'}, marks);
+    assert.deepEqual([out.res.step, out.pressed, out.note.slice(0, 17)], ['filled', [name], 'Hi Dana (Dana Lim'], JSON.stringify(out.res));
+    assert.doesNotMatch(out.note, /PMP|CFA/);
+    await page.close();
+  }
+});
+
+test("no name of theirs on the page, only in the tab's title: the card may be the last person's, so nothing is pressed", async () => {
+  const page = await shown(HOST + '/in/arif-rahman/', 'Arif Rahman', {links: false, label: false}, '/in/dana-lim/');
+  await page.evaluate(() => { document.title = 'Dana Lim | LinkedIn'; }); await AWAY(page);
+  pressedNothing(await run(page, 'Hi {name}', {profile: DANA, expectName: 'Dana Lim', since: 60000, ...ARIF}, marks), /no name on the page yet/);
+  await page.close();
+});
+
+test("the next person has the last one's name: time never decides, their own contact info or a page loaded there does", async () => {
+  const next = HOST + '/in/dana-lim-77', opts = {profile: next, ...same, since: 60000, lastName: 'Dana Lim', lastSlug: 'dana-lim'};
+  const old = await shown(DANA + '/', 'Dana Lim', {links: false}, '/in/dana-lim-77/'); await AWAY(old);
+  pressedNothing(await run(old, 'Hi {name}', opts, marks), /the last person has the same name/);
+  const drawn = await shown(DANA + '/', 'Dana Lim', {}, '/in/dana-lim-77/', {name: 'Dana Lim', slug: 'dana-lim-77'}); await AWAY(drawn);
+  const loaded = await shown(next + '/', 'Dana Lim', {links: false});
+  for (const page of [drawn, loaded]) {
+    const out = await run(page, 'Hi {name}', opts, marks);
+    assert.deepEqual([out.res.step, out.pressed], ['filled', ['Dana Lim']], JSON.stringify(out.res));
+  }
+  for (const page of [old, drawn, loaded]) await page.close();
+});
+
+/** Another title over the suggestions than HyPlug knows, and maybe a Follow beside each Connect; own: where this person's Connect is. */
+const rail = (page, {title = '<p>More for you</p>', follow = false, own = 'none'} = {}) => page.evaluate(([html, more, where]) => {
+  document.querySelectorAll('section h2').forEach(h => { if (!h.closest('#card')) h.outerHTML = html; });
+  if (more) document.querySelectorAll('section li').forEach(li => li.insertAdjacentHTML('beforeend', '<button>Follow</button>'));
+  const mine = document.querySelector('#card [data-who]'); mine.parentElement.remove();
+  if (where !== 'more') return;
+  document.body.insertAdjacentHTML('beforeend', '<div id="pop" style="display:none;position:fixed;top:300px;left:300px"></div>');
+  pop.append(mine);
+  document.querySelector('[aria-label="More"]').addEventListener('click', () => { pop.style.display = 'block'; });
+}, [title, follow, own]);
+
+test("suggestions under a title HyPlug does not know, in one section with the card: never pressed, at a member number or with a Follow beside", async () => {
+  for (const [at, opts, how, want] of [
+    ['/in/ACoAAB123', {}, {}, []],
+    ['/in/ACoAAB123', {head: 'h1'}, {title: '<h2>Plus de profils pour vous</h2>'}, []],
+    ['/in/ACoAAB123', {links: false}, {}, []], // her own address is not known
+    ['/in/ACoAAB123', {}, {own: 'more'}, ['Dana Lim']],
+    ['/in/dana-lim', {}, {follow: true}, []],
+    ['/in/dana-lim', {}, {follow: true, own: 'more'}, ['Dana Lim']],
+  ]) {
+    const page = await shown(HOST + at + '/', 'Dana Lim', {label: false, ...opts});
+    await rail(page, how);
+    const out = await run(page, 'Hi {name}', {profile: HOST + at, expectName: 'Dana Lim'}, marks);
+    assert.deepEqual([out.res.step, out.pressed], [want.length ? 'filled' : 'find-connect', want], at + JSON.stringify([opts, how, out.res]));
+    await page.close();
+  }
+});
+
+test("a suggestion of the same name, its Connect labelled so: never pressed, this person's own is", async () => {
+  for (const [name, other, own] of [['Ravi Kumar', 'Ravi Kumar', 'more'], ['Ravi Kumar Singh', 'Ravi Singh', 'none']]) {
+    const slug = name.toLowerCase().replaceAll(' ', '-');
+    const page = await shown(HOST + `/in/${slug}/`, name, {slug});
+    await rail(page, {own});
+    await page.evaluate(n => { const li = document.querySelector('section li'); li.innerHTML = `<a href="/in/ravi-77/">${n}</a><button data-who="the other" aria-label="Invite ${n} to connect">Connect</button>`; }, other);
+    const out = await run(page, 'Hi {name}', {profile: HOST + '/in/' + slug, expectName: name}, marks);
+    assert.deepEqual([out.res.step, out.pressed], own === 'more' ? ['filled', [name]] : ['find-connect', []], JSON.stringify(out.res));
+    await page.close();
+  }
+});
+
+test('an h1 set far off the screen is not the name', async () => {
+  const page = await shown(DANA + '/', 'Dana Lim', {});
+  await page.evaluate(() => { document.querySelector('h1').style = 'position:absolute;left:-9999px'; });
+  const out = await run(page, 'Hi {name}', {profile: DANA, expectName: 'Dana Lim', since: 5000}, marks);
+  assert.deepEqual([out.res.step, out.pressed, out.note], ['filled', ['Dana Lim'], 'Hi Dana'], JSON.stringify(out.res));
+  await page.close();
+});

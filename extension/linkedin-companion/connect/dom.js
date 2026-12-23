@@ -183,29 +183,35 @@
       }
     };
     /**
-     * The heading on screen that names the person, {el, kind}, or null: an h1 (never a hidden one, a dialog's or the
-     * side column's); else, where LinkedIn heads a profile otherwise, the heading or the plain text in the page that is
-     * the name its title gives (as reader.js finds it), never one in a link to somebody (a mutual connection).
+     * Where the page says a name, {el, kind}, or null: a heading that is it, or it and what follows a name ("Dana Lim |
+     * PMP", "Dana Lim, PhD"), else plain text that is it, or is the title's words in full (whole). Never one in a link
+     * to somebody (a mutual connection).
      */
-    function heading() {
-      const shown = el => {
-        const r = el.getBoundingClientRect();
-        return r.width > 1 && r.height > 1 && visible(el) && !!norm(el.textContent)
-          && !el.closest('aside, .scaffold-layout__aside, nav, [role="banner"], [role="navigation"], [role="dialog"], dialog');
-      };
-      const h1 = [...document.querySelectorAll('main h1'), ...document.querySelectorAll('h1')].find(shown);
-      if (h1) return {el: h1, kind: 'h1'};
-      const name = norm(ns.titleName(document.title)), main = document.querySelector('main, [role="main"]');
+    function said(who, whole = '') {
+      const name = norm(who), full = norm(whole), main = document.querySelector('main, [role="main"]');
       if (!name || !main) return null;
       const free = el => { const a = el.closest('a[href]'); return !a || !!ns.linked(a)?.deep; };
-      const said = [...main.querySelectorAll('h2, h3, [role="heading"]')].find(el => norm(el.textContent) === name && shown(el) && free(el));
-      if (said) return {el: said, kind: 'heading'};
-      const text = [...main.querySelectorAll('p, span, div, strong, a')].find(el => !el.childElementCount && norm(el.textContent) === name && shown(el) && free(el));
+      const is = t => t === name || t === full;
+      const begins = t => t.startsWith(name) && /^(\s*[|,(·]|\s+[–-]\s)/.test(t.slice(name.length));
+      const head = [...main.querySelectorAll('h2, h3, [role="heading"]')].find(el => { const t = norm(el.textContent); return (is(t) || begins(t)) && shown(el) && free(el); });
+      if (head) return {el: head, kind: 'heading'};
+      const text = [...main.querySelectorAll('p, span, div, strong, a')].find(el => !el.childElementCount && is(norm(el.textContent)) && shown(el) && free(el));
       return text ? {el: text, kind: 'text'} : null;
+    }
+    /** On screen, with words, and in the page itself: never a hidden or far-off one, a dialog's or the side column's. */
+    const shown = el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 1 && r.height > 1 && r.right > 0 && visible(el) && !!norm(el.textContent)
+        && !el.closest('aside, .scaffold-layout__aside, nav, [role="banner"], [role="navigation"], [role="dialog"], dialog');
+    };
+    /** What names the person on screen, {el, kind}, or null: an h1; else, where LinkedIn heads a profile otherwise, the name its title gives (as reader.js finds it). */
+    function heading() {
+      const h1 = [...document.querySelectorAll('main h1'), ...document.querySelectorAll('h1')].find(shown);
+      return h1 ? {el: h1, kind: 'h1'} : said(ns.titleName(document.title), ns.bareTitle(document.title).replace(/\s*\|\s*linkedin$/i, ''));
     }
     // The person's name: that heading, else the tab title less "(3) " and " | LinkedIn".
     const profileName = () => String(heading()?.el.textContent || '').replace(/\s+/g, ' ').trim() || ns.titleName(document.title);
     const pressedConnect = () => { connectPressed = true; };
-    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, press, heading, profileName};
+    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, press, said, heading, profileName};
   };
 })();

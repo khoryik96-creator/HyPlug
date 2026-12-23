@@ -281,3 +281,19 @@ test('how long ago the address changed, and whose page the tab showed before, go
   assert.ok(since >= 0 && since < 5000, String(since));
   assert.deepEqual([lastName, lastSlug, staleTitle], ['Ben Ong', 'ben-ong-example', 'Ben Ong | LinkedIn']);
 });
+
+test("a member number goes with the run only when the last name was read there: else that name is somebody else's", async () => {
+  const number = 'https://www.linkedin.com/in/ACoAABcdEfG';
+  for (const [title, want] of [['Ana Lim | LinkedIn', ['Ana Lim', 'acoaabcdefg']], [null, ['Ben Ong', undefined]]]) {
+    const {b, panel, show, injected} = setup();
+    show(ben);
+    Object.assign(b.tabs.get(20), {title: 'Ben Ong | LinkedIn'});
+    await panel('panelState');
+    b.navigate(20, number);
+    if (title) { b.tabs.get(20).title = title; b.listeners.updated.forEach(f => f(20, {title}, {...b.tabs.get(20)})); }
+    b.navigate(20, ana);
+    await panel('connect', {note: 'Hi'});
+    const {lastName, lastSlug} = plain(injected.at(-1).args)[1];
+    assert.deepEqual([lastName, lastSlug], want, String(title));
+  }
+});

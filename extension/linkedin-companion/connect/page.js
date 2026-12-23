@@ -9,14 +9,16 @@
  * stopped carry a Stop the recruiter pressed before the run began.
  *
  * 0. Whose top card it is (whose() below): LinkedIn changes the address, the
- *    title and the page one after the other, in any order. The card's own
- *    links decide (its contact info, its sections, an invitation, the link
- *    around its heading): one to this address is proof, one to another
- *    person is a refusal, whatever the title does. With neither, the heading
- *    must agree with the title, and the address's words, a page loaded at
- *    this address, or the time since the address changed must bear it out;
- *    never while it is, or may be, the last person's name (lastName) at an
- *    address without it. Waited for; never agreeing: nothing pressed
+ *    title and the parts of the page one after the other, in any order. The
+ *    card's own links (its contact info, its sections, an invitation, the
+ *    link around its heading) to another person are a refusal, always. One
+ *    to this address is proof, but only of itself: the name on the page must
+ *    not be another than a title that is new, nor the last person's
+ *    (lastName) at an address without it (a card half redrawn). With no such
+ *    link, the name must be on the page and agree with the title, and the
+ *    address's words, a page loaded at this address, or the time since the
+ *    address changed must bear it out; time alone never tells two people of
+ *    one name apart. Waited for; never agreeing: nothing pressed
  *    ('profile-mismatch'). Checked again just before Connect is pressed.
  * 1. The note's {name}/{first}, {fullname}/{full} and {last} are filled from
  *    the person's name (none found: 'profile-name').
@@ -63,17 +65,22 @@
     // Loaded at this address (a new tab, a reload): nothing in it can be the last person's.
     const nav = performance.getEntriesByType?.('navigation')[0];
     const loaded = changed && !!nav?.domInteractive && performance.now() - nav.domInteractive <= since + 500;
-    const named = ns.addressNames(d.slug, name);
+    const named = ns.addressNames(d.slug, ns.titleName(name) || name);
     const last = !!lastName && ns.sameName(name, lastName);
+    const hop = /^acoa/.test(lastSlug); // from a member number: the last name may be this same person's
+    const unknown = same && !lastName; // the title may be the last person's: who came before is not known
     const why = () => {
       if (links.other) return 'the card links to another profile';
-      if (links.own && h) return '';
       const title = expectName || (staleTitle ? ns.titleName(document.title) : '');
-      if (title && !ns.sameName(name, title)) return 'heading and title disagree';
+      // Beside a link of their own, only a title that is new speaks against the name on the page.
+      if (title && !(links.own && same && h) && !ns.sameName(name, title)) return 'heading and title disagree';
       if (since === Infinity || loaded) return '';
-      // The last person's name, or a title that may be theirs (who came before is not known), and not in the address.
-      if ((last || (same && !lastName)) && (!named || !h)) return "may still be the last person's";
-      const need = !same && !last ? (named ? 0 : 2000) : named && !last ? 2000 : 10000;
+      // Nobody named: the title only agrees with itself, and the card may still be the last person's.
+      if (!h && (!links.own || (lastName && d.said(lastName)))) return 'no name on the page yet';
+      if (!named && ((last && !(links.own && hop)) || (unknown && !(links.own && h)))) return "may still be the last person's";
+      if (last && !hop && !links.own) return 'the last person has the same name';
+      const need = links.own ? ((last && !(named && hop)) || (unknown && !named) ? 5000 : h ? 0 : 2000)
+        : !same && !last ? (named ? 0 : 2000) : named && !last ? 2000 : 10000;
       return since < need ? 'too soon' : '';
     };
     const said = why();
@@ -104,7 +111,7 @@
     if (PLACEHOLDER.test(rawNote) && !fullName) {
       return {ok: false, step: 'profile-name', reason: "Could not read the person's name for the {name} in the note. Let the profile finish loading, or take the {name} out."};
     }
-    const resolvedNote = ns.personalise(rawNote, fullName);
+    const resolvedNote = ns.personalise(rawNote, ns.titleName(fullName) || fullName); // "Dana Lim | PMP" is written to as Dana Lim
     const find = ns.finder(d, fullName);
     const pending = find.pendingShown();
     // Dialogs already open (a chat, a menu) are never this run's: not the invitation, not a stop sign.

@@ -136,16 +136,23 @@ and Connect refused for ever, F5 or not. Now:
 - `connect/page.js` (`whose`) goes by the page. The top card's own links to
   this address (contact info, a section, an invitation, the link around its
   heading; never a plain link, which may be a mutual connection's) mean go
-  ahead; one to another person means refuse. With neither, the heading and the
-  title must agree, and the address's words, a page loaded at this address or
-  the time since the address changed must bear it out; the last person's name
-  at an address without it is refused, however long it stays.
+  ahead, unless the name on the page is not the one a new title gives, or is
+  the last person's (a card half redrawn: waited for, then refused); one to
+  another person means refuse. With neither, the name must be on the page and
+  agree with the title, and the address's words, a page loaded at this address
+  or the time since the address changed must bear it out; the last person's
+  name at an address without it is refused, however long it stays, and so is
+  the next person of the same name without such a link.
 - The name is read from a heading on screen (a hidden h1 is none), else from
-  the heading or text in the page that is the name the title gives.
+  the heading or text in the page that is the name the title gives, also with
+  more behind it ("Dana Lim | PMP"; the note has only the name).
 - The top card stops where other people's cards begin, when LinkedIn draws one
   section round the page. So the Connect in its strip "Connect if you know
-  each other" is found, named or not, and an unnamed Connect that stands with
-  another person's link is never pressed.
+  each other" is found, named or not. An unnamed Connect whose nearest block
+  links only to other people is never pressed, whatever other buttons it has,
+  nor one named like this person beside a link to somebody else of that name.
+  At a member number, whose page never links to it, the contact info says
+  which address is this person's.
 
 **1.25.3: Find HR and Job leads read LinkedIn's newer company pages.** Those
 pages have no h1: the company's name is an h2 in the top card (`componentkey`

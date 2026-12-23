@@ -126,7 +126,8 @@
     const own = globalThis.hyplugSidePanel.profileOf(tab.url); // a section's title may name the section
     return {...(seen.stale ? {staleTitle: String(tab.title ?? '')} : own && seen.name ? {expectName: seen.name} : {}),
       ...(seen.at ? {since: Math.max(0, Date.now() - seen.at)} : {}), ...(seen.last ? {lastName: seen.last} : {}),
-      ...(profileKey(seen.from) ? {lastSlug: decodeURIComponent(profileKey(seen.from).split('/in/')[1])} : {})};
+      // A member number whose own name was never seen there says nothing of whether the last name is this person's.
+      ...(profileKey(seen.from) && (seen.via || !memberId(profileKey(seen.from))) ? {lastSlug: decodeURIComponent(profileKey(seen.from).split('/in/')[1])} : {})};
   }
 
   async function state(windowId) {

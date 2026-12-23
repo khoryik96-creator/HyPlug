@@ -45,7 +45,7 @@
   /** Two names of the same person: every word of the shorter is in the longer (case, accents and titles aside). */
   ns.sameName = (a, b) => {
     const wa = nameWords(a), wb = nameWords(b);
-    if (!wa.length || !wb.length) return false;
+    if (!wa.length || !wb.length) return !!a && a === b; // only initials or titles: the very same words
     const [short, long] = wa.length <= wb.length ? [wa, new Set(wb)] : [wb, new Set(wa)];
     return short.every(w => long.has(w));
   };
@@ -75,7 +75,8 @@
     const someoneElse = el => {
       const name = invitee(el);
       const link = ns.linked(el);
-      if (link?.deep && d.slug && link.slug !== d.slug && !memberId(link.slug) && !memberId(d.slug)) return true; // an invitation link to another
+      const mine = link?.deep && !memberId(link.slug) ? own() : [];
+      if (mine.some(s => !memberId(s)) && !mine.includes(link.slug)) return true; // an invitation link to another
       if (name === null || !want.size) return false; // no name read: the place decides (top card or menu)
       const named = nameWords(name);
       return !named.length || !want.has(named[0]) || !want.has(named[named.length - 1]);
@@ -86,15 +87,26 @@
       const al = d.norm(el.getAttribute('aria-label')), tx = d.norm(el.textContent);
       return ACTION.test(al) || ACTION.test(tx) || moreAria.test(al) || moreExact.test(al) || (tx.length < 12 && moreExact.test(tx));
     };
-    const linksIn = n => Array.from(n.querySelectorAll('a[href]')).map(ns.linked).filter(Boolean);
-    /** An unnamed Connect that stands with another person's link and nothing of this profile's: a suggestion's, wherever it is drawn. */
+    const contactLinks = () => d.deepAll('a[href*="/overlay/contact-info"]').filter(a => d.visible(a) && !elsewhere(a));
+    /** This profile's addresses: the tab's and, at a member number (the page's links never use it), the one the contact info gives. */
+    const own = () => (d.slug ? [d.slug, ...(memberId(d.slug) ? contactLinks().map(a => ns.linked(a)?.slug).filter(Boolean) : [])] : []);
+    /**
+     * A Connect whose nearest block with links to people names only others, and holds neither the heading nor a link to
+     * this profile: a suggestion's, wherever it is drawn and whatever other buttons it has. One labelled with this
+     * person's name is, when the link beside it is somebody else's of that name.
+     */
     const beside = el => {
-      if (!d.slug || memberId(d.slug) || namesThem(el)) return false;
-      const h = d.heading()?.el;
+      if (!d.slug) return false;
+      const h = d.heading()?.el, mine = own(), label = namesThem(el) ? invitee(el) : '';
+      const unsaid = mine.every(memberId); // this profile's own address is not known: the control's own link tells nothing
       for (let n = el.parentElement || el.getRootNode()?.host; n && n !== document.body && !n.matches('main'); n = n.parentElement || n.getRootNode()?.host) {
         if (h && n.contains(h)) return false;
-        const who = linksIn(n);
-        if (who.length) return !who.some(l => l.slug === d.slug) && !Array.from(n.querySelectorAll('button, [role="button"], a')).some(o => !el.contains(o) && isAction(o));
+        const who = Array.from(n.querySelectorAll('a[href]')).filter(a => ns.linked(a) && !(unsaid && (a.contains(el) || el.contains(a))));
+        if (!who.length) continue;
+        if (who.some(a => mine.includes(ns.linked(a).slug))) return false;
+        if (label) return who.some(a => !memberId(ns.linked(a).slug) && (ns.sameName(a.textContent, label) || ns.sameName(a.getAttribute('aria-label'), label)));
+        // The open More menu of this profile has other rows (Follow, Message) and may hold a link.
+        return !el.closest(MENU) || !Array.from(n.querySelectorAll('button, [role="button"], a')).some(o => !el.contains(o) && isAction(o));
       }
       return false;
     };
@@ -102,7 +114,6 @@
     const crowded = n => Array.from(n.querySelectorAll('h2, h3, [role="heading"]')).some(h => SUGGESTED.test(d.norm(h.textContent)) && !elsewhere(h))
       || Array.from(n.querySelectorAll(CANDS)).some(el => !elsewhere(el) && (CONNECT_TEXT.includes(d.norm(el.textContent)) || ariaIsConnect(d.norm(el.getAttribute('aria-label'))))
         && ((invitee(el) !== null && someoneElse(el)) || beside(el)));
-    const contactLinks = () => d.deepAll('a[href*="/overlay/contact-info"]').filter(a => d.visible(a) && !elsewhere(a));
     /** The top card: the section (or card) holding the heading, else its nearest block with the profile's actions; never one with other people's cards. */
     const topCard = () => {
       const h = d.heading()?.el || contactLinks()[0];
