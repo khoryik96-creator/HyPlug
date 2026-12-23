@@ -53,6 +53,7 @@
 .jobadder-waiting-sent button.link { white-space: nowrap; }
 .jobadder-waiting-sent details > p { white-space: pre-wrap; max-height: 12rem; overflow: auto; }
 .jobadder-waiting-edit .picker-results button { text-align: left; }
+.jobadder-waiting-edit .field > button.link { align-self: flex-start; } /* No contact, in line with the names above it */
 .jobadder-waiting-locked { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow: auto; background: var(--soft); border-radius: 8px; padding: 0.5rem 0.75rem; }
 .badge.jobadder-bucket.keep { background: #dcfce7; color: #166534; }
 .badge.jobadder-bucket.check { background: #fef3c7; color: #92400e; }
