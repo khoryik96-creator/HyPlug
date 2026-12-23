@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { keepLook } from "./listLook";
+import { keepLook, leavesList } from "./listLook";
 
 const box = document.createElement("div");
 document.body.append(box);
@@ -54,6 +54,30 @@ describe("Bullets and a paragraph's line spacing (1.262.0)", () => {
       .toBe('<div style="line-height: 1.8"><ul><li style="line-height: 1.8">One</li></ul></div>');
     expect(press(`<ul><li>A</li></ul><p ${LOOK}>One</p>`, "<ul><li>A</li><li>One</li></ul>")).toBe(`<ul><li>A</li><li ${LOOK}>One</li></ul>`);
     expect(press(`<ul><li>A<ul><li ${LOOK}>One</li></ul></li></ul>`, "<ul><li>A</li><li>One</li></ul>")).toBe(`<ul><li>A</li><li ${LOOK}>One</li></ul>`);
+  });
+
+  it("gives a list started on an empty line, and the empty lines among those selected, the spacing they had, and back again", () => {
+    expect(press(`<p>Hi</p><p ${LOOK}><br></p>`, `<p>Hi</p><p ${LOOK}><ul><li><br></li></ul></p>`)).toBe(`<p>Hi</p><ul><li ${LOOK}><br></li></ul>`);
+    expect(press('<div style="line-height: 2.4"><br></div>', '<div style="line-height: 2.4"><ul><li><br></li></ul></div>'), "in a line of its own")
+      .toBe('<div style="line-height: 2.4"><ul><li style="line-height: 2.4"><br></li></ul></div>');
+    const items = '<li style="line-height: 1.8">One</li><li style="line-height: 2.4"><br></li><li style="line-height: 3">&nbsp;</li><li>Two</li>';
+    expect(press('<p style="line-height: 1.8">One</p><p style="line-height: 2.4"><br></p><p style="line-height: 3">&nbsp;</p><p>Two</p>',
+      '<p style="line-height: 1.8"><ul><li>One</li><li><br></li><li>&nbsp;</li><li>Two</li></ul></p>')).toBe(`<ul>${items}</ul>`);
+    expect(press("", "One<br><br>&nbsp;<br>Two"), "Bullets again")
+      .toBe('<div style="line-height: 1.8">One</div><div style="line-height: 2.4"><br></div><div style="line-height: 3">&nbsp;</div>Two');
+  });
+
+  it("spaces only the line that was, when the lines come back in one paragraph", () => {
+    expect(press('<ul><li>One</li><li style="line-height: 1.8">Two</li><li>Three</li></ul>', "<p>One<br>Two<br>Three</p>"))
+      .toBe('<p>One</p><p style="line-height: 1.8">Two</p><p>Three</p>');
+  });
+
+  it("gives the line after a list, which Enter in an empty item makes, its items' spacing", () => {
+    box.innerHTML = '<ul><li style="line-height: 2.4">Dana Lim</li><li style="line-height: 2.4"><br></li></ul><div>Bye</div>';
+    const caret = (el: Node | null | undefined) => { window.getSelection()?.collapse(el ?? null, 0); return leavesList(box); };
+    expect([caret(box.querySelector("li")), caret(box.lastChild), caret(box.querySelector("li:last-child"))]).toEqual([false, false, true]);
+    keepLook(box, () => { box.replaceChildren(...build('<ul><li style="line-height: 2.4">Dana Lim</li></ul><div><br></div><div>Bye</div>')); });
+    expect(box.innerHTML.replace(/;"/g, '"')).toBe('<ul><li style="line-height: 2.4">Dana Lim</li></ul><div style="line-height: 2.4"><br></div><div>Bye</div>');
   });
 
   it("changes nothing where no spacing was chosen", () => {

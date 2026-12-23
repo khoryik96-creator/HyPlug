@@ -38,6 +38,26 @@ describe("Line spacing on the message's toolbar (1.262.0)", () => {
     expect(box.innerHTML).toBe(after);
   });
 
+  it("spaces the line after a list as its items, one step to undo, and leaves Enter elsewhere to the browser", () => {
+    const { box, onChange } = editor('<ul><li style="line-height: 2.4;">Dana Lim</li><li style="line-height: 2.4;"><br></li></ul>');
+    const before = box.innerHTML, exec = vi.fn(() => { box.querySelector("li:last-child")?.remove(); box.insertAdjacentHTML("beforeend", "<div><br></div>"); return true; });
+    Object.defineProperty(document, "execCommand", { value: exec, configurable: true });
+    try {
+      caretIn(box, "Dana Lim");
+      expect(fireEvent.keyDown(box, { key: "Enter" }), "the browser's own").toBe(true);
+      window.getSelection()?.collapse(box.querySelector("li:last-child"), 0);
+      expect(fireEvent.keyDown(box, { key: "Enter", shiftKey: true })).toBe(true);
+      expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+      expect(exec).toHaveBeenCalledExactlyOnceWith("insertParagraph", false, undefined);
+      expect(box.innerHTML).toBe('<ul><li style="line-height: 2.4;">Dana Lim</li></ul><div style="line-height: 2.4;"><br></div>');
+      expect(onChange).toHaveBeenLastCalledWith(box.innerHTML);
+      undo(box);
+      expect(box.innerHTML).toBe(before);
+    } finally {
+      Reflect.deleteProperty(document, "execCommand");
+    }
+  });
+
   it("offers to take away a space there is and to add one there is not", () => {
     const { box } = editor("<p>Hi Mei,</p><p>Dana Lim</p>");
     caretIn(box, "Hi Mei,");

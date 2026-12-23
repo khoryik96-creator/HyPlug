@@ -14,7 +14,7 @@ import { useTableResize } from "./tableResize";
 import { updateCandidates } from "./candidateRows";
 import { type OnPicture, usePictures } from "./usePictures";
 import { addRow, caretInto, cellAt, nextCell, type TableSpot, tableSpot } from "./tableRows";
-import { keepLook, LIST_COMMANDS } from "./listLook";
+import { keepLook, leavesList, LIST_COMMANDS } from "./listLook";
 
 const NONE: Record<string, string> = {};
 const NO_FIELDS: Schemas["EmailField"][] = [];
@@ -216,6 +216,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     }
     const sel = window.getSelection();
     const cell = e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && sel && sel.rangeCount > 0 ? cellAt(box.current, sel.getRangeAt(0)) : null;
+    if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && box.current && leavesList(box.current)) {
+      e.preventDefault();
+      remember();
+      run("insertParagraph"); // the line after a list is spaced as its items are
+      return;
+    }
     if (!cell) { history.onKeyDown(e); return; }
     e.preventDefault();
     const to = nextCell(cell, e.shiftKey);

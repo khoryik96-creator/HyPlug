@@ -58,6 +58,27 @@ test("the space taken from lines pasted from Word, and bullets made of spaced li
   expect((await sent(page, message)).match(/<p style="[^"]*line-height: 2.4/g), "and lines again").toHaveLength(2);
 });
 
+test("a list started on an empty line, and the line after it, are spaced as the message is", async ({ page }) => {
+  const message = await template(page);
+  await page.keyboard.type("Hi Mei,");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Two people fit:");
+  await page.keyboard.press("Control+A");
+  await choose(page, "Line spacing", "menuitemradio", "2.0");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Bullets" }).click();
+  for (const words of ["Dana Lim", "Nurul Huda"]) {
+    await page.keyboard.type(words);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.press("Enter"); // out of the list
+  await page.keyboard.type("Shall we call?");
+  const mail = await sent(page, message);
+  expect(mail.match(/<li style="[^"]*line-height: 2.4[^"]*">(?:Dana Lim|Nurul Huda)</g), "each item is spaced").toHaveLength(2);
+  expect(mail, "and the line under the list").toMatch(/<(?:p|div) style="[^"]*line-height: 2.4[^"]*">Shall we call\?</);
+});
+
 test("a table put in between two blocks does not break the table above it", async ({ page }) => {
   const message = await template(page);
   await page.keyboard.press("Control+A"); // the empty paragraph a new template starts with, or it would be left under the table
