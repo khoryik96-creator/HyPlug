@@ -66,6 +66,10 @@ def _checked(data: bytes, pdf: bytes) -> tuple[bytes | None, str | None]:
         if copy is None or (again := _convert(copy)) is None:
             continue
         left = pdf_check.compare(data, again)
+        if clearance is None and left is not None and not set(wrong.past) <= set(left.past):
+            # Now that the box is at the foot, the text before it is no longer
+            # just above it: it went to the next page, or had room where it was.
+            continue
         if left is not None and (_refused(left), left) < (_refused(wrong), wrong):
             log.info("pdf made from a copy", extra={"clearance": clearance, "lost": round(wrong.lost, 3)})
             source, pdf, wrong = copy, again, left
