@@ -13,6 +13,7 @@ type outlookProblem struct {
 	check   string // which check failed
 	link    string // the shape of the link it failed on (graphlink.Shape), if any
 	shorter bool   // a shorter period may still be read in full
+	next    string // what comes next, where trying again does not help by itself (triesAgain when empty)
 }
 
 func (e *outlookProblem) Error() string { return "outlook calendar: " + e.check }
@@ -20,12 +21,10 @@ func (e *outlookProblem) Error() string { return "outlook calendar: " + e.check 
 const (
 	incompleteCalendar = "Outlook did not give your whole calendar"
 	unreadableAnswer   = "Outlook gave an answer HyPlug could not read"
-	unreadableTime     = "Outlook gave an appointment whose time HyPlug could not read"
 )
 
 var (
-	errTooManyEvents = &outlookProblem{what: "Your Outlook calendar has more than 10,000 appointments from last month to three months ahead, more than HyPlug can read", check: "more than 10,000 events"}
-	errTooManyPeople = &outlookProblem{what: "An appointment in your Outlook calendar has more than 100 people, more than HyPlug can read", check: "an event has more than 100 attendees"}
+	errTooManyEvents = &outlookProblem{what: "Your Outlook calendar has more than 10,000 appointments from last month to three months ahead, more than HyPlug can read", check: "more than 10,000 events", next: "It syncs again once there are fewer."}
 	errAnswerTooBig  = &outlookProblem{what: "Outlook gave more at once than HyPlug can read", check: "an answer is over 5 MB", shorter: true}
 	errOutOfTime     = &outlookProblem{what: "Outlook took too long to give your calendar", check: "the refresh ran out of time"}
 )
@@ -56,19 +55,26 @@ func accessRefused(cause error) bool {
 
 const accessWords = "Outlook did not let HyPlug use your calendar. Press Reconnect on the Calendar page and approve the calendar permissions."
 
+const triesAgain = "It tries again by itself every few minutes."
+
 // refreshWords tell the person why their calendar was not refreshed, and what
 // happens next. Anything not said in words of its own is in the log only.
 func refreshWords(cause error) string {
 	var reconnect *reconnectError
+	var problem *outlookProblem
+	next := triesAgain
+	if errors.As(cause, &problem) && problem.next != "" {
+		next = problem.next
+	}
 	switch what := whatWentWrong(cause); {
 	case errors.As(cause, &reconnect):
 		return reconnect.message
 	case accessRefused(cause):
 		return accessWords
 	case what == "":
-		return "HyPlug could not refresh your Outlook calendar, so it kept the busy times it had. It tries again by itself every few minutes."
+		return "HyPlug could not refresh your Outlook calendar, so it kept the busy times it had. " + next
 	default:
-		return what + ", so HyPlug kept the busy times it had. It tries again by itself every few minutes."
+		return what + ", so HyPlug kept the busy times it had. " + next
 	}
 }
 

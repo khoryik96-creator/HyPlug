@@ -78,6 +78,16 @@ shared/delegated calendars are not included.
   next refresh comes by itself five minutes later and clears the message when
   it works. The log ("outlook calendar: not refreshed", "read in shorter
   periods") says which check failed and the link's shape, never its ids.
+- One appointment that cannot be taken as it is never stops the rest. One of
+  no minutes is on the calendar at its time and never busy. One that ends
+  before it starts, or whose time cannot be read, is left out and counted in
+  the log ("appointments left out"); if HyPlug had it before, it stays as it
+  was, busy at the time it had, until it is mended, cancelled or deleted in
+  Outlook. One with more than 100 people is busy like any other: an Outlook
+  one keeps the first 100 (its details say so), HyPlug's own keeps everyone,
+  and an interview invitation, which holds 100, is flagged for review. People
+  not changed in HyPlug are never sent back to Outlook. An event with no id is a
+  broken answer, not an odd appointment: nothing of it is used.
 - Outlook events are read-only in HyPlug; **Open in Outlook** opens them at
   their source. Recurring occurrences come from Microsoft's calendarView.
 - **New appointment** and **Schedule interview** open the same Outlook-style

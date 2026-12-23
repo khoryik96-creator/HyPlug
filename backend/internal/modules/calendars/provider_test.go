@@ -2,6 +2,7 @@ package calendars
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -80,4 +81,34 @@ func TestOutlookNetworkErrorsAreRetryableAndContainNoRequestURL(t *testing.T) {
 	assert.Equal(t, 0, provider.Status)
 	assert.NotContains(t, err.Error(), server.URL)
 	assert.NotContains(t, err.Error(), "private-access")
+}
+
+// The database holds no NUL character: it goes from a text, and only it.
+func TestAnAnswersTextsLoseTheirNULCharacters(t *testing.T) {
+	for given, want := range map[string]string{
+		`{"a":"Dana\u0000 Lim\u0000"}`:        `{"a":"Dana Lim"}`,
+		`{"a":"C:\\u0000 \\\u0000 \"\u00e9"}`: `{"a":"C:\\u0000 \\ \"\u00e9"}`,
+		`{"a":"Mei Tan \n"}`:                  `{"a":"Mei Tan \n"}`,
+	} {
+		assert.Equal(t, want, string(withoutNUL([]byte(given))))
+	}
+}
+
+func TestAnInvitationWithMorePeopleThanHyPlugHoldsNeverSendsItsOwn(t *testing.T) {
+	sent := graphEvent{ID: "one"}
+	for i := range maxEventAttendees + 1 {
+		person := graphAttendee{}
+		person.EmailAddress.Address = fmt.Sprintf("guest%03d@example.test", i)
+		sent.Attendees = append(sent.Attendees, person)
+	}
+	snapshot, err := json.Marshal(sent)
+	require.NoError(t, err)
+	row := store.CalendarEvent{Source: invitationSource, Attendees: []byte(`[{"email":"dana.lim@example.test"}]`), RemoteSnapshot: snapshot}
+	out, err := patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"subject":"x"}`, string(out))
+	row.Source = "local" // the person took people off in HyPlug
+	out, err = patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"subject":"x","attendees":[]}`, string(out))
 }

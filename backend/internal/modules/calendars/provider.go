@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -84,7 +85,24 @@ func (s *Service) request(ctx context.Context, method, target, token string, bod
 	if len(raw) > 5<<20 {
 		return nil, errAnswerTooBig
 	}
-	return raw, nil
+	return withoutNUL(raw), nil
+}
+
+var jsonEscape = regexp.MustCompile(`\\(u0000|[\s\S])`)
+
+// withoutNUL is a JSON answer without the NUL characters in its texts: the
+// database cannot hold one, and one in an appointment would stop every refresh.
+func withoutNUL(raw []byte) []byte {
+	nul := []byte(`\u0000`)
+	if !bytes.Contains(raw, nul) {
+		return raw
+	}
+	return jsonEscape.ReplaceAllFunc(raw, func(escape []byte) []byte {
+		if bytes.Equal(escape, nul) {
+			return nil
+		}
+		return escape
+	})
 }
 func (s *Service) exchange(ctx context.Context, app Application, form url.Values) (tokens, error) {
 	form.Set("client_id", app.ClientID)

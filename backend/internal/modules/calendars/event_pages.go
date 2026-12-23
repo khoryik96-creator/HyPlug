@@ -14,8 +14,11 @@ import (
 )
 
 const (
-	// maxEventAttendees is the most people an event a sync reads may have (an
-	// interview invitation holds no more).
+	// maxEventAttendees is the most people kept of an appointment made in
+	// Outlook, only to be read here (a town hall's would make the calendar slow
+	// to open), and the most an interview invitation holds (one given more in
+	// Outlook is flagged for review). HyPlug's own appointments keep everyone:
+	// their people go back to Outlook.
 	maxEventAttendees = 100
 	// maxEvents is the most events one refresh reads.
 	maxEvents = 10_000
@@ -107,9 +110,6 @@ func (s *Service) lookUpUnlisted(ctx context.Context, c store.CalendarConnection
 		if err != nil {
 			return nil, nil, err
 		}
-		if _, _, err := e.times(); err != nil {
-			return nil, nil, err
-		}
 		events = append(events, e)
 	}
 	return events, missing, nil
@@ -195,14 +195,11 @@ func (s *Service) readPages(ctx context.Context, c store.CalendarConnection, tok
 		}
 		before := len(list.events)
 		for _, e := range *page.Value {
+			// Outlook gives every event an id, whatever is odd about it: without
+			// one the answer is broken, not the event. Leaving it out would take
+			// an event HyPlug has as deleted, and offer its time as free.
 			if e.ID == "" {
 				return nil, &outlookProblem{what: unreadableAnswer, check: "an event has no id", link: graphlink.Shape(next)}
-			}
-			if _, _, err := e.times(); err != nil {
-				return nil, err
-			}
-			if len(e.Attendees) > maxEventAttendees {
-				return nil, errTooManyPeople
 			}
 			if !list.take(e) && list.at[e.ID] < before {
 				return nil, brokenPaging("an event came again on a later page", next)

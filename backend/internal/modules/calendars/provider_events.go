@@ -3,6 +3,7 @@ package calendars
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/mail"
 	"net/url"
 	"strconv"
@@ -26,12 +27,12 @@ func (t graphTime) instant() (time.Time, error) {
 		var err error
 		loc, err = time.LoadLocation(t.TimeZone)
 		if err != nil {
-			return time.Time{}, &outlookProblem{what: unreadableTime, check: "an event's time zone is unknown"}
+			return time.Time{}, errors.New("an event's time zone is unknown")
 		}
 	}
 	value, err := time.ParseInLocation("2006-01-02T15:04:05.999999999", t.DateTime, loc)
 	if err != nil {
-		return time.Time{}, &outlookProblem{what: unreadableTime, check: "an event's time is not a time"}
+		return time.Time{}, errors.New("an event's time is not a time")
 	}
 	return value, nil
 }
@@ -53,16 +54,32 @@ type graphEvent struct {
 	Attendees                                            []graphAttendee
 }
 
-func (e graphEvent) times() (time.Time, time.Time, error) {
-	start, err := e.Start.instant()
-	if err != nil {
-		return start, time.Time{}, err
+// moment is how long an appointment of no minutes (a reminder, say) is kept
+// for: the database holds none that ends as it starts. It is on the calendar
+// at its time and never busy (takesTime); sent back, it has no minutes again.
+const moment = time.Millisecond
+
+// times is when the event starts and ends, or an error saying (for the log,
+// so without anything of the event) why that cannot be known.
+func (e graphEvent) times() (start, end time.Time, err error) {
+	if start, err = e.Start.instant(); err != nil {
+		return time.Time{}, time.Time{}, err
 	}
-	end, err := e.End.instant()
-	if err != nil || !end.After(start) {
-		return start, end, &outlookProblem{what: unreadableTime, check: "an event does not end after it starts"}
+	if end, err = e.End.instant(); err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	if end.Before(start) {
+		return time.Time{}, time.Time{}, errors.New("an event ends before it starts")
+	}
+	if end.Sub(start) < moment {
+		end = start.Add(moment)
 	}
 	return start, end, nil
+}
+
+// takesTime is whether the event keeps its owner from start to end busy.
+func (e graphEvent) takesTime(start, end time.Time) bool {
+	return !e.IsCancelled && e.ShowAs != showFree && end.Sub(start) > moment
 }
 func (e graphEvent) key() *string {
 	v := e.ETag
@@ -106,9 +123,6 @@ func (s *Service) oneRemote(ctx context.Context, c store.CalendarConnection, id,
 	var e graphEvent
 	if json.Unmarshal(raw, &e) != nil || e.ID == "" {
 		return e, &outlookProblem{what: unreadableAnswer, check: "an event read on its own has no id or is not JSON"}
-	}
-	if len(e.Attendees) > maxEventAttendees {
-		return e, errTooManyPeople // as for the events in the window
 	}
 	return e, nil
 }
@@ -196,10 +210,10 @@ func patchBody(row store.CalendarEvent, body []byte) ([]byte, error) {
 		(!formatted && sent.Body.ContentType == "text" && strings.TrimSpace(sent.Body.Content) == strings.TrimSpace(row.Notes)) {
 		delete(patch, "body")
 	}
-	// The people of an interview invitation or hold are sent only when they
-	// are not those Outlook last had: people added in Outlook stay, even
-	// those HyPlug cannot read.
-	if row.Source != "local" && len(row.RemoteSnapshot) > 0 && sent.ID != "" && sameAttendees(sent.attendees(), row.Attendees) ||
+	// The people are sent only when they are not those Outlook last had:
+	// people added in Outlook stay, even those HyPlug cannot read, and so do
+	// those of an invitation with more than HyPlug keeps.
+	if sent.ID != "" && (sameAttendees(sent.attendees(), row.Attendees) || row.Source == invitationSource && len(sent.Attendees) > maxEventAttendees) ||
 		row.Source == "interview" || row.Source == "booking" { // a hold has no people of HyPlug's: those added in Outlook stay
 		delete(patch, "attendees")
 	}
