@@ -12,9 +12,9 @@ import { CallCv } from "./CallCv";
 const dana = testCandidate({ fullName: "Dana Lim" });
 const MAY: Permission[] = ["candidates:read", "candidates:update", "documents:read", "jobs:read", "pipeline:read", "notes:create"];
 
-type Job = Pick<Schemas["JobOrder"], "id" | "title" | "companyName" | "status" | "description"> & Record<string, unknown>;
+type Job = Pick<Schemas["JobOrder"], "id" | "title" | "companyName" | "status" | "description" | "location" | "createdAt"> & Record<string, unknown>;
 const job = (id: string, title: string, over: Partial<Job> = {}): Job =>
-  ({ id, title, companyName: "Northwind Trading Sdn Bhd", status: "open", description: null, ...over });
+  ({ id, title, companyName: "Northwind Trading Sdn Bhd", status: "open", description: null, location: null, createdAt: "2026-12-01T00:00:00Z", ...over });
 const on = (j: Job, over: Partial<Schemas["Application"]> = {}) => ({
   id: `app_${j.id}`, jobId: j.id, jobTitle: j.title, companyName: j.companyName, jobStatus: j.status, stage: "screening",
   stageChangedAt: "2026-12-01T00:00:00Z", createdAt: "2026-12-01T00:00:00Z", ...over,
@@ -53,7 +53,7 @@ beforeEach(() => {
     if (path === "/v1/candidates/{candidateId}/documents") return Promise.resolve(ok({ items: [cv] }));
     if (path === "/v1/documents/{documentId}") return Promise.resolve(ok(cv));
     if (path === "/v1/candidates/{candidateId}/applications") return Promise.resolve(server.apps === "refused" ? failure("INTERNAL", "The jobs could not be read") : ok({ items: server.apps }));
-    if (path === "/v1/jobs") return Promise.resolve(ok({ items: ALL.filter((j) => `${j.title} ${j.companyName}`.toLowerCase().includes(q?.q ?? "") && (!q?.status || j.status === q.status)) }));
+    if (path === "/v1/jobs") return Promise.resolve(ok({ items: ALL.filter((j) => `${j.title} ${j.companyName}`.toLowerCase().includes(q?.q ?? "") && (!q?.status || j.status === q.status)), nextCursor: null }));
     if (path === "/v1/jobs/{jobId}") return Promise.resolve(ok(ALL.find((j) => j.id === jobId)));
     if (path === "/v1/jobs/{jobId}/jd-files") return Promise.resolve(ok({ items: server.jdFiles[jobId] ?? [] }));
     if (path === "/v1/jobs/{jobId}/ads") return Promise.resolve(ok({ items: server.ads[jobId] ?? [] }));

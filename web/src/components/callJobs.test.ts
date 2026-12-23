@@ -30,16 +30,37 @@ describe("the jobs offered beside a call", () => {
     expect(jobName("Finance Manager", "Contoh Logistik", "on_hold")).toBe("Finance Manager · Contoh Logistik (on hold)");
   });
 
-  it("finds open jobs first, then closed ones, which say so", async () => {
-    const job = (id: string, title: string, status: string) => ({ id, title, companyName: "Contoh Logistik", status });
-    const get = vi.spyOn(api, "GET").mockImplementation(((_: string, o: { params: { query: { status?: string } } }) => Promise.resolve(ok({
-      items: o.params.query.status === "open" ? [job("jo_a", "Analyst", "open")] : [job("jo_b", "Buyer", "filled"), job("jo_a", "Analyst", "open")],
-    }))) as never);
-    expect(await searchEveryJob("contoh")).toEqual([
-      { id: "jo_a", name: "Analyst", detail: "Contoh Logistik" },
+  it("tells a client's same job again apart by the day they were added to it", () => {
+    const names = callJobs([app({ jobId: "jo_a", createdAt: "2026-12-10T04:00:00Z" }), app({ jobId: "jo_b", createdAt: "2026-12-01T04:00:00Z" }), app({ jobId: "jo_c", jobTitle: "Buyer" })]).map((j) => j.name);
+    expect(names).toEqual(["Finance Manager · Northwind Trading Sdn Bhd, added 10 Dec 2026", "Finance Manager · Northwind Trading Sdn Bhd, added 1 Dec 2026", "Buyer · Northwind Trading Sdn Bhd"]);
+  });
+});
+
+describe("the search for any job", () => {
+  type Query = { q: string; status?: string; limit: number };
+  const job = (id: string, title: string, status: string, day: string, location: string | null = null) => ({ id, title, companyName: "Contoh Logistik", status, location, createdAt: `2026-${day}T00:00:00Z` });
+  const jobs = (answer: (q: Query) => { items: unknown[]; nextCursor: string | null }) => {
+    const get = vi.spyOn(api, "GET").mockImplementation(((_: string, o: { params: { query: Query } }) => Promise.resolve(ok(answer(o.params.query)))) as never);
+    return () => get.mock.calls.map((c) => (c[1] as unknown as { params: { query: Query } }).params.query);
+  };
+
+  it("finds open jobs first, then the others, which say what they are; the place is said, as it is searched too", async () => {
+    const asked = jobs(() => ({ items: [job("jo_b", "Buyer", "filled", "12-03"), job("jo_a", "Analyst", "open", "12-02", "Shah Alam"), job("jo_c", "Clerk", "on_hold", "12-01")], nextCursor: null }));
+    expect(await searchEveryJob("contoh")).toEqual({ more: false, items: [
+      { id: "jo_a", name: "Analyst", detail: "Contoh Logistik · Shah Alam" },
       { id: "jo_b", name: "Buyer", detail: "Contoh Logistik · Filled" },
-    ]);
-    expect(get.mock.calls.map((c) => (c[1] as unknown as { params: { query: { q: string } } }).params.query.q)).toEqual(["contoh", "contoh"]);
+      { id: "jo_c", name: "Clerk", detail: "Contoh Logistik · On hold" },
+    ] });
+    expect(asked()).toEqual([{ q: "contoh", limit: 25 }]);
+  });
+
+  it("still finds a closed job behind a page full of open ones, and says there are more", async () => {
+    const asked = jobs(({ status, limit }) => (status && status !== "open" ? { items: status === "closed" ? [job("jo_z", "Accountant", "closed", "01-05")] : [], nextCursor: null }
+      : { items: Array.from({ length: limit }, (_, i) => job(`jo_${String(i)}`, "Accountant", "open", "12-01")), nextCursor: "jo_next" }));
+    const found = await searchEveryJob("accountant");
+    expect(found.items.at(-1)).toEqual({ id: "jo_z", name: "Accountant", detail: "Contoh Logistik · Closed" });
+    expect(found.more).toBe(true);
+    expect(asked().map((q) => q.status)).toEqual([undefined, "open", "on_hold", "filled", "closed"]);
   });
 });
 

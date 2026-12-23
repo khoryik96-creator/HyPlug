@@ -4319,15 +4319,19 @@ two tabs, and *Job description* the second, for roles that see jobs
 (`jobs:read`), to read what the client asks for while talking. The jobs the
 candidate is on are offered first, the latest open one chosen by itself, then
 those on hold and earlier ones (`pipeline:read`); any other job is searched for
-by title or company, open ones first, closed ones after. The job chosen is kept
-for that candidate in that browser tab, after a reload too, as what is typed on
-a call is. It shows what the job's own page shows: its description file (the
+by title, place or company, open ones first, closed ones after; the results lie
+over the description, scroll by themselves, and say so when more jobs match
+than they show. The job chosen is kept for that candidate in that browser tab,
+after a reload too, as what is typed on a call is. It shows what the job's own page shows: its description file (the
 newest, or another picked), else the text on the job, else its ad's text (the
 published one first), else a line saying there is none; never its budget or
 fee. *Open job* opens the job in a new browser tab, so the call is never left.
 Both tabs stay loaded once opened: switching keeps the page and place in the CV
-and in the description, the notes and a recording. The tabs stay in view, under
-the bars at the top, while the notes scroll. In a narrow window (900 px or
+and in the description, the notes and a recording; so does a read in the
+background that fails, or a newer file that comes meanwhile (it is then in the
+choice of files). A picture is shown at full width, to scroll in. The tabs stay
+in view, on the line of the CV's own buttons, while the notes scroll, and the CV
+or description fills the window below them. In a narrow window (900 px or
 less) the notes are under the CV again, not squeezed beside it.
 
 ✅ **An internal interview and a client meeting** (1.145.0): the candidate's

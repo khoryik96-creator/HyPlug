@@ -31,8 +31,7 @@ export function CallCv({ candidateId, permissions }: { candidateId: string; perm
 function Cv({ candidateId, canSeeCv }: { candidateId: string; canSeeCv: boolean }) {
   const { docs, list, selected, setPicked, doc } = useCandidateCv(candidateId, canSeeCv);
   return !canSeeCv ? <p className="muted">Your role may not see CVs.</p>
-    : docs.error ? <ErrorMessage error={docs.error} />
-    : !docs.data ? <p className="muted">Loading…</p>
+    : !docs.data ? (docs.error ? <ErrorMessage error={docs.error} /> : <p className="muted">Loading…</p>) // one read already stays when a later read fails
     : list.length === 0 ? <p className="panel muted">No CV yet.</p>
     : <CvPane docs={list} doc={doc.data} selected={selected} onSelect={setPicked} />;
 }
