@@ -4,6 +4,7 @@
 // Stop are the lead's own. A row leaves the list at once, and a done one is
 // under "Done today" at once; both are read again after.
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { jobLeadsKey } from "../LeadRow";
@@ -67,11 +68,25 @@ async function send({ it, gone, later }: Choice, zone?: string) {
 /** What a row undone or put back is: the row itself, or its line in the Archive. */
 export type Back = Pick<TodayItem, "key" | "kind"> & { refs?: TodayItem["refs"] };
 
+/**
+ * How long after a press no row's buttons work: the row leaves at once and
+ * the next one comes up under the pointer with its button in the same place,
+ * where the second click of a double click would press it. A double click is
+ * two presses within half a second, and the second takes a moment.
+ */
+export const SETTLE_MS = 600;
+
+/** The choices, and busy: while one is sent and until the rows have settled after it, when none can be pressed. */
 export function useTodayChoices(zone?: string) {
   const queryClient = useQueryClient();
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    if (!settling) return;
+    const t = setTimeout(() => { setSettling(false); }, SETTLE_MS);
+    return () => { clearTimeout(t); };
+  }, [settling]);
   const refresh = async (it: Back) => {
-    void queryClient.invalidateQueries({ queryKey: archiveKey });
-    await queryClient.invalidateQueries({ queryKey: todayKey });
+    await Promise.all([archiveKey, todayKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     if (it.kind === "task") void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     if (it.kind === "lead_follow_up") void queryClient.invalidateQueries({ queryKey: jobLeadsKey });
     if (it.refs?.applicationId) void queryClient.invalidateQueries({ queryKey: ["applications"] });
@@ -79,14 +94,16 @@ export function useTodayChoices(zone?: string) {
   const choose = useMutation({
     mutationFn: (c: Choice) => send(c, zone),
     onMutate: async ({ it, gone, later }) => {
+      setSettling(true);
       await queryClient.cancelQueries({ queryKey: todayKey });
       queryClient.setQueriesData<TodayList>({ queryKey: todayKey }, (list) => list && without(list, it, gone, later !== "later_today"));
     },
     onSettled: (_data, _error, { it }) => refresh(it),
   });
   const undo = useMutation({
+    onMutate: () => { setSettling(true); },
     mutationFn: async (it: Back) => { unwrap(await api.DELETE("/v1/today/marks", { params: { query: { key: it.key } } })); },
     onSettled: (_data, _error, it) => refresh(it),
   });
-  return { choose, undo };
+  return { choose, undo, busy: choose.isPending || undo.isPending || settling };
 }

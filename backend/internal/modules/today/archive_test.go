@@ -2,6 +2,7 @@ package today
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,5 +118,25 @@ func TestWhatIsGoneHasAPlainLineWithoutItsName(t *testing.T) {
 		assert.True(t, e.Gone, kind)
 		assert.Empty(t, e.Href, kind)
 		assert.NotEmpty(t, e.Label, kind)
+	}
+	// A task that is still there, its words naming who is not.
+	kept := Records{People: map[string]Named{"cand_1": {ID: "cand_1", Name: "Dana Lim"}}, Jobs: map[string]Job{"job_1": {ID: "job_1", Title: "Accountant"}}}
+	for name, c := range map[string]struct {
+		task Task
+		r    Records
+		says string
+	}{
+		"its candidate":                {Task{ApplicationID: "app_1"}, Records{}, "A task about a record no longer in HyPlug"},
+		"its application":              {Task{Unlinked: true}, Records{}, "A task about a record no longer in HyPlug"},
+		"its application's job":        {Task{Unlinked: true}, Records{People: kept.People}, "A task about a record no longer in HyPlug"},
+		"its application alone":        {Task{Unlinked: true}, kept, "Call Dana Lim · Dana Lim"},
+		"its note's record":            {Task{NoteID: "note_1", SubjectType: "candidate", SubjectID: "cand_1"}, kept, "A task about a record no longer in HyPlug"},
+		"nothing: it was about nobody": {Task{}, Records{}, "Call Dana Lim"},
+	} {
+		c.task.ID, c.task.Title = "task_1", "Call Dana Lim"
+		c.r.Tasks = map[string]Task{"task_1": c.task}
+		e := describe(Finished{Key: "task:task_1", Kind: KindTask, How: Done, CandidateID: "cand_1", ApplicationID: "app_1", JobID: "job_1"}, c.r, kl)
+		assert.Equal(t, c.says, text(e.Title), name)
+		assert.Equal(t, strings.HasPrefix(c.says, "A task"), e.Gone, name)
 	}
 }

@@ -17,7 +17,7 @@ export function TodayArchive() {
   usePageTitle("Today archive");
   const pages = useTodayArchive();
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 60_000 });
-  const { undo } = useTodayChoices(me.data?.timeZone);
+  const { undo, busy } = useTodayChoices(me.data?.timeZone);
   const [back, setBack] = useState<TodayFinished | null>(null);
   const putBack = (it: TodayFinished) => { undo.mutate(it, { onSuccess: () => { setBack(it); } }); };
 
@@ -42,7 +42,7 @@ export function TodayArchive() {
         <section key={d.day} className="panel td-day" aria-label={dayTitle(d.day, first?.today ?? d.day)}>
           <h3>{dayTitle(d.day, first?.today ?? d.day)} <span className="muted small">{d.count} done</span></h3>
           <ul className="td-finished">
-            {d.items.map((it) => <FinishedRow key={`${it.key} ${it.doneAt}`} it={it} zone={me.data?.timeZone} busy={undo.isPending} onPutBack={putBack} />)}
+            {d.items.map((it) => <FinishedRow key={`${it.key} ${it.doneAt}`} it={it} zone={me.data?.timeZone} busy={busy} onPutBack={putBack} />)}
           </ul>
         </section>
       ))}

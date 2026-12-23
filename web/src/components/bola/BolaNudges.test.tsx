@@ -94,6 +94,27 @@ describe("Bola nudges about what needs you", () => {
     expect(await within(now).findByRole("link", { name: /^2 possible candidates/ })).toBeTruthy();
   });
 
+  it("a double click on Done marks one row, not the next that came up under the pointer", async () => {
+    const { get, post } = serveToday(MAY, rows);
+    renderWithClient(<Bola permissions={MAY} />);
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
+    const now = await screen.findByRole("region", { name: "Needs you now" });
+    const first = () => within(now).getAllByRole<HTMLButtonElement>("button", { name: /^Done:/ })[0] as HTMLButtonElement;
+    const marks = () => (post.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/today/marks").length;
+    const reads = () => (get.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/today").length;
+    const before = reads();
+    fireEvent.click(first());
+    await waitFor(() => { expect(reads()).toBe(before + 1); }); // the server has answered and the rows are read again
+    await new Promise((r) => setTimeout(r, 250));
+    fireEvent.click(first()); // the second click, where the first was
+    await new Promise((r) => setTimeout(r, 50));
+    expect(marks()).toBe(1);
+    expect(within(now).getAllByRole("listitem")).toHaveLength(2);
+    await waitFor(() => { expect(first().disabled).toBe(false); });
+    fireEvent.click(first()); // a press of its own
+    await waitFor(() => { expect(marks()).toBe(2); });
+  });
+
   it("lets the bubble go by itself after 15 seconds, keeping the dot; ✕ counts them seen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     serveToday(MAY, rows);

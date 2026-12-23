@@ -24,14 +24,14 @@ export function TodayList({ permissions }: { permissions: Permission[] }) {
   const [filter, setFilter] = useState<Filter>("all");
   const list = useTodayList(filter);
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 60_000 });
-  const { choose, undo } = useTodayChoices(me.data?.timeZone);
+  const { choose, undo, busy } = useTodayChoices(me.data?.timeZone);
   const [last, setLast] = useState<Choice | null>(null);
   const [composing, setComposing] = useState<Composing | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const rows = useRef<HTMLUListElement>(null);
   const archive = useRef<HTMLAnchorElement>(null);
   useRowsHigh(rows, list.data?.items); // five rows shown, the rest scroll
-  const goOnFrom = useNextDone(rows, !choose.isPending, list.data?.items, archive);
+  const goOnFrom = useNextDone(rows, !busy, list.data?.items, archive);
   useEffect(() => { // "updated 5 minutes ago" keeps true
     const t = setInterval(() => { setNow(Date.now()); }, 60_000);
     return () => { clearInterval(t); };
@@ -61,19 +61,19 @@ export function TodayList({ permissions }: { permissions: Permission[] }) {
           ))}
           <a className="td-archive" href={ARCHIVE} ref={archive}><ArchiveIcon />Archive</a>
         </div>
-        {last && <TodayLast last={last} className="td-last small" busy={undo.isPending || choose.isPending} onUndo={() => { undo.mutate(last.it); setLast(null); }} />}
+        {last && <TodayLast last={last} className="td-last small" busy={busy} onUndo={() => { undo.mutate(last.it); setLast(null); }} />}
         <ErrorMessage error={choose.error ?? undo.error} />
         {l.items.length === 0 && (
           <p className="td-empty muted">{l.counts.all === 0 ? "Nothing needs you right now." : "Nothing here right now."}</p>
         )}
         <ul className="td-rows" ref={rows}>
           {l.items.map((it) => (
-            <TodayRow key={it.key} it={it} now={now} zone={me.data?.timeZone} may={may} busy={choose.isPending} onChoose={pick} onCompose={setComposing} />
+            <TodayRow key={it.key} it={it} now={now} zone={me.data?.timeZone} may={may} busy={busy} onChoose={pick} onCompose={setComposing} />
           ))}
         </ul>
         {l.total > l.items.length && <p className="muted small">The first {l.items.length} of {l.total} are shown: the rest come up as these are done.</p>}
       </section>
-      <TodaySide list={l} zone={me.data?.timeZone} busy={undo.isPending || choose.isPending}
+      <TodaySide list={l} zone={me.data?.timeZone} busy={busy}
         onPutBack={(it) => { undo.mutate(it); if (last?.it.key === it.key) setLast(null); }} />
       {composing && (
         <TodayCompose composing={composing} onSent={() => { sent(composing.it); }} onClose={() => { setComposing(null); }} />

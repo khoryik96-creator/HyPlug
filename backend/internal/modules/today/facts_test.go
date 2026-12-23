@@ -18,8 +18,9 @@ func TestARowDoneComesBackOnlyForSomethingNew(t *testing.T) {
 		assert.False(t, Again(kind, at(-4), done(at(-3)), now), "%s: only older ones left (the newest went)", kind)
 		assert.True(t, Again(kind, at(-2), done(at(-3)), now), "%s: something newer", kind)
 		assert.False(t, Again(kind, at(-3), before, now), "%s: done before facts were kept, nothing since", kind)
-		assert.True(t, Again(kind, now, before, now), "%s: ... and something since", kind)
+		assert.Equal(t, kind != KindOfferEnds, Again(kind, now, before, now), "%s: ... and something since", kind)
 	}
+	assert.False(t, Again(KindOfferEnds, at(2), before, now), "it lapses after it was marked: nothing new")
 	for _, kind := range []string{KindInterview, KindInterviewQuiet, KindFeedbackDue} {
 		assert.False(t, Again(kind, at(1), done(at(1)), now), kind)
 		assert.True(t, Again(kind, at(3), done(at(1)), now), "%s: moved on", kind)

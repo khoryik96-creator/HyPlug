@@ -25,6 +25,10 @@ const filter = (name: RegExp) => screen.getByRole("button", { name });
 const marks = (post: ReturnType<typeof serveToday>["post"]) =>
   (post.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/today/marks").map((c) => (c[1] as { body: unknown }).body);
 
+const dones = () => screen.getAllByRole<HTMLButtonElement>("button", { name: /^Done:/ });
+/** Once the rows can be pressed again after a press. */
+const settled = () => waitFor(() => { expect(dones()[0]?.disabled).toBe(false); });
+
 async function shown(perms = PERMS) {
   const server = serveToday(perms);
   renderWithClient(<TodayList permissions={perms} />);
@@ -99,6 +103,7 @@ describe("the Today list", () => {
     await waitFor(() => { expect(marks(post)).toEqual([{ key: "offer_ends:off_1", mark: "done", fact: FACT }]); });
     expect(screen.getByRole("status").textContent).toContain("Done: Nurul Huda's offer");
 
+    await settled();
     fireEvent.click(within(row(/Aisyah Rahman/)).getByRole("button", { name: /^Later:/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Tomorrow" }));
     await waitFor(() => { expect(screen.queryByRole("listitem", { name: /Aisyah Rahman/ })).toBeNull(); });
@@ -106,10 +111,12 @@ describe("the Today list", () => {
     await waitFor(() => { expect(screen.getByRole("complementary", { name: "Done today" }).textContent).toContain("3 put off until tomorrow"); });
     expect(filter(/^All 7$/)).toBeTruthy();
 
+    await settled();
     fireEvent.click(within(row(/Mei Tan/)).getByRole("button", { name: /^Stop:/ }));
     await waitFor(() => { expect(marks(post)[2]).toEqual({ key: "client_quiet:link_1", mark: "stop" }); });
     await waitFor(() => { expect(filter(/^Clients 2$/)).toBeTruthy(); });
 
+    await settled();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => { expect(del).toHaveBeenCalledWith("/v1/today/marks", { params: { query: { key: "client_quiet:link_1" } } }); });
     expect(await screen.findByRole("listitem", { name: /Mei Tan/ })).toBeTruthy();
@@ -129,6 +136,27 @@ describe("the Today list", () => {
     if (first) fireEvent.click(first, { detail: 0 });
     await waitFor(() => { expect(listed(/Nurul Huda's offer/)).toBeNull(); });
     await waitFor(() => { expect(document.activeElement?.getAttribute("aria-label")).toBe(second?.getAttribute("aria-label")); });
+    // Enter held down there presses again and again: one press is one row.
+    const next = document.activeElement as HTMLElement;
+    expect(fireEvent.keyDown(next, { key: "Enter", repeat: true }), "it does nothing").toBe(false);
+    expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(true);
+  });
+
+  it("a double click on Done marks one row, not the next that came up under the pointer", async () => {
+    const { get, post } = await shown();
+    const reads = () => (get.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/today").length;
+    fireEvent.click(dones()[0] as HTMLElement);
+    await waitFor(() => { expect(listed(/Nurul Huda's offer/)).toBeNull(); });
+    await waitFor(() => { expect(reads()).toBe(2); }); // the server has answered and the list is read again
+    await new Promise((r) => setTimeout(r, 250));
+    fireEvent.click(dones()[0] as HTMLElement); // the second click, where the first was
+    await new Promise((r) => setTimeout(r, 50));
+    expect(marks(post)).toEqual([{ key: "offer_ends:off_1", mark: "done", fact: FACT }]);
+    expect(listed(/approved Farid Hassan/)).toBeTruthy();
+    await settled();
+    fireEvent.click(dones()[0] as HTMLElement); // a press of its own
+    await waitFor(() => { expect(marks(post)).toHaveLength(2); });
+    expect(marks(post)[1]).toMatchObject({ key: "client_answer:ans_1" });
   });
 
   it("says after Done what is still to do elsewhere, with Undo, and never asks first", async () => {

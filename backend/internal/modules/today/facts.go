@@ -24,20 +24,28 @@ func movable(kind string) bool {
 	return kind == KindInterview || kind == KindInterviewQuiet || kind == KindFeedbackDue
 }
 
+// ahead reports whether a kind's fact is a time still to come when its row is
+// done (an interview's start, the day an offer lapses): when it was marked
+// says nothing about it.
+func ahead(kind string) bool { return kind == KindOfferEnds || movable(kind) }
+
 // Again reports whether something new has happened to a row since it was
 // marked done: the interview is at another time; the client opened the link
 // again and has been quiet for as long since; else its fact is newer than
 // the one it was done at (someone else has waited 7 days, new emails came up
 // for an OK, approval was asked for again, the client asked something else).
-// The same facts never bring it back.
+// With no fact kept, what is newer than when it was marked is new, but for a
+// fact that lies ahead. The same facts never bring it back.
 func Again(kind string, fact time.Time, m Mark, now time.Time) bool {
 	seen := m.At
 	if m.Fact != nil {
 		seen = *m.Fact
+	} else if ahead(kind) {
+		return false
 	}
 	switch {
 	case movable(kind):
-		return m.Fact != nil && !fact.Equal(seen)
+		return !fact.Equal(seen)
 	case kind == KindClientQuiet:
 		return fact.After(seen) && !fact.After(now.Add(-LinkQuietDays*day))
 	}

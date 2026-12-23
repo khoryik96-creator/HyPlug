@@ -5,6 +5,7 @@
 import { useState } from "react";
 
 import { CallNumbers, whose } from "./CallNumbers";
+import { pressOnce } from "./nextDone";
 import type { Composing } from "./TodayCompose";
 import { TodayMenu } from "./TodayMenu";
 import { draftHint, type Gone, leadsOwn, plainTitle, tag, type TodayItem, tone } from "./todayModel";
@@ -52,7 +53,7 @@ export function TodayRow({ it, now, zone, may, busy, onChoose, onCompose }: {
             onClick={() => { choose(c); }}>{words}</button>;
         })}
         <button type="button" className={only ? "td-main td-finish" : "td-sm td-finish"} disabled={busy} aria-label={`Done: ${named}`}
-          title={lead ? "Done: the follow-up counts as sent" : "Done: off your list, into the Archive"}
+          title={lead ? "Done: the follow-up counts as sent" : "Done: off your list, into the Archive"} onKeyDown={pressOnce}
           onClick={(e) => { onChoose({ it, gone: "done", byKey: e.detail === 0 }); }}>Done</button>
       </div>
       {calling && callee && <CallNumbers who={callee} href={it.action.href} onClose={() => { setCalling(false); }} />}

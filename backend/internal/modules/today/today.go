@@ -174,13 +174,16 @@ type Mention struct {
 	At                                                      time.Time
 }
 
-// Task is one of the user's open tasks.
+// Task is one of the user's tasks (Tasks: open ones; TasksByID: done ones too).
 type Task struct {
 	ID, Title     string
 	DueOn         time.Time // a day (midnight UTC)
 	ApplicationID string
 	// A note's reminder: the note and the record it is on.
 	NoteID, SubjectType, SubjectID, SubjectName string
+	Done                                        bool
+	// Unlinked: it was about an application that has gone since.
+	Unlinked bool
 }
 
 // DoneTask is one of the user's tasks ticked off at At.

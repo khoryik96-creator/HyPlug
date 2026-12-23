@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import { CloseIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
-import { useNextDone } from "../today/nextDone";
+import { pressOnce, useNextDone } from "../today/nextDone";
 import { TodayLast } from "../today/TodayLast";
 import { leadsOwn, plainTitle, type TodayItem } from "../today/todayModel";
 import { type Choice, useTodayChoices } from "../today/useToday";
@@ -22,10 +22,10 @@ const BUBBLE_MS = 15_000;
  * Undo. The rest stay on Today.
  */
 export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) {
-  const { choose, undo } = useTodayChoices(zone);
+  const { choose, undo, busy } = useTodayChoices(zone);
   const [last, setLast] = useState<Choice | null>(null);
   const list = useRef<HTMLUListElement>(null);
-  const goOnFrom = useNextDone(list, !choose.isPending, nudges);
+  const goOnFrom = useNextDone(list, !busy, nudges);
   const rows = [...nudges.follow, ...nudges.matches];
   if (rows.length === 0 && !last) return null;
   const pick = (it: TodayItem, gone: "done" | "later") => {
@@ -38,7 +38,7 @@ export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) 
       <BolaOrb size="s" />
       <div className="bola-msg bola">
         <p><strong>Needs you now:</strong> {rows.length > 0 ? nudgeLine(nudges) : "nothing else"}.</p>
-        {last && <TodayLast last={last} className="small bola-nudge-last" busy={undo.isPending || choose.isPending} onUndo={() => { undo.mutate(last.it); setLast(null); }} />}
+        {last && <TodayLast last={last} className="small bola-nudge-last" busy={busy} onUndo={() => { undo.mutate(last.it); setLast(null); }} />}
         <ul className="bola-nudge-list" ref={list}>
           {rows.slice(0, SHOWN).map((it, at) => {
             const named = plainTitle(it);
@@ -48,10 +48,10 @@ export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) 
                 <a href={it.action.href}>{it.title.map((t, i) => (t.strong ? <b key={i}>{t.text}</b> : <span key={i}>{t.text}</span>))}</a>
                 <span className="muted small"> · {it.why}</span>
                 <span className="bola-nudge-act">
-                  <button type="button" className="link small td-finish" disabled={choose.isPending} aria-label={`Done: ${named}`}
-                    title={lead ? "Done: the follow-up counts as sent" : "Done: off your list, into the Archive"}
+                  <button type="button" className="link small td-finish" disabled={busy} aria-label={`Done: ${named}`}
+                    title={lead ? "Done: the follow-up counts as sent" : "Done: off your list, into the Archive"} onKeyDown={pressOnce}
                     onClick={(e) => { if (e.detail === 0) goOnFrom(at); pick(it, "done"); }}>Done</button>
-                  {it.choices.includes("later") && <button type="button" className="link small" disabled={choose.isPending} aria-label={`${lead ? "In 2 days" : "Tomorrow"}: ${named}`}
+                  {it.choices.includes("later") && <button type="button" className="link small" disabled={busy} aria-label={`${lead ? "In 2 days" : "Tomorrow"}: ${named}`}
                     onClick={() => { pick(it, "later"); }}>{lead ? "In 2 days" : "Tomorrow"}</button>}
                 </span>
               </li>

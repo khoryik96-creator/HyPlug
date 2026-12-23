@@ -104,11 +104,7 @@ func TestTodayPutBackReturnsTheRow(t *testing.T) {
 	assert.False(t, done[0].CanPutBack)
 
 	// A task ticked off on its own page is a done task too, once, and can be opened again from here.
-	tick := func(done bool) {
-		res := a.request(http.MethodPatch, "/v1/tasks/"+s.taskID, rec, map[string]any{"done": done})
-		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-	}
-	tick(true)
+	a.tickTask(rec, s.taskID, true)
 	today := a.today(rec, "")
 	assert.Equal(t, 2, today.DoneToday)
 	task := finishedItem(t, today.Done, api.TodayKindTask)
@@ -118,7 +114,7 @@ func TestTodayPutBackReturnsTheRow(t *testing.T) {
 	assert.Contains(t, todayKinds(a.today(rec, "")), api.TodayKindTask)
 	a.pressDone(rec, call)
 	assert.Equal(t, 2, a.today(rec, "").DoneToday, "listed once, though the list and the task both say so")
-	tick(false)
+	a.tickTask(rec, s.taskID, false)
 	assert.Equal(t, 1, a.today(rec, "").DoneToday, "opened again on its page: not done")
 
 	// Done, back for something new, done again: putting the second back leaves the first done.
@@ -170,7 +166,7 @@ func TestTodayArchiveIsYourOwnAndNamesWhatYouMaySee(t *testing.T) {
 		api.TodayKindNewApplicant: "new_applicant | New applicant | Aisyah Abdul Rahman applied for Finance Lead · Maju Foods Bhd | done",
 		api.TodayKindMention:      "mention | You were mentioned | A note no longer in HyPlug | done",
 		api.TodayKindNoFeedback:   "no_feedback | No feedback | Daniel Ong at Submitted with no answer · Finance Lead · Maju Foods Bhd | done",
-		api.TodayKindTask:         "task | Call back | Call Nurul back | done",
+		api.TodayKindTask:         "task | Call back | A task about a record no longer in HyPlug | done",
 	}, rows)
 	assert.Equal(t, "#/candidates/"+kept.Id, *finishedItem(t, items, api.TodayKindNewApplicant).Href)
 	gone := finishedItem(t, items, api.TodayKindOfferEnds)
@@ -219,7 +215,8 @@ func TestTodayArchivePagesALongMonth(t *testing.T) {
 }
 
 // What was marked done in the 30 days before 1.259.0 is in the Archive, and
-// stays off the list; an interview done then is back when it is moved.
+// stays off the list, an offer about to lapse too; an interview done then is
+// back when it is moved.
 func TestRowsMarkedDoneBeforeTheArchiveAreInIt(t *testing.T) {
 	ctx := context.Background()
 	name := testutil.Current.Name + "_today"
@@ -253,7 +250,10 @@ func TestRowsMarkedDoneBeforeTheArchiveAreInIt(t *testing.T) {
 	application := add(`INSERT INTO application (tenant_id, job_order_id, candidate_id, stage, created_by) VALUES ($1, $2, $3, 'interview', $4)`, tenant, job, person, user)
 	interview := add(`INSERT INTO interview (tenant_id, application_id, title, starts_at, ends_at, duration_minutes, mode, interviewer_ids, created_by)
 		VALUES ($1, $2, '1st interview', '2026-12-01 02:00+00', '2026-12-01 03:00+00', 60, 'video', ARRAY[$3], $3)`, tenant, application, user)
-	marks := map[string]string{"interview:" + interview: "2 days", "possible_match:" + job + ":1765500000": "3 days", "mention:note_gone": "4 days",
+	offer := add(`INSERT INTO offer (tenant_id, application_id, status, expires_on, decided_at, sent_at, created_by)
+		VALUES ($1, $2, 'sent', '2036-12-25', now(), now(), $3)`, tenant, application, user)
+	task := add(`INSERT INTO recruiter_task (tenant_id, user_id, title, due_on, application_id) VALUES ($1, $2, 'Call Dana', current_date, $3)`, tenant, user, application)
+	marks := map[string]string{"offer_ends:" + offer: "1 hour", "task:" + task: "5 days", "interview:" + interview: "2 days", "possible_match:" + job + ":1765500000": "3 days", "mention:note_gone": "4 days",
 		"waiting:" + job: "1 day", "client_answer:ans_gone:approved": "29 days", "offer_ends:off_old": "31 days"}
 	for key, ago := range marks {
 		_, err = sqlDB.ExecContext(ctx, `INSERT INTO today_mark (tenant_id, user_id, item_key, mark, marked_at) VALUES ($1, $2, $3, 'done', now() - $4::interval)`, tenant, user, key, ago)
@@ -276,16 +276,23 @@ func TestRowsMarkedDoneBeforeTheArchiveAreInIt(t *testing.T) {
 		got = append(got, []string{key, strconv.FormatInt(fact, 10), candidateID, applicationID, jobID})
 	}
 	require.NoError(t, rows.Err())
-	starts := strconv.FormatInt(time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC).Unix(), 10)
+	unix := func(y, m, d, h int) string {
+		return strconv.FormatInt(time.Date(y, time.Month(m), d, h, 0, 0, 0, time.UTC).Unix(), 10)
+	}
+	starts, lapses := unix(2026, 12, 1, 2), unix(2036, 12, 25, 0)
 	assert.Equal(t, [][]string{
+		{"offer_ends:" + offer, lapses, person, application, job},
 		{"interview:" + interview, starts, person, application, job},
 		{"possible_match:" + job + ":1765500000", "1765500000", "", "", job},
 		{"mention:note_gone", "0", "", "", ""},
+		{"task:" + task, "0", person, application, job},
 		{"client_answer:ans_gone:approved", "0", "", "", ""},
 	}, got, "not the kind taken off the list, not older, not stopped")
-	var fact sql.NullTime
-	require.NoError(t, sqlDB.QueryRowContext(ctx, `SELECT fact_at FROM today_mark WHERE item_key = $1`, "interview:"+interview).Scan(&fact))
-	assert.Equal(t, starts, strconv.FormatInt(fact.Time.Unix(), 10))
+	for key, want := range map[string]string{"interview:" + interview: starts, "offer_ends:" + offer: lapses} { // the same facts as the rows': not new
+		var fact sql.NullTime
+		require.NoError(t, sqlDB.QueryRowContext(ctx, `SELECT fact_at FROM today_mark WHERE item_key = $1`, key).Scan(&fact))
+		assert.Equal(t, want, strconv.FormatInt(fact.Time.Unix(), 10), key)
+	}
 	_, err = migrations.DownTo(ctx, version-1)
 	require.NoError(t, err)
 }

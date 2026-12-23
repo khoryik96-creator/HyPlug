@@ -76,11 +76,19 @@ func newestFirst(a, b Finished) int {
 // done as it is now: one of theirs opened again since (open) is not done.
 func everyOnce(marked []Finished, ticked []DoneTask, open map[string]bool) []Finished {
 	out := make([]Finished, 0, len(marked)+len(ticked))
+	fromList := map[string]Finished{} // the tasks done from the list, with who each was about
+	for _, f := range marked {
+		if f.Kind == KindTask {
+			fromList[f.Key] = f
+		}
+	}
 	seen := make(map[string]bool, len(ticked))
 	for _, t := range ticked {
 		if key := KindTask + ":" + t.ID; !seen[key] {
 			seen[key] = true
-			out = append(out, Finished{Key: key, Kind: KindTask, How: Done, Fact: noFact, At: t.At})
+			about := fromList[key]
+			out = append(out, Finished{Key: key, Kind: KindTask, How: Done, Fact: noFact, At: t.At,
+				CandidateID: about.CandidateID, ApplicationID: about.ApplicationID, JobID: about.JobID})
 		}
 	}
 	for _, f := range marked {
@@ -146,6 +154,7 @@ var goneWords = map[string]string{
 // describe is a finished thing with its words.
 func describe(f Finished, r Records, loc *time.Location) Entry {
 	e := Entry{Finished: f, Label: labels[f.Kind]}
+	gone := goneWords[f.Kind]
 	switch f.Kind {
 	case KindClientQuiet, KindNoFeedback, KindPossibleMatch, KindAutomation:
 		e.Title, e.Href = jobWords(f, r)
@@ -155,8 +164,8 @@ func describe(f Finished, r Records, loc *time.Location) Entry {
 		}
 	case KindTask:
 		if t, ok := r.Tasks[f.id(1)]; ok {
-			e.Label = taskLabel(t)
-			e.Title, e.Href = taskWords(t, r.Apps)
+			e.Label, gone = taskLabel(t), "A task about a record"
+			e.Title, e.Href = doneTaskWords(f, t, r)
 		}
 	case KindLeadFollowUp:
 		if name, ok := r.Leads[f.id(1)]; ok {
@@ -166,13 +175,33 @@ func describe(f Finished, r Records, loc *time.Location) Entry {
 		e.Title, e.Href = candidateWords(f, r, loc)
 	}
 	if len(e.Title) == 0 {
-		who := goneWords[f.Kind]
-		if who == "" {
-			who = "A candidate"
+		if gone == "" {
+			gone = "A candidate"
 		}
-		e.Title, e.Href, e.Gone = []Text{plain(who + " no longer in HyPlug")}, "", true
+		e.Title, e.Href, e.Gone = []Text{plain(gone + " no longer in HyPlug")}, "", true
 	}
 	return e
+}
+
+// doneTaskWords is a task's words, or none when what it is about is gone or
+// hidden: the title itself can name them (an automation's holds the
+// candidate's name, a reminder's its note's words). An application gone
+// (taken off the job, merged) leaves the candidate and job kept with it, if any.
+func doneTaskWords(f Finished, t Task, r Records) ([]Text, string) {
+	var a Application
+	if t.ApplicationID != "" || t.Unlinked {
+		if t.ApplicationID != "" {
+			f.ApplicationID = t.ApplicationID
+		}
+		var job string
+		if a, job, _ = who(f, r); job == "" { // the candidate or the job
+			return nil, ""
+		}
+	}
+	if t.SubjectID != "" && t.SubjectName == "" {
+		return nil, ""
+	}
+	return taskWords(t, a)
 }
 
 // who is the candidate a thing was about, and the job (" for Accountant ·

@@ -84,11 +84,11 @@ func taskLabel(t Task) string {
 	return labels[KindTask]
 }
 
-// taskWords is a task's words with who or what it is about, and where that
-// opens ("": nothing to open).
-func taskWords(t Task, apps map[string]Application) ([]Text, string) {
+// taskWords is a task's words with who or what it is about (a: whose it is,
+// if anyone's), and where that opens ("": nothing to open).
+func taskWords(t Task, a Application) ([]Text, string) {
 	title, href := []Text{plain(t.Title)}, ""
-	if a, ok := apps[t.ApplicationID]; ok {
+	if a.CandidateID != "" {
 		title, href = append(title, plain(" · "), strong(a.CandidateName)), candidateHref(a.CandidateID)
 	}
 	if t.SubjectName != "" {
@@ -122,7 +122,7 @@ func taskRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		if label == callBackLabel {
 			kind = "call"
 		}
-		title, href := taskWords(t, in.Apps)
+		title, href := taskWords(t, in.Apps[t.ApplicationID])
 		refs := Refs{TaskID: t.ID, NoteID: t.NoteID}
 		if a, ok := in.Apps[t.ApplicationID]; ok {
 			refs.CandidateID, refs.ApplicationID, refs.JobID = a.CandidateID, a.ID, a.JobID

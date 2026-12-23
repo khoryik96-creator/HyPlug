@@ -68,6 +68,19 @@ describe("the Today list's Archive", () => {
     expect(screen.queryByText(/Dana Lim 1$/)).toBeNull();
   });
 
+  it("a double click on Put back returns one row, not the next that came up under the pointer", async () => {
+    const { del } = serve(ITEMS.map((it) => ({ ...it, canPutBack: !it.gone })));
+    renderWithClient(<TodayArchive />);
+    const backs = () => screen.getAllByRole<HTMLButtonElement>("button", { name: /^Put back:/ });
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Put back:/ }))[0] as HTMLElement);
+    await waitFor(() => { expect(backs()).toHaveLength(2); });
+    await new Promise((r) => setTimeout(r, 250));
+    fireEvent.click(backs()[0] as HTMLElement); // the second click, where the first was
+    await new Promise((r) => setTimeout(r, 50));
+    expect(del).toHaveBeenCalledTimes(1);
+    await waitFor(() => { expect(backs()[0]?.disabled).toBe(false); });
+  });
+
   it("shows a page at a time, a day going on over the next", async () => {
     const { get } = serve(ITEMS, 3);
     renderWithClient(<TodayArchive />);

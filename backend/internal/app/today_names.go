@@ -48,7 +48,7 @@ func (a todaySources) namedTasks(ctx context.Context, tx pgx.Tx, rows []automati
 	}
 	out := make([]today.Task, len(rows))
 	for i, r := range rows {
-		out[i] = today.Task{ID: r.ID, Title: r.Title, DueOn: r.DueOn, ApplicationID: deref(r.ApplicationID)}
+		out[i] = today.Task{ID: r.ID, Title: r.Title, DueOn: r.DueOn, ApplicationID: deref(r.ApplicationID), Done: r.Done, Unlinked: r.Unlinked}
 		if r.NoteID != nil && r.SubjectType != nil && r.SubjectID != nil { // a note's reminder, named as the user may see its record
 			out[i].NoteID, out[i].SubjectType, out[i].SubjectID = *r.NoteID, *r.SubjectType, *r.SubjectID
 			out[i].SubjectName = names[*r.SubjectType][*r.SubjectID]

@@ -87,16 +87,8 @@ func archive(ctx context.Context, tx pgx.Tx, f Finished) error {
 // longer true when Done is pressed (the client has answered since) is only
 // marked: there is nothing to say was done.
 func (s *Service) done(ctx context.Context, tx pgx.Tx, p authz.Principal, kind string, m Marking, now time.Time) error {
-	ticks := p.Can(api.PermissionAutomationsTasksUpdate)
-	fact := noFact
-	if kind == KindTask && ticks {
-		if err := s.tick(ctx, tx, p, m.Key, true); err != nil {
-			return err
-		}
-		if err := putMark(ctx, tx, m.Key, Mark{Mark: Done, Fact: &fact, At: now}); err != nil {
-			return err
-		}
-		return archive(ctx, tx, Finished{Key: m.Key, How: Done, Fact: fact, At: now})
+	if kind == KindTask && p.Can(api.PermissionAutomationsTasksUpdate) {
+		return s.tickedOff(ctx, tx, p, m.Key, now)
 	}
 	rows, err := s.made(ctx, tx, p, now, only{kind})
 	if err != nil {
@@ -108,17 +100,46 @@ func (s *Service) done(ctx context.Context, tx pgx.Tx, p authz.Principal, kind s
 		return s.tick(ctx, tx, p, m.Key, true) // says why not: someone else's, or none of theirs to tick
 	case !ok:
 		mark := Mark{Mark: Done, At: now}
-		if movable(kind) {
+		if ahead(kind) {
 			mark.Fact = m.Fact
 		}
 		return putMark(ctx, tx, m.Key, mark)
 	}
-	fact = SeenFact(it, m.Fact)
+	fact := SeenFact(it, m.Fact)
 	if err := putMark(ctx, tx, m.Key, Mark{Mark: Done, Fact: &fact, At: now}); err != nil {
 		return err
 	}
 	return archive(ctx, tx, Finished{Key: it.Key, How: Done, Fact: fact, At: now, CandidateID: it.Refs.CandidateID,
 		ApplicationID: it.Refs.ApplicationID, JobID: it.Refs.JobID, Number: it.Number})
+}
+
+// tickedOff ticks the task off and keeps it in the user's Archive, with who
+// it was about: its application may go before the 30 days are over.
+func (s *Service) tickedOff(ctx context.Context, tx pgx.Tx, p authz.Principal, key string, now time.Time) error {
+	if err := s.tick(ctx, tx, p, key, true); err != nil {
+		return err
+	}
+	fact := noFact
+	if err := putMark(ctx, tx, key, Mark{Mark: Done, Fact: &fact, At: now}); err != nil {
+		return err
+	}
+	f := Finished{Key: key, How: Done, Fact: fact, At: now}
+	tasks, err := s.src.TasksByID(ctx, tx, p.UserID, []string{f.id(1)})
+	if err != nil {
+		return err
+	}
+	var about ids
+	for _, t := range tasks {
+		about.add(t.ApplicationID)
+	}
+	apps, err := s.src.Applications(ctx, tx, about.list)
+	if err != nil {
+		return err
+	}
+	for _, a := range apps {
+		f.CandidateID, f.ApplicationID, f.JobID = a.CandidateID, a.ID, a.JobID
+	}
+	return archive(ctx, tx, f)
 }
 
 // notAFit closes a new applicant's application (the pipeline's own move)
@@ -157,9 +178,10 @@ func needVersion(m Marking, which string) error {
 }
 
 // Unmark undoes the user's mark on a row: it comes back, and leaves the
-// Archive when it was done (a task ticked off, from here or on its own page,
-// is open again). What was done before to the same row stays done. Nothing
-// to undo is not an error.
+// Archive when it was done. A task ticked off, from here or on its own page,
+// is open again whatever its mark says: Later stays on one put off and then
+// ticked off elsewhere. What was done before to the same row stays done.
+// Nothing to undo is not an error.
 func (s *Service) Unmark(ctx context.Context, p authz.Principal, key string) error {
 	kind, err := CheckMark(key, Done)
 	if err != nil {
@@ -172,15 +194,19 @@ func (s *Service) Unmark(ctx context.Context, p authz.Principal, key string) err
 		if err != nil && !none {
 			return err
 		}
-		if kind == KindTask && p.Can(api.PermissionAutomationsTasksUpdate) && (none || row.Mark == Done) {
-			ok, err := s.src.TickTask(ctx, tx, p.UserID, strings.TrimPrefix(key, KindTask+":"), false)
+		if kind == KindTask && p.Can(api.PermissionAutomationsTasksUpdate) {
+			tasks, err := s.src.TasksByID(ctx, tx, p.UserID, []string{strings.TrimPrefix(key, KindTask+":")})
 			switch {
 			case err != nil:
 				return err
-			case !ok && !none:
+			case len(tasks) == 0 && !none:
 				return apperr.NotFound("task")
+			case len(tasks) > 0 && tasks[0].Done:
+				if err := s.tick(ctx, tx, p, key, false); err != nil {
+					return err
+				}
+				row.Mark, none = Done, false
 			}
-			row.Mark, none = Done, !ok
 		}
 		if none {
 			return nil

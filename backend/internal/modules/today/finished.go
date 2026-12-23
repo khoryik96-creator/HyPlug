@@ -83,7 +83,7 @@ func (s *Service) finishedSince(ctx context.Context, tx pgx.Tx, p authz.Principa
 	if err != nil {
 		return nil, err
 	}
-	open, err := s.openTasks(ctx, tx, p, marked, ticked)
+	open, err := s.openTasks(ctx, tx, p, marked)
 	if err != nil {
 		return nil, err
 	}
@@ -92,24 +92,20 @@ func (s *Service) finishedSince(ctx context.Context, tx pgx.Tx, p authz.Principa
 
 // openTasks is which tasks marked done are open again, for who ticks them
 // off (for who may not, Done only took theirs off the list).
-func (s *Service) openTasks(ctx context.Context, tx pgx.Tx, p authz.Principal, marked []Finished, ticked []DoneTask) (map[string]bool, error) {
+func (s *Service) openTasks(ctx context.Context, tx pgx.Tx, p authz.Principal, marked []Finished) (map[string]bool, error) {
 	if !p.Can(api.PermissionAutomationsTasksUpdate) {
 		return nil, nil //nolint:nilnil // none: every key reads as false
 	}
-	done := make(map[string]bool, len(ticked))
-	for _, t := range ticked {
-		done[t.ID] = true
-	}
 	var ids []string
 	for _, f := range marked {
-		if f.Kind == KindTask && !done[f.id(1)] {
+		if f.Kind == KindTask {
 			ids = append(ids, f.id(1))
 		}
 	}
 	found, err := s.src.TasksByID(ctx, tx, p.UserID, ids)
 	open := make(map[string]bool, len(found))
 	for _, t := range found {
-		open[t.ID] = true
+		open[t.ID] = !t.Done
 	}
 	return open, err
 }

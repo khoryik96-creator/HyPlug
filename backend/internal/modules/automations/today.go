@@ -67,8 +67,7 @@ func (m *Module) TasksByID(ctx context.Context, tx pgx.Tx, userID string, ids []
 	}
 	out := make([]DueTask, len(rows))
 	for i, r := range rows {
-		out[i] = DueTask{ID: r.ID, Title: r.Title, DueOn: r.DueOn, ApplicationID: r.ApplicationID, CreatedAt: r.CreatedAt,
-			NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID}
+		out[i] = dueTask(r)
 	}
 	return out, nil
 }
