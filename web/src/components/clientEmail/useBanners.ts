@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api, throwFor, unwrap } from "../../api/client";
 import { emailBannersKey } from "../../api/keys";
 import { getToken } from "../../auth";
+import { pictureUrl } from "./pictureUrl";
 
 export function useBanners() {
   const queryClient = useQueryClient();
@@ -16,11 +17,7 @@ export function useBanners() {
     let cancelled = false;
     for (const b of list.data ?? []) {
       if (urls[b.id]) continue;
-      void fetch(`/v1/email-banners/${b.id}/file`, { headers: { Authorization: `Bearer ${getToken() ?? ""}` } })
-        .then(async (res) => (res.ok ? new Blob([await res.arrayBuffer()], { type: b.contentType }) : null))
-        .then((blob) => {
-          if (blob && !cancelled) setUrls((u) => ({ ...u, [b.id]: URL.createObjectURL(blob) }));
-        });
+      void pictureUrl(b.id).then((url) => { if (url && !cancelled) setUrls((u) => ({ ...u, [b.id]: url })); });
     }
     return () => { cancelled = true; };
   }, [list.data, urls]);

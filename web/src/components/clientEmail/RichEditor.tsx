@@ -12,8 +12,11 @@ import {
 import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 import { useEditorHistory } from "./editorHistory";
+import { blockAt, ownPartEnd } from "./editorPlaces";
+import { PictureTools } from "./PictureTools";
 import { useTableResize } from "./tableResize";
 import { updateCandidates } from "./candidateRows";
+import { type OnPicture, usePictures } from "./usePictures";
 import { addRow, caretInto, cellAt, deleteRow, nextCell, tableSpot } from "./tableRows";
 
 const NONE: Record<string, string> = {};
@@ -39,6 +42,8 @@ type Props = {
   banners?: Schemas["EmailBanner"][];
   bannerUrls?: Record<string, string>;
   onUploadBanner?: (file: File) => void;
+  /** Takes pictures (the email signature's, 1.254.6): pasted, dropped in or added, each uploaded and shown by the id given back. */
+  onPicture?: OnPicture | undefined;
   /**
    * The candidate's value for each field, by token. A field is put in as its
    * value (highlighted, editable; the candidate's record is not changed);
@@ -71,8 +76,9 @@ type Props = {
   extraTools?: ReactNode;
 };
 
-export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
+export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, onPicture, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [picked, setPicked] = useState<HTMLImageElement | null>(null); // the picture clicked: its link and width show
   const [inTable, setInTable] = useState<"header" | "body" | null>(null); // where the caret is in a table: its row tools show
   const extras = !compact || expanded;
   const vals = values ?? NONE;
@@ -83,15 +89,21 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const resizing = useTableResize(box, () => { changed(); }, readOnly);
   const history = useEditorHistory(box, () => { // a step undone or redone
     if (!box.current) return;
-    showBanners(box.current, bannerUrls);
+    pictures.settle();
+    setPicked(null);
+    show();
     reported.current = box.current.innerHTML;
     onChange(reported.current);
   });
+  /** The pictures shown; one that comes later is not a change the person made. */
+  const show = () => {
+    showBanners(box.current, bannerUrls, () => { reported.current = box.current?.innerHTML ?? ""; history.amend(); });
+  };
 
   useEffect(() => {
     if (!box.current) return;
     box.current.innerHTML = html;
-    showBanners(box.current, bannerUrls);
+    show();
     reported.current = box.current.innerHTML;
     history.replaced();
     // Only when the message is replaced (a template), not on every change.
@@ -107,7 +119,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   }, [focusAtStart]);
   useEffect(() => {
     if (!box.current) return;
-    showBanners(box.current, bannerUrls);
+    show();
     reported.current = box.current.innerHTML;
     history.amend();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,16 +168,26 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const insert = (fragment: string, spaced = false) => {
     if (!box.current) return;
     // No cursor yet: above the signature and the email quoted below it (a reply's), else where the cursor was (or at the end).
-    const below = cursor.current ? null : [...box.current.children].find((n) => n.matches("[data-signature], hr, blockquote") || n.querySelector(":scope > hr"));
+    const below = cursor.current ? null : ownPartEnd(box.current);
     if (below) below.insertAdjacentHTML("beforebegin", /^\s*<(?:p|div|ul|ol|table|h\d|blockquote)\b/i.test(fragment) ? fragment : `<p>${fragment}</p>`);
     else {
       back();
       const el = box.current;
       history.hold(() => { insertHtml(el, spaced ? spacedAt(el, fragment) : fragment); });
     }
-    showBanners(box.current, bannerUrls);
+    show();
     changed();
   };
+  const step = (make: () => void) => { history.hold(make); show(); changed(); };
+  const pictures = usePictures(onPicture, {
+    box, back, change: step,
+    settledChange: () => {
+      if (!box.current) return;
+      reported.current = box.current.innerHTML;
+      history.amend();
+      onChange(reported.current);
+    },
+  });
   // A row added below or above the caret's (or cell's), the caret in its first cell, or the caret's row taken out: one step to undo (1.246.0).
   const editRow = (change: "below" | "above" | "delete", at?: HTMLTableCellElement) => {
     if (!box.current) return;
@@ -205,7 +227,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       // introduction, which would delete that writing with the candidate.
       const paragraph = blockAt(box.current, cursor.current);
       // No cursor yet: above the signature and the quoted message (a reply's), else at the end.
-      const below = paragraph ? null : [...box.current.children].find((n) => n.matches("[data-signature], hr, blockquote") || n.querySelector(":scope > hr"));
+      const below = paragraph ? null : ownPartEnd(box.current);
       if (paragraph) paragraph.insertAdjacentHTML("afterend", inserting.html);
       else if (below) below.insertAdjacentHTML("beforebegin", inserting.html);
       else box.current.insertAdjacentHTML("beforeend", inserting.html);
@@ -261,7 +283,9 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           {SIZES.map((s) => <option key={s} value={s}>{s} pt</option>)}
         </select>
         <input type="color" aria-label="Text colour" defaultValue="#0b57a4" onChange={(e) => { run("foreColor", e.target.value); }} />
-        </span>{tools && <span className="toolbar-attach">{tools}</span>}{fieldOptions && <select aria-label="Insert field" value="" onChange={(e) => {
+        </span>{onPicture && <label className="tool add-picture">Add a picture
+          <input type="file" accept="image/*" multiple hidden onChange={(e) => { pictures.add([...(e.target.files ?? [])]); e.target.value = ""; }} />
+        </label>}{tools && <span className="toolbar-attach">{tools}</span>}{fieldOptions && <select aria-label="Insert field" value="" onChange={(e) => {
           const field = fields.find((f) => f.token === e.target.value);
           const value = field && vals[field.token];
           if (!field || !box.current) return;
@@ -305,11 +329,17 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
         </span>}
       </div>
       {toolsPanel}
+      {onPicture && picked?.isConnected && <PictureTools key={picked.dataset.bannerId ?? picked.src} img={picked} change={step} onDone={() => { setPicked(null); }} />}
       <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>
       <div ref={box} className="rich-box" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-label="Message" aria-invalid={invalid || undefined} aria-readonly={readOnly || undefined} tabIndex={0}
-        onInput={typed} onBlur={changed} onKeyUp={remember} onKeyDown={readOnly ? undefined : keyDown} onMouseUp={remember} onFocus={onFocus} {...resizing}
-        onDrop={cleanPaste ? (event) => { event.preventDefault(); } : undefined}
+        onInput={typed} onBlur={changed} onKeyUp={remember} onKeyDown={readOnly ? undefined : keyDown} onMouseUp={remember} onFocus={onFocus} {...resizing} {...pictures.handlers}
+        onClick={onPicture ? (e) => {
+          const img = e.target instanceof HTMLImageElement && !e.target.dataset.adding ? e.target : null;
+          setPicked(img);
+          if (img) window.getSelection()?.selectAllChildren(img.closest("a") ?? img);
+        } : undefined}
+        onDrop={cleanPaste ? (event) => { event.preventDefault(); } : pictures.handlers?.onDrop}
         onPaste={cleanPaste ? (event) => {
           event.preventDefault();
           const pasted = event.clipboardData, kept = pastedHtml(pasted.getData("text/html"));
@@ -317,16 +347,10 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           const el = box.current;
           history.hold(() => { if (kept) pasteInto(el, kept); else insertHtml(el, plainToHtml(pasted.getData("text/plain"))); });
           changed();
-        } : undefined} />
+        } : pictures.handlers?.onPaste} />
       {corner && <span className="rich-corner">{corner}</span>}
       </div>
+      {pictures.problem && <p className="error small" role="alert">{pictures.problem}</p>}
     </div>
   );
-}
-
-/** The message's top-level element holding the cursor, if it is in the message. */
-function blockAt(box: HTMLElement, range: Range | null): Element | null {
-  let node: Node | null = range?.startContainer ?? null;
-  while (node && node.parentNode !== box) node = node.parentNode;
-  return node instanceof Element ? node : null;
 }

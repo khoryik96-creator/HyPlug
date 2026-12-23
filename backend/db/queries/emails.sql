@@ -73,19 +73,20 @@ DELETE FROM email WHERE id = @id AND status = 'queued';
 UPDATE email SET body = @body WHERE id = @id AND status='queued';
 
 -- name: InsertBanner :one
-INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, created_by)
-VALUES (app_current_tenant(), @name, @content_type, @size_bytes, @storage_key, app_current_user())
+INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, personal, created_by)
+VALUES (app_current_tenant(), @name, @content_type, @size_bytes, @storage_key, @personal, app_current_user())
 RETURNING *;
 
+-- The company's banners; a picture in a person's own signature is not one.
 -- name: ListBanners :many
-SELECT * FROM email_banner WHERE deleted_at IS NULL ORDER BY created_at, id LIMIT 100;
+SELECT * FROM email_banner WHERE deleted_at IS NULL AND NOT personal ORDER BY created_at, id LIMIT 100;
 
 -- Banners an email shows, deleted ones too (they were in it when it was sent).
 -- name: GetBanners :many
 SELECT * FROM email_banner WHERE id = ANY(@ids::text[]);
 
 -- name: DeleteBanner :execrows
-UPDATE email_banner SET deleted_at = now() WHERE id = @id AND deleted_at IS NULL;
+UPDATE email_banner SET deleted_at = now() WHERE id = @id AND deleted_at IS NULL AND NOT personal;
 
 -- name: InsertAttachment :one
 INSERT INTO email_attachment (tenant_id, email_id, file_name, content_type, size_bytes, storage_key, created_by)
