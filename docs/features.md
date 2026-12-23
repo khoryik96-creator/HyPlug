@@ -139,8 +139,8 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Status | Whether they are open to a move: **looking out**, **passive**, **not looking** or **placed** (or not set). It colours the candidate's page (light yellow, light green, pink, light purple) |
 | LinkedIn profile | Their LinkedIn link, tidied to `https://www.linkedin.com/in/...` (`lnkd.in` short links kept); shown as a link on the profile. Read from a CV like Kano and CV Studio do: a `linkedin.com/in/...` (or `/pub/`, `lnkd.in`) address in the text, or one **hidden behind a link** in the file (a "LinkedIn" icon or word linking to the profile, in a PDF or Word CV) |
 | Phone | Any common format in; stored internationally (`012-345 6789` → `+60123456789`, default country configurable; a "+" written before a 0, as in `(+016)4282034`, is a local number: `+60164282034`, 1.160.3) |
-| Nationality | ISO country code (`MY`, `SG`, ...) |
-| Country of residence | ISO country code; not known is shown as **NA**. Read from a CV: the country in their address, else Malaysian place names near the top (Kuala Lumpur, Selangor, KL, ...), else their phone's country code (`+65` → SG, `012-...` → MY). Unlike Kano's check, an employer's "Sdn Bhd" or an address further down the CV says nothing about where they live |
+| Nationality | ISO country code (`MY`, `SG`, `SA`, ...). Read from a CV's own Nationality or Citizenship field, for every country (`Saudi`, `Emirati`, `South African`), also in a table or under its label; never a husband's, wife's or parent's |
+| Country of residence | ISO country code; not known is shown as **NA**. Read from a CV: "Country of residence: ..." (any country), else the country in their address (any country it ends in), else Malaysian place names near the top (Kuala Lumpur, Selangor, KL, ...), else their phone's country code, any country's (`+65` → SG, `+966` → SA, `012-...` → MY), else a "Country: ..." among their own details (never a job's, a project's or a certificate's). Unlike Kano's check, an employer's "Sdn Bhd" or an address further down the CV says nothing about where they live |
 | Work authorization | `local`; `expat_eligible` with basis `rp_t` (Residence Pass-Talent), `permanent_resident`, `spouse_visa` or `other`; `requires_visa`. The basis is required exactly when the status is `expat_eligible` (checked in Go and again by the database). |
 | Notice period | Value and unit (days, weeks, months); 0 means immediate |
 | Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in profile editing or during a screening call. Go suggests the employer’s business using saved company selections and explicit employer-name rules; ambiguous employers are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
@@ -2590,7 +2590,9 @@ SerpAPI or Serper with the company's own key (each has a free tier; the key
 is stored sealed and only its last four characters are shown), with a
 monthly cap on searches ("12 of 200 searches used this month") and a Test
 button. Job leads then has **Find on JobStreet** (1.164.0; was Search the
-internet) beside the search box (a job title or company, and a place):
+internet) beside the search box (a job title or company, and any country,
+JobStreet's own first: Malaysia, Singapore, Indonesia, the Philippines; for
+another it finds the ads for work there on those sites, and says so):
 JobStreet's direct ads only (no listings, articles or other sites), each
 once, best first with why; an ad already saved says **Already a lead**, and
 only the ads you save become leads. Lead finder looks on LinkedIn and
@@ -2628,7 +2630,9 @@ name (or press **Find leads**, the briefcase icon, on their page), pick one of
 the CVs they sent (a formatted CV is not offered, one not read yet cannot be
 picked), and optionally a target role, the places (Malaysia, Singapore,
 Indonesia, the Philippines, Brunei, Thailand, Vietnam, **APAC** for the whole
-region, or any other typed in), the sites (JobStreet, LinkedIn Jobs,
+region, any other country from **+ Add a country** (type its name and pick
+it; your starred ones are first), or a city typed in; 12 places at most, the
+internet searched for the first 3), the sites (JobStreet, LinkedIn Jobs,
 Monster/Foundit, Indeed, Glassdoor, Hiredly, JobsDB, MyCareersFuture,
 Kalibrr, company careers pages, other sites), and under **More options**
 notes about the candidate, an industry, how many results (20, 40 or 60) and
@@ -3112,7 +3116,11 @@ the ad you are viewing, and AI-suggested titles.
   link. Nothing is read or kept by HyPlug.
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
-  country, the job titles and how many pages; the titles are run as a few
+  country (your starred ones first, then every other; 1.254.12), the job titles
+  and how many pages. The country is searched by LinkedIn's number for it
+  (`HRCountries` in the contacts module), so the 14 small territories without a
+  sure one are not offered, and a country HyPlug has no number for is refused,
+  never searched everywhere instead. The titles are run as a few
   short searches (LinkedIn returns nothing for long ORs) and each page is its
   own address, so a page that fails is tried again on its own (after 5, 15
   and 30 seconds) and the scan then stops at that page, keeping what it
@@ -4632,7 +4640,8 @@ filled and nothing changed, and reported as "already there" with what was
 added and a link; companies and contacts already there are reported with
 a link, invalid values as "to fix" with the reason, and the rows to fix can be
 downloaded as a CSV to correct and import again. Country names and
-nationalities become codes (`Malaysian` → `MY`); sources like `Job Street`
+nationalities become codes, for every country and its usual other names
+(`Malaysian` → `MY`, `Saudi` or `KSA` → `SA`, `UK` → `GB`); sources like `Job Street`
 become `jobstreet`. Contacts find their company by name (ignoring case and
 accents), or add it. Excel files (.xlsx) directly: later.
 

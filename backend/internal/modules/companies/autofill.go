@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 )
 
 // Suggestion is a detail found on a website, and where.
@@ -263,22 +265,8 @@ func organization(page []byte, pageURL string) map[string]any {
 	return nil
 }
 
-var countries = map[string]string{
-	"malaysia": "MY", "singapore": "SG", "indonesia": "ID", "thailand": "TH", "philippines": "PH", "vietnam": "VN", "viet nam": "VN",
-	"brunei": "BN", "brunei darussalam": "BN", "india": "IN", "china": "CN", "hong kong": "HK", "taiwan": "TW", "japan": "JP",
-	"korea": "KR", "south korea": "KR", "australia": "AU", "new zealand": "NZ", "united kingdom": "GB", "uk": "GB", "great britain": "GB",
-	"united states": "US", "united states of america": "US", "usa": "US", "united arab emirates": "AE", "uae": "AE", "germany": "DE",
-	"france": "FR", "netherlands": "NL", "ireland": "IE", "canada": "CA", "saudi arabia": "SA", "qatar": "QA",
-}
-
 // CountryCode turns a country name or code into a two-letter code ("" when unknown).
-func CountryCode(s string) string {
-	s = strings.TrimSpace(s)
-	if len(s) == 2 {
-		return strings.ToUpper(s)
-	}
-	return countries[strings.ToLower(strings.TrimSuffix(s, "."))]
-}
+func CountryCode(s string) string { return country.Code(s) }
 
 // SizeOf turns schema.org numberOfEmployees (a number, or a range) into a
 // company size: micro 1–10, small 11–50, medium 51–200, large 201–1000,

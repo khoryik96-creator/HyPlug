@@ -129,7 +129,7 @@ describe("starting Find HR (1.240.0)", () => {
 
 // LinkedIn redrew the People page on 22 December 2026 and Find HR stopped for every company, also those read before.
 describe("Find HR on a company whose LinkedIn number is kept (1.254.9)", () => {
-  const nobody = { ...scan, people: [], country: "SG" as const, // not the form's own
+  const nobody = { ...scan, people: [], country: "SG", // not the form's own
      keywords: ["HR", "talent"], pages: 5 };
 
   it("searches at once: the company's page is not opened, nor said to be", async () => {

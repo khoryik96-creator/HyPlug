@@ -3,14 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type JobOrder, type Schemas, unwrap } from "../api/client";
 import { jobAdsKey } from "../api/keys";
-import { regionName } from "../labels";
 import { useFieldSettings } from "./useFieldSettings";
 import { AdText } from "./AdText";
 import { AdCard } from "./JobAdCard";
 import { useAdCards } from "./adCards";
 import { LinksMenu, OpenAdTools } from "./JobAdsTools";
 import { ErrorMessage } from "./ErrorMessage";
-import { COUNTRIES } from "./forms";
+import { CountryOptions, useFavourites } from "./favourites";
 import { acceptable } from "./DropZone";
 import { JdDrop, type JdDetails, JD_TYPES } from "./JdDrop";
 import { useJdFiles } from "./JobDescriptionView";
@@ -133,6 +132,7 @@ function AdForm({ job, ad, jd, kept, fromJd = true, onDone }: { job: JobOrder; a
   const [form, setForm] = useState(opened.form);
   const [preview, setPreview] = useState(false);
   const fs = useFieldSettings();
+  const favs = useFavourites();
   const set = (k: keyof typeof form, v: string) => { setForm({ ...form, [k]: v }); };
   // What the job description says replaces what is there; what it does not say stays.
   const fillFrom = useCallback((d: JdDetails) => {
@@ -199,7 +199,7 @@ function AdForm({ job, ad, jd, kept, fromJd = true, onDone }: { job: JobOrder; a
       <label className="field">Country
         <select value={form.country} onChange={(e) => { set("country", e.target.value); }}>
           <option value="">—</option>
-          {[...new Set([...COUNTRIES, ...(form.country ? [form.country] : [])])].map((c) => <option key={c} value={c}>{regionName(c) ?? c}</option>)}
+          <CountryOptions fav={favs.of("country")} keep={form.country} />
         </select>
       </label>
       <label className="field">Work type
