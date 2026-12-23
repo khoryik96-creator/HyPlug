@@ -821,7 +821,9 @@ client links too; one edited in Word, uploaded or made before its words were
 kept is never changed. **Formatted CVs that showed contact details** on the
 dashboard lists them, what needs a person first: the candidate, the file, what
 kind of detail (never the detail), cleaned or to do by hand, and each client
-link or email it went out on, with when and to which client. A recruiter sees
+link or email it went out on, with when and to which client (an email is told
+by the CV's file on it; one written on the Outlook page or in Outlook, or a
+file sent another way, is not known). A recruiter sees
 the CVs they made or sent; owners and those who see the team's reports see
 all. **Done** takes one off the list for everyone. An email to a client says,
 as a client link does, when a CV on it shows contact details, before it goes.

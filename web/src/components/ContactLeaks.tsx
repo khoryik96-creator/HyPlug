@@ -50,6 +50,7 @@ export function ContactLeaks() {
       <h3 id="leaks-title">Formatted CVs that showed contact details <span className="badge">{items.length}</span></h3>
       <p className="muted leaks-about">
         HyPlug checked the formatted CVs made before this update and took the details out where it could.
+        {" "}Beside each is where it went. Emails written in Outlook are not known here: look there too.
         {byHand && " It leaves one uploaded, edited in Word or made long ago to you: open it and take them out, or format the CV again."}
       </p>
       <ul className="leaks-rows">
@@ -59,7 +60,7 @@ export function ContactLeaks() {
         {items.length > SHOWN && <button type="button" className="link" onClick={() => { setAll(!all); }}>{all ? "Show fewer" : `Show all ${String(items.length)}`}</button>}
         {settled.length > 1 && (
           <button type="button" className="link" disabled={done.isPending} onClick={() => { done.mutate(settled.slice(0, 500)); }}>
-            Clear the {settled.length} cleaned that no client had
+            Clear the {settled.length} cleaned with no client known
           </button>
         )}
       </div>
@@ -77,7 +78,7 @@ function Row({ leak: l, busy, onDone }: { leak: Leak; busy: boolean; onDone: () 
         <div className="muted small">Showed their {listed(l.shows.map((k) => KIND[k]))}</div>
         {l.sent.length > 0
           ? <ul className="leaks-sent small">{l.sent.map((s) => <li key={`${s.how}${s.at}${s.to}`} className={inTime(l, s) ? "muted" : undefined}>{sentText(l, s)}</li>)}</ul>
-          : <div className="muted small">Not sent to a client from HyPlug</div>}
+          : <div className="muted small">No client link or email known</div>}
       </div>
       {l.status !== "cleaning" && <button type="button" className="small-button" disabled={busy} aria-label={`Done with ${l.fileName}`} onClick={onDone}>Done</button>}
     </li>

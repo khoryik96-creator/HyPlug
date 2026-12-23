@@ -764,9 +764,12 @@ func (q *Queries) ForgetOldRechecks(ctx context.Context) error {
 }
 
 const formattedCVsAfter = `-- name: FormattedCVsAfter :many
-SELECT id, candidate_id, file_name, content_type, coalesce(extracted_text, '')::text AS extracted_text, storage_key, pdf_key, created_by,
-  (binned_at IS NOT NULL)::boolean AS binned
-FROM document WHERE source = 'formatted' AND id > $1::text ORDER BY id LIMIT $2::integer
+SELECT d.id, d.candidate_id, d.file_name, d.content_type, coalesce(d.extracted_text, '')::text AS extracted_text, d.storage_key, d.pdf_key, d.created_by,
+  (d.binned_at IS NOT NULL)::boolean AS binned, d.created_at, coalesce(least(d.binned_at, (
+    SELECT min(n.created_at) FROM document n
+    WHERE n.candidate_id = d.candidate_id AND n.source = 'formatted' AND n.file_name = d.file_name AND n.id > d.id
+  )), now())::timestamptz AS until
+FROM document d WHERE d.source = 'formatted' AND d.id > $1::text ORDER BY d.id LIMIT $2::integer
 `
 
 type FormattedCVsAfterParams struct {
@@ -784,11 +787,14 @@ type FormattedCVsAfterRow struct {
 	PdfKey        *string
 	CreatedBy     string
 	Binned        bool
+	CreatedAt     time.Time
+	Until         time.Time
 }
 
 // The formatted CVs after one, in the order they were made, those in the Bin
 // too when the transaction shows it, each with its text (cvformats:
-// looking through them once for contact details).
+// looking through them once for contact details). until: when another by the
+// same name took its place, or it went to the Bin.
 func (q *Queries) FormattedCVsAfter(ctx context.Context, arg FormattedCVsAfterParams) ([]FormattedCVsAfterRow, error) {
 	rows, err := q.db.Query(ctx, formattedCVsAfter, arg.After, arg.MaxRows)
 	if err != nil {
@@ -808,6 +814,8 @@ func (q *Queries) FormattedCVsAfter(ctx context.Context, arg FormattedCVsAfterPa
 			&i.PdfKey,
 			&i.CreatedBy,
 			&i.Binned,
+			&i.CreatedAt,
+			&i.Until,
 		); err != nil {
 			return nil, err
 		}

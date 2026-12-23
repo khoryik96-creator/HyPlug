@@ -108,6 +108,7 @@ type MadeCV struct {
 	ClientCV
 	CandidateID, CreatedBy string
 	Binned                 bool                   // in the Bin: deleted, or replaced by a newer one
+	MadeAt, Until          time.Time              // until it was replaced (by another of its name, or in the Bin), or now
 	PDF                    func() ([]byte, error) // reads its PDF copy (nil when it has none)
 }
 
@@ -127,7 +128,7 @@ func (m *Module) FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string,
 		out[i] = MadeCV{
 			ClientCV: ClientCV{ID: r.ID, Source: "formatted", FileName: r.FileName, ContentType: r.ContentType, Text: r.ExtractedText,
 				File: func() ([]byte, error) { return m.stored(ctx, r.StorageKey) }},
-			CandidateID: r.CandidateID, CreatedBy: r.CreatedBy, Binned: r.Binned,
+			CandidateID: r.CandidateID, CreatedBy: r.CreatedBy, Binned: r.Binned, MadeAt: r.CreatedAt, Until: r.Until,
 		}
 		if r.PdfKey != nil {
 			out[i].PDF = func() ([]byte, error) { return m.stored(ctx, *r.PdfKey) }

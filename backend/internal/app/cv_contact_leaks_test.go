@@ -271,6 +271,38 @@ func TestAFormattedCVHyPlugCannotCleanIsLeftForAPerson(t *testing.T) {
 	assert.Zero(t, jobs, "through with them all: it never comes back")
 }
 
+// A PDF copy is made again at times (one of a CV edited in Word, by the
+// upkeep): an email that carried the one before is still known. One that
+// carried a newer CV of the same name is not this one's.
+func TestAnEmailedPDFOfAFormattedCVIsKnownAfterItIsMadeAgain(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim", "phone": "+60 12-345 6789"})
+	emailed := func(run api.StudioCv, pdf, to string) {
+		a.pdfResult(tenant.ID, run.DocumentId.MustGet(), pdfWith(pdf))
+		res := a.request(http.MethodPost, "/v1/emails", token, map[string]any{"to": []string{to}, "subject": "CV", "body": "As discussed.",
+			"candidateId": c.Id, "cvs": []any{map[string]any{"documentId": run.DocumentId.MustGet(), "asPdf": true}}})
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	}
+	old := formattedSaying(t, a, aiConn, token, c.Id, false, nil, leakedText)
+	emailed(old, "as it was then", "first@client.test")
+	newer := formattedSaying(t, a, aiConn, token, c.Id, false, studioContent("Accountant."), "DANA LIM | Senior Accountant")
+	require.Equal(t, old.FileName.MustGet(), newer.FileName.MustGet())
+	emailed(newer, "of the newer one", "second@client.test")
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE document SET pdf_status = 'queued', pdf_key = NULL WHERE id = $1`, old.DocumentId.MustGet())
+	require.NoError(t, err)
+	a.pdfResult(tenant.ID, old.DocumentId.MustGet(), pdfWith("made again"))
+
+	a.afterTheUpdate(aiConn, tenant.ID)
+	leaks := a.contactLeaks(token)
+	require.Len(t, leaks, 1)
+	require.Len(t, leaks[0].Sent, 1)
+	assert.Equal(t, "first@client.test", leaks[0].Sent[0].To)
+}
+
 // A blind CV stays blind when HyPlug takes the details out of it.
 func TestABlindFormattedCVStaysBlindWhenItIsCleaned(t *testing.T) {
 	t.Parallel()

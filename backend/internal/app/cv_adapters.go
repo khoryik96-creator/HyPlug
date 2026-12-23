@@ -105,7 +105,7 @@ func (a cvFiles) FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string,
 	for i, d := range cvs {
 		out[i] = cvformats.MadeCV{
 			CandidateCV: cvformats.CandidateCV{ID: d.ID, Source: d.Source, FileName: d.FileName, ContentType: d.ContentType, Text: d.Text, File: d.File},
-			CandidateID: d.CandidateID, CreatedBy: d.CreatedBy, Binned: d.Binned, PDF: d.PDF,
+			CandidateID: d.CandidateID, CreatedBy: d.CreatedBy, Binned: d.Binned, MadeAt: d.MadeAt, Until: d.Until, PDF: d.PDF,
 		}
 	}
 	return out, err

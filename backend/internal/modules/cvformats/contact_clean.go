@@ -44,6 +44,7 @@ type MadeCV struct {
 	CandidateCV
 	CandidateID, CreatedBy string
 	Binned                 bool
+	MadeAt, Until          time.Time              // until another by its name took its place, or now
 	PDF                    func() ([]byte, error) // nil when it has no PDF copy
 }
 
@@ -62,8 +63,9 @@ type SentCV struct {
 
 // Sent knows where CVs went out from HyPlug (shortlists and emails modules).
 type Sent interface {
-	// SentOut is every time a CV did, found by its id and its files' bytes.
-	SentOut(ctx context.Context, tx pgx.Tx, documentID string, files ...[]byte) ([]SentCV, error)
+	// SentOut is every time a CV did, found by its id and its files' bytes,
+	// and by its PDF copy's name while it was the candidate's.
+	SentOut(ctx context.Context, tx pgx.Tx, cv MadeCV, files ...[]byte) ([]SentCV, error)
 	// ReplaceCV puts a cleaned CV in the old one's place on client links.
 	ReplaceCV(ctx context.Context, tx pgx.Tx, fromID, toID string) error
 }
@@ -296,7 +298,7 @@ func (s *Service) sentToClients(ctx context.Context, tx pgx.Tx, cv MadeCV, reach
 			files = append(files, data)
 		}
 	}
-	all, err := s.sent.SentOut(ctx, tx, cv.ID, files...)
+	all, err := s.sent.SentOut(ctx, tx, cv, files...)
 	out := []SentCV{}
 	for _, one := range all {
 		if one.How == "email" {

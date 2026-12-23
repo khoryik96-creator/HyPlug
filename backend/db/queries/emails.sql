@@ -301,9 +301,16 @@ WHERE EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = x->>'email_id')
 ON CONFLICT DO NOTHING;
 
 -- The emails with an attachment of one of these sizes, to look in for a CV's
--- own file (cvs_sent.go: byte for byte).
--- name: EmailsWithFileOfSize :many
-SELECT a.storage_key, e.id, e.sent_by, e.contact_id, (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
-FROM email_attachment a JOIN email e ON e.id = a.email_id
-WHERE a.size_bytes = ANY(@sizes::integer[]) AND e.status <> 'failed'
-ORDER BY e.id LIMIT 500;
+-- own file (cvs_sent.go: byte for byte), and those that carried its PDF copy
+-- (named) while it was the candidate's CV: a PDF copy is made again at times.
+-- name: EmailsWithCVFile :many
+WITH found AS (
+  SELECT a.storage_key, a.email_id, (a.file_name = @pdf_name::text AND e.cv_candidate_ids @> ARRAY[@candidate_id::text]
+    AND e.created_at >= @made_at::timestamptz AND e.created_at < @until::timestamptz)::boolean AS named, a.size_bytes = ANY(@sizes::integer[]) AS sized
+  FROM email_attachment a JOIN email e ON e.id = a.email_id
+  WHERE e.status <> 'failed'
+)
+SELECT f.storage_key, f.named, e.id, e.sent_by, e.contact_id, (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
+FROM found f JOIN email e ON e.id = f.email_id
+WHERE f.named OR f.sized
+ORDER BY f.named DESC, e.id LIMIT 500;

@@ -14,6 +14,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/cvformats"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/identity"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
@@ -51,8 +52,8 @@ type cvSent struct {
 	companies  *companies.Module
 }
 
-func (a cvSent) SentOut(ctx context.Context, tx pgx.Tx, documentID string, files ...[]byte) ([]cvformats.SentCV, error) {
-	links, err := a.shortlists.LinksWithCV(ctx, tx, documentID)
+func (a cvSent) SentOut(ctx context.Context, tx pgx.Tx, cv cvformats.MadeCV, files ...[]byte) ([]cvformats.SentCV, error) {
+	links, err := a.shortlists.LinksWithCV(ctx, tx, cv.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +69,11 @@ func (a cvSent) SentOut(ctx context.Context, tx pgx.Tx, documentID string, files
 		}
 		out = append(out, cvformats.SentCV{How: "link", At: l.CreatedAt, To: cmp.Or(client, l.EmailedTo, "a client"), OpenedAt: l.OpenedAt, By: l.CreatedBy})
 	}
-	mails, err := a.emails.EmailsWithFile(ctx, tx, files...)
+	mailed := emails.CVOut{CandidateID: cv.CandidateID, Files: files, MadeAt: cv.MadeAt, Until: cv.Until}
+	if cv.PDF != nil {
+		mailed.PDFName = documents.PDFName(cv.FileName)
+	}
+	mails, err := a.emails.EmailsWithCV(ctx, tx, mailed)
 	if err != nil {
 		return nil, err
 	}

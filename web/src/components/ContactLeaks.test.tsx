@@ -42,7 +42,7 @@ describe("formatted CVs that showed contact details", () => {
     expect(within(first).getByText("Client link to Northwind Trading Sdn Bhd, 3 Dec 2026: opened 4 Dec 2026")).toBeTruthy();
     expect(within(first).getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened yet")).toBeTruthy();
     expect(within(first).getByText("Emailed to hr@example.com, 6 Dec 2026")).toBeTruthy();
-    expect(within(second).getByText("Not sent to a client from HyPlug")).toBeTruthy();
+    expect(within(second).getByText("No client link or email known")).toBeTruthy();
     expect(within(second).queryByRole("button"), "nothing to mark while it is being cleaned").toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe("formatted CVs that showed contact details", () => {
     expect(screen.getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened, and it now shows the clean CV")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Done with Agency CV 1.docx" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/formatted-cvs/contact-leaks/done", { body: { documentIds: ["doc_1"] } }); });
-    fireEvent.click(await screen.findByRole("button", { name: "Clear the 6 cleaned that no client had" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear the 6 cleaned with no client known" }));
     await waitFor(() => {
       expect(post).toHaveBeenLastCalledWith("/v1/formatted-cvs/contact-leaks/done", { body: { documentIds: ["doc_2", "doc_3", "doc_4", "doc_5", "doc_6", "doc_7"] } });
     });

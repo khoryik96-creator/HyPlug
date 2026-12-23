@@ -123,15 +123,28 @@ type FileEmailed struct {
 	At        time.Time
 }
 
-// EmailsWithFile returns the emails sent from HyPlug that carried any of
-// these files, byte for byte (a CV attached from the ATS, or downloaded and
-// attached again), the oldest first, in the caller's transaction.
-func (m *Module) EmailsWithFile(ctx context.Context, tx pgx.Tx, files ...[]byte) ([]FileEmailed, error) {
-	sizes := make([]int32, 0, len(files))
-	for _, f := range files {
+// CVOut is a candidate's CV to look for among the emails sent.
+type CVOut struct {
+	CandidateID string
+	Files       [][]byte // the CV's file, and its PDF copy
+	// PDFName is its PDF copy's, from MadeAt Until another took its place: the
+	// copy may have been made again since it was emailed ("": it has none).
+	PDFName       string
+	MadeAt, Until time.Time
+}
+
+// EmailsWithCV returns the emails sent from HyPlug that carried a CV, its
+// files told byte for byte (attached from the ATS, or downloaded and attached
+// again) or its PDF copy by name, the oldest first, in the caller's
+// transaction.
+func (m *Module) EmailsWithCV(ctx context.Context, tx pgx.Tx, cv CVOut) ([]FileEmailed, error) {
+	sizes := make([]int32, 0, len(cv.Files))
+	for _, f := range cv.Files {
 		sizes = append(sizes, int32(len(f))) //nolint:gosec // an attachment is at most 10 MB
 	}
-	rows, err := store.New(tx).EmailsWithFileOfSize(ctx, sizes)
+	rows, err := store.New(tx).EmailsWithCVFile(ctx, store.EmailsWithCVFileParams{
+		Sizes: sizes, CandidateID: cv.CandidateID, PdfName: cv.PDFName, MadeAt: cv.MadeAt, Until: cv.Until,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -141,17 +154,18 @@ func (m *Module) EmailsWithFile(ctx context.Context, tx pgx.Tx, files ...[]byte)
 		if seen[r.ID] {
 			continue
 		}
-		data, err := m.service.read(r.StorageKey)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
+		if !r.Named {
+			data, err := m.service.read(r.StorageKey)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return nil, err
+			}
+			if err != nil || !slices.ContainsFunc(cv.Files, func(f []byte) bool { return bytes.Equal(f, data) }) {
+				continue
+			}
 		}
-		if err != nil {
-			return nil, err
-		}
-		if slices.ContainsFunc(files, func(f []byte) bool { return bytes.Equal(f, data) }) {
-			seen[r.ID] = true
-			out = append(out, FileEmailed{SenderID: r.SentBy, ContactID: r.ContactID, Addresses: r.Addresses, At: r.At})
-		}
+		seen[r.ID] = true
+		out = append(out, FileEmailed{SenderID: r.SentBy, ContactID: r.ContactID, Addresses: r.Addresses, At: r.At})
 	}
+	slices.SortStableFunc(out, func(a, b FileEmailed) int { return a.At.Compare(b.At) })
 	return out, nil
 }
