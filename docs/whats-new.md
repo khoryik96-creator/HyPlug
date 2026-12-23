@@ -21,7 +21,12 @@ number is not the top one here.
 
 ## 1.254.4
 
-- HyPlug now remembers a company on LinkedIn once it has read its page, so Find HR, Job leads and contact checks start faster and keep working when LinkedIn redraws company pages. If Find HR finds nobody, a button checks the company's LinkedIn page again.
+- HyPlug now remembers a company on LinkedIn once it has read its page, so Find HR, Job leads and contact checks start faster and keep working when LinkedIn redraws company pages. If a search finds nobody or stops, a button checks the company's LinkedIn page again.
+
+## 1.254.3
+
+- Format a CV remembers how you like it: once you choose left or justified paragraphs and how the AI summary is written, HyPlug stops asking. The next CV says "As last time", with Change beside it, on any computer and for several CVs at once.
+- The direction and tone box stays, as it is about one candidate. Blind, spelling and which CV are still asked each time. The first CV you format after this update asks once more, then it is kept.
 
 ## 1.254.2
 

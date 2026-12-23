@@ -68,14 +68,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: a search for "business analyst" puts business analysts first, not newest first, and heads and C-level apart below. Measured on made-up candidates, tests, review, PR, merge when green.
 
-### CV formatting remembers your alignment and summary choices (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-format-remembered
-- Touches: web/src/components FormatCv.tsx, BatchFormat.tsx; identity module's own settings (/v1/me/preferences)
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: once chosen, the paragraphs' alignment and the AI summary's length and focus are kept for the person (any browser) and shown as one line with Change. Tests, screenshots, review, PR, merge when green.
-
 ### LinkedIn fails while adding a company, contact or candidate: fill it in by hand (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/linkedin-by-hand

@@ -344,7 +344,7 @@ func (q *Queries) GetNamedRole(ctx context.Context, id string) (NamedRole, error
 }
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen FROM user_preference WHERE user_id = app_current_user()
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format FROM user_preference WHERE user_id = app_current_user()
 `
 
 type GetPreferencesRow struct {
@@ -354,6 +354,7 @@ type GetPreferencesRow struct {
 	FavouritesVersion int32
 	GuideDismissed    bool
 	WhatsNewSeen      *string
+	CvFormat          []byte
 }
 
 // The signed-in person's own settings (none until they change one).
@@ -367,6 +368,7 @@ func (q *Queries) GetPreferences(ctx context.Context) (GetPreferencesRow, error)
 		&i.FavouritesVersion,
 		&i.GuideDismissed,
 		&i.WhatsNewSeen,
+		&i.CvFormat,
 	)
 	return i, err
 }
@@ -1477,6 +1479,22 @@ ON CONFLICT (tenant_id, user_id) DO UPDATE SET candidate_columns = EXCLUDED.cand
 func (q *Queries) SetCandidateColumns(ctx context.Context, candidateColumns []string) error {
 	_, err := q.db.Exec(ctx, setCandidateColumns, candidateColumns)
 	return err
+}
+
+const setCvFormat = `-- name: SetCvFormat :execrows
+INSERT INTO user_preference (tenant_id, user_id, cv_format)
+VALUES (app_current_tenant(), app_current_user(), $1::jsonb)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET cv_format = EXCLUDED.cv_format, updated_at = now()
+WHERE user_preference.cv_format IS DISTINCT FROM EXCLUDED.cv_format
+`
+
+// How they last formatted a CV. 0 rows: as it was kept already (nothing to audit).
+func (q *Queries) SetCvFormat(ctx context.Context, cvFormat []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, setCvFormat, cvFormat)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setDashboardBlocks = `-- name: SetDashboardBlocks :exec
