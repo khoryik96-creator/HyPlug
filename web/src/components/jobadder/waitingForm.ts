@@ -55,12 +55,12 @@ export function inWordsOf(entity: Entity, field: FieldName, value: string | null
   return shown && shown.toLowerCase() !== word.toLowerCase() ? `${shown} (read as ${word})` : word; // a status in JobAdder's own word
 }
 
-/** A company chosen for a job or contact: the job's contact works at the one before, so goes with it, and comes back with it. */
+/** A company chosen for a job or contact: the job's contact works at the one before, so goes with it, and comes back with it. With none before, they are left to the server: it keeps them if they work at the one chosen. */
 export function withCompany(fields: FieldIn[], form: Form, company: Box): Form {
   const [c, contact] = [fields.find((f) => f.field === "company"), fields.find((f) => f.field === "contact")];
   if (!c || !contact) return { ...form, company };
   const empty: Box = { text: "", pick: null, back: false };
-  return { ...form, company, contact: same(company, nowBox(c)) ? nowBox(contact) : same(company, sentBox(c)) ? sentBox(contact) : empty };
+  return { ...form, company, contact: same(company, nowBox(c)) || !nowBox(c).pick ? nowBox(contact) : same(company, sentBox(c)) ? sentBox(contact) : empty };
 }
 
 /** What a save sends: only what changed (null: nothing did). A blank is none; a field left alone is never sent, however it was written. */

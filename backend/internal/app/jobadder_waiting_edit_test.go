@@ -419,3 +419,18 @@ func TestTheCompaniesAndContactsToPutAJobAdderRecordOn(t *testing.T) {
 	a.releaseJobAdder(tenant.ID, false)
 	assert.Equal(t, live.Id+" "+mei.Id, adminText(t, `SELECT company_id || ' ' || contact_id FROM job_order WHERE id = $1`, recordTarget(t, tenant.ID, "jobs", "1401")))
 }
+
+func TestAJobAdderJobKeepsItsContactAtTheCompanyChosenForIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.holdJobAdder(tenant.ID, editAccount(), false)
+	require.NoError(t, err)
+	job, dana, bluewater := waitingID(t, tenant.ID, "jobs", "1401"), waitingID(t, tenant.ID, "contacts", "1101"), waitingID(t, tenant.ID, "companies", "1002")
+
+	a.edit(admin, dana, setTo("company", bluewater))
+	r := a.edit(admin, job, setTo("company", bluewater))
+	assert.Equal(t, dana, formField(t, r, "contact").Value.MustGet(), "who works there as edited")
+	assert.False(t, formField(t, r, "contact").Changed)
+}

@@ -203,6 +203,16 @@ describe("the company and contact of a waiting record", () => {
     expect(f.patch).not.toHaveBeenCalled(); // as it was
   });
 
+  it("keeps the contact of a job with no company when one is chosen: the server keeps them if they work there", async () => {
+    const f = await edit(record({ item: DRIVER, version: 1, editable: [field("company", null, { required: true }), field("contact", id("a"), { shown: "Dana Lim", sentShown: "Dana Lim" })] }),
+      undefined, () => [bluewater]);
+    f.type("Company *", "blue");
+    fireEvent.click(await within(f.dialog).findByRole("button", { name: /Bluewater Logistics/ }));
+    expect(within(f.dialog).getByText("Dana Lim")).toBeTruthy();
+    f.save();
+    await waitFor(() => { expect(f.sent()).toEqual([{ version: 1, set: [{ field: "company", value: BLUEWATER }] }]); });
+  });
+
   it("brings back the contact chosen here with their company, and JobAdder's own with JobAdder's", async () => {
     const contoh: typeof bluewater = { id: id("n"), name: "Contoh Logistik Sdn Bhd", detail: null, where: "waiting" };
     const f = await edit(record({ item: DRIVER, version: 6, editable: [
