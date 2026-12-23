@@ -27,11 +27,19 @@ import (
 
 type jobadderCandidates struct{ c *candidates.Module }
 
-func (j jobadderCandidates) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in jobadder.Incoming) (jobadder.Brought, error) {
-	b, err := j.c.BringIn(ctx, tx, p, candidates.Archived{FirstName: in.FirstName, LastName: in.LastName, Email: in.Email,
+func (j jobadderCandidates) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in jobadder.Incoming, others ...jobadder.Incoming) (jobadder.Brought, error) {
+	records := make([]candidates.Archived, len(others))
+	for i, o := range others {
+		records[i] = archivedOf(o)
+	}
+	b, err := j.c.BringIn(ctx, tx, p, archivedOf(in), records...)
+	return jobadder.Brought{CandidateID: b.CandidateID, Joined: b.Joined, By: b.By, Filled: b.Filled, Flagged: b.Flagged}, err
+}
+
+func archivedOf(in jobadder.Incoming) candidates.Archived {
+	return candidates.Archived{FirstName: in.FirstName, LastName: in.LastName, KnownName: in.KnownName, Email: in.Email,
 		Phone: in.Phone, AltPhone: in.AltPhone, LinkedinURL: in.LinkedinURL, CurrentTitle: in.CurrentTitle,
-		CurrentCompany: in.CurrentCompany, Location: in.Location})
-	return jobadder.Brought{CandidateID: b.CandidateID, Joined: b.Joined, By: b.By, Filled: b.Filled}, err
+		CurrentCompany: in.CurrentCompany, Location: in.Location}
 }
 
 // InHyPlug says who archive people already are, by the one duplicate
@@ -39,7 +47,7 @@ func (j jobadderCandidates) BringIn(ctx context.Context, tx pgx.Tx, p authz.Prin
 func (j jobadderCandidates) InHyPlug(ctx context.Context, tx pgx.Tx, people []jobadder.Looking) ([]jobadder.Match, error) {
 	looking := make([]candidates.Looking, len(people))
 	for i, p := range people {
-		looking[i] = candidates.Looking{FirstName: p.FirstName, LastName: p.LastName, Emails: p.Emails, Phones: p.Phones, LinkedinProfile: p.LinkedinProfile}
+		looking[i] = candidates.Looking(p)
 	}
 	found, err := j.c.ArchiveMatches(ctx, tx, looking)
 	out := make([]jobadder.Match, len(found))
@@ -49,7 +57,13 @@ func (j jobadderCandidates) InHyPlug(ctx context.Context, tx pgx.Tx, people []jo
 	return out, err
 }
 
-func (jobadderCandidates) SameName(a, b string) bool { return candidates.SameName(a, b) }
+func (jobadderCandidates) SameName(a, b string) bool    { return candidates.SameName(a, b) }
+func (jobadderCandidates) AnotherName(a, b string) bool { return candidates.AnotherName(a, b) }
+
+func (j jobadderCandidates) WhoIs(ctx context.Context, tx pgx.Tx, candidateID string) (jobadder.Looking, error) {
+	who, err := j.c.WhoIs(ctx, tx, candidateID)
+	return jobadder.Looking(who), err
+}
 
 type jobadderDocuments struct{ d *documents.Module }
 
@@ -57,12 +71,13 @@ type jobadderDocuments struct{ d *documents.Module }
 // the profile has no room for, of a kind HyPlug does not take, too large to
 // upload, or with a virus in it stays on the archive page (""). It came
 // with an import: no paid AI reads it (documents.AddImported).
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known jobadder.Answered, waited bool) (string, func(), error) {
-	if int64(len(data)) > j.d.MaxUploadBytes() {
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv jobadder.CVIn) (string, func(), error) {
+	if int64(len(cv.Data)) > j.d.MaxUploadBytes() {
 		return "", nil, nil
 	}
-	id, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", fileName, data,
-		documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers, Waited: waited})
+	id, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
+		documents.Imported{TextSHA256: cv.Known.TextSHA256, Answers: cv.Known.Answers, Waited: cv.Waited,
+			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {

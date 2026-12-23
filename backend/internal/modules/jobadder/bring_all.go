@@ -10,7 +10,11 @@ package jobadder
 // is said before it starts (bring_all_plan.go).
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,6 +39,13 @@ type BringAllRun struct {
 	// Who started it, who the rest are brought in as, who paused it ("" itself) and who stopped it.
 	StartedName, RunsAsName, PausedName, EndedName string
 	PausedMessage                                  *string
+	Owned                                          []Owned // the new candidates, by whose they are, the most first
+}
+
+// Owned is how many of the new candidates are someone's.
+type Owned struct {
+	ID, Name string
+	Made     int
 }
 
 func done(r store.JobadderBringRun) int { return int(r.Made + r.Joined + r.Refused) }
@@ -87,6 +98,10 @@ func (s *Service) StartBringAll(ctx context.Context, p authz.Principal) (BringAl
 		if err == nil && (going(last) || last.Status == "paused") {
 			return bringAllBusy(last.ID)
 		}
+		seen, err := besideNoImport(ctx, q)
+		if err != nil {
+			return err
+		}
 		left, err := q.CountJobadderToBring(ctx)
 		if err != nil {
 			return err
@@ -97,7 +112,8 @@ func (s *Service) StartBringAll(ctx context.Context, p authz.Principal) (BringAl
 		if err := s.checkRoom(ctx, q, int(left)); err != nil {
 			return err
 		}
-		run, err := q.InsertJobadderBringRun(ctx, store.InsertJobadderBringRunParams{UserID: p.UserID, People: left, PerMinute: last.PerMinute})
+		run, err := q.InsertJobadderBringRun(ctx, store.InsertJobadderBringRunParams{UserID: p.UserID, People: left, PerMinute: last.PerMinute,
+			ImportSeen: seen})
 		if err != nil {
 			return err
 		}
@@ -207,6 +223,10 @@ func (s *Service) ResumeBringAll(ctx context.Context, p authz.Principal, id stri
 		if run.Status != "paused" {
 			return run, ended(run)
 		}
+		seen, err := besideNoImport(ctx, q)
+		if err != nil {
+			return run, err
+		}
 		left, err := q.CountJobadderToBring(ctx)
 		if err != nil {
 			return run, err
@@ -215,7 +235,7 @@ func (s *Service) ResumeBringAll(ctx context.Context, p authz.Principal, id stri
 			return run, err
 		}
 		was := run.RunsAs
-		if run, err = q.ResumeJobadderBringRun(ctx, store.ResumeJobadderBringRunParams{ID: id, RunsAs: p.UserID}); err != nil {
+		if run, err = q.ResumeJobadderBringRun(ctx, store.ResumeJobadderBringRunParams{ID: id, RunsAs: p.UserID, ImportSeen: seen}); err != nil {
 			return run, err
 		}
 		if err := queueBringAll(ctx, tx, p.TenantID, id); err != nil {
@@ -290,6 +310,11 @@ func (s *Service) bringAllView(ctx context.Context, tx pgx.Tx, run store.Jobadde
 			ids = append(ids, *id)
 		}
 	}
+	var owners map[string]int
+	if err := json.Unmarshal(run.Owners, &owners); err != nil {
+		return v, err
+	}
+	ids = slices.AppendSeq(ids, maps.Keys(owners))
 	names, err := s.deps.Users.UserNames(ctx, tx, ids)
 	if err != nil {
 		return v, err
@@ -304,6 +329,10 @@ func (s *Service) bringAllView(ctx context.Context, tx pgx.Tx, run store.Jobadde
 		return "Someone who has left"
 	}
 	v.StartedName, v.RunsAsName, v.PausedName, v.EndedName = name(&run.StartedBy), name(&run.RunsAs), name(run.PausedBy), name(run.EndedBy)
+	for id, made := range owners {
+		v.Owned = append(v.Owned, Owned{ID: id, Name: name(&id), Made: made})
+	}
+	slices.SortFunc(v.Owned, func(a, b Owned) int { return cmp.Or(b.Made-a.Made, strings.Compare(a.ID, b.ID)) })
 	if v.CVsWaiting, err = s.deps.Documents.ImportedWaiting(ctx, tx); err != nil {
 		return v, err
 	}

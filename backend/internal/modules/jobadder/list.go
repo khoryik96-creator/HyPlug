@@ -25,7 +25,7 @@ const (
 	ShowAll      = "all"
 	ShowNew      = "new"       // not in HyPlug yet: no one matches
 	ShowInHyPlug = "in_hyplug" // the same email or LinkedIn, or phone and name
-	ShowPossible = "possible"  // only the same phone, another name
+	ShowPossible = "possible"  // the same email, LinkedIn or phone, another name
 )
 
 // listScan is how many archive people one request of the list reads at most.
@@ -67,9 +67,9 @@ func (k keyed) found() Found {
 }
 
 func (k keyed) looking() Looking {
-	l := Looking{FirstName: k.first, LastName: k.last}
+	l := Looking{Name: knownName(k.first + " " + k.last)}
 	if k.cvName != nil { // the name they will be brought in by
-		l.FirstName, l.LastName = splitName(*k.cvName)
+		l.Name = knownName(*k.cvName)
 	}
 	// The email and phones they will be brought in with (Accepted.Apply).
 	if email := k.email; k.cvEmail != nil || email != nil {
@@ -147,6 +147,27 @@ func (s *Service) list(ctx context.Context, tx pgx.Tx, q, show string, after, li
 		}
 	}
 	return out, &pos, nil
+}
+
+// RecordsOf are the records someone in HyPlug came from (none: they did not
+// come from JobAdder): what did not come along (older CVs, pay, the files of
+// their notes) is found there.
+func (s *Service) RecordsOf(ctx context.Context, p authz.Principal, candidateID string) ([]Shown, error) {
+	out := []Shown{}
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		ids, err := q.JobadderPeopleOfCandidate(ctx, candidateID)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		rows, err := q.JobadderPeopleKeys(ctx, ids)
+		for _, r := range rows {
+			out = append(out, Shown{Found: keyed{id: r.ID, jobadderID: r.JobadderID, first: r.FirstName, last: r.LastName, email: r.Email, phone: r.Phone,
+				mobile: r.Mobile, title: r.CurrentTitle, employer: r.CurrentEmployer, lastActive: r.LastActiveAt, candidateID: r.CandidateID}.found()})
+		}
+		return err
+	})
+	return out, err
 }
 
 // shown says whether the list's filter keeps someone.

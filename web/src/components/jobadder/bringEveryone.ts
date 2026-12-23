@@ -9,6 +9,7 @@ import { jobadderKey } from "../../api/keys";
 export type BringRun = Schemas["JobadderBringRun"];
 export type BringPlan = Schemas["JobadderBringAllPlan"];
 export type BringChange = "pause" | "resume" | "stop";
+type BringPerson = Schemas["JobadderBringPerson"];
 
 export const bringRunKey = [...jobadderKey, "bring-all"] as const;
 export const bringPlanKey = [...jobadderKey, "bring-all-plan"] as const;
@@ -101,10 +102,12 @@ export function checkFirst(p: BringPlan): string | null {
   return `${todo.length > 0 ? `${todo.join(", ")} and ${last}` : last}. They would come in with the details JobAdder has, wrong names included, and the check cannot fix them afterwards.`;
 }
 
+const backups = (p: BringPlan) => (p.backupsKept === 1 ? "nightly backup" : `${num(p.backupsKept)} nightly backups`);
+
 /** What it takes on the server's disk, and what the nightly backups take with it. */
 export function roomText(p: BringPlan): string {
   const free = p.freeBytes === null ? " on HyPlug's server" : ` of the ${room(p.freeBytes)} free on HyPlug's server`;
-  return `About ${room(p.needBytes)}${free}. The backups grow with it: the next one takes about ${room(p.backupBytes)} more.`;
+  return `About ${room(p.needBytes)}${free}. The ${backups(p)} kept will take about ${room(p.backupBytes)} more${p.backupsKept === 1 ? "" : " in all"}.`;
 }
 
 /** Why it cannot start, or what would go wrong, for lack of room; null: there is enough. */
@@ -112,7 +115,16 @@ export function noRoomText(p: BringPlan): string | null {
   if (!p.enoughRoom) {
     return `There is not enough room on HyPlug's server: ${room(p.freeBytes ?? 0)} is free, this takes about ${room(p.needBytes)}, and ${room(p.keepFreeBytes)} has to stay free. Make room first.`;
   }
-  if (!p.enoughForBackup) return `The next nightly backup would not fit on the server: it needs about ${room(p.backupBytes)} more. Make room first, or that backup fails.`;
+  if (!p.enoughForBackup) {
+    return `The nightly backups would soon not fit on the server: the ${num(p.backupsKept)} kept need about ${room(p.backupBytes)} more. Make room first, or one of the next backups fails.`;
+  }
+  return null;
+}
+
+/** Why an import has to end first (it writes people before their notes and CVs); null: nothing to wait for. */
+export function importText(p: BringPlan): string | null {
+  if (p.importRunning) return "JobAdder data is being imported now, and people come in before their notes and CVs. This can start once that is done.";
+  if (p.importUnfinished) return "The last JobAdder import stopped before everyone's notes and CVs were in. Run it again first: anyone brought in without theirs stays without them.";
   return null;
 }
 
@@ -136,6 +148,7 @@ export function endedText(r: BringRun): string {
 export function nowText(r: BringRun): string {
   if (r.waitingFor === "batch") return "Waiting a moment: a colleague is bringing some people in, and theirs go first.";
   if (r.waitingFor === "scanner") return "Waiting for the virus scanner to answer. It goes on by itself once it does.";
+  if (r.waitingFor === "import") return "Waiting for a JobAdder import to put everyone's notes and CVs in. It goes on by itself after that.";
   if (r.minutesLeft !== null && r.left > 0) return `${aboutTime(r.minutesLeft).replace("about", "About")} left.`;
   if (r.status === "queued") return doneOf(r) === 0 ? "About to start…" : "About to go on…";
   return "Working out how long is left…";
@@ -147,6 +160,24 @@ export function cvsText(r: BringRun): string {
   const found = "Until a CV is read, its person is found by name and details, not by the words in it.";
   if (r.cvsWaiting > r.filesAdded) return `${count(r.cvsWaiting, "CV is", "CVs are")} still to be read. ${found}`;
   return `${num(r.filesAdded - r.cvsWaiting)} of their ${count(r.filesAdded, "CV", "CVs")} read so far. ${found}`;
+}
+
+/** Whose the new candidates are: each one's who ran it, for those made meanwhile. */
+export function ownersText(r: BringRun): string {
+  const [first, ...more] = r.owners;
+  const owns = (p: BringPerson) => (p.you ? "You own" : `${p.name} owns`);
+  if (!first || (more.length === 0 && first.person.id === r.runsAs.id)) {
+    return first || underWay(r) ? `${owns(r.runsAs)} the new candidates.` : "";
+  }
+  const each = [`${owns(first.person)} ${num(first.made)} of the new candidates`, ...more.map((o) => `${o.person.you ? "you" : o.person.name} ${num(o.made)}`)];
+  return `${each.join(", ")}.${underWay(r) ? ` Those from now on are ${r.runsAs.you ? "yours" : `${r.runsAs.name}'s`}.` : ""}`;
+}
+
+/** The résumés that did not come along, and where they are (TheirJobAdderRecord); "" when all did. */
+export function leftText(r: BringRun): string {
+  if (r.resumesLeft === 0) return "";
+  return `${count(r.resumesLeft, "older or very large CV", "older or very large CVs")} did not come along: a candidate keeps the newest four. `
+    + "The CV tab of the candidate says where the others are.";
 }
 
 const STILL_MS = 5 * 60_000;

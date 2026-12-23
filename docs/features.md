@@ -462,7 +462,9 @@ pair of candidates who look like one person, newest first, side by side with
 why: the same phone (either number), email (either, any case) or LinkedIn
 profile, the same name, a name at least 60% alike (as a candidate's page
 warns), and the pairs the duplicate check put on the list to review (with how
-the newer one came in). What matches is marked on both sides. **Merge into
+the newer one came in; "same email in JobAdder" for someone brought in from
+the archive without the email this one has, 1.261.0). What matches is marked
+on both sides. **Merge into
 this one** on the one to keep merges the other into them (the merge above);
 **Not the same person** takes the pair off the list for good
 (`candidate_not_duplicate`). A number, email or name shared by more than five
@@ -514,11 +516,16 @@ the whole record as extracted. **Bring into HyPlug** (`candidates:create`)
 runs the one duplicate check: the candidate already here (the same email or
 LinkedIn, or phone with a name that agrees) is joined, only their empty
 fields filled (a role that may not change candidates is refused, naming
-them); otherwise a new candidate is made (a phone
-with another name puts the two on Possible duplicates). Their notes come over
+them); otherwise a new candidate is made. Someone with the email, LinkedIn or
+phone of a candidate with clearly another name (a family's, an office's or a
+made-up address) is a candidate of their own, without that email, and the two
+are put on Possible duplicates (1.261.0; an email or LinkedIn joined them
+before). Someone in the Bin is refused, saying so. Their notes come over
 as notes (the first line says "From JobAdder", what kind, who and the day
-written; dated the day they are brought in) and their résumés as CVs while
-the profile has room (other files stay on the archive page; JobAdder's pay is
+written; dated the day they are brought in) and their newest résumés, by
+JobAdder's dates, as CVs while the profile has room for four, behind the CVs
+added here that are newer (other files stay on the archive page, which the
+candidate's CV tab links to; JobAdder's pay is
 not copied); the archive page then says "Brought into
 HyPlug on …" with a link, and the candidate's history says who brought them
 in. A person is brought in once. JobAdder's dates never send an email or start
@@ -599,7 +606,7 @@ brought in yet, most recently active first, searchable by name, email or
 phone, with the filters **Not in HyPlug yet**, **Already in HyPlug** and
 **Possible match**. Each person (there and on their page) says **Already in
 HyPlug (same email / LinkedIn profile / phone and name)** with a link to the
-candidate, or **Possible match** (same phone, another name), and **Also in
+candidate, or **Possible match** (one of them, another name), and **Also in
 JobAdder ×N** when JobAdder kept them more than once; their page lists those
 records ("Also in JobAdder as"), and bringing one in brings them all in as
 one candidate. Those with `candidates:create` bring in the people ticked, or
@@ -607,11 +614,15 @@ all matching (up to 200), in the background, with a summary of those made,
 joined and refused (and why). **Bring in everyone** (owners and admins, 1.261.0)
 brings everyone left in the archive in with one press, on the same page
 (Import, then The archive). It first asks, with how many, how long, the room
-it takes on the disk and in the backups, résumés not checked yet and fixes
-still to decide on (with the way to the Archive CV check), who will own them,
-and that there is no undo for all at once; then the page shows every owner
-and admin how far it is, with Pause, Go on and Stop, the time left and those
-not brought in with why. Everyone else sees nothing of it. It goes on after a
+it takes on the disk and in all the backups kept, résumés not checked yet and
+fixes still to decide on (with the way to the Archive CV check), who will own
+them, what happens to people deleted from HyPlug, and that there is no undo
+for all at once; then the page shows every owner
+and admin how far it is, with Pause, Go on and Stop, the time left, those
+not brought in with why, how many are on Possible duplicates, how many CVs
+did not come along, and who owns how many of the new candidates. Everyone
+else sees nothing of it. It cannot start while a JobAdder import goes on, and
+waits for one that starts meanwhile. It goes on after a
 restart, never gets in the way of other work, uses no paid AI, sends no
 webhook, and tells whoever started it with the bell when it ends or pauses
 ([how](jobadder-migration.md)). Whoever runs the server can import with
@@ -3290,7 +3301,8 @@ the ad you are viewing, and AI-suggested titles.
   for 30 days, hidden everywhere at once by the database (lists, searches,
   counts, the pipeline), where it can be restored; then it is deleted for good
   with its CVs, notes, pipeline entries and what the AI assistant said about
-  it (and its applications). Deleting a company asks about its
+  it (and its applications), and a candidate from the JobAdder archive too,
+  however they came into HyPlug (1.261.0). Deleting a company asks about its
   contacts and jobs: move them to another company you choose, or delete them
   with it. A record with a placement is never deleted (placements and invoices
   are money records). Deleting, restoring and the final deletion are recorded

@@ -17,12 +17,27 @@ SELECT id::text, first_name::text, last_name::text FROM app_candidates_with_phon
 -- name: LockCandidatePhone :exec
 SELECT pg_advisory_xact_lock(hashtextextended('candidate phone ' || app_current_tenant() || ' ' || @phone::text, 0));
 
--- A new candidate with the same phone as one already here and another name:
--- the pair is put on the list to review (once).
+-- A new candidate with the same phone (or the email JobAdder has for them) as
+-- one already here and another name: the pair is put on the list to review
+-- (once). Not when five are on it with that one already for the same: an
+-- office's number, a made-up address (CandidateDuplicatePairs leaves those
+-- shared by more than five out too).
 -- name: AddDuplicateReview :execrows
 INSERT INTO candidate_duplicate_review (tenant_id, candidate_id, other_id, reason, via)
-VALUES (app_current_tenant(), @candidate_id, @other_id, @reason, @via)
+SELECT app_current_tenant(), @candidate_id::text, @other_id::text, @reason::text, @via::text
+WHERE (SELECT count(*) FROM candidate_duplicate_review d WHERE d.other_id = @other_id::text AND d.reason = @reason::text) < 5
 ON CONFLICT (tenant_id, candidate_id, other_id) DO NOTHING;
+
+-- Who in the Bin has one of these emails, this LinkedIn profile, or (by_phone)
+-- only one of these numbers, with their names (compared, never shown).
+-- name: CandidatesInBin :many
+SELECT first_name::text, last_name::text, by_phone::boolean
+FROM app_candidates_in_bin(@emails::text[], @linkedin_url::text, @phones::text[]);
+
+-- What tells who a candidate is (also one in the Bin, for who may see it).
+-- name: CandidateIdentity :one
+SELECT first_name, last_name, email, alt_email, phone, alt_phone, coalesce(app_linkedin_profile(linkedin_url), '')::text AS profile
+FROM candidate WHERE id = @id;
 
 -- Candidates › Possible duplicates (1.192.0, part 2): every pair of candidates
 -- that look like one person, with why, newest first, leaving out pairs someone
@@ -31,8 +46,8 @@ ON CONFLICT (tenant_id, candidate_id, other_id) DO NOTHING;
 -- (either of two), email (either of two, any case) or LinkedIn profile, or the
 -- same name (as SimilarCandidates normalises it), across everyone; a name at
 -- least 60% alike (SimilarCandidates' rule) for the newest 300 candidates
--- against everyone; and the pairs on the review list (part 1: same phone,
--- another name), with how the newer one came in. A number, email or name
+-- against everyone; and the pairs on the review list (part 1: same phone or
+-- email, another name), with how the newer one came in. A number, email or name
 -- shared by more than five candidates (an office line) is left out.
 -- name: CandidateDuplicatePairs :many
 WITH vals AS (

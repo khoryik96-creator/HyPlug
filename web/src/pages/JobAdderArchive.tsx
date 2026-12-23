@@ -1,8 +1,8 @@
 // The JobAdder archive list (1.205.0): everyone kept from JobAdder and not
 // brought into HyPlug yet, most recently active first, found by name, email
-// or phone. Each says whether they are in HyPlug already (the same email or
-// LinkedIn profile, or the same phone and a name that agrees, linking to
-// that candidate) or a possible match, and whether JobAdder kept them more
+// or phone. Each says whether they are in HyPlug already (the same email,
+// LinkedIn profile or phone and a name that agrees, linking to that
+// candidate) or a possible match, and whether JobAdder kept them more
 // than once. Many can be brought in at once (see BringMany). Someone their
 // CV renamed shows the CV's name with JobAdder's beside it, and a search by
 // JobAdder's name also finds them once brought in, opening the candidate

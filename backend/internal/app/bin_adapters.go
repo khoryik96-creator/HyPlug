@@ -96,9 +96,9 @@ type binFiles struct {
 }
 
 // PurgeCandidate deletes a candidate's CVs for good, and the JobAdder
-// archive's record of them if they were brought in from it (1.196.0), so a
-// person deleted for good is not found again there: the stored files of both
-// to remove.
+// archive's records of them, whether they were brought in from it (1.196.0)
+// or not (1.261.0), so a person deleted for good is neither found again
+// there nor brought in again: the stored files of both to remove.
 func (a binFiles) PurgeCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
 	keys, err := a.Module.PurgeCandidate(ctx, tx, candidateID)
 	if err != nil {

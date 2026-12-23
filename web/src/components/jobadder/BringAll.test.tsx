@@ -38,28 +38,50 @@ describe("Bring in everyone: offered, asked once, started once", () => {
     await show();
     const rows = within(await ask()).getAllByRole("definition").map((d) => d.textContent);
     expect(rows).toEqual([
-      "Anyone already in HyPlug (same email or LinkedIn profile, or same phone and name) is joined to their candidate. The rest become new candidates, with their notes and CVs.",
+      "Anyone already in HyPlug (same email, LinkedIn profile or phone, and the same name) is joined to their candidate. The rest become new candidates, with their notes and newest CVs; "
+        + "one with the email or phone of someone with another name is also put on Possible duplicates.",
+      "Those in HyPlug's Bin are not brought in. Those deleted for good before this update may come back if JobAdder has them: HyPlug kept nothing to know them by.",
       "You (Dana Lim) will own all the new candidates, and HyPlug cannot change many owners at once. If another owner or admin should have them, let them press this button instead.",
       "About 40 minutes, in the background: everyone can keep working. Their CVs are read along the way.",
       "None: no paid AI is used. Nobody is emailed.",
-      "About 366 MB of the 10 GB free on HyPlug's server. The backups grow with it: the next one takes about 49 MB more.",
+      "About 366 MB of the 10 GB free on HyPlug's server. The 14 nightly backups kept will take about 512 MB more in all.",
       "There is no undo for all of them at once. Try some first: press Cancel, then Bring in all matching (up to 200), and look at a few of them.",
     ]);
     expect(screen.queryByText(/Check their résumés first/)).toBeNull();
   });
 
-  it("asks to check the résumés first, with the way there, and says when an import is still running", async () => {
-    await show({ plan: plan({ notChecked: 516, checking: 2, fixesWaiting: 1, importRunning: true, cvMinutes: 380 }) });
+  it("asks to check the résumés first, with the way there", async () => {
+    await show({ plan: plan({ notChecked: 516, checking: 2, fixesWaiting: 1, cvMinutes: 380 }) });
     const dialog = await ask();
     expect(dialog.textContent).toContain("Check their résumés first. 516 people have résumés the Archive CV check has not read yet, 2 résumés are being read by it now and "
       + "1 person has a fix waiting for your decision. They would come in with the details JobAdder has, wrong names included, and the check cannot fix them afterwards.");
     expect(within(dialog).getByRole("link", { name: "Open the Archive CV check" }).getAttribute("href")).toMatch(/^#\//);
-    expect(dialog.textContent).toContain("JobAdder data is still being imported. Wait until that is done");
     expect(dialog.textContent).toContain("Reading all their CVs takes longer, about 6 hours 15 minutes: until then search finds people by name and details");
+    expect(dialog.textContent).not.toContain("import");
     expect(button("Bring in 5,995 people").disabled).toBe(false);
   });
 
-  it("does not start without room on the server, and warns when the next backup would not fit", async () => {
+  it("does not start while an import goes on, and says when the last one was cut short", async () => {
+    const { server } = await show({ plan: plan({ importRunning: true }) });
+    const { sent } = presses(() => failure("JOBADDER_TRANSFER_BUSY", "JobAdder data is being imported now. Press it again once that is done.", {}, 409));
+    let dialog = await ask();
+    expect(dialog.textContent).toContain("JobAdder data is being imported now, and people come in before their notes and CVs. This can start once that is done.");
+    expect(within(dialog).getByRole("link", { name: "Open JobAdder import" }).getAttribute("href")).toBe("#/settings/jobadder-import");
+    expect(button("Bring in 5,995 people").disabled).toBe(true);
+    fireEvent.click(button("Cancel"));
+    server.plan = plan({ importUnfinished: true });
+    dialog = await ask();
+    expect(dialog.textContent).toContain("The last JobAdder import stopped before everyone's notes and CVs were in. Run it again first: anyone brought in without theirs stays without them.");
+    // One that began after the question opened: the server refuses, and the question says so once.
+    server.plan = plan({ importRunning: true });
+    fireEvent.click(button("Bring in 5,995 people"));
+    await pass(800);
+    expect(sent()).toEqual(["bring-all"]);
+    expect(dialog.textContent?.match(/is being imported now/g)).toHaveLength(1);
+    expect(button("Bring in 5,995 people").disabled).toBe(true);
+  });
+
+  it("does not start without room on the server, and warns when the backups kept would not fit", async () => {
     const small = { needBytes: 9.5 * 1024 ** 3, freeBytes: 10 * 1024 ** 3 };
     const { server } = await show({ plan: plan({ ...small, enoughRoom: false }) });
     let dialog = await ask();
@@ -68,7 +90,7 @@ describe("Bring in everyone: offered, asked once, started once", () => {
     fireEvent.click(button("Cancel"));
     server.plan = plan({ enoughForBackup: false });
     dialog = await ask();
-    expect(dialog.textContent).toContain("The next nightly backup would not fit on the server");
+    expect(dialog.textContent).toContain("The nightly backups would soon not fit on the server: the 14 kept need about 512 MB more. Make room first, or one of the next backups fails.");
     expect(button("Bring in 5,995 people").disabled).toBe(false);
   });
 

@@ -65,6 +65,9 @@ func (s *Service) StartBatch(ctx context.Context, p authz.Principal, ids []strin
 	var out Batch
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := notWhileImporting(ctx, q); err != nil {
+			return err
+		}
 		if matching != nil {
 			found, _, err := s.list(ctx, tx, matching.Q, matching.Show, 0, batchMax, batchScan)
 			if err != nil {

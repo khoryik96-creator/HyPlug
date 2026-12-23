@@ -3,11 +3,23 @@
 -- name: NewDocumentID :one
 SELECT new_id('doc')::text AS id;
 
+-- A CV from an archive, put among the candidate's by the date it has there
+-- (at; none: behind them all), and behind the one added just before it: an old
+-- CV never passes for their newest. Its id is made from that date too, as
+-- which is the newest is asked by either.
+-- name: PlaceArchivedDocument :one
+SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
+FROM (SELECT least(now(),
+  coalesce(sqlc.narg(at)::timestamptz, (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id), now()),
+  (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = @behind::text)) AS at) m;
+
 -- name: InsertDocument :one
 -- created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
 -- imported: it came with an import (AddImported): the free rules alone read it (read_free), until a person asks.
-INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free)
-VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by, @imported, @imported)
+-- created_at: now, or an archive's date (PlaceArchivedDocument).
+INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free, created_at)
+VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by, @imported, @imported,
+  coalesce(sqlc.narg(created_at)::timestamptz, now()))
 RETURNING *;
 
 -- name: GetDocument :one

@@ -23,7 +23,11 @@ type BringAllPlan struct {
 	NotChecked, Checking, FixesWaiting int
 	PerMinute, Minutes, CVMinutes      int
 	Room                               room
-	ImportRunning                      bool
+	ImportRunning, ImportUnfinished    bool
+}
+
+func (s *Service) filesToBring(ctx context.Context, q *store.Queries) (store.JobadderBringAllFilesRow, error) {
+	return q.JobadderBringAllFiles(ctx, store.JobadderBringAllFilesParams{MaxBytes: s.cvLimit(), Kept: int32(s.deps.CVsKept)}) //nolint:gosec // a few
 }
 
 // PlanBringAll is what a run started now would do.
@@ -31,17 +35,17 @@ func (s *Service) PlanBringAll(ctx context.Context, p authz.Principal) (BringAll
 	var out BringAllPlan
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		cvs, err := q.JobadderCvCounts(ctx)
+		cvs, err := q.JobadderCvCounts(ctx, s.cvLimit())
 		if err != nil {
 			return err
 		}
-		files, err := q.JobadderBringAllFiles(ctx)
+		files, err := s.filesToBring(ctx, q)
 		if err != nil {
 			return err
 		}
-		out = BringAllPlan{People: int(cvs.People), WithResume: int(cvs.WithFiles), Files: int(files.Files), FileBytes: files.Bytes,
-			NotChecked: max(0, int(cvs.WithFiles-cvs.Read-cvs.Reading-cvs.Failed)), Checking: int(cvs.Reading), FixesWaiting: int(files.FixesWaiting),
-			PerMinute: perMinuteFirst, CVMinutes: minutesFor(int(cvs.WithFiles), cvsPerMinute), Room: s.roomOf(int(cvs.People), files)}
+		out = BringAllPlan{People: int(cvs.People), WithResume: int(cvs.WithResume), Files: int(files.Files), FileBytes: files.Bytes,
+			NotChecked: max(0, int(cvs.WithResume-cvs.Read-cvs.Reading-cvs.Failed)), Checking: int(cvs.Reading), FixesWaiting: int(files.FixesWaiting),
+			PerMinute: perMinuteFirst, CVMinutes: minutesFor(int(files.Files), cvsPerMinute), Room: s.roomOf(int(cvs.People), files)}
 		last, err := q.LastJobadderBringRun(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -50,7 +54,11 @@ func (s *Service) PlanBringAll(ctx context.Context, p authz.Principal) (BringAll
 			out.PerMinute = int(*last.PerMinute)
 		}
 		out.Minutes = minutesFor(out.People, out.PerMinute)
-		out.ImportRunning, err = q.ActiveJobadderTransferRun(ctx)
+		if out.ImportRunning, err = q.JobadderImportGoing(ctx); err != nil {
+			return err
+		}
+		imports, err := q.JobadderImportNow(ctx)
+		out.ImportUnfinished = imports.Unfinished != ""
 		return err
 	})
 	return out, err
@@ -58,14 +66,14 @@ func (s *Service) PlanBringAll(ctx context.Context, p authz.Principal) (BringAll
 
 func (s *Service) roomOf(people int, files store.JobadderBringAllFilesRow) room {
 	here := s.deps.BackupDir == "" || sameDisk(s.deps.FilesDir, s.deps.BackupDir)
-	return roomFor(people, int(files.WordFiles), files.Bytes, s.freeRoom(), s.bringAll.KeepFree, here)
+	return roomFor(people, int(files.WordFiles), files.Bytes, s.freeRoom(), s.bringAll.KeepFree, s.deps.BackupsKept, here)
 }
 
 func (s *Service) freeRoom() int64 { return s.bringAll.Free(s.deps.FilesDir) }
 
 // checkRoom refuses a run whose people would not fit on the disk.
 func (s *Service) checkRoom(ctx context.Context, q *store.Queries, people int) error {
-	files, err := q.JobadderBringAllFiles(ctx)
+	files, err := s.filesToBring(ctx, q)
 	if err != nil {
 		return err
 	}

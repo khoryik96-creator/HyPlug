@@ -88,7 +88,7 @@ function PairCard({ pair, onMerged }: { pair: Pair; onMerged: (kept: Side, dup: 
   return (
     <li className="panel dupe-pair">
       <div className="dupe-pair-head">
-        <span className="dupe-why">{pair.reasons.map((r) => REASON[r]).join(", ")}</span>
+        <span className="dupe-why">{pair.reasons.map((r) => (r === "same_email" && pair.via === "jobadder" ? "same email in JobAdder" : REASON[r])).join(", ")}</span>
         {pair.via && <span className="muted small">Flagged when {pair.b.fullName} was added {VIA[pair.via] ?? ""}</span>}
       </div>
       <div className="dupe-sides">

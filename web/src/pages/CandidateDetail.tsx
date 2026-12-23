@@ -26,6 +26,7 @@ import { useCallSavedLine } from "../components/savedCalls";
 import { QuickIndustries, QuickSpecialization, QuickWords } from "../components/ProfileQuickEdit";
 import { History } from "../components/History";
 import { Owner } from "../components/Owner";
+import { TheirJobAdderRecord } from "../components/jobadder/TheirRecord";
 import { Timeline } from "../components/Timeline";
 import { SalaryPanel } from "../components/SalaryPanel";
 import { SimilarCandidates } from "../components/SimilarCandidates";
@@ -106,8 +107,10 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
       <History candidate={c} canEdit={canUpdate} />
       <PrivacyPanel candidateId={c.id} candidateName={c.fullName} permissions={permissions} />
     </> },
-    ...(permissions.includes("documents:read") ? [{ id: "cv" as const, label: "CV & files", content:
-      <Documents candidate={c} canUpload={permissions.includes("documents:create")} canEdit={mayUpdate} permissions={permissions} /> }] : []),
+    ...(permissions.includes("documents:read") ? [{ id: "cv" as const, label: "CV & files", content: <>
+      <Documents candidate={c} canUpload={permissions.includes("documents:create")} canEdit={mayUpdate} permissions={permissions} />
+      <TheirJobAdderRecord candidateId={c.id} />
+    </> }] : []),
     ...(permissions.includes("pipeline:read") ? [{ id: "jobs" as const, label: "Jobs", content: <>
       <CandidateApplications candidateId={c.id} candidateName={[c.firstName, c.lastName].filter(Boolean).join(" ")} canUpdate={permissions.includes("pipeline:update")} permissions={permissions} />
       <StageMoves candidateId={c.id} title="Stage history" limit={50} />

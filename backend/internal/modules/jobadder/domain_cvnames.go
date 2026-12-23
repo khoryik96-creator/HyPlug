@@ -111,6 +111,17 @@ func looksLikeName(name string) bool {
 	return false
 }
 
+// knownName is a JobAdder name as far as it is a person's: without a file's
+// words, "" for one that is none (an email, a file's name, the id someone
+// without a name is shown by). Two people are told apart by it.
+func knownName(name string) string {
+	name, _ = withoutJunk(squeeze(name))
+	if !looksLikeName(name) {
+		return ""
+	}
+	return name
+}
+
 // withoutJunk is a JobAdder name without the words that are a file's name,
 // not a person's ("Resume", "CV", "Final", "Updated", a year, the
 // placeholder's), and whether it had any. An email, a file's name with its

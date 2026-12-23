@@ -37,7 +37,7 @@ func (h *HTTP) PlanJobadderBringAll(ctx context.Context, _ api.PlanJobadderBring
 	return api.PlanJobadderBringAll200JSONResponse{People: plan.People, WithResume: plan.WithResume, Files: plan.Files, FilesBytes: plan.FileBytes,
 		NotChecked: plan.NotChecked, Checking: plan.Checking, FixesWaiting: plan.FixesWaiting, OwnerName: p.Name, PerMinute: plan.PerMinute,
 		Minutes: plan.Minutes, CvMinutes: plan.CVMinutes, NeedBytes: r.Need, FreeBytes: orNull(free), KeepFreeBytes: r.Keep, EnoughRoom: r.Enough(), BackupBytes: r.Backup,
-		EnoughForBackup: r.ForBackup(), ImportRunning: plan.ImportRunning}, nil
+		BackupsKept: r.Backups, EnoughForBackup: r.ForBackup(), ImportRunning: plan.ImportRunning, ImportUnfinished: plan.ImportUnfinished}, nil
 }
 
 // StartJobadderBringAll handles POST /v1/jobadder/bring-all.
@@ -109,8 +109,13 @@ func bringRunToAPI(r BringAllRun, me string) api.JobadderBringRun {
 		return nullable.NewNullableWithValue(api.JobadderBringPerson{Id: *id, Name: name, You: *id == me})
 	}
 	row := r.JobadderBringRun
+	owners := make([]api.JobadderBringOwner, len(r.Owned))
+	for i, o := range r.Owned {
+		owners[i] = api.JobadderBringOwner{Person: api.JobadderBringPerson{Id: o.ID, Name: o.Name, You: o.ID == me}, Made: o.Made}
+	}
 	return api.JobadderBringRun{Id: row.ID, Status: api.JobadderBringRunStatus(row.Status), People: int(row.People), Total: int(row.Total),
 		Made: int(row.Made), Joined: int(row.Joined), Refused: int(row.Refused), Left: r.Left, FilesAdded: int(row.FilesAdded), CvsWaiting: r.CVsWaiting,
+		ResumesLeft: int(row.ResumesLeft), ToReview: int(row.ToReview), Owners: owners,
 		StartedBy: api.JobadderBringPerson{Id: row.StartedBy, Name: r.StartedName, You: row.StartedBy == me},
 		RunsAs:    api.JobadderBringPerson{Id: row.RunsAs, Name: r.RunsAsName, You: row.RunsAs == me},
 		StartedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, WaitingFor: enumOrNull[api.JobadderBringRunWaitingFor](row.WaitingFor),

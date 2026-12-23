@@ -97,13 +97,21 @@ func TestARunsPace(t *testing.T) {
 func TestTheRoomARunNeeds(t *testing.T) {
 	t.Parallel()
 	const gb = 1 << 30
-	r := roomFor(80_000, 20_000, 40*gb, 60*gb, keepFree, true)
+	r := roomFor(80_000, 20_000, 40*gb, 60*gb, keepFree, 14, true)
 	assert.Greater(t, r.Need, int64(40*gb), "their files are copied, and more")
 	assert.True(t, r.Enough())
 	assert.False(t, r.ForBackup(), "the first backup copies the new files once more")
-	assert.True(t, roomFor(80_000, 20_000, 40*gb, 60*gb, keepFree, false).ForBackup(), "backups on another disk")
-	assert.False(t, roomFor(80_000, 20_000, 40*gb, 41*gb, keepFree, true).Enough())
-	assert.True(t, roomFor(80_000, 20_000, 40*gb, -1, keepFree, true).Enough(), "not known: not held against it")
+	assert.True(t, roomFor(80_000, 20_000, 40*gb, 60*gb, keepFree, 14, false).ForBackup(), "backups on another disk")
+	assert.False(t, roomFor(80_000, 20_000, 40*gb, 41*gb, keepFree, 14, true).Enough())
+	assert.True(t, roomFor(80_000, 20_000, 40*gb, -1, keepFree, 14, true).Enough(), "not known: not held against it")
+
+	// Each backup kept holds the whole database again, and each file is kept once for all of them.
+	one, all := roomFor(80_000, 0, 4*gb, 20*gb, keepFree, 1, true), roomFor(80_000, 0, 4*gb, 20*gb, keepFree, 14, true)
+	assert.Equal(t, one.Need, all.Need)
+	assert.Equal(t, 14*(one.Backup-4*gb), all.Backup-4*gb)
+	assert.True(t, one.ForBackup(), "the first night's fits")
+	assert.False(t, all.ForBackup(), "the fourteenth's would not")
+	assert.Equal(t, one, roomFor(80_000, 0, 4*gb, 20*gb, keepFree, 0, true), "one is always kept")
 	assert.Equal(t, "2.5 GB", gigabytes(5*gb/2))
 }
 
@@ -111,7 +119,7 @@ func TestWhyARunIsPausedIsSaidPlainly(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, "Paused by Mei Tan.", pausedMessage("person", "Mei Tan", "Dana Lim", keepFree))
 	assert.Contains(t, pausedMessage("access", "", "Dana Lim", keepFree), "Dana Lim can no longer sign in")
-	for _, why := range []string{"failures", "disk", "database", "scanner", "died"} {
+	for _, why := range []string{"failures", "disk", "database", "scanner", "import", "died"} {
 		assert.Contains(t, pausedMessage(why, "", "Dana Lim", keepFree), "Go on", why)
 	}
 }

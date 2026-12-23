@@ -1,23 +1,40 @@
 package jobadder
 
 // Bring into HyPlug with JobAdder's own duplicates (1.205.0): someone kept
-// twice in JobAdder (two ids: the same email or LinkedIn profile, or the
-// same phone and a name that agrees) is one candidate. Bringing one in
-// brings the others not brought in yet into the same candidate, in the same
-// transaction: their notes (a note about both copied once) and files are
-// added, and their archive rows open the candidate ("Brought into HyPlug").
-// Their fields fill nothing: the one brought in is the record joined or
-// made.
+// twice in JobAdder (two ids: the same email or LinkedIn profile and no
+// clearly different name, or the same phone and a name that agrees) is one
+// candidate. Bringing one in brings the others not brought in yet into the
+// same candidate, in the same transaction: what the one brought in lacks is
+// filled from them before anyone asks who it is (1.261.0: so that whoever
+// comes later with the other's phone is found to be them too), their notes
+// (a note about both copied once) and résumés are added, and their archive
+// rows open the candidate ("Brought into HyPlug").
 
 import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
+
+// record is one of a person's JobAdder records, being brought in.
+type record struct {
+	store.JobadderPerson
+	by       string   // what shows they are the one asked for ("": it is that one)
+	fixed    Accepted // what their résumé fixed, as accepted (the CV check, 1.206.0)
+	incoming Incoming // with it in place of JobAdder's values
+	notes    []store.JobadderPersonNotesRow
+	files    []store.JobadderPersonFilesRow
+	answered store.JobadderCvAnswersOfRow // by the paid AI, about the résumé read in the archive
+
+	notesAdded, filesAdded, filesLeft, resumesLeft int
+	docs                                           map[string]string // the CVs its files became, by file
+}
 
 // keyedRow is an archive row with what tells who they are.
 func keyedRow(r store.JobadderPerson) keyed {
@@ -26,74 +43,101 @@ func keyedRow(r store.JobadderPerson) keyed {
 		employer: r.CurrentEmployer, candidateID: r.CandidateID, lastActive: r.LastActiveAt}
 }
 
-// bringAlike brings row's other JobAdder records in as the candidate out
-// names (its notes already copied: copied counts them once).
-func (s *Service) bringAlike(ctx context.Context, tx pgx.Tx, p authz.Principal, row store.JobadderPerson,
-	copied []store.JobadderPersonNotesRow, waited bool, out *Outcome, undo *[]func()) error {
+// recordsOf are the person's records not brought in yet, id's first, each
+// locked, with all of its notes and files and what the AI answered about its
+// résumé (whatever the reader may see of the archive, or of CVs' text).
+func (s *Service) recordsOf(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) ([]*record, error) {
 	q := store.New(tx)
-	var others map[string][]Alike
-	if err := database.AsSystem(ctx, tx, p.TenantID, func() error { // all of them, whatever the reader may see of the archive
-		var err error
-		others, err = s.alike(ctx, tx, []keyed{keyedRow(row)})
-		return err
-	}); err != nil {
-		return err
+	row, err := q.LockJobadderPerson(ctx, id)
+	if database.IsNoRows(err) {
+		return nil, apperr.NotFound("JobAdder record")
 	}
-	seen := map[string]bool{}
-	for _, n := range copied {
-		seen[n.ID] = true
+	if err != nil {
+		return nil, err
 	}
-	for _, other := range others[row.ID] {
-		if other.CandidateID != nil {
-			continue
-		}
-		o, err := q.LockJobadderPerson(ctx, other.ID)
-		if database.IsNoRows(err) {
-			continue
-		}
+	if row.CandidateID != nil {
+		return nil, apperr.New(api.ErrorCodeJOBADDERALREADYBROUGHT, "This person was brought into HyPlug already.").
+			WithDetail("candidateId", *row.CandidateID)
+	}
+	records := []*record{{JobadderPerson: row}}
+	err = database.AsSystem(ctx, tx, p.TenantID, func() error {
+		others, err := s.alike(ctx, tx, []keyed{keyedRow(row)})
 		if err != nil {
 			return err
 		}
-		if o.CandidateID != nil { // brought in meanwhile
-			continue
-		}
-		var notes []store.JobadderPersonNotesRow
-		var files []store.JobadderPersonFilesRow
-		if err := database.AsSystem(ctx, tx, p.TenantID, func() error {
-			if notes, err = q.JobadderPersonNotes(ctx, o.ID); err != nil {
+		for _, other := range others[row.ID] {
+			if other.CandidateID != nil {
+				continue
+			}
+			o, err := q.LockJobadderPerson(ctx, other.ID)
+			if database.IsNoRows(err) || (err == nil && o.CandidateID != nil) { // gone, or brought in meanwhile
+				continue
+			}
+			if err != nil {
 				return err
 			}
-			files, err = q.JobadderPersonFiles(ctx, o.ID)
-			return err
-		}); err != nil {
-			return err
+			records = append(records, &record{JobadderPerson: o, by: other.By})
 		}
-		fresh := notes[:0:0]
-		for _, n := range notes {
-			if !seen[n.ID] {
-				seen[n.ID] = true
-				fresh = append(fresh, n)
+		for _, r := range records {
+			if r.fixed, err = accepted(ctx, q, r.ID); err != nil {
+				return err
+			}
+			r.incoming = r.fixed.Apply(incomingOf(ReadPerson([]byte(r.Record)), r.JobadderID))
+			r.incoming.KnownName = knownName(r.incoming.FirstName + " " + r.incoming.LastName)
+			if r.notes, err = q.JobadderPersonNotes(ctx, r.ID); err != nil {
+				return err
+			}
+			if r.files, err = q.JobadderPersonFiles(ctx, r.ID); err != nil {
+				return err
+			}
+			if r.answered, err = q.JobadderCvAnswersOf(ctx, r.ID); err != nil && !database.IsNoRows(err) {
+				return err
 			}
 		}
-		notesAdded, err := s.bringNotes(ctx, tx, p, out.CandidateID, fresh, files)
-		if err != nil {
+		return nil
+	})
+	if first := &records[0].incoming; err == nil && first.KnownName == "" { // named by another of theirs
+		for _, r := range records[1:] {
+			if r.incoming.KnownName != "" {
+				first.FirstName, first.LastName, first.KnownName = r.incoming.FirstName, r.incoming.LastName, r.incoming.KnownName
+				break
+			}
+		}
+	}
+	return records, err
+}
+
+// incomingRest are the others' values, for what the first lacks.
+func incomingRest(records []*record) []Incoming {
+	var out []Incoming
+	for _, r := range records[1:] {
+		out = append(out, r.incoming)
+	}
+	return out
+}
+
+// setBrought has each record open the candidate out names from now on, and
+// counts what came with them.
+func (s *Service) setBrought(ctx context.Context, tx pgx.Tx, p authz.Principal, records []*record, out *Outcome) error {
+	q := store.New(tx)
+	for i, r := range records {
+		if err := s.nameCorrected(ctx, tx, p, r.ID, out.CandidateID, r.docs); err != nil {
 			return err
 		}
-		filesAdded, filesLeft, err := s.bringFiles(ctx, tx, p, o.ID, out.CandidateID, files, map[string]string{}, waited, undo)
-		if err != nil {
+		if err := q.SetJobadderPersonBrought(ctx, store.SetJobadderPersonBroughtParams{ID: r.ID, CandidateID: &out.CandidateID, BroughtBy: &p.UserID}); err != nil {
 			return err
 		}
-		if err := q.SetJobadderPersonBrought(ctx, store.SetJobadderPersonBroughtParams{ID: o.ID, CandidateID: &out.CandidateID, BroughtBy: &p.UserID}); err != nil {
+		changes := map[string]any{"candidateId": out.CandidateID, "joined": out.Joined, "by": out.By, "filled": out.Filled}
+		if i > 0 {
+			changes = map[string]any{"candidateId": out.CandidateID, "joined": true, "by": r.by, "with": records[0].ID}
+			out.AlsoBrought++
+		}
+		changes["notesAdded"], changes["filesAdded"], changes["filesLeft"], changes["fromCV"] = r.notesAdded, r.filesAdded, r.filesLeft, r.fixed.Fields()
+		if err := s.audit(ctx, tx, "jobadder.brought_in", "jobadder_person", r.ID, changes); err != nil {
 			return err
 		}
-		out.NotesAdded, out.FilesAdded, out.FilesLeft = out.NotesAdded+notesAdded, out.FilesAdded+filesAdded, out.FilesLeft+filesLeft
-		out.AlsoBrought++
-		if err := s.audit(ctx, tx, "jobadder.brought_in", "jobadder_person", o.ID, map[string]any{
-			"candidateId": out.CandidateID, "joined": true, "by": other.By, "with": row.ID,
-			"notesAdded": notesAdded, "filesAdded": filesAdded, "filesLeft": filesLeft,
-		}); err != nil {
-			return err
-		}
+		out.NotesAdded, out.FilesAdded = out.NotesAdded+r.notesAdded, out.FilesAdded+r.filesAdded
+		out.FilesLeft, out.ResumesLeft = out.FilesLeft+r.filesLeft, out.ResumesLeft+r.resumesLeft
 	}
 	return nil
 }

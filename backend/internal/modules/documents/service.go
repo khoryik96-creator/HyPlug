@@ -171,7 +171,7 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 		return Document{}, "", err
 	}
 	q := store.New(tx)
-	id, err := q.NewDocumentID(ctx)
+	id, at, err := imported.newID(ctx, q, candidateID)
 	if err != nil {
 		return Document{}, "", err
 	}
@@ -182,7 +182,7 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	row, err := q.InsertDocument(ctx, store.InsertDocumentParams{
 		ID: id, CandidateID: candidateID, Source: source, FileName: CleanFileName(fileName),
 		ContentType: contentType, SizeBytes: int64(len(data)), Sha256: SumOf(data), StorageKey: key, CreatedBy: addedBy(actorID),
-		Imported: imported != nil,
+		Imported: imported != nil, CreatedAt: at,
 	})
 	if err != nil {
 		return Document{}, key, err

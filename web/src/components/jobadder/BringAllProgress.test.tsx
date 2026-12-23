@@ -41,6 +41,10 @@ describe("Bring in everyone: how far it is", () => {
     server.run = run({ waitingFor: "batch" });
     await pass(3100);
     expect(section()?.textContent).toContain("a colleague is bringing some people in, and theirs go first");
+    server.run = run({ waitingFor: "import", updatedAt: new Date(Date.now() - 12 * 60_000).toISOString() });
+    await pass(3100);
+    expect(section()?.textContent).toContain("Waiting for a JobAdder import to put everyone's notes and CVs in. It goes on by itself after that.");
+    expect(section()?.textContent).not.toContain("No one came in for");
     server.run = run({ updatedAt: new Date(Date.now() - 12 * 60_000).toISOString() });
     await pass(3100);
     expect(section()?.textContent).toContain("No one came in for 10 minutes: other work goes first, or HyPlug's background work has stopped.");
@@ -93,10 +97,21 @@ describe("Bring in everyone: Pause, Go on and Stop", () => {
     const { server } = await show({ run: paused({ startedBy: { ...DANA, you: false }, runsAs: { ...DANA, you: false }, pausedBy: { ...DANA, you: false } }) });
     expect(screen.getByText("Paused by Dana Lim")).toBeTruthy();
     expect(screen.getByText("If you press Go on, the new candidates from then on are yours.")).toBeTruthy();
-    presses(() => { server.run = run({ startedBy: { ...DANA, you: false }, runsAs: { ...ARIF, you: true } }); return ok(server.run); });
+    presses(() => { server.run = run({ startedBy: { ...DANA, you: false }, runsAs: { ...ARIF, you: true }, owners: [{ person: { ...DANA, you: false }, made: 2205 }] }); return ok(server.run); });
     fireEvent.click(button("Go on"));
     await pass(800);
-    expect(section()?.textContent).toContain("You pressed Go on later: the new candidates since then are yours.");
+    expect(section()?.textContent).toContain("Dana Lim owns 2,205 of the new candidates. Those from now on are yours.");
+  });
+
+  // Dana started it, Arif went on with it, and Dana again: both own some, whoever it runs as now.
+  it("names everyone who owns some of them, also once it is over", async () => {
+    const owners = [{ person: DANA, made: 4112 }, { person: ARIF, made: 1114 }];
+    const { server } = await show({ run: run({ made: 5226, left: 621, owners }) });
+    expect(section()?.textContent).toContain("You own 4,112 of the new candidates, Arif Rahman 1,114. Those from now on are yours.");
+    server.run = ended({ made: 5737, owners: [{ person: ARIF, made: 4623 }, { person: DANA, made: 1114 }] });
+    await pass(3100);
+    expect(section()?.textContent).toContain("Arif Rahman owns 4,623 of the new candidates, you 1,114.");
+    expect(section()?.textContent).not.toContain("own the new candidates");
   });
 
   it("says why it paused by itself, and leaves going on to those who may add candidates", async () => {
@@ -147,6 +162,16 @@ describe("Bring in everyone: Pause, Go on and Stop", () => {
 });
 
 describe("Bring in everyone: who was not brought in", () => {
+  it("says who may be someone already here, and where the CVs are that did not come along", async () => {
+    const { server } = await show({ run: ended({ toReview: 1240, resumesLeft: 1 }) });
+    expect(section()?.textContent).toContain("1,240 new candidates have the email or phone of someone with another name: see Possible duplicates.");
+    expect(screen.getByRole("link", { name: "Possible duplicates" }).getAttribute("href")).toBe("#/candidates/duplicates");
+    expect(section()?.textContent).toContain("1 older or very large CV did not come along: a candidate keeps the newest four. The CV tab of the candidate says where the others are.");
+    server.run = ended();
+    await pass(20_100);
+    expect(section()?.textContent).not.toMatch(/Possible duplicates|did not come along/);
+  });
+
   it("keeps the totals and lists them with why, a page at a time, with the way to each", async () => {
     await show({ run: ended({ made: 5684, refused: 60 }), refused: REFUSED });
     const list = screen.getByRole("list", { name: "Not brought in" });

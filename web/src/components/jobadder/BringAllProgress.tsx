@@ -9,7 +9,7 @@ import { ApiError } from "../../api/client";
 import { formatWhen } from "../../labels";
 import { ErrorMessage } from "../ErrorMessage";
 import { QuickAddDialog } from "../QuickAddDialog";
-import { answered, type BringChange, type BringRun, bringRunKey, changeBringAll, count, cvsText, doneOf, going, nowText, num, oncePressed, stillText, tooLate } from "./bringEveryone";
+import { answered, type BringChange, type BringRun, bringRunKey, changeBringAll, count, cvsText, doneOf, going, leftText, nowText, num, oncePressed, ownersText, stillText, tooLate } from "./bringEveryone";
 import { BringAllRefused } from "./BringAllRefused";
 
 /** Made, joined and not brought in. */
@@ -20,6 +20,21 @@ export function Counts({ run }: { run: BringRun }) {
       <li><b>{num(run.joined)}</b> joined to a candidate already here</li>
       <li><b>{num(run.refused)}</b> not brought in</li>
     </ul>
+  );
+}
+
+/** What is worth a look afterwards: the new ones who may be someone else here, and the CVs left. */
+export function ToLookAt({ run }: { run: BringRun }) {
+  return (
+    <>
+      {run.toReview > 0 && (
+        <p className="small">
+          {count(run.toReview, "new candidate has", "new candidates have")} the email or phone of someone with another name: see <a href="#/candidates/duplicates">Possible duplicates</a>.
+        </p>
+      )}
+      {leftText(run) && <p className="muted small">{leftText(run)}</p>}
+      {cvsText(run) && <p className="muted small">{cvsText(run)}</p>}
+    </>
   );
 }
 
@@ -35,9 +50,7 @@ function stopText(run: BringRun): string {
 
 /** Who started it, and whose the new candidates are. */
 export function whoText(run: BringRun): string {
-  const started = `Started by ${run.startedBy.you ? "you" : run.startedBy.name} on ${formatWhen(run.startedAt)}.`;
-  if (run.runsAs.id === run.startedBy.id) return `${started} ${run.runsAs.you ? "You own" : `${run.runsAs.name} owns`} the new candidates.`;
-  return `${started} ${run.runsAs.you ? "You" : run.runsAs.name} pressed Go on later: the new candidates since then are ${run.runsAs.you ? "yours" : "theirs"}.`;
+  return `Started by ${run.startedBy.you ? "you" : run.startedBy.name} on ${formatWhen(run.startedAt)}. ${ownersText(run)}`.trimEnd();
 }
 
 export function BringAllProgress({ run, read, canStart, onChanged }: {
@@ -89,7 +102,7 @@ export function BringAllProgress({ run, read, canStart, onChanged }: {
       </div>
       {!stopping && <ErrorMessage error={error} />}
       {run.refused > 0 && <BringAllRefused run={run} />}
-      {cvsText(run) && <p className="muted small">{cvsText(run)}</p>}
+      <ToLookAt run={run} />
       <p className="muted small">{whoText(run)}{going(run) && " You can close this page or keep working: it goes on by itself, also after HyPlug is updated."}</p>
       {stopping && (
         <QuickAddDialog title="Stop bringing everyone in?" onClose={() => { if (!change.isPending) setStopping(false); }}>

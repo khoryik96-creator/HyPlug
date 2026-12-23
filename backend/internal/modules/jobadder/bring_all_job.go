@@ -4,7 +4,8 @@ package jobadder
 // minute, then the same job again after whatever else waits. It is the
 // lowest rank of the core queue and one person at a time; it ends its slice
 // after any person when someone's own work waits for a free slot, and stands
-// aside while a batch of 200 runs. A server update ends it after the person
+// aside while a batch of 200 runs, or an import writes people, notes and
+// files (importing.go). A server update ends it after the person
 // being done, and it goes on by itself; a kill loses only that person's
 // transaction, and the job is taken up again when its lease is over.
 // Each slice has a number: one whose job was taken over writes nothing more.
@@ -92,7 +93,7 @@ func (s *Service) runBringAll(ctx context.Context, job jobqueue.Job) error {
 // begin takes the run for this slice: its next number, who it runs as, how
 // many are left and its pace.
 func (sl *bringSlice) begin(ctx context.Context, runID string) error {
-	paused := ""
+	paused, wait := "", false
 	err := database.InTx(ctx, sl.s.pool, sl.sys, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		run, err := q.LockJobadderBringRun(ctx, runID)
@@ -112,6 +113,17 @@ func (sl *bringSlice) begin(ctx context.Context, runID string) error {
 			return nil
 		}
 		sl.p = p
+		imports, err := q.JobadderImportNow(ctx)
+		switch {
+		case err != nil:
+			return err
+		case writing(imports):
+			wait = true
+			return nil
+		case imports.Unfinished != "" && imports.Unfinished != run.ImportSeen: // stopped half way since whoever runs it looked
+			paused = "import"
+			return nil
+		}
 		now := paceOf(run).roll(done(run), time.Now())
 		params := store.BeginJobadderBringSliceParams{ID: runID, PaceSince: now.Since, PaceFrom: int32(now.From)} //nolint:gosec // people, far below
 		if now.Per != nil {
@@ -121,16 +133,26 @@ func (sl *bringSlice) begin(ctx context.Context, runID string) error {
 		sl.run, err = q.BeginJobadderBringSlice(ctx, params)
 		return err
 	})
-	if err != nil {
+	switch {
+	case err != nil:
 		return err
-	}
-	if paused != "" {
+	case paused != "":
 		return sl.pause(ctx, paused)
+	case wait:
+		return sl.forImport(ctx)
 	}
 	if err := sl.roomLeft(ctx); err != nil {
 		return err
 	}
 	return sl.aside(ctx)
+}
+
+// forImport waits for an import that writes people, their notes and files.
+func (sl *bringSlice) forImport(ctx context.Context) error {
+	if _, err := sl.waitFor(ctx, "import"); err != nil {
+		return err
+	}
+	return jobqueue.Later(time.Now().Add(importWait))
 }
 
 // work brings people in until the slice, the archive or the run is over.
@@ -220,6 +242,8 @@ func (sl *bringSlice) one(ctx context.Context, n store.NextJobadderToBringRow, a
 		return err
 	}
 	switch troubleOf(err) {
+	case troubleImport:
+		return sl.forImport(ctx)
 	case troubleScanner:
 		since, werr := sl.waitFor(ctx, "scanner")
 		if werr != nil {
@@ -258,9 +282,12 @@ func (sl *bringSlice) bring(ctx context.Context, n store.NextJobadderToBringRow,
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), personTimeout)
 	defer cancel()
 	_, err = sl.s.bring(ctx, sl.p, n.ID, bringing{quiet: true, done: func(tx pgx.Tx, out Outcome) error {
-		made, joined := 1, out.AlsoBrought
+		made, joined, toReview := 1, out.AlsoBrought, 0
 		if out.Joined {
 			made, joined = 0, 1+out.AlsoBrought
+		}
+		if out.Flagged {
+			toReview = 1
 		}
 		return database.AsSystem(ctx, tx, sl.sys.TenantID, func() error {
 			q := store.New(tx)
@@ -270,7 +297,8 @@ func (sl *bringSlice) bring(ctx context.Context, n store.NextJobadderToBringRow,
 			}
 			//nolint:gosec // one person's records and files
 			at, err := q.CountJobadderBringMade(ctx, store.CountJobadderBringMadeParams{ID: sl.run.ID, Slice: sl.run.Slice, Made: int32(made),
-				Joined: int32(joined), Files: int32(out.FilesAdded), Unrefused: int32(unrefused), Again: again, WalkAt: n.LastActiveAt, WalkID: n.ID})
+				Joined: int32(joined), Files: int32(out.FilesAdded), ResumesLeft: int32(out.ResumesLeft), ToReview: int32(toReview),
+				Unrefused: int32(unrefused), Again: again, WalkAt: n.LastActiveAt, WalkID: n.ID})
 			if database.IsNoRows(err) {
 				return errRunLeft
 			}

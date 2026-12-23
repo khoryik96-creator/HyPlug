@@ -20,6 +20,16 @@
 --    its two indexes. It read the candidates in order until one fitted: all
 --    of them for someone new (240 ms with 69,000 candidates), each time one
 --    with LinkedIn is added or brought in.
+--  * jobadder_import.people_in_at: everyone's notes and files are in. An
+--    import writes the people first; one brought in before their notes and
+--    résumé are there would be without them for good.
+--  * jobadder_file.is_resume: whether it becomes a CV when its person is
+--    brought in (TakenAsCV, domain_read.go; a test compares the two): what
+--    is still to be read, and how much room is needed, count those only.
+--  * app_candidates_in_bin: who in the Bin has one of these emails, numbers
+--    or this LinkedIn profile: nobody deleted comes back as someone new.
+--  * candidate_duplicate_review: a new candidate whose email in JobAdder is
+--    a candidate's with another name is one to look at too (same_email).
 --  * notification_state: the bell's jobadder_brought can be turned off.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
@@ -36,6 +46,9 @@ CREATE TABLE jobadder_bring_run (
   joined         integer NOT NULL DEFAULT 0 CHECK (joined >= 0),
   refused        integer NOT NULL DEFAULT 0 CHECK (refused >= 0),
   files_added    integer NOT NULL DEFAULT 0 CHECK (files_added >= 0),
+  resumes_left   integer NOT NULL DEFAULT 0 CHECK (resumes_left >= 0),  -- older than a profile has room for, or not taken: still in the archive
+  to_review      integer NOT NULL DEFAULT 0 CHECK (to_review >= 0),     -- made, and put on Possible duplicates
+  owners         jsonb NOT NULL DEFAULT '{}'::jsonb,                    -- {"<user>": how many of those made are theirs}
   -- Where the walk got to: the last person met, by last_active_at (null:
   -- among those never active) and id ('': at the top). A walk that ends
   -- starts again from the top for anyone added or changed behind it, until
@@ -47,14 +60,15 @@ CREATE TABLE jobadder_bring_run (
   -- Each slice of the run takes the next number: a slice that lost its job
   -- (a stalled server) can no longer write.
   slice          integer NOT NULL DEFAULT 0,
-  -- While running: stepping aside for a batch of 200, or waiting for the virus scanner, since when.
-  waiting_for    text CHECK (waiting_for IN ('batch', 'scanner')),
+  -- While running: stepping aside for a batch of 200, waiting for the virus scanner or an import, since when.
+  waiting_for    text CHECK (waiting_for IN ('batch', 'scanner', 'import')),
   waiting_since  timestamptz,
   -- Its pace: done when the count began, and the last count's people a minute.
   pace_since     timestamptz,
   pace_from      integer NOT NULL DEFAULT 0,
   per_minute     integer CHECK (per_minute >= 0),
-  paused_why     text CHECK (paused_why IN ('person', 'access', 'failures', 'disk', 'database', 'scanner', 'died')),
+  import_seen    text NOT NULL DEFAULT '',  -- an import that stopped half way, which whoever started it or pressed Go on was told of
+  paused_why     text CHECK (paused_why IN ('person', 'access', 'failures', 'disk', 'database', 'scanner', 'import', 'died')),
   paused_by      text,
   paused_at      timestamptz,
   ended_by       text,
@@ -92,6 +106,58 @@ ALTER TABLE jobadder_bring_refused ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON jobadder_bring_refused
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
 CREATE POLICY archive_scope ON jobadder_bring_refused AS RESTRICTIVE FOR SELECT USING (app_scope_all());
+
+ALTER TABLE jobadder_import ADD COLUMN people_in_at timestamptz;
+UPDATE jobadder_import SET people_in_at = finished_at;
+
+-- +goose StatementBegin
+CREATE FUNCTION app_jobadder_is_resume(meta text) RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+DECLARE
+  listed jsonb;
+  kind text;
+BEGIN
+  listed := replace(meta, '\u0000', '')::jsonb; -- a NUL is left out of a text, as when it is read
+  IF jsonb_typeof(listed -> 'type') = 'string' THEN
+    kind := listed ->> 'type';
+  ELSIF jsonb_typeof(listed -> 'type' -> 'name') = 'string' THEN
+    kind := listed -> 'type' ->> 'name';
+  END IF;
+  IF kind IS NULL OR kind !~ '[^[:space:]]' THEN
+    RETURN true; -- of no type
+  END IF;
+  kind := regexp_replace(kind, '([[:lower:]])([[:upper:]])', '\1 \2', 'g'); -- FormattedResume: two words
+  kind := regexp_replace(kind, '([[:alnum:]])([[:upper:]][[:lower:]])', '\1 \2', 'g');
+  RETURN lower(kind) ~ '(^|[^[:alnum:]])(resume|cv|résumé)([^[:alnum:]]|$)';
+EXCEPTION WHEN others THEN
+  RETURN true; -- not to be read: of no type
+END
+$$;
+-- +goose StatementEnd
+ALTER TABLE jobadder_file ADD COLUMN is_resume boolean GENERATED ALWAYS AS (app_jobadder_is_resume(meta)) STORED;
+
+ALTER TABLE candidate_duplicate_review DROP CONSTRAINT candidate_duplicate_review_reason_check;
+ALTER TABLE candidate_duplicate_review ADD CONSTRAINT candidate_duplicate_review_reason_check CHECK (reason IN ('same_phone', 'same_email'));
+
+-- One merged into another candidate is hidden as in the Bin, but is not in
+-- it. The names are compared in Go, never shown.
+CREATE INDEX candidate_binned_idx ON candidate (tenant_id) WHERE binned_at IS NOT NULL;
+CREATE FUNCTION app_candidates_in_bin(p_emails text[], p_linkedin text, p_phones text[])
+  RETURNS TABLE (first_name text, last_name text, by_phone boolean)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT s.first_name, s.last_name, NOT s.by_address FROM (
+      SELECT c.id, c.first_name, c.last_name, c.phone, c.alt_phone,
+        coalesce(c.email = ANY (p_emails), false) OR coalesce(c.alt_email = ANY (p_emails), false)
+          OR coalesce(app_linkedin_profile(c.linkedin_url) = app_linkedin_profile(p_linkedin), false) AS by_address
+      FROM candidate c
+      WHERE c.tenant_id = app_current_tenant() AND c.binned_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM candidate_merge m WHERE m.tenant_id = c.tenant_id AND m.duplicate_id = c.id)
+    ) s
+    WHERE s.by_address OR s.phone = ANY (p_phones) OR s.alt_phone = ANY (p_phones)
+    ORDER BY s.id LIMIT 20
+$$;
+REVOKE ALL ON FUNCTION app_candidates_in_bin(text[], text, text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app_candidates_in_bin(text[], text, text[]) TO hiringplug_app;
 
 -- How many imported CVs still wait to be read, for the run's progress: a
 -- number for owners and admins alone, so it does not ask of each of 80,000
@@ -227,6 +293,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY c.id LIMIT 1
 $$;
 -- +goose StatementEnd
+DROP FUNCTION IF EXISTS app_candidates_in_bin(text[], text, text[]);
+DROP INDEX IF EXISTS candidate_binned_idx;
+DELETE FROM candidate_duplicate_review WHERE reason = 'same_email';
+ALTER TABLE candidate_duplicate_review DROP CONSTRAINT candidate_duplicate_review_reason_check;
+ALTER TABLE candidate_duplicate_review ADD CONSTRAINT candidate_duplicate_review_reason_check CHECK (reason IN ('same_phone'));
+ALTER TABLE jobadder_file DROP COLUMN IF EXISTS is_resume;
+DROP FUNCTION IF EXISTS app_jobadder_is_resume(text);
+ALTER TABLE jobadder_import DROP COLUMN IF EXISTS people_in_at;
 DROP FUNCTION IF EXISTS document_imported_waiting();
 DROP INDEX IF EXISTS document_imported_waiting_idx;
 DROP TABLE IF EXISTS jobadder_bring_refused;

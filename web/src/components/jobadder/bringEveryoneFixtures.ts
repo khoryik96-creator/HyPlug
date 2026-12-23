@@ -13,7 +13,8 @@ export const ARIF = { id: "usr_01macb0000000000000000000b", name: "Arif Rahman",
 
 export const run = (over: Partial<BringRun> = {}): BringRun => ({
   id: ID, status: "running", people: 5995, total: 5995, made: 2205, joined: 141, refused: 7, left: 3642, filesAdded: 509, cvsWaiting: 505,
-  startedBy: DANA, runsAs: DANA, startedAt: "2026-12-23T10:42:00Z", updatedAt: new Date().toISOString(), waitingFor: null, perMinute: 150, minutesLeft: 24,
+  resumesLeft: 0, toReview: 0, startedBy: DANA, runsAs: DANA, owners: [{ person: over.runsAs ?? DANA, made: over.made ?? 2205 }],
+  startedAt: "2026-12-23T10:42:00Z", updatedAt: new Date().toISOString(), waitingFor: null, perMinute: 150, minutesLeft: 24,
   pausedWhy: null, pausedMessage: null, pausedBy: null, pausedAt: null, endedAt: null, endedBy: null, ...over,
 });
 export const paused = (over: Partial<BringRun> = {}) =>
@@ -25,7 +26,7 @@ const MB = 1024 ** 2;
 export const plan = (over: Partial<BringPlan> = {}): BringPlan => ({
   people: 5995, withResume: 520, files: 520, filesBytes: 40 * MB, notChecked: 0, checking: 0, fixesWaiting: 0, ownerName: "Dana Lim",
   perMinute: 150, minutes: 40, cvMinutes: 30, needBytes: 366 * MB, freeBytes: 10 * 1024 * MB, keepFreeBytes: 1024 * MB, enoughRoom: true,
-  backupBytes: 49 * MB, enoughForBackup: true, importRunning: false, ...over,
+  backupBytes: 512 * MB, backupsKept: 14, enoughForBackup: true, importRunning: false, importUnfinished: false, ...over,
 });
 
 const person = (n: number) => ({

@@ -64,6 +64,7 @@ describe("audit log sentences", () => {
     expect(said("candidate.joined", { by: "phone", via: "careers" })).toBe("Added an application to this candidate (the same phone and name)");
     expect(said("candidate.duplicate_flagged", { otherId: "cand_1", reason: "same_phone", via: "cv_import" }))
       .toBe("Put this candidate on the list of possible duplicates to review: another candidate has the same phone number and another name");
+    expect(said("jobadder.deleted_for_good", { candidateId: "cand_1" })).toBe("Emptied the JobAdder record of a candidate deleted for good");
     expect(said("candidate.contact_filled", { filled: ["phone", "email"], from: "sender" }))
       .toBe("Filled in the empty phone and email from who sent the CV (a WhatsApp chat or an email)");
   });

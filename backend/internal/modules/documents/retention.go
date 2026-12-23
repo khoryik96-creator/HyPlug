@@ -15,7 +15,9 @@ import (
 
 const (
 	formattedLimit = 3
-	originalLimit  = 4
+	originalLimit  = OwnCVLimit
+	// OwnCVLimit is the most CVs of their own (not formatted) a candidate keeps.
+	OwnCVLimit = 4
 	// FileLimit is the most files a candidate profile keeps: CVs, formatted
 	// CVs and reference files together (1.161.0).
 	FileLimit = 8

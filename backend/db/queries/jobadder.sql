@@ -10,6 +10,32 @@ RETURNING id;
 -- name: FinishJobadderImport :exec
 UPDATE jobadder_import SET counts = @counts, finished_at = now() WHERE id = @id;
 
+-- Everyone's notes and files are in (importing.go).
+-- name: JobadderImportPeopleIn :exec
+UPDATE jobadder_import SET people_in_at = now() WHERE id = @id;
+
+-- Whether an import writes people, their notes or files now (free: none; and
+-- none starts to before this transaction ends), whether one was asked for on
+-- the page or by MigratorX and is not done, and the last import when it
+-- stopped before everyone's were in ('': none; a release, which has a row here
+-- too, writes no people).
+-- name: JobadderImportNow :one
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('hp.jobadder-people:' || app_current_tenant(), 0))::boolean AS free,
+  EXISTS (SELECT 1 FROM jobadder_transfer_run t WHERE t.action = 'import' AND t.status IN ('queued', 'running'))::boolean AS coming,
+  coalesce((SELECT CASE WHEN i.people_in_at IS NULL AND i.finished_at IS NULL THEN i.id END FROM jobadder_import i
+    WHERE i.snapshot <> 'hp jobadder-release' ORDER BY i.id DESC LIMIT 1), '')::text AS unfinished;
+
+-- Whether an import, sorting or release is queued or under way: one asked for
+-- on the page or by MigratorX, or one of hp's commands on the server, seen by
+-- the import's lock (import_stage.go; only looked at, so that one about to
+-- start is not turned away).
+-- name: JobadderImportGoing :one
+SELECT (EXISTS (SELECT 1 FROM jobadder_transfer_run WHERE status IN ('queued', 'running'))
+  OR EXISTS (SELECT 1 FROM pg_locks l CROSS JOIN (SELECT hashtextextended('hp.jobadder-import:' || app_current_tenant(), 0) AS key) k
+    WHERE l.locktype = 'advisory' AND l.mode = 'ExclusiveLock' AND l.granted AND l.objsubid = 1
+      AND l.database = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database())
+      AND l.classid::bigint = ((k.key >> 32) & 4294967295) AND l.objid::bigint = (k.key & 4294967295)))::boolean AS going;
+
 -- The archive people already kept, of these JobAdder ids (a batch of a run;
 -- erased_at: deleted for good in HyPlug, left out).
 -- name: JobadderPeopleByJobadderIDs :many
@@ -203,6 +229,27 @@ RETURNING id;
 -- the notes about no one else.
 -- name: JobadderPeopleOfCandidate :many
 SELECT id FROM jobadder_person WHERE candidate_id = @candidate_id::text;
+
+-- Those still in the archive with one of a candidate's emails or their
+-- LinkedIn profile (by_address), or one of their phones, in JobAdder or
+-- accepted from their CV (the names are compared in Go).
+-- name: JobadderPeopleLike :many
+WITH their AS MATERIALIZED (
+  SELECT ARRAY(SELECT app_jobadder_phone_key(x) FROM unnest(@phones::text[]) x) AS phone_keys
+), by_cv AS MATERIALIZED (
+  SELECT f.person_id, f.field FROM jobadder_cv_fix f
+  WHERE f.state = 'accepted' AND ((f.field = 'email' AND lower(f.cv_value) = ANY(@emails::text[]))
+    OR (f.field = 'phone' AND app_jobadder_phone_key(f.cv_value) = ANY((SELECT phone_keys FROM their)::text[])))
+)
+SELECT p.id, p.jobadder_id, p.first_name, p.last_name, p.email, p.phone, p.mobile, p.linkedin_key,
+  (coalesce(p.email_key = ANY(@emails::text[]), false) OR coalesce(p.linkedin_key = nullif(@profile::text, ''), false)
+    OR p.id IN (SELECT person_id FROM by_cv WHERE field = 'email'))::boolean AS by_address
+FROM jobadder_person p
+WHERE p.candidate_id IS NULL AND p.erased_at IS NULL
+  AND (p.email_key = ANY(@emails::text[]) OR p.linkedin_key = nullif(@profile::text, '')
+    OR p.phone_key = ANY((SELECT phone_keys FROM their)::text[]) OR p.mobile_key = ANY((SELECT phone_keys FROM their)::text[])
+    OR p.id = ANY(ARRAY(SELECT person_id FROM by_cv)))
+ORDER BY p.id LIMIT 1000;
 
 -- name: JobadderFilesToErase :many
 SELECT f.storage_key FROM jobadder_file f

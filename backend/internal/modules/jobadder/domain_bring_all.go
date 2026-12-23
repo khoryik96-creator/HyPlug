@@ -31,6 +31,7 @@ const (
 	troubleAgain                     // two changes at once: tried again at once
 	troublePerson                    // something about this one: the others go on
 	troubleScanner                   // the virus scanner does not answer: the run waits
+	troubleImport                    // an import writes people, notes and files: the run waits
 	troubleDisk                      // nothing can be kept: the run pauses
 	troubleDatabase                  // the database cannot write: the run pauses
 	troubleConnection                // the database is away (restarting): the job is tried again
@@ -42,6 +43,8 @@ func troubleOf(err error) trouble {
 		switch {
 		case e.Code == api.ErrorCodeSERVICEUNAVAILABLE:
 			return troubleScanner
+		case e.Code == api.ErrorCodeJOBADDERTRANSFERBUSY:
+			return troubleImport
 		case e.Code == api.ErrorCodeJOBADDERALREADYBROUGHT, e.Code == api.ErrorCodeNOTFOUND:
 			return troubleGone
 		case e.Code == api.ErrorCodeCONFLICTSTALEVERSION:
@@ -171,7 +174,7 @@ func minutesFor(left, per int) int {
 const (
 	bytesPerPerson = 60 << 10 // the database: what search by meaning keeps of a two-page CV (two thirds of it), the candidate, notes, CV text, history
 	bytesPerPDF    = 90 << 10 // the PDF copy of a Word file
-	dumpPerPerson  = 6 << 10  // the database in a backup (compressed, without what is read again)
+	dumpPerPerson  = 6 << 10  // the database in each backup kept (compressed, without what is read again)
 	perMinuteFirst = 600      // people a minute, before a run has a pace of its own (far more were measured, without a virus scanner)
 	cvsPerMinute   = 220      // CVs the AI worker reads a minute, with their PDF copies
 	keepFree       = 3 << 30  // what has to stay free on the disk for HyPlug and its database to work
@@ -179,19 +182,24 @@ const (
 
 // room is what a run takes on the disk and what it has.
 type room struct {
-	Need, Backup, Free, Keep int64 // Free: -1 not known
-	BackupHere               bool  // the backups are on the same disk
+	Need, Free, Keep int64 // Free: -1 not known
+	Backup           int64 // what the nightly backups take more, once all that are kept have these people
+	Backups          int   // how many are kept
+	BackupHere       bool  // they are on the same disk
 }
 
-func roomFor(people, wordFiles int, fileBytes, free, keep int64, backupHere bool) room {
-	files := fileBytes + int64(wordFiles)*bytesPerPDF
-	return room{Need: files + int64(people)*bytesPerPerson, Backup: files + int64(people)*dumpPerPerson, Free: free, Keep: keep, BackupHere: backupHere}
+// roomFor: a file is kept once for all the backups that have it, the
+// database in each of them.
+func roomFor(people, wordFiles int, fileBytes, free, keep int64, backups int, backupHere bool) room {
+	files, backups := fileBytes+int64(wordFiles)*bytesPerPDF, max(backups, 1)
+	return room{Need: files + int64(people)*bytesPerPerson, Backup: files + int64(people)*dumpPerPerson*int64(backups), Backups: backups,
+		Free: free, Keep: keep, BackupHere: backupHere}
 }
 
 // Enough: they fit, with what has to stay free (a disk the server cannot measure is not held against it).
 func (r room) Enough() bool { return r.Free < 0 || r.Free-r.Need >= r.Keep }
 
-// ForBackup: the next nightly backup fits too.
+// ForBackup: the nightly backups fit too.
 func (r room) ForBackup() bool {
 	return r.Free < 0 || !r.BackupHere || r.Free-r.Need-r.Backup >= r.Keep
 }
@@ -213,6 +221,8 @@ func pausedMessage(why, by, as string, keep int64) string {
 		return "The database could not write. Press Go on once the server is well again (Settings > System)."
 	case "scanner":
 		return "The virus scanner did not answer for half an hour, and no file is kept unchecked. Press Go on once it is back."
+	case "import":
+		return "The last JobAdder import stopped before everyone's notes and résumés were in, so some people may be without theirs. Run the import again first, then press Go on."
 	case "died":
 		return "It stopped by itself several times. Press Go on to go on where it was."
 	}

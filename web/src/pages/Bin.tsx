@@ -21,7 +21,8 @@ export function Bin() {
   return (
     <main>
       <h2>Bin</h2>
-      <p className="muted">Deleted candidates, contacts, companies and replaced CVs wait here 30 days, then are deleted for good.</p>
+      <p className="muted">Deleted candidates, contacts, companies and replaced CVs wait here 30 days, then are deleted for good
+        (a candidate also from the JobAdder archive).</p>
       <ErrorMessage error={bin.error ?? restore.error} />
       {bin.data && items.length === 0 && <p className="muted">The Bin is empty.</p>}
       {items.length > 0 && (

@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -33,6 +34,26 @@ type Imported struct {
 	TextSHA256 string
 	Answers    []byte
 	Waited     bool
+	Place      *Place // one of an archive's; nil: added now
+}
+
+// Place is where an archive's CV comes among a candidate's: by the date it
+// has there (At; nil: behind them all), and behind the one of theirs added
+// just before it (Behind, a document). Their newest CV is what search, the
+// AI and the page open, so an old one brought in never passes for it.
+type Place struct {
+	At     *time.Time
+	Behind string
+}
+
+// newID is a new document's id and when it counts as added (nil: now).
+func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID string) (id string, at *time.Time, err error) {
+	if i == nil || i.Place == nil {
+		id, err = q.NewDocumentID(ctx)
+		return id, nil, err
+	}
+	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind})
+	return placed.ID, &placed.CreatedAt, err
 }
 
 // rank is where a new CV's first jobs go in the queue (nil: one uploaded):

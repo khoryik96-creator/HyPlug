@@ -109,6 +109,27 @@ or create), copies their notes and résumés and links the archive row to the
 candidate. Imported dates never send an email or start an automation,
 reminder or invoice (see [features](features.md#3-candidates)).
 
+**Who they are** (1.261.0). JobAdder's emails are shared more often than
+HyPlug's: a family, an office, a job board's address, or one made up to fill
+the field (`noemail@…`). So the same email or LinkedIn profile is the same
+person unless the names are clearly two people's (Mei Tan and Arif Rahman;
+not Ben Lim and Benjamin Lim, nor when either has no name); the same phone
+needs a name that agrees, as everywhere. Someone else at that address becomes
+a candidate of their own, without the email (one candidate per email; the
+archive page keeps it), and the two are put on Possible duplicates with "same
+email in JobAdder" (at most five for one candidate: more say nothing new). The
+same goes for JobAdder's own duplicates. Someone in HyPlug's **Bin** is not
+brought in beside themselves: refused with why (`CANDIDATE_IN_BIN`), and
+joined once restored.
+
+**Which résumés** (1.261.0). A profile holds four CVs, so the newest come
+along, by JobAdder's dates (one without a date last); the older ones, and one
+larger than HyPlug takes, stay on the archive page, which the candidate's CV
+tab links to. Each CV is placed by its own date (`document.id`, as a note's,
+and `created_at`), so what search, the AI and formatting take as the newest
+CV is: joined to a candidate, an old JobAdder CV goes behind the one a
+recruiter uploaded.
+
 A copied note is history, not new work. It keeps the date JobAdder gave it
 (today's when JobAdder gave none, never a date still to come), so the
 timeline shows it where it happened and "Last contact" says "Note from
@@ -129,7 +150,11 @@ undone. Deleted for good from the Bin, their archive row is emptied for good
 too (`erased_at`: record, pay, notes only about them and their files gone,
 the file contents removed from storage), so they are not found or brought in
 again and a later run leaves them out ("deleted for good in HyPlug"); a
-placement about them keeps the name JobAdder gave.
+placement about them keeps the name JobAdder gave. Since 1.261.0 that is also
+so of someone still in the archive who is that candidate by the rules above
+(added by hand, by a CV or by applying), unless another candidate is them too.
+Someone deleted for good before 1.261.0, or before the import, cannot be
+recognised: HyPlug kept nothing to know them by, and they come in as new.
 
 ## Implemented: clients, jobs, placements and invoices (1.196.0, part 2 of 2)
 
@@ -233,17 +258,20 @@ one); applications and the reconciliation report below are not built.
 - **Already in HyPlug.** The archive list (`#/jobadder`, `GET /v1/jobadder/people`
   with `show` = `all`, `new`, `in_hyplug` or `possible`) and an archive
   person's page say whether they are a candidate already, by the candidates'
-  own duplicate check (the same email or LinkedIn profile, or the same phone
-  and a name that agrees; the same phone with another name is a possible
-  match), with a link to that candidate. It is read a page at a time in three
-  queries (`candidates.ArchiveMatches`, passed in from `internal/app`), on
-  keys kept on `jobadder_person` (lower-cased email, LinkedIn profile, the
-  phone's last nine digits) so 30,000 people stay quick.
+  own duplicate check (the same email or LinkedIn profile, unless the name is
+  clearly another, or the same phone and a name that agrees; any of them with
+  another name is a possible match), with a link to that candidate. It is read
+  a page at a time in three queries (`candidates.ArchiveMatches`, passed in
+  from `internal/app`), on keys kept on `jobadder_person` (lower-cased email,
+  LinkedIn profile, the phone's last nine digits) so 30,000 people stay quick.
 - **JobAdder's own duplicates.** Records JobAdder kept twice (another id, the
-  same email or LinkedIn, or the same phone and a name that agrees) are
-  listed on each other's page ("Also in JobAdder as …"). Bringing one in
-  brings the others in too, as the same candidate: their notes (once each)
-  and files are added, and each record is linked to it.
+  same email or LinkedIn unless the name is clearly another, or the same phone
+  and a name that agrees) are listed on each other's page ("Also in JobAdder
+  as …"). Bringing one in brings the others in too, as the same candidate:
+  their notes (once each) and files are added, the candidate's empty fields
+  are filled from each (its accepted CV fixes too, 1.261.0), and each record
+  is linked to it. Whoever is found only by what the second one knew (its
+  phone) comes along too.
 - **Bringing many in.** From the list, the people ticked, or everyone the
   search and filter find (up to 200), are brought in by a job on the core
   queue (`jobadder.bring_batch`, `jobadder_bring_batch`), each in its own
@@ -445,7 +473,20 @@ in that same transaction. So the counters always equal what is in the
 database, and a server killed half-way loses no one and brings no one in
 twice. Those a rule refuses are kept with why (`jobadder_bring_refused`) and
 not tried again in that run; one something went wrong with is tried once more
-at the end. People deleted for good (`erased_at`) are never brought in.
+at the end. People emptied for good (`erased_at`) are never brought in, and
+those in the Bin are refused. The run also counts the new candidates put on
+Possible duplicates and the résumés that did not come along, and the page says
+where to find both.
+
+**Never beside an import.** An import writes everyone first, then their notes,
+then their files: someone brought in between has no CV for good. So a run,
+Go on, a batch and one press are refused (`JOBADDER_TRANSFER_BUSY`) while an
+import writes, `hp jobadder-import` too (both hold database locks,
+`backend/internal/modules/jobadder/importing.go`). An import may start while
+a run is going: it waits for the person being brought in, the run waits for it
+("Waiting for a JobAdder import") and goes on by itself with whoever the
+import added. When an import stopped before its files were in, the run pauses
+and says to run it again, and the question says so before a run starts.
 
 **How it runs.** `jobadder_bring_run` holds one unfinished run per company (a
 unique index), and where it is in the walk: most recently active first, by
@@ -457,11 +498,13 @@ slice early when anything of a higher rank waits, and waits for a batch of
 again when it is missing. It pauses by itself, says why and tells whoever
 started it with the bell when: ten people in a row fail; less than 3 GB of
 disk is free; the database cannot write; the virus scanner is silent for half
-an hour; or the person it runs as was disabled or may no longer do this
-(another owner or admin can press Go on, and it goes on as them).
+an hour; an import stopped half-way; or the person it runs as was disabled or
+may no longer do this (another owner or admin can press Go on, and it goes on
+as them).
 
 **Owner.** Whoever pressed Bring in everyone (or Go on, for those after it) owns
-the candidates made, as when they press Bring into HyPlug. Roles see every
+the candidates made, as when they press Bring into HyPlug; the page names
+everyone who owns some of them, and how many (`owners`). Roles see every
 candidate unless narrowed; a role narrowed to its own or its team's
 candidates does not see these unless they are the owner's team or are on
 their jobs. **Owner: Me** lists all of them for that person. There is no
@@ -513,8 +556,11 @@ cores shared with other work, no virus scanner):
   file is a copy of the archive's; a Word file also has a PDF of about 90 KB.
   Each nightly backup copies a new file once and then shares it with the
   backups after it; its database part grows by up to 6 KB a person, 0.5 GB,
-  in each of the backups kept (`HP_BACKUP_KEEP`, 14). The start is refused
-  when less than 3 GB would stay free.
+  in each of the backups kept (`HP_BACKUP_KEEP`, 14): about 6.4 GB for 80,000
+  after two weeks, besides the files. The question says that total, and warns
+  when the disk has no room for it. The start is refused when less than 3 GB
+  would stay free. Only résumés HyPlug takes count: no cover letters, licences
+  or files too large for a profile, and at most four a person.
 
 ## Implemented: cleaning up the contacts before they go live (1.226.0)
 

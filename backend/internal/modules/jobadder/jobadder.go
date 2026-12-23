@@ -55,6 +55,7 @@ type Files interface {
 // Incoming is an archive person as the candidates module takes them.
 type Incoming struct {
 	FirstName, LastName                                                         string
+	KnownName                                                                   string // as far as it is a person's (knownName): what the duplicate check compares
 	Email, Phone, AltPhone, LinkedinURL, CurrentTitle, CurrentCompany, Location *string
 }
 
@@ -64,33 +65,38 @@ type Brought struct {
 	Joined      bool
 	By          string // email, linkedin or phone ("" when made)
 	Filled      []string
+	Flagged     bool // made, and put on Possible duplicates with a candidate of another name
 }
 
 // Looking is an archive person as the duplicate check reads them, to say
 // who they already are in HyPlug before anyone brings them in.
 type Looking struct {
-	FirstName, LastName string
-	Emails, Phones      []string
-	LinkedinProfile     string // app_linkedin_profile's key ("" none)
+	Name            string // as far as it is a person's (knownName)
+	Emails, Phones  []string
+	LinkedinProfile string // app_linkedin_profile's key ("" none)
 }
 
 // Match is the candidate an archive person already is (CandidateID "" for
-// no one): by email, linkedin or phone; Possible when only the phone is
-// the same, with another name.
+// no one): by email, linkedin or phone; Possible when they have another
+// name.
 type Match struct {
 	CandidateID, CandidateName, By string
 	Possible                       bool
 }
 
 // Candidates brings someone in through the one duplicate check, in the
-// caller's transaction (the candidates module); InHyPlug says who each of
-// some people already is by the same rules (only candidates the user may
-// see), and SameName whether two names are one person's, as the check
-// reads them.
+// caller's transaction (the candidates module), with what their other
+// JobAdder records add; InHyPlug says who each of some people already is by
+// the same rules (only candidates the user may see), SameName whether two
+// names are one person's, as the check reads them, AnotherName whether two
+// with one address have clearly different ones, and WhoIs what tells who a
+// candidate is (also one in the Bin, in the Bin's own transaction).
 type Candidates interface {
-	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming) (Brought, error)
+	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming, others ...Incoming) (Brought, error)
 	InHyPlug(ctx context.Context, tx pgx.Tx, people []Looking) ([]Match, error)
 	SameName(a, b string) bool
+	AnotherName(a, b string) bool
+	WhoIs(ctx context.Context, tx pgx.Tx, candidateID string) (Looking, error)
 }
 
 // Users acts for a user who started a bulk Bring into HyPlug (the identity
@@ -111,17 +117,29 @@ type Notes interface {
 // Documents keeps a CV for a candidate in the caller's transaction (the
 // documents module): documentID is "" when the profile has no room for it
 // or HyPlug does not take its kind; undo removes a file kept, if the
-// transaction rolls back. The free rules alone read it (1.254.15); known is
-// what the paid AI answered about it in the archive, given back. GiveAnswers
-// is for what it answers after they were brought in: that CV is read again
-// with it, and nothing is asked anew. waited: someone waits for this one (its
-// person was brought in on their own), so it is read with people's own work,
-// not after the rest of the import. ImportedWaiting is how many imported CVs
-// the free rules have still to read.
+// transaction rolls back. The free rules alone read it (1.254.15). GiveAnswers
+// is for what the paid AI answers after they were brought in: that CV is read
+// again with it, and nothing is asked anew. ImportedWaiting is how many
+// imported CVs the free rules have still to read.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered, waited bool) (documentID string, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (documentID string, undo func(), err error)
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
+}
+
+// CVIn is a résumé of the archive, to be one of a candidate's CVs. It comes
+// among them by its date in JobAdder (Dated; nil: behind them all), and
+// behind the one added before it (Behind: that document; ""): one from an
+// archive never passes for their newest over one a recruiter uploaded since.
+type CVIn struct {
+	FileName string
+	Data     []byte
+	Dated    *time.Time
+	Behind   string
+	Known    Answered // what the paid AI answered about it in the archive, given back
+	// Waited: its person was brought in on their own, so someone waits for
+	// it: it is read with people's own work, not after the rest of the import.
+	Waited bool
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and
@@ -286,6 +304,8 @@ type Deps struct {
 	Emails EmailChecks
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).
 	MaxCVBytes int64
+	// CVsKept is how many CVs of their own a candidate's profile has room for.
+	CVsKept int
 	// TransferDir is where exports sent from MigratorX are kept
 	// (HP_JOBADDER_TRANSFER_DIR, 1.250.0; "": Send to HyPlug is off). Not
 	// the file store: it is not backed up.
@@ -293,6 +313,8 @@ type Deps struct {
 	// FilesDir and BackupDir are where uploads and backups are kept
 	// (HP_FILES_DIR; HP_BACKUP_DIR, "" when not known here): the room Bring in all needs.
 	FilesDir, BackupDir string
+	// BackupsKept is how many nightly backups are kept (HP_BACKUP_KEEP).
+	BackupsKept int
 	// MaxUploadBytes is HP_MAX_UPLOAD_BYTES: a piece of a file sent is within it.
 	MaxUploadBytes int64
 	// PublicURL is where people reach HyPlug (HP_PUBLIC_URL): the address MigratorX sends to.
