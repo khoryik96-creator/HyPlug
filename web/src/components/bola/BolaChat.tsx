@@ -257,7 +257,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           <div key={f.id} className="bola-turn">
             <p className="bola-msg you">{f.said ?? `/find ${f.q}`}</p>
             <BolaSays>
-              {f.search ? <BolaSearch turn={f.at} spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
+              {f.search ? <BolaSearch turn={`find ${String(f.place.turn)}`} spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
                 : f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
                 ? <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>
                 : f.groups.map((g) => (
