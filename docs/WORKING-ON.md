@@ -20,13 +20,30 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Contact details in formatted CVs (1.254.5 fix, then 1.254.6 cleans the CVs already made)
+### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-contact-leak (then claude/cv-contact-cleanup)
+- Branch: claude/edited-cv-preview
+- Touches: ai/src/hiringplug_ai (render_pdf, office and what repairs an edited Word file), cvformats module's PDF copies
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (urgent, owner's request)
+- Next: finish the fix and the copies already made, review, merge when green, server update.
+
+### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/cv-contact-cleanup
 - Touches: ai/src/hiringplug_ai/cvstudio*.py, jobs/format_studio.py, jobs/render_studio.py; then cvformats module and its screens
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress (urgent, owner's request)
-- Next: review, checks, merge, server update; then the clean-up of formatted CVs made before it.
+- Next: review, checks, merge, server update.
+
+### Job description beside the CV on screening and update calls (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/call-job-description
+- Touches: web/src/components/CallCv.tsx and the call pages (ScreeningCall, the update call), JobDescriptionView; help topic, no server change expected
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: build, review, merge when green, ships with the 8 pm update.
+
 
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -67,14 +84,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: Done on interviews, approvals, chasers and waiting rows too; done rows listed by day in the archive with Put back; gone from the archive after 30 days. Tests, screenshots, review, PR, merge when green.
-
-### Bola's candidate search ranks like Possible candidates (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-search-level
-- Touches: assistant (search offer), candidates search (ranking a search for a role), matching level.go through internal/app; ai jobs/bola_search.py; web/src/components/bola BolaSearch.tsx, bolaFound.ts
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: a search for "business analyst" puts business analysts first, not newest first, and heads and C-level apart below. Measured on made-up candidates, tests, review, PR, merge when green.
 
 ### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"

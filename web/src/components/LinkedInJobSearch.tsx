@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, unwrap } from "../api/client";
 import { companiesKey } from "../api/keys";
 import { companionAtLeast, companionCall, operationId, useCompanion } from "../companion";
+import { companyNumber, maybeTheNumber } from "./companyNumber";
 import { companyPage } from "./linkedinCompany";
 import {
   DEFAULT_PAGES, JOBS_COMPANION, type JobRow, knownJobs, MAX_PAGES, openSearches, type Search, Stopped, type Walk, walkJobSearch,
@@ -40,6 +41,7 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
   const [status, setStatus] = useState<Status>("idle");
   const [progress, setProgress] = useState({ page: 0, pages: 0, found: 0 });
   const [message, setMessage] = useState("");
+  const [usedKept, setUsedKept] = useState(false); // the company's number was kept from before, not read from its page now
   const [rows, setRows] = useState<JobRow[]>([]);
   const [known, setKnown] = useState<Known>(new Map());
   const walk = useRef<Walk | null>(null);
@@ -67,8 +69,9 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
     try { answers = await knownJobs(fresh); } catch (e) { for (const r of fresh) asked.current.delete(r.url); throw e; } // asked again at the end
     setKnown((k) => { const next = new Map(k); fresh.forEach((r, i) => { const a = answers[i]; if (a) next.set(r.url, a); }); return next; });
   };
-  const start = async () => {
-    setMessage("");
+  // again: the company's LinkedIn page is read again first (the search found nothing with the number kept, or failed).
+  const start = async (again = false) => {
+    setMessage(""); setUsedKept(again); // until its page has said the number now
     let search: Search;
     if (form.mode === "open") {
       const id = Number(form.tab);
@@ -90,14 +93,12 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
     try {
       if (!search.useOpen && company) {
         if (!company.linkedinUrl) throw new Error(`${company.name} has no LinkedIn page in HyPlug: add it on the company's page first.`);
-        setMessage(`Finding ${company.name}'s number on LinkedIn…`);
         // The run's own operation: Stop cancels this read too.
-        // As the companion opens it, whatever way it was saved (1.178.1).
-        const page = companyPage(company.linkedinUrl);
-        if (!page) throw new Error(`${company.name}'s LinkedIn page in HyPlug is not a company page (linkedin.com/company/…): fix it on the company's page.`);
-        const found = await companionCall<{ company_id: string }>("companyId", { operation_id: w.operation, company_url: page }, 90_000);
-        if (w.stopped) throw new Stopped();
-        search = { ...search, companyId: found.company_id };
+        const number = await companyNumber({ companyId: company.id, linkedinUrl: company.linkedinUrl, run: w, withName: false, again,
+          onRead: () => { setMessage(`Finding ${company.name}'s number on LinkedIn…`); } });
+        if (!number) throw new Stopped();
+        search = { ...search, companyId: number.id };
+        setUsedKept(number.kept);
         setMessage("");
       }
       await walkJobSearch(w, search);
@@ -148,7 +149,7 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
               <div className="field li-company">
                 <label htmlFor="li-company">Company <span className="muted">(optional)</span></label>
                 <SearchPicker id="li-company" value={company} search={searchCompanies} queryKey={[...companiesKey, "li-jobs"]} placeholder="Any company"
-                  noMatch="No company by that name." onChange={(p) => { setCompany(p ? { ...p, linkedinUrl: pages.get(p.id) ?? null } : null); }} />
+                  noMatch="No company by that name." onChange={(p) => { setUsedKept(false); setCompany(p ? { ...p, linkedinUrl: pages.get(p.id) ?? null } : null); }} />
               </div>
             )}
             <PagesField value={form.pages} disabled={running} onChange={(n) => { setForm({ ...form, pages: n }); }} />
@@ -178,6 +179,8 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
           {status === "done" && `Read ${String(progress.page)} ${progress.page === 1 ? "page" : "pages"}: ${String(rows.length)} ${rows.length === 1 ? "job" : "jobs"}.`}
           {status === "stopped" && `Stopped. ${String(rows.length)} ${rows.length === 1 ? "job" : "jobs"} read so far are kept below.`}
           {status === "failed" && message}
+          {(status === "done" || (status === "failed" && maybeTheNumber(message))) && usedKept && form.mode === "new" && rows.length === 0 &&
+            <> <button type="button" className="doc-btn" onClick={() => { void start(true); }}>Check the company&apos;s LinkedIn page again</button></>}
         </p>
       )}
       {!running && status === "idle" && message && <p className="error" role="alert">{message}</p>}

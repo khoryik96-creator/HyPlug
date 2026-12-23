@@ -497,9 +497,9 @@ formatted, with every phone, email and profile known to be the candidate's
 (`reach`), and what the CV then says goes back too (`cv`), for Go to keep in
 the edit's place. What the CV says is never logged.
 
-### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.8)
+### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.11)
 
-After the update to 1.254.8 the server looks once through the formatted CVs
+After the update to 1.254.11 the server looks once through the formatted CVs
 already made (`cv.contact_check`, five at a time, one batch after the other).
 Each batch goes to the worker as `cv.find_contacts`: what each CV says as
 kept, or its file's text where that is not kept, with what is known to reach
@@ -621,7 +621,10 @@ which take the offer's terms or the placement report first). A question beside
 a page (the companion's Read page) gets the chat prompt without offers.
 Nothing is done by the worker or Go. Since 1.250.0 (`jobs/bola_search.py`) it
 may also write `DO search | <boolean> | <place> | <new folder's name> | <folder
-named>` for "find data engineers with Snowflake" (`jobs/bola_boolean.py`
+named> | <role>` for "find data engineers with Snowflake" (the role, since
+1.254.8, is the job title asked for, "" for a skill alone: those found are ranked
+for it, and left out, the search reads it from the boolean; two jobs asked for
+are written with "or": accountant or finance manager; `jobs/bola_boolean.py`
 mends the boolean into one the advanced search reads: curly quotes, lone
 operators, empty or unpaired brackets, at most 50 words and 1,000 characters
 cut between words; `platform/boolsearch/testdata/bola_cleaned.json` holds

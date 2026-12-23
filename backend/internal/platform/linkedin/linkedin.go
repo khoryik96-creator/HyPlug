@@ -4,8 +4,11 @@ package linkedin
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 )
+
+var companyPathRe = regexp.MustCompile(`^/company/((?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+)(?:/.*)?$`)
 
 // Normalize turns "my.linkedin.com/in/siti/" into
 // "https://www.linkedin.com/in/siti"; lnkd.in short links are kept as they
@@ -50,4 +53,38 @@ func Profile(raw string) (url, key string, ok bool) {
 		return "", "", false
 	}
 	return "https://www.linkedin.com/in/" + part, strings.ToLower(part), true
+}
+
+// Address reads an address on linkedin.com (any country's subdomain), with
+// or without https://. ok is false for any other.
+func Address(raw string) (*url.URL, bool) {
+	s := strings.TrimSpace(raw)
+	if !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.User != nil || u.Port() != "" {
+		return nil, false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host != "linkedin.com" && !strings.HasSuffix(host, ".linkedin.com") {
+		return nil, false
+	}
+	return u, true
+}
+
+// CompanyPage is a company's LinkedIn page as the companion opens it,
+// https://www.linkedin.com/company/<name>/, however it was written, and "" for
+// any other address (the web app's companyPage). One page may be written in
+// any letter case: compare in lower case.
+func CompanyPage(raw string) string {
+	u, ok := Address(raw)
+	if !ok {
+		return ""
+	}
+	m := companyPathRe.FindStringSubmatch(u.EscapedPath())
+	if m == nil {
+		return ""
+	}
+	return "https://www.linkedin.com/company/" + m[1] + "/"
 }

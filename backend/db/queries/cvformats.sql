@@ -217,7 +217,7 @@ UPDATE cv_contact_leak SET candidate_id = @to_id WHERE candidate_id = @from_id R
 -- name: MoveContactLeaksBack :many
 UPDATE cv_contact_leak SET candidate_id = @to_id WHERE candidate_id = @from_id AND document_id = ANY(@document_ids::text[]) RETURNING document_id;
 
--- Formatted CVs made before 1.254.8 that showed the candidate's contact
+-- Formatted CVs made before 1.254.11 that showed the candidate's contact
 -- details (contact_clean.go). One known already is left as it is.
 -- name: InsertContactLeak :exec
 INSERT INTO cv_contact_leak (tenant_id, document_id, candidate_id, made_by, file_name, kinds, status, cleaning_since, sent)

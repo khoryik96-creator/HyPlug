@@ -6,11 +6,12 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
-// OutsideJobHandlers are the core jobs that wait minutes on another service
-// and so run with no queue transaction open (see jobqueue.OutsideHandlers).
+// OutsideJobHandlers are the core jobs that wait minutes on another service,
+// or have something to do once their work is committed, and so run with no
+// queue transaction open (see jobqueue.OutsideHandlers).
 func (m *Modules) OutsideJobHandlers() jobqueue.OutsideHandlers {
 	all := jobqueue.OutsideHandlers{}
-	for _, handlers := range []jobqueue.OutsideHandlers{m.Calendars.OutsideJobHandlers(), m.Integrations.OutsideJobHandlers(), m.Emails.OutsideJobHandlers(), m.Claims.OutsideJobHandlers(), m.Contacts.OutsideJobHandlers(), m.Rates.OutsideJobHandlers(), m.Leads.OutsideJobHandlers(), m.Notes.OutsideJobHandlers(), m.Jobadder.OutsideJobHandlers(), m.Matching.OutsideJobHandlers()} {
+	for _, handlers := range []jobqueue.OutsideHandlers{m.Calendars.OutsideJobHandlers(), m.Integrations.OutsideJobHandlers(), m.Emails.OutsideJobHandlers(), m.Claims.OutsideJobHandlers(), m.Contacts.OutsideJobHandlers(), m.Rates.OutsideJobHandlers(), m.Leads.OutsideJobHandlers(), m.Notes.OutsideJobHandlers(), m.Jobadder.OutsideJobHandlers(), m.Matching.OutsideJobHandlers(), m.Documents.OutsideJobHandlers()} {
 		maps.Copy(all, handlers)
 	}
 	return all

@@ -84,6 +84,18 @@ func Enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, 
 // EnqueueAt queues a job inside tx that runs no earlier than runAfter (now
 // when zero), e.g. a reminder the day before an interview.
 func EnqueueAt(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, runAfter time.Time) (string, error) {
+	return enqueue(ctx, tx, tenantID, kind, payload, runAfter, Kinds()[kind].Rank())
+}
+
+// EnqueueLow is Enqueue for upkeep no one waits for (previews made again on
+// their own): it runs after every other job of the queue, whatever its kind's
+// priority, so what a person asked for never waits behind it.
+func EnqueueLow(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any) (string, error) {
+	return enqueue(ctx, tx, tenantID, kind, payload, time.Time{}, KindInfo{Priority: "low"}.Rank())
+}
+
+// enqueue queues a job with a rank (KindInfo.Rank).
+func enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, runAfter time.Time, rank int) (string, error) {
 	info, ok := Kinds()[kind]
 	if !ok {
 		return "", fmt.Errorf("jobqueue: job kind %q is not declared in the contract (x-jobs)", kind)
@@ -105,7 +117,7 @@ func EnqueueAt(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind
 		after = &runAfter
 	}
 	err = tx.QueryRow(ctx, `SELECT job_enqueue($1, $2, $3, $4::jsonb, $5, coalesce($6, now()), p_priority => $7::smallint)`,
-		tenantID, info.Queue, string(kind), string(data), reqID, after, info.Rank()).Scan(&id)
+		tenantID, info.Queue, string(kind), string(data), reqID, after, rank).Scan(&id)
 	if err != nil {
 		return "", fmt.Errorf("jobqueue: enqueue %s: %w", kind, err)
 	}

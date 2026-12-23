@@ -27,8 +27,9 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from .contact_details import LABEL, Known, is_dates, number_of, shows_phone
+from .contact_details import LABEL, Known, is_coded, shows_phone
 from .parsing.contacts import DEMONYMS
+from .phone_numbers import folded, is_dates, number_of
 
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 _RANGE = re.compile(
@@ -94,7 +95,9 @@ def only_jobs(rows_of: Callable[..., list[dict[str, Any]]]) -> Callable[..., lis
 
 # In a company's or a role's cell a number that could be a phone's is one
 # ("Tan Mei Ling 9876 5432"), but for a registration in brackets.
-_IN_CELL = re.compile(r"(?<![\w(])\+?\(?\d(?:[ .\-()]{0,2}\d){7,13}(?!\w)|(?<=\()0\d{8,10}(?=\))")
+_IN_CELL = re.compile(
+    r"(?<![\w(])\+?(?:\((?=\d{1,4}\)))?\d(?:[ .\-()]{0,2}\d){7,13}(?!\w)|(?<=\()0\d{8,10}(?=\))"
+)
 
 
 def _without_superior(cell: str) -> str:
@@ -102,15 +105,18 @@ def _without_superior(cell: str) -> str:
     "Position | Superior & Contact No." are read: "Senior Engineer"."""
     parts = re.split(r"\s+\|\s+", cell)
     left = [
-        p
-        for p in parts
-        if out_of(p, _NOBODY) == p and not any(number_of(m.group(0)) for m in _IN_CELL.finditer(p))
+        p for p in parts if out_of(p, _NOBODY) == p and not any(_phone_in(m) for m in _IN_CELL.finditer(p))
     ]
     if left:
         return cell if len(left) == len(parts) else " | ".join(left)
-    return _IN_CELL.sub(lambda m: "" if number_of(m.group(0)) else m.group(0), out_of(cell, _NOBODY)).strip(
-        " -,/"
-    )
+    bare = _IN_CELL.sub(lambda m: "" if _phone_in(m) else m.group(0), out_of(cell, _NOBODY))
+    return bare.strip(" -,/")
+
+
+def _phone_in(m: re.Match[str]) -> bool:
+    """A number in a cell that is a phone's, not a "Project 81234567"."""
+    before = m.string[: m.start()]
+    return number_of(m.group(0)) is not None and not is_coded(before, bare=m.group(0).isdigit())
 
 
 # What is left round a detail taken out (GONE marks where): its label, then
@@ -226,13 +232,45 @@ def known_of(cv: dict[str, Any], source: str = "", identity: dict[str, Any] | No
 def no_phone_made_up(cv: dict[str, Any], *, given: dict[str, Any], source: str) -> None:
     """In a CV that names no phone CV Studio takes the first long number for
     it, an amount or a code too ("RM 50 000 000"): kept only when the CV shows
-    it as a phone number, else that figure would be taken out of the work."""
+    it as a phone number or among their details, else that figure would be
+    taken out of the work."""
     candidate, ai = cv.get("candidate"), given.get("candidate")
     if not isinstance(candidate, dict) or (isinstance(ai, dict) and str(ai.get("phone") or "").strip()):
         return
     phone = str(candidate.get("phone") or "")
-    if phone and number_of(phone) not in Known.of(source=source).phones:
+    if phone and number_of(phone) not in Known.of(source=source).phones and not _among_details(phone, source):
         candidate["phone"] = ""
+
+
+_OF_WORK = re.compile(
+    r"(?:\b(?:rm|myr|usd|sgd|idr|rp|php|inr|rs|hkd|aud|gbp|eur|rmb|cny|iso|pi|no|licen[cs]e|cert\w*|ref|patent|"
+    r"budget|worth|of|by|to|the|processed)\b|[$€£¥₱₹#])[.:]?\s*$",
+    re.I,
+)
+# "81234567 records", "3000 5000 kVA units": of something, but not "9123 4567 dana.lim@example.com".
+_COUNTED = re.compile(
+    r"\s?%|\s+(?:[a-z]{3,}(?![\w.]*@)|(?i:k?va|[km]?w|[km]g|k?m|psi|hz|rpm|bbl|pax|units?)\b)"
+)
+_TOP = 12  # lines: the name, the address, how to reach them
+
+
+def _among_details(phone: str, source: str) -> bool:
+    """Whether a number stands where a CV gives the candidate's own: at the
+    top, beside the email, or after a word for a phone; not an amount, a code
+    or a count there ("RM 50 000 000", "50 000 000 records")."""
+    digits = re.sub(r"\D", "", phone)
+    if number_of(phone) is None:
+        return False
+    written = re.compile(r"(?<!\d)" + r"\D{0,4}".join(digits) + r"(?!\d)")
+    for i, line in enumerate(folded(source)[0].splitlines()):
+        if not (m := written.search(line)):
+            continue
+        before, after = line[: m.start()], line[m.end() :]
+        if _OF_WORK.search(before) or _COUNTED.match(after):
+            continue
+        if i < _TOP or "@" in line or re.search(rf"(?<![a-z]){LABEL}(?![a-z])", before, re.I):
+            return True
+    return False
 
 
 def phone_sure(cv: dict[str, Any], reach: dict[str, Any]) -> dict[str, Any]:

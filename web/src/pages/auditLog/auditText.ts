@@ -78,7 +78,7 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "document.cv_parsed": return "Read a CV";
     case "document.text_extracted": return "Read a document's text";
     case "cv.formatted": return "Formatted a CV";
-    // Formatted CVs made before 1.254.8 that showed contact details: never the detail.
+    // Formatted CVs made before 1.254.11 that showed contact details: never the detail.
     case "cv.contact_cleaned": return "Took the candidate's contact details out of a formatted CV";
     case "cv.contact_done": return "Marked a formatted CV that showed contact details as done";
     case "role.access_changed": return "Changed what a role may do";

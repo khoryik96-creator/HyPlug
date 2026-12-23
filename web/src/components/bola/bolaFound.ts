@@ -2,15 +2,18 @@
 // asked ("find data engineers with Snowflake") runs as the recruiter through
 // the Candidates page's own search, so only those they may see are found; the
 // top ones show under the answer, with Open in search and Save to folder.
+// Since 1.254.8 those found are ranked for the role asked for (roleFit.ts).
 // Nothing leaves HyPlug: no export, download or file.
 import { useEffect } from "react";
 
 import type { Schemas } from "../../api/client";
 import { hashParam } from "../../hashQuery";
 import { EMPTY, type SearchState } from "../search/candidateSearch";
+import { capital, heldLine } from "../search/roleFit";
 
 export type BolaSearchSpec = Schemas["AssistantSearch"];
 type Hit = Schemas["CandidateSearchHit"];
+type Ranking = Schemas["CandidateRanking"];
 type Answer = Schemas["AssistantAnswer"];
 type Folder = Schemas["Folder"];
 
@@ -19,27 +22,43 @@ export const SAVE_MOST = 50;
 /** The most written out under the answer (Bola never lists more than 10). */
 export const SHOWN = 10;
 
-/** The search's request: one more than SAVE_MOST, to tell "more than 50". */
+/**
+ * The search's request: one more than SAVE_MOST, to tell "more than 50", ranked
+ * for the role asked for (none given, as an older answer or a plain search: the
+ * one its words plainly name).
+ */
 export function searchBody(s: BolaSearchSpec): Schemas["CandidateSearch"] {
   return {
     limit: SAVE_MOST + 1, skillsMatch: "all",
+    ...(s.role?.trim() ? { role: s.role.trim() } : { findRole: true }),
     ...(s.boolean?.trim() ? { boolean: s.boolean.trim() } : {}),
     ...(s.location?.trim() ? { location: s.location.trim() } : {}),
   };
 }
 
-/** "Found 23; top 10:", "Found 4:", "Found more than 50; top 10:" or "Found nobody." */
-export function foundSummary(n: number): string {
+/**
+ * Who was found, in a line. For a role: "Found 23 for business analyst; top
+ * 10:", only those it fits (the others are said below); without one, the
+ * newest first: "Found more than 50; newest 10:". "Found nobody."
+ */
+export function foundSummary(n: number, ranking?: Ranking | null): string {
+  if (ranking) {
+    if (ranking.fits === 0 && ranking.apart === 0) return "Found nobody.";
+    if (ranking.fits === 0) return `Found ${ranking.apart.toLocaleString("en")}, but none is a fit for ${ranking.role}.`;
+    const found = `Found ${ranking.more ? "more than " : ""}${ranking.fits.toLocaleString("en")} for ${ranking.role}`;
+    return ranking.fits > SHOWN ? `${found}; top ${String(SHOWN)}:` : `${found}:`;
+  }
   if (n === 0) return "Found nobody.";
-  if (n > SAVE_MOST) return `Found more than ${String(SAVE_MOST)}; top ${String(SHOWN)}:`;
-  return n > SHOWN ? `Found ${String(n)}; top ${String(SHOWN)}:` : `Found ${String(n)}:`;
+  if (n > SAVE_MOST) return `Found more than ${String(SAVE_MOST)}; newest ${String(SHOWN)}:`;
+  return n > SHOWN ? `Found ${String(n)}; newest ${String(SHOWN)}:` : `Found ${String(n)}:`;
 }
 
-/** The Candidates page with the same boolean and place filled in, to refine it there. */
+/** The Candidates page with the same boolean, place and role filled in, to refine it there: the same people, in the same order. */
 export function searchHref(s: BolaSearchSpec): string {
   const q = new URLSearchParams();
   if (s.boolean?.trim()) q.set("boolean", s.boolean.trim());
   if (s.location?.trim()) q.set("location", s.location.trim());
+  if (s.role?.trim()) q.set("role", s.role.trim());
   return `#/candidates?${q.toString()}`;
 }
 
@@ -51,8 +70,8 @@ export function searchFromHash(empty: SearchState, hash = window.location.hash):
   const at = hash.indexOf("?");
   if (at < 0) return null;
   const q = new URLSearchParams(hash.slice(at + 1));
-  const boolean = q.get("boolean")?.trim() ?? "", location = q.get("location")?.trim() ?? "";
-  return boolean || location ? { ...empty, boolean, location } : null;
+  const boolean = q.get("boolean")?.trim() ?? "", location = q.get("location")?.trim() ?? "", role = q.get("role")?.trim() ?? "";
+  return boolean || location ? { ...empty, boolean, location, role } : null;
 }
 
 /**
@@ -81,6 +100,17 @@ export function giveAgain(href: string) {
 export function titleLine(c: Hit["candidate"]): string {
   const title = c.currentTitle?.trim() ?? "", company = c.currentCompany?.trim() ?? "";
   return title && company ? `${title} at ${company}` : title || company;
+}
+
+/**
+ * How they stand to the role, in one short line: "Far more senior · was
+ * Business Analyst until 2014"; for someone who holds it now, or only mentions
+ * it, why they were found.
+ */
+export function roleLine(h: Hit): string {
+  const f = h.fit;
+  const parts = f ? [f.mismatch ?? "", f.held === "past" ? heldLine(f) : ""].filter(Boolean) : [];
+  return parts.length > 0 ? capital(parts.join("\u00a0· ")) : whyLine(h); // the dot never starts a line
 }
 
 /** Why they were found, in one short line: the words their CV matched, else where it did, else their profile. */
@@ -141,13 +171,13 @@ const FILLER = new Set(["a", "an", "the", "for", "of", "in", "at", "with", "and"
 /**
  * Without the AI (switched off): "search data engineer snowflake" or "find data
  * engineers with Snowflake" as a plain search of those words, each to be found
- * (a plural also as its singular); null for anything else.
+ * (a plural also as its singular, "BAs" as BA); null for anything else.
  */
 export function plainSearch(said: string): BolaSearchSpec | null {
   const m = /^\s*(?:please\s+)?(?:search|find|look)\s+(?:for\s+)?(.+?)[.!?]*\s*$/i.exec(said);
   if (!m?.[1] || said.trim().startsWith("/")) return null;
   const words = m[1].split(/[\s,;]+/).map((w) => w.replace(/[^\p{L}\p{N}+#.-]/gu, "")).filter((w) => w && !FILLER.has(w.toLowerCase()) && !/^\d+\+?$/.test(w))
-    .map((w) => (/^[a-z]{4,}s$/i.test(w) && !/(ss|us|is|ics)$/i.test(w) ? `${w.slice(0, -1).toLowerCase()}*` : w.toLowerCase()));
+    .map((w) => (/^[A-Z]{2,5}s$/.test(w) ? w.slice(0, -1).toLowerCase() : /^[a-z]{4,}s$/i.test(w) && !/(ss|us|is|ics)$/i.test(w) ? `${w.slice(0, -1).toLowerCase()}*` : w.toLowerCase()));
   return words.length > 0 ? { boolean: words.join(" ").slice(0, 1000) } : null;
 }
 

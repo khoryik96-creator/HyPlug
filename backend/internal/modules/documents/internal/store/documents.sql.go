@@ -2302,14 +2302,16 @@ func (q *Queries) TagDocumentSource(ctx context.Context, arg TagDocumentSourcePa
 
 const uncheckedPdfs = `-- name: UncheckedPdfs :many
 SELECT id, storage_key FROM document
-WHERE id = ANY($1::text[]) AND strpos(pdf_key, $2::text) = 0 AND binned_at IS NULL
-ORDER BY id DESC LIMIT $3
+WHERE source = 'formatted' AND strpos(pdf_key, $1::text) = 0 AND binned_at IS NULL
+  AND id NOT IN (SELECT unnest($2::text[]))
+ORDER BY (id IN (SELECT unnest($3::text[]))) DESC, id DESC LIMIT $4
 FOR UPDATE SKIP LOCKED
 `
 
 type UncheckedPdfsParams struct {
-	Ids      []string
 	Mark     string
+	Skip     []string
+	First    []string
 	MaxCount int32
 }
 
@@ -2318,10 +2320,16 @@ type UncheckedPdfsRow struct {
 	StorageKey string
 }
 
-// Which of these documents have a PDF from before PDFs were compared with
-// their Word file (no mark in its key), newest first.
+// The formatted CVs whose PDF is from before PDFs were compared with their
+// Word file (no mark in its key), those named first, then newest first,
+// leaving out skip (ones that could not be made again lately).
 func (q *Queries) UncheckedPdfs(ctx context.Context, arg UncheckedPdfsParams) ([]UncheckedPdfsRow, error) {
-	rows, err := q.db.Query(ctx, uncheckedPdfs, arg.Ids, arg.Mark, arg.MaxCount)
+	rows, err := q.db.Query(ctx, uncheckedPdfs,
+		arg.Mark,
+		arg.Skip,
+		arg.First,
+		arg.MaxCount,
+	)
 	if err != nil {
 		return nil, err
 	}

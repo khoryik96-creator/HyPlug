@@ -36,7 +36,7 @@ const leakedText = "DANA LIM | +60 12 to 345 6789 | dana.lim@example.com | Linke
 // AI worker was asked about at once.
 func (a *testApp) afterTheUpdate(aiConn *pgx.Conn, tenantID string) []int {
 	a.t.Helper()
-	raw, err := os.ReadFile("../../db/migrations/00343_cv_contact_leak.sql")
+	raw, err := os.ReadFile("../../db/migrations/00344_cv_contact_leak.sql")
 	require.NoError(a.t, err)
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
 	ran := 0
@@ -282,7 +282,7 @@ func TestAnEmailedPDFOfAFormattedCVIsKnownAfterItIsMadeAgain(t *testing.T) {
 	a := newTestApp(t, bigAllowance)
 	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim", "phone": "+60 12-345 6789"})
 	emailed := func(run api.StudioCv, pdf, to string) {
-		a.pdfResult(tenant.ID, run.DocumentId.MustGet(), pdfWith(pdf))
+		a.pdfResult(tenant.ID, run.DocumentId.MustGet(), pdfWith(pdf), false)
 		res := a.request(http.MethodPost, "/v1/emails", token, map[string]any{"to": []string{to}, "subject": "CV", "body": "As discussed.",
 			"candidateId": c.Id, "cvs": []any{map[string]any{"documentId": run.DocumentId.MustGet(), "asPdf": true}}})
 		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
@@ -294,7 +294,7 @@ func TestAnEmailedPDFOfAFormattedCVIsKnownAfterItIsMadeAgain(t *testing.T) {
 	emailed(newer, "of the newer one", "second@client.test")
 	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE document SET pdf_status = 'queued', pdf_key = NULL WHERE id = $1`, old.DocumentId.MustGet())
 	require.NoError(t, err)
-	a.pdfResult(tenant.ID, old.DocumentId.MustGet(), pdfWith("made again"))
+	a.pdfResult(tenant.ID, old.DocumentId.MustGet(), pdfWith("made again"), false)
 
 	a.afterTheUpdate(aiConn, tenant.ID)
 	leaks := a.contactLeaks(token)
@@ -389,7 +389,7 @@ func TestTheLookThroughFormattedCVsGoesOnPastAFewGivenUp(t *testing.T) {
 }
 
 // Before a formatted CV goes to a client, the recruiter is told of a number
-// or a link on it that HyPlug does not know as the candidate's (1.254.8).
+// or a link on it that HyPlug does not know as the candidate's (1.254.11).
 func TestTheRecruiterIsToldOfAnyContactDetailOnACVHyPlugMade(t *testing.T) {
 	t.Parallel()
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)

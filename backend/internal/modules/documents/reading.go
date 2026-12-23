@@ -98,20 +98,24 @@ func (s *Service) pdfDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) erro
 }
 
 // failPdf ends a PDF copy that has no result coming, unless a newer one is
-// under way (it decides).
+// under way (it decides). One being made again in place of an older one
+// leaves that one there.
 func (s *Service) failPdf(ctx context.Context, tx pgx.Tx, id, why string) error {
 	if active, err := jobqueue.Active(ctx, tx, pdfKinds, "documentId", id); err != nil || active {
 		return err
 	}
 	failed, msg := string(api.PdfStatusFailed), pdfNotMade
-	err := s.setPdf(ctx, tx, store.SavePdfParams{ID: id, PdfStatus: &failed, PdfError: &msg})
+	_, kept, err := s.setPdf(ctx, tx, store.SavePdfParams{ID: id, PdfStatus: &failed, PdfError: &msg}, false) // replaces no file
 	if database.IsNoRows(err) {
 		return nil // gone, or no longer waited for
 	}
 	if err != nil {
 		return err
 	}
-	return audit.Record(ctx, tx, audit.Entry{Action: "document.pdf_failed", EntityType: "document", EntityID: id,
+	if kept {
+		return pdfNotRemade(ctx, tx, id, why)
+	}
+	return audit.Record(ctx, tx, audit.Entry{Action: pdfFailed, EntityType: "document", EntityID: id,
 		Changes: map[string]any{"why": why}})
 }
 

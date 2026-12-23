@@ -16,7 +16,7 @@ import pdfplumber
 import pytest
 from lxml import etree
 
-from hiringplug_ai import cvstudio, docx_boxes, office, pdf_check
+from hiringplug_ai import cvstudio, docx_boxes, docx_text, office, pdf_check
 from hiringplug_ai.jobs import render_pdf
 
 NAMESPACES = " ".join(
@@ -314,25 +314,25 @@ def test_only_a_word_file_is_compared() -> None:
     assert pdf is not None
     for other in (b"{\\rtf1 Orders Executive}", b"PK\x03\x04 a broken file", b""):
         assert pdf_check.compare(other, pdf) is None
-        assert docx_boxes.below_table(other, 3) is None
+        assert docx_boxes.clear_of_text(other, 3) is None
     assert pdf_check.compare(dragged_up(15.3), b"%PDF-1.4 nothing in it") is None
 
 
 def test_the_copy_changes_the_box_and_nothing_else() -> None:
     data = dragged_up(0.25)
-    copy = docx_boxes.below_table(data, 3)
+    copy = docx_boxes.clear_of_text(data, 3)
     assert copy is not None
     with zipfile.ZipFile(io.BytesIO(data)) as before, zipfile.ZipFile(io.BytesIO(copy)) as after:
         assert before.namelist() == after.namelist()
         moved = after.read(docx_boxes.DOCUMENT).decode()
     assert f"<wp:posOffset>{3 * POINT}</wp:posOffset>" in moved
-    text = pdf_check.plain("".join(etree.fromstring(moved.encode()).itertext()))
-    assert all(pdf_check.plain(line) in text for line in [*SUMMARY, *WORK, TERMS])
+    text = docx_text.plain("".join(etree.fromstring(moved.encode()).itertext()))
+    assert all(docx_text.plain(line) in text for line in [*SUMMARY, *WORK, TERMS])
 
 
 def test_a_box_that_touches_no_table_is_not_moved() -> None:
     def moved(body: str) -> bool:
-        return docx_boxes.below_table(word_file(body), 3) is not None
+        return docx_boxes.clear_of_text(word_file(body), 3) is not None
 
     assert moved(f"{table()}<w:p>{box(2)}</w:p>{work()}")
     assert not moved(f"{table()}<w:p>{box(5)}</w:p>{work()}"), "clear of the table above it"
