@@ -90,6 +90,37 @@ func TestAnImportedCVSomeoneWaitsForIsNotReadAfterAllTheOthers(t *testing.T) {
 	assert.Equal(t, "document.parse_cv 5, document.render_pdf 5", waitingFor(t, mei), "her CV asked for: the reading waiting moves up")
 }
 
+// From the review of 1.254.15: the files a recruiter dropped on Import
+// profiles and gave to the free rules (the choice HyPlug recommends) waited
+// behind everything the archive had queued, hours. They are read with people's
+// own work, as the ones given to the AI are.
+func TestFilesDroppedForTheFreeRulesDoNotWaitBehindTheArchive(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, bigAllowance)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter].Token
+	_, err := a.importJobAdder(tenant.ID, fivePeople(), false)
+	require.NoError(t, err)
+	a.bringBatch(rec, map[string]any{"matching": map[string]any{"show": "all"}}, http.StatusAccepted)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+
+	res := a.request(http.MethodPost, "/v1/cv-imports", rec, map[string]any{"source": "referral", "freeRules": true})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var imp api.CvImport
+	res.JSON(&imp)
+	res = a.upload("/v1/cv-imports/"+imp.Id+"/files", rec, "", "mei.docx", simpleDocx(t, "Mei Tan"))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var item api.CvImportItem
+	res.JSON(&item)
+	mei := item.CandidateId.MustGet()
+	assert.Equal(t, "document.extract_text 5, document.render_pdf 5", waitingFor(t, mei))
+	assert.Equal(t, "9", adminText(t, `SELECT string_agg(DISTINCT j.priority::text, ',') FROM job j JOIN document d ON d.id = j.payload->>'documentId'
+		WHERE j.tenant_id = $1 AND j.queue = 'ai' AND j.status = 'pending' AND d.candidate_id <> $2`, tenant.ID, mei), "the archive's come after")
+	doc := textTaken(t, a, tenant.ID, mei)
+	assert.Equal(t, "document.parse_cv 5, document.render_pdf 5", waitingFor(t, mei), "and what follows")
+	assert.Equal(t, "false", adminText(t, `SELECT payload->>'useAi' FROM job WHERE kind = 'document.parse_cv' AND payload->>'documentId' = $1`, doc), "no paid AI all the same")
+}
+
 // From the review of 1.254.15: Review details on an imported CV read by older
 // rules has it read again first (automatic), which waited behind the import
 // with the details already read hidden.

@@ -414,8 +414,10 @@ not after 80,000 others. All but one of the AI worker's general slots
 one of the import's to end either, however long the paid AI takes over an
 archive résumé. HyPlug's own upkeep comes between the two. Someone brought in
 on their own is waited for: their CVs are read, and their PDF copies made, with
-people's own work. Of those brought in many at once, the CVs of whoever is
-opened move up at that moment, as does a CV, or a PDF, that is asked for.
+people's own work. So are the files a recruiter drops on Import profiles, the
+ones they gave to the free rules too. Of those brought in many at once, the CVs
+of whoever is opened move up at that moment, as does a CV, or a PDF, that is
+asked for.
 
 **How long it takes** (measured with 600 made-up two-page CVs, one in five a
 Word file, on 4 cores shared with other work, one AI worker): the archive's CV

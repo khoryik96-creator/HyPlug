@@ -27,7 +27,8 @@ import (
 
 // Imported is what is known of a CV that came with an import: what the AI
 // answered about its text before (AiAnswer rows as JSON; none: ""), and
-// whether someone waits for it (a person brought in on their own).
+// whether someone waits for it (a person brought in on their own, files
+// dropped on Import profiles).
 type Imported struct {
 	TextSHA256 string
 	Answers    []byte
