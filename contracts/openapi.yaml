@@ -17790,10 +17790,6 @@ components:
       required: [lookupId]
       properties:
         lookupId: {type: string, pattern: '^[a-f0-9]{64}$'}
-    HrCountry:
-      type: string
-      description: A country LinkedIn's people search is narrowed to (its two-letter code).
-      enum: [MY, SG, ID, PH, TH, VN, HK, TW, CN, JP, KR, IN, AU, NZ, AE, GB, US]
     HrScanStart:
       type: object
       additionalProperties: false
@@ -17806,8 +17802,8 @@ components:
           maxLength: 500
           description: The company page the companion used to resolve the LinkedIn ID. Required for Apollo lookup.
         country:
-          description: Only people in this country; none means anywhere.
-          allOf: [{$ref: '#/components/schemas/HrCountry'}]
+          description: "Only people in this country; none means anywhere. A country HyPlug has no LinkedIn number for is refused (HRCountries in the contacts module has them)."
+          allOf: [{$ref: '#/components/schemas/CountryCode'}]
         keywords:
           type: array
           minItems: 1
@@ -17925,9 +17921,9 @@ components:
         linkedinCompanyName: {type: string}
         country:
           nullable: true
-          allOf: [{$ref: '#/components/schemas/HrCountry'}]
+          allOf: [{$ref: '#/components/schemas/CountryCode'}]
         countryName: {type: string, nullable: true, description: "The country as LinkedIn names it (\"Hong Kong SAR\")."}
-        geoId: {type: string, nullable: true, description: "LinkedIn's number for the country (its geoUrn)."}
+        geoId: {type: string, nullable: true, description: "LinkedIn's number for the country (its geoUrn); null for anywhere, and when HyPlug has none for it: such a scan is shown, not read on."}
         keywords: {type: array, items: {type: string}}
         queries:
           type: array

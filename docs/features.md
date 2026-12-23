@@ -3104,7 +3104,11 @@ the ad you are viewing, and AI-suggested titles.
   link. Nothing is read or kept by HyPlug.
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
-  country, the job titles and how many pages; the titles are run as a few
+  country (your starred ones first, then every other; 1.254.12), the job titles
+  and how many pages. The country is searched by LinkedIn's number for it
+  (`HRCountries` in the contacts module), so the 14 small territories without a
+  sure one are not offered, and a country HyPlug has no number for is refused,
+  never searched everywhere instead. The titles are run as a few
   short searches (LinkedIn returns nothing for long ORs) and each page is its
   own address, so a page that fails is tried again on its own (after 5, 15
   and 30 seconds) and the scan then stops at that page, keeping what it
