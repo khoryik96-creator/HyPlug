@@ -45,6 +45,15 @@ How to write an entry (newest at the top, one per task):
 - Next: build, review, merge when green, ships with the 8 pm update.
 
 
+### Update call takes salary and notice period, as the screening call does (next free minor at merge)
+
+- Who: Claude (session 01YVRGF2PLWLP4scbQx8dEbz)
+- Branch: claude/update-call-salary (stands on claude/call-job-description)
+- Touches: candidates module (recording a call with salary and notice; perhaps a small migration), contracts/modules/candidates.yaml, web CallNoteForm, ScreeningForm, ScreeningSalary, ReferenceCheck.tsx, Settings' Candidate update call sections
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: the update call saves only what was typed or changed there; its own notice section goes. Tests, review, PR, merge when green.
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
@@ -52,14 +61,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 23 Dec 2026
 - State: built, reviewed and tested; PR 238 waiting on its checks
 - Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
-
-### HyPlug keeps LinkedIn's number for a company once read (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/company-number-kept
-- Touches: companies module (a small new table and two operations), Find HR (FindHR.tsx, findHrRun.ts), Job leads (clientPull.ts, LinkedInJobSearch.tsx), contacts' LinkedIn checks (LinkedinChecks.tsx, contactLinkedin.ts)
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress
-- Next: build, review, PR, merge when green.
 
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
