@@ -21,7 +21,8 @@ number is not the top one here.
 
 ## 1.265.0
 
-- LinkedIn reading now holds when LinkedIn redesigns a page: names, titles and companies are found by what a redesign does not change (the links, the page's own title, the words you see) and checked against each other. When they disagree, nothing is saved.
+- LinkedIn reading now holds when LinkedIn redesigns a page: names, titles and companies are also found by what a redesign does not change (the links, the page's own title, the words you see). When two ways of reading disagree, nothing is saved.
+- Update the companion to 1.27.0 to get this. A page that used to end in an error after 20 seconds is now often read in about 6. Saving a profile as PDF presses only that profile's own More button.
 
 ## 1.264.0
 

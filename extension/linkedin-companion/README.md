@@ -119,6 +119,46 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.27.0: a second way to read every page, that a redesign does not reach.**
+Today's readers and their recipes find a place by LinkedIn's markup (tags,
+classes, ids, keys). The second way (`lasting.js`, `lastingcards.js`,
+`lastingcompany.js`, `lastingpeople.js`, `lastingwork.js`, `lastingjobs.js`)
+goes only by what LinkedIn cannot redraw away: its addresses (`/in/…`,
+`/company/…`, `/jobs/view/…`, the company's number in a people or jobs link),
+the page's title, the words a person sees, line by line, and what stands
+together; accessible names are one more sign, never the only one. It is right
+or it gives nothing:
+
+- Whose page it is needs two signs that agree: the address, and the title's
+  name drawn on the page (or, with a title that says nothing, a name with the
+  address's words and a second sign). The page's own links to another company
+  or person: it is still the last one's page, and nothing is read.
+- A company's number: its own links only (nearer to its name than to any other
+  company, never under "Pages people also viewed"), all naming the same one.
+- A result is the largest part of the page with one person, company or job;
+  its name must agree with its link's or its address's. Suggestions, adverts,
+  the site's bar, chat, dialogs, hidden text and mutual connections are never
+  results, nor LinkedIn's own words a name, title or place.
+- Someone's roles are known by their dates; every role must be settled, or
+  none is told. A job ad's title and company are the page title's own.
+- Save to PDF: only a More in the profile's own top part is pressed.
+
+`secondway.js` says when it is asked. Today's readers gave nothing for 10
+polls: both are asked from then on, and its answer is taken once it was the
+same 3 polls running on a page that stopped growing (about 6 seconds after the
+page loads; today's readers gave up after 15 to 20). HyPlug is told the read
+was rescued, with the page's sample, and shows it as Coped. Today's readers
+gave an answer: one look, some hundredths of a second, and the same answer is
+given as before. Where the two differ, what LinkedIn drew around the right
+answer goes (a name twice, a hidden line in it, a suggested person); two
+different companies, ads or dates: neither is taken, and it says so. It is
+never asked where LinkedIn's filter bar offers the company without having
+chosen it. It opens, scrolls and presses nothing, so a job search it rescues
+gives the jobs drawn on that page and no next one. What it cannot read: a job
+result with no link of its own (LinkedIn's newer list numbers some by a key
+alone), dates or labels in a language other than English, and a company whose
+every link is for a group of pages.
+
 **1.26.0: reads heal themselves better when LinkedIn changes a page.** Some
 places are now found by small recipes, not one selector ("the paragraph saying
 Industry, then the first paragraph of the part after it": `findrecipe.js`,
@@ -705,6 +745,9 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   `readchecks.js` (whether a read's value looks right), `pagefallback.js` (a read again without fixes),
   `readtab.js` (a read in a background tab, moved out of `worker.js`), `companyreads.js` (a companies
   search and a company's About page read in a tab, moved out of `worker.js`).
+- 1.27.0, the second way: `lasting.js` (the page as lines, links and parts; LinkedIn's own words), `lastingcards.js`
+  (lists and cards), `lastingcompany.js`, `lastingpeople.js`, `lastingwork.js`, `lastingjobs.js` (the reads), put into
+  a page after the readers; `secondway.js` (when it is asked, and whose answer is taken; loaded by `worker.js`).
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; Dock; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
   `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the
@@ -726,6 +769,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   own test files), and
   `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
+- `test/lasting.test.mjs`: the second way's rules, `test/secondway.test.mjs`: when the worker asks it, `test/drill/drillfloor.test.mjs`:
+  never a wrong answer from the drill's pages, and a share right that may not drop (1.27.0).
 - `test/drill/`: LinkedIn's redesigns, tried before LinkedIn makes them (1.27.0). Made-up pages for every
   read (`models.mjs`: what a page means, and the traps around it), drawn as LinkedIn's older and newer
   pages (`older.mjs`, `newer.mjs`), redrawn in some 30 ways alone and together (`redesigns.mjs`), read as
