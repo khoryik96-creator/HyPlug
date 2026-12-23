@@ -165,10 +165,10 @@ describe("the notice period and salary on an update call", () => {
 describe("a candidate changed while an update call goes on", () => {
   it("is saved again over the newer version, with what was changed there left alone", async () => {
     let tries = 0;
-    const theirs = testCandidate({ ...dana, version: 4, compensation: { ...PAY, version: 6, currentSalary: { ...PAY.currentSalary, amount: "8800" } } });
+    const theirs = testCandidate({ ...dana, version: 4, noticePeriod: { value: 2, unit: "month" }, compensation: { ...PAY, version: 6, currentSalary: { ...PAY.currentSalary, amount: "8800" } } });
     const post = serve(dana, () => { tries += 1; return tries === 1 ? failure("CONFLICT_STALE_VERSION", "Someone else saved first.", undefined, 409) : saved(); });
     const form = await openForm();
-    choose(form, "Not known"); // emptied: not a change of it
+    choose(form, "Not known"); // emptied: not a change of it, so no clash with theirs
     fireEvent.change(within(form).getByRole("textbox", { name: "Expected salary from" }), { target: { value: "11000" } });
     vi.mocked(api.GET).mockResolvedValue(ok(theirs));
     press(form);
@@ -281,6 +281,16 @@ describe("an update call kept through a reload", () => {
     press(await openForm(dana, CALLER.filter((p) => p !== "candidates.compensation:read")));
     await waitFor(() => { expect(sent(post)).toHaveLength(1); });
     expect(bodyOf(post)).toEqual({ kind: "update_call", saveKey: A_SAVE_KEY, version: 3, notes: "", sensitive: false, noticePeriod: { value: 2, unit: "week" } });
+  });
+
+  it("has nothing to bring back when only a salary was typed, for a role that stopped seeing it", async () => {
+    serve(dana);
+    fireEvent.change(within(await openForm()).getByRole("textbox", { name: "Current salary amount" }), { target: { value: "9000" } });
+    expect(readCallDraft("candidate.update_call", dana.id)).not.toBeNull();
+    cleanup(); vi.restoreAllMocks(); serve(dana);
+    const form = await openForm(dana, CALLER.filter((p) => p !== "candidates.compensation:read"));
+    expect(within(form).queryByText(RESTORED)).toBeNull();
+    expect(readCallDraft("candidate.update_call", dana.id), "gone from the browser too").toBeNull();
   });
 
   it.each<[string, Permission[], string]>([["for who changes candidates", CALLER, "notes"], ["for who only writes notes", ["notes:create"], "body"]])(
