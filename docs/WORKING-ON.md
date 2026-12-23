@@ -101,3 +101,11 @@ How to write an entry (newest at the top, one per task):
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress (owner's request)
 - Next: finish the build, review, PR and merge after PR 253 (migration 00350).
+
+### Companion: Connect + fill note on the right person (1.260.1, companion 1.25.4)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/connect-right-person (stands on claude/tonight-dec-23, PR 253)
+- Touches: extension/linkedin-companion (sidepanel.js, panel.js, connect/), docs/features.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: built, reviewed, being tested once more against inviting the wrong person
+- Next: PR and merge after PR 253, server at once.
