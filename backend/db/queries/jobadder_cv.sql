@@ -149,13 +149,22 @@ WHERE f.person_id = @person_id AND f.field = 'name' AND f.kind = 'fix' AND f.sta
 SELECT person_id, field, cv_value FROM jobadder_cv_fix
 WHERE person_id = ANY(@person_ids::text[]) AND state = 'accepted' AND field IN ('name', 'email', 'phone');
 
--- What the AI answered about a person's résumé (paid for already), with the
--- file and the text it was about: given back when they are brought in.
+-- Which of a person's files is their résumé here, with its text and what the
+-- AI answered about it (paid for already): given back when they are brought in.
 -- name: JobadderCvAnswersOf :one
-SELECT file_id, text_sha256::text AS text_sha256, ai_answers FROM jobadder_cv_reading
-WHERE person_id = @person_id AND text_sha256 IS NOT NULL AND ai_answers <> '[]'::jsonb;
+SELECT file_id, coalesce(text_sha256, '')::text AS text_sha256, ai_answers FROM jobadder_cv_reading
+WHERE person_id = @person_id;
 
--- The AI budget of a reading of the archive (1.254.5).
+-- The candidate's CV it became: what the AI still answers about it goes there.
+-- name: SetJobadderCvDocument :exec
+UPDATE jobadder_cv_reading SET document_id = @document_id WHERE person_id = @person_id AND file_id = @file_id;
+
+-- Bringing a person in and saving what was read of them wait for each other,
+-- so an answer paid for is either there to bring in, or knows their CV.
+-- name: HoldJobadderPerson :exec
+SELECT id FROM jobadder_person WHERE id = @id FOR KEY SHARE;
+
+-- The AI budget of a reading of the archive (1.254.4).
 -- name: InsertJobadderCvAIBudget :one
 INSERT INTO jobadder_cv_ai_budget (tenant_id, cvs, tokens, requested_by)
 VALUES (app_current_tenant(), @cvs, @tokens, sqlc.narg(requested_by)) RETURNING id;

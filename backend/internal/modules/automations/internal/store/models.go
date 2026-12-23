@@ -1111,6 +1111,7 @@ type Document struct {
 	BinnedAt           *time.Time
 	IsMain             bool
 	FirstSource        *string
+	Imported           bool
 	ReadFree           bool
 }
 
@@ -1958,6 +1959,7 @@ type JobadderCvReading struct {
 	ReadAt       *time.Time
 	AiBudgetID   *string
 	AiTokensHeld int64
+	DocumentID   *string
 }
 
 type JobadderFile struct {
@@ -2990,6 +2992,7 @@ type UserPreference struct {
 	GuideDismissed    bool
 	FavouritesVersion int32
 	WhatsNewSeen      *string
+	CvFormat          []byte
 }
 
 type UserTwoStep struct {

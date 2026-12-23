@@ -181,7 +181,7 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	row, err := q.InsertDocument(ctx, store.InsertDocumentParams{
 		ID: id, CandidateID: candidateID, Source: source, FileName: CleanFileName(fileName),
 		ContentType: contentType, SizeBytes: int64(len(data)), Sha256: SumOf(data), StorageKey: key, CreatedBy: addedBy(actorID),
-		ReadFree: imported != nil,
+		Imported: imported != nil,
 	})
 	if err != nil {
 		return Document{}, key, err
@@ -286,7 +286,8 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Docume
 // newer reader sees more, such as tables), then its details are read. A file
 // whose text is read here (text, RTF, ODT) only has its details read again.
 // One that came with an import is read by the free rules until a person asks
-// (automatic: HyPlug does, so it stays so).
+// (automatic: HyPlug does, so it stays so); then the AI reads that one CV,
+// and nothing else paid starts from it (cvChanged).
 func (s *Service) Parse(ctx context.Context, p authz.Principal, id string, automatic bool) (Document, error) {
 	var doc Document
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {

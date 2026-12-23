@@ -6,7 +6,7 @@ package matching
 // job's owner (who it finds is who they may see), once per version of the
 // job's text, as soon as there is room (on, under the day's cap and the
 // month's AI limit). A job open before 1.252.0, or written by an import
-// (1.254.5: thousands made live at once), is noted, not checked, until its
+// (1.254.4: thousands made live at once), is noted, not checked, until its
 // text changes.
 
 import (

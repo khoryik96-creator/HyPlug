@@ -10,7 +10,7 @@ import (
 )
 
 // Before the AI reads very many CVs (an archive, a big drop of files) the
-// people deciding are told what it takes (1.254.5): what one CV uses, from
+// people deciding are told what it takes (1.254.4): what one CV uses, from
 // the company's own last ones when it has enough, else worked out from the
 // length of a CV's text, and what is left of the month.
 

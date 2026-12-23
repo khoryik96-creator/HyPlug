@@ -1,4 +1,4 @@
-// On the Archive CV check page (1.254.5): the free rules read the archive's
+// On the Archive CV check page (1.254.4): the free rules read the archive's
 // résumés, and an owner or admin may have the paid AI read some of them too.
 // Off until ticked; the number offered never takes more than a quarter of
 // what is left of the month's AI, and the server keeps the budget.

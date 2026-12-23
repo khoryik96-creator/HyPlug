@@ -100,6 +100,9 @@ func (s *Service) saveCVReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 		return err
 	}
 	q := store.New(tx)
+	if err := q.HoldJobadderPerson(ctx, r.PersonId); err != nil { // being brought in now: that ends first
+		return err
+	}
 	row, err := q.GetJobadderCvReading(ctx, r.PersonId)
 	found := err == nil
 	if err != nil && !database.IsNoRows(err) {
@@ -151,6 +154,11 @@ func (s *Service) saveCVReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 	reader := clipped(grounded.Parser, 100)
 	if err := q.SaveJobadderCvProfile(ctx, store.SaveJobadderCvProfileParams{PersonID: r.PersonId, Profile: data, Reader: &reader, AiAnswers: answers}); err != nil {
 		return err
+	}
+	if row.DocumentID != nil && answers != nil { // brought in while it was read: what was paid for reaches their CV
+		if err := s.deps.Documents.GiveAnswers(ctx, tx, job.TenantID, *row.DocumentID, Answered{TextSHA256: ptr(row.TextSha256), Answers: answers}); err != nil {
+			return err
+		}
 	}
 	var meta json.RawMessage
 	if row.Meta != nil {

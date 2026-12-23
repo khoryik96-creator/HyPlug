@@ -39,7 +39,7 @@ from .jobs import DICTATION_KINDS, HANDLERS, MEANING_KINDS, Deps, ProviderLog, R
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
-from .queue import ClaimedJob, FollowUp, LeaseLostError, Queue
+from .queue import BACKGROUND, ClaimedJob, FollowUp, LeaseLostError, Queue
 
 log = logging.getLogger("hiringplug_ai.worker")
 
@@ -213,6 +213,9 @@ def general_slots(
     and one more for search by meaning, which only it reads: a recruiter's
     search is read at once, even while the other slots format CVs for
     minutes, and the background read-through never takes every slot.
+    An import's work (thousands of CVs, some of them waiting on the paid AI)
+    and other upkeep have one slot at a time; the others are kept for
+    people's own, so a CV just uploaded never waits for one of those to end.
     Daemon threads: a stopping worker waits for them only a little, then
     gives their jobs back (wait_for)."""
     n = config.concurrency
@@ -221,7 +224,7 @@ def general_slots(
         threading.Thread(
             target=run_slot,
             args=(q, deps, config, stop),
-            kwargs={"nice": NICE_GENERAL},
+            kwargs={"nice": NICE_GENERAL, "lowest": BACKGROUND - 1 if i < n - 1 else BACKGROUND},
             name=f"slot-{i + 1}",
             daemon=True,
         )
@@ -382,11 +385,13 @@ def run_slot(
     lease_seconds: int | None = None,
     ready: threading.Event | None = None,
     nice: int = 0,
+    lowest: int = BACKGROUND,
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
     others all but the kinds those slots take. lease_seconds: this slot's
-    lease, when not the usual one; nice: how much lower its work runs."""
+    lease, when not the usual one; nice: how much lower its work runs;
+    lowest: the least urgent work it takes (all of it, unless said)."""
     if nice:
         lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
@@ -398,7 +403,9 @@ def run_slot(
     others = [k.value for k in (*MEANING_KINDS, *DICTATION_KINDS)]
     while not stop.is_set():
         try:
-            job = queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others)
+            job = (
+                queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others, lowest=lowest)
+            )
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
                 continue

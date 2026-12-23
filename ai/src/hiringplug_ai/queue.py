@@ -18,6 +18,10 @@ from .contracts import JobKind
 
 AI_QUEUE = "ai"
 
+# The least urgent priority: an import's work and HyPlug's upkeep (the
+# contract's "low", jobqueue.RankLow in Go). Anything above is someone's own.
+BACKGROUND = 9
+
 
 @dataclass(frozen=True)
 class ClaimedJob:
@@ -108,14 +112,17 @@ class Queue:
             return None
         return ClaimedJob(*row)
 
-    def claim_except(self, lease_seconds: int, kinds: list[str], queue: str = AI_QUEUE) -> ClaimedJob | None:
-        """Claim the next job of any kind but these (the meaning slot's are left to it)."""
+    def claim_except(
+        self, lease_seconds: int, kinds: list[str], queue: str = AI_QUEUE, lowest: int = BACKGROUND
+    ) -> ClaimedJob | None:
+        """Claim the next job of any kind but these (the meaning slot's are left
+        to it), and none less urgent than `lowest`."""
         row = (
             self._connection()
             .execute(
                 "SELECT id, tenant_id, kind, payload, attempts, max_attempts, request_id, priority"
-                " FROM job_claim_except_kinds(%s, %s, %s, %s)",
-                (queue, self.worker_id, lease_seconds, kinds),
+                " FROM job_claim_except_kinds(%s, %s, %s, %s, %s::smallint)",
+                (queue, self.worker_id, lease_seconds, kinds, lowest),
             )
             .fetchone()
         )

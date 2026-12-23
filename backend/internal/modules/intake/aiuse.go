@@ -1,6 +1,6 @@
 package intake
 
-// Very many files dropped at once (1.254.5): a person's own uploads are read
+// Very many files dropped at once (1.254.4): a person's own uploads are read
 // with the company's AI, but a drop that would take more than a quarter of
 // what is left of the month is asked about first, and can be given to the
 // free rules instead.

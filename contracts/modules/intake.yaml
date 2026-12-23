@@ -90,7 +90,7 @@ paths:
       tags: [intake]
       summary: How much of the month's AI reading this many files would use
       description: >
-        Asked before many files start (1.254.5). ask is true when they would
+        Asked before many files start (1.254.4). ask is true when they would
         use more than a quarter of what is left of the month's AI: the app
         then offers to have them read by the free rules (freeRules). A few
         files (under 20) are never asked about.

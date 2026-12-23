@@ -6,7 +6,7 @@ package main
 // résumé with HyPlug's CV reader, in the background (the AI worker: the
 // free rules), before anyone is brought in, and sorts each field against
 // JobAdder's. Nobody becomes a candidate. The paid AI is not asked, unless
-// -ai says how many of them it reads too (1.254.5: the most recently active
+// -ai says how many of them it reads too (1.254.4: the most recently active
 // first, within a budget it prints; the rest by the rules). Someone read
 // already is left unless -again. -limit reads that many at most (try 200
 // first), -dry-run only counts, -wait waits that long for the readings and

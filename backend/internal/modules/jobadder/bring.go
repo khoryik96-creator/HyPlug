@@ -148,8 +148,10 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 
 // bringFiles keeps the person's résumés as the candidate's CVs; the rest
 // (and any the profile has no room for) stay on the archive page. The free
-// rules read them (1.254.5: bringing people over uses no paid AI); what the
-// AI answered about the one read in the archive is given back.
+// rules read them (1.254.4: bringing people over uses no paid AI); what the
+// AI answered about the one read in the archive is given back, and what it
+// answers later (it was chosen for them, and still waits) goes to the CV that
+// one became (GiveAnswers, when it is in).
 func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, personID, candidateID string,
 	files []store.JobadderPersonFilesRow, docs map[string]string, undo *[]func()) (added, left int, err error) {
 	var answered store.JobadderCvAnswersOfRow
@@ -192,6 +194,13 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if doc != "" {
 			added++
 			docs[f.ID] = doc
+			if f.ID == answered.FileID {
+				if err := database.AsSystem(ctx, tx, p.TenantID, func() error {
+					return store.New(tx).SetJobadderCvDocument(ctx, store.SetJobadderCvDocumentParams{PersonID: personID, FileID: f.ID, DocumentID: &doc})
+				}); err != nil {
+					return 0, 0, err
+				}
+			}
 		} else {
 			left++
 		}

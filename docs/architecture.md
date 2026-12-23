@@ -244,7 +244,8 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
 - **Several at once.** Each worker runs several jobs side by side
   (`HP_WORKER_CONCURRENCY`, `HP_AI_CONCURRENCY`), each slot holding its own
   leases, so one slow job (a webhook to a slow server, a long AI call) does
-  not hold up the rest.
+  not hold up the rest. On the AI queue only one general slot takes work of
+  the lowest priority (an import's), so people's own finds a slot free.
 - **Nothing personal left behind.** A finished job's payload (CV text,
   details read from CVs, PDFs) is emptied when it completes; finished and
   dead jobs are deleted after 30 days (the Go worker prunes every hour).

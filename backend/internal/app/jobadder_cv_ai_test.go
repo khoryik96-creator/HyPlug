@@ -26,7 +26,7 @@ func (a *testApp) cvAI(token string) api.JobadderCvAi {
 	return out
 }
 
-// An owner gives the paid AI some of the archive's CVs (1.254.5): told what
+// An owner gives the paid AI some of the archive's CVs (1.254.4): told what
 // they take and what is left, at most a quarter offered, never more than is
 // left; the most recently active people first, within a budget kept in the
 // database; the rest read by the free rules.

@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.5
+## 1.254.4
 
 - Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.
 - Archive CV check: owners and admins can have the AI read some of the CVs too, within a budget they choose. Import profiles asks first when very many CVs would take over a quarter of what is left of the month's AI. A CV you upload is read at once, even while thousands wait.
+
+## 1.254.3
+
+- Format a CV remembers how you like it: once you choose left or justified paragraphs and how the AI summary is written, HyPlug stops asking. The next CV says "As last time", with Change beside it, on any computer and for several CVs at once.
+- The direction and tone box stays, as it is about one candidate. Blind, spelling and which CV are still asked each time. The first CV you format after this update asks once more, then it is kept.
 
 ## 1.254.2
 

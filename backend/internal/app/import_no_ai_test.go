@@ -1,6 +1,6 @@
 package app_test
 
-// Nothing an import does asks the paid AI (1.254.5): the owner's 80,000
+// Nothing an import does asks the paid AI (1.254.4): the owner's 80,000
 // people from JobAdder must not use up the month's AI. Every way an import
 // could cause a paid call is walked here through the real API, with a
 // stand-in for the AI worker that does all of a company's AI jobs and counts
@@ -82,14 +82,16 @@ func (w *countingAI) do(job claimedJob) {
 	w.t.Helper()
 	kind := api.JobKind(job.Kind)
 	var said struct {
-		DocumentID string `json:"documentId"`
-		PersonID   string `json:"personId"`
-		UseAi      bool   `json:"useAi"`
+		DocumentID string         `json:"documentId"`
+		PersonID   string         `json:"personId"`
+		UseAi      bool           `json:"useAi"`
+		AiAnswers  []api.AiAnswer `json:"aiAnswers"`
 	}
 	require.NoError(w.t, json.Unmarshal(job.Payload, &said))
 	readsCV := kind == api.JobKindDocumentParseCv || kind == api.JobKindJobadderCvRead
 	tokens := 0
-	if (readsCV && said.UseAi) || (!readsCV && !freeKinds[kind]) {
+	// A CV's questions answered before are not asked again (test_ai_answers.py).
+	if (readsCV && said.UseAi && len(said.AiAnswers) == 0) || (!readsCV && !freeKinds[kind]) {
 		w.paid[kind]++
 		tokens = 900
 	}
@@ -98,6 +100,8 @@ func (w *countingAI) do(job claimedJob) {
 	var answers *[]api.AiAnswer
 	if tokens > 0 && w.answers != nil {
 		answers = &w.answers
+	} else if len(said.AiAnswers) > 0 {
+		answers = &said.AiAnswers
 	}
 	switch kind {
 	case api.JobKindDocumentExtractText:
@@ -270,4 +274,76 @@ func TestOneImportedCVIsReadWithTheAIOnlyWhenAPersonAsks(t *testing.T) {
 	ai.work()
 	assert.Equal(t, map[api.JobKind]int{api.JobKindDocumentParseCv: 1}, ai.paid, "a person asked")
 	assert.Nil(t, cv().FreeReading)
+}
+
+// A CV that came with an import and was read again for a person, or tagged
+// Formatted and back, starts nothing else paid: no fit score for the job they
+// are on, no check of a new profile, whatever is read after. A CV of their
+// own uploaded since does, as anyone's.
+func TestNothingElsePaidStartsFromAnImportedCVReadAgainOrTagged(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, bigAllowance)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter].Token
+	company := a.createCompany(rec, map[string]any{"name": "Northwind Trading"})
+	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "SAP FICO Business Analyst", "description": sapJobText})
+	dana := a.createCandidate(rec, map[string]any{"firstName": "Dana", "lastName": "Lim", "email": "dana.lim@example.test",
+		"currentTitle": "SAP FICO Analyst"})
+	a.addToJob(rec, job.Id, dana.Id)
+	_, err := a.importJobAdder(tenant.ID, fivePeople(), false)
+	require.NoError(t, err)
+	ai := newCountingAI(t, a, tenant.ID)
+	require.Equal(t, dana.Id, a.bringIn(rec, archivePerson(t, tenant.ID, "61")).CandidateId)
+	ai.work()
+	clear(ai.paid) // the industry of the company a recruiter added just now
+	docs := func() []api.Document {
+		t.Helper()
+		var list api.DocumentList
+		a.request(http.MethodGet, "/v1/candidates/"+dana.Id+"/documents", rec, nil).JSON(&list)
+		return list.Items
+	}
+	require.Len(t, docs(), 1)
+	cv := docs()[0]
+	nothingElse := func(why string) {
+		t.Helper()
+		profiles, runs := waitingProfiles(t, tenant.ID)
+		assert.Equal(t, [2]int{0, 0}, [2]int{profiles, runs}, "%s: no check of a new profile", why)
+		assert.Empty(t, a.matches(rec, "jobId="+job.Id).Items, "%s: no fit score", why)
+	}
+
+	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/documents/"+cv.Id+"/parse", rec, nil).Status)
+	ai.work() // a PDF: its text is taken out of the file again, then its details read
+	assert.Equal(t, 2, ai.done[api.JobKindDocumentExtractText])
+	assert.Equal(t, map[api.JobKind]int{api.JobKindDocumentParseCv: 1}, ai.paid, "the one CV the person asked for")
+	nothingElse("read again")
+
+	for _, source := range []string{"formatted", "original"} {
+		res := a.request(http.MethodPatch, "/v1/documents/"+cv.Id, rec, map[string]any{"source": source})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		ai.work()
+		assert.Equal(t, map[api.JobKind]int{api.JobKindDocumentParseCv: 1}, ai.paid)
+		nothingElse("tagged " + source)
+	}
+
+	// Their own, uploaded since: scored for their job and checked, as anyone's.
+	res := a.upload("/v1/candidates/"+dana.Id+"/documents", rec, "original", "dana.pdf", append(append([]byte{}, minimalPDF...), "\n%2026\n"...))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var own api.Document
+	res.JSON(&own)
+	ai.work()
+	profiles, _ := waitingProfiles(t, tenant.ID)
+	assert.Equal(t, 1, profiles)
+	assert.Equal(t, 2, ai.paid[api.JobKindDocumentParseCv])
+	scored := ai.paid[api.JobKindMatchScore]
+	assert.Positive(t, scored, "their fit for the job they are on")
+	_, err = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM match_auto_profile WHERE tenant_id = $1`, tenant.ID)
+	require.NoError(t, err)
+
+	// Tagged formatted, the imported one is their newest again: nothing starts from it.
+	res = a.request(http.MethodPatch, "/v1/documents/"+own.Id, rec, map[string]any{"source": "formatted"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	ai.work()
+	assert.Equal(t, scored, ai.paid[api.JobKindMatchScore])
+	profiles, _ = waitingProfiles(t, tenant.ID)
+	assert.Zero(t, profiles)
 }

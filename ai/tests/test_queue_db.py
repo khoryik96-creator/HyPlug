@@ -16,7 +16,7 @@ import pytest
 from psycopg import sql
 
 from hiringplug_ai.contracts import DocumentTextExtractedJob, ExtractionStatus, JobKind
-from hiringplug_ai.queue import FollowUp, LeaseLostError, Queue
+from hiringplug_ai.queue import BACKGROUND, FollowUp, LeaseLostError, Queue
 
 pytestmark = pytest.mark.db
 
@@ -288,4 +288,20 @@ def test_the_other_slots_never_take_search_by_meanings_jobs(database: dict[str, 
         "the CV first, though the meaning read is more urgent: it waits for the meaning slot"
     )
     assert queue.claim_except(60, kinds) is None, "and never the meaning read"
+    queue.close()
+
+
+def test_a_slot_kept_for_peoples_own_work_never_takes_an_imports(database: dict[str, str]) -> None:
+    with psycopg.connect(database["admin"], autocommit=True) as admin:
+        admin.execute("DELETE FROM job")
+    imported = enqueue_ai_job(database["admin"], database["tenant"], priority=BACKGROUND)
+    queue = Queue(database["ai"], "pytest-slot")
+    assert queue.claim_except(60, [], lowest=BACKGROUND - 1) is None, "an import's CV is not its work"
+    uploaded = enqueue_ai_job(database["admin"], database["tenant"], priority=5)
+    own = queue.claim_except(60, [], lowest=BACKGROUND - 1)
+    assert own is not None
+    assert own.id == uploaded, "a CV someone uploaded is"
+    rest = queue.claim_except(60, [])
+    assert rest is not None
+    assert rest.id == imported, "a slot that takes everything reads the import's"
     queue.close()

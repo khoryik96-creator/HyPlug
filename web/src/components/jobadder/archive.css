@@ -38,7 +38,7 @@
 .badge.archive-here a, .badge.archive-possible a { margin-left: 0.3em; }
 .badge.archive-here, .badge.archive-possible { display: inline-block; white-space: normal; max-width: 100%; overflow-wrap: anywhere; border-radius: 0.75rem; }
 
-/* The paid AI for some of the archive's résumés (1.254.5). */
+/* The paid AI for some of the archive's résumés (1.254.4). */
 .cv-ai { margin-top: 0.6rem; }
 .cv-ai p { margin: 0.35rem 0; }
 .cv-ai input[type="checkbox"] { margin-left: 0; }

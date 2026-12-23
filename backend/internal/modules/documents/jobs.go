@@ -92,12 +92,9 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 		if err := s.queueParse(ctx, tx, tenantID, row); err != nil {
 			return err
 		}
-		// Nothing paid starts by itself from a CV that came with an import.
-		if row.Source != "formatted" && !row.ReadFree {
-			for _, hook := range s.whenRead {
-				if err := hook(ctx, tx, tenantID, row.CandidateID); err != nil {
-					return err
-				}
+		if row.Source != "formatted" {
+			if err := s.cvChanged(ctx, tx, tenantID, row); err != nil {
+				return err
 			}
 		}
 	default:
@@ -178,6 +175,10 @@ func (s *Service) saveParse(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 		return err
 	}
 	q := store.New(tx)
+	// Locked first: answers handed to it meanwhile (giveAnswers) are seen here, or see this reading ended.
+	if _, err := q.LockDocument(ctx, result.DocumentId); err != nil && !database.IsNoRows(err) {
+		return err
+	}
 	row, err := q.GetDocument(ctx, result.DocumentId)
 	if database.IsNoRows(err) {
 		logx.From(ctx).Info("document no longer exists; dropping its parse result", "document_id", result.DocumentId)
@@ -225,7 +226,12 @@ func (s *Service) saveParse(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 	if _, err := q.SaveParse(ctx, params); err != nil {
 		return err
 	}
+	// Answers handed to it after this reading was queued: it is read again with them.
+	again := false
 	if kept != nil { // read: from this text, by this reader, with these AI answers
+		if again, err = answersWaiting(ctx, q, row, result.AiAnswers); err != nil {
+			return err
+		}
 		saved := 0 // the AI's double-checks the learned scorer made unneeded
 		if result.AiChecksSaved != nil {
 			saved = min(max(*result.AiChecksSaved, 0), 3)
@@ -249,7 +255,10 @@ func (s *Service) saveParse(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 	}); err != nil {
 		return err
 	}
-	return s.readDone(ctx, tx, job.TenantID, row.ID, kept)
+	if err := s.readDone(ctx, tx, job.TenantID, row.ID, kept); err != nil || !again {
+		return err
+	}
+	return s.queueParse(ctx, tx, job.TenantID, row)
 }
 
 // recordAI counts a reading's AI tokens once (by the run key its parse job

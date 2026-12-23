@@ -163,7 +163,7 @@ func (q *Queries) FailJobadderCvReading(ctx context.Context, arg FailJobadderCvR
 }
 
 const getJobadderCvReading = `-- name: GetJobadderCvReading :one
-SELECT r.person_id, r.tenant_id, r.file_id, r.status, r.run_key, r.text, r.text_sha256, r.profile, r.reader, r.ai_answers, r.error, r.requested_by, r.queued_at, r.read_at, r.ai_budget_id, r.ai_tokens_held, f.file_name, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id WHERE r.person_id = $1
+SELECT r.person_id, r.tenant_id, r.file_id, r.status, r.run_key, r.text, r.text_sha256, r.profile, r.reader, r.ai_answers, r.error, r.requested_by, r.queued_at, r.read_at, r.ai_budget_id, r.ai_tokens_held, r.document_id, f.file_name, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id WHERE r.person_id = $1
 `
 
 type GetJobadderCvReadingRow struct {
@@ -183,6 +183,7 @@ type GetJobadderCvReadingRow struct {
 	ReadAt       *time.Time
 	AiBudgetID   *string
 	AiTokensHeld int64
+	DocumentID   *string
 	FileName     string
 	Meta         *string
 }
@@ -207,10 +208,22 @@ func (q *Queries) GetJobadderCvReading(ctx context.Context, personID string) (Ge
 		&i.ReadAt,
 		&i.AiBudgetID,
 		&i.AiTokensHeld,
+		&i.DocumentID,
 		&i.FileName,
 		&i.Meta,
 	)
 	return i, err
+}
+
+const holdJobadderPerson = `-- name: HoldJobadderPerson :exec
+SELECT id FROM jobadder_person WHERE id = $1 FOR KEY SHARE
+`
+
+// Bringing a person in and saving what was read of them wait for each other,
+// so an answer paid for is either there to bring in, or knows their CV.
+func (q *Queries) HoldJobadderPerson(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, holdJobadderPerson, id)
+	return err
 }
 
 const insertJobadderCvAIBudget = `-- name: InsertJobadderCvAIBudget :one
@@ -224,7 +237,7 @@ type InsertJobadderCvAIBudgetParams struct {
 	RequestedBy *string
 }
 
-// The AI budget of a reading of the archive (1.254.5).
+// The AI budget of a reading of the archive (1.254.4).
 func (q *Queries) InsertJobadderCvAIBudget(ctx context.Context, arg InsertJobadderCvAIBudgetParams) (string, error) {
 	row := q.db.QueryRow(ctx, insertJobadderCvAIBudget, arg.Cvs, arg.Tokens, arg.RequestedBy)
 	var id string
@@ -305,8 +318,8 @@ func (q *Queries) JobadderCvAIPromised(ctx context.Context) (int64, error) {
 }
 
 const jobadderCvAnswersOf = `-- name: JobadderCvAnswersOf :one
-SELECT file_id, text_sha256::text AS text_sha256, ai_answers FROM jobadder_cv_reading
-WHERE person_id = $1 AND text_sha256 IS NOT NULL AND ai_answers <> '[]'::jsonb
+SELECT file_id, coalesce(text_sha256, '')::text AS text_sha256, ai_answers FROM jobadder_cv_reading
+WHERE person_id = $1
 `
 
 type JobadderCvAnswersOfRow struct {
@@ -315,8 +328,8 @@ type JobadderCvAnswersOfRow struct {
 	AiAnswers  []byte
 }
 
-// What the AI answered about a person's résumé (paid for already), with the
-// file and the text it was about: given back when they are brought in.
+// Which of a person's files is their résumé here, with its text and what the
+// AI answered about it (paid for already): given back when they are brought in.
 func (q *Queries) JobadderCvAnswersOf(ctx context.Context, personID string) (JobadderCvAnswersOfRow, error) {
 	row := q.db.QueryRow(ctx, jobadderCvAnswersOf, personID)
 	var i JobadderCvAnswersOfRow
@@ -827,6 +840,22 @@ type SetJobadderCvAIBudgetParams struct {
 // Fewer were found to read than asked for: the budget is theirs only.
 func (q *Queries) SetJobadderCvAIBudget(ctx context.Context, arg SetJobadderCvAIBudgetParams) error {
 	_, err := q.db.Exec(ctx, setJobadderCvAIBudget, arg.Cvs, arg.Tokens, arg.ID)
+	return err
+}
+
+const setJobadderCvDocument = `-- name: SetJobadderCvDocument :exec
+UPDATE jobadder_cv_reading SET document_id = $1 WHERE person_id = $2 AND file_id = $3
+`
+
+type SetJobadderCvDocumentParams struct {
+	DocumentID *string
+	PersonID   string
+	FileID     string
+}
+
+// The candidate's CV it became: what the AI still answers about it goes there.
+func (q *Queries) SetJobadderCvDocument(ctx context.Context, arg SetJobadderCvDocumentParams) error {
+	_, err := q.db.Exec(ctx, setJobadderCvDocument, arg.DocumentID, arg.PersonID, arg.FileID)
 	return err
 }
 

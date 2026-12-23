@@ -130,7 +130,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage",
+    words: "profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
@@ -164,7 +164,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "Formatted and blind CVs",
         needs: ["cvformats:create"],
         points: [
-          "\"Make formatted CV\" lays the CV out in your agency's template, from their CV (with the AI) or from their profile (with a Word template).",
+          "\"Make formatted CV\" lays the CV out in your agency's template, from their CV (with the AI) or from their profile (with a Word template). From their CV, HyPlug remembers how you like it: once you format one, the next says \"As last time: justified paragraphs, detailed summary, technology focus\" instead of asking, on any computer and for several CVs at once. Press Change for something else; that is kept from then on.",
           "Blind leaves out the name and contact details and describes employers instead of naming them.",
           "✎ on a formatted CV opens it as its page: type on it, bold, indent, add or remove a job, then Save. It is laid out again in the same template; a blind one is checked for the candidate first. Call notes beside it shows the candidate's calls and the AI summary of each recorded call (Call summary), salary left out.",
           "When your server has the Word editor, ✎ opens the CV's Word file in it instead (any formatted CV); closing it saves it in its place. A blind one is checked first; one not saved is kept to open again and fix.",

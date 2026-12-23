@@ -77,6 +77,10 @@ func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candi
 	return id, undo, nil
 }
 
+func (j jobadderDocuments) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known jobadder.Answered) error {
+	return j.d.GiveAnswers(ctx, tx, tenantID, documentID, documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers})
+}
+
 // jobadderClients finds or makes JobAdder's companies and contacts through
 // the companies and contacts modules' duplicate rules.
 type jobadderClients struct {

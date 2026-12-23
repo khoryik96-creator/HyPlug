@@ -161,7 +161,7 @@ func (s *Service) ensureRunning(ctx context.Context, tx pgx.Tx, tenantID string)
 }
 
 // cvRead queues the candidate whose CV was just read, at once. A CV that
-// came with an import (1.254.5: 80,000 of them) waits behind, and when many
+// came with an import (1.254.4: 80,000 of them) waits behind, and when many
 // wait already the read-through takes its candidate in turn: queued all at
 // once they would be forgotten as stale after half an hour, and queued again.
 func (s *Service) cvRead(ctx context.Context, tx pgx.Tx, tenantID, documentID string) error {

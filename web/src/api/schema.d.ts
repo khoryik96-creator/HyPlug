@@ -2911,7 +2911,7 @@ export interface paths {
         put?: never;
         /**
          * Read the profile details out of a CV again
-         * @description CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic.
+         * @description CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic; nothing else paid starts from that (no fit score, no check against the open jobs).
          */
         post: operations["parseDocument"];
         delete?: never;
@@ -4531,7 +4531,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen */
+        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs */
         get: operations["getMyPreferences"];
         /** Change your own settings (no one else's) */
         put: operations["putMyPreferences"];
@@ -4879,7 +4879,7 @@ export interface paths {
         };
         /**
          * How much of the month's AI reading this many files would use
-         * @description Asked before many files start (1.254.5). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
+         * @description Asked before many files start (1.254.4). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
          */
         get: operations["getCvImportAiUse"];
         put?: never;
@@ -5421,7 +5421,7 @@ export interface paths {
         put?: never;
         /**
          * Read the archive's résumés in the background (each person's newest), before anyone is brought in
-         * @description Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.5): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+         * @description Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.4): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
          */
         post: operations["readJobadderCvs"];
         delete?: never;
@@ -5439,7 +5439,7 @@ export interface paths {
         };
         /**
          * What reading the archive's résumés with the AI would use, and the budget last given
-         * @description Before anyone chooses the AI (1.254.5): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
+         * @description Before anyone chooses the AI (1.254.4): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
          */
         get: operations["getJobadderCvAi"];
         put?: never;
@@ -12485,7 +12485,7 @@ export interface components {
             readingJob?: "waiting" | "running" | "held" | null;
             /** @description A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first. */
             readOutdated?: boolean;
-            /** @description It came with an import (JobAdder, or many files at once), so the free rules alone read it and nothing paid starts by itself from it, until a person reads it again (1.254.5). */
+            /** @description It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.4). */
             freeReading?: boolean;
             /** @description A recruiter flagged this CV's reading as wrong ("This was read wrong"). Only included when fetching a single document. */
             readWrong?: boolean;
@@ -13691,7 +13691,21 @@ export interface components {
              * @example 1.190.0
              */
             whatsNewSeen?: string;
+            cvFormat?: components["schemas"]["CvFormatChoices"];
         };
+        /** @description How you last formatted a CV (or several) CV Studio's way: the start for your next one, on any computer. Left out until you format one. What is about one candidate (blind, the summary's direction) is not kept. */
+        CvFormatChoices: {
+            alignment: components["schemas"]["StudioCvAlignment"];
+            /** @description The AI writes the About Him / Her summary (false: the CV's own is kept). */
+            summary: boolean;
+            summaryLength: components["schemas"]["CvFormatSummaryLength"];
+            summaryFocus: components["schemas"]["StudioCvSummaryFocus"];
+        };
+        /**
+         * @description The summary's length when the AI writes one (StudioCvSummary without none); kept while it is off, for when it is on again.
+         * @enum {string}
+         */
+        CvFormatSummaryLength: "short" | "normal" | "detailed";
         /** @description Your favourites in the dropdowns, shown first for you only. Saving sends the kinds it changes; a kind left out keeps its favourites. Nothing is removed from the lists themselves, and every item can still be chosen. */
         Favourites: {
             specialization?: components["schemas"]["FavouriteWords"];
@@ -24778,7 +24792,7 @@ export interface operations {
     parseDocument: {
         parameters: {
             query?: {
-                /** @description HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.5). */
+                /** @description HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.4). */
                 automatic?: boolean;
             };
             header?: never;

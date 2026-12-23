@@ -4813,14 +4813,14 @@ paths:
       tags: [documents]
       summary: Read the profile details out of a CV again
       description: >
-        CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic.
+        CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic; nothing else paid starts from that (no fit score, no check against the open jobs).
 
       x-permission: documents:create
       parameters:
         - name: automatic
           in: query
           description: >-
-            HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.5).
+            HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.4).
           schema: {type: boolean, default: false}
       responses:
         '202':
@@ -7544,7 +7544,7 @@ paths:
     get:
       operationId: getMyPreferences
       tags: [identity]
-      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen
+      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs
       x-permission: authenticated
       responses:
         '200':
@@ -8057,7 +8057,7 @@ paths:
       tags: [intake]
       summary: How much of the month's AI reading this many files would use
       description: >
-        Asked before many files start (1.254.5). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
+        Asked before many files start (1.254.4). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
 
       x-permission: intake:create
       parameters:
@@ -8823,7 +8823,7 @@ paths:
       tags: ["jobadder"]
       summary: "Read the archive's résumés in the background (each person's newest), before anyone is brought in"
       description: >
-        Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.5): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+        Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.4): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
 
       x-permission: jobadder.cv_check:manage
       requestBody:
@@ -8846,7 +8846,7 @@ paths:
       tags: ["jobadder"]
       summary: "What reading the archive's résumés with the AI would use, and the budget last given"
       description: >
-        Before anyone chooses the AI (1.254.5): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
+        Before anyone chooses the AI (1.254.4): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
 
       x-permission: jobadder.cv_check:manage
       responses:
@@ -19037,7 +19037,7 @@ components:
         freeReading:
           type: boolean
           description: >-
-            It came with an import (JobAdder, or many files at once), so the free rules alone read it and nothing paid starts by itself from it, until a person reads it again (1.254.5).
+            It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.4).
         readWrong:
           type: boolean
           description: >-
@@ -21105,6 +21105,23 @@ components:
           description: >
             The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
 
+        cvFormat: {$ref: '#/components/schemas/CvFormatChoices'}
+    CvFormatChoices:
+      type: object
+      additionalProperties: false
+      required: [alignment, summary, summaryLength, summaryFocus]
+      description: >
+        How you last formatted a CV (or several) CV Studio's way: the start for your next one, on any computer. Left out until you format one. What is about one candidate (blind, the summary's direction) is not kept.
+
+      properties:
+        alignment: {$ref: '#/components/schemas/StudioCvAlignment'}
+        summary: {type: boolean, description: "The AI writes the About Him / Her summary (false: the CV's own is kept)."}
+        summaryLength: {$ref: '#/components/schemas/CvFormatSummaryLength'}
+        summaryFocus: {$ref: '#/components/schemas/StudioCvSummaryFocus'}
+    CvFormatSummaryLength:
+      type: string
+      description: The summary's length when the AI writes one (StudioCvSummary without none); kept while it is off, for when it is on again.
+      enum: [short, normal, detailed]
     Favourites:
       type: object
       additionalProperties: false

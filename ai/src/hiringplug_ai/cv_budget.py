@@ -1,10 +1,10 @@
 """The budget an owner or admin gave the paid AI for the JobAdder archive's
-résumés (1.254.5).
+résumés (1.254.4).
 
 The free rules read the archive; the AI reads only as many résumés as were
 chosen, within a fixed number of tokens. Before a résumé's paid calls the
 worker takes the most they could use (jobs/jobadder_cv.py) from its budget
-(jobadder_cv_ai_take(), migration 00341, one statement in the database, so
+(jobadder_cv_ai_take(), migration 00342, one statement in the database, so
 several workers and a job tried again share it), and Go puts back what was
 not spent. Not covered, or not known: the rules alone read it.
 """

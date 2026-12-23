@@ -106,10 +106,13 @@ type Notes interface {
 // Documents keeps a CV for a candidate in the caller's transaction (the
 // documents module): documentID is "" when the profile has no room for it
 // or HyPlug does not take its kind; undo removes a file kept, if the
-// transaction rolls back. The free rules alone read it (1.254.5); known is
-// what the paid AI answered about it in the archive, given back.
+// transaction rolls back. The free rules alone read it (1.254.4); known is
+// what the paid AI answered about it in the archive, given back. GiveAnswers
+// is for what it answers after they were brought in: that CV is read again
+// with it, and nothing is asked anew.
 type Documents interface {
 	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered) (documentID string, undo func(), err error)
+	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and

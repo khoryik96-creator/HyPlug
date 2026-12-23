@@ -22,7 +22,7 @@ from ..cvstudio import answer_json
 from ..parsing.vocab import LEGAL_SUFFIX_RE, is_place
 from ..providers import Provider, ProviderError
 from . import cv_contacts
-from .ai_answers import Answers
+from .ai_answers import Answers, earlier
 
 MAX_CV_CHARS = 14000
 MAX_JOBS = 12
@@ -274,14 +274,18 @@ def read(
 ) -> History:
     """Reconcile grounded AI work history with the jobs found by the rules; the
     contacts the learned scorer is sure of (`sure`) are not double-checked,
-    unless the whole question's answer is kept from an earlier reading (free)."""
+    unless the whole question's answer is kept from an earlier reading (free).
+    Not answered now: what the AI said of this text before, if anything."""
     labels = industries or []
     if sure and isinstance(ai, Answers) and ai.has(SYSTEM, prompt(text, labels), MAX_ANSWER_TOKENS):
         sure = frozenset()
     try:
         done = ai.complete(SYSTEM, prompt(text, labels, sure), max_tokens=MAX_ANSWER_TOKENS)
     except ProviderError:
-        return History(profile, 0)  # the rules' reading stands
+        before = earlier(ai, "jobs")
+        if before is None:
+            return History(profile, 0)  # the rules' reading stands
+        done, sure = before, frozenset()
     tokens, saved = done.input_tokens + done.output_tokens, len(sure)
     answer = answer_json(done.text)
     if answer:  # the name, email and phone it copied, compared with the rules' (no extra call)

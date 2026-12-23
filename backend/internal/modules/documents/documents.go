@@ -91,7 +91,10 @@ func (m *Module) addFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 		return "", func() {}, err
 	}
 	if same != nil {
-		return same.DocumentID, func() {}, nil
+		if imported != nil { // what the AI answered about it elsewhere is not paid for again here
+			err = m.service.giveAnswers(ctx, tx, tenantID, same.DocumentID, *imported)
+		}
+		return same.DocumentID, func() {}, err
 	}
 	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, nil, imported)
 	undo = func() {

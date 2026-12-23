@@ -268,14 +268,15 @@ paths:
         fails for good, the details read before are kept (parseStatus `parsed`
         with a parseError warning). A CV read by the free rules alone
         (freeReading: it came with an import) is read with the company's AI
-        from now on, unless automatic.
+        from now on, unless automatic; nothing else paid starts from that
+        (no fit score, no check against the open jobs).
       x-permission: documents:create
       parameters:
         - name: automatic
           in: query
           description: >-
             HyPlug asks by itself (an older reading brought up to date before its review), not a person:
-            a CV read by the free rules stays so (1.254.5).
+            a CV read by the free rules stays so (1.254.4).
           schema: { type: boolean, default: false }
       responses:
         '202':
@@ -635,8 +636,8 @@ components:
         freeReading:
           type: boolean
           description: >-
-            It came with an import (JobAdder, or many files at once), so the free rules alone read it and
-            nothing paid starts by itself from it, until a person reads it again (1.254.5).
+            It came with an import (JobAdder, or many files at once), so the free rules alone read it,
+            until a person has it read again (1.254.4).
         readWrong:
           type: boolean
           description: >-
