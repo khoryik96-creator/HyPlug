@@ -26,9 +26,9 @@ export async function changeBringAll(runId: string, change: BringChange): Promis
   return unwrap(await api.POST("/v1/jobadder/bring-all/{runId}/stop", { params }));
 }
 
-export const REFUSED_PAGE = 50;
+/** A few to start with, as the archive's list is below them; then more at a time. */
 export const getBringRefused = async (runId: string, after: string) =>
-  unwrap(await api.GET("/v1/jobadder/bring-all/{runId}/refused", { params: { path: { runId }, query: { limit: REFUSED_PAGE, ...(after ? { after } : {}) } } }));
+  unwrap(await api.GET("/v1/jobadder/bring-all/{runId}/refused", { params: { path: { runId }, query: after ? { after, limit: 100 } : { limit: 20 } } }));
 
 const PRESS_MS = 700;
 

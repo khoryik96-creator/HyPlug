@@ -19,8 +19,7 @@
 .bring-all-actions { align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
 .bring-all-actions button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .bring-all-refused { margin: 0.5rem 0; }
-.bring-all-refused summary { cursor: pointer; font-weight: 600; }
-.bring-all-refused .archive-refused { max-height: 20rem; overflow: auto; }
+.bring-all-refused summary { cursor: pointer; font-weight: 600; width: fit-content; }
 .bring-all-refused li { padding: 0.15rem 0; overflow-wrap: anywhere; }
 .bring-all-question p { margin: 0 0 0.6rem; }
 .bring-all-question dl { display: block; margin: 0.25rem 0 0.9rem; }

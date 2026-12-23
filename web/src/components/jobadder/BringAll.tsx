@@ -23,17 +23,19 @@ export function BringAll({ canStart }: { canStart: boolean }) {
   const read = useQuery({ queryKey: bringRunKey, queryFn: getBringRun, refetchInterval: (q) => lookAgain(q.state.data) });
   const run = read.data;
   const busy = run ? underWay(run) : false;
+  const over = () => { setAsking(false); setMoved((n) => n + 1); };
+  if (busy && asking) over(); // a colleague started it while the question was open: it does not come back when the run ends
   const plan = useQuery({ queryKey: bringPlanKey, queryFn: getBringPlan, enabled: canStart && run !== undefined && !busy });
   const show = (r: BringRun) => { client.setQueryData(bringRunKey, r); };
   const sent = useRef(false); // a double click is one press: the button is only drawn as waiting a moment later
   const start = useMutation({
     networkMode: "always", // offline: said at once, never started later by itself
     mutationFn: () => oncePressed(startBringAll()),
-    onSuccess: (r) => { show(r); setAsking(false); setMoved((n) => n + 1); },
+    onSuccess: (r) => { show(r); over(); },
     // Someone else pressed it first, or the answer got lost: whether it runs is read again.
     onError: async (e) => {
       const again = client.invalidateQueries({ queryKey: bringRunKey });
-      if (tooLate(e)) { await again; setAsking(false); }
+      if (tooLate(e)) { await again; over(); }
       else void client.invalidateQueries({ queryKey: bringPlanKey });
     },
     onSettled: () => { sent.current = false; },
@@ -85,7 +87,7 @@ export function BringAll({ canStart }: { canStart: boolean }) {
           )}
         </div>
       )}
-      {asking && !busy && plan.data && (
+      {asking && plan.data && (
         <BringAllQuestion plan={plan.data} pending={start.isPending} error={answered(start.error)} onStart={press}
           onClose={() => { if (!start.isPending) setAsking(false); }} />
       )}

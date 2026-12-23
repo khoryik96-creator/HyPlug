@@ -95,15 +95,22 @@ describe("Bring in everyone: offered, asked once, started once", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Arif Rahman pressed it just before you: this is the same run.")).toBeTruthy();
     expect(section()?.textContent).toContain("Arif Rahman owns the new candidates.");
+    expect(document.activeElement?.textContent).toBe("Bringing everyone in");
   });
 
-  it("closes the question when a colleague's run shows up while it is open", async () => {
+  it("closes the question when a colleague's run shows up while it is open, for good", async () => {
     const { server } = await show();
     await ask();
     server.run = run({ startedBy: ARIF, runsAs: ARIF });
     await pass(20_100);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("progressbar")).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Bringing everyone in");
+    server.run = ended();
+    server.plan = plan({ people: 7 });
+    await pass(3100);
+    expect(button("Bring in everyone (7)")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("says so when HyPlug does not answer, and lets them press again", async () => {

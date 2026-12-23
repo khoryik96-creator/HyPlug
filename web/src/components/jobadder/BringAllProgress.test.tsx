@@ -150,11 +150,11 @@ describe("Bring in everyone: who was not brought in", () => {
   it("keeps the totals and lists them with why, a page at a time, with the way to each", async () => {
     await show({ run: ended({ made: 5684, refused: 60 }), refused: REFUSED });
     const list = screen.getByRole("list", { name: "Not brought in" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(20);
     expect(within(list).getAllByRole("listitem")[0]?.textContent).toBe("Farah Aziz: Another candidate already has this email. See the candidate");
     expect(within(list).getByRole("link", { name: "Farah Aziz" }).getAttribute("href")).toBe(`#/jobadder/${REFUSED[0]?.personId ?? ""}`);
     expect(within(list).getByRole("link", { name: "See the candidate" }).getAttribute("href")).toBe(`#/candidates/${REFUSED[0]?.candidateId ?? ""}`);
-    expect(screen.getByText("50 of 60 shown")).toBeTruthy();
+    expect(screen.getByText("20 of 60 shown")).toBeTruthy();
     fireEvent.click(button("Show more"));
     await pass(10);
     expect(within(list).getAllByRole("listitem")).toHaveLength(60);
