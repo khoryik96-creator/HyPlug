@@ -28,7 +28,7 @@ export function MakeLive({ holding, busy, onStart }: {
   const left = counts ? total(counts) : 0;
   const some = leftOut !== undefined && leftOut.companies + leftOut.jobs > 0;
   const stayRead = useWaitingStaying(some);
-  const stay = (some && stayRead.data) || NONE; // those waiting that stay with a company or job left out
+  const stay = (some && !stayRead.error && stayRead.data) || NONE; // those waiting that stay with a company or job left out
   const staying = stay.contacts + stay.jobs + stay.placements;
   const out = leftOut && total(leftOut) > 0 && (
     <>

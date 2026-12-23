@@ -124,6 +124,28 @@ func TestJobAdderWaitingListSaysWhatStaysAsTheReleaseLeavesIt(t *testing.T) {
 	assert.Equal(t, said, leftOut(t, tenant.ID, said), "as the release then leaves them")
 }
 
+// A placement put back once its job is live and its company in the Bin: it
+// waits for the Bin, not for a job.
+func TestJobAdderWaitingListSaysThatAPlacementsLiveJobIsInTheBin(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.holdJobAdder(tenant.ID, twoClients("https://northwind.example"), false)
+	require.NoError(t, err)
+	placed := waitingOne(t, tenant.ID, "placements", "1502")
+	a.leaveOut(admin, placed)
+	a.releaseJobAdder(tenant.ID, false)
+	res := a.bin(admin, map[string]any{"kind": "company", "id": recordTarget(t, tenant.ID, "companies", "1002")})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	a.putBack(admin, placed)
+
+	said := a.waitingStays(admin, "placements")
+	assert.Equal(t, jobadder.InBin, said["placements 1502"], "%v", said)
+	a.releaseJobAdder(tenant.ID, false)
+	assert.Equal(t, said, leftOut(t, tenant.ID, said), "as the release then leaves it")
+}
+
 // The same with a company, a contact and a job left out of Make live: what
 // waits with them is kept waiting (held), so that it goes live once they are
 // put back.

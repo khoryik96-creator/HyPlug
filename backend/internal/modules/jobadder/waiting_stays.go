@@ -238,7 +238,7 @@ func (h *ahead) contactStays(id string) string {
 // contact in HyPlug's Bin, else no company.
 func (h *ahead) jobStays(id string) string {
 	r, ok := h.jobs[id]
-	if !ok || r.TargetID != nil && !h.liveJobs[*r.TargetID] { // or made live, and deleted for good since
+	if !ok || r.TargetID != nil && !h.liveJobs[*r.TargetID] && !h.binned[*r.TargetID] { // or made live, and deleted for good since
 		return NoJob
 	}
 	if stays, done := h.already(r); done {
