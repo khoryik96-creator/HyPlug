@@ -103,15 +103,24 @@ func hasAlias(blob, alias string) bool {
 
 // Placed says where a job counts for the regions asked for: "" when it does
 // not; else the region named (or "APAC", or "remote" for a remote job open
-// to the region). The place is read from the job's location and its ad's
-// host (jobs.example.com.my), and from its title by full names only: short
-// codes such as ID or AT are everyday words in ad text ("Job ID", "?id=",
-// "at"), and an ad naming "our Singapore HQ" is not a job there. The ad's
-// text counts only for whether a remote job is open to the region.
+// to the region). The place is read from the job's location, or its ad's
+// host (jobs.example.com.my) when the location does not say, and
+// from its title by full names only: short codes such as ID or AT are
+// everyday words in ad text ("Job ID", "?id=", "at"), and an ad naming "our
+// Singapore HQ" is not a job there. The ad's text counts only for whether a
+// remote job is open to the region.
 func Placed(ad FinderAd, regions []string) string {
-	where := strings.ToLower(ad.Location + " \n " + urlHost(ad.URL))
+	host := urlHost(ad.URL)
+	if country.Says(ad.Location) {
+		host = "" // "Riyadh, Saudi Arabia" on my.jobstreet.com is not in Malaysia
+	}
+	typed := strings.ToLower(ad.Location + " \n " + host) // where a city or region typed in is looked for
+	where := typed                                        // where CV Studio's countries and APAC are
+	if state := country.State(ad.Location); state == "US" || state == "CA" {
+		where = "" // "Vienna, VA", "Melbourne, FL": not in Austria, nor in APAC
+	}
 	title := strings.ToLower(ad.Title)
-	in := func(aliases []string) bool {
+	in := func(where string, aliases []string) bool {
 		return slices.ContainsFunc(aliases, func(a string) bool {
 			return hasAlias(where, a) || len(a) > 3 && strings.Contains(title, a)
 		})
@@ -122,18 +131,22 @@ func Placed(ad FinderAd, regions []string) string {
 			continue
 		}
 		countries = append(countries, r)
-		if (cvStudios(r) && in(regionAliases([]string{r}))) || inCountry(ad, r) {
+		said := where
+		if country.Code(r) == "" {
+			said = typed
+		}
+		if (cvStudios(r) && in(said, regionAliases([]string{r}))) || inCountry(ad, host, r) {
 			return strings.TrimSpace(r)
 		}
 	}
 	apac := HasAPAC(regions)
-	if apac && (in(apacAliases()) || hasAnyWord(where, apacPlaces) || hasAnyWord(title, apacPlaces)) {
+	if apac && (in(where, apacAliases()) || hasAnyWord(where, apacPlaces) || hasAnyWord(title, apacPlaces)) {
 		return "APAC"
 	}
 	if !apac && len(countries) == 0 {
 		return "anywhere"
 	}
-	about := strings.Join([]string{where, title, strings.ToLower(head(ad.Text, 600))}, " \n ")
+	about := strings.ToLower(strings.Join([]string{ad.Location, host, ad.Title, head(ad.Text, 600)}, " \n "))
 	remote := slices.ContainsFunc(remoteWords, func(w string) bool { return strings.Contains(about, w) })
 	openToRegion := apac || slices.ContainsFunc(countries, func(r string) bool {
 		return slices.Contains(apacRemoteNames, strings.ToLower(strings.TrimSpace(r))) || slices.Contains(apacCodes, country.Code(r))
@@ -161,10 +174,11 @@ func cvStudios(region string) bool {
 
 // inCountry reports whether an ad is in the country a region names: its
 // location or its title says so (by the country's name or one of its main
-// cities), or its address is that country's (sa.linkedin.com, .com.sa).
-func inCountry(ad FinderAd, region string) bool {
+// cities), or its host is that country's (sa.linkedin.com, .com.sa); host is
+// "" when the location says where the job is.
+func inCountry(ad FinderAd, host, region string) bool {
 	code := country.Code(region)
-	return code != "" && (country.In(ad.Location, code) || country.Mentions(ad.Title, code) || siteCountry(ad.URL) == code)
+	return code != "" && (country.In(ad.Location, code) || country.Mentions(ad.Title, code) || siteCountry(host) == code)
 }
 
 // boardOfCountry is a job site's own address for a country ("sa.linkedin.com").
@@ -173,10 +187,10 @@ var boardOfCountry = regexp.MustCompile(`^([a-z]{2})\.(?:linkedin|indeed|jobstre
 // anyonesDomain are countries' domains that anyone in the world uses.
 var anyonesDomain = strings.Fields("ag ai am bz cc cd cl co fm gg gl io is la li ly me ms mu nu pm pw re sc sh so st tk to tv vc ws")
 
-// siteCountry is the country an ad's address belongs to ("" when it does
-// not say): a job site's own host for it, or its domain.
-func siteCountry(address string) string {
-	host := strings.ToLower(urlHost(address))
+// siteCountry is the country a host belongs to ("" when it does not say): a
+// job site's own host for it, or its domain.
+func siteCountry(host string) string {
+	host = strings.ToLower(host)
 	if m := boardOfCountry.FindStringSubmatch(host); m != nil {
 		return country.Code(m[1])
 	}

@@ -1,8 +1,6 @@
 package country
 
 import (
-	"regexp"
-	"slices"
 	"strings"
 	"sync"
 )
@@ -10,7 +8,9 @@ import (
 // placesOf are the main cities and states of each country, for a place
 // written without its country ("Riyadh", "Dubai Marina, Dubai"), as fold
 // leaves them. A name two countries have is in both ("hyderabad"); places
-// that are everyday words are left out ("Nice", "Reading", "Male").
+// that are everyday words are left out ("Nice", "Reading", "Male"). A place
+// here named after one elsewhere is in full ("medan tuanku", "kent ridge"):
+// the longest name counts.
 var placesOf = map[string]string{
 	"AE": "dubai|abu dhabi|sharjah|ajman|al ain|ras al khaimah|fujairah|umm al quwain|jebel ali|ruwais",
 	"AF": "kabul|kandahar|herat",
@@ -39,7 +39,7 @@ var placesOf = map[string]string{
 	"BW": "gaborone|francistown",
 	"BY": "minsk",
 	"BZ": "belmopan|belize city",
-	"CA": "toronto|vancouver|montreal|calgary|ottawa|edmonton|winnipeg|mississauga|halifax|quebec|ontario|british columbia|alberta|manitoba|saskatchewan|nova scotia|waterloo|kitchener|markham|brampton|burnaby|hamilton|london|victoria|kingston",
+	"CA": "toronto|vancouver|montreal|calgary|ottawa|edmonton|winnipeg|mississauga|halifax|quebec city|saskatoon|regina|charlottetown|waterloo|kitchener|markham|brampton|burnaby|hamilton|london|victoria|kingston|" + stateNames["CA"],
 	"CD": "kinshasa|lubumbashi|goma",
 	"CF": "bangui",
 	"CG": "brazzaville|pointe noire",
@@ -128,7 +128,7 @@ var placesOf = map[string]string{
 	"MV": "hulhumale|addu city",
 	"MW": "lilongwe|blantyre",
 	"MX": "mexico city|guadalajara|monterrey|queretaro|tijuana|puebla|cancun|ciudad de mexico|ciudad juarez|leon guanajuato|san luis potosi",
-	"MY": "kuala lumpur|kl|selangor|penang|pulau pinang|johor|cyberjaya|putrajaya|petaling jaya|shah alam|labuan|kedah|kelantan|melaka|malacca|negeri sembilan|pahang|perak|perlis|sabah|sarawak|terengganu|johor bahru|iskandar puteri|alor setar|sungai petani|kota bharu|seremban|nilai|kuantan|george town|georgetown|butterworth|bayan lepas|ipoh|kangar|kota kinabalu|sandakan|tawau|kuching|miri|sibu|bintulu|subang jaya|klang|kajang|bangi|kulim",
+	"MY": "kuala lumpur|kl|selangor|penang|pulau pinang|johor|cyberjaya|putrajaya|petaling jaya|shah alam|labuan|kedah|kelantan|melaka|malacca|negeri sembilan|pahang|perak|perlis|sabah|sarawak|terengganu|johor bahru|iskandar puteri|alor setar|sungai petani|kota bharu|seremban|nilai|kuantan|george town|georgetown|butterworth|bayan lepas|ipoh|kangar|kota kinabalu|sandakan|tawau|kuching|miri|sibu|bintulu|subang jaya|klang|kajang|bangi|kulim|port klang|puchong|cheras|ampang|bangsar|mont kiara|damansara|seri kembangan|semenyih|rawang|sepang|kepong|bukit jalil|kl sentral|kuala terengganu|kuala selangor|langkawi|taiping|bukit mertajam|batu kawan|muar|kluang|batu pahat|skudai|senai|pasir gudang|port dickson|medan tuanku|mount austin|taman austin|little india",
 	"MZ": "maputo|beira|pemba",
 	"NA": "windhoek|walvis bay",
 	"NC": "noumea",
@@ -160,6 +160,7 @@ var placesOf = map[string]string{
 	"SC": "mahe|victoria",
 	"SD": "khartoum|port sudan|omdurman",
 	"SE": "stockholm|gothenburg|malmo|uppsala|lund|goteborg|linkoping|vasteras|orebro",
+	"SG": "tampines|jurong|jurong east|jurong west|woodlands|punggol|sengkang|bedok|yishun|hougang|serangoon|clementi|bishan|sembawang|changi|tuas|ang mo kio|toa payoh|bukit batok|bukit panjang|bukit timah|bukit merah|pasir ris|choa chu kang|raffles place|kent ridge|holland village|holland road|holland drive|clarke quay|clark quay|little india",
 	"SI": "ljubljana|maribor",
 	"SK": "bratislava|kosice|zilina",
 	"SL": "freetown",
@@ -172,7 +173,7 @@ var placesOf = map[string]string{
 	"SZ": "mbabane|manzini",
 	"TD": "ndjamena",
 	"TG": "lome",
-	"TH": "bangkok|chonburi|chiang mai|phuket|rayong|samut prakan|nonthaburi|pathum thani|ayutthaya|pattaya|hat yai|khon kaen|sriracha|si racha",
+	"TH": "bangkok|chonburi|chiang mai|phuket|rayong|samut prakan|nonthaburi|pathum thani|ayutthaya|pattaya|hat yai|khon kaen|sriracha|si racha|surat thani",
 	"TJ": "dushanbe",
 	"TL": "dili",
 	"TM": "ashgabat",
@@ -183,7 +184,7 @@ var placesOf = map[string]string{
 	"TZ": "dar es salaam|dodoma|arusha|zanzibar|mwanza",
 	"UA": "kyiv|kiev|lviv|kharkiv|odesa|odessa|dnipro",
 	"UG": "kampala|entebbe|jinja",
-	"US": "new york|new york city|nyc|los angeles|san francisco|chicago|houston|dallas|austin|boston|seattle|atlanta|miami|denver|philadelphia|phoenix|san diego|san jose|san antonio|washington dc|washington|charlotte|detroit|minneapolis|portland|orlando|tampa|las vegas|nashville|pittsburgh|raleigh|st louis|cleveland|columbus|indianapolis|cincinnati|kansas city|salt lake city|sacramento|palo alto|mountain view|menlo park|sunnyvale|santa clara|cupertino|redmond|bellevue|cambridge|birmingham|wilmington|baltimore|jersey city|brooklyn|manhattan|savannah|augusta|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|west virginia|wisconsin|wyoming",
+	"US": "new york|new york city|nyc|los angeles|san francisco|chicago|houston|dallas|austin|boston|seattle|atlanta|miami|denver|philadelphia|phoenix|san diego|san jose|san antonio|washington dc|washington|charlotte|detroit|minneapolis|portland|orlando|tampa|las vegas|nashville|pittsburgh|raleigh|st louis|cleveland|columbus|indianapolis|cincinnati|kansas city|salt lake city|sacramento|palo alto|mountain view|menlo park|sunnyvale|santa clara|cupertino|redmond|bellevue|cambridge|birmingham|wilmington|baltimore|jersey city|brooklyn|manhattan|savannah|augusta|boise|" + stateNames["US"],
 	"UY": "montevideo",
 	"UZ": "tashkent|samarkand",
 	"VE": "caracas|maracaibo|valencia",
@@ -195,6 +196,29 @@ var placesOf = map[string]string{
 	"ZA": "johannesburg|cape town|durban|pretoria|sandton|centurion|midrand|port elizabeth|gqeberha|bloemfontein|gauteng|western cape|kwazulu natal|stellenbosch",
 	"ZM": "lusaka|ndola|kitwe",
 	"ZW": "harare|bulawayo",
+}
+
+// stateNames are the United States' states and Canada's provinces: a place
+// ending in one is there, whatever its city is called elsewhere ("Dublin,
+// Ohio"). Not New York or Washington, cities too ("London, New York"), nor
+// Georgia, a country (settle).
+var stateNames = map[string]string{
+	"US": "alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|west virginia|wisconsin|wyoming",
+	"CA": "quebec|ontario|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland|newfoundland and labrador|prince edward island",
+}
+
+// stateCodes are the short names of the United States' states and Canada's
+// provinces, as addresses end in them ("Dublin, OH", "London, ON"), and the
+// other countries' states that have the same letters: a city of theirs
+// before it says which ("Perth, WA", "Chennai, TN", "Bogota, DC").
+var stateCodes = map[string][]string{
+	"US": strings.Fields("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY"),
+	"CA": strings.Fields("AB BC MB NB NL NS NT NU ON PE QC SK YT"),
+	"AE": {"AZ"}, "AU": {"NT", "WA"}, "BR": strings.Fields("AL MA MS MT PA PE SC"), "CN": strings.Fields("HI NM SC SD"), "CO": {"DC"},
+	"ES": strings.Fields("CT GA MD NC"), "ID": strings.Fields("MA NT PA RI"), "IE": strings.Fields("CO MN MO"),
+	"IN": strings.Fields("AR GA MN NL OR SK TN UT"), "IT": strings.Fields("AL AR CA CO CT MB ME MI MN MO MS MT PA PE RI VA VT"),
+	"MX": strings.Fields("BC CO MI MO NL"), "NG": strings.Fields("DE LA NE RI"), "NL": strings.Fields("FL NB NH UT"), "PK": {"SD"},
+	"PL": {"MA"}, "SE": {"AB"}, "VE": {"DC"}, "ZA": {"NC", "NL"},
 }
 
 // notCountries hold a country's name but are not one.
@@ -223,94 +247,12 @@ var byPlace = sync.OnceValue(func() map[string]place {
 	return out
 })
 
-// longest is how many words the longest name looked for has.
-const longest = 6
-
-// read is the countries a piece of text names, and those its other places
-// are in. A place two countries have is in the one another place says
-// ("Birmingham, Alabama": the United States), else in either.
-func read(piece string) (named, placed []string) {
-	words := foldedWords(piece)
-	var either [][]string
-	for i := 0; i < len(words); {
-		var p place
-		n := min(longest, len(words)-i)
-		for ; n > 0; n-- {
-			var ok bool
-			if p, ok = byPlace()[strings.Join(words[i:i+n], " ")]; ok {
-				break
-			}
-		}
-		switch {
-		case n == 1 && words[i] == "us" && !strings.Contains(piece, "US") && !strings.Contains(piece, "U.S"):
-			// "Join us": no country
-		case p.country != "":
-			named = append(named, p.country)
-		case len(p.in) == 1:
-			placed = append(placed, p.in[0])
-		case len(p.in) > 1:
-			either = append(either, p.in)
-		}
-		i += max(n, 1)
-	}
-	sure := slices.Clone(placed)
-	for _, in := range either {
-		if !slices.ContainsFunc(in, func(c string) bool { return slices.Contains(sure, c) }) {
-			placed = append(placed, in...)
+var byState = sync.OnceValue(func() map[string]string {
+	out := map[string]string{}
+	for code, list := range stateNames {
+		for name := range strings.SplitSeq(list, "|") {
+			out[name] = code
 		}
 	}
-	if slices.Contains(named, "US") || slices.Contains(placed, "US") {
-		named = slices.DeleteFunc(named, func(c string) bool { return c == "GE" }) // "Atlanta, Georgia"
-	}
-	return named, placed
-}
-
-var (
-	pieces   = regexp.MustCompile(`[;/|\n•]|\sor\s`)
-	lastCode = regexp.MustCompile(`(?:^|,)\s*([A-Z]{2})\s*$`)
-)
-
-// stateCodes are the US states' codes that are a country's code too: "Fresno, CA" is not in Canada.
-var stateCodes = strings.Fields("AL AR AZ CA CO DE GA ID IL IN KY LA MA MD ME MN MO MS MT NC NE PA SC SD TN VA")
-
-// Mentions reports whether a text (a job's title) names a country, or one of
-// its main cities and no other country: "Jeddah" is in Saudi Arabia, and
-// "London, Canada" not in the United Kingdom. Names count as whole words
-// ("Romania" is not Oman).
-func Mentions(text, code string) bool {
-	return slices.ContainsFunc(pieces.Split(text, -1), func(piece string) bool {
-		named, placed := read(piece)
-		return slices.Contains(named, code) || len(named) == 0 && slices.Contains(placed, code)
-	})
-}
-
-// In reports whether a place is in a country: it Mentions it, or ends with
-// its code and names no place known here ("Al Kharj, SA").
-func In(place, code string) bool {
-	if Mentions(place, code) {
-		return true
-	}
-	return slices.ContainsFunc(pieces.Split(place, -1), func(piece string) bool {
-		named, placed := read(piece)
-		m := lastCode.FindStringSubmatch(piece)
-		return m != nil && m[1] == code && len(named)+len(placed) == 0 && !slices.Contains(stateCodes, code)
-	})
-}
-
-// Of is the country a place is in ("Riyadh, Saudi Arabia", "Jeddah"): the
-// last it names, else the only one its cities are in; "" when it does not say.
-func Of(place string) string {
-	for _, piece := range pieces.Split(place, -1) {
-		named, placed := read(piece)
-		if len(named) > 0 {
-			return named[len(named)-1]
-		}
-		if placed = slices.Compact(placed); len(placed) > 0 {
-			if len(placed) == 1 {
-				return placed[0]
-			}
-			return ""
-		}
-	}
-	return ""
-}
+	return out
+})

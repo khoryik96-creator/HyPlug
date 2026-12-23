@@ -332,7 +332,8 @@ func placeIn(s string) string {
 }
 
 // countryOf is the country a location is in: one of the places above, else
-// any country it names or a main city of one ("Jeddah, Saudi Arabia").
+// any country it names or a main city of one, as the whole of a part of it
+// ("Jeddah", "Riyadh, Saudi Arabia"; not "Kent Street Tower").
 func countryOf(location string) string {
 	l := strings.ToLower(location)
 	for _, p := range jdPlaces {

@@ -119,3 +119,42 @@ func TestEachSiteGetsItsShareOfResults(t *testing.T) {
 	assert.Equal(t, []string{"li1", "js1", "cc1", "js2", "cc2"}, got, "one each in the order asked for, then again")
 	assert.Equal(t, items[:4], leads.BalancePortals(items[:4], site, nil, 10), "one site: as they were")
 }
+
+func TestAnAdsHostSaysWhereItIsOnlyWhenItsLocationDoesNot(t *testing.T) {
+	t.Parallel()
+	ad := func(location, host string) leads.FinderAd {
+		return leads.FinderAd{Location: location, URL: "https://" + host + "/jobs/view/1"}
+	}
+	for _, c := range []struct{ location, host, asked, want string }{
+		{"Riyadh, Saudi Arabia", "ae.linkedin.com", "United Arab Emirates", ""},
+		{"Riyadh, Saudi Arabia", "www.reed.co.uk", "United Kingdom", ""},
+		{"Doha, Qatar", "in.linkedin.com", "India", ""},
+		{"London", "in.linkedin.com", "India", ""},
+		{"Riyadh, Saudi Arabia", "my.jobstreet.com", "Malaysia", ""},
+		{"Jakarta", "careers.example.com.sg", "Singapore", ""},
+		{"Riyadh, Saudi Arabia", "my.jobstreet.com", "APAC", ""},
+		{"Riyadh, Saudi Arabia", "ae.linkedin.com", "Saudi Arabia", "Saudi Arabia"},
+		{"Remote", "my.jobstreet.com", "Malaysia", "Malaysia"},
+		{"Level 5, Contoh Tower", "sg.linkedin.com", "Singapore", "Singapore"},
+		{"", "ae.linkedin.com", "United Arab Emirates", "United Arab Emirates"},
+	} {
+		assert.Equal(t, c.want, leads.Placed(ad(c.location, c.host), []string{c.asked}), "%s on %s, asked for %s", c.location, c.host, c.asked)
+	}
+}
+
+func TestACityInAnAmericanStateIsNotInTheCountryItIsNamedAfter(t *testing.T) {
+	t.Parallel()
+	for place, elsewhere := range map[string]string{
+		"Dublin, Ohio": "Ireland", "Dublin, OH": "Ireland", "Alexandria, Virginia": "Egypt", "Medina, Ohio": "Saudi Arabia", "Melbourne, FL": "Australia",
+		"Laguna Beach, CA": "Philippines", "Clark, NJ": "Philippines", "Athens, GA": "Greece", "Paris, TX": "France", "Bethlehem, PA": "Palestine",
+		"Vienna, VA": "Austria", "Georgetown, TX": "Malaysia", "Plano, TX": "APAC", "Irvine, CA": "Canada", "Hyderabad, NY": "APAC",
+	} {
+		assert.Empty(t, leads.Placed(at(place), []string{elsewhere}), place)
+		assert.Equal(t, "United States", leads.Placed(at(place), []string{"United States"}), place)
+	}
+	assert.Empty(t, leads.Placed(at("Perth, Ontario"), []string{"Australia"}))
+	assert.Equal(t, "Canada", leads.Placed(at("Perth, Ontario"), []string{"Canada"}))
+	assert.Equal(t, "APAC", leads.Placed(at("Perth, WA"), []string{"APAC"}), "Western Australia")
+	assert.Equal(t, "Texas", leads.Placed(at("Austin, Texas"), []string{"Texas"}), "a state typed in")
+	assert.Equal(t, "remote", leads.Placed(leads.FinderAd{Location: "Columbus, OH (Remote)", Text: "Open to people based in Malaysia."}, []string{"Malaysia"}))
+}

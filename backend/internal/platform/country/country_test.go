@@ -108,5 +108,53 @@ func TestAPlaceIsInItsCountry(t *testing.T) {
 	assert.True(t, in("Dubai, Riyadh, Jeddah", "SA"))
 	assert.True(t, in("New York, US", "US"))
 	assert.False(t, country.Mentions("Manager, IT", "IT"), "a code counts only in a place, not in a title")
+	assert.False(t, country.Mentions("Finance Manager, CA", "US"), "nor a state's")
 	assert.False(t, country.Mentions("Join us", "US"))
+}
+
+func TestAPlaceThatEndsInAStateIsInItsCountryOnly(t *testing.T) {
+	t.Parallel()
+	for place, c := range map[string]struct{ in, not string }{
+		"Dublin, Ohio": {"US", "IE"}, "Dublin, OH": {"US", "IE"}, "Dublin, OH 43017": {"US", "IE"}, "Dublin, OH (Remote)": {"US", "IE"},
+		"Alexandria, Virginia": {"US", "EG"}, "Medina, Ohio": {"US", "SA"}, "Melbourne, FL": {"US", "AU"}, "Laguna Beach, CA": {"US", "PH"},
+		"Clark, NJ": {"US", "PH"}, "Athens, GA": {"US", "GR"}, "Athens, Georgia": {"US", "GR"}, "Paris, TX": {"US", "FR"}, "Bethlehem, PA": {"US", "PS"},
+		"Lebanon, PA": {"US", "LB"}, "Plano, TX": {"US", "MY"}, "Irvine, CA": {"US", "CA"}, "Cambridge, MA": {"US", "GB"}, "Vancouver, WA": {"US", "CA"},
+		"Perth, Ontario": {"CA", "AU"}, "London, ON": {"CA", "GB"}, "Toronto, ON M5V 2T6": {"CA", "US"}, "Toronto, CA": {"CA", "US"},
+		// The same letters, in the country of the city before them.
+		"Perth, WA": {"AU", "US"}, "Perth CBD, WA 6000": {"AU", "US"}, "Chennai, TN": {"IN", "US"}, "Bogota, DC": {"CO", "US"}, "Amsterdam, NH": {"NL", "US"},
+		"Lagos, LA": {"NG", "US"}, "Milano, MI": {"IT", "US"}, "Berlin, DE": {"DE", "US"}, "Bengaluru, IN": {"IN", "US"}, "Jakarta, ID": {"ID", "US"},
+		"Zoetermeer, NL": {"NL", "CA"}, "Washington, DC": {"US", "CO"},
+	} {
+		assert.True(t, country.In(place, c.in), "%s is in %s", place, c.in)
+		assert.False(t, country.In(place, c.not), "%s is not in %s", place, c.not)
+	}
+	assert.True(t, country.In("London, New York", "GB"), "two cities, not a state")
+	assert.True(t, country.In("Austin, TX / Dublin, Ireland", "IE"), "each place on its own")
+	assert.Equal(t, "US", country.State("Vienna, VA"))
+	assert.Empty(t, country.State("Vienna, VA; Penang"), "not all of them")
+	assert.Empty(t, country.State("Vienna"))
+	assert.False(t, country.Mentions("Site Engineer, Dublin, OH", "IE"))
+}
+
+func TestAPlaceNamedAfterACountryOrACityIsNotInIt(t *testing.T) {
+	t.Parallel()
+	for place, want := range map[string]string{
+		"Holland Village": "SG", "Holland Drive": "SG", "Kent Ridge": "SG", "Clark Quay": "SG", "Little India, Singapore": "SG",
+		"Medan Tuanku": "MY", "Mount Austin": "MY", "Taman Austin": "MY", "Little India, Klang": "MY", "Surat Thani": "TH",
+		"Little India": "", "Jordan, Kowloon": "", "Perth Road": "", "Menara Dubai": "", "London Weighbridge, Lot 5": "", "Jalan Medan 3": "",
+		// The whole of a part, with a postcode or "City" beside it.
+		"Riyadh 11564": "SA", "Olaya, Riyadh": "SA", "Riyadh (On-site)": "SA", "Jeddah - Saudi Arabia": "SA", "Kuwait City": "KW", "Dubai City": "AE", "London SW1A 1AA, UK": "GB",
+	} {
+		assert.Equal(t, want, country.Of(place), place)
+	}
+	assert.True(t, country.Says("London"), "in one of two countries")
+	for _, place := range []string{"", "Remote", "KL office", "Level 5, Contoh Tower", "Latin America"} {
+		assert.False(t, country.Says(place), place)
+	}
+	for _, place := range []string{"Doha, Qatar", "Riyadh, Riyadh, Saudi Arabia", "Petaling Jaya, Selangor", "Port Klang", "London", "Austin, TX", "US", "Penang or Johor"} {
+		assert.True(t, country.IsPlace(place), place)
+	}
+	for _, words := range []string{"", "Charge, Kuala Lumpur", "Oil and Gas, Kuwait", "China Tax", "US GAAP", "Training", "Bank of America", "2026"} {
+		assert.False(t, country.IsPlace(words), words)
+	}
 }

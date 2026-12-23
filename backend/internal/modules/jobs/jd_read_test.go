@@ -112,6 +112,9 @@ func TestAJobDescriptionsLocationNamesAnyCountry(t *testing.T) {
 	for location, code := range map[string]string{
 		"Riyadh, Saudi Arabia": "SA", "Jeddah": "SA", "Dubai, UAE": "AE", "Doha, Qatar": "QA", "Kuwait City": "KW", "Istanbul, Türkiye": "TR",
 		"Johannesburg, South Africa": "ZA", "Osaka": "JP", "Atlanta, Georgia": "US", "Shah Alam": "MY", "Head office": "",
+		// Places named after a country or a city elsewhere: their own country, or none.
+		"Holland Village": "SG", "Holland Drive": "SG", "Kent Ridge": "SG", "Clark Quay": "SG", "Medan Tuanku": "MY", "Mount Austin": "MY",
+		"Taman Austin": "MY", "Surat Thani": "TH", "Little India": "", "Jordan, Kowloon": "", "Perth Road": "", "Level 3, Dublin House": "",
 	} {
 		assert.Equal(t, code, ReadJD("Job Title: Site Engineer\nLocation: "+location+"\n\nBuild things.", jdToday).Country, location)
 	}
