@@ -802,6 +802,18 @@ Carlito for Calibri, Caladea for Cambria, and Quattrocento Sans), so lines
 break where Word breaks them; before, the server had none of them and drew
 every PDF in a wider font, cutting off the name and overflowing the About box.
 A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
+**Always the whole CV ✅ (1.254.10)**: once the About box of a formatted CV
+touches the table above it (dragged there in the Word editor, or the table grew
+down to it), LibreOffice may hide the table behind the box and leave the jobs
+out, though the Word file is fine. So each PDF is compared with its Word file
+before it is kept: where text is missing or hidden it is made again from a copy
+with the box just below the table, and one still wrong is not shown (the CV's
+text is, with a line saying why). PDFs of formatted CVs made before 1.254.10 are
+made again on their own, 40 an hour per company and only while the server has
+nothing else to do: those edited in Word first, then CV Studio's and uploaded
+ones, the newest first. Until then, or when making one again fails (it is tried
+again a day later), the PDF there is stays; only one that comes out wrong is
+taken away.
 **Candidates' own Word CVs too ✅ (1.150.1)**: their PDF copies are drawn in
 look-alikes of about 120 more Word fonts (Garamond, Segoe UI, Tahoma, Book
 Antiqua, Century Gothic, Gill Sans, Franklin Gothic, Consolas and others) and

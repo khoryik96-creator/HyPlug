@@ -20,6 +20,30 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Outlook calendars too big for one page sync again (next free patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/outlook-calendar-pages
+- Touches: backend/internal/modules/calendars (reading events page by page, the words of a failed sync), perhaps the same check in modules/emails
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's report)
+- Next: fix, review, merge when green, server update.
+
+### Email editor: line spacing, and tables made by hand (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/email-spacing-tables
+- Touches: web/src/components/clientEmail (RichEditor, table tools), what the server keeps of an email's styles
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: build, review, merge when green.
+
+### JobAdder: bring in everyone in one press (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bring-in-all (stands on claude/import-no-ai)
+- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: background run with progress, pause and stop; then review, PR and merge after claude/import-no-ai and the Waiting list branch.
+
 ### Every country in every country list (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/all-countries
@@ -27,14 +51,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress (owner's request)
 - Next: build, review, merge when green, server update.
-
-### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/edited-cv-preview
-- Touches: ai/src/hiringplug_ai (render_pdf, office and what repairs an edited Word file), cvformats module's PDF copies
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (urgent, owner's request)
-- Next: finish the fix and the copies already made, review, merge when green, server update.
 
 ### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
 - Who: Claude (account A), session "relaxed-hopper"

@@ -2982,7 +2982,7 @@ export interface paths {
         put?: never;
         /**
          * Make a Word document's PDF copy (for previewing it), if it has none yet, or again after it failed
-         * @description Word CVs uploaded since previews began get one at once; this makes one for older ones. With again (a person asked: "Make the PDF again"), a copy that failed is made again, from a newly signed link. A PDF, or a document whose copy is made or being made, is left as it is.
+         * @description Word CVs uploaded since previews began get one at once; this makes one for older ones. With again (a person asked: "Make the PDF again"), a copy that failed, or one from before copies were compared with their Word file (1.254.10), is made again, from a newly signed link; the one there is served until the new one is saved. A PDF, or a document whose copy is made or being made, is left as it is.
          */
         post: operations["makeDocumentPdf"];
         delete?: never;
@@ -12738,6 +12738,11 @@ export interface components {
             /** @description The PDF (base64); null when it failed. */
             pdfBase64: string | null;
             error: string | null;
+            /**
+             * @description True when a PDF was made but leaves part of the document out or hidden, so none is to be shown, also not one made before; false when it is right, or could not be made at all (a PDF made before stays). Left out by a worker from before 1.254.10, which did not compare the PDF with the document.
+             * @default false
+             */
+            refused: boolean;
         };
         DocumentTextExtractedJob: {
             documentId: components["schemas"]["DocumentId"];
@@ -24932,7 +24937,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Make a copy that failed again. */
+                    /** @description Make again a copy that failed, or one never compared with its Word file. */
                     again?: boolean;
                 };
             };
