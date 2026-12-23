@@ -19,6 +19,11 @@ const (
 	Failed = "failed"
 )
 
+// Mark is in the key of every PDF compared with its Word file before it was
+// saved (the worker's pdf_check): one without it is from before, and may
+// leave part of the document out.
+const Mark = "_pdf2_"
+
 // Putter stores a file under a key (blob.Store).
 type Putter interface {
 	Put(key string, data []byte) error
@@ -48,7 +53,7 @@ func Save(files Putter, tenantID, id, jobID string, pdfBase64, workerError nulla
 		out.Error = &msg
 		return out, nil
 	}
-	key := tenantID + "/" + id + "_pdf_" + jobID
+	key := tenantID + "/" + id + Mark + jobID
 	if err := files.Put(key, pdf); err != nil {
 		return out, err
 	}

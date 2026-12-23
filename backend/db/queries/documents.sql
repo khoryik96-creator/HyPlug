@@ -56,10 +56,19 @@ UPDATE document SET pdf_status = 'queued', pdf_key = NULL, pdf_error = NULL WHER
 -- name: QueuePdfIfNone :one
 UPDATE document SET pdf_status = 'queued' WHERE id = @id AND pdf_status IS NULL RETURNING storage_key;
 
+-- The PDF asked for, or one made again (UncheckedPdfs) in place of the one there.
 -- name: SavePdf :one
 UPDATE document SET pdf_status = @pdf_status, pdf_key = sqlc.narg(pdf_key), pdf_error = sqlc.narg(pdf_error)
-WHERE id = @id AND pdf_status = 'queued'
+WHERE id = @id AND (pdf_status = 'queued' OR strpos(pdf_key, @mark::text) = 0)
 RETURNING id;
+
+-- Which of these documents have a PDF from before PDFs were compared with
+-- their Word file (no mark in its key), newest first.
+-- name: UncheckedPdfs :many
+SELECT id, storage_key FROM document
+WHERE id = ANY(@ids::text[]) AND strpos(pdf_key, @mark::text) = 0 AND binned_at IS NULL
+ORDER BY id DESC LIMIT @max_count
+FOR UPDATE SKIP LOCKED;
 
 -- The text of the candidate's newest CV that was read (not one the app made).
 -- name: LatestCvText :one
