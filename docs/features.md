@@ -2029,14 +2029,21 @@ for each of their jobs, with **Score fit** / **Score again**.
   or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
   one calm message says what happened, that nothing typed is lost, and offers
   the way on: **Fill it in by hand** puts the cursor in the form's first empty
-  box (opening More details only when every box in sight is filled), with the
-  name looked for on LinkedIn already in an empty Name; **Try again** comes
-  second. A reason is given only when the person can do
-  something about it (sign in to LinkedIn, refresh the page, wait for another
-  check). The same message covers no company found by the name, and a
+  box (opening More details only when every box in sight is filled; after a
+  search, not the LinkedIn page, which LinkedIn could not find), with the
+  name looked for on LinkedIn in Name when that is empty or holds an earlier
+  spelling nobody typed there; **Try again** comes
+  second. After a wrong pick, how a search for another company went is said
+  too, and by hand then takes out the picked company's page and what it filled
+  in, never what was typed. A reason is given only when the person can do
+  something about it: sign in to LinkedIn when it asks for that, check the
+  sign-in when the companion's tab was moved away or the page not confirmed,
+  look at LinkedIn when it shows a limit, refresh the page, wait for another
+  check. The same message covers no company found by the name, and a
   companion that is missing or too old (setting it up comes second). The form
   is never locked while LinkedIn is read, and an answer fills only empty
-  boxes. After 10 seconds it says LinkedIn is slow; HyPlug gives up after 35
+  boxes (**Update from LinkedIn**, on a company or contact in HyPlug, replaces
+  what differs but not what was typed since the click). After 10 seconds it says LinkedIn is slow; HyPlug gives up after 35
   seconds for a search or a company's page, 45 for a contact's profile (two
   pages) and 100 for a profile's PDF, stops the companion's work so it is free
   for the next one, and leaves a late answer unused. The failure still goes to
@@ -2998,7 +3005,8 @@ the ad you are viewing, and AI-suggested titles.
   that may be theirs are offered, the one with the same LinkedIn page first
   (then similar names). Editing a contact with a LinkedIn profile offers
   **Update from LinkedIn** (1.212.1): their job title there now replaces the
-  one in the form (a name already there stays) until Save.
+  one in the form (a name already there stays, and a job title typed since the
+  click) until Save.
   An email that belongs to a contact already is flagged as you type it. Once
   saved, a contact with no email gets one guessed from colleagues' (then
   verified like every new address), and their time at the company is checked

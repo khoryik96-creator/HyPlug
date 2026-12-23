@@ -28,10 +28,12 @@ async function linkedinOf(companyId: string): Promise<string | null> {
   }
 }
 
-export function ContactFromLinkedin({ url, company, onRead, onCompany, update = false }: {
+export function ContactFromLinkedin({ url, company, onRead, onCompany, update = false, title = "" }: {
   url: string;
   /** A contact in HyPlug: Update from LinkedIn, on a click (a new contact's profile is read by itself). */
   update?: boolean;
+  /** With update: the job title in the form. One typed while LinkedIn is read stays. */
+  title?: string;
   company: PickedCompany | null;
   /** What to fill in: only what is empty is filled by the form. */
   onRead: (fill: { firstName: string; lastName: string; title: string; linkedinUrl: string }) => void;
@@ -45,6 +47,8 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
   const [read, setRead] = useState<ProfileRead | null>(null);
   const [matches, setMatches] = useState<CompanyMatch[] | null>(null);
   const [at, setAt] = useState<string | null>(null); // the chosen company's LinkedIn page
+  const titleThen = useRef<string | null>(null); // as Update from LinkedIn was pressed, until an answer comes (Try again keeps it)
+  const [kept, setKept] = useState(false); // the title typed since
 
   const reading = useMutation({
     mutationFn: async (link: string) => {
@@ -57,13 +61,16 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
       if (!done || link !== page) return; // stopped, or another link is there now
       setRead(done.profile); setAt(done.linkedin);
       const role = roleAt(done.profile.roles, done.linkedin);
-      onRead({ ...nameParts(done.profile.name), title: role?.title ?? "", linkedinUrl: link });
+      const typed = update && title !== titleThen.current && title !== role?.title;
+      titleThen.current = null;
+      setKept(typed);
+      onRead({ ...nameParts(done.profile.name), title: typed ? "" : role?.title ?? "", linkedinUrl: link });
       // Their company in HyPlug, offered beside what was read: not found, the form goes on without it.
       if (role) void companiesFor(role).then(setMatches, () => undefined);
     },
   });
   const busy = reading.isPending;
-  const fill = () => { setMatches(null); reading.mutate(page); };
+  const fill = () => { setMatches(null); titleThen.current ??= title; reading.mutate(page); };
 
   // Read once per link, a moment after the last key, so a link being typed is not read half-way.
   const readFor = useRef("");
@@ -103,7 +110,7 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
           {role
             ? <span>LinkedIn: <strong>{role.title || "a role"}</strong> at <strong>{role.company_name}</strong> since {linkedinDates(role.since)}</span>
             : <span className="muted">LinkedIn shows no current role.</span>}
-          {update && role?.title && <span className="muted small">Job title updated from LinkedIn: Save to keep it.</span>}
+          {update && role?.title && <span className="muted small">{kept ? "The job title you typed meanwhile stays." : "Job title updated from LinkedIn: Save to keep it."}</span>}
           {elsewhere && <span className="warning small">Not at {company.name} on LinkedIn now: check before adding them here.</span>}
           {matches && !company && (matches.length > 0
             ? <span className="row">Their company: {matches.slice(0, 4).map((m) => (

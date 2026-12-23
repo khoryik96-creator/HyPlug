@@ -196,7 +196,8 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
           <label className="field">Name
             <input required maxLength={200} value={created ? created.name : name} disabled={busy || created !== null} onChange={(e) => { setName(e.target.value); }} />
           </label>
-          <LinkedinPageFinder name={name} value={created ? (created.linkedinUrl ?? "") : linkedin} onChange={setLinkedin} disabled={busy || created !== null} auto />
+          <LinkedinPageFinder name={name} value={created ? (created.linkedinUrl ?? "") : linkedin} onChange={setLinkedin} disabled={busy || created !== null} auto
+            onSearch={() => { if (readPage.isError) asked.byHand(); }} />
           {!created && readPage.isPending && !asked.slow && <p className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Reading its LinkedIn page…</p>}
           {!created && fromLinkedin?.page === page && (
             <p className="small lead-hr-linkedin" role="status">

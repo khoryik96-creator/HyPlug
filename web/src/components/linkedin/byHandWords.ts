@@ -44,8 +44,13 @@ export const foundNoPage = (error: unknown) => error instanceof Error && /no com
 /** The companion says it is too old for what was asked. */
 export const askedTooOld = (error: unknown) => error instanceof Error && /does not know this action|cannot take a PDF/i.test(error.message);
 
+// The companion's own words (extension/linkedin-companion). It says for certain only that LinkedIn's sign-in or check
+// page is shown. A limit reached, or a tab LinkedIn moved elsewhere (often to its sign-in page), may be something else:
+// then signing in is something to check, never told as the reason to someone signed in already.
 const REASONS: [RegExp, string][] = [
-  [/sign in|sign-in|verification check|complete a check/i, "To try LinkedIn again, first sign in to it (or pass its check) in another tab."],
+  [/needs you to sign in or |needs a verification check/i, "To try LinkedIn again, first sign in to it (or pass its check) in another tab."],
+  [/access or usage restriction/i, "LinkedIn may want you to sign in, or may be limiting you for now: open it in another tab to see."],
+  [/needs you to sign in, or |tab was changed or closed/i, "Check that you are signed in to LinkedIn, then try again."],
   [/busy with another/i, "The LinkedIn companion is busy with another check: try again once it is done."],
   [/was reloaded/i, "The LinkedIn companion was just updated: refresh this page, once you have saved, to use it again."],
   [/click the companion icon/i, "To use LinkedIn here, first click the companion’s icon in this tab."],

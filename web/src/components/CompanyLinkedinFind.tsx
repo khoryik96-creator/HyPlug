@@ -17,9 +17,10 @@ import { type LinkedinCompanyFound, LinkedinFoundList, SEARCH_NEEDS, useLinkedin
  * form's leading search bar, which searches the name once as it opens.
  * `top`: Add company's own form, where it leads the form on a row of its own.
  * onHand: gone on by hand, with the name looked for here (not typed twice).
+ * onSearch: they asked for a search (what was said of a page read before it can go).
  */
-export function CompanyLinkedinFind({ name, value, onPick, onHand, disabled = false, first = false, top = false }: {
-  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; onHand: (name: string) => void;
+export function CompanyLinkedinFind({ name, value, onPick, onHand, onSearch, disabled = false, first = false, top = false }: {
+  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; onHand: (name: string) => void; onSearch?: () => void;
   disabled?: boolean; first?: boolean; top?: boolean;
 }) {
   const companion = useCompanion();
@@ -29,12 +30,14 @@ export function CompanyLinkedinFind({ name, value, onPick, onHand, disabled = fa
   const query = typed ?? name;
   const lacks = companionLacks(companion, SEARCH_NEEDS);
   const canSearch = companion.ready === true && !lacks;
-  const { search, found, why, stop, byHand } = useLinkedinCompanySearch(query);
+  const page = companyPage(value);
+  const { search, look, found, why, stop, byHand } = useLinkedinCompanySearch(query, page);
   const [lookedFor, setLookedFor] = useState("");
   const find = () => {
     if (!query.trim() || search.isPending) return;
     setLookedFor(query);
-    search.mutate();
+    onSearch?.();
+    look();
   };
   // The form's name typed on while LinkedIn looks for it: the search goes on for the name it was given, in its box.
   if (typed === null && search.isPending && name !== lookedFor) setTyped(lookedFor);
@@ -47,10 +50,7 @@ export function CompanyLinkedinFind({ name, value, onPick, onHand, disabled = fa
     find();
   }, [first, canSearch]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the name it opened with
   // Its page given by hand while LinkedIn looks for it: the search stops, so the companion is free to read that page.
-  const page = companyPage(value);
   useEffect(() => { if (page) stop(); }, [page, stop]);
-  // Once its page is there, how the search went no longer matters; a missing companion still does.
-  const say = page && !lacks ? null : why(lacks);
   return (
     <>
       {(canSearch || companion.ready === null) && (
@@ -75,7 +75,7 @@ export function CompanyLinkedinFind({ name, value, onPick, onHand, disabled = fa
           )}
         </div>
       )}
-      <LinkedinByHand what="find" why={say} error={search.error} onHand={() => { byHand(); onHand(query.trim()); }} onStop={stop} onRetry={find} />
+      <LinkedinByHand what="find" why={why(lacks)} error={search.error} onHand={() => { byHand(); onHand(query.trim()); }} onStop={stop} onRetry={find} />
       {canSearch && found && found.length > 0 && (
         <div className="full company-linkedin-results">
           <p className="muted small">Found on LinkedIn for “{query.trim()}”: pick the right one.</p>

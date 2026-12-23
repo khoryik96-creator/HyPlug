@@ -100,7 +100,7 @@ describe("a lead's Find HR panel", () => {
     expect(within(form).getByText("Finding a company on LinkedIn needs a newer version of the HyPlug LinkedIn companion.")).toBeTruthy();
     expect(within(form).getByRole("link", { name: "Update the companion" }).getAttribute("href")).toBe("#/companion");
     fireEvent.click(within(form).getByRole("button", { name: "Fill it in by hand" }));
-    expect(document.activeElement).toBe(within(form).getByLabelText("LinkedIn page")); // its name is the lead's already
+    expect(document.activeElement, "its name is the lead's already, and the page is not needed").toBe(within(form).getByRole("button", { name: "Add and link" }));
     fireEvent.change(within(form).getByLabelText("LinkedIn page"), { target: { value: "https://example.com/contoh" } });
     expect(within(form).getByText(/not a LinkedIn company page/)).toBeTruthy();
     expect(within(form).getByRole<HTMLButtonElement>("button", { name: "Add and link" }).disabled).toBe(true);

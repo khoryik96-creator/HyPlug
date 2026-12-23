@@ -12,8 +12,8 @@ export function CompanyLinkedinFill({ companion, asked, busy, error, filled, ind
   asked: LinkedinAsk;
   busy: boolean;
   error: Error | null;
-  /** What the last read filled in, and LinkedIn's industry. */
-  filled: { filled: string[]; industry: string } | null;
+  /** What the last read filled in, LinkedIn's industry, and whether something typed while it was read was left as typed. */
+  filled: { filled: string[]; industry: string; kept?: boolean } | null;
   industryChosen: boolean;
   /** A company in HyPlug: Update from LinkedIn, on a click (a new one is read by itself). */
   update?: boolean;
@@ -43,7 +43,8 @@ export function CompanyLinkedinFill({ companion, asked, busy, error, filled, ind
       {filled && (
         <span className="muted small" role="status">
           {filled.filled.length ? `${update ? "Updated from LinkedIn" : "From LinkedIn"}: ${filled.filled.join(", ")}.${update ? " Save to keep it." : ""}`
-            : update ? "Already as LinkedIn has it." : "LinkedIn had nothing to add."}
+            : filled.kept ? "Nothing is replaced." : update ? "Already as LinkedIn has it." : "LinkedIn had nothing to add."}
+          {filled.kept && " What you typed meanwhile stays."}
           {filled.industry && !industryChosen && ` LinkedIn says “${filled.industry}”: once saved, the AI picks the closest of your industries (change it if it is wrong).`}
         </span>
       )}

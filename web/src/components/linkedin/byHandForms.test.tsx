@@ -3,11 +3,12 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Schemas } from "../../api/client";
+import { api, type Company, type Schemas } from "../../api/client";
 import { fakeCompanion, ok, renderWithClient, testFieldSettings } from "../../test-utils";
 import { CompanyForm } from "../CompanyForm";
 import { ContactForm } from "../ContactForm";
 import { LeadCompanyChoice } from "../LeadCompanyChoice";
+import { CompanyLinkedin } from "../LeadCompanyLinkedin";
 import { AddCompanyDialog } from "../QuickAddDialog";
 import { GIVE_UP_MS } from "./linkedinAsk";
 
@@ -44,6 +45,22 @@ const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const messages = () => [...document.querySelectorAll(".by-hand")].map((m) => m.querySelector("strong")?.textContent);
 const contoh = "https://www.linkedin.com/company/contoh-logistik/";
+/** A companion answering each search and read in turn, the last answer again after that. */
+const answering = (answers: Record<string, object[]>) => {
+  const fake = fakeCompanion((action) => {
+    const next = answers[action] ?? [{ result: true }];
+    return (next.length > 1 ? next.shift() : next[0]) as { result?: unknown; error?: string };
+  }, "1.20.0");
+  stopCompanion = fake.stop;
+  return fake;
+};
+const none = { result: { companies: [] } };
+const press = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
+const contohInHyplug: Company = {
+  ownerId: null, ownerName: null, id: "comp_1", version: 2, name: "Contoh Logistik", type: "client", category: null, linkedinUrl: contoh,
+  website: "https://old.contoh.example.com", industry: null, size: "small", phone: null, address: null, city: "Ipoh", country: "MY", registrationNumber: null,
+  about: null, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
+};
 
 describe("Add company, when LinkedIn does not help", () => {
   it("a slow search says so, the form stays open to typing, and it is given up and stopped", async () => {
@@ -136,7 +153,7 @@ describe("Add company, when LinkedIn does not help", () => {
     await waitFor(() => { expect(messages()).toEqual(["LinkedIn could not look this company up just now."]); }, { timeout: 3000 });
     expect(document.querySelector("[role=alert]")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fill it in by hand" }));
-    expect(document.activeElement).toBe(screen.getByLabelText("LinkedIn page"));
+    expect(document.activeElement, "not the LinkedIn page, which LinkedIn could not find").toBe(screen.getByLabelText("Website"));
     expect(value("Name")).toBe("Northwind Trading");
     expect(document.querySelector("details")?.open).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -209,5 +226,35 @@ describe("a lead's company, when LinkedIn does not help", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Fill it in by hand" }));
     expect(document.activeElement).toBe(within(form).getByLabelText("City"));
     expect(messages()).toEqual([]);
+  });
+
+  it("its search failing with nothing else to fill in: by hand goes to Add and link, not to the LinkedIn page", async () => {
+    serve();
+    answering({ companySearch: [none] });
+    renderWithClient(<LeadCompanyChoice lead={lead} permissions={[...all]} onLinked={vi.fn()} />);
+    const form = await screen.findByRole("form", { name: "New company" });
+    await waitFor(() => { expect(messages()).toEqual(["LinkedIn found no company by this name."]); }, { timeout: 3000 });
+    press("Fill it in by hand");
+    expect(document.activeElement).toBe(within(form).getByRole("button", { name: "Add and link" }));
+  });
+
+  it("a lead that came with a wrong page: a search that finds none is said", async () => {
+    serve();
+    answering({ companyAbout: [{ error: "LinkedIn did not finish loading. Check again." }], companySearch: [none] });
+    renderWithClient(<LeadCompanyChoice lead={{ ...lead, companyLinkedinUrl: contoh }} permissions={[...all]} onLinked={vi.fn()} />);
+    await waitFor(() => { expect(messages()).toEqual(["LinkedIn did not show this company’s page just now."]); }, { timeout: 3000 });
+    press("Find on LinkedIn");
+    await waitFor(() => { expect(messages()).toEqual(["LinkedIn found no company by this name."]); });
+  });
+
+  it("a linked company's page: found none, the cursor goes to the page's box, whatever is in it", async () => {
+    serve();
+    answering({ companySearch: [none] });
+    renderWithClient(<CompanyLinkedin company={{ ...contohInHyplug, linkedinUrl: null }} canUpdate />);
+    change("LinkedIn page", "linkedin.com/company/contoh");
+    fireEvent.click(await screen.findByRole("button", { name: "Find on LinkedIn" }));
+    await waitFor(() => { expect(messages()).toEqual(["LinkedIn found no company by this name."]); });
+    press("Paste its page");
+    expect(document.activeElement).toBe(screen.getByLabelText("LinkedIn page"));
   });
 });
