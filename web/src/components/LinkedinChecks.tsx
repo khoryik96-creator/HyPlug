@@ -73,7 +73,7 @@ export function useLinkedinChecks({ companyId, contactId, label = "Check employm
       setRecent(started.skipped.filter((s) => s.reason === "recent").length);
       if (started.checks.length === 0) return;
       token.operation = operationId();
-      const company = await companyNumber({ companyId: started.companyId, linkedinUrl: started.companyUrl, run: token });
+      const company = await companyNumber({ companyId: started.companyId, linkedinUrl: started.companyUrl, run: token, withName: true });
       if (!company) return; // stopped
       // A role typed in on LinkedIn may match by name: the company's in HyPlug, or its page's.
       const names = [started.companyName, company.name].filter(Boolean);

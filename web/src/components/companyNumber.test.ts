@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import * as companion from "../companion";
 import { failure, ok } from "../test-utils";
-import { companyNumber, newStarting, START_WAIT_MS } from "./companyNumber";
+import { companyNumber, maybeTheNumber, newStarting, START_WAIT_MS } from "./companyNumber";
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -16,7 +16,7 @@ const serve = (n: Schemas["CompanyLinkedinNumber"] | null) => vi.spyOn(api, "GET
 const keeps = () => vi.spyOn(api, "PUT").mockResolvedValue(ok(kept()));
 const asked = (over: Partial<Parameters<typeof companyNumber>[0]> = {}) => {
   const run = newStarting(), onRead = vi.fn();
-  return { run, onRead, answer: companyNumber({ companyId: "comp_1", linkedinUrl: "my.linkedin.com/company/Northwind-Trading/about/", run, onRead, ...over }) };
+  return { run, onRead, answer: companyNumber({ companyId: "comp_1", linkedinUrl: "my.linkedin.com/company/Northwind-Trading/about/", run, onRead, withName: true, ...over }) };
 };
 /** The companion reads number from the page (or fails, or answers when told to). */
 const reads = (what: { number: string; name?: string } | Error) => vi.spyOn(companion, "companionCall").mockImplementation(((action: string, args: { company_url: string }) => (
@@ -78,6 +78,27 @@ describe("LinkedIn's number for a company (1.254.4)", () => {
     expect(call.mock.calls.map((c) => c[0]), "the companion is free again before the search asks it").toEqual(["companyId", "cancel"]);
   });
 
+  // Filled in from before 1.254.4: a contact's check or a client's pull noted the number, not the name LinkedIn shows.
+  it("kept without LinkedIn's name is read again first where the name is used too, and then has it", async () => {
+    serve(kept({ linkedinCompanyName: null }));
+    const put = keeps();
+    reads({ number: "1234567", name: "Northwind Trading" });
+    const a = asked();
+    expect(await a.answer).toEqual({ id: "1234567", name: "Northwind Trading", kept: false });
+    expect(a.onRead).toHaveBeenCalledOnce();
+    expect(put.mock.calls[0]?.[1], "for everyone: read once").toMatchObject({ body: { linkedinCompanyId: "1234567", linkedinCompanyName: "Northwind Trading" } });
+  });
+
+  it("kept without LinkedIn's name is used as it is when the page cannot be read, and at once where only the number is", async () => {
+    serve(kept({ linkedinCompanyName: null }));
+    keeps();
+    const call = reads(new Error("LinkedIn did not finish loading the company's People page."));
+    expect(await asked().answer).toEqual({ id: "1234567", name: "", kept: true });
+    call.mockClear();
+    expect(await asked({ withName: false }).answer).toEqual({ id: "1234567", name: "", kept: true });
+    expect(call, "LinkedIn is not opened").not.toHaveBeenCalled();
+  });
+
   it("asked again is read from the page whatever is kept, and a page that cannot be read is said", async () => {
     const get = serve(kept());
     keeps();
@@ -110,6 +131,29 @@ describe("LinkedIn's number for a company (1.254.4)", () => {
       expect(await a.answer).toBeNull();
     }
     expect(put).not.toHaveBeenCalled();
+  });
+
+  // The companion's own messages.
+  it.each([
+    ["LinkedIn did not show the company filter as Northwind Trading. Check the company's LinkedIn page.", true],
+    ["LinkedIn did not show the company filter as Busy Location Sdn Bhd (it showed \"sign in\"). Check the company's LinkedIn page.", true],
+    ["LinkedIn did not finish loading. Check again.", true],
+    ["LinkedIn did not answer within 80 seconds. Check the LinkedIn tab (are you signed in, did the page load?), then try again.", true],
+    ["The LinkedIn tab was changed or closed. Nothing was saved; check again.", true],
+    ["The LinkedIn job search changed (f_C). The jobs found are kept: start again to read more.", true],
+    ["LinkedIn did not finish loading the job results. The jobs found are kept.", true],
+    ["LinkedIn needs you to sign in or complete a check. The agent will stop.", false],
+    ["LinkedIn needs a verification check. The agent will stop.", false],
+    ["LinkedIn is showing an access or usage restriction. The agent will stop.", false],
+    ["The LinkedIn companion did not answer. Check the LinkedIn tab, then try again.", false],
+    ["The companion is busy with another check. Wait for it, or stop it.", false],
+    ["The companion does not know this action. Update it.", false],
+    ["Connect this HyPlug first: click the companion icon in its tab.", false],
+    ["The LinkedIn job search tab was closed. The jobs found are kept.", false],
+    ["LinkedIn did not show the location filter as Malaysia.", false],
+    ["LinkedIn is showing jobs in Singapore, not Malaysia. Set the location on LinkedIn, then use the search already open.", false],
+  ])("may be why a search stopped, or not: %s", (why, may) => {
+    expect(maybeTheNumber(why)).toBe(may);
   });
 
   it("says so when the address saved is no company page", async () => {

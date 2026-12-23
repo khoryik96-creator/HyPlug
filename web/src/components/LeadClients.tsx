@@ -103,7 +103,7 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
     await queryClient.invalidateQueries({ queryKey: followsKey });
   };
 
-  // again: these, which LinkedIn showed no job of, once more with their LinkedIn pages read again; the jobs of the rest stay.
+  // again: these, which no job was read of, once more with their LinkedIn pages read again; what the rest gave stays.
   const pull = async (again: ClientCompany[] | null = null) => {
     const byUrl = new Map((again ? rows : []).map((r) => [r.url, r]));
     const before = again ? result : null;
@@ -117,7 +117,10 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
       onStep: setStep,
     });
     if (walk.current === w) walk.current = null;
-    setRunning(false); setStep(null); setResult(before ? { ...out, done: [...new Set([...before.done, ...out.done])], failed: [...before.failed, ...out.failed] } : out);
+    const tried = new Set([...out.done, ...out.failed.map((f) => f.company)]); // all of them, unless stopped
+    setRunning(false); setStep(null);
+    setResult(before ? { ...out, done: [...before.done.filter((c) => !tried.has(c)), ...out.done], failed: [...before.failed.filter((f) => !tried.has(f.company)), ...out.failed],
+      nothing: [...before.nothing.filter((c) => !tried.has(c.name)), ...out.nothing] } : out);
     void queryClient.invalidateQueries({ queryKey: followsKey });
     try {
       const found = [...byUrl.values()];

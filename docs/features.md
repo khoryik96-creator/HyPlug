@@ -2469,7 +2469,7 @@ folder, and **Pull job ads**: the LinkedIn companion reads each company's
 LinkedIn jobs in turn (LinkedIn's number for the company is read once from its
 page and kept for the whole agency, 1.254.4), saying which company and page it
 is on, with Stop; a company that fails is said and the next goes on. When kept
-numbers show no job, "No jobs found at …" offers to check those companies'
+numbers show no job, or their search fails, "No jobs found at …" offers to check those companies'
 LinkedIn pages again. The jobs found are listed to pick, as
 in Find on LinkedIn (those in Leads already marked); only those saved become
 leads, into the folder chosen.
@@ -3026,9 +3026,13 @@ the ad you are viewing, and AI-suggested titles.
   leads and the contacts' LinkedIn checks no longer open that page to start
   and go on working when LinkedIn redraws it. The number counts only while
   the page it was read from is the company's page in HyPlug, and is read
-  again after 180 days (the kept one is used if that fails). When a search
-  with a kept number finds nobody, **Check the company's LinkedIn page again**
-  reads it afresh and searches once more. People
+  again after 180 days (the kept one is used if that fails); so is one noted
+  without LinkedIn's name for the company (by a contact's check or a client's
+  pull before 1.254.4) when Find HR or a contact's check, which use that name
+  too, start from it. When a search with a kept number finds nobody, or stops
+  before it found anyone (but for a sign-in, a busy companion or the
+  country), **Check the company's LinkedIn page again** reads it afresh and
+  searches once more. People
   are ranked A (recruitment and HR leads), B (HR managers and partners), C;
   former staff and interns are hidden. Each is checked against every contact
   in the agency, and the likeliest one is shown with their company, job title,

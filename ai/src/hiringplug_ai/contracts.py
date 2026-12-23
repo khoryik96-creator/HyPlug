@@ -2986,7 +2986,10 @@ class CompanyLinkedinNumber(BaseModel):
         str, Field(description="LinkedIn's number for the company.", pattern="^[0-9]{1,24}$")
     ]
     linkedinCompanyName: Annotated[
-        str | None, Field(description="The company's name as LinkedIn showed it; null when it was not noted.")
+        str | None,
+        Field(
+            description="The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.4): a page that uses the name too reads the company's page again first."
+        ),
     ]
     readAt: Annotated[AwareDatetime, Field(description="When it was last read from the page.")]
     due: Annotated[

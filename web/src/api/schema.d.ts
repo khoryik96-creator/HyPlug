@@ -11095,7 +11095,7 @@ export interface components {
             companyUrl: string;
             /** @description LinkedIn's number for the company. */
             linkedinCompanyId: string;
-            /** @description The company's name as LinkedIn showed it; null when it was not noted. */
+            /** @description The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.4): a page that uses the name too reads the company's page again first. */
             linkedinCompanyName: string | null;
             /**
              * Format: date-time

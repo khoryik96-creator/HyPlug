@@ -28,6 +28,21 @@ describe("pulling followed companies' LinkedIn jobs", () => {
     expect(post.mock.calls.map((c) => (c[1] as { body: unknown }).body), "only when it was pulled").toEqual([{}, {}]);
   });
 
+  it("names a company whose search by a kept number failed too, unless it is something in this browser", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((_: string, init: { params: { path: { companyId: string } } }) => Promise.resolve(ok({ kept: {
+      companyUrl: init.params.path.companyId === "comp_1" ? northwind.linkedinUrl : bluewater.linkedinUrl, linkedinCompanyId: init.params.path.companyId === "comp_1" ? "11" : "22",
+      linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }))) as never);
+    const changed = "The LinkedIn job search changed (f_C). The jobs found are kept: start again to read more.", signIn = "LinkedIn needs you to sign in or pass a check.";
+    vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+    const walked = vi.spyOn(search, "walkJobSearch").mockImplementation((_, s) => Promise.reject(new Error(!s.useOpen && s.companyId === "11" ? changed : signIn)));
+    const pull = () => pullClients({ companies: [northwind, bluewater], pages: 2, walk: newWalk(), onJobs: vi.fn(), onStep: vi.fn() });
+    expect(await pull()).toEqual({ done: [], stopped: false, unrecorded: [], nothing: [northwind],
+      failed: [{ company: "Northwind Trading", why: changed }, { company: "Bluewater Logistics", why: signIn }] });
+
+    walked.mockImplementation((w) => { w.onJobs([found]); return Promise.reject(new Error(changed)); });
+    expect((await pull()).nothing, "its jobs were read before it failed: the number is right").toEqual([]);
+  });
+
   it("reads the pages again when asked, whatever is kept, and then finds nothing for good", async () => {
     const get = vi.spyOn(api, "GET");
     vi.spyOn(api, "PUT").mockResolvedValue(ok({}));

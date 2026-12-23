@@ -32,7 +32,7 @@ describe("checking employment on LinkedIn", () => {
   it("starts from LinkedIn's number for the company when HyPlug keeps it: its page is not opened (1.254.4)", async () => {
     const asked = companion((action, args) => (action === "employment"
       ? { result: { url: args.url, company_url: args.company_url, company_id: args.company_id, joined: "2019-04", left: "", current: true } } : { error: `unexpected ${action}` }));
-    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: started.companyUrl, linkedinCompanyId: "123456", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: started.companyUrl, linkedinCompanyId: "123456", linkedinCompanyName: "Maju Logistik", readAt: "2026-12-01T00:00:00Z", due: false } }));
     vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/linkedin-checks" ? { ...started, checks: [started.checks[0]], skipped: [] }
       : { id: "clc_x", contactId: "cont_ana", status: "observed", joined: "2019-04", left: null, current: true, markedLeft: false, movedTo: [], error: null,
         createdAt: "2026-11-14T00:00:00Z", checkedAt: "2026-11-14T00:00:00Z" }))) as never);
@@ -40,8 +40,25 @@ describe("checking employment on LinkedIn", () => {
     await new Promise((r) => setTimeout(r, 50));
     fireEvent.click(screen.getByRole("button", { name: "Check employment on LinkedIn" }));
     await waitFor(() => { expect(asked.map((a) => a.action)).toEqual(["employment"]); });
-    expect(asked[0]?.args).toMatchObject({ company_id: "123456", company_url: started.companyUrl });
+    expect(asked[0]?.args).toMatchObject({ company_id: "123456", company_url: started.companyUrl, company_names: ["Maju Logistik Sdn Bhd", "Maju Logistik"] });
     expect(get).toHaveBeenCalledWith("/v1/companies/{companyId}/linkedin-number", { params: { path: { companyId: "comp_1" } } });
+  });
+
+  // A role typed in on LinkedIn matches by LinkedIn's name for the company, which numbers noted before 1.254.4 may lack.
+  it("reads the company's page first when the number is kept without LinkedIn's name, and sends that name too", async () => {
+    const asked = companion((action, args) => (action === "companyId" ? { result: { company_url: args.company_url, company_id: "123456", company_name: "Maju Logistik" } }
+      : { result: { url: args.url, company_url: args.company_url, company_id: args.company_id, joined: "2017-08", left: "", current: true, matched_by_name: true } }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: started.companyUrl, linkedinCompanyId: "123456", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
+    vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/linkedin-checks" ? { ...started, checks: [started.checks[0]], skipped: [] }
+      : { id: "clc_x", contactId: "cont_ana", status: "observed", joined: "2017-08", left: null, current: true, markedLeft: false, matchedByName: true, movedTo: [], error: null,
+        createdAt: "2026-11-14T00:00:00Z", checkedAt: "2026-11-14T00:00:00Z" }))) as never);
+    renderWithClient(<LinkedinChecks companyId="comp_1" />);
+    await new Promise((r) => setTimeout(r, 50));
+    fireEvent.click(screen.getByRole("button", { name: "Check employment on LinkedIn" }));
+    await waitFor(() => { expect(asked.map((a) => a.action)).toEqual(["companyId", "employment"]); });
+    expect(asked[1]?.args).toMatchObject({ company_names: ["Maju Logistik Sdn Bhd", "Maju Logistik"] });
+    expect(put, "noted for the next time").toHaveBeenCalledOnce();
   });
 
   it("reads each contact's profile in this browser and saves what it shows", async () => {

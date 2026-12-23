@@ -4,7 +4,9 @@
 // opened by the companion, in the recruiter's browser, and what it reads is
 // kept for everyone. One kept over 180 days ago is read again first, and
 // used as it is if that fails: a LinkedIn page the companion cannot read
-// today stops nothing that was read before.
+// today stops nothing that was read before. So is one kept without the name
+// LinkedIn shows for the company (noted before 1.254.4 by a contact's check or
+// a client's pull), where that name is used too.
 import { api, type Schemas, unwrap } from "../api/client";
 import { companionCall, operationId } from "../companion";
 import { companyPage } from "./linkedinCompany";
@@ -26,6 +28,15 @@ const isStopped = (run: Stoppable) => run.stopped; // Stop sets it while a read 
 /** This page stopped waiting for the companion (companionCall's own message). */
 export const gaveUp = (e: unknown) => e instanceof Error && /^The LinkedIn companion did not answer/.test(e.message);
 
+/** What is wrong in this browser, or with the place searched. */
+const NOT_THE_NUMBER = /sign in|verification|restriction|busy|update|connect this|companion did not answer|stopped|location|tab was closed/i;
+
+/**
+ * Whether a search by a kept number that ended with this message may do better once the company's page is read again:
+ * LinkedIn did not take the company, or the page never came. The company filter's message quotes names: looked for first.
+ */
+export const maybeTheNumber = (why: string) => /company filter/i.test(why) || !NOT_THE_NUMBER.test(why);
+
 /** The companion ends the read (closing its tab). */
 export const cancelRead = (operation: string): Promise<unknown> => companionCall("cancel", { operation_id: operation }, 5_000).catch(() => undefined);
 
@@ -42,17 +53,18 @@ export async function keptNumber(companyId: string, page: string): Promise<Schem
 
 /**
  * LinkedIn's number for the company with this LinkedIn page; null once Stop was pressed. onRead: the company's page
- * is being opened (say so). again: read it from the page even when one is kept.
+ * is being opened (say so). again: read it from the page even when one is kept. withName: LinkedIn's name for the
+ * company is used too (Find HR and Apollo, a contact's role that links to no page), not the number alone (jobs).
  */
-export async function companyNumber({ companyId, linkedinUrl, run, onRead, again = false }: {
-  companyId: string; linkedinUrl: string; run: Stoppable; onRead?: () => void; again?: boolean;
+export async function companyNumber({ companyId, linkedinUrl, run, withName, onRead, again = false }: {
+  companyId: string; linkedinUrl: string; run: Stoppable; withName: boolean; onRead?: () => void; again?: boolean;
 }): Promise<CompanyNumber | null> {
   const page = companyPage(linkedinUrl); // as the companion opens it, whatever way it was saved (1.178.1)
   if (!page) throw new Error("The LinkedIn address in HyPlug is not a company page (linkedin.com/company/…): fix it on the company's page.");
   const kept = again ? null : await keptNumber(companyId, page);
   if (isStopped(run)) return null;
   const known = kept && { id: kept.linkedinCompanyId, name: kept.linkedinCompanyName ?? "", kept: true };
-  if (known && !kept.due) return known;
+  if (known && !kept.due && (known.name || !withName)) return known;
   onRead?.();
   let read: { company_url?: string; company_id: string; company_name?: string };
   try {

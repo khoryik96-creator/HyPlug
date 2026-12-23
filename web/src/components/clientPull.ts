@@ -5,7 +5,7 @@
 // reads one. A company that fails is said and the next goes on; Stop ends the
 // run and keeps what was found. Nothing is saved: the jobs are picked after.
 import { api, unwrap } from "../api/client";
-import { companyNumber } from "./companyNumber";
+import { companyNumber, maybeTheNumber } from "./companyNumber";
 import { type JobRow, Stopped, type Walk, walkJobSearch } from "./linkedin/linkedinJobSearch";
 
 export const MAX_PULL = 15; // companies at a time, as CV Studio
@@ -14,8 +14,8 @@ export const PULL_PAGES = 2; // each company's search, pages read by default (1 
 export type ClientCompany = { id: string; name: string; linkedinUrl: string | null };
 export type PullStep = { company: string; page: number; pages: number; found: number };
 /**
- * unrecorded: pulled, but when could not be kept. nothing: pulled by a number kept from before, and LinkedIn showed no
- * job at all: maybe none are open, maybe the company's LinkedIn page should be read again.
+ * unrecorded: pulled, but when could not be kept. nothing: searched by a number kept from before, and no job read, the
+ * search done or failed: maybe none are open, maybe the company's LinkedIn page should be read again.
  */
 export type PullResult = { done: string[]; failed: { company: string; why: string }[]; stopped: boolean; unrecorded: string[]; nothing: ClientCompany[] };
 
@@ -34,25 +34,28 @@ export async function pullClients({ companies, pages, walk, again = false, onJob
   for (const company of companies.slice(0, MAX_PULL)) {
     if (halted()) { out.stopped = true; break; }
     onStep({ company: company.name, page: 0, pages, found: walk.found() });
+    let kept = false, jobsRead = 0;
     try {
       if (!company.linkedinUrl) throw new Error("no LinkedIn page in HyPlug: add it on the company's page");
-      const number = await companyNumber({ companyId: company.id, linkedinUrl: company.linkedinUrl, run: walk, again });
+      const number = await companyNumber({ companyId: company.id, linkedinUrl: company.linkedinUrl, run: walk, withName: false, again });
       if (!number) throw new Stopped();
-      let jobsRead = 0;
+      kept = number.kept;
       // The same run object throughout: Stop sets its stopped flag, which the search reads.
       walk.pages = pages;
       walk.onJobs = (jobs) => { jobsRead += jobs.length; onJobs(jobs, company); };
       walk.onProgress = (p) => { onStep({ company: company.name, page: p.page, pages: p.pages, found: p.found }); };
       await walkJobSearch(walk, { useOpen: false, query: "", location: "", companyId: number.id });
       out.done.push(company.name);
-      if (number.kept && jobsRead === 0) out.nothing.push(company);
+      if (kept && jobsRead === 0) out.nothing.push(company);
       // Its jobs are read: keeping the time may fail on its own, the company still pulled (review of 1.170.1).
       try {
         unwrap(await api.POST("/v1/lead-follows/{companyId}/pulled", { params: { path: { companyId: company.id } }, body: {} }));
       } catch { out.unrecorded.push(company.name); }
     } catch (e) {
       if (e instanceof Stopped || halted()) { out.stopped = true; break; }
-      out.failed.push({ company: company.name, why: e instanceof Error ? e.message : String(e) });
+      const why = e instanceof Error ? e.message : String(e);
+      out.failed.push({ company: company.name, why });
+      if (kept && jobsRead === 0 && maybeTheNumber(why)) out.nothing.push(company);
     }
   }
   return out;

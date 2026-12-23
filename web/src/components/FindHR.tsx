@@ -22,7 +22,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindHRApollo";
 import { ApolloEmailAction } from "./FindHRApolloRow";
 import { HRGuess, HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
-import { companyNumber, newStarting } from "./companyNumber";
+import { companyNumber, maybeTheNumber, newStarting } from "./companyNumber";
 import { activeRuns, newRun, type Run, runScan, splitName, type Starting, stopRun, stopStarting } from "./findHrRun";
 import { FindHRByPageNote, FindHRNeedsPage, FindHRNobody, FindHRStarting } from "./FindHRStart";
 import { PageContext, useHoldPage, whenDropped } from "./keptPages";
@@ -94,12 +94,12 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
     try { await runScan(from, run, show); } catch (e) { setError(e); } finally { activeRuns.delete(company.id); setRunning(null); setNote(""); }
   };
   // While the company's LinkedIn page is opened that shows (FindHRStarting), until the search runs or a message
-  // says why not. again: the last search, which found nobody, once more with the number read from the page now.
+  // says why not. again: the last search, which found nobody or stopped, once more with the number read from the page now.
   const start = async (again: Scan | null = null) => {
     const st = newStarting();
     setStarting(st); setReading(false); setError(null); setNow(st.started);
     try {
-      const id = await companyNumber({ companyId: company.id, linkedinUrl: page, run: st, again: again !== null, onRead: () => { setReading(true); } });
+      const id = await companyNumber({ companyId: company.id, linkedinUrl: page, run: st, withName: true, again: again !== null, onRead: () => { setReading(true); } });
       if (!id) return; // stopped
       const country = again ? again.country : form.country;
       const fresh = unwrap(await api.PUT("/v1/companies/{companyId}/hr-scan", { params: { path: { companyId: company.id } }, body: {
@@ -301,7 +301,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           onUseGuess={canCreate && guessable(apolloPerson) ? () => tryGuess(apolloPerson) : undefined}
           onUnlock={(fresh) => { setSent((x) => (!fresh && apolloPerson.url in x ? x : { ...x, [apolloPerson.url]: Date.now() })); }}
           openConnection={() => { setShowApollo(true); }} />}
-      {s?.status === "done" && people.length === 0 && !starting &&
+      {s && people.length === 0 && !starting && (s.status === "done" || (s.status === "stopped" && !running && !settings && maybeTheNumber(s.error ?? ""))) &&
         <FindHRNobody scan={s} page={page} canCheck={canCreate && companion.ready === true && newer(companion.version)} onAgain={() => { void start(s); }} />}
     </section>
   );

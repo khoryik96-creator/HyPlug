@@ -1,5 +1,5 @@
 // Find HR's start and its LinkedIn page (1.240.0), and what it offers when it
-// found nobody (1.254.4). Find HR searches LinkedIn by
+// found nobody or stopped (1.254.4). Find HR searches LinkedIn by
 // the company's own LinkedIn page (LinkedIn's number for the company, read
 // from it), never by typing its name: without a saved page it asks for one,
 // saying why, and can save it right there. When "Find HR people" has to open
@@ -53,14 +53,16 @@ export function FindHRByPageNote({ version }: { version: string | null }) {
 }
 
 /**
- * A search that found nobody. When it used a number kept from before (not read from the company's LinkedIn page just
- * for it, nor read there again since), it offers to read the page again and search once more with what it says.
+ * A search that found nobody, or stopped before it found anyone. When it used a number kept from before (not read from
+ * the company's LinkedIn page just for it, nor read there again since), it offers to read the page again and search once
+ * more with what it says. Why it stopped is said above, with Resume.
  */
 export function FindHRNobody({ scan, page, canCheck, onAgain }: { scan: Schemas["HrScan"]; page: string; canCheck: boolean; onAgain: () => void }) {
   const kept = useQuery({ queryKey: ["linkedin-number", scan.companyId, page, scan.startedAt], queryFn: () => keptNumber(scan.companyId, page), enabled: canCheck });
+  const stopped = scan.status === "stopped";
   if (kept.isLoading) return null;
   const n = canCheck ? kept.data : null;
   const readForIt = n?.linkedinCompanyId === scan.linkedinCompanyId && Date.parse(n.readAt) > Date.parse(scan.startedAt) - 60_000;
-  if (!n || readForIt) return <p className="muted">LinkedIn showed no one with these job titles here.</p>;
-  return <p className="hr-nobody">Nobody found. <button type="button" className="doc-btn" onClick={onAgain}>Check the company&apos;s LinkedIn page again</button></p>;
+  if (!n || readForIt) return stopped ? null : <p className="muted">LinkedIn showed no one with these job titles here.</p>;
+  return <p className="hr-nobody">{!stopped && "Nobody found. "}<button type="button" className="doc-btn" onClick={onAgain}>Check the company&apos;s LinkedIn page again</button></p>;
 }

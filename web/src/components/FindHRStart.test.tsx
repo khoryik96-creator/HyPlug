@@ -160,6 +160,57 @@ describe("Find HR on a company whose LinkedIn number is kept (1.254.4)", () => {
     await waitFor(() => { expect(screen.queryByText(/^Nobody found/)).toBeNull(); });
   });
 
+  // Filled in from a contact's check or a client's pull: LinkedIn's name for the company was never noted.
+  it("reads the page first when the number is kept without LinkedIn's name: the search and Apollo go by that name", async () => {
+    fresh("1.23.3", { number: kept({ linkedinCompanyName: null }) });
+    const call = vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => Promise.resolve(action === "companyId"
+      ? { company_id: "123", company_name: "Northwind" } : { people: [], has_next: false })));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...scan, linkedinCompanyName: "Northwind", status: "running", next: { query: 0, page: 1 }, people: [] }));
+    vi.spyOn(api, "POST").mockResolvedValue(ok(scan));
+    renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));
+    await screen.findByText(/Done · 3 pages read/);
+    expect(call.mock.calls.map((c) => c[0])).toEqual(["companyId", "peoplePage"]);
+    expect(started(put)).toEqual([expect.objectContaining({ linkedinCompanyId: "123", linkedinCompanyName: "Northwind" })]);
+    expect(call.mock.calls[1]?.[1]).toMatchObject({ company_name: "Northwind" });
+  });
+
+  const filter = "LinkedIn did not show the company filter as Northwind Trading. Check the company's LinkedIn page.";
+  const halted = { ...nobody, status: "stopped" as const, next: { query: 0, page: 1 }, pagesRead: 0, error: filter };
+
+  it("stopped with a number kept from before: offers to read the page again beside Resume, and searches with what it says", async () => {
+    fresh("1.23.3", { number: kept() });
+    const call = vi.spyOn(companion, "companionCall").mockImplementation(((action: string, args: { company_id?: string }) => (action === "companyId"
+      ? Promise.resolve({ company_id: "777", company_name: "Northwind Trading Group" })
+      : args.company_id === "777" ? Promise.resolve({ people: [], has_next: false }) : Promise.reject(new Error(filter)))));
+    const put = vi.spyOn(api, "PUT").mockImplementation(((path: string, init: { body: { linkedinCompanyId: string } }) => Promise.resolve(ok(path === NUMBER ? kept()
+      : { ...halted, linkedinCompanyId: init.body.linkedinCompanyId, status: "running", error: null }))) as never);
+    vi.spyOn(api, "POST").mockImplementation(((_: string, init: { body: { error?: string } }) => Promise.resolve(ok(init.body.error ? halted : { ...scan, linkedinCompanyId: "777" }))) as never);
+    renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));
+    expect(await screen.findByText(/Stopped at search 1, page 1: LinkedIn did not show the company filter/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Check the company's LinkedIn page again" }));
+    await screen.findByText(/Done · 3 pages read/);
+    expect(call.mock.calls.map((c) => c[0])).toEqual(["peoplePage", "companyId", "peoplePage"]);
+    expect(started(put)[1], "the same search, by the number read now").toMatchObject(
+      { linkedinCompanyId: "777", linkedinCompanyName: "Northwind Trading Group", country: "MY", keywords: ["HR", "talent"], pages: 5 });
+    expect(screen.queryByRole("button", { name: /LinkedIn page again/ })).toBeNull();
+  });
+
+  it.each([
+    ["it stopped for a sign-in", kept(), { error: "LinkedIn needs you to sign in or complete a check. The agent will stop." }],
+    ["the number found people before it stopped", kept(), { people: scan.people }],
+    ["the number was read for that search", kept({ readAt: "2026-11-16T23:59:50Z" }), {}],
+    ["no number is kept", null, {}],
+  ])("stopped, does not offer it when %s", async (_, number, over) => {
+    fresh("1.24.0", { number, last: { ...halted, ...over } });
+    renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
+    expect(await screen.findByRole("button", { name: "Resume" })).toBeTruthy();
+    await new Promise((r) => { setTimeout(r, 20); }); // the number kept, if asked, is known
+    expect(screen.queryByRole("button", { name: /LinkedIn page again/ })).toBeNull();
+    expect(screen.queryByText(/showed no one/)).toBeNull();
+  });
+
   it.each([
     ["the number was read for that search", kept({ readAt: "2026-11-16T23:59:50Z" }), "1.24.0", true],
     ["the page was read again since, and says the same", kept({ readAt: "2026-12-01T00:00:00Z" }), "1.24.0", true],

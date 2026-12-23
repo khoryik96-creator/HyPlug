@@ -105,7 +105,7 @@ export async function afterContactAdded(contact: Contact, withCompanion: boolean
   if (!check) return; // the company has no LinkedIn page
   let body: Schemas["ContactLinkedinCheckAnswer"];
   try {
-    const company = await companyNumber({ companyId: started.companyId, linkedinUrl: started.companyUrl, run: newStarting() });
+    const company = await companyNumber({ companyId: started.companyId, linkedinUrl: started.companyUrl, run: newStarting(), withName: true });
     if (!company) return; // never stopped: nobody is shown a Stop here
     const read = await companionCall<{ url: string; company_url: string; company_id: string; joined: string; left: string; current: boolean | null; matched_by_name?: boolean }>("employment",
       { operation_id: check.id, url: check.profileUrl, company_url: started.companyUrl, company_id: company.id,

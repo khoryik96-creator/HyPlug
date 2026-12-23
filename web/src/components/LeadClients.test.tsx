@@ -110,7 +110,10 @@ describe("Leads › Clients (1.168.0)", () => {
     expect(await within(list).findByText("Saved 1.")).toBeTruthy();
   });
 
-  it("offers to check a company's LinkedIn page again when its kept number showed no job, and keeps the rest (1.254.4)", async () => {
+  it.each([
+    ["showed no job", null],
+    ["failed", "The LinkedIn job search changed (f_C). The jobs found are kept: start again to read more."],
+  ])("offers to check a company's LinkedIn page again when the search by its kept number %s, and keeps the rest (1.254.4)", async (_, failure) => {
     const withPage = company(sinar.id, "Sinar Kapital", "vip_client", "https://www.linkedin.com/company/sinar-kapital/");
     serve([maju, withPage].map((c) => ({ companyId: c.id, linkedinCompanyId: null, lastPulledAt: null, createdAt: "2026-12-10T00:00:00Z" })));
     const usual = vi.mocked(api.GET).getMockImplementation() as unknown as (...a: unknown[]) => Promise<unknown>;
@@ -129,6 +132,7 @@ describe("Leads › Clients (1.168.0)", () => {
       if (action === "companyId") return { result: { company_id: "33" } };
       if (action === "jobSearchBegin") { searched = String(args.company_id); return { result: { tab_id: 7 } }; }
       if (action === "jobSearchRead") {
+        if (failure && searched === "22") return { error: failure };
         const jobs = searched === "11" ? [job("4100000001", "Finance Manager")] : searched === "33" ? [{ ...job("4100000009", "HR Lead"), company: "Sinar Kapital" }] : [];
         return { result: { jobs, page: 1, signature: searched, empty: jobs.length === 0, loading: false, has_next: false, at_bottom: true } };
       }
@@ -141,11 +145,12 @@ describe("Leads › Clients (1.168.0)", () => {
     fireEvent.click(pull);
     expect(await screen.findByText(/No jobs found at Sinar Kapital\./)).toBeTruthy();
     expect(fake.asked.some((a) => a.action === "companyId"), "both numbers were kept").toBe(false);
+    if (failure) expect(screen.getByText(`Sinar Kapital: ${failure}`)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Check its LinkedIn page again" }));
     expect(await screen.findByText(/Pulled 2 companies: 2 jobs\./), "with the job already found").toBeTruthy();
     expect(fake.asked.filter((a) => a.action === "companyId").map((a) => a.args.company_url)).toEqual(["https://www.linkedin.com/company/sinar-kapital/"]);
-    expect(screen.queryByText(/No jobs found at/)).toBeNull();
+    expect(screen.queryByText(/No jobs found at|^Sinar Kapital: /), "pulled now").toBeNull();
     expect(screen.getByRole("checkbox", { name: "Pick Finance Manager at Maju Foods Bhd" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Pick HR Lead at Sinar Kapital" })).toBeTruthy();
   });

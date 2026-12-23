@@ -223,6 +223,32 @@ describe("Find on LinkedIn in Job leads", () => {
     expect(screen.queryByRole("button", { name: /LinkedIn page again/ })).toBeNull();
   });
 
+  it("offers to check the company's page when the search by its kept number failed, not when a sign-in is needed (1.254.4)", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: "https://www.linkedin.com/company/maju-foods/", linkedinCompanyId: "11", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
+    vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
+    leads();
+    let why = "LinkedIn needs you to sign in or pass a check. Sort it out in the LinkedIn tab, then start again.", searched: unknown;
+    const companion = fakeCompanion((action, args) => {
+      if (action === "companyId") return { result: { company_id: "22" } };
+      if (action === "jobSearchBegin") { searched = args.company_id; return { result: { tab_id: 7 } }; }
+      if (action === "jobSearchRead") return searched === "22" ? { result: snapshot(1, [fresh], false) } : { error: why };
+      return { result: {} };
+    }, "1.17.1");
+    stopCompanion = companion.stop;
+    show(vi.fn(), { id: "comp_1", name: "Maju Foods Bhd", linkedinUrl: "https://www.linkedin.com/company/maju-foods/" });
+    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
+    fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
+    expect(await screen.findByText(/needs you to sign in/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /LinkedIn page again/ })).toBeNull();
+
+    why = "The LinkedIn job search changed (f_C). The jobs found are kept: start again to read more.";
+    fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Check the company's LinkedIn page again" }));
+    expect(await screen.findByText("Read 1 page: 1 job.")).toBeTruthy();
+    expect(searched).toBe("22");
+    expect(companion.asked.filter((a) => a.action === "companyId")).toHaveLength(1);
+  });
+
   it("asks again at the end of the run for the jobs whose lookup in Leads failed while it read", async () => {
     let fail: (e: Error) => void = () => undefined;
     let calls = 0;
