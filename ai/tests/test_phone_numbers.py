@@ -9,7 +9,8 @@ import pytest
 from hiringplug_ai import cvstudio
 from hiringplug_ai import cvstudio_contacts as contacts
 from hiringplug_ai.contact_details import Known
-from hiringplug_ai.phone_numbers import number_of
+from hiringplug_ai.cvstudio_phone import phone_sure
+from hiringplug_ai.phone_numbers import may_be_dates, number_of
 
 from .test_cvstudio_contacts import DANA, JOBS, answer
 
@@ -129,3 +130,75 @@ def test_a_number_written_with_its_label_inside_is_a_number() -> None:
     assert number_of("+65 (HP) 9123 4567") == ("91234567", False)
     assert number_of("+60 (M) 12-345 6789") == ("123456789", True)
     assert number_of("Mar 2019 to Jun 2021 (2 years)") is None
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        "9123-4567", "6516 to 2046", "012-345 6789", "0123456789", "03-8090 7060", "0812-0315-0712",
+        "02-2562-2564", "138-0013-8000", "98765 43210", "+60 12-345 6789", "0917 123 4567",
+        "12-3A, Jalan Ampang", "",
+    ],
+)  # fmt: skip
+def test_a_number_is_not_read_as_a_jobs_dates(number: str) -> None:
+    assert not may_be_dates(number)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "CIDB Green Card No: 0120190101-WP012345",
+        "Grade G7 contractor (CIDB 0120010103-JH050112)",
+        "Kad Hijau CIDB 0120190101",
+        "CIDB (0120190101)",
+        "No. Pendaftaran 0123456780",
+        "No. Pendaftaran Syarikat: 0123456780",
+        "No. lesen 0123456780",
+        "Lesen kompetensi 0123456780",
+        "Sijil 0123456780",
+        "Permit No 09171234567",
+        "No. Polis 0123456780",
+        "No. Akaun Bank 0123456780",
+        "No. Siri 08987654321",
+        "Certificate of Competency 0123456780",
+        "Safety Passport No 0123456780",
+        "Employer EPF No 0123456780",
+        "Booking No. 0123456780",
+        "Projek 0123456780",
+        "LHDN ref SG 01234567890",
+        "ref SG 91234567",
+        "0123456780-X registered with SSM",
+    ],
+)
+def test_a_registrations_or_a_cards_number_is_no_phone(text: str) -> None:
+    assert contacts.out_of(text, KNOWN) == text
+    cv = answer(phone="0120190101", email="dana.lim@example.com")  # CV Studio took a CV's first long number
+    cv["certifications"] = [text]
+    assert contacts.swept(phone_sure(cv, DANA), identity=DANA)["certifications"] == [text]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Tel No 0198765432", "No. tel 0198765432", "No. Telefon Bimbit: 0198765432", "H/P No 0198765432",
+        "No. H/P 0198765432", "Mobile No. 0198765432", "Contact No 0198765432", "Contact No. (0198765432)",
+        "WhatsApp No. 0198765432", "Office No. 0198765432", "Emergency Contact No. 0198765432",
+        "Tel No. Rumah 0198765432", "No. untuk dihubungi 0198765432", "No: 0198765432", "0198765432-HP",
+        "0198765432-dl88@example.com", "Siti, Account Manager 0198765432",
+        "Ali, Registration Officer 0198765432",
+        "Licence D, 0198765432", "Card holder, call 0198765432", "Just say no to Ali 0198765432",
+        "Dana Lim | 0198765432", "+60198765432-A1",
+    ],
+)  # fmt: skip
+def test_a_phones_own_words_beside_it_keep_it_a_phone(text: str) -> None:
+    assert "98765432" not in contacts.out_of(text, KNOWN)
+
+
+def test_a_card_number_of_a_cv_without_a_phone_is_not_the_candidates() -> None:
+    work = "CIDB Green Card 0120190101-WP012345"
+    source = f"DANA LIM\ndana.lim@example.com\n{work}\n\n{JOBS}"
+    parsed = answer()
+    parsed["certifications"] = [work]
+    cv = contacts.swept(cvstudio.after_parse(parsed, source, correct_language=False)["data"], source)
+    assert cv["candidate"]["phone"] == ""
+    assert cv["certifications"] == [work]

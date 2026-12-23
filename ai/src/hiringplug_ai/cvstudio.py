@@ -22,8 +22,8 @@ from typing import Any
 
 from . import cvstudio_blind_guard as blind_guard
 from . import cvstudio_contacts as contacts
+from . import cvstudio_phone, docx_repair
 from . import cvstudio_shape as shape
-from . import docx_repair
 
 ROOT = Path(os.environ.get("HP_AI_CVSTUDIO_DIR") or Path(__file__).resolve().parents[2] / "cvstudio")
 ENGINE = ROOT / "engine"
@@ -125,7 +125,7 @@ def after_parse(
         )
     )
     if isinstance(checked.get("data"), dict):
-        contacts.no_phone_made_up(checked["data"], given=parsed, source=source)
+        cvstudio_phone.no_phone_made_up(checked["data"], given=parsed, source=source)
         checked["data"] = contacts.swept(shape.shaped(checked["data"], source), source)
     return checked
 
@@ -218,14 +218,16 @@ def render(
     alignment: str,
     bullet_levels: list[Any],
     identity: dict[str, Any] | None = None,
+    earlier: bool = False,
 ) -> bytes:
     """The Word file, from CV Studio's renderer and template. A group inside a
     group (a CV formatted before HyPlug lifted them out) is lifted out here too:
     the renderer would print its name only. Contact details are swept once
     more, for a CV edited on the page or formatted before 1.254.5; a blind
-    one's data no longer says whose they are, so ``identity`` does."""
+    one's data no longer says whose they are, so ``identity`` does. earlier:
+    one HyPlug cleans by itself (contacts.swept)."""
     prepared = pipeline.prepare_export(
-        contacts.swept(shape.flat_groups(data), identity=identity),
+        contacts.swept(shape.flat_groups(data), identity=identity, earlier=earlier),
         alignment=alignment,
         bullet_levels=bullet_levels,
     )
@@ -289,17 +291,24 @@ def word_text(docx: bytes) -> str:
     return "\n".join(out)
 
 
-def without_contacts(cv: dict[str, Any], source: str = "") -> dict[str, Any]:
+def without_contacts(
+    cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None, *, earlier: bool = False
+) -> dict[str, Any]:
     """A copy of the CV that shows no way to reach the candidate (cvstudio_contacts)."""
-    return contacts.swept(cv, source)
+    return contacts.swept(cv, source, identity, earlier=earlier)
 
 
 def contacts_left(
-    docx: bytes, cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None
+    docx: bytes,
+    cv: dict[str, Any],
+    source: str = "",
+    identity: dict[str, Any] | None = None,
+    *,
+    earlier: bool = False,
 ) -> list[str]:
     """The ways to reach the candidate a finished Word file still shows
     anywhere (body, headers, footers, properties, links)."""
-    return contacts.left_in(word_text(docx), cv, source, identity)
+    return contacts.left_in(word_text(docx), cv, source, identity, earlier=earlier)
 
 
 # What CV Studio's sweep puts in place of each kind of identity.

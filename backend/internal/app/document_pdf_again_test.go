@@ -223,6 +223,22 @@ func TestARecruitersOwnPreviewNeverWaitsBehindThoseMadeAgain(t *testing.T) {
 	assert.Equal(t, []string{own, later, mei}, p.renders())
 }
 
+// Someone who asks for a preview that HyPlug is to make again on its own
+// gets it with people's own work, not after the others.
+func TestAPreviewToBeMadeAgainIsMadeFirstOnceAskedFor(t *testing.T) {
+	p := newPdfAgain(t)
+	p.uploaded("Arif")
+	p.uploaded("Mei")
+	p.uploaded("Priya")
+	p.upkeep()
+	waiting := p.renders()
+	require.Len(t, waiting, 3)
+	assert.Equal(t, "8|8", adminText(t, `SELECT min(priority) || '|' || max(priority) FROM job WHERE tenant_id = $1 AND kind = 'document.render_pdf' AND status = 'pending'`, p.tenantID),
+		"after people's own work, before an import's")
+	p.makeAgain(waiting[2])
+	assert.Equal(t, []string{waiting[2], waiting[0], waiting[1]}, p.renders(), "moved up, not queued twice")
+}
+
 // A preview that merely could not be made again (LibreOffice ran out of time,
 // a full disk, a job that failed for good) leaves the one there is, and is
 // tried again a day later, not every hour. One the worker made and found

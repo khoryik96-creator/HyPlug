@@ -14,6 +14,8 @@
 //	standard.go   the built-in template
 //	domain.go     what fills a template, from a candidate (unit tested)
 //	service.go    use cases: one transaction each
+//	contact_*.go  formatted CVs that show the candidate's contact details: telling
+//	              one (pure), cleaning those made before 1.254.14, the list of them
 //	http.go       HTTP handlers: contract types <-> service calls
 //	internal/store generated SQL (db/queries/cvformats.sql); private to this module
 package cvformats
@@ -43,6 +45,8 @@ type Deps struct {
 	// Candidates returns a candidate as the user may see them (candidates module).
 	Candidates interface {
 		ForCV(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (Candidate, error)
+		// Names is what some candidates are called, less those the user may not see.
+		Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 	}
 	Applications interface {
 		Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
@@ -55,6 +59,9 @@ type Deps struct {
 		// Bin; a CV the candidate sent, tagged formatted, back among their own: DOCUMENT_LIMIT or
 		// FILE_LIMIT when it does not fit, nothing changed).
 		ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (string, func(), error)
+		// CleanFormatted is ReplaceFormatted for one HyPlug made again by itself: it keeps the place
+		// the one replaced had among the candidate's CVs, no newer than one made since.
+		CleanFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (string, func(), error)
 		// FormattedName is a formatted CV's file name.
 		FormattedName(ctx context.Context, tx pgx.Tx, documentID string) (string, error)
 		// RenameFormatted gives one a new file name and returns the name it had.
@@ -69,6 +76,8 @@ type Deps struct {
 	}
 	Users interface {
 		UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+		// AgencyAddress tells an email address of the company's own: its team's, or at the domain of one of them.
+		AgencyAddress(ctx context.Context, tx pgx.Tx) (func(email string) bool, error)
 	}
 	// SourceCVs gives a CV to format CV Studio's way and a signed link to it (documents module).
 	SourceCVs interface {
@@ -89,6 +98,12 @@ type Deps struct {
 		FormattedFile(ctx context.Context, tx pgx.Tx, documentID string) (FormattedFile, error)
 		// FormattedOwner is whose a document is and its source, without its file.
 		FormattedOwner(ctx context.Context, tx pgx.Tx, documentID string) (candidateID, source string, err error)
+		// FormattedCVsAfter is up to limit formatted CVs after one, by id, those in the Bin too.
+		FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string, limit int) ([]MadeCV, error)
+		// FormattedCVs are those of some formatted CVs not deleted for good, those in the Bin too, without their text.
+		FormattedCVs(ctx context.Context, tx pgx.Tx, ids []string) ([]MadeCV, error)
+		// StillThere is which CVs are, not deleted nor in the Bin.
+		StillThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 	}
 	// AI is the company's AI provider, if it has one and allowance left this
 	// month, and the company's AI use, where each run's tokens are recorded
@@ -129,12 +144,15 @@ func (m *Module) FinishedBy(ctx context.Context, tx pgx.Tx, userID string, since
 
 // JobHandlers returns the handlers for this module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCvStudioFormatted: m.svc.saveStudio, api.JobKindCvStudioRendered: m.svc.saveRendered}
+	return jobqueue.Handlers{api.JobKindCvStudioFormatted: m.svc.saveStudio, api.JobKindCvStudioRendered: m.svc.saveRendered,
+		api.JobKindCvContactCheck: m.svc.checkContacts, api.JobKindCvContactsFound: m.svc.contactsFound}
 }
 
-// DeadJobHandlers keep an edit, with why, when laying it out was given up.
+// DeadJobHandlers keep an edit, with why, when laying it out was given up,
+// and have the look through the CVs already made go on past a few given up.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead, api.JobKindCvStudioRendered: m.svc.savedDead}
+	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead, api.JobKindCvStudioRendered: m.svc.savedDead,
+		api.JobKindCvContactCheck: m.svc.checkGivenUp, api.JobKindCvFindContacts: m.svc.notLookedThrough, api.JobKindCvContactsFound: m.svc.notLookedThrough}
 }
 
 // New wires the module. Templates are kept in files, up to maxUploadBytes.

@@ -140,7 +140,10 @@ def test_details_the_ai_left_in_any_part_are_taken_out() -> None:
     ]
     assert out["work_experiences"][0]["roles"][0]["bullets"][1]["bullets"] == ["Wrote to for the tender."]
     assert out["skills"][0]["items"] == "Java | SQL"
-    assert out["candidate"]["current_company"] == ""  # the renderer takes the first job's
+    first = out["work_experiences"][0]
+    assert (
+        out["candidate"]["current_company"] == first["company"]
+    )  # the first real job's, as the renderer does
     assert contacts.swept(out) == out
     assert not contacts.left_in(printed(out), cv)
 
@@ -167,7 +170,7 @@ def test_a_cv_kept_with_the_false_job_is_clean_when_laid_out_again() -> None:
 
 
 def test_a_word_file_that_still_shows_a_detail_is_not_sent(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(contacts, "swept", lambda cv, source="", identity=None: cv)
+    monkeypatch.setattr(contacts, "swept", lambda cv, *_, **__: cv)
     cv = answer(phone="+60 12-345 6789")
     cv["work_experiences"][0]["roles"][0]["bullets"].append("Call 012-3456789.")
     result = run(FakeAI(json.dumps(cv)), job(), a_docx(TOP.format(line="Kuala Lumpur") + JOBS))
@@ -201,6 +204,25 @@ DATES = [
     "1/9/15 - 30/6/18",
     "01 Sep 15 - 30 Jun 18",
     "042019 - 062021",
+    # Short, or with how long it lasted: their digits alone could be a number to call.
+    "02/15 to 03/17 (2 years)",
+    "02.15 to 03.17 | 2 yrs 1 mth",
+    "02 to 15 to 03 to 17, 2 years",
+    "02/15 to 03/17 (6 to month contract)",
+    "0215 to 0317",
+    "98/99 to 00/01",
+    "3 seasons 18/19 to 20/21",
+    "98/09 to 01/06",
+    "150201 to 170331",
+    "201905 to 2106",
+    "12 to 14 Mar",
+    "FY18 to 19",
+    "2562 to 2564",
+    "104/05 to 107/06",
+    # The length written short.
+    "0215 to 0821 | 6y",
+    "0215 to 0821, 1y",
+    "0215 to 0821 (6y 3m)",
 ]
 
 

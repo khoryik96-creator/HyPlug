@@ -60,7 +60,7 @@ export function BringIn({ person, canBring, name = person.fullName }: { person: 
   return (
     <div className="panel archive-bring">
       <div className="row spread">
-        <span className="muted small">Makes them a candidate, or joins the candidate they already are (only empty fields are filled), with their notes and CVs.</span>
+        <span className="muted small">Makes them a candidate, or joins the candidate they already are (only empty fields are filled), with their notes and CVs. No paid AI is used.</span>
         <button type="button" className="primary" disabled={bring.isPending} onClick={() => { bring.mutate(); }}>
           {bring.isPending ? "Bringing in…" : "Bring into HyPlug"}
         </button>

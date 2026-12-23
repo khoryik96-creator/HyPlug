@@ -36,6 +36,7 @@ from ..contracts import (
     CompanyIndustryJob,
     CompanyReadBenefitsJob,
     ContactReadLinkedinJob,
+    CvFindContactsJob,
     CvFormatStudioJob,
     CvReaderFeaturesJob,
     CvReaderFitJob,
@@ -80,6 +81,7 @@ from . import (
     dictation_sort,
     dictation_transcribe,
     extract_text,
+    find_contacts,
     format_studio,
     interview_prep,
     jobadder_cv,
@@ -302,6 +304,11 @@ class Deps:
     # the worker per job, that of this job's company and feature.
     allowance_of: Callable[[str, str], str | None] = lambda tenant, feature: None
     allowance: Callable[[], str | None] = lambda: None
+    # Takes tokens from the budget the AI was given for the archive's CVs
+    # (cv_budget.CvBudget.take), and, set by the worker per job, that of this
+    # job's company: person, run key, tokens. False: the rules alone read.
+    cv_budget_of: Callable[[str, str, str, int], bool] = lambda tenant, person, run, tokens: False
+    cv_budget: Callable[[str, str, int], bool] = lambda person, run, tokens: False
 
     def _chosen(self, access: AiAccess | None) -> Provider | None:
         if access is None:
@@ -364,6 +371,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.contact_read_linkedin: Handler(ContactReadLinkedinJob, read_linkedin.run),
     JobKind.cv_format_studio: Handler(CvFormatStudioJob, format_studio.run),
     JobKind.cv_render_studio: Handler(CvRenderStudioJob, render_studio.run),
+    JobKind.cv_find_contacts: Handler(CvFindContactsJob, find_contacts.run),
     JobKind.company_industry: Handler(CompanyIndustryJob, company_industry.run),
     JobKind.company_read_benefits: Handler(CompanyReadBenefitsJob, read_benefits.run),
     JobKind.claim_read_receipt: Handler(ClaimReadReceiptJob, read_receipt.run),

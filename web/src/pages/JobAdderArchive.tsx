@@ -14,6 +14,7 @@ import { jobadderKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { BringMany } from "../components/jobadder/BringMany";
 import { AlsoBadge, InHyPlugBadge } from "../components/jobadder/InHyPlug";
+import { NoPaidAi } from "../components/jobadder/NoPaidAi";
 import { type ArchiveShow, archiveBadge, foundHref, jobadderAlias, listArchive } from "../components/jobadder/jobadder";
 import { useDebounced } from "../components/useDebounced";
 import { hashParam } from "../hashQuery";
@@ -42,6 +43,7 @@ export function JobAdderArchive({ canBring }: { canBring: boolean }) {
       <a href="#/candidates">← Candidates</a>
       <h1>JobAdder archive</h1>
       <p className="muted">Everyone kept from JobAdder and not brought into HyPlug yet, most recently active first. Open one to see their record.</p>
+      {canBring && <NoPaidAi />}
       <div className="row archive-filters">
         <input type="search" aria-label="Search the archive" placeholder="Name, email or phone" value={typed}
           onChange={(e) => { setTyped(e.target.value); setTicked(new Set()); }} />

@@ -250,6 +250,17 @@ func (m *Module) ActiveContacts(ctx context.Context, tx pgx.Tx, ids []string) (m
 	return out, err
 }
 
+// TeamAddresses returns the email address of everyone on the company's team,
+// those who left too, in the caller's transaction.
+func (m *Module) TeamAddresses(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	rows, err := store.New(tx).ListTeam(ctx)
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.Email
+	}
+	return out, err
+}
+
 // ActiveMember is an active user's ID and name.
 type ActiveMember struct{ ID, Name string }
 

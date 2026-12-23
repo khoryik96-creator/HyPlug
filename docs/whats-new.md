@@ -44,6 +44,16 @@ number is not the top one here.
 - On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
 - On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
 
+## 1.254.15
+
+- Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.
+- Archive CV check: owners and admins can have the AI read some of the CVs too, within a budget they choose. Import profiles asks first when very many CVs would take over a quarter of what is left of the month's AI. A CV you upload or open is read at once, even while thousands wait.
+
+## 1.254.14
+
+- HyPlug checks formatted CVs made before 1.254.5 once and takes out the candidate's phone, email, LinkedIn or messaging link. Your dashboard lists each, and the client links and emails it went out on. Do by hand those edited in Word, uploaded, made long ago or with a number that may not be a phone.
+- An email to a client, from a contact's page too, now says before it goes when a CV attached to it shows the candidate's contact details, as a client link already does. You can still send it.
+
 ## 1.254.13
 
 - A full Outlook calendar now syncs to its end, and one odd appointment (no minutes, or over 100 people) no longer stops it. A calendar on "Sync needs attention" is read again within a few minutes of the update. Press Reconnect only if the Calendar page asks for it.

@@ -44,14 +44,20 @@ export function cvOption(cv: ClientCv, all: ClientCv[]): string {
   return `${plain(cv)}, ${time}${has.length > 0 ? ` · with ${listed(has)}` : ""}`;
 }
 
+/** Said of a CV that shows the client how to reach the candidate; null when it does not. */
+export function contactWarning(cv: ClientCv): string | null {
+  const contact = contactIn(cv);
+  return contact.length > 0 ? `Shows their ${listed(contact)}: the client could contact them directly.` : null;
+}
+
 /** What the recruiter must know of a CV before the client gets it; hidden: the client sees the reference, not the name. */
 export function cvWarnings(cv: ClientCv, hidden: boolean): string[] {
   const s = cv.shows;
-  const contact = contactIn(cv);
+  const contact = contactWarning(cv);
   return [
-    ...(contact.length > 0 ? [`Shows their ${listed(contact)}: the client could contact them directly.`] : []),
+    ...(contact ? [contact] : []),
     ...(s.salary ? ["Shows their salary."] : []),
     ...(hidden && s.name ? ["The CV itself shows their name."] : []),
-    ...(cv.checked ? [] : [`${contact.length > 0 || s.name || s.salary ? "Part of it" : "It"} could not be checked for their name, contact details or salary: look at it first.`]),
+    ...(cv.checked ? [] : [`${contact !== null || s.name || s.salary ? "Part of it" : "It"} could not be checked for their name, contact details or salary: look at it first.`]),
   ];
 }

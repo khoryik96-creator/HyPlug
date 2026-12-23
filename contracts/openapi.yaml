@@ -4494,6 +4494,39 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StudioCvNotEditable'}
+  /v1/formatted-cvs/contact-leaks:
+    get:
+      operationId: listCvContactLeaks
+      tags: [cvformats]
+      summary: Formatted CVs made before 1.254.14 that showed the candidate's contact details
+      description: >-
+        Found by HyPlug looking once through the formatted CVs already made: what each one showed (only the kind, never the detail), whether HyPlug cleaned it or it needs doing by hand, and where it had gone out from HyPlug. Those who see the team's activity see them all, everyone else the CVs they made or sent. Those marked done are left out. By hand first, then those that had gone out.
+      x-permission: cvformats:create
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CvContactLeakList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/formatted-cvs/contact-leaks/done:
+    post:
+      operationId: finishCvContactLeaks
+      tags: [cvformats]
+      summary: Mark some of them done (they leave the list, for everyone)
+      description: Those the user does not see on the list, and those being cleaned, are left as they are.
+      x-permission: cvformats:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CvContactLeaksDone'}
+      responses:
+        '204': {description: Marked}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/formatted-cvs/office-editing:
     get:
       operationId: getOfficeEditing
@@ -4871,9 +4904,15 @@ paths:
       tags: [documents]
       summary: Read the profile details out of a CV again
       description: >
-        CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning).
+        CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic; nothing else paid starts from that (no fit score, no check against the open jobs).
 
       x-permission: documents:create
+      parameters:
+        - name: automatic
+          in: query
+          description: >-
+            HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.15).
+          schema: {type: boolean, default: false}
       responses:
         '202':
           description: Accepted
@@ -8129,6 +8168,29 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/cv-imports/ai-use:
+    get:
+      operationId: getCvImportAiUse
+      tags: [intake]
+      summary: How much of the month's AI reading this many files would use
+      description: >
+        Asked before many files start (1.254.15). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
+
+      x-permission: intake:create
+      parameters:
+        - name: files
+          in: query
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 100000}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CvImportAiUse'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/cv-imports/{cvImportId}:
     parameters:
       - $ref: '#/components/parameters/CvImportIdPath'
@@ -8878,7 +8940,7 @@ paths:
       tags: ["jobadder"]
       summary: "Read the archive's résumés in the background (each person's newest), before anyone is brought in"
       description: >
-        Queues HyPlug's CV reader for archive people not brought in yet: the rules first, the AI only where a CV's reading would use it (the company's provider and allowance; salary never goes to it). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+        Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.15): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
 
       x-permission: jobadder.cv_check:manage
       requestBody:
@@ -8893,6 +8955,23 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/JobadderCvReadQueued'}
         '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/cv-check/ai:
+    get:
+      operationId: getJobadderCvAi
+      tags: ["jobadder"]
+      summary: "What reading the archive's résumés with the AI would use, and the budget last given"
+      description: >
+        Before anyone chooses the AI (1.254.15): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
+
+      x-permission: jobadder.cv_check:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderCvAi'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /v1/jobadder/cv-check/fixes:
@@ -14120,6 +14199,9 @@ components:
         - contact.check_mailbox
         - contact.linkedin_read
         - contact.read_linkedin
+        - cv.contact_check
+        - cv.contacts_found
+        - cv.find_contacts
         - cv.format_studio
         - cv.render_studio
         - cv.studio_formatted
@@ -18943,6 +19025,13 @@ components:
           nullable: true
           allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
           description: A blind CV's candidate, which must not be left in the file; null for one that is not blind.
+        reach:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
+          description: Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV.
+        earlier:
+          type: boolean
+          description: HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at.
     StudioCvIdentity:
       type: object
       additionalProperties: false
@@ -18961,7 +19050,95 @@ components:
         version: {type: integer}
         savedAt: {type: string, format: date-time, description: The save this answers (as sent).}
         docxBase64: {type: string, nullable: true, description: The Word file laid out again.}
+        cv:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: What the file says, when the worker took contact details out of what it was sent; kept in its place.
         error: {type: string, nullable: true, maxLength: 2000, description: Why it was not laid out (or not blind).}
+    CvContactCheckJob:
+      type: object
+      additionalProperties: false
+      required: [after]
+      properties:
+        after: {type: string, maxLength: 40, description: The last formatted CV looked at; empty at the start.}
+    CvToLookThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, cv, text, reach]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        cv: {type: object, nullable: true, additionalProperties: true, description: What a CV Studio CV says (as kept); null when it is not kept.}
+        text: {type: string, nullable: true, description: "The file's own text, when what it says is not kept; the agency's own addresses left out."}
+        reach:
+          allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
+          description: The candidate, with every phone, email and LinkedIn profile known to be theirs.
+    CvFindContactsJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: {type: string, maxLength: 40, description: The formatted CV before the first of them.}
+        last: {type: string, maxLength: 40, description: "The last one looked at, from which the next few go on."}
+        cvs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/CvToLookThrough'}}
+    CvLookedThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, shows]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        shows: {type: array, items: {$ref: '#/components/schemas/CvContactKind'}}
+    CvContactsFoundJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: {type: string, maxLength: 40}
+        last: {type: string, maxLength: 40}
+        cvs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/CvLookedThrough'}}
+    CvContactKind:
+      type: string
+      description: >-
+        What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, or a blind CV's contact line with the details blanked, read as a job.
+      enum: [phone, email, linkedin, messaging, personal]
+    CvContactLeakStatus:
+      type: string
+      description: >-
+        cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: a person has to (edited in Word, uploaded, made before HyPlug kept what a CV says, a number that may not be a phone, or no job left: formatAgain); deleted: deleted or replaced since, and listed only because it had gone out.
+      enum: [cleaning, cleaned, by_hand, deleted]
+    CvSentOut:
+      type: object
+      description: Once that the CV went out from HyPlug while it showed them.
+      required: [how, at, to, openedAt]
+      properties:
+        how: {type: string, enum: [link, email]}
+        at: {type: string, format: date-time}
+        to: {type: string, description: "The client: the company's name, or the address when HyPlug has no company for it."}
+        openedAt: {type: string, format: date-time, nullable: true, description: "When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)."}
+    CvContactLeak:
+      type: object
+      required: [documentId, candidateId, candidateName, fileName, shows, status, formatAgain, sent, foundAt]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        candidateName: {type: string}
+        fileName: {type: string}
+        shows: {type: array, items: {$ref: '#/components/schemas/CvContactKind'}}
+        status: {$ref: '#/components/schemas/CvContactLeakStatus'}
+        formatAgain: {type: boolean, description: "By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again."}
+        sent: {type: array, items: {$ref: '#/components/schemas/CvSentOut'}}
+        foundAt: {type: string, format: date-time}
+    CvContactLeakList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CvContactLeak'}}
+    CvContactLeaksDone:
+      type: object
+      additionalProperties: false
+      required: [documentIds]
+      properties:
+        documentIds: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/DocumentId'}}
     CvStudioFormattedJob:
       type: object
       additionalProperties: false
@@ -19332,6 +19509,10 @@ components:
           type: boolean
           description: >-
             A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first.
+        freeReading:
+          type: boolean
+          description: >-
+            It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15).
         readWrong:
           type: boolean
           description: >-
@@ -21935,6 +22116,14 @@ components:
           allOf: [{$ref: '#/components/schemas/CandidateId'}]
           nullable: true
         candidateName: {type: string, nullable: true, description: Null when nobody has it or you may not see them.}
+    CvImportAiUse:
+      type: object
+      required: [ask, tokens, percentOfLeft, percentOfMonth]
+      properties:
+        ask: {type: boolean, description: "Ask before they start: more than a quarter of what is left."}
+        tokens: {type: integer, format: int64, description: "About how many tokens reading them takes (0: the AI is off, or nothing is left)."}
+        percentOfLeft: {type: integer, minimum: 0, maximum: 100, description: "Of what is left this month, at most 100 (all of it)."}
+        percentOfMonth: {type: integer, minimum: 0, nullable: true, description: "Of the whole month's limit; null when it is an amount of money."}
     CvImportCounts:
       type: object
       required: [reading, created, added, unread, failed, duplicate]
@@ -21971,6 +22160,9 @@ components:
         source:
           description: The new candidates' source (e.g. linkedin for LinkedIn PDFs), from the company's list.
           allOf: [{$ref: '#/components/schemas/CandidateSource'}]
+        freeRules:
+          type: boolean
+          description: Read its files by the free rules alone, without the paid AI (offered when many are dropped at once).
     ApiKeyId:
       type: string
       pattern: '^akey_[0-9a-hjkmnp-tv-z]{26}$'
@@ -22688,14 +22880,50 @@ components:
       properties:
         limit: {type: integer, minimum: 1, maximum: 100000, description: "Read at most this many people (all when left out)."}
         again: {type: boolean, default: false, description: "Read again people read before (their newest résumé)."}
+        aiCvs: {type: integer, minimum: 1, maximum: 100000, description: "Read at most this many with the paid AI too, the most recently active first, within a fixed budget. Left out: no paid AI."}
     JobadderCvReadQueued:
       type: object
-      required: [queued, alreadyRead, noResume, tooLarge]
+      required: [queued, alreadyRead, noResume, tooLarge, withAi]
       properties:
         queued: {type: integer, description: "People whose newest résumé is now being read."}
         alreadyRead: {type: integer, description: "Left as they were: read before (or being read)."}
         noResume: {type: integer, description: "People in the archive with no résumé to read."}
         tooLarge: {type: integer, description: "Résumés larger than HyPlug takes as a CV: not read."}
+        withAi: {type: integer, description: "Of those queued, how many the AI reads too, within its budget (0: no paid AI)."}
+    JobadderCvAi:
+      type: object
+      required: [on, people, tokensPerCv, measured, leftTokens, offerCvs, maxCvs, spareTokens, pricePerCv, currency, budget]
+      properties:
+        on: {type: boolean, description: "The company has an AI set up."}
+        people: {type: integer, description: "People in the archive with files of their own that the AI has not read."}
+        tokensPerCv: {type: integer, description: "About how many tokens the AI uses on one résumé."}
+        measured:
+          type: string
+          enum: [company, text]
+          description: "company = the average of the CVs the AI read for this company; text = worked out from the length of the archive's résumés."
+        leftTokens: {type: integer, format: int64, description: "What is left of this month's AI for reading CVs (0: nothing)."}
+        offerCvs: {type: integer, description: "How many are offered: at most a quarter of what is left (0: too little is left)."}
+        maxCvs: {type: integer, description: "The most what is left covers."}
+        spareTokens: {type: integer, description: "Added to a budget so that its last résumés are read whole: a budget is résumés × tokensPerCv + this, never more."}
+        pricePerCv:
+          allOf: [{$ref: '#/components/schemas/AiCost'}]
+          nullable: true
+          description: "About what one costs in currency; null when no prices are set (Settings › AI usage)."
+        currency: {$ref: '#/components/schemas/CurrencyCode'}
+        budget:
+          allOf: [{$ref: '#/components/schemas/JobadderCvAiBudget'}]
+          nullable: true
+          description: "The last one given, and how far it is; null when none was."
+    JobadderCvAiBudget:
+      type: object
+      required: [cvs, tokens, usedTokens, read, waiting, startedAt]
+      properties:
+        cvs: {type: integer, description: "Résumés chosen for the AI."}
+        tokens: {type: integer, format: int64, description: "The most it may use."}
+        usedTokens: {type: integer, format: int64, description: "Used so far (with what is being read now)."}
+        read: {type: integer, description: "Résumés the AI has read."}
+        waiting: {type: integer, description: "Résumés not read yet."}
+        startedAt: {type: string, format: date-time}
     JobadderCvGroup:
       type: object
       required: [field, kind, state, count]
@@ -22807,7 +23035,7 @@ components:
         personId: {$ref: '#/components/schemas/JobadderPersonId'}
         text: {type: string, pattern: '^[^\x00]*$', description: "The résumé's saved text, so quotes match it exactly."}
         fileName: {type: string, maxLength: 255, description: "The file's name, a hint to the candidate's name."}
-        useAi: {type: boolean, description: "The AI may help, as a CV's reading would: the AI is on and the company has allowance left."}
+        useAi: {type: boolean, description: "The AI may help: an owner or admin gave this résumé to it, the AI is on and the company has allowance left. The worker first takes its tokens from the budget given (jobadder_cv_ai_take)."}
         industries:
           type: array
           maxItems: 400
@@ -29282,6 +29510,24 @@ x-jobs:
     payload: ContactReadLinkedinJob
     priority: high
     description: Read a contact's LinkedIn profile PDF and the jobs in it (Python AI worker).
+  cv.contact_check:
+    module: cvformats
+    queue: core
+    payload: CvContactCheckJob
+    priority: low
+    description: Look once through the formatted CVs already made for the candidate's contact details, a few at a time; the next few wait until those before are done (Go worker).
+  cv.contacts_found:
+    module: cvformats
+    queue: core
+    payload: CvContactsFoundJob
+    priority: low
+    description: List the formatted CVs that show contact details, and have those that can be laid out again without them (Go worker).
+  cv.find_contacts:
+    module: cvformats
+    queue: ai
+    payload: CvFindContactsJob
+    priority: low
+    description: Say which of these formatted CVs show how to reach the candidate, by the rules that keep it out of new ones (Python AI worker; no AI is asked).
   cv.format_studio:
     module: cvformats
     queue: ai
@@ -29523,31 +29769,31 @@ x-jobs:
     module: jobadder
     queue: ai
     payload: JobadderCvExtractJob
-    priority: low
+    priority: lowest
     description: Take the text out of an archive person's newest résumé, to read it before they are brought in (1.206.0; Python AI worker).
   jobadder.cv_extracted:
     module: jobadder
     queue: core
     payload: JobadderCvExtractedJob
-    priority: low
+    priority: lowest
     description: Keep a résumé's text beside its archive person, then queue reading it as a CV is read (Go worker).
   jobadder.cv_read:
     module: jobadder
     queue: ai
     payload: JobadderCvReadJob
-    priority: low
+    priority: lowest
     description: 'Read an archive résumé''s details with HyPlug''s CV reader: the rules first, the AI only where a CV''s reading would use it (the company''s provider and allowance; never salary) (Python AI worker).'
   jobadder.cv_read_done:
     module: jobadder
     queue: core
     payload: JobadderCvReadDoneJob
-    priority: low
+    priority: lowest
     description: 'Keep what was read (only values quoted in the résumé) and sort each field against JobAdder''s: fixed from the CV, flagged, or left (Go worker).'
   jobadder.transfer_run:
     module: jobadder
     queue: core
     payload: JobadderTransferRunJob
-    priority: low
+    priority: lowest
     description: 'Run what was asked in Settings › JobAdder import or by MigratorX (1.250.0): import the export sent (into the archive, held until released), sort the contacts, or release what is held (Go worker; hours for a whole account, its lease kept).'
   lead_morning.search:
     module: leads

@@ -110,25 +110,55 @@ type Notes interface {
 // Documents keeps a CV for a candidate in the caller's transaction (the
 // documents module): documentID is "" when the profile has no room for it
 // or HyPlug does not take its kind; undo removes a file kept, if the
-// transaction rolls back.
+// transaction rolls back. The free rules alone read it (1.254.15); known is
+// what the paid AI answered about it in the archive, given back. GiveAnswers
+// is for what it answers after they were brought in: that CV is read again
+// with it, and nothing is asked anew. waited: someone waits for this one (its
+// person was brought in on their own), so it is read with people's own work,
+// not after the rest of the import.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (documentID string, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered, waited bool) (documentID string, undo func(), err error)
+	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
+}
+
+// Answered is what the AI answered about a résumé's text before ("" and
+// none: nothing).
+type Answered struct {
+	TextSHA256 string
+	Answers    []byte // as JSON
 }
 
 // CVReader is HyPlug's CV reader for the archive's résumés (the documents
 // module), in the caller's transaction: how a résumé's text is read now
-// (as document.parse_cv's payload: the rules, the AI only as a CV's
-// reading would use it, salary taken out of what it reads), what a reading
+// (as document.parse_cv's payload: the rules, the paid AI only when ask,
+// salary taken out of what it reads), what a reading
 // keeps (values quoted in the text), its AI tokens counted, the values a
 // reading gives a candidate (CVValues), and a name it read that a person
 // said was wrong, kept as a correction once the résumé is a CV in HyPlug.
 type CVReader interface {
 	CleanText(text string) string
-	ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer) (api.DocumentParseCvJob, error)
+	ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer, ask bool) (api.DocumentParseCvJob, error)
 	Grounded(ctx context.Context, tx pgx.Tx, text, fileName string, profile api.ParsedProfile) (api.ParsedProfile, error)
 	ReadingAI(ctx context.Context, tx pgx.Tx, tenantID, sourceID, runKey string, who *string, tokens int64) error
 	Values(profile api.ParsedProfile) CVValues
 	NameCorrected(ctx context.Context, tx pgx.Tx, documentID, candidateID, reader, actorID string) error
+}
+
+// CVCost says what the paid AI reading résumés takes (the aiusage module),
+// in the caller's transaction: textLength is the archive's usual résumé's
+// (0: not known).
+type CVCost interface {
+	ReadingCVs(ctx context.Context, tx pgx.Tx, tenantID string, textLength int) (CVReadingCost, error)
+}
+
+// CVReadingCost is one résumé's cost, and what is left.
+type CVReadingCost struct {
+	On        bool    // the company has an AI set up
+	PerCV     int64   // about how many tokens one takes
+	ByCompany bool    // PerCV is the average of the CVs read for the company
+	Left      int64   // tokens left of the month for reading CVs
+	Price     *string // about what one costs, in Currency (nil: no prices set)
+	Currency  string
 }
 
 // CompanyIn is a JobAdder company as the companies module takes it.
@@ -203,9 +233,10 @@ type JobIn struct {
 
 // Jobs makes an imported job (id "") or brings it up to date, if no one has
 // changed it since (version: as the import left it), in the caller's
-// transaction (the jobs module). Nothing is queued. CheckJob is the job
-// form's own checks (as Clients'), JobsThere which of some are in HyPlug
-// still (also in the Bin).
+// transaction (the jobs module). Nothing is queued, and the AI does not
+// check its possible candidates by itself (the matching module). CheckJob is
+// the job form's own checks (as Clients'), JobsThere which of some are in
+// HyPlug still (also in the Bin).
 type Jobs interface {
 	JobsThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 	ImportJob(ctx context.Context, tx pgx.Tx, id string, version int, in JobIn) (newID string, newVersion int, changed bool, err error)
@@ -247,6 +278,7 @@ type Deps struct {
 	Bin        Bin
 	Users      Users
 	Reader     CVReader
+	Cost       CVCost
 	// Emails is the contacts module's email check (1.226.0: a migrated contact's health); nil: emails not checked.
 	Emails EmailChecks
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).

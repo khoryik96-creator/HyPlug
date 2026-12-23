@@ -2675,6 +2675,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/formatted-cvs/contact-leaks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Formatted CVs made before 1.254.14 that showed the candidate's contact details
+         * @description Found by HyPlug looking once through the formatted CVs already made: what each one showed (only the kind, never the detail), whether HyPlug cleaned it or it needs doing by hand, and where it had gone out from HyPlug. Those who see the team's activity see them all, everyone else the CVs they made or sent. Those marked done are left out. By hand first, then those that had gone out.
+         */
+        get: operations["listCvContactLeaks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/formatted-cvs/contact-leaks/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark some of them done (they leave the list, for everyone)
+         * @description Those the user does not see on the list, and those being cleaned, are left as they are.
+         */
+        post: operations["finishCvContactLeaks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/formatted-cvs/office-editing": {
         parameters: {
             query?: never;
@@ -2937,7 +2977,7 @@ export interface paths {
         put?: never;
         /**
          * Read the profile details out of a CV again
-         * @description CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning).
+         * @description CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic; nothing else paid starts from that (no fit score, no check against the open jobs).
          */
         post: operations["parseDocument"];
         delete?: never;
@@ -4913,6 +4953,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cv-imports/ai-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much of the month's AI reading this many files would use
+         * @description Asked before many files start (1.254.15). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
+         */
+        get: operations["getCvImportAiUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cv-imports/{cvImportId}": {
         parameters: {
             query?: never;
@@ -5444,9 +5504,29 @@ export interface paths {
         put?: never;
         /**
          * Read the archive's résumés in the background (each person's newest), before anyone is brought in
-         * @description Queues HyPlug's CV reader for archive people not brought in yet: the rules first, the AI only where a CV's reading would use it (the company's provider and allowance; salary never goes to it). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+         * @description Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.15): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
          */
         post: operations["readJobadderCvs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/cv-check/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What reading the archive's résumés with the AI would use, and the budget last given
+         * @description Before anyone chooses the AI (1.254.15): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
+         */
+        get: operations["getJobadderCvAi"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8835,7 +8915,7 @@ export interface components {
         /** @enum {string} */
         ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.contact_check" | "cv.contacts_found" | "cv.find_contacts" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -12418,6 +12498,10 @@ export interface components {
             alignment: components["schemas"]["StudioCvAlignment"];
             /** @description A blind CV's candidate, which must not be left in the file; null for one that is not blind. */
             identity: components["schemas"]["StudioCvIdentity"] | null;
+            /** @description Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV. */
+            reach?: components["schemas"]["StudioCvIdentity"] | null;
+            /** @description HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at. */
+            earlier?: boolean;
         };
         StudioCvIdentity: {
             name: string;
@@ -12435,8 +12519,86 @@ export interface components {
             savedAt: string;
             /** @description The Word file laid out again. */
             docxBase64: string | null;
+            /** @description What the file says, when the worker took contact details out of what it was sent; kept in its place. */
+            cv?: {
+                [key: string]: unknown;
+            } | null;
             /** @description Why it was not laid out (or not blind). */
             error: string | null;
+        };
+        CvContactCheckJob: {
+            /** @description The last formatted CV looked at; empty at the start. */
+            after: string;
+        };
+        CvToLookThrough: {
+            documentId: components["schemas"]["DocumentId"];
+            /** @description What a CV Studio CV says (as kept); null when it is not kept. */
+            cv: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The file's own text, when what it says is not kept; the agency's own addresses left out. */
+            text: string | null;
+            /** @description The candidate, with every phone, email and LinkedIn profile known to be theirs. */
+            reach: components["schemas"]["StudioCvIdentity"];
+        };
+        CvFindContactsJob: {
+            /** @description The formatted CV before the first of them. */
+            after: string;
+            /** @description The last one looked at, from which the next few go on. */
+            last: string;
+            cvs: components["schemas"]["CvToLookThrough"][];
+        };
+        CvLookedThrough: {
+            documentId: components["schemas"]["DocumentId"];
+            shows: components["schemas"]["CvContactKind"][];
+        };
+        CvContactsFoundJob: {
+            after: string;
+            last: string;
+            cvs: components["schemas"]["CvLookedThrough"][];
+        };
+        /**
+         * @description What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, or a blind CV's contact line with the details blanked, read as a job.
+         * @enum {string}
+         */
+        CvContactKind: "phone" | "email" | "linkedin" | "messaging" | "personal";
+        /**
+         * @description cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: a person has to (edited in Word, uploaded, made before HyPlug kept what a CV says, a number that may not be a phone, or no job left: formatAgain); deleted: deleted or replaced since, and listed only because it had gone out.
+         * @enum {string}
+         */
+        CvContactLeakStatus: "cleaning" | "cleaned" | "by_hand" | "deleted";
+        /** @description Once that the CV went out from HyPlug while it showed them. */
+        CvSentOut: {
+            /** @enum {string} */
+            how: "link" | "email";
+            /** Format: date-time */
+            at: string;
+            /** @description The client: the company's name, or the address when HyPlug has no company for it. */
+            to: string;
+            /**
+             * Format: date-time
+             * @description When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email).
+             */
+            openedAt: string | null;
+        };
+        CvContactLeak: {
+            documentId: components["schemas"]["DocumentId"];
+            candidateId: components["schemas"]["CandidateId"];
+            candidateName: string;
+            fileName: string;
+            shows: components["schemas"]["CvContactKind"][];
+            status: components["schemas"]["CvContactLeakStatus"];
+            /** @description By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again. */
+            formatAgain: boolean;
+            sent: components["schemas"]["CvSentOut"][];
+            /** Format: date-time */
+            foundAt: string;
+        };
+        CvContactLeakList: {
+            items: components["schemas"]["CvContactLeak"][];
+        };
+        CvContactLeaksDone: {
+            documentIds: components["schemas"]["DocumentId"][];
         };
         CvStudioFormattedJob: {
             studioCvId: components["schemas"]["StudioCvId"];
@@ -12673,6 +12835,8 @@ export interface components {
             readingJob?: "waiting" | "running" | "held" | null;
             /** @description A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first. */
             readOutdated?: boolean;
+            /** @description It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15). */
+            freeReading?: boolean;
             /** @description A recruiter flagged this CV's reading as wrong ("This was read wrong"). Only included when fetching a single document. */
             readWrong?: boolean;
             /** @description Only included when fetching a single document. */
@@ -14310,6 +14474,19 @@ export interface components {
             /** @description Null when nobody has it or you may not see them. */
             candidateName: string | null;
         };
+        CvImportAiUse: {
+            /** @description Ask before they start: more than a quarter of what is left. */
+            ask: boolean;
+            /**
+             * Format: int64
+             * @description About how many tokens reading them takes (0: the AI is off, or nothing is left).
+             */
+            tokens: number;
+            /** @description Of what is left this month, at most 100 (all of it). */
+            percentOfLeft: number;
+            /** @description Of the whole month's limit; null when it is an amount of money. */
+            percentOfMonth: number | null;
+        };
         CvImportCounts: {
             reading: number;
             created: number;
@@ -14332,6 +14509,8 @@ export interface components {
         CvImportInput: {
             /** @description The new candidates' source (e.g. linkedin for LinkedIn PDFs), from the company's list. */
             source: components["schemas"]["CandidateSource"];
+            /** @description Read its files by the free rules alone, without the paid AI (offered when many are dropped at once). */
+            freeRules?: boolean;
         };
         /** @example akey_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         ApiKeyId: string;
@@ -14907,6 +15086,8 @@ export interface components {
              * @default false
              */
             again: boolean;
+            /** @description Read at most this many with the paid AI too, the most recently active first, within a fixed budget. Left out: no paid AI. */
+            aiCvs?: number;
         };
         JobadderCvReadQueued: {
             /** @description People whose newest résumé is now being read. */
@@ -14917,6 +15098,57 @@ export interface components {
             noResume: number;
             /** @description Résumés larger than HyPlug takes as a CV: not read. */
             tooLarge: number;
+            /** @description Of those queued, how many the AI reads too, within its budget (0: no paid AI). */
+            withAi: number;
+        };
+        JobadderCvAi: {
+            /** @description The company has an AI set up. */
+            on: boolean;
+            /** @description People in the archive with files of their own that the AI has not read. */
+            people: number;
+            /** @description About how many tokens the AI uses on one résumé. */
+            tokensPerCv: number;
+            /**
+             * @description company = the average of the CVs the AI read for this company; text = worked out from the length of the archive's résumés.
+             * @enum {string}
+             */
+            measured: "company" | "text";
+            /**
+             * Format: int64
+             * @description What is left of this month's AI for reading CVs (0: nothing).
+             */
+            leftTokens: number;
+            /** @description How many are offered: at most a quarter of what is left (0: too little is left). */
+            offerCvs: number;
+            /** @description The most what is left covers. */
+            maxCvs: number;
+            /** @description Added to a budget so that its last résumés are read whole: a budget is résumés × tokensPerCv + this, never more. */
+            spareTokens: number;
+            /** @description About what one costs in currency; null when no prices are set (Settings › AI usage). */
+            pricePerCv: components["schemas"]["AiCost"] | null;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @description The last one given, and how far it is; null when none was. */
+            budget: components["schemas"]["JobadderCvAiBudget"] | null;
+        };
+        JobadderCvAiBudget: {
+            /** @description Résumés chosen for the AI. */
+            cvs: number;
+            /**
+             * Format: int64
+             * @description The most it may use.
+             */
+            tokens: number;
+            /**
+             * Format: int64
+             * @description Used so far (with what is being read now).
+             */
+            usedTokens: number;
+            /** @description Résumés the AI has read. */
+            read: number;
+            /** @description Résumés not read yet. */
+            waiting: number;
+            /** Format: date-time */
+            startedAt: string;
         };
         JobadderCvGroup: {
             field: components["schemas"]["JobadderCvField"];
@@ -15014,7 +15246,7 @@ export interface components {
             text: string;
             /** @description The file's name, a hint to the candidate's name. */
             fileName?: string;
-            /** @description The AI may help, as a CV's reading would: the AI is on and the company has allowance left. */
+            /** @description The AI may help: an owner or admin gave this résumé to it, the AI is on and the company has allowance left. The worker first takes its tokens from the budget given (jobadder_cv_ai_take). */
             useAi?: boolean;
             industries?: string[];
             /** @description What the AI may read: the text with salary figures taken out. */
@@ -24724,6 +24956,53 @@ export interface operations {
             409: components["responses"]["StudioCvNotEditable"];
         };
     };
+    listCvContactLeaks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvContactLeakList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    finishCvContactLeaks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvContactLeaksDone"];
+            };
+        };
+        responses: {
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getOfficeEditing: {
         parameters: {
             query?: never;
@@ -25163,7 +25442,10 @@ export interface operations {
     };
     parseDocument: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.15). */
+                automatic?: boolean;
+            };
             header?: never;
             path: {
                 documentId: components["parameters"]["DocumentIdPath"];
@@ -29305,6 +29587,31 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getCvImportAiUse: {
+        parameters: {
+            query: {
+                files: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvImportAiUse"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getCvImport: {
         parameters: {
             query?: never;
@@ -30328,6 +30635,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJobadderCvAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderCvAi"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };

@@ -32,6 +32,12 @@ func studioContent(summary string) map[string]any {
 // (content nil: one made before HyPlug kept it).
 func formattedForEditing(t *testing.T, a *testApp, aiConn *pgx.Conn, token, candidateID string, blind bool, content map[string]any) api.StudioCv {
 	t.Helper()
+	return formattedSaying(t, a, aiConn, token, candidateID, blind, content, "Candidate | Senior Accountant")
+}
+
+// formattedSaying is formattedForEditing with what the Word file says.
+func formattedSaying(t *testing.T, a *testApp, aiConn *pgx.Conn, token, candidateID string, blind bool, content map[string]any, text string) api.StudioCv {
+	t.Helper()
 	res := a.upload("/v1/candidates/"+candidateID+"/documents", token, "original", "cv.docx", minimalDOCX(t))
 	sourceID := ""
 	if res.Status == http.StatusConflict { // the same CV, formatted again
@@ -47,7 +53,7 @@ func formattedForEditing(t *testing.T, a *testApp, aiConn *pgx.Conn, token, cand
 	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 	var run api.StudioCv
 	res.JSON(&run)
-	result := studioResult(run.Id, simpleDocx(t, "Candidate | Senior Accountant"), "")
+	result := studioResult(run.Id, simpleDocx(t, text), "")
 	if content != nil {
 		result.Cv = nullable.NewNullableWithValue(content)
 		result.BulletLevels = &[]api.StudioCvBulletLevel{{Text: "sub point under it.", Level: 1}}

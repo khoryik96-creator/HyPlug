@@ -43,11 +43,21 @@ func (h *HTTP) ListCvImports(ctx context.Context, _ api.ListCvImportsRequestObje
 
 // CreateCvImport handles POST /v1/cv-imports.
 func (h *HTTP) CreateCvImport(ctx context.Context, req api.CreateCvImportRequestObject) (api.CreateCvImportResponseObject, error) {
-	imp, err := h.svc.Create(ctx, authz.MustFromContext(ctx), req.Body.Source)
+	free := req.Body.FreeRules != nil && *req.Body.FreeRules
+	imp, err := h.svc.Create(ctx, authz.MustFromContext(ctx), req.Body.Source, free)
 	if err != nil {
 		return nil, err
 	}
 	return api.CreateCvImport201JSONResponse(importToAPI(imp)), nil
+}
+
+// GetCvImportAiUse handles GET /v1/cv-imports/ai-use.
+func (h *HTTP) GetCvImportAiUse(ctx context.Context, req api.GetCvImportAiUseRequestObject) (api.GetCvImportAiUseResponseObject, error) {
+	use, err := h.svc.AIUse(ctx, authz.MustFromContext(ctx), req.Params.Files)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCvImportAiUse200JSONResponse{Ask: use.Ask, Tokens: use.Tokens, PercentOfLeft: use.PercentOfLeft, PercentOfMonth: c.OrNull(use.PercentOfMonth)}, nil
 }
 
 // GetCvImport handles GET /v1/cv-imports/{cvImportId}.
