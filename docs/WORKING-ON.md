@@ -44,14 +44,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's request)
 - Next: background run with progress, pause and stop; then review, PR and merge after claude/import-no-ai and the Waiting list branch.
 
-### Every country in every country list (next free patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/all-countries
-- Touches: the job ad form, Find HR, Lead finder and job leads' country choices; backend/internal/platform/country, companies/autofill.go, contacts/hr_scan_domain.go, leads and jobs country names; ai parsing/residence.py
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress (owner's request)
-- Next: build, review, merge when green, server update.
-
 ### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/cv-contact-cleanup
