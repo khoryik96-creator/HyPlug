@@ -78,10 +78,13 @@ func TestPatchKeepsThePeopleOutlookHas(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(out), "attendees", "people HyPlug changed are sent")
 	row.Source = "local"
+	out, err = patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
+	require.NoError(t, err)
+	assert.Contains(t, string(out), "attendees", "of an own appointment too")
 	row.Attendees = []byte(`[{"email":"nadia@example.test"},{"email":"guest@example.test","optional":true}]`)
 	out, err = patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
 	require.NoError(t, err)
-	assert.Contains(t, string(out), "attendees", "an own appointment sends its people as before")
+	assert.NotContains(t, string(out), "attendees", "and those not changed stay, as Outlook has them")
 }
 
 func TestTeamsArrivalMasksOnlyWhatOutlookAdded(t *testing.T) {
