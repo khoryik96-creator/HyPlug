@@ -13,7 +13,7 @@ import {drawn, stage} from './stage.mjs';
 
 export const ACTIONS = {
   company_people: {ask: a => ['companyId', {company_url: a.url}], value: r => ({company_id: r.company_id, company_name: r.company_name})},
-  people_search: {ask: a => ['peoplePage', {company_id: a.pinned.company_id, company_name: a.company, geo_id: a.pinned.geo_id, country: a.country, query: 'hr', keywords: a.keywords, page: 1}], value: r => ({people: r.people, hasNext: r.has_next})},
+  people_search: {ask: (a, p) => ['peoplePage', {company_id: a.pinned.company_id, company_name: a.company, geo_id: a.pinned.geo_id, country: a.country, query: 'hr', keywords: a.keywords, page: Number(new URL(p.url).searchParams.get('page')) || 1}], value: r => ({people: r.people, hasNext: r.has_next})},
   company_about: {ask: a => ['companyAbout', {company_url: a.url}], value: r => r},
   company_search: {ask: a => ['companySearch', {name: a.name}], value: r => r},
   employment: {ask: a => ['employment', {url: a.url, company_url: a.company_url, company_id: a.id, company_names: a.names}],
@@ -34,7 +34,7 @@ export async function throughWorker(page) {
   };
   const b = liveBrowser({html: () => page.steps[0], ready: put, draw, ...(action.open ? {open: action.open(page.asked)} : {})});
   await settle(20);
-  const [name, args] = action.ask(page.asked);
+  const [name, args] = action.ask(page.asked, page);
   const got = plain(await b.send({action: name, args: {operation_id: op, ...args}}));
   const told = plain(b.context.hyplugPageLocations.counts());
   // "Never worked there" is told as an error too: for the drill it is an answer (ways.mjs employment).

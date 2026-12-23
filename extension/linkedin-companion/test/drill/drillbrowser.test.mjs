@@ -41,9 +41,9 @@ test('a real browser draws, hides and words the pages as the drill does in JSDOM
   }
 });
 
-test('the readers answer the same in a real browser', async () => {
+test('both ways answer the same in a real browser', async () => {
   for (const read of Object.keys(READS)) {
     const p = pages(read, {seed: 2, size: 'small'}).at(-1);
-    assert.deepEqual(await one(p, 'today', q => chromiumTab(browser, q)), await one(p), label(p));
+    assert.deepEqual(await one(p, 'both', q => chromiumTab(browser, q)), await one(p, 'both'), label(p));
   }
 });

@@ -130,6 +130,12 @@
     return out.map(l => (typeof l === 'string' ? {text: l, links: []} : l));
   }
 
+  /** The page the list's own numbers say it is on, or 0. */
+  function current(page) {
+    const on = page.controls.filter(c => c.seen && /^(?:true|page)$/.test(c.el.getAttribute('aria-current') || '')).map(c => Number(/(\d{1,4})$/.exec(c.label || c.words)?.[1] || 0)).filter(Boolean);
+    return on.length === 1 ? on[0] : 0;
+  }
+
   /**
    * Whether the list goes on: the page after this one (its number, or Next), pressed by nobody here. n: this page's
    * number, by its address. null: the page does not say.
@@ -141,7 +147,7 @@
     const near = next.filter(c => !numbers.length || !!L.smallest(c.block, b => b.to - b.from <= 60 && numbers.some(x => x.block.from >= b.from && x.block.to <= b.to)));
     if (near.length === 1) return !near[0].off;
     if (near.length > 1) return null;
-    return numbers.length > 1 ? numbers.some(c => number(c) === n + 1) : null;
+    return numbers.length > 1 ? numbers.some(c => number(c) === (current(page) || n) + 1) : null;
   }
 
   /** Whether the page says it found nothing: a line of its own outside every card. */

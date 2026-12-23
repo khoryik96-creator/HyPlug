@@ -128,4 +128,4 @@ export async function both(tab, page, open) {
     return wrong(value) ? mine : {value: ask.finish ? ask.finish(value) : value, rescued: true, by: 'second'};
   } finally { await again.close(); }
 }
-export const WAYS = {today, second, both};
+export const WAYS = {today: (tab, page) => today(tab, page), second, both};

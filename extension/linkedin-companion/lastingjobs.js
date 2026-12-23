@@ -62,7 +62,7 @@
       if (jobs.length >= 40) break;
     }
     if (!jobs.length || unread.length > jobs.length / 2) return refuse('its jobs do not say what they are for sure');
-    return {value: {...base, jobs, ...(unread.length ? {unread} : {}), empty: false, loading: false, signature: jobs.map(j => j.url).join('|'), hasNext: L.goesOn(page, current(page) || base.page) === true}};
+    return {value: {...base, jobs, ...(unread.length ? {unread} : {}), empty: false, loading: false, signature: jobs.map(j => j.url).join('|'), hasNext: L.goesOn(page, base.page) === true}};
   };
   /**
    * Where each card is one link around everything, nothing in it says which line is its title: the first line is, when
@@ -76,12 +76,6 @@
     const sure = all.length > 0 && (hits(0) > hits(1) || !!q.get('f_C') && all.length > 2 && new Set(all.map(r => lower(r[1].text))).size === 1);
     return c => (sure && rows.has(c) ? {name: bare(rows.get(c)[0].text), line: rows.get(c)[0], rest: []} : null);
   }
-  /** The page the list's own numbers say it is on, or 0. */
-  function current(page) {
-    const on = page.controls.filter(c => c.seen && /^(?:true|page)$/.test(c.el.getAttribute('aria-current') || '')).map(c => Number(/(\d{1,4})$/.exec(c.label || c.words)?.[1] || 0)).filter(Boolean);
-    return on.length === 1 ? on[0] : 0;
-  }
-
   L.reads.job_ad = (args, page) => {
     const want = L.address(args.url), here = L.address(location.href), ids = new URLSearchParams(location.search).getAll('currentJobId'), alone = here?.kind === 'job';
     if (want?.kind !== 'job' || !(alone ? here.id === want.id : /^\/jobs(?:\/|$)/.test(location.pathname) && ids.length === 1 && ids[0] === want.id)) return refuse('the address is another job', true);

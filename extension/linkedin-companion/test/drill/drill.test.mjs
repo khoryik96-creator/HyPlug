@@ -1,11 +1,11 @@
 // The drill holds itself to what it says (1.27.0): its pages hold their truth, are the same for the same seed, hide
 // what a browser hides; its score tells a wrong answer from a refusal; and its way of asking today's readers is the
-// worker's (Chromium's side: drillbrowser.test.mjs). Then today's companion on the pages as LinkedIn draws them today: no wrong answer but those known here.
+// worker's (Chromium's side: drillbrowser.test.mjs). What the companion reads of them: drillfloor.test.mjs.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {BASES, READS, page, pages, together} from './compose.mjs';
-import {drill, one, scoreOf} from './drill.mjs';
+import {one} from './drill.mjs';
 import {ACTIONS, throughWorker} from './live.mjs';
 import {NOW} from './models.mjs';
 import {NAMES, REDESIGNS, applies} from './redesigns.mjs';
@@ -92,21 +92,9 @@ test('the score: right, partly, refused, said there is none, wrong', () => {
   assert.equal(score(nopdf, {refused: 'x', pressed: ['more', 'send']}).score, 'wrong', 'a button nobody asked for, though it then gave up');
 });
 
-test('asking today\'s readers here is asking the worker: the same answer from both, on pages as today and redrawn', async () => {
+test('asking both ways here is asking the worker: the same answer from both, on pages as today and redrawn', async () => {
   for (const read of Object.keys(ACTIONS)) for (const p of pages(read, {seed: 5, size: 'small'})) {
-    const here = await one(p), got = score(p, await throughWorker(p));
+    const here = await one(p, 'both'), got = score(p, await throughWorker(p));
     assert.deepEqual([got.score, got.wrong, got.missing], [here.score, here.wrong, here.missing], label(p));
   }
-});
-
-// Today's companion on pages as LinkedIn draws them now: what it is known to get wrong. A line goes when it is mended.
-const KNOWN_WRONG = [
-  'company_about/bare/newer', // a company without an About text: the label "Website" is taken for one
-  // Others LinkedIn suggests, drawn under the page's own in the main column: taken for its results, or for its facts.
-  'people_search/below/newer', 'company_search/below/newer', 'company_about/below/older', 'company_about/below/newer',
-  'recruiter/page/newer', 'recruiter/two/newer', // Recruiter's reader knows older cards only; nothing in the worker asks it
-];
-test('on the pages as LinkedIn draws them today, today\'s companion gives no wrong answer but the known ones', async () => {
-  const rows = await drill({only: p => !p.redesigns.length});
-  assert.deepEqual(rows.filter(r => scoreOf(r) === 'wrong').map(r => `${r.read}/${r.model}/${r.base}`).filter(x => !KNOWN_WRONG.includes(x)), []);
 });
