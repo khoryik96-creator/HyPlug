@@ -8,6 +8,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { countryName } from "../labels";
 import { preferencesKey } from "./candidateColumns";
 import { ALL_COUNTRIES } from "./countries";
+import { OTHER_NAMES } from "./countryNames";
 import { COUNTRIES } from "./forms";
 import "./favouriteStars.css";
 
@@ -111,16 +112,20 @@ export function splitFavourites<T>(items: readonly T[], value: (t: T) => string,
   return { top, rest: items.filter((i) => !fav.has(value(i))) };
 }
 
+/** A country dropdown of its own kind: other usual countries, and those it does not offer. */
+interface CountryChoice { usual?: readonly string[]; without?: readonly string[] }
+
 /**
  * A country dropdown's two groups: the person's favourites (or, until they
  * choose some, the agency's usual countries), then every other country by
  * name. `keep` is a value already chosen, offered even if unknown.
  */
-export function countryGroups(fav?: Fav, keep?: string | null): { top: string[]; topLabel: string; rest: string[] } {
-  const mine = fav && fav.list.length > 0;
-  const top = mine ? [...fav.list] : [...COUNTRIES];
+export function countryGroups(fav?: Fav, keep?: string | null, { usual = COUNTRIES, without = [] }: CountryChoice = {}): { top: string[]; topLabel: string; rest: string[] } {
+  const starred = fav?.list.filter((c) => !without.includes(c)) ?? [];
+  const mine = starred.length > 0;
+  const top = mine ? starred : [...usual];
   const unknown = keep && !ALL_COUNTRIES.includes(keep) && !top.includes(keep) ? [keep] : [];
-  const rest = [...byName().filter((c) => !top.includes(c)), ...unknown];
+  const rest = [...byName().filter((c) => !top.includes(c) && !without.includes(c)), ...unknown];
   return { top, topLabel: mine ? "★ Your favourites" : "Usual countries", rest };
 }
 
@@ -134,9 +139,15 @@ function byName(): readonly string[] {
   return sorted;
 }
 
-/** A native country <select>'s options: favourites on top, then all the others. */
-export function CountryOptions({ fav, keep }: { fav?: Fav; keep?: string | null }) {
+/** Every country for a FavDropdown, the starred or usual ones first, also found by other names ("UAE", "Turkey"). */
+export function countryChoices(fav?: Fav, { keep, named = countryName }: { keep?: string | null; named?: (code: string) => string } = {}) {
   const g = countryGroups(fav, keep);
+  return [...g.top, ...g.rest].map((c) => ({ value: c, label: named(c), also: OTHER_NAMES[c] }));
+}
+
+/** A native country <select>'s options: favourites on top, then all the others. */
+export function CountryOptions({ fav, keep, ...choice }: { fav?: Fav; keep?: string | null } & CountryChoice) {
+  const g = countryGroups(fav, keep, choice);
   return (
     <>
       <optgroup label={g.topLabel}>{g.top.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}</optgroup>

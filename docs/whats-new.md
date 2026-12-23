@@ -24,6 +24,11 @@ number is not the top one here.
 - On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
 - On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
 
+## 1.254.12
+
+- Every country can now be chosen, for example Saudi Arabia, Qatar or Kuwait: on a job ad, in Find HR, in Lead finder (+ Add a country) and in Job leads when you find ads on JobStreet. On the first three, the countries you starred come first.
+- HyPlug also understands every country and nationality in new CVs, imports, job ads and company websites. JobStreet itself has sites in Malaysia, Singapore, Indonesia and the Philippines only: for another country, HyPlug looks there for jobs based in it.
+
 ## 1.254.11
 
 - Several scanned CVs read, or CV previews made, at the same moment could stop the part of HyPlug that reads CVs and recorded calls until it started again. They now wait their turn, which takes a moment, and nothing stops.

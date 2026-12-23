@@ -69,4 +69,15 @@ describe("favourites", () => {
     expect(g.rest).not.toContain("SG");
     expect(countryGroups(undefined, "ZZ").rest.at(-1), "a stored code that is not a country is still offered").toBe("ZZ");
   });
+
+  it("leaves out the countries a dropdown does not offer, starred ones too, and has its own usual ones", () => {
+    const starred = (...list: string[]) => ({ list, has: (v: string) => list.includes(v), toggle: () => undefined, ready: true, failed: false });
+    const only = { usual: ["MY", "TW"], without: ["CW", "SX"] };
+    const g = countryGroups(starred("CW", "SA"), null, only);
+    expect(g.top).toEqual(["SA"]);
+    expect(g.rest).not.toContain("CW");
+    expect(g.rest).not.toContain("SX");
+    expect(g.rest).toContain("MY");
+    expect(countryGroups(starred("CW"), null, only), "none of the starred ones offered: the usual ones").toMatchObject({ top: ["MY", "TW"], topLabel: "Usual countries" });
+  });
 });

@@ -48,6 +48,10 @@ export function matchWords(keywords: string[]): string {
 
 /** Reads the scan's pages from where it is (a stopped scan resumes at its failed page), calling onScan after each. */
 export async function runScan(scan: Scan, run: Run, onScan: (s: Scan) => void): Promise<Scan> {
+  // LinkedIn's number for its country is not kept (any more): not read on, as that would find people everywhere.
+  if (scan.country && !scan.geoId) {
+    throw new Error(`Find HR cannot search LinkedIn in ${scan.countryName ?? scan.country} yet. Press New search, then choose Anywhere or another country.`);
+  }
   let s: Scan = scan.status === "stopped" ? { ...scan, status: "running" } : scan; // Resume
   while (s.status === "running" && s.next && !isStopped(run)) {
     const { query, page } = s.next;
