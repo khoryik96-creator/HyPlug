@@ -131,14 +131,14 @@ func (s *Service) complete(ctx context.Context, p authz.Principal, ticket string
 	}
 	secret, err := s.exchange(ctx, app, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {s.callbackURL()}, "code_verifier": {verifier}})
 	if err != nil {
-		return authorizationProblem(err.Error())
+		return authorizationProblem(signInWords(err))
 	}
 	if !writeScope(secret.Scope) || secret.RefreshToken == "" {
 		return authorizationProblem("Approve Calendars.ReadWrite and offline access for this application, then reconnect Outlook.")
 	}
 	profile, err := s.profile(ctx, secret.AccessToken)
 	if err != nil {
-		return authorizationProblem(err.Error())
+		return authorizationProblem(signInWords(err))
 	}
 	return s.connect(ctx, p, app, secret, profile, problem, func(q *store.Queries) error {
 		claimed, err := q.ClaimCalendarCode(ctx, saved.StateHash)

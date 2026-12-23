@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 )
 
 // FieldPlace is where a candidate lives, read from an address: its town,
@@ -47,7 +49,8 @@ func placeFromQuote(value, quote string) bool {
 	whole := squash(quote)
 	if last := squash(parts[len(parts)-1]); last != "" && !strings.Contains(whole, last) {
 		kept := parts[:len(parts)-1]
-		if len(kept) == 0 || aCountry.MatchString(strings.TrimSpace(kept[len(kept)-1])) ||
+		// A country of its own before the one added ("Napier, New Zealand, Singapore"): nothing is added to it.
+		if len(kept) == 0 || country.Named(kept[len(kept)-1]) != "" ||
 			!addedCountry(strings.TrimSpace(parts[len(parts)-1]), strings.Join(kept, ",")) {
 			return false
 		}
@@ -135,11 +138,4 @@ var (
 		`way|walk|link|terrace|boulevard|highway|hwy)\b`)
 	streetBefore = regexp.MustCompile(`(?i)\b(?:jalan|jln|lorong|lrg|lebuh|lebuhraya|persiaran|lengkok|changkat|` +
 		`lintang|solok)\s+$`)
-	// A country of its own before the one added ("Napier, New Zealand, Singapore"): nothing is added to it.
-	aCountry = regexp.MustCompile(`(?i)^(?:malaysia|singapore|indonesia|philippines|thailand|viet\s?nam|india|brunei|` +
-		`hong\s+kong|australia|china|japan|south\s+korea|korea|taiwan|united\s+kingdom|uk|u\.k\.|england|scotland|wales|` +
-		`united\s+states|usa|us|u\.s\.a?\.?|america|united\s+arab\s+emirates|uae|qatar|saudi\s+arabia|ksa|bangladesh|` +
-		`pakistan|sri\s+lanka|nepal|myanmar|cambodia|laos|new\s+zealand|canada|germany|france|netherlands|ireland|` +
-		`switzerland|italy|spain|portugal|belgium|austria|sweden|norway|denmark|finland|poland|russia|turkey|egypt|` +
-		`south\s+africa|nigeria|kenya|mexico|brazil|argentina|oman|kuwait|bahrain|macau|mauritius|maldives)$`)
 )

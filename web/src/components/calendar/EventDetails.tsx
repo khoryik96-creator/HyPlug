@@ -5,6 +5,9 @@ import { ServiceMark } from "./Composer";
 import { dateLabel, timeLabel } from "./dates";
 import { joinOf, SHORT_LABEL } from "./meeting";
 
+/** The most people HyPlug keeps of an appointment made in Outlook (maxEventAttendees in the calendars module). */
+const OUTLOOK_PEOPLE = 100;
+
 /** The notes, with a page of HyPlug's in them (the candidate a reminder is about) as a link to it. */
 function withLinks(notes: string, onOpen: () => void) {
   const home = `${window.location.origin}/`;
@@ -24,6 +27,7 @@ export function EventDetails({ event, onClose, onEdit, onChanged }: { event: Sch
     {event.location && <p>{event.location}</p>}
     {!event.joinUrl && join && <p><a className="button primary join-link" href={join.url} target="_blank" rel="noreferrer"><ServiceMark service={join.service} /> Join {SHORT_LABEL[join.service]}</a></p>}
     {event.notes && <p className="calendar-notes">{withLinks(event.notes, onClose)}</p>}
+    {event.source === "outlook" && event.attendees.length >= OUTLOOK_PEOPLE && <p className="muted small">The first {OUTLOOK_PEOPLE} people (Outlook has everyone):</p>}
     {event.attendees.length > 0 && <p className="muted small">{event.attendees.map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(", ")}</p>}
     {event.outlookChangedAt && <p className="small muted">Changed in Outlook {dateLabel(new Date(event.outlookChangedAt))} {timeLabel(event.outlookChangedAt)}</p>}
     {event.syncStatus === "pending" && <p role="status" className="muted">Waiting to sync with Outlook.</p>}

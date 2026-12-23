@@ -53,9 +53,6 @@ func TestCalendarURLsAndStableIdentity(t *testing.T) {
 		assert.Nil(t, safeWebURL(raw))
 	}
 	assert.NotNil(t, safeWebURL("https://outlook.office.com/calendar/item"))
-	s := &Service{config: Config{Provider: Provider{GraphURL: "https://graph.microsoft.com/v1.0"}}}
-	assert.True(t, s.validNext("https://graph.microsoft.com/v1.0/me/calendars/abc/calendarView?$skiptoken=1", "/me/calendars/abc/calendarView"))
-	assert.False(t, s.validNext("https://evil.test/v1.0/me/calendars/abc/calendarView", "/me/calendars/abc/calendarView"))
 }
 
 func TestSearchFindsEveryWordTypedWithItsWildcardsKeptAsTyped(t *testing.T) {

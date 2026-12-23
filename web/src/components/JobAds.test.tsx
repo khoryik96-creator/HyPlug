@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type JobOrder, type Schemas } from "../api/client";
 import { failure, ok, RECRUITER, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
 import { AdText } from "./AdText";
+import { ALL_COUNTRIES } from "./countries";
 import { JobAds } from "./JobAds";
 
 afterEach(() => {
@@ -55,6 +56,24 @@ describe("job ads", () => {
       salaryText: "RM 9,000 - 12,000", closesOn: null, description: "Audit banks.",
       country: "MY", clientDescription: null, publishBlind: true, // the job's country; new ads go out blind
     });
+  });
+
+  it("offers every country, the usual ones (or the person's starred ones) first, as the job form does", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
+      path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
+        : path === "/v1/me/preferences" ? ok({ favourites: { country: ["QA"] } }) : ok({ items: [] }),
+    )) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
+    renderWithClient(<JobAds job={job} canEdit />);
+    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Blank ad/ }));
+    const country = screen.getByLabelText<HTMLSelectElement>("Country");
+    await waitFor(() => { expect(within(country).getByRole("group", { name: "★ Your favourites" }).textContent).toBe("Qatar (QA)"); });
+    expect(within(country).getByRole("option", { name: "Saudi Arabia (SA)" })).toBeTruthy();
+    expect(within(country).getAllByRole("option")).toHaveLength(ALL_COUNTRIES.length + 1); // and "—"
+    fireEvent.change(country, { target: { value: "SA" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+    await waitFor(() => { expect(sentBody(post)).toMatchObject({ country: "SA" }); });
   });
 
   it("writes an ad from a job description dropped on the panel; a PDF is read first", async () => {

@@ -17,6 +17,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
@@ -56,10 +57,14 @@ func (s *Service) StartHRScan(ctx context.Context, p authz.Principal, companyID 
 		if err := s.hrCompany(ctx, tx, companyID); err != nil {
 			return err
 		}
-		var country *string
+		var where *string // the country; nil is anywhere
 		if in.Country != nil {
-			c := string(*in.Country)
-			country = &c
+			c := *in.Country
+			if _, known := HRCountries[c]; !known { // never searched everywhere instead
+				return apperr.Validation(apperr.FieldErrors{{Field: "country",
+					Message: "Find HR cannot search LinkedIn in " + country.Name(c) + " yet; choose Anywhere or another country"}})
+			}
+			where = &c
 		}
 		keywords := make([]string, 0, len(in.Keywords))
 		for _, k := range in.Keywords {
@@ -87,13 +92,13 @@ func (s *Service) StartHRScan(ctx context.Context, p authz.Principal, companyID 
 		}
 		row, err := store.New(tx).StartHrScan(ctx, store.StartHrScanParams{
 			CompanyID: companyID, LinkedinCompanyID: in.LinkedinCompanyId, LinkedinCompanyName: strings.TrimSpace(in.LinkedinCompanyName),
-			LinkedinCompanyUrl: observedURL, Country: country, Keywords: keywords, Pages: int32(min(in.Pages, 10)), //nolint:gosec // 1-10 (the contract)
+			LinkedinCompanyUrl: observedURL, Country: where, Keywords: keywords, Pages: int32(min(in.Pages, 10)), //nolint:gosec // 1-10 (the contract)
 		})
 		if err != nil {
 			return err
 		}
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "company.hr_scan_started", EntityType: "company", EntityID: companyID,
-			Changes: map[string]any{"country": country, "keywords": keywords, "pages": in.Pages}}); err != nil {
+			Changes: map[string]any{"country": where, "keywords": keywords, "pages": in.Pages}}); err != nil {
 			return err
 		}
 		out, err = s.hrScanToAPI(ctx, tx, row)
@@ -220,10 +225,14 @@ func (s *Service) hrScanToAPI(ctx context.Context, tx pgx.Tx, row store.HrScan) 
 		People: make([]api.HrScanPerson, len(people)),
 	}
 	if row.Country != nil {
-		c := HRCountries[*row.Country]
-		out.Country.Set(api.HrCountry(*row.Country))
-		out.CountryName.Set(c.Name)
-		out.GeoId.Set(c.Geo)
+		out.Country.Set(*row.Country)
+		if c, known := HRCountries[*row.Country]; known {
+			out.CountryName.Set(c.Name)
+			out.GeoId.Set(c.Geo)
+		} else { // no longer among them: the scan opens, but does not go on (the web app's runScan)
+			out.CountryName.Set(country.Name(*row.Country))
+			out.GeoId.SetNull()
+		}
 	} else {
 		out.Country.SetNull()
 		out.CountryName.SetNull()

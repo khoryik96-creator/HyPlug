@@ -10,8 +10,13 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/calendars/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
+// applySnapshot makes HyPlug's copy of the calendar and its busy times those of
+// events. One whose time cannot be known is left out and logged: what HyPlug had
+// of it stays, at the time it had, as it is still in Outlook. No one event ever
+// stops the others.
 func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.CalendarConnection, events []graphEvent, missing map[string]bool, from, to time.Time) error {
 	q := store.New(tx)
 	old, err := q.RemoteEventsInWindow(ctx, store.RemoteEventsInWindowParams{UserID: c.UserID, ConnectionID: ptr(c.ID), FromTime: from, ToTime: to})
@@ -24,11 +29,8 @@ func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.Calendar
 	busy := store.InsertOutlookBusyParams{UserID: c.UserID}
 	seen := map[string]bool{}
 	var ours map[string]store.CalendarEvent // loaded only when an unknown event carries a transaction ID
+	leftOut, why := 0, error(nil)
 	for _, e := range events {
-		start, end, err := e.times()
-		if err != nil {
-			return err
-		}
 		seen[e.ID] = true
 		row, err := q.RemoteCalendarEvent(ctx, store.RemoteCalendarEventParams{UserID: c.UserID, ConnectionID: ptr(c.ID), RemoteID: ptr(e.ID)})
 		unknown := database.IsNoRows(err)
@@ -49,24 +51,32 @@ func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.Calendar
 			}
 			unknown = false
 		}
+		start, end, noTime := e.times()
+		if noTime != nil {
+			leftOut, why = leftOut+1, noTime
+			start, end = row.StartsAt, row.EndsAt // none when it is unknown
+		}
 		source, sourceID := "outlook", e.ID
 		if !unknown && row.Source != "outlook" {
 			source, sourceID = row.Source, row.ID
 			if row.SourceID != nil {
 				sourceID = *row.SourceID
 			}
-			if err := s.mergeRemote(ctx, tx, c, row, e); err != nil {
-				return err
+			if noTime == nil {
+				if err := s.mergeRemote(ctx, tx, c, row, e); err != nil {
+					return err
+				}
 			}
-			if row.Source == "local" {
+			if row.Source == "local" && noTime == nil {
 				// Outlook has this appointment: its busy time (or Free) governs
 				// from now on, not the interval kept while it was on its way.
 				if err := q.ClearManagedBusy(ctx, store.ClearManagedBusyParams{UserID: row.UserID, Source: "local", SourceID: row.ID}); err != nil {
 					return err
 				}
 			}
-		} else if !e.IsCancelled {
-			attendees, _ := json.Marshal(e.attendees())
+		} else if !e.IsCancelled && noTime == nil {
+			people := e.attendees()
+			attendees, _ := json.Marshal(people[:min(len(people), maxEventAttendees)])
 			title := bounded(e.Subject, 200)
 			if title == "" {
 				title = "Busy"
@@ -74,19 +84,22 @@ func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.Calendar
 			if err := q.ImportOutlookEvent(ctx, store.ImportOutlookEventParams{UserID: c.UserID, Title: title, Notes: bounded(e.BodyPreview, 4000), Location: bounded(e.Location.DisplayName, 500), StartsAt: start, EndsAt: end, AllDay: e.IsAllDay, Attendees: attendees, SourceID: ptr(c.ID + ":" + e.ID), RemoteID: ptr(e.ID), ConnectionID: ptr(c.ID), RemoteKey: e.key(), WebUrl: safeWebURL(e.WebLink), JoinUrl: e.join()}); err != nil {
 				return err
 			}
-		} else if !unknown {
+		} else if e.IsCancelled && !unknown {
 			if err := q.RemoveImportedCalendarEvent(ctx, row.ID); err != nil {
 				return err
 			}
 		}
 		// A HyPlug appointment cancelled here (a panel member taken off, say)
 		// no longer counts while its Outlook copy waits to be deleted.
-		if !e.IsCancelled && e.ShowAs != showFree && start.Before(to) && end.After(from) && (unknown || row.Status == "active") {
+		if e.takesTime(start, end) && start.Before(to) && end.After(from) && (unknown || row.Status == "active") {
 			busy.Starts = append(busy.Starts, start)
 			busy.Ends = append(busy.Ends, end)
 			busy.Sources = append(busy.Sources, source)
 			busy.SourceIds = append(busy.SourceIds, sourceID)
 		}
+	}
+	if leftOut > 0 {
+		logx.From(ctx).Info("outlook calendar: appointments left out", "count", leftOut, "error", why)
 	}
 	for _, row := range old {
 		if row.RemoteID == nil || seen[*row.RemoteID] {

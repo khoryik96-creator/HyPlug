@@ -19,10 +19,12 @@ import { companionAtLeast, companionCall, operationId, useCompanion } from "../c
 import { linkedinDates } from "../labels";
 import { PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { CountryOptions, useFavourites } from "./favourites";
 import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindHRApollo";
 import { ApolloEmailAction } from "./FindHRApolloRow";
 import { HRGuess, HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
 import { companyNumber, maybeTheNumber, newStarting } from "./companyNumber";
+import { FIND_HR_USUAL, NO_LINKEDIN_NUMBER } from "./findHrCountries";
 import { activeRuns, newRun, type Run, runScan, splitName, type Starting, stopRun, stopStarting } from "./findHrRun";
 import { FindHRByPageNote, FindHRNeedsPage, FindHRNobody, FindHRStarting } from "./FindHRStart";
 import { PageContext, useHoldPage, whenDropped } from "./keptPages";
@@ -30,9 +32,6 @@ import { companyPage } from "./linkedinCompany";
 
 type Scan = Schemas["HrScan"];
 type Person = Schemas["HrScanPerson"];
-const COUNTRIES: [Schemas["HrCountry"], string][] = [["MY", "Malaysia"], ["SG", "Singapore"], ["ID", "Indonesia"], ["PH", "Philippines"],
-  ["TH", "Thailand"], ["VN", "Vietnam"], ["HK", "Hong Kong"], ["TW", "Taiwan"], ["CN", "China"], ["JP", "Japan"], ["KR", "South Korea"],
-  ["IN", "India"], ["AU", "Australia"], ["NZ", "New Zealand"], ["AE", "United Arab Emirates"], ["GB", "United Kingdom"], ["US", "United States"]];
 const DEFAULT_KEYWORDS = "talent acquisition, recruiter, recruitment, human resources, HR, people and culture";
 const NEEDS = "1.2.0";
 const newer = (v: string | null) => companionAtLeast(v, NEEDS);
@@ -52,6 +51,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
   const scan = useQuery({ queryKey: key, queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/hr-scan", { params: { path: { companyId: company.id } } })).scan });
   const [form, setForm] = useState({ country: "MY", keywords: DEFAULT_KEYWORDS, pages: 3 });
   const [editing, setEditing] = useState(false);
+  const favs = useFavourites();
   const apollo = useHRApollo(canUseApollo);
   const [showApollo, setShowApollo] = useState(false);
   const [apolloPerson, setApolloPerson] = useState<Person | null>(null);
@@ -105,7 +105,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
       const fresh = unwrap(await api.PUT("/v1/companies/{companyId}/hr-scan", { params: { path: { companyId: company.id } }, body: {
         linkedinCompanyId: id.id, linkedinCompanyName: id.name || company.name, linkedinCompanyUrl: page, pages: again ? again.pages : form.pages,
         keywords: again ? again.keywords : form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
-        ...(country ? { country: country as Schemas["HrCountry"] } : {}),
+        ...(country ? { country } : {}),
       } }));
       show(fresh); setEditing(false); setPicked([]); // saved even if stopped meanwhile: shown as it is, to resume
       if (st.stopped) return;
@@ -209,7 +209,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           <label className="field">Country
             <select value={form.country} onChange={(e) => { setForm({ ...form, country: e.target.value }); }}>
               <option value="">Anywhere</option>
-              {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              <CountryOptions fav={favs.of("country")} usual={FIND_HR_USUAL} without={NO_LINKEDIN_NUMBER} />
             </select>
           </label>
           <label className="field grow">Job titles (comma between)
