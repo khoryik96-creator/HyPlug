@@ -27,10 +27,10 @@ import (
 )
 
 // readingKinds are the jobs of a CV's reading (its text, then its details).
-var readingKinds = []api.JobKind{
-	api.JobKindDocumentExtractText, api.JobKindDocumentTextExtracted,
-	api.JobKindDocumentParseCv, api.JobKindDocumentCvParsed,
-}
+var readingKinds = append([]api.JobKind{api.JobKindDocumentExtractText, api.JobKindDocumentTextExtracted}, detailKinds...)
+
+// detailKinds are those of the second half: how they read is decided.
+var detailKinds = []api.JobKind{api.JobKindDocumentParseCv, api.JobKindDocumentCvParsed}
 
 // What people are told (the column allows 300 characters for parse_error).
 const (

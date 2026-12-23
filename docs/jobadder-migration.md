@@ -402,6 +402,14 @@ has a test with a counting fake provider or on the queued work itself,
 meaning) run at the lowest priority, so a CV uploaded meanwhile is read next,
 not after 80,000 others.
 
+**How long it takes** (measured with 600 made-up two-page CVs, one in five a
+Word file, on 4 cores shared with other work, one AI worker): the archive's CV
+check read 373 a minute; bringing people in and reading their CVs 316 a
+minute; reading them by meaning about 150 a minute beside that and 284 a minute
+after it. For 80,000 people: about 4 hours for the CV check, and about 7 hours
+from bringing them in until all are found by meaning. Scans and photos take
+longer (OCR). A CV uploaded meanwhile was read within 0.4 to 1.3 seconds.
+
 ## Implemented: cleaning up the contacts before they go live (1.226.0)
 
 Of the ~30,000 contacts JobAdder kept, many have left their company, moved

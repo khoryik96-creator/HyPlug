@@ -289,12 +289,14 @@ func (q *Queries) JobadderCvAINeed(ctx context.Context) (JobadderCvAINeedRow, er
 
 const jobadderCvAIPromised = `-- name: JobadderCvAIPromised :one
 SELECT coalesce(sum(greatest(b.tokens - b.tokens_used, 0)), 0)::bigint FROM jobadder_cv_ai_budget b
-WHERE EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id AND r.status IN ('extracting', 'reading'))
+WHERE EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id AND r.status IN ('extracting', 'reading')
+              AND r.queued_at > now() - interval '24 hours')
   OR (b.created_at > now() - interval '5 minutes' AND NOT EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id))
 `
 
 // What budgets still being read have left: spoken for (also one just given,
-// whose résumés are being queued).
+// whose résumés are being queued). A reading queued a day ago is stuck, and
+// holds nothing up (as readStuckAfter).
 func (q *Queries) JobadderCvAIPromised(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, jobadderCvAIPromised)
 	var column_1 int64

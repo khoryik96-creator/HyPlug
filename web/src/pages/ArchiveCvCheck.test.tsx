@@ -98,7 +98,7 @@ describe("the archive's CV check page", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Have the paid AI read some of them too" }));
     const many = screen.getByRole("spinbutton", { name: "How many résumés" });
     expect((many as HTMLInputElement).value).toBe("108"); // at most a quarter of what is left
-    expect(screen.getByText("About 367,200 tokens, of 1,600,000 left this month. It stops at 397,200; the free rules read the rest.")).toBeTruthy();
+    expect(screen.getByText("About 367,000 tokens, of 1,600,000 left this month. It stops at 397,200; the free rules read the rest.")).toBeTruthy();
     expect(screen.getByText(/most recently active in JobAdder come first\. About 3,400 tokens a résumé, worked out from how long they are\./)).toBeTruthy();
     fireEvent.change(many, { target: { value: "5000" } });
     expect(screen.getByText("Between 1 and 461: that is what is left of this month's AI.")).toBeTruthy();

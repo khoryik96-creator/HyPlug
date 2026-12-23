@@ -10,6 +10,7 @@ package documents
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -38,6 +39,11 @@ func (i *Imported) keep(ctx context.Context, q *store.Queries, documentID string
 func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, known Imported) (documentID string, undo func(), err error) {
 	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
 }
+
+// readWithAI says whether the paid AI had a part in what a reading found
+// (its parser, e.g. rules@17+ai-history): an import's too, when what it
+// answered in the archive was given back.
+func readWithAI(parser *string) bool { return parser != nil && strings.Contains(*parser, "+ai") }
 
 // rankOf is where a CV's jobs go in the queue: an import's after everyone's
 // own work.

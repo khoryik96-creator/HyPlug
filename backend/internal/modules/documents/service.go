@@ -309,11 +309,19 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string, autom
 		if !hasText(row.ExtractedText) && !retryText {
 			return apperr.New(api.ErrorCodeDOCUMENTHASNOTEXT, "This document has no text to read yet.")
 		}
-		if row.ReadFree && !automatic { // even while it waits its turn: read with the AI once its text is out
-			if err := q.ReadWithAI(ctx, id); err != nil {
+		if row.ReadFree && !automatic {
+			// Even while its text is being taken out: read with the AI after. While the
+			// free rules read its details, it stays theirs, to be asked for again then.
+			rules, err := jobqueue.Active(ctx, tx, detailKinds, "documentId", id)
+			if err != nil {
 				return err
 			}
-			row.ReadFree = false
+			if !rules {
+				if err := q.ReadWithAI(ctx, id); err != nil {
+					return err
+				}
+				row.ReadFree = false
+			}
 		}
 		// Asked again while it is read (a second click, two people): the
 		// reading under way answers both, never a second job.
@@ -368,7 +376,7 @@ func fromRow(r store.Document) Document {
 		ContentType: r.ContentType, SizeBytes: r.SizeBytes, SHA256: r.Sha256, Status: r.Status,
 		Extractor: r.Extractor, ErrorMessage: r.ErrorMessage, Warnings: r.ExtractionWarnings,
 		ParseStatus: r.ParseStatus, ParseError: r.ParseError, PdfStatus: r.PdfStatus, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		Main: r.IsMain, UploadedAs: r.Source, FreeReading: r.ReadFree,
+		Main: r.IsMain, UploadedAs: r.Source, FreeReading: r.ReadFree && !readWithAI(r.Parser),
 		ReadOutdated: r.Source != "formatted" && r.ParseStatus != nil && *r.ParseStatus == string(api.DocumentParseStatusParsed) &&
 			ReadByOlderRules(r.Parser),
 	}

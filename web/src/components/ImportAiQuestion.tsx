@@ -2,7 +2,7 @@
 // them with the company's AI would take more than a quarter of what is left
 // of the month, say so before anything starts, and offer the free rules.
 import { api, type Schemas, unwrap } from "../api/client";
-import { allTokens } from "../pages/aiUsage/format";
+import { aboutTokens } from "../pages/aiUsage/format";
 
 export type AiUse = Schemas["CvImportAiUse"];
 
@@ -21,7 +21,7 @@ export function aiUseText(use: AiUse): string {
   const left = use.percentOfLeft >= 100 ? "all that is left of it" : `${use.percentOfLeft}% of what is left of it`;
   const month = use.percentOfMonth === null ? left.replace("of it", "of this month's AI")
     : use.percentOfMonth > 100 ? `more than a whole month's AI, and ${left}` : `${use.percentOfMonth}% of the month's AI, and ${left}`;
-  return `about ${allTokens(use.tokens)} tokens: ${month}`;
+  return `about ${aboutTokens(use.tokens)} tokens: ${month}`;
 }
 
 export function ImportAiQuestion({ files, use, onChoose, onCancel }: {

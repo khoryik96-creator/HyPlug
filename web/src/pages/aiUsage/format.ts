@@ -68,6 +68,11 @@ export function allTokens(n: number): string {
   return whole.format(n);
 }
 
+/** An estimate, to three figures: "about 467,000", never "about 466,622". */
+export function aboutTokens(n: number): string {
+  return whole.format(Number(n.toPrecision(3)));
+}
+
 function monthDate(month: string): Date {
   const [y = "1970", m = "1"] = month.split("-");
   return new Date(Date.UTC(Number(y), Number(m) - 1, 1));

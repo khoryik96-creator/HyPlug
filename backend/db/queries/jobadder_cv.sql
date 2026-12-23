@@ -175,10 +175,12 @@ SELECT b.cvs, b.tokens, b.tokens_used, b.created_at,
 FROM jobadder_cv_ai_budget b ORDER BY b.created_at DESC, b.id DESC LIMIT 1;
 
 -- What budgets still being read have left: spoken for (also one just given,
--- whose résumés are being queued).
+-- whose résumés are being queued). A reading queued a day ago is stuck, and
+-- holds nothing up (as readStuckAfter).
 -- name: JobadderCvAIPromised :one
 SELECT coalesce(sum(greatest(b.tokens - b.tokens_used, 0)), 0)::bigint FROM jobadder_cv_ai_budget b
-WHERE EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id AND r.status IN ('extracting', 'reading'))
+WHERE EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id AND r.status IN ('extracting', 'reading')
+              AND r.queued_at > now() - interval '24 hours')
   OR (b.created_at > now() - interval '5 minutes' AND NOT EXISTS (SELECT 1 FROM jobadder_cv_reading r WHERE r.ai_budget_id = b.id));
 
 -- A reading's result is in: what it spent, in place of what it held.

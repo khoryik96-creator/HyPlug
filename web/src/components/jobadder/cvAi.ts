@@ -3,7 +3,7 @@
 // the archive is free: HyPlug's rules read every résumé. The AI reads only
 // as many as an owner or admin chooses, within a budget the server keeps.
 import { api, type Schemas, unwrap } from "../../api/client";
-import { aiMoney, allTokens } from "../../pages/aiUsage/format";
+import { aboutTokens, aiMoney, allTokens } from "../../pages/aiUsage/format";
 import { cvCheckKey } from "./cvCheck";
 
 export type CvAi = Schemas["JobadderCvAi"];
@@ -24,12 +24,12 @@ export function chosenCvs(typed: string, ai: Pick<CvAi, "maxCvs">): number | nul
 export function costText(cvs: number, ai: CvAi): string {
   const tokens = cvs * ai.tokensPerCv;
   const price = ai.pricePerCv === null ? "" : ` (about ${aiMoney((cvs * Number(ai.pricePerCv)).toFixed(2), ai.currency)})`;
-  return `About ${allTokens(tokens)} tokens${price}, of ${allTokens(ai.leftTokens)} left this month. It stops at ${allTokens(tokens + ai.spareTokens)}; the free rules read the rest.`;
+  return `About ${aboutTokens(tokens)} tokens${price}, of ${allTokens(ai.leftTokens)} left this month. It stops at ${allTokens(tokens + ai.spareTokens)}; the free rules read the rest.`;
 }
 
 /** Where what one résumé takes comes from. */
 export function measuredText(ai: Pick<CvAi, "measured" | "tokensPerCv">): string {
-  const each = `About ${allTokens(ai.tokensPerCv)} tokens a résumé`;
+  const each = `About ${aboutTokens(ai.tokensPerCv)} tokens a résumé`;
   return ai.measured === "company" ? `${each}: your company's own average.` : `${each}, worked out from how long they are.`;
 }
 

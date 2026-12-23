@@ -240,7 +240,6 @@ func TestOneImportedCVIsReadWithTheAIOnlyWhenAPersonAsks(t *testing.T) {
 	require.NoError(t, err)
 	ai := newCountingAI(t, a, tenant.ID)
 	dana := a.bringIn(rec, archivePerson(t, tenant.ID, "61"))
-	ai.work()
 	cv := func() api.Document {
 		t.Helper()
 		var docs api.DocumentList
@@ -248,6 +247,16 @@ func TestOneImportedCVIsReadWithTheAIOnlyWhenAPersonAsks(t *testing.T) {
 		require.Len(t, docs.Items, 1)
 		return docs.Items[0]
 	}
+	// Asked for while the free rules are at its details: their reading ends as
+	// it began, and the CV still says so, so it can be asked for again.
+	text, ok := claimAIJobOfKind(t, ai.conn, tenant.ID, api.JobKindDocumentExtractText)
+	require.True(t, ok)
+	ai.do(text)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/documents/"+cv().Id+"/parse", rec, nil).Status)
+	ai.work()
+	assert.Equal(t, 1, ai.done[api.JobKindDocumentParseCv])
+	assert.Empty(t, ai.paid)
 	require.NotNil(t, cv().FreeReading)
 	assert.True(t, *cv().FreeReading)
 
