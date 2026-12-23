@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.260.1
 
-- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info or coming from Recruiter. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.
+- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.
 - Update the LinkedIn companion to 1.25.4 for this (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. When it is not sure, it says so: open the profile in a new tab and press Connect there.
 
 ## 1.260.0
