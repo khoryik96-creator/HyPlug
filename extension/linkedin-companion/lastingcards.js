@@ -18,8 +18,8 @@
   const {compact, lower, own, suggests, bare, named, MUTUAL, NOTHING} = L;
   const COUNT = /^(?:about |showing )?[\d,.]+[km]?\+? (?:\w+ )?results?\b/i;
   const RESPELT = /^\W*(?:showing results for|did you mean|search instead for|including results for)\b/i; // LinkedIn searched for other words
-  const PAID = /^(?:promoted|sponsored|ad|advertisement)$/i; // (LinkedIn's jobs are results, promoted or not)
-  const LONE = /^(?:promoted|sponsored|ads?)$/i; // a badge on one card, the head of several
+  const ASKS = /\?$|\bfeedback\b/i; // "Are these results helpful?", between two of them: heads no list
+  const LONE = /^(?:promoted|sponsored|ads?)$/i; // a badge on one card, the head of several (LinkedIn's jobs are results, promoted or not)
 
   const after = (link, i) => link.block.from > i;
   /** The heads on the page and what each governs: [{line, block, end, no}] (no: what LinkedIn suggests). links: of the kind looked for. */
@@ -29,7 +29,7 @@
       if (l.control || l.said && !suggests(l.text)) continue;
       const no = suggests(l.text) || LONE.test(l.text);
       if (!no && !(l.heading || l.bold)) continue;
-      if (!no && (inCard(l) || own(l.text) && !COUNT.test(l.text) || l.links.some(k => links.includes(k)))) continue;
+      if (!no && (ASKS.test(l.text) || inCard(l) || own(l.text) && !COUNT.test(l.text) || l.links.some(k => links.includes(k)))) continue;
       const block = l.said ? l.up : L.smallest(l.up, b => L.linksOf(page, b).some(k => links.includes(k)));
       if (!block) continue;
       const here = L.linksOf(page, block).filter(k => links.includes(k)), several = new Set(here.map(k => k.to.key)).size > 1;
@@ -73,7 +73,7 @@
       if (!block) continue;
       const its = L.linksOf(page, block).filter(x => among.has(x));
       its.forEach(x => taken.add(x));
-      if (!kinds.includes('job') && L.linesOf(page, block).some(l => PAID.test(l.text))) continue; // an advert among the results
+      if (!kinds.includes('job') && L.linesOf(page, block).some(l => LONE.test(l.text))) continue; // an advert among the results
       found.push({key: k.to.key, to: k.to, links: its, block});
     }
     // A line after a card's first link, in that card, is the card's own; any other that heads a list, and is not about the search, is unknown.
@@ -82,7 +82,9 @@
     const free = found.filter(c => !others.some(h => governs(h, c.links[0])));
     if (!free.length && found.length) return {refused: 'a list under a head it does not know'};
     if (columns(free)) return {refused: 'two lists side by side'};
-    return {cards: free, suggested: links.length - mine.length};
+    // Under a head it does not know: neither given nor held to be no result (secondway.js keeps today's reader's).
+    const unread = found.filter(c => !free.includes(c)).map(c => c.to.url);
+    return {cards: free, unread, suggested: links.length - mine.length};
   }
   /** Cards in columns of their own, one after the other: two lists, whatever their heads (a grid's go to and fro). */
   function columns(list) {

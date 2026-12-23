@@ -127,7 +127,8 @@
       const called = name(a.name, b.name, args.url);
       if (!called) return NEITHER;
       // A fact only today's reader found stands in no run of the company's own facts: not taken.
-      const now = Object.fromEntries(['industry', 'size', 'website', 'headquarters', 'about'].map(k => [k, lower(a[k]) === lower(b[k]) || k === 'size' && !b.size ? a[k] : b[k]]));
+      const site = v => lower(v).replace(/^https?:\/\/(?:www\.)?|\/+$/g, ''), same = k => (k === 'website' ? site(a[k]) === site(b[k]) : lower(a[k]) === lower(b[k]));
+      const now = Object.fromEntries(['industry', 'size', 'website', 'headquarters', 'about'].map(k => [k, same(k) || (b.unsure || []).includes(k) ? a[k] : b[k]]));
       return changed(a, {name: called, ...now});
     },
     company_search: (a, b) => (b.empty || a.empty ? (!!a.empty === !!b.empty ? TODAY(a) : b.empty ? SECOND(b) : NEITHER) : lists(a, b, 'companies', 'name', ['subtitle'])),
@@ -173,7 +174,7 @@
         if (now) first = now;
       }
       const got = await ask(tabId, spec);
-      if (got.partial) { if (++partial === LOOKS) return NEITHER; settled(null); continue; }
+      if (got.partial) { if (++partial === LOOKS) return spec.read === 'employment' ? NEITHER : TODAY(first); settled(null); continue; }
       if (!got.value) { if (n >= 1 || !right(first)) return once(spec.read, first); settled(null); continue; }
       const whose = weigh(spec.read, first, got.value, spec.args);
       if (whose.by === 'today') return whose;

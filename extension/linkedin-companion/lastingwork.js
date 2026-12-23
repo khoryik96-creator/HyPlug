@@ -110,7 +110,7 @@
   L.reads.experience = (args, page) => {
     const got = experience(page, args.url);
     if (got.refused) return got;
-    return got.entries.some(e => e.partial) ? drawing : {value: {roles: held(got, L.address(args.left || 'x:')?.key)}};
+    return got.entries.some(e => e.partial && e.roles.some(r => r.current)) ? drawing : {value: {roles: held(got, L.address(args.left || 'x:')?.key)}};
   };
   /** The roles held now, at a company with a page, but for one at the company they left: three at most. */
   function held(got, left) {

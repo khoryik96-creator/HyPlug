@@ -35,8 +35,7 @@
     if (list.refused) return list;
     if (!list.cards.length) return L.nothing(page, []) ? {value: {people: [], signature: '', empty: true, hasNext: false}} : refuse('no result');
     if (L.nothing(page, list.cards)) return refuse('it says it found nothing, and shows people', true);
-    const people = [], seen = new Set();
-    const unread = [];
+    const people = [], seen = new Set(), unread = [...list.unread];
     for (const card of list.cards) {
       if (seen.has(card.key)) continue;
       const name = L.nameOf(page, card), [title, place] = name ? L.saysAfter(page, card, name, 2) : [];
@@ -46,7 +45,7 @@
       if (matched.length) people.push({url: card.to.url, name: name.name.slice(0, 200), title: title.text.slice(0, 500), location: isPlace(place) ? place.text.slice(0, 240) : '', matched: matched.join(', ')});
       if (seen.size >= 40) break;
     }
-    if (!seen.size || unread.length > seen.size / 2) return refuse('its results do not say who they are for sure');
+    if (!seen.size || unread.length - list.unread.length > seen.size / 2) return refuse('its results do not say who they are for sure');
     const n = Number(new URLSearchParams(location.search).get('page')) || 1;
     return {value: {people, signature: [...seen].join('|'), empty: false, hasNext: L.goesOn(page, n) === true, ...(unread.length ? {unread} : {})}};
   };

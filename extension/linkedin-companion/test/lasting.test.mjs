@@ -144,3 +144,10 @@ test('its files stay small, need nothing LinkedIn names in its markup, and touch
     assert.doesNotMatch(code.replace(/\[componentkey\^="pages\.topCard\."\]/, ''), /querySelector(?:All)?\(['"`][^'"`]*[.#[]/, `${file}: found by a class, an id or an attribute`);
   }
 });
+
+test('a line of LinkedIn\'s between two results heads no list; a list under a head it does not know is said to be unread', async () => {
+  const one = card('dana-lim', 'Dana Lim', 'HR Manager', 'Klang'), two = card('arif-rahman', 'Arif Rahman', 'HR Executive', 'Shah Alam');
+  assert.equal((await found(`<div>${one}<div><h3>Are these results helpful?</h3></div>${two}</div>`)).length, 2);
+  const r = await (await on(SEARCH, 'hr | Search | LinkedIn', `<div><div>${one}</div><div><h2>Worth a look</h2>${two}</div></div>`)).ask('people_search', asked);
+  assert.deepEqual([r.value.people.map(p => p.name), r.value.unread], [['Dana Lim'], [`${L}/in/arif-rahman`]]);
+});

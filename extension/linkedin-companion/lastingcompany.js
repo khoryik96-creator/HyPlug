@@ -94,12 +94,13 @@
     if (c.refused) return c;
     const mine = page.lines.filter(l => !l.said && !l.control && c.own(l)), run = facts(mine);
     if (!run) return refuse('its facts are not on the page');
-    const out = {};
+    const out = {}, unsure = []; // unsure: a label is there, and what follows it is not such a value
     for (const [label, ok] of [['industry', v => !/^\d|https?:/.test(v)], ['company size', v => /^\d.*employees?\b/i.test(v)], ['website', v => URLISH.test(v)], ['headquarters', v => !URLISH.test(v)]]) {
       const its = run.entries.filter(e => e.label === label || label === 'industry' && e.label === 'industries');
       if (its.length > 1) return refuse(`two lines for ${label}`, true);
       const v = its[0]?.values[0] || '';
       out[label] = v && ok(v) && v.length <= 200 ? v : '';
+      if (its.length && !out[label]) unsure.push({'company size': 'size'}[label] || label);
     }
     const size = /^[\d,.+km\s–-]+employees?/i.exec(out['company size'])?.[0] || '';
     const before = mine.slice(0, run.at), head = before.findLastIndex(l => /^(?:overview|about us)$/i.test(l.text) && l !== c.line);
@@ -108,7 +109,7 @@
     const last = text.findLastIndex(t => /[.!?…]["'”’)]?$/.test(t) || t.split(' ').length > 8);
     if (last >= 0 && text.slice(last + 1).every(t => t.split(' ').length <= 6)) text = text.slice(0, last + 1);
     const about = compact(text.join(' '));
-    return {value: {name: c.name.slice(0, 200), industry: out.industry, size, website: out.website, headquarters: out.headquarters, about: about.slice(0, 4000)}};
+    return {value: {name: c.name.slice(0, 200), industry: out.industry, size, website: out.website, headquarters: out.headquarters, about: about.slice(0, 4000), ...(unsure.length ? {unsure} : {})}};
   };
 
   // ---- The companies a search found
@@ -120,8 +121,7 @@
     if (list.refused) return list;
     // Nothing found, or another spelling's results: no company of this name.
     if (L.nothing(page, list.cards) || L.respelt(page)) return {value: {companies: [], empty: true}};
-    const companies = [], seen = new Set();
-    const unread = [];
+    const companies = [], seen = new Set(), unread = list.unread.map(u => `${u}/`);
     for (const card of list.cards) {
       if (card.to.kind !== 'company' || seen.has(card.key)) continue;
       const name = L.nameOf(page, card);
@@ -132,7 +132,7 @@
       companies.push({url: `${card.to.url}/`, name: name.name.slice(0, 200), subtitle: (line?.text || '').slice(0, 300)});
       if (companies.length >= 10) break;
     }
-    if (!companies.length || unread.length > companies.length / 2) return refuse('no result says its name for sure');
+    if (!companies.length || unread.length - list.unread.length > companies.length / 2) return refuse('no result says its name for sure');
     return {value: {companies, empty: false, ...(unread.length ? {unread} : {})}};
   };
   L.company = company;

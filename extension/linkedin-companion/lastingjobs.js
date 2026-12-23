@@ -48,8 +48,7 @@
     const base = {url: location.href, page: Number(new URLSearchParams(location.search).get('start') || 0) / 25 + 1 | 0, atBottom: true};
     if (!list.cards.length) return L.nothing(page, []) ? {value: {...base, jobs: [], signature: '', empty: true, loading: false, hasNext: false}} : refuse('no job with a link of its own');
     if (L.nothing(page, list.cards)) return refuse('it says it found nothing, and shows jobs', true);
-    const jobs = [], seen = new Set();
-    const unread = [];
+    const jobs = [], seen = new Set(), unread = [...list.unread];
     const first = wholeLinks(page, list.cards);
     for (const card of list.cards) {
       if (seen.has(card.key)) continue;
@@ -61,7 +60,7 @@
         date_posted: '', date_posted_estimate: posted(words), description: words.slice(0, 6500), description_truncated: true});
       if (jobs.length >= 40) break;
     }
-    if (!jobs.length || unread.length > jobs.length / 2) return refuse('its jobs do not say what they are for sure');
+    if (!jobs.length || unread.length - list.unread.length > jobs.length / 2) return refuse('its jobs do not say what they are for sure');
     return {value: {...base, jobs, ...(unread.length ? {unread} : {}), empty: false, loading: false, signature: jobs.map(j => j.url).join('|'), hasNext: L.goesOn(page, base.page) === true}};
   };
   /**
