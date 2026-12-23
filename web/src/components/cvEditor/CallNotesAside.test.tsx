@@ -99,7 +99,7 @@ it("shows the salary given on an update call under it, one without having none (
   const [latest, before] = screen.getAllByRole("article");
   expect(latest?.textContent).toContain("RM 11,000 / month");
   expect(before?.textContent).not.toMatch(/salary/i);
-  const asked = get.mock.calls.find((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls")?.[1];
+  const asked = (get.mock.calls as unknown[][]).find((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls")?.[1];
   expect(asked, "their update calls too").toMatchObject({ params: { query: { includeUpdateCalls: true } } });
 });
 
