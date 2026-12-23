@@ -23,7 +23,9 @@ import (
 )
 
 // Previews from before PDFs were compared with their Word file may lack most
-// of a formatted CV: the worker's upkeep has them made again on its own.
+// of a formatted CV: the worker's upkeep has them made again on its own. The
+// tests of it do not run in parallel: a round of the upkeep is for every
+// company, so one test's would queue another's.
 
 var pdfBefore, pdfAfter = []byte("%PDF-1.4 one page of three"), []byte("%PDF-1.4 all three pages")
 
@@ -144,7 +146,6 @@ func (a *testApp) pdfAnswer(tenantID string, result api.DocumentPdfRenderedJob) 
 // About box too), also at a company without a job. The old preview is there
 // until the new one is saved, then its file goes; none is made again twice.
 func TestPreviewsOfFormattedCVsAreMadeAgainOnTheirOwn(t *testing.T) {
-	t.Parallel()
 	p := newPdfAgain(t)
 	dana, danaFile := p.edited("Dana")
 	mei, _ := p.edited("Mei")
@@ -170,7 +171,7 @@ func TestPreviewsOfFormattedCVsAreMadeAgainOnTheirOwn(t *testing.T) {
 // A company may hold thousands of formatted CVs: 40 of their previews are on
 // their way at a time, those of CVs edited in the Word-like editor first,
 // even when newer ones wait.
-func TestFortyPreviewsAreMadeAgainAtATimeThoseEditedInWordFirst(t *testing.T) { // not parallel: another test's upkeep is for every company
+func TestFortyPreviewsAreMadeAgainAtATimeThoseEditedInWordFirst(t *testing.T) {
 	p := newPdfAgain(t)
 	edited, _ := p.edited("Dana")
 	uploaded, _ := p.uploaded("Arif")
@@ -186,7 +187,7 @@ func TestFortyPreviewsAreMadeAgainAtATimeThoseEditedInWordFirst(t *testing.T) { 
 
 // What a recruiter asks for never waits behind previews made again on their
 // own, which come in turn: those named first, then the newest.
-func TestARecruitersOwnPreviewNeverWaitsBehindThoseMadeAgain(t *testing.T) { // not parallel either
+func TestARecruitersOwnPreviewNeverWaitsBehindThoseMadeAgain(t *testing.T) {
 	p := newPdfAgain(t)
 	ctx := context.Background()
 	arif, _ := p.uploaded("Arif")
@@ -203,19 +204,23 @@ func TestARecruitersOwnPreviewNeverWaitsBehindThoseMadeAgain(t *testing.T) { // 
 	assert.Equal(t, 0, round(), "one at a time: it is still on its way")
 	assert.Equal(t, []string{arif}, p.renders())
 
-	own := p.uploadFormatted(p.token, p.createCandidate(p.token, map[string]any{"firstName": "Dana"}).Id, "Dana.docx", agencyCV(t)).Id
+	upload := func(name string) string {
+		return p.uploadFormatted(p.token, p.createCandidate(p.token, map[string]any{"firstName": name}).Id, name+".docx", agencyCV(t)).Id
+	}
+	own := upload("Dana")
 	assert.Equal(t, []string{own, arif}, p.renders(), "asked for later, made first")
 	p.exec(`UPDATE job SET status = 'dead', finished_at = now(), last_error = $2, payload = jsonb_set(payload, '{downloadUrl}',
 		to_jsonb(regexp_replace(payload->>'downloadUrl', 'sig=[0-9a-f]+', 'sig=' || repeat('0', 64))))
 		WHERE kind = 'document.render_pdf' AND payload->>'documentId' = $1`, arif, linkExpired)
 	runCoreJobsUntilIdle(t, p.testApp, p.tenantID)
-	assert.Equal(t, []string{own, arif}, p.renders(), "queued again with a new link: still last")
+	later := upload("Wei")
+	assert.Equal(t, []string{own, later, arif}, p.renders(), "queued again with a new link: still last")
 	p.pdfResult(p.tenantID, arif, pdfAfter, false)
 	assert.Equal(t, 1, round())
-	assert.Equal(t, []string{own, priya}, p.renders())
+	assert.Equal(t, []string{own, later, priya}, p.renders())
 	p.pdfResult(p.tenantID, priya, pdfAfter, false)
 	assert.Equal(t, 1, round())
-	assert.Equal(t, []string{own, mei}, p.renders())
+	assert.Equal(t, []string{own, later, mei}, p.renders())
 }
 
 // A preview that merely could not be made again (LibreOffice ran out of time,
@@ -223,7 +228,6 @@ func TestARecruitersOwnPreviewNeverWaitsBehindThoseMadeAgain(t *testing.T) { // 
 // tried again a day later, not every hour. One the worker made and found
 // wrong takes it away: what was there was made the same way.
 func TestAPreviewStaysWhenItCannotBeMadeAgain(t *testing.T) {
-	t.Parallel()
 	died := func(p *pdfAgain, id string) {
 		p.upkeep()
 		require.Equal(p.t, []string{id}, p.renders())
@@ -237,7 +241,6 @@ func TestAPreviewStaysWhenItCannotBeMadeAgain(t *testing.T) {
 		"by a worker from before this": func(p *pdfAgain, id string) { p.pdfAnswer(p.tenantID, failedBefore(id)) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
 			p := newPdfAgain(t)
 			id, file := p.edited("Dana")
 			tried(p, id)
@@ -252,7 +255,6 @@ func TestAPreviewStaysWhenItCannotBeMadeAgain(t *testing.T) {
 		})
 	}
 	t.Run("made, but wrong", func(t *testing.T) {
-		t.Parallel()
 		p := newPdfAgain(t)
 		id, file := p.edited("Dana")
 		p.pdfResult(p.tenantID, id, nil, true)
@@ -274,7 +276,6 @@ func failedBefore(id string) api.DocumentPdfRenderedJob {
 // While the server is updated, a worker from before may still answer: its PDF
 // was not compared with the Word file, so it is not taken for one that was.
 func TestAPreviewFromAWorkerThatDoesNotCompareIsMadeAgain(t *testing.T) {
-	t.Parallel()
 	p := newPdfAgain(t)
 	id := p.uploadFormatted(p.token, p.createCandidate(p.token, map[string]any{"firstName": "Dana"}).Id, "Dana.docx", agencyCV(t)).Id
 	p.pdfAnswer(p.tenantID, api.DocumentPdfRenderedJob{DocumentId: id, Error: nullable.NewNullNullable[string](),
@@ -289,7 +290,6 @@ func TestAPreviewFromAWorkerThatDoesNotCompareIsMadeAgain(t *testing.T) {
 // "Make the PDF again" also works for a preview from before, which is shown
 // until the new one is saved; one that was compared is left as it is.
 func TestAPreviewFromBeforeCanBeMadeAgainOnRequest(t *testing.T) {
-	t.Parallel()
 	p := newPdfAgain(t)
 	id, _ := p.uploaded("Dana")
 	assert.Equal(t, api.PdfStatusReady, p.makeAgain(id).PdfStatus.MustGet())
