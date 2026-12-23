@@ -24,6 +24,11 @@ number is not the top one here.
 - Every row of your Today list has Done, also in Bola's Needs you now. It takes the row off your own list only, with Undo: an offer still waits for your approval, a candidate stays where they are. It is back only for something new, such as an interview moved or another candidate waiting 7 days.
 - Done rows go to the new Archive, beside the filters: the last 30 days by day, with tasks ticked and lead follow-ups sent, and Put back. After 30 days they leave the Archive only: a task stays on its record. What to check: press Done on a few rows, then open Archive.
 
+## 1.254.4
+
+- When LinkedIn is slow or does not answer while you add a company or contact, HyPlug says so within about 10 seconds and offers Fill it in by hand, which takes you to the first empty box. You can type while it looks: nothing you typed is lost or replaced.
+- When Get PDF cannot save a LinkedIn profile, Add them by hand opens a short form with their link in it (and their name, when the link shows it). Someone already in HyPlug is named, with a link to open them. Drop their CV on their page later.
+
 ## 1.254.3
 
 - Format a CV remembers how you like it: once you choose left or justified paragraphs and how the AI summary is written, HyPlug stops asking. The next CV says "As last time", with Change beside it, on any computer and for several CVs at once.

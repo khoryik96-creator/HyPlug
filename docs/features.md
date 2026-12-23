@@ -2029,15 +2029,39 @@ for each of their jobs, with **Score fit** / **Score again**.
   reads LinkedIn; with the HyPlug LinkedIn companion in the recruiter's
   browser, the company's About page there is read by itself as soon as its
   LinkedIn page is in the form (name, size, website, overview; CV Studio's
-  access rules stop it at any sign-in, check or restriction; Try again after
-  a failure), and a company in HyPlug with a LinkedIn page has **Update from
-  LinkedIn** (1.212.1): what LinkedIn says replaces what differs, the name
-  staying, until Save. LinkedIn's industry is kept only as a hint.
+  access rules stop it at any sign-in, check or restriction), and a company in
+  HyPlug with a LinkedIn page has **Update from LinkedIn** (1.212.1): what
+  LinkedIn says replaces what differs, the name staying, until Save. LinkedIn's
+  industry is kept only as a hint.
   On Add company, **Find on LinkedIn** (the form's first row since 1.212.1) searches LinkedIn by the name typed
   (through the companion) and lists up to 5 companies with a ↗ link to each;
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
   company already has is named and blocks saving.
+- **When LinkedIn cannot do it, by hand** ✅ (1.254.4): wherever LinkedIn
+  helps to add someone or something (Add company and its quick form on a job
+  or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
+  one calm message says what happened, that nothing typed is lost, and offers
+  the way on: **Fill it in by hand** puts the cursor in the form's first empty
+  box (opening More details only when every box in sight is filled; after a
+  search, not the LinkedIn page, which LinkedIn could not find), with the
+  name looked for on LinkedIn in Name when that is empty or holds an earlier
+  spelling nobody typed there; **Try again** comes
+  second. After a wrong pick, how a search for another company went is said
+  too, and by hand then takes out the picked company's page and what it filled
+  in, never what was typed. A reason is given only when the person can do
+  something about it: sign in to LinkedIn when it asks for that, check the
+  sign-in when the companion's tab was moved away or the page not confirmed,
+  look at LinkedIn when it shows a limit, refresh the page, wait for another
+  check. The same message covers no company found by the name, and a
+  companion that is missing or too old (setting it up comes second). The form
+  is never locked while LinkedIn is read, and an answer fills only empty
+  boxes (**Update from LinkedIn**, on a company or contact in HyPlug, replaces
+  what differs but not what was typed since the click). After 10 seconds it says LinkedIn is slow; HyPlug gives up after 35
+  seconds for a search or a company's page, 45 for a contact's profile (two
+  pages) and 100 for a profile's PDF, stops the companion's work so it is free
+  for the next one, and leaves a late answer unused. The failure still goes to
+  Settings › Problems.
 - **AI industry pick** ✅: a new company without an industry is given the
   closest of the agency's industries or subindustries (Settings, Industries),
   picked by the AI from its name, website, what it says of itself (its
@@ -2995,7 +3019,8 @@ the ad you are viewing, and AI-suggested titles.
   that may be theirs are offered, the one with the same LinkedIn page first
   (then similar names). Editing a contact with a LinkedIn profile offers
   **Update from LinkedIn** (1.212.1): their job title there now replaces the
-  one in the form (a name already there stays) until Save.
+  one in the form (a name already there stays, and a job title typed since the
+  click) until Save.
   An email that belongs to a contact already is flagged as you type it. Once
   saved, a contact with no email gets one guessed from colleagues' (then
   verified like every new address), and their time at the company is checked
@@ -4458,6 +4483,22 @@ recruiter may see), and shows them instead, with **Import anyway** (a LinkedIn
 PDF rarely has an email to join them by). At a sign-in or check page, on
 another profile, or when LinkedIn shows no Save to PDF, it stops and says so,
 and how to save the PDF by hand.
+**By hand, when LinkedIn cannot give the PDF (1.254.4):** the message then
+(also when LinkedIn is slow, or there is no companion and a link is pasted)
+offers **Add them by hand** to those who may add candidates
+(`candidates:create`; others are told who can allow it): a short form with the
+link in it, the first and last name when the link's own words are plainly a
+name (`dana-lim-4b7a2191` is Dana Lim), email, phone, current title and
+company, location, the source (LinkedIn) and whatever Settings makes mandatory
+(for a role that may not read Settings, what a save says is missing). As on
+Edit profile, what is missing is said under its own box.
+It saves as any candidate does (`POST /v1/candidates`): someone already in
+HyPlug by email, LinkedIn profile, or phone and name is named with a link, the
+form kept; then their page opens, where a CV can be dropped later (with files
+waiting to import, a link to their page instead, so the files stay). The form
+also opens from an address, `#/candidates?add=hand&linkedin=<link>`: only a
+`linkedin.com/in/…` link is taken, shown as text and never opened. There is no
+button for it elsewhere: candidates come from CVs.
 Each file becomes a candidate named after
 the file, owned by whoever imported it, and is read like any CV; when the
 reading is done the candidate is filled in from it: name, email, phone,

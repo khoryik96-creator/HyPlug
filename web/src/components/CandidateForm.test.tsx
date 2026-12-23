@@ -111,6 +111,17 @@ describe("candidate form", () => {
     expect(note.getAttribute("aria-describedby")).toBe(message.id);
   });
 
+  it("says a mandatory notice period or work authorization is missing under its box, not again below", async () => {
+    vi.spyOn(api, "PATCH").mockResolvedValue(failure("VALIDATION_FAILED", "Some fields are invalid.",
+      { fields: ["noticePeriod", "workAuthorization"].map((field) => ({ field, message: "is mandatory in your company's settings" })) }));
+    renderWithClient(<CandidateForm candidate={testCandidate()} onDone={vi.fn()} />);
+    change("Current title", "Senior Accountant");
+    save();
+    const said = await screen.findAllByText("is mandatory in your company's settings");
+    expect(said.map((e) => e.closest(".field")?.querySelector("label, span")?.textContent)).toEqual(["Work authorization", "Notice period"]);
+    expect(screen.getByRole("alert").textContent).not.toContain("noticePeriod");
+  });
+
   it("lists messages that no field shows, so a failed save is never silent", async () => {
     vi.spyOn(api, "PATCH").mockResolvedValue(invalidField("body", "The request body could not be read."));
     renderWithClient(<CandidateForm candidate={testCandidate()} onDone={vi.fn()} />);

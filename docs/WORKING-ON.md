@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Contact details in formatted CVs (1.254.5 fix, then 1.254.6 cleans the CVs already made)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/cv-contact-leak (then claude/cv-contact-cleanup)
+- Touches: ai/src/hiringplug_ai/cvstudio*.py, jobs/format_studio.py, jobs/render_studio.py; then cvformats module and its screens
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (urgent, owner's request)
+- Next: review, checks, merge, server update; then the clean-up of formatted CVs made before it.
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
@@ -67,14 +75,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: a search for "business analyst" puts business analysts first, not newest first, and heads and C-level apart below. Measured on made-up candidates, tests, review, PR, merge when green.
-
-### LinkedIn fails while adding a company, contact or candidate: fill it in by hand (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/linkedin-by-hand
-- Touches: web/src/components CompanyForm, CompanyLinkedinFind, CompanyLinkedinFill, LinkedinPageFinder, LeadCompanyChoice, ContactFromLinkedin, LinkedInImport, CvImports, CandidateForm (opened with a LinkedIn link)
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: a LinkedIn search or read that fails or takes long says so kindly and offers to fill the form in by hand, what was typed kept. Tests, screenshots, review, PR, merge when green.
 
 ### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
