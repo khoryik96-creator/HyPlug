@@ -11,7 +11,7 @@ import pytest
 
 from hiringplug_ai import worker
 from hiringplug_ai.config import load_config
-from hiringplug_ai.queue import BACKGROUND, ClaimedJob
+from hiringplug_ai.queue import BACKGROUND, UPKEEP, ClaimedJob
 
 DB = {"HP_AI_DATABASE_URL": "postgresql://hp_ai:x@localhost/hiringplug"}
 
@@ -87,6 +87,37 @@ def test_an_upload_is_read_while_an_imports_cvs_wait_on_the_ai(
         release.set()
         for t in threads:
             t.join(5)
+
+
+def test_upkeep_a_few_at_a_time_goes_on_while_an_import_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Upkeep that queues its next few only once these are done (mending the
+    formatted CVs) does not go to the back of the import's queue each time."""
+    shared = Shared([job(f"imported-{n}", BACKGROUND) for n in range(12)])
+    stop = threading.Event()
+    done: list[str] = []
+    slots: set[str] = set()
+
+    def run(queue: Any, claimed: ClaimedJob, deps: Any, lease: int | None = None) -> None:
+        with shared.lock:
+            done.append(claimed.id)
+            slots.add(threading.current_thread().name)
+            if claimed.id == "imported-3":
+                shared.jobs.append(job("upkeep-1", UPKEEP))
+            elif claimed.id in ("upkeep-1", "upkeep-2"):
+                shared.jobs.append(job(f"upkeep-{int(claimed.id[-1]) + 1}", UPKEEP))
+            if len(done) == 15:
+                stop.set()
+
+    monkeypatch.setattr(worker, "process", run)
+    config = load_config({**DB, "HP_AI_CONCURRENCY": "3"})
+    _, threads = worker.general_slots(config, None, stop, queue=shared.slot)  # type: ignore[arg-type]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    stop.set()
+    assert done[4:7] == ["upkeep-1", "upkeep-2", "upkeep-3"], done
+    assert slots == {"slot-3"}, "the other slots are kept for people's own work"
 
 
 def test_one_slot_alone_takes_everything() -> None:

@@ -38,6 +38,7 @@ func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outc
 func (s *Service) bring(ctx context.Context, p authz.Principal, id string, done func(tx pgx.Tx, out Outcome) error) (Outcome, error) {
 	var out Outcome
 	var undo []func()
+	waited := done == nil // on their own, not one of a batch: whoever pressed it waits for their CV
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		row, err := q.LockJobadderPerson(ctx, id)
@@ -76,7 +77,7 @@ func (s *Service) bring(ctx context.Context, p authz.Principal, id string, done 
 			return err
 		}
 		docs := map[string]string{} // the CVs the files became, by file
-		if out.FilesAdded, out.FilesLeft, err = s.bringFiles(ctx, tx, p, id, out.CandidateID, files, docs, &undo); err != nil {
+		if out.FilesAdded, out.FilesLeft, err = s.bringFiles(ctx, tx, p, id, out.CandidateID, files, docs, waited, &undo); err != nil {
 			return err
 		}
 		if err := s.nameCorrected(ctx, tx, p, id, out.CandidateID, docs); err != nil {
@@ -91,7 +92,7 @@ func (s *Service) bring(ctx context.Context, p authz.Principal, id string, done 
 		}); err != nil {
 			return err
 		}
-		if err := s.bringAlike(ctx, tx, p, row, notes, &out, &undo); err != nil {
+		if err := s.bringAlike(ctx, tx, p, row, notes, waited, &out, &undo); err != nil {
 			return err
 		}
 		if done != nil {
@@ -151,9 +152,9 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 // rules read them (1.254.13: bringing people over uses no paid AI); what the
 // AI answered about the one read in the archive is given back, and what it
 // answers later (it was chosen for them, and still waits) goes to the CV that
-// one became (GiveAnswers, when it is in).
+// one became (GiveAnswers, when it is in). waited: AddCV's.
 func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, personID, candidateID string,
-	files []store.JobadderPersonFilesRow, docs map[string]string, undo *[]func()) (added, left int, err error) {
+	files []store.JobadderPersonFilesRow, docs map[string]string, waited bool, undo *[]func()) (added, left int, err error) {
 	var answered store.JobadderCvAnswersOfRow
 	if err := database.AsSystem(ctx, tx, p.TenantID, func() error { // kept with a CV's text, which not everyone may read
 		answered, err = store.New(tx).JobadderCvAnswersOf(ctx, personID)
@@ -184,7 +185,7 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if f.ID == answered.FileID {
 			known = Answered{TextSHA256: answered.TextSha256, Answers: answered.AiAnswers}
 		}
-		doc, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, f.FileName, data, known)
+		doc, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, f.FileName, data, known, waited)
 		if u != nil {
 			*undo = append(*undo, u)
 		}

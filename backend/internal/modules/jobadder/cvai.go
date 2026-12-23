@@ -173,8 +173,12 @@ func (s *Service) readWithAI(ctx context.Context, p authz.Principal, opts ReadOp
 			for i, r := range rows {
 				same[i] = store.JobadderPeopleToReadRow(r)
 			}
+			people, err := groupToRead(ctx, tx, same, time.Now())
+			if err != nil {
+				return err
+			}
 			var queued []string
-			for _, person := range groupToRead(same) {
+			for _, person := range people {
 				if len(chosen) == want {
 					break
 				}

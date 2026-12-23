@@ -284,8 +284,9 @@ checked against the text (values not found in it are dropped) and kept beside
 the archive person (`jobadder_cv_reading`, migration 00312, row-level security:
 `documents:read` and candidate scope All, as their files). Nobody becomes a
 candidate. A person read before is left (their newest résumé read or being
-read) unless `-again`; a newer résumé from a later import, or a reading stuck
-a day, is read at the next run; one being read is never queued twice. Each
+read) unless `-again`; a newer résumé from a later import, or a reading queued
+over a day ago with no job left to do it, is read at the next run; one being
+read, or still waiting its turn, is never queued twice. Each
 reading has its own run key, so a late result of an earlier reading (a job
 retried after the person was read again) is dropped, not saved over the newer
 one. A résumé file gone from storage fails that person alone, and the run goes
@@ -411,7 +412,10 @@ meaning) run at the lowest priority, so a CV uploaded meanwhile is read next,
 not after 80,000 others. All but one of the AI worker's general slots
 (`HP_AI_CONCURRENCY`) take none of that work, so the upload does not wait for
 one of the import's to end either, however long the paid AI takes over an
-archive résumé.
+archive résumé. HyPlug's own upkeep comes between the two. Someone brought in
+on their own is waited for: their CVs are read, and their PDF copies made, with
+people's own work. Of those brought in many at once, the CVs of whoever is
+opened move up at that moment, as does a CV, or a PDF, that is asked for.
 
 **How long it takes** (measured with 600 made-up two-page CVs, one in five a
 Word file, on 4 cores shared with other work, one AI worker): the archive's CV

@@ -19,6 +19,9 @@
 --    reaches that CV; with none to reach, the AI is not asked.
 --  * job_claim_except_kinds with a lowest priority: some of a worker's slots
 --    never take an import's work, so everyone's own never waits for it.
+--  * two indexes of the jobs under way by the document or archive person they
+--    are for: someone opening one CV moves its jobs forward, and a reading is
+--    asked for again only when it has no job left, among 80,000 waiting.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
@@ -117,7 +120,12 @@ $$;
 REVOKE ALL ON FUNCTION job_claim_except_kinds(text, text, integer, text[], smallint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION job_claim_except_kinds(text, text, integer, text[], smallint) TO hiringplug_app, hiringplug_ai;
 
+CREATE INDEX job_document_waiting_idx ON job ((payload->>'documentId')) WHERE status IN ('pending', 'running', 'held');
+CREATE INDEX job_person_waiting_idx ON job ((payload->>'personId')) WHERE status IN ('pending', 'running', 'held');
+
 -- +goose Down
+DROP INDEX IF EXISTS job_person_waiting_idx;
+DROP INDEX IF EXISTS job_document_waiting_idx;
 DROP FUNCTION IF EXISTS job_claim_except_kinds(text, text, integer, text[], smallint);
 DROP FUNCTION IF EXISTS jobadder_cv_ai_take(text, text, text, bigint);
 ALTER TABLE jobadder_cv_reading DROP COLUMN IF EXISTS document_id, DROP COLUMN IF EXISTS ai_tokens_held, DROP COLUMN IF EXISTS ai_budget_id;

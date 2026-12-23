@@ -192,19 +192,19 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	if read != nil {
 		// A text, RTF or ODT file is read here and now: no tool to run.
 		read.DocumentId = id
-		if err := s.applyExtraction(ctx, tx, tenantID, *read); err != nil {
+		if err := s.applyExtraction(ctx, tx, tenantID, *read, imported.rank()); err != nil {
 			return Document{}, key, err
 		}
 		if row, err = q.GetDocument(ctx, id); err != nil {
 			return Document{}, key, err
 		}
-	} else if err := s.queueExtraction(ctx, tx, tenantID, row); err != nil {
+	} else if err := s.queueExtraction(ctx, tx, tenantID, row, imported.rank()); err != nil {
 		return Document{}, key, err
 	}
 	// A Word, RTF or ODT CV also gets a PDF copy, so it can be previewed as it
 	// looks and sent as a PDF: a formatted CV too, made here or uploaded (1.227.1).
 	if filekind.Office(contentType) {
-		if err := s.queuePdf(ctx, tx, tenantID, Document{ID: id, FreeReading: row.ReadFree}, key); err != nil {
+		if err := s.queuePdf(ctx, tx, tenantID, id, key, imported.rank()); err != nil {
 			return Document{}, key, err
 		}
 		queued := string(api.PdfStatusQueued)
@@ -227,7 +227,8 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 
 // List returns a candidate's documents, newest first, without their text.
 // With references, reference files too (row-level security shows them only
-// to those who may read sensitive notes).
+// to those who may read sensitive notes). What is still to be made of them
+// is made with people's own work from now on (lookedAt).
 func (s *Service) List(ctx context.Context, p authz.Principal, candidateID string, references bool) ([]Document, error) {
 	var docs []Document
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -245,6 +246,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, candidateID strin
 		docs = make([]Document, len(rows))
 		for i, r := range rows {
 			docs[i] = fromRow(store.Document(r))
+		}
+		if err := lookedAt(ctx, tx, docs); err != nil {
+			return err
 		}
 		return readingJobs(ctx, tx, docs)
 	})
@@ -287,7 +291,8 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Docume
 // whose text is read here (text, RTF, ODT) only has its details read again.
 // One that came with an import is read by the free rules until a person asks
 // (automatic: HyPlug does, so it stays so); then the AI reads that one CV,
-// and nothing else paid starts from it (cvChanged).
+// and nothing else paid starts from it (cvChanged). Either way someone waits
+// for it on a page, so it goes with people's own work, not with the import's.
 func (s *Service) Parse(ctx context.Context, p authz.Principal, id string, automatic bool) (Document, error) {
 	var doc Document
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -326,13 +331,15 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string, autom
 		}
 		// Asked again while it is read (a second click, two people): the
 		// reading under way answers both, never a second job.
-		if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil || active {
-			doc = fromRow(row)
+		if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil {
 			return err
+		} else if active {
+			doc = fromRow(row)
+			return jobqueue.Raise(ctx, tx, readingKinds, "documentId", []string{id}, jobqueue.RankNormal)
 		}
 		switch {
 		case retryText: // its text could not be read: from the file again
-			if err := s.queueExtraction(ctx, tx, p.TenantID, row); err != nil {
+			if err := s.queueExtraction(ctx, tx, p.TenantID, row, jobqueue.RankNormal); err != nil {
 				return err
 			}
 			if row, err = q.RequeueExtraction(ctx, id); err != nil {
@@ -340,9 +347,9 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string, autom
 			}
 			doc = fromRow(row)
 		case filekind.ReadHere(row.ContentType):
-			err = s.queueParse(ctx, tx, p.TenantID, row)
+			err = s.queueParse(ctx, tx, p.TenantID, row, jobqueue.RankNormal)
 		default:
-			err = s.queueExtraction(ctx, tx, p.TenantID, row)
+			err = s.queueExtraction(ctx, tx, p.TenantID, row, jobqueue.RankNormal)
 			if err == nil {
 				_, err = q.QueueParse(ctx, row.ID)
 			}
@@ -362,12 +369,12 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string, autom
 
 // queueExtraction takes a stored file's text out again (then its details are
 // read, as after an upload), with a link signed now: one in an old job may
-// have expired, or come from another server.
-func (s *Service) queueExtraction(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document) error {
+// have expired, or come from another server; at rank in the queue.
+func (s *Service) queueExtraction(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document, rank int) error {
 	_, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindDocumentExtractText, api.DocumentExtractTextJob{
 		DocumentId: row.ID, DownloadUrl: s.files.SignedURL(row.StorageKey, downloadLinkTTL),
 		ContentType: row.ContentType, FileName: row.FileName, SizeBytes: row.SizeBytes,
-	}, rankOf(row.ReadFree))
+	}, rankOf(row, rank))
 	return err
 }
 

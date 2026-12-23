@@ -109,9 +109,11 @@ type Notes interface {
 // transaction rolls back. The free rules alone read it (1.254.13); known is
 // what the paid AI answered about it in the archive, given back. GiveAnswers
 // is for what it answers after they were brought in: that CV is read again
-// with it, and nothing is asked anew.
+// with it, and nothing is asked anew. waited: someone waits for this one (its
+// person was brought in on their own), so it is read with people's own work,
+// not after the rest of the import.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered) (documentID string, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered, waited bool) (documentID string, undo func(), err error)
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 }
 

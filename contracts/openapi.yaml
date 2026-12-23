@@ -29201,31 +29201,31 @@ x-jobs:
     module: jobadder
     queue: ai
     payload: JobadderCvExtractJob
-    priority: low
+    priority: lowest
     description: Take the text out of an archive person's newest résumé, to read it before they are brought in (1.206.0; Python AI worker).
   jobadder.cv_extracted:
     module: jobadder
     queue: core
     payload: JobadderCvExtractedJob
-    priority: low
+    priority: lowest
     description: Keep a résumé's text beside its archive person, then queue reading it as a CV is read (Go worker).
   jobadder.cv_read:
     module: jobadder
     queue: ai
     payload: JobadderCvReadJob
-    priority: low
+    priority: lowest
     description: 'Read an archive résumé''s details with HyPlug''s CV reader: the rules first, the AI only where a CV''s reading would use it (the company''s provider and allowance; never salary) (Python AI worker).'
   jobadder.cv_read_done:
     module: jobadder
     queue: core
     payload: JobadderCvReadDoneJob
-    priority: low
+    priority: lowest
     description: 'Keep what was read (only values quoted in the résumé) and sort each field against JobAdder''s: fixed from the CV, flagged, or left (Go worker).'
   jobadder.transfer_run:
     module: jobadder
     queue: core
     payload: JobadderTransferRunJob
-    priority: low
+    priority: lowest
     description: 'Run what was asked in Settings › JobAdder import or by MigratorX (1.250.0): import the export sent (into the archive, held until released), sort the contacts, or release what is held (Go worker; hours for a whole account, its lease kept).'
   lead_morning.search:
     module: leads

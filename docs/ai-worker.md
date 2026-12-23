@@ -698,9 +698,11 @@ searches are read in a moment even while CVs are being read; searches first.
 The other slots never take its jobs (`job_claim_except_kinds`), so reading a
 whole company in the background never holds up CV reading or AI jobs. Nor
 does an import (1.254.13): with two general slots or more, only the last one
-takes work of the lowest priority (`p_lowest` of `job_claim_except_kinds`,
+takes upkeep and an import's work (`p_lowest` of `job_claim_except_kinds`,
 migration 00346), so a CV someone uploads finds a slot while thousands from an
-import are read, some of them waiting on the paid AI. The
+import are read, some of them waiting on the paid AI. That slot takes upkeep
+(priority `low`, such as formatted CVs' previews made again) before the
+import's (`lowest`), so upkeep that queues a few at a time goes on meanwhile. The
 model uses at most half the cores (up to 4), without spinning while idle, and
 reads texts in batches of about the same length.
 

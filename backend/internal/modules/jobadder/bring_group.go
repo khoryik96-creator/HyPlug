@@ -29,7 +29,7 @@ func keyedRow(r store.JobadderPerson) keyed {
 // bringAlike brings row's other JobAdder records in as the candidate out
 // names (its notes already copied: copied counts them once).
 func (s *Service) bringAlike(ctx context.Context, tx pgx.Tx, p authz.Principal, row store.JobadderPerson,
-	copied []store.JobadderPersonNotesRow, out *Outcome, undo *[]func()) error {
+	copied []store.JobadderPersonNotesRow, waited bool, out *Outcome, undo *[]func()) error {
 	q := store.New(tx)
 	var others map[string][]Alike
 	if err := database.AsSystem(ctx, tx, p.TenantID, func() error { // all of them, whatever the reader may see of the archive
@@ -79,7 +79,7 @@ func (s *Service) bringAlike(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if err != nil {
 			return err
 		}
-		filesAdded, filesLeft, err := s.bringFiles(ctx, tx, p, o.ID, out.CandidateID, files, map[string]string{}, undo)
+		filesAdded, filesLeft, err := s.bringFiles(ctx, tx, p, o.ID, out.CandidateID, files, map[string]string{}, waited, undo)
 		if err != nil {
 			return err
 		}

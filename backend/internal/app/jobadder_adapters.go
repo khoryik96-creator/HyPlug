@@ -57,12 +57,12 @@ type jobadderDocuments struct{ d *documents.Module }
 // the profile has no room for, of a kind HyPlug does not take, too large to
 // upload, or with a virus in it stays on the archive page (""). It came
 // with an import: no paid AI reads it (documents.AddImported).
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known jobadder.Answered) (string, func(), error) {
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known jobadder.Answered, waited bool) (string, func(), error) {
 	if int64(len(data)) > j.d.MaxUploadBytes() {
 		return "", nil, nil
 	}
 	id, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", fileName, data,
-		documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers})
+		documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers, Waited: waited})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {

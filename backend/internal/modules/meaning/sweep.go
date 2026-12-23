@@ -175,7 +175,7 @@ func (s *Service) cvRead(ctx context.Context, tx pgx.Tx, tenantID, documentID st
 	if n, err := store.New(tx).CountPending(ctx); err != nil || n >= maxPending {
 		return err
 	}
-	return s.changed(ctx, tx, tenantID, candidateID, jobqueue.RankLow)
+	return s.changed(ctx, tx, tenantID, candidateID, jobqueue.RankImport)
 }
 
 // cvChanged queues, at once, a candidate whose CV was just read, or moved to

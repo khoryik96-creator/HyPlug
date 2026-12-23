@@ -39,7 +39,7 @@ from .jobs import DICTATION_KINDS, HANDLERS, MEANING_KINDS, Deps, ProviderLog, R
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
-from .queue import BACKGROUND, ClaimedJob, FollowUp, LeaseLostError, Queue
+from .queue import BACKGROUND, UPKEEP, ClaimedJob, FollowUp, LeaseLostError, Queue
 
 log = logging.getLogger("hiringplug_ai.worker")
 
@@ -213,9 +213,10 @@ def general_slots(
     and one more for search by meaning, which only it reads: a recruiter's
     search is read at once, even while the other slots format CVs for
     minutes, and the background read-through never takes every slot.
-    An import's work (thousands of CVs, some of them waiting on the paid AI)
-    and other upkeep have one slot at a time; the others are kept for
-    people's own, so a CV just uploaded never waits for one of those to end.
+    HyPlug's upkeep and an import's work (thousands of CVs, some of them
+    waiting on the paid AI) have one slot at a time, upkeep first (UPKEEP);
+    the others are kept for people's own, so a CV just uploaded never waits
+    for one of those to end.
     Daemon threads: a stopping worker waits for them only a little, then
     gives their jobs back (wait_for)."""
     n = config.concurrency
@@ -224,7 +225,7 @@ def general_slots(
         threading.Thread(
             target=run_slot,
             args=(q, deps, config, stop),
-            kwargs={"nice": NICE_GENERAL, "lowest": BACKGROUND - 1 if i < n - 1 else BACKGROUND},
+            kwargs={"nice": NICE_GENERAL, "lowest": UPKEEP - 1 if i < n - 1 else BACKGROUND},
             name=f"slot-{i + 1}",
             daemon=True,
         )
