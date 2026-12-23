@@ -29,6 +29,15 @@ number is not the top one here.
 - On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
 - On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
 
+## 1.254.11
+
+- Several scanned CVs read, or CV previews made, at the same moment could stop the part of HyPlug that reads CVs and recorded calls until it started again. They now wait their turn, which takes a moment, and nothing stops.
+
+## 1.254.10
+
+- After you edit a formatted CV, its preview, its PDF and what a client sees on a link show the whole CV again, not only the summary. CVs already edited are put right on their own within a few hours of the update.
+- If a preview still cannot be made right, HyPlug says so and shows the CV's text: download the Word file, which is always complete. Formatted CVs also leave out a phone number with an unusual label, such as "Mobile (SG):".
+
 ## 1.254.9
 
 - HyPlug now remembers a company on LinkedIn once it has read its page, so Find HR, Job leads and contact checks start faster and keep working when LinkedIn redraws company pages. If a search finds nobody or stops, a button checks the company's LinkedIn page again.

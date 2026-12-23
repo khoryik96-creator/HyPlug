@@ -13,7 +13,8 @@ import pytest
 
 from hiringplug_ai import cvstudio
 from hiringplug_ai import cvstudio_contacts as contacts
-from hiringplug_ai.contact_details import Known, is_dates
+from hiringplug_ai.contact_details import Known
+from hiringplug_ai.phone_numbers import is_dates
 
 from .test_format_studio import FakeAI, a_docx, job, run, word_text
 
