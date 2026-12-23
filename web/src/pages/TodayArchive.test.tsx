@@ -46,11 +46,11 @@ describe("the Today list's Archive", () => {
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Today 2 done", "Yesterday 1 done", "Fri 18 Dec 1 done"]);
     expect(screen.getByText(/^What you finished from your Today list\. Done items are kept for 30 days\.$/)).toBeTruthy();
     const [mention, lead] = within(today).getAllByRole("listitem");
-    await waitFor(() => { expect(mention?.textContent).toContain("2:31 pm"); }); // the agency's clock
+    await waitFor(() => { expect(mention?.textContent).toContain("2:31 PM"); }); // the agency's clock
     expect(within(mention as HTMLElement).getByText("You were mentioned").className).toBe("td-kind k-you");
     expect(within(mention as HTMLElement).getByRole("link").getAttribute("href")).toBe("#/candidates/cand_dana");
-    expect(lead?.textContent).toContain("Sent · 2:31 pm");
-    expect(within(screen.getByRole("region", { name: "Yesterday" })).getByRole("listitem").textContent).toContain("Not a fit · 2:31 pm");
+    expect(lead?.textContent).toContain("Sent · 2:31 PM");
+    expect(within(screen.getByRole("region", { name: "Yesterday" })).getByRole("listitem").textContent).toContain("Not a fit · 2:31 PM");
     const gone = within(screen.getByRole("region", { name: "Fri 18 Dec" })).getByRole("listitem");
     expect(gone.textContent).toContain("A note no longer in HyPlug");
     expect(within(gone).queryByRole("link")).toBeNull();

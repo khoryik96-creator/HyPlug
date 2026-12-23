@@ -124,6 +124,6 @@ export function dayTitle(day: string, today: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
 }
 
-/** When on that day, on the agency's clock: "2:31 pm". */
+/** When on that day, on the agency's clock, as the rows write times: "2:31 PM". */
 export const clockAt = (iso: string, timeZone?: string) =>
-  new Date(iso).toLocaleTimeString("en-GB", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase();
+  new Date(iso).toLocaleTimeString("en-GB", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
