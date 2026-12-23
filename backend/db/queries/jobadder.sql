@@ -31,9 +31,9 @@ SELECT pg_try_advisory_xact_lock_shared(hashtextextended('hp.jobadder-people:' |
 -- start is not turned away).
 -- name: JobadderImportGoing :one
 SELECT (EXISTS (SELECT 1 FROM jobadder_transfer_run WHERE status IN ('queued', 'running'))
-  OR EXISTS (SELECT 1 FROM pg_locks l CROSS JOIN (SELECT hashtextextended('hp.jobadder-import:' || app_current_tenant(), 0) AS key) k
+  OR EXISTS (SELECT 1 FROM pg_catalog.pg_locks l CROSS JOIN (SELECT hashtextextended('hp.jobadder-import:' || app_current_tenant(), 0) AS key) k
     WHERE l.locktype = 'advisory' AND l.mode = 'ExclusiveLock' AND l.granted AND l.objsubid = 1
-      AND l.database = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database())
+      AND l.database = (SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname = current_database())
       AND l.classid::bigint = ((k.key >> 32) & 4294967295) AND l.objid::bigint = (k.key & 4294967295)))::boolean AS going;
 
 -- The archive people already kept, of these JobAdder ids (a batch of a run;
