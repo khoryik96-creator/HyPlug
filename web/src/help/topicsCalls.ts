@@ -23,7 +23,7 @@ export const CALL_HELP: HelpSection[] = [
       "An Update call with a candidate has the screening call's Notice period and Salary, filled in with what their profile has now. Change what you hear on the call and save: only what you changed goes on the profile, the notice period, current salary, expected salary and salary notes each on their own.",
       "Left as they were, they change nothing. Emptied, they change nothing either: a line beside the part says what the profile keeps. To clear a notice period or salary, edit the profile.",
       "The Salary part shows only to roles that may see and change salaries. No salary is ever written in the note; it is kept with the call, under Activity, where the calls with a salary are listed on top.",
-      "Someone may have changed the candidate during your call: it is saved over their version, unless you both changed the same thing. Then you are asked to reload, with what you typed kept.",
+      "Someone may have changed the candidate during your call: it is saved over their version, unless you both changed the same thing, or you typed a percentage of a current salary they changed. Then you are asked to reload, with what you typed kept.",
     ],
   },
   REFERENCE_FILE_HELP,

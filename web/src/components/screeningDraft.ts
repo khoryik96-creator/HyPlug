@@ -10,7 +10,7 @@ import type { Availability } from "./candidateLook";
 import type { CandidateFormState } from "./candidateFormState";
 import { type CallDraftData, type CallMay, type CallParts, callPartsOf, isDraftObject, noCallParts, readCallDraft } from "./callDraft";
 import type { SalaryFormState } from "./salaryFormState";
-import { type Base, baseOf, type Draft, rebase } from "./screeningRebase";
+import { type Base, baseOf, type Draft, rebase, type Rebased } from "./screeningRebase";
 
 export const SCREENING_PAGE = "candidate.screening_call";
 
@@ -51,15 +51,19 @@ export function askedOf(d: CallDraftData): Asked | null {
   };
 }
 
+/** What was asked on a call, over a newer version of the candidate: all of it as typed (an update call's: updateCall.ts). */
+export type Over = (asked: Asked, fresh: Candidate) => Rebased;
+export const typedOver: Over = (asked, fresh) => rebase(asked.base, fresh, asked);
+
 /**
  * What was asked, over the candidate as they are now: changed since (a CV uploaded during the call), over their
- * version, unless the same field changed there too. `counts`: what of it counts as typed (all of it if left out).
+ * version, unless the same field changed there too.
  */
-export function overNow(asked: Asked, candidate: Candidate, counts: (a: Asked) => Draft = (a) => a): Asked {
+export function overNow(asked: Asked, candidate: Candidate, over = typedOver): Asked {
   const now = baseOf(candidate);
   if (asked.base.version === now.version && asked.base.salaryVersion === now.salaryVersion) return asked;
-  const next = rebase(asked.base, candidate, counts(asked));
-  return next.clash ? asked : { base: next.base, profile: next.profile, availability: next.availability, salary: next.salary };
+  const { clash, ...next } = over(asked, candidate);
+  return clash ? asked : next;
 }
 
 /** The draft kept for this candidate's screening call, over their version now; null when none. */

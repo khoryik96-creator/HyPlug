@@ -4364,13 +4364,19 @@ was: one dated before a call that set the salary is kept with its own figures,
 and the profile's stay. Beside a part emptied, a line says what the profile
 keeps ("Left empty: the profile keeps 2 months."). Typing the expected salary
 works out that figure alone: the current one is left as it was (an expectation
-that goes by the current salary, "10% more", follows a change of it). Saved,
+that goes by the current salary, "10% more", follows a change of it, and goes
+by the figure shown, not by its wording). Saved,
 the profile says what was updated ("The profile's notice period and salary are
 updated."), and Activity says it without the values. For roles that see
 salaries, the update calls a salary was given on are listed on top of Activity
 with the screening calls (*Screening calls and salary updates*), and the call
-notes beside a CV show it under the call. A candidate changed meanwhile, and a
-draft brought back after a reload, are taken as on the screening call. With nothing written, the note names what was updated
+notes beside a CV show it under the call; the *Last screening call* beside the
+form says when a later update call has changed the salary. A candidate changed
+meanwhile, and a draft brought back after a reload, are taken as on the
+screening call; the form also follows their newer notice period and salary
+until Save is pressed, and an expectation typed as a percentage of a current
+salary they changed asks to reload, then is worked out again from theirs.
+With nothing written, the note names what was updated
 ("Updated on the call: notice period, salary."), never a figure; nor is one in
 the audit log or sent to the AI. The section *Availability and notice* went
 with it: a company that saved its own list keeps it hidden there, unless it

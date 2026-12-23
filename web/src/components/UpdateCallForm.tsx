@@ -18,7 +18,7 @@ import { SALARY_PATHS } from "./salaryFormState";
 import { SaveError } from "./SaveError";
 import { askedOf, overNow } from "./screeningDraft";
 import { ScreeningSalary } from "./ScreeningSalary";
-import { changedOnCall, leftEmpty, problemsOnCall, saidOnly, typedOnCall, UPDATE_PAGE, updatedLine } from "./updateCall";
+import { changedOnCall, leftEmpty, problemsOnCall, saidOver, typedOnCall, UPDATE_PAGE, updatedLine } from "./updateCall";
 import { refreshCalled, SALARY_KEPT, sendAsked, useCallProfile } from "./useCallProfile";
 import { noticeKey, useFieldSettings } from "./useFieldSettings";
 
@@ -36,9 +36,12 @@ function useUpdateAsks(candidate: Candidate, permissions: Permission[]): CallAsk
     const kept = d && askedOf(d); // null too for a draft written before the call asked these
     if (!kept) return null;
     // A salary typed before the role stopped seeing it is not brought back unseen.
-    return overNow(salaryShown ? kept : { ...kept, salary: kept.base.salary }, candidate, saidOnly);
+    return overNow(salaryShown ? kept : { ...kept, salary: kept.base.salary }, candidate, saidOver);
   });
-  const { asked, ...set } = useCallProfile(candidate, start, saidOnly);
+  // Opened from the copy of them the browser had, the form follows what the server then says they have, until Save is
+  // pressed: a save tried again is the same call (its first try, whose answer was lost, may have changed them).
+  const [tried, setTried] = useState(false);
+  const { asked, reloads, ...set } = useCallProfile(candidate, start, saidOver, !tried);
   const left = leftEmpty(asked, fs.label("notice_period", noticeKey(asked.base.profile.noticeValue, asked.base.profile.noticeUnit)));
   const changed = changedOnCall(asked, salaryShown);
   return {
@@ -52,7 +55,7 @@ function useUpdateAsks(candidate: Candidate, permissions: Permission[]): CallAsk
       const errors = fieldErrors(error);
       return <>
         <NoticeButtons form={asked.profile} onChange={set.change} label="Notice period" hint={left.notice} error={errors["noticePeriod.value"] ?? errors["noticePeriod.unit"]} />
-        {salaryShown && <ScreeningSalary key={asked.base.salaryVersion} form={asked.salary} set={set.set} patch={set.patch} errors={errors} left={left} />}
+        {salaryShown && <ScreeningSalary key={reloads} form={asked.salary} was={asked.base.salary} set={set.set} patch={set.patch} errors={errors} left={left} />}
       </>;
     },
     problem: (error, clear) => (
@@ -62,10 +65,11 @@ function useUpdateAsks(candidate: Candidate, permissions: Permission[]): CallAsk
     send: async (call, as) => {
       const problems = problemsOnCall(as, salaryShown);
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
+      setTried(true);
       const { res, draft } = await sendAsked(candidate.id, as, async (d) => {
         const body: Schemas["ScreeningCallInput"] = { kind: "update_call", version: d.base.version, ...call, ...changedOnCall(d, salaryShown) };
         return unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body }));
-      }, saidOnly);
+      }, saidOver);
       // A read of them already on its way would bring their record from before the call: stopped first.
       void keepSaved(queryClient, candidateKey(candidate.id), res.candidate);
       const sent = changedOnCall(draft, salaryShown);

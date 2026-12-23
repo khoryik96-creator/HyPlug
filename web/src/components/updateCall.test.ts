@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { testCandidate } from "../test-utils";
 import type { Asked } from "./screeningDraft";
 import { baseOf, rebase } from "./screeningRebase";
-import { changedOnCall, leftEmpty, problemsOnCall, saidOnly, typedOnCall, updatedLine } from "./updateCall";
+import { changedOnCall, leftEmpty, problemsOnCall, saidOver, typedOnCall, updatedLine } from "./updateCall";
 
 const PAY = { version: 5, updatedAt: "2026-11-01T00:00:00Z", salaryNotes: "Bonus paid in March",
   currentSalary: { amount: "8500", currency: "MYR", period: "month" as const, description: "8,200 + 300 car allowance" },
@@ -62,13 +62,51 @@ describe("a part left empty on an update call", () => {
     expect(leftEmpty(salary({ currentAmount: "", currentNeedsReview: true, calculationPending: true }), "")).toEqual({});
   });
 
-  it("counts as not typed over a newer version of the candidate: theirs is taken, with no clash", () => {
-    const theirs = testCandidate({ ...dana, version: 4, noticePeriod: { value: 3, unit: "month" }, compensation: { ...PAY, version: 6, currentSalary: { ...PAY.currentSalary, amount: "8800" } } });
-    const a = salary({ currentAmount: "", currentDescription: "", expectedMin: "11000" }, notice(""));
-    const over = rebase(a.base, theirs, saidOnly(a));
+  it("counts as not typed over a newer version of the candidate: no clash, and the line says what they have now", () => {
+    const newer = theirs({ noticePeriod: { value: 3, unit: "month" } }, { currentSalary: { ...PAY.currentSalary, amount: "8800" } });
+    const a = salary({ currentAmount: "", currentDescription: "", expectedMin: "11000", salaryNotes: "" }, notice(""));
+    const over = saidOver(a, newer);
     expect(over.clash).toBe(false);
-    expect([over.profile.noticeValue, over.salary.currentAmount, over.salary.expectedMin]).toEqual(["3", "8800", "11000"]);
-    expect(rebase(a.base, theirs, a).clash, "as the screening call counts it, emptied is a change").toBe(true);
+    expect([over.profile.noticeValue, over.salary.currentAmount, over.salary.salaryNotes, over.salary.expectedMin]).toEqual(["", "", "", "11000"]);
+    expect(leftEmpty(over, "3 months")).toMatchObject({ notice: "Left empty: the profile keeps 3 months.", current: "Left empty: the profile keeps RM 8,800 / month." });
+    expect(changedOnCall(over, true)).toEqual({ compensation: { expectedVersion: 6, currentSalary: null, expectedSalary: expect.objectContaining({ min: "11000" }) as unknown } });
+    expect(rebase(a.base, newer, a).clash, "as the screening call counts it, emptied is a change").toBe(true);
+  });
+});
+
+/** Dana, changed by someone else meanwhile. */
+const theirs = (over: Parameters<typeof testCandidate>[0], pay: Partial<typeof PAY> = {}) => testCandidate({ ...dana, version: 4, compensation: { ...PAY, version: 6, ...pay }, ...over });
+
+describe("a salary worked out on the call, and the other one changed by someone else meanwhile", () => {
+  // What working the wording out leaves on the form: marks that nothing is left to check, where the profile has none.
+  const settled = { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false };
+
+  it("keeps theirs, and sends the one typed alone", () => {
+    const expected = saidOver(salary({ expectedMin: "11000.00", expectedMax: "", expectedDescription: "11k", ...settled }), theirs({}, { currentSalary: { ...PAY.currentSalary, amount: "9000", description: "9k basic" } }));
+    expect(expected.clash).toBe(false);
+    expect([expected.salary.currentAmount, expected.salary.currentDescription, expected.salary.expectedMin]).toEqual(["9000", "9k basic", "11000.00"]);
+    expect(changedOnCall(expected, true).compensation).toMatchObject({ expectedVersion: 6, currentSalary: null, expectedSalary: { min: "11000.00" } });
+    const current = saidOver(salary({ currentAmount: "9200", ...settled }), theirs({}, { expectedSalary: { ...PAY.expectedSalary, min: "12000", max: "12500" } }));
+    expect(current.clash).toBe(false);
+    expect([current.salary.currentAmount, current.salary.expectedMin]).toEqual(["9200", "12000"]);
+    expect(changedOnCall(current, true).compensation).toMatchObject({ currentSalary: { amount: "9200" }, expectedSalary: null });
+  });
+
+  it("clashes when both changed the same one, also one still being read", () => {
+    const newer = theirs({}, { expectedSalary: { ...PAY.expectedSalary, min: "12000" } });
+    expect(saidOver(salary({ expectedMin: "11000", expectedDescription: "11k", ...settled }), newer).clash).toBe(true);
+    expect(saidOver(salary({ expectedDescription: "11k", expectedNeedsReview: true, calculationPending: true }), newer).clash).toBe(true);
+  });
+
+  it("has an expectation that goes by the current salary worked out again over the one it now stands beside", () => {
+    const typed = salary({ expectedMin: "9350", expectedMax: "", expectedDescription: "10%", ...settled });
+    const again = saidOver(typed, theirs({}, { currentSalary: { ...PAY.currentSalary, amount: "9000" } }));
+    expect(again).toMatchObject({ clash: false, salary: { currentAmount: "9000", expectedDescription: "10%", expectedNeedsReview: true, calculationPending: true } });
+    expect(saidOver(typed, theirs({ currentCompany: "Contoh Logistik" })).salary.calculationPending, "their salary as it was").toBe(false);
+    const byTheirs = saidOver(salary({ currentAmount: "9200", ...settled }), theirs({}, { expectedSalary: { ...PAY.expectedSalary, min: "9775", description: "15%" } as never }));
+    expect(byTheirs.salary, "their percentage, over the current salary said here").toMatchObject({ expectedDescription: "15%", expectedNeedsReview: true, calculationPending: true });
+    const emptied = saidOver(salary({ currentAmount: "9200", expectedMin: "", expectedMax: "", expectedDescription: "", ...settled }), theirs({}, { expectedSalary: { ...PAY.expectedSalary, min: "9775", description: "15%" } as never }));
+    expect(emptied.salary, "none said here").toMatchObject({ expectedMin: "", calculationPending: false });
   });
 });
 

@@ -11,22 +11,37 @@ import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey }
 import { withPayTalk } from "./callSorting";
 import type { CandidateFormState } from "./candidateFormState";
 import type { SalaryFormState } from "./salaryFormState";
-import { baseOf, type Draft, rebase } from "./screeningRebase";
-import type { Asked } from "./screeningDraft";
+import { type Asked, typedOver } from "./screeningDraft";
+import { type Base, baseOf } from "./screeningRebase";
 
-/** What was typed, as it counts over a newer version (an update call's emptied part counts as not typed). */
-export type Counts = (asked: Asked) => Draft;
-const asTyped: Counts = (a) => a;
+/** Whether they were changed since the version a call was typed over. */
+const newer = (c: Candidate, base: Base) => c.version > base.version || (c.compensation?.version ?? 0) > base.salaryVersion;
 
-export function useCallProfile(candidate: Candidate, start: Asked | null, counts = asTyped) {
+/** `follow`: a newer version read while the form is open goes into it at once, what was typed kept over it (not one that clashes: saving then asks first). */
+export function useCallProfile(candidate: Candidate, start: Asked | null, over = typedOver, follow = false) {
   const queryClient = useQueryClient();
   const [base, setBase] = useState(() => start?.base ?? baseOf(candidate));
   const [profile, setProfile] = useState(start?.profile ?? base.profile);
   const [status, setStatus] = useState(start ? start.availability : base.availability); // the work status said on the call
   const [salary, setSalary] = useState(start?.salary ?? base.salary);
   const asked: Asked = { base, profile, availability: status, salary };
+  const [reloads, setReloads] = useState(0);
+  const take = (next: Asked) => {
+    setBase(next.base);
+    setProfile(next.profile);
+    setStatus(next.availability);
+    setSalary(next.salary);
+  };
+  const [seen, setSeen] = useState(candidate);
+  if (follow && seen !== candidate) {
+    setSeen(candidate);
+    const next = newer(candidate, base) ? over(asked, candidate) : null;
+    if (next && !next.clash) take(next);
+  }
   return {
     asked, setStatus,
+    /** How often their version was loaded on asking (the salary part starts afresh). */
+    reloads,
     change: (patch: Partial<CandidateFormState>) => { setProfile((f) => ({ ...f, ...patch })); },
     /** The salary part's own (ScreeningSalary). */
     set: <K extends keyof SalaryFormState>(key: K, value: SalaryFormState[K]) => { setSalary((f) => ({ ...f, [key]: value })); },
@@ -43,11 +58,8 @@ export function useCallProfile(candidate: Candidate, start: Asked | null, counts
       void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }).then(() => {
         const fresh = queryClient.getQueryData<Candidate>(candidateKey(candidate.id));
         if (fresh) {
-          const next = rebase(base, fresh, counts(asked));
-          setBase(next.base);
-          setProfile(next.profile);
-          setStatus(next.availability);
-          setSalary(next.salary);
+          take(over(asked, fresh));
+          setReloads((n) => n + 1);
         }
         then();
       });
@@ -57,18 +69,19 @@ export function useCallProfile(candidate: Candidate, start: Asked | null, counts
 
 /**
  * Sends what was asked on a call. Changed meanwhile (a CV uploaded during the call fills in their current job):
- * sent again over the newer version, all that was typed kept, unless the same field was changed there too (1.145.0).
+ * sent again over the newer version, all that was typed kept, unless the same field was changed there too (1.145.0),
+ * or a salary is to be worked out again over theirs.
  */
-export async function sendAsked<D extends Asked, R>(candidateId: string, draft: D, send: (d: D) => Promise<R>, counts = asTyped): Promise<{ res: R; draft: D }> {
+export async function sendAsked<D extends Asked, R>(candidateId: string, draft: D, send: (d: D) => Promise<R>, over = typedOver): Promise<{ res: R; draft: D }> {
   try {
     return { res: await send(draft), draft };
   } catch (e) {
     if (!(e instanceof ApiError) || e.code !== "CONFLICT_STALE_VERSION") throw e;
     const fresh = unwrap(await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId } } }));
-    const next = rebase(draft.base, fresh, counts(draft));
-    if (next.clash) throw e;
-    const over = { ...draft, ...next };
-    return { res: await send(over), draft: over };
+    const next = over(draft, fresh);
+    if (next.clash || next.salary.calculationPending) throw e;
+    const again = { ...draft, ...next };
+    return { res: await send(again), draft: again };
   }
 }
 

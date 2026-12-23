@@ -3,37 +3,57 @@
 // on its own and only when it was changed on the call. One emptied counts as
 // nothing said, so the profile keeps what it has (on a screening call,
 // emptying a part clears it: ScreeningForm.tsx).
-import type { Schemas } from "../api/client";
+import type { Candidate, Schemas } from "../api/client";
 import { toUpdateBody } from "./candidateFormState";
 import { rangeText, salaryText } from "./candidateLook";
 import { sameBody } from "./forms";
-import { describeCurrent, describeExpected, plainAmount, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { blank, currentFigure, currentOf, dependsOnCurrent, expectedOf, expectedWords } from "./salaryOnCall";
 import type { SalaryLeft } from "./ScreeningSalary";
 import type { Asked } from "./screeningDraft";
-import { CURRENT, type Draft, EXPECTED } from "./screeningRebase";
+import { CURRENT, type Draft, EXPECTED, rebase, type Rebased } from "./screeningRebase";
 
 type Input = Schemas["ScreeningCallInput"];
 
 /** An update call's draft (callDraft.ts), as it was named before it asked for these. */
 export const UPDATE_PAGE = "candidate.update_call";
 
-/** The parts of the salary with nothing in them: wording still being worked out is something. */
-const blank = {
-  current: (f: SalaryFormState) => !plainAmount(f.currentAmount) && !f.currentNeedsReview,
-  expected: (f: SalaryFormState) => !plainAmount(f.expectedMin) && !plainAmount(f.expectedMax) && !f.expectedNeedsReview,
-  salaryNotes: (f: SalaryFormState) => !f.salaryNotes?.trim(),
-};
-
-/** What of an update call counts as said over a newer version of the candidate: an emptied part is as the profile had it. */
+/** What of an update call counts as said on it: a part emptied, or that reads as the profile had it (a mark that
+ *  nothing is left to check is no difference), is as the profile had it. */
 export function saidOnly({ base, profile, availability, salary }: Asked): Draft {
+  const current = !blank.current(salary) && (!!salary.currentNeedsReview || !sameBody(currentOf(salary), currentOf(base.salary)));
+  const expected = !blank.expected(salary) && (!!salary.expectedNeedsReview || !sameBody(expectedOf(salary), expectedOf(base.salary)));
   const was: (keyof SalaryFormState)[] = [
-    ...(blank.current(salary) ? CURRENT : []), ...(blank.expected(salary) ? EXPECTED : []), ...(blank.salaryNotes(salary) ? ["salaryNotes" as const] : []),
+    ...(current ? [] : CURRENT), ...(expected ? [] : EXPECTED), ...(blank.salaryNotes(salary) ? ["salaryNotes" as const] : []),
   ];
   const { noticeValue, noticeUnit } = base.profile;
   return {
     availability,
     profile: profile.noticeValue.trim() ? profile : { ...profile, noticeValue, noticeUnit },
-    salary: { ...salary, ...Object.fromEntries(was.map((k) => [k, base.salary[k]])) },
+    salary: { ...salary, ...from(base.salary, was) },
+  };
+}
+const from = (salary: SalaryFormState, keys: (keyof SalaryFormState)[]) => Object.fromEntries(keys.map((k) => [k, salary[k]]));
+
+/**
+ * What was said on an update call, over a newer version of the candidate: every other part is theirs now, and one
+ * emptied stays so on the form. An expectation worked out from another current salary than the one it now stands
+ * beside ("10%", and their current salary changed meanwhile) is to be worked out again (calculationPending).
+ */
+export function saidOver(asked: Asked, fresh: Candidate): Rebased {
+  const said = saidOnly(asked);
+  const next = rebase(asked.base, fresh, said);
+  const { salary } = next;
+  const side = EXPECTED.every((k) => said.salary[k] === asked.base.salary[k]) ? next.base.salary : said.salary; // whose expectation it is
+  const emptied = (key: keyof typeof blank) => blank[key](asked.salary) && !blank[key](asked.base.salary);
+  const again = !emptied("expected") && dependsOnCurrent(expectedWords(salary)) && !sameBody(currentFigure(salary), currentFigure(side));
+  const empty: (keyof SalaryFormState)[] = [
+    ...(emptied("current") ? CURRENT : []), ...(emptied("expected") ? EXPECTED : []), ...(emptied("salaryNotes") ? ["salaryNotes" as const] : []),
+  ];
+  return {
+    ...next,
+    profile: asked.base.profile.noticeValue && !asked.profile.noticeValue.trim() ? { ...next.profile, noticeValue: "" } : next.profile,
+    salary: { ...salary, ...(again ? { expectedNeedsReview: true, calculationPending: true } : {}), ...from(asked.salary, empty) },
   };
 }
 
@@ -44,12 +64,6 @@ const salaryTyped = (a: Asked) => !sameBody(reads(a.salary), reads(a.base.salary
 
 /** Whether the notice period or anything of the salary is not as the profile has it (emptied too): kept in the draft. */
 export const typedOnCall = (a: Asked) => salaryTyped(a) || !sameBody(toUpdateBody(a.profile, 0).noticePeriod, toUpdateBody(a.base.profile, 0).noticePeriod);
-
-/** A salary as it reads, its figures as numbers and its wording as shown: typed again as it was is no change. */
-const currentOf = (f: SalaryFormState) => plainAmount(f.currentAmount)
-  && [Number(plainAmount(f.currentAmount)), f.currentCurrency.trim().toUpperCase(), f.currentPeriod, (f.currentDescription ?? describeCurrent(f)).trim()];
-const expectedOf = (f: SalaryFormState) => plainAmount(f.expectedMin)
-  && [Number(plainAmount(f.expectedMin)), Number(plainAmount(f.expectedMax)), f.expectedCurrency.trim().toUpperCase(), f.expectedPeriod, (f.expectedDescription ?? describeExpected(f)).trim()];
 
 /** What is sent of the notice period and (where it is shown) the salary: only the parts changed on the call. */
 export function changedOnCall(a: Asked, salaryShown: boolean): Pick<Input, "noticePeriod" | "compensation"> {
