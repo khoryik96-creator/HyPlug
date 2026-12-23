@@ -13,7 +13,7 @@ import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 import { useEditorHistory } from "./editorHistory";
 import { blockAt, ownPartEnd } from "./editorPlaces";
-import { PictureTools } from "./PictureTools";
+import { deletesPicture, PictureTools, takeOut } from "./PictureTools";
 import { useTableResize } from "./tableResize";
 import { updateCandidates } from "./candidateRows";
 import { type OnPicture, usePictures } from "./usePictures";
@@ -87,17 +87,19 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const reported = useRef("");
   const cursor = useRef<Range | null>(null); // where it was before a toolbar dropdown took the focus
   const resizing = useTableResize(box, () => { changed(); }, readOnly);
-  const history = useEditorHistory(box, () => { // a step undone or redone
-    if (!box.current) return;
-    pictures.settle();
-    setPicked(null);
-    show();
-    reported.current = box.current.innerHTML;
-    onChange(reported.current);
-  });
+  const history = useEditorHistory(box, () => { pictures.settle(); setPicked(null); settled(); }); // a step undone or redone
   /** The pictures shown; one that comes later is not a change the person made. */
   const show = () => {
     showBanners(box.current, bannerUrls, () => { reported.current = box.current?.innerHTML ?? ""; history.amend(); });
+  };
+
+  /** The message with its pictures as they are now (an upload ended, a step came back): shown and reported, no step of its own. */
+  const settled = () => {
+    if (!box.current) return;
+    show();
+    reported.current = box.current.innerHTML;
+    history.amend();
+    onChange(reported.current);
   };
 
   useEffect(() => {
@@ -179,15 +181,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     changed();
   };
   const step = (make: () => void) => { history.hold(make); show(); changed(); };
-  const pictures = usePictures(onPicture, {
-    box, back, change: step,
-    settledChange: () => {
-      if (!box.current) return;
-      reported.current = box.current.innerHTML;
-      history.amend();
-      onChange(reported.current);
-    },
-  });
+  const pictures = usePictures(onPicture, { box, back, change: step, settled });
   // A row added below or above the caret's (or cell's), the caret in its first cell, or the caret's row taken out: one step to undo (1.246.0).
   const editRow = (change: "below" | "above" | "delete", at?: HTMLTableCellElement) => {
     if (!box.current) return;
@@ -203,6 +197,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   };
   // Tab in a table goes to the next cell (Shift+Tab the one before), and adds a row after the last, as in Word and Outlook.
   const keyDown = (e: React.KeyboardEvent) => {
+    if (picked?.isConnected && deletesPicture(e, picked)) {
+      e.preventDefault();
+      step(() => { takeOut(picked); });
+      setPicked(null);
+      return;
+    }
     const sel = window.getSelection();
     const cell = e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && sel && sel.rangeCount > 0 ? cellAt(box.current, sel.getRangeAt(0)) : null;
     if (!cell) { history.onKeyDown(e); return; }

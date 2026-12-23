@@ -44,9 +44,10 @@ comes in which step. What the owner sees is in [features.md](features.md)
   kept on the device), each followed per person (`lead_follow`: `PUT/DELETE
   /v1/lead-follows/{companyId}`, no limit); **Pull job ads** runs in the
   browser (`clientPull.ts`): for each ticked company (at most 15) LinkedIn's
-  number (`lead_follow.linkedin_company_id`, else the companion's `companyId`
-  from its page), then its jobs search (`f_C`, no keywords) walked as Find on
-  LinkedIn walks one, then `POST .../pulled` keeps the number and the time.
+  number (the one the companies module keeps, else the companion's `companyId`
+  from its page, then kept: `companyNumber.ts`, 1.254.9; the number in
+  `lead_follow` is no longer used), then its jobs search (`f_C`, no keywords)
+  walked as Find on LinkedIn walks one, then `POST .../pulled` keeps the time.
 - **Sources** (`#/leads/sources`): the job board feeds and careers pages
   checked every day.
 
@@ -539,8 +540,8 @@ runs unasked, and nothing is saved unpicked.
   later; an older one is asked to update) opens the search in a background
   tab, kept open, and HyPlug walks it: read, scroll to the end of the page
   (8 scrolls at most), Next, showing "Page 2 of 5, 48 jobs so far" with
-  **Stop** (which also stops the lookup of a company's LinkedIn number, so
-  no search opens after it). A page that moved somewhere else, a sign-in or
+  **Stop** (which also stops the lookup of a company's LinkedIn number, done
+  only when HyPlug does not keep it, so no search opens after it). A page that moved somewhere else, a sign-in or
   check page, or a page that never loads ends it with the reason, keeping
   the jobs read. The location typed must be the one LinkedIn shows, or the
   start of it ("Kuala Lumpur" for "Kuala Lumpur, Federal Territory of Kuala

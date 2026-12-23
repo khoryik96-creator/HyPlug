@@ -43,6 +43,7 @@ type LinkedinCheckRequest struct {
 
 // LinkedinChecks are the checks started for a company (or one contact).
 type LinkedinChecks struct {
+	CompanyID   string
 	CompanyURL  string
 	CompanyName string // in HyPlug, for a role linked to no LinkedIn page
 	Checks      []LinkedinCheckRequest
@@ -110,6 +111,7 @@ func (s *Service) StartLinkedinChecks(ctx context.Context, p authz.Principal, co
 		if err != nil {
 			return err
 		}
+		out.CompanyID = *companyID
 		if out.CompanyURL = CompanyPageURL(page); out.CompanyURL == "" {
 			var errs apperr.FieldErrors
 			errs.Add("companyId", "add the company's LinkedIn page first (linkedin.com/company/...)")
@@ -257,7 +259,7 @@ func (h *HTTP) StartContactLinkedinChecks(ctx context.Context, req api.StartCont
 	if err != nil {
 		return nil, err
 	}
-	out := api.StartContactLinkedinChecks201JSONResponse{CompanyUrl: started.CompanyURL, CompanyName: started.CompanyName,
+	out := api.StartContactLinkedinChecks201JSONResponse{CompanyId: started.CompanyID, CompanyUrl: started.CompanyURL, CompanyName: started.CompanyName,
 		Checks: make([]api.ContactLinkedinCheckRequest, len(started.Checks)), Skipped: make([]api.ContactLinkedinCheckSkipped, len(started.Skipped))}
 	for i, r := range started.Checks {
 		out.Checks[i] = api.ContactLinkedinCheckRequest{Id: r.ID, ContactId: r.ContactID, ContactName: r.ContactName, ProfileUrl: r.ProfileURL}

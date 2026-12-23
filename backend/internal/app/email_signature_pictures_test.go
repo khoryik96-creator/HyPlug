@@ -71,3 +71,43 @@ func TestAPastedSignatureIsMeasuredByWhatIsKept(t *testing.T) {
 	assert.Equal(t, http.StatusRequestEntityTooLarge, res.Status)
 	assert.Contains(t, string(res.Body), "too long")
 }
+
+// A signature keeps how it looks, and so does the email it is in: a table's
+// fonts and colours, a line drawn above or below a paragraph, a rule in its
+// own colour; only as lengths, colours and plain words.
+func TestASignatureKeepsItsFontsColoursAndLines(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	save := func(version int, html string) string {
+		t.Helper()
+		res := a.request("PUT", "/v1/email-signature", recruiter, map[string]any{"version": version, "bodyHtml": html})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		var sig api.EmailSignature
+		res.JSON(&sig)
+		return sig.BodyHtml
+	}
+	kept := save(0, `<div style="border-top: 2px solid url(https://x.example.test/a.png); border-left: 3px solid red; position: fixed">Dana</div>`+
+		`<p style="border-bottom: expression(alert(1)); height: 900px">Lim</p>`+
+		`<hr style="border: 1px solid var(--x); border-top: 1px solid red; position: absolute; background: url(https://x.example.test/b.png)">`)
+	assert.Equal(t, `<div>Dana</div><p>Lim</p><hr style="border-top: 1px solid red">`, strings.ReplaceAll(kept, `"/>`, `">`))
+
+	look := `<table style="border-collapse: collapse; color: #7352d8; font-family: Arial, sans-serif; font-size: 13px"><tbody><tr style="background-color: #eeeeee">` +
+		`<td style="border-left: 2px solid #7352d8; padding: 0 0 0 12px; vertical-align: top; color: rgb(31, 56, 100); font-family: Segoe UI, sans-serif; font-size: 11.0pt">Dana Lim</td></tr></tbody></table>` +
+		`<div style="border-bottom: 1.5pt solid #7352D8; font-family: Georgia, serif; color: #1F3864">Senior Consultant</div>` +
+		`<p style="border-top: 2px solid rgb(115, 82, 216)">Northwind Trading</p>` +
+		`<hr style="border: none; border-top: 2px solid #7352D8; color: #7352D8">`
+	saved := strings.ReplaceAll(save(1, look), `"/>`, `">`)
+	assert.Equal(t, look, saved)
+
+	f := &bannerDraftProvider{draftProvider: newDraftProvider(), files: map[string][]map[string]any{}}
+	connectTestOutlook(t, a, recruiter, http.HandlerFunc(f.serve))
+	require.Equal(t, http.StatusNoContent, a.request("POST", "/v1/outlook/mail", recruiter, nil).Status)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	res := a.request("POST", "/v1/outlook/drafts", recruiter, map[string]any{"to": []string{"samuel@client.test"}, "subject": "Profiles",
+		"bodyHtml": `<p>Hi Samuel,</p><div data-signature="true">` + saved + `</div>`})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	plain := strings.NewReplacer(`"/>`, `">`, ", ", ",")
+	assert.Contains(t, plain.Replace(f.body("draft-id-0")), plain.Replace(look), "the email looks as the signature does")
+}

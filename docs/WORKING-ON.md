@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Email signature: banners pasted from desktop Outlook and Word keep their look (next free patch)
+### Every country in every country list (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/signature-look (1.254.6, claude/signature-banner, is merged)
-- Touches: web/src/components/EmailSignature.tsx, web/src/components/clientEmail (RichEditor, pasting, pictures), emails module (signature.go, files.go, html.go), migration 00342
+- Branch: claude/all-countries
+- Touches: the job ad form, Find HR, Lead finder and job leads' country choices; backend/internal/platform/country, companies/autofill.go, contacts/hr_scan_domain.go, leads and jobs country names; ai parsing/residence.py
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: 1.254.6 merged; the review's findings are being fixed
-- Next: review, merge when green, server update.
+- State: in progress (owner's request)
+- Next: build, review, merge when green, server update.
 
 ### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -53,6 +53,15 @@ How to write an entry (newest at the top, one per task):
 - Next: build, review, merge when green, ships with the 8 pm update.
 
 
+### Update call takes salary and notice period, as the screening call does (next free minor at merge)
+
+- Who: Claude (session 01YVRGF2PLWLP4scbQx8dEbz)
+- Branch: claude/update-call-salary (stands on claude/call-job-description)
+- Touches: candidates module (recording a call with salary and notice; perhaps a small migration), contracts/modules/candidates.yaml, web CallNoteForm, ScreeningForm, ScreeningSalary, ReferenceCheck.tsx, Settings' Candidate update call sections
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: the update call saves only what was typed or changed there; its own notice section goes. Tests, review, PR, merge when green.
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
@@ -60,14 +69,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 23 Dec 2026
 - State: built, reviewed and tested; PR 238 waiting on its checks
 - Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
-
-### HyPlug keeps LinkedIn's number for a company once read (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/company-number-kept
-- Touches: companies module (a small new table and two operations), Find HR (FindHR.tsx, findHrRun.ts), Job leads (clientPull.ts, LinkedInJobSearch.tsx), contacts' LinkedIn checks (LinkedinChecks.tsx, contactLinkedin.ts)
-- Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: in progress
-- Next: build, review, PR, merge when green.
 
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -92,14 +93,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: Done on interviews, approvals, chasers and waiting rows too; done rows listed by day in the archive with Put back; gone from the archive after 30 days. Tests, screenshots, review, PR, merge when green.
-
-### Bola's candidate search ranks like Possible candidates (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-search-level
-- Touches: assistant (search offer), candidates search (ranking a search for a role), matching level.go through internal/app; ai jobs/bola_search.py; web/src/components/bola BolaSearch.tsx, bolaFound.ts
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: a search for "business analyst" puts business analysts first, not newest first, and heads and C-level apart below. Measured on made-up candidates, tests, review, PR, merge when green.
 
 ### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"

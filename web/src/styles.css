@@ -1692,6 +1692,12 @@ dialog.quick-add-dialog { box-sizing: border-box; width: min(46rem, calc(100% - 
 .step-tools { display: flex; justify-content: flex-end; margin: 0.2rem 0; font-size: 0.85rem; }
 .score-btn { min-height: 34px; }
 .email-signature .rich { margin: .6rem 0; }
+/* A signature's table, in the box it is set in and in the message it is added to, is drawn as a mail app draws it,
+   without HyPlug's cell room, grey lines and line spacing, and its links as links: what is seen is what is sent. */
+:is(.email-signature .rich-box, .rich-box [data-signature]) { line-height: normal; }
+:is(.email-signature .rich-box, .rich-box [data-signature]) table { border: 0; border-collapse: separate; border-spacing: 2px; margin: 0; background: none; overflow: visible; }
+:is(.email-signature .rich-box, .rich-box [data-signature]) :is(td, th) { padding: 1px; border: 0; background: none; vertical-align: inherit; }
+:is(.email-signature .rich-box, .rich-box [data-signature]) a { color: revert; font-weight: inherit; text-decoration: revert; }
 
 /* In the bell: CVs imported from Outlook (orange: importing, green: imported, red: one failed). */
 .bell-cv-imports { display: grid; gap: .45rem; padding-bottom: .55rem; border-bottom: 1px solid var(--line, #ded8eb); }

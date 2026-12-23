@@ -1986,7 +1986,7 @@ paths:
       tags: [candidates]
       summary: Advanced search - filters and a boolean search of their CVs and profiles, newest first
       description: >
-        Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight.
+        Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight. With a role, everyone found is ranked for it instead of newest first (1.254.8).
 
       x-permission: candidates:read
       requestBody:
@@ -3217,6 +3217,49 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/companies/{companyId}/linkedin-number:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+    get:
+      operationId: getCompanyLinkedinNumber
+      tags: [companies]
+      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
+      description: >
+        LinkedIn's number for a company never changes, so once the companion has read it from the company's LinkedIn page it is kept for the whole agency, with that page: Find HR, Job leads and the contacts' LinkedIn checks start from it instead of opening the page. Null when none was read from the page the company has now. For anyone who may do one of these (contacts:create, contacts:update or leads:manage).
+
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK (kept is null when none was read yet)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyLinkedinNumberOrNone'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: keepCompanyLinkedinNumber
+      tags: [companies]
+      summary: Keep LinkedIn's number for the company, as the companion just read it from the company's LinkedIn page
+      description: >
+        companyUrl is the page it was read from: refused unless it is the page the company has now (or when that address is itself a number, another one). A number that differs from the one kept replaces it (the newest read of the page itself is right: LinkedIn may have merged two pages), and the audit log says from what to what. For the same people as reading it.
+
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyLinkedinNumberRead'}
+      responses:
+        '200':
+          description: Kept
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyLinkedinNumber'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/companies/{companyId}/benefits:
     parameters:
       - $ref: '#/components/parameters/CompanyIdPath'
@@ -9715,7 +9758,7 @@ paths:
       operationId: listLeadFollows
       tags: [leads]
       summary: "Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads"
-      description: Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+      description: Yours only (each person follows their own, as many as they like); with when each one's ads were last pulled.
       x-permission: leads:read
       responses:
         '200':
@@ -9758,7 +9801,7 @@ paths:
     post:
       operationId: leadFollowPulled
       tags: [leads]
-      summary: Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way)
+      summary: Says a followed company's LinkedIn job ads were pulled now
       x-permission: leads:manage
       requestBody:
         required: true
@@ -14543,6 +14586,7 @@ components:
       properties:
         boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT, ( ), \"phrases\", word*: the titles, skills and tools asked for."}
         location: {type: string, maxLength: 100, description: "Part of where they are, when a place was asked for."}
+        role: {type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\", \"accountant or finance manager\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.8)."}
     AssistantAction:
       type: object
       additionalProperties: false
@@ -16080,6 +16124,15 @@ components:
           maxLength: 500
           description: >-
             Search by meaning: a role or what the person did ("talent acquisition", "headhunter for finance roles", "someone who hired engineers"). Those found are the best matches by meaning that pass the other filters, best first (at most 100; sort and paging do not apply), each with why.
+        role:
+          type: string
+          maxLength: 100
+          description: >-
+            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.
+        findRole:
+          type: boolean
+          description: >-
+            With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.8).
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "Only the candidates in this folder (yours, or shared with you)."}
         boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT (or -word), ( ), \"phrases\", word*; words side by side must all appear."}
         availability: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/CandidateAvailability'}}
@@ -16112,7 +16165,7 @@ components:
         limit: {type: integer, minimum: 1, maximum: 100, default: 25}
         cursor: {$ref: '#/components/schemas/CandidateId'}
         sort: {$ref: '#/components/schemas/CandidateSort'}
-        offset: {type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, the nextOffset of the previous page."}
+        offset: {type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, or a role, the nextOffset of the previous page."}
         includeSalary:
           type: boolean
           description: >
@@ -16146,6 +16199,30 @@ components:
           description: With a search by meaning, why they were found.
           allOf: [{$ref: '#/components/schemas/MeaningWhy'}]
           nullable: true
+        fit:
+          description: With a role, how they stand to it; with a search by meaning for a role with a level, only when their level or job function put them lower.
+          allOf: [{$ref: '#/components/schemas/CandidateRoleFit'}]
+          nullable: true
+    CandidateRoleFit:
+      type: object
+      description: How a candidate stands to the role a search is for (1.254.8), by the rule a job's possible candidates use.
+      required: [apart]
+      properties:
+        held: {type: string, enum: [now, similar, past, mentioned], description: "Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words."}
+        title: {type: string, maxLength: 200, description: "The title that is the role (not when only mentioned)."}
+        when: {type: string, maxLength: 40, description: "When it was theirs: now, until 2019, or earlier (no dates)."}
+        apart: {type: boolean, description: "Three or more levels away, or in another job function: listed after everyone else, never among the best."}
+        mismatch: {type: string, maxLength: 100, description: "How their title now differs from the role, when it does: \"Far more senior and another job function\"."}
+    CandidateRanking:
+      type: object
+      description: How a search with a role was ranked (1.254.8).
+      required: [role, fits, apart, more, meaning]
+      properties:
+        role: {type: string, maxLength: 100, description: "The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for."}
+        fits: {type: integer, minimum: 0, description: "How many of those found are for the role: listed first, best first."}
+        apart: {type: integer, minimum: 0, description: "How many were put apart for their level or job function: listed after them."}
+        more: {type: boolean, description: "More matched than are ranked at once: these are the newest of them."}
+        meaning: {type: string, enum: [ready, reading, unavailable], description: "Whether meaning helped order them: reading, ask again in a moment for a closer order; unavailable, no meaning model on this server."}
     CandidateSort:
       type: string
       enum: [newest, name, name_desc, notice, notice_desc, current_salary_asc, current_salary_desc, expected_salary_asc, expected_salary_desc, updated_desc, updated_asc]
@@ -16155,7 +16232,7 @@ components:
       type: object
       required: [items, nextCursor, terms]
       properties:
-        nextOffset: {type: integer, nullable: true, description: "With a sort other than newest, pass as offset for the next page."}
+        nextOffset: {type: integer, nullable: true, description: "With a sort other than newest, or a role, pass as offset for the next page."}
         items:
           type: array
           items: {$ref: '#/components/schemas/CandidateSearchHit'}
@@ -16169,6 +16246,10 @@ components:
         meaning:
           description: With a search by meaning, how it went and how it was read.
           allOf: [{$ref: '#/components/schemas/MeaningOutcome'}]
+          nullable: true
+        ranking:
+          description: With a role (given, or worked out), how those found were ranked for it; null otherwise.
+          allOf: [{$ref: '#/components/schemas/CandidateRanking'}]
           nullable: true
     CandidatePage:
       type: object
@@ -17147,6 +17228,30 @@ components:
         industryPending: {type: boolean, description: "The AI is picking this new company's industry: read the company again shortly."}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+    CompanyLinkedinNumber:
+      type: object
+      required: [companyUrl, linkedinCompanyId, linkedinCompanyName, readAt, due]
+      properties:
+        companyUrl: {type: string, description: "The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case."}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company."}
+        linkedinCompanyName: {type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first."}
+        readAt: {type: string, format: date-time, description: When it was last read from the page.}
+        due: {type: boolean, description: "Read over 180 days ago: read it again first; if that fails, this one is still good to use."}
+    CompanyLinkedinNumberOrNone:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/CompanyLinkedinNumber'}]
+    CompanyLinkedinNumberRead:
+      type: object
+      additionalProperties: false
+      required: [companyUrl, linkedinCompanyId]
+      properties:
+        companyUrl: {type: string, minLength: 1, maxLength: 500, description: The company page the companion read it from.}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company."}
+        linkedinCompanyName: {type: string, maxLength: 200, description: "The company's name as LinkedIn shows it."}
     CompanyCreate:
       type: object
       additionalProperties: false
@@ -18140,8 +18245,9 @@ components:
         profileUrl: {type: string, description: "https://www.linkedin.com/in/..."}
     ContactLinkedinChecksStarted:
       type: object
-      required: [companyUrl, companyName, checks, skipped]
+      required: [companyId, companyUrl, companyName, checks, skipped]
       properties:
+        companyId: {$ref: '#/components/schemas/CompanyId'}
         companyUrl: {type: string, description: "The company's LinkedIn page, https://www.linkedin.com/company/.../"}
         companyName: {type: string, description: "The company's name in HyPlug: a role linked to no LinkedIn page may match it by name."}
         checks:
@@ -23253,7 +23359,7 @@ components:
       required: [companyId, linkedinCompanyId, lastPulledAt, createdAt]
       properties:
         companyId: {$ref: '#/components/schemas/CompanyId'}
-        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company (its jobs search's f_C), once read; null before."}
+        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)."}
         lastPulledAt: {type: string, format: date-time, nullable: true}
         createdAt: {type: string, format: date-time}
     LeadFollowList:
@@ -23265,7 +23371,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company, as read for this pull (kept for the next)."}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number."}
     LeadPeopleAsk:
       type: object
       additionalProperties: false
