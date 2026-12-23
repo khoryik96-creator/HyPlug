@@ -57,7 +57,7 @@ export function MakeLive({ holding, busy, onStart }: {
               </label>
             ))}
           </fieldset>
-          {unsorted > 0 && <p className="warning" role="status">{countOf(unsorted, "contacts")} {unsorted === 1 ? "is" : "are"} not sorted yet. Press Sort contacts first.</p>}
+          {unsorted > 0 && !busy && <p className="warning" role="status">{countOf(unsorted, "contacts")} {unsorted === 1 ? "is" : "are"} not sorted yet. Press Sort contacts first.</p>}
         </>
       )}
       <button type="button" className="primary" disabled={busy || (!noContacts && ticked.length === 0) || unsorted > 0 || nothing}

@@ -137,6 +137,7 @@ func TestAnEditedJobAdderRecordIsMadeLiveAsEdited(t *testing.T) {
 	assert.Equal(t, "Northwind Trading", formField(t, r, "company").Shown.MustGet())
 	assert.Equal(t, "Dana Lim", formField(t, r, "contact").Shown.MustGet())
 	assert.Equal(t, "closed", formField(t, r, "status").Value.MustGet())
+	assert.Equal(t, "Closed", formField(t, r, "status").SentShown.MustGet(), "JobAdder's own word")
 	assert.True(t, formField(t, r, "title").Required)
 	assert.False(t, formField(t, r, "location").Required)
 

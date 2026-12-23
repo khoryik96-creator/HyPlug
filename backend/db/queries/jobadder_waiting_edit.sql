@@ -129,14 +129,16 @@ SELECT (SELECT count(*) FROM jobadder_record r WHERE r.entity = 'placements' AND
           AND r.set_aside_at IS NULL)::int AS placements,
        (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM chosen)) IS TRUE)::int AS invoices;
 
--- The waiting jobs that name one of these contacts: they go live without them.
+-- The waiting jobs that name one of these contacts: they go live without
+-- them (not those of a company left out, which stay).
 -- name: JobadderJobsNaming :one
 SELECT count(*)::int FROM jobadder_record r
 WHERE r.entity = 'jobs' AND r.left_out = 'held'
   AND r.set_aside_at IS NULL
   AND (CASE WHEN pg_input_is_valid(coalesce(r.edited_record, r.record), 'jsonb')
          THEN coalesce(r.edited_record, r.record)::jsonb -> 'contact' ->> 'contactId' END
-    IN (SELECT c.jobadder_id FROM jobadder_record c WHERE c.entity = 'contacts' AND c.id = ANY(@ids::text[]))) IS TRUE;
+    IN (SELECT c.jobadder_id FROM jobadder_record c WHERE c.entity = 'contacts' AND c.id = ANY(@ids::text[]))) IS TRUE
+  AND (r.company_ref IN (SELECT o.jobadder_id FROM jobadder_record o WHERE o.entity = 'companies' AND o.set_aside_at IS NOT NULL)) IS NOT TRUE;
 
 -- Of these company names, those of a company left out, as edited or as
 -- JobAdder sent it (its contacts and jobs give that): one of the same name

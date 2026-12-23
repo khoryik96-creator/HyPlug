@@ -51,7 +51,7 @@ export function WaitingDetails({ item, running, busy, error, onClose, onLeaveOut
         {it.entity === "contacts" && <p><BucketCell item={it} /></p>}
         {(it.stays ?? it.forgotten) && <p><Notes item={{ ...it, leftOut: null }} /></p>}
         {it.leftOut && <p className="jobadder-waiting-note">{doneBy("Left out", it.leftOut.by, it.leftOut.at)}. Put it back to edit it.</p>}
-        {d?.editedAt && <p className="muted small">{doneBy("Edited", d.editedBy, d.editedAt)}.</p>}
+        {d?.editedAt && d.editable.some((f) => f.changed) && <p className="muted small">{doneBy("Edited", d.editedBy, d.editedAt)}.</p>}
         {d?.inHyplug && <InHyPlug entity={it.entity} match={d.inHyplug} />}
         {editing && d ? (
           <WaitingEdit record={d} running={running} onDirty={onDirty} onCancel={() => { setEditing(false); }}

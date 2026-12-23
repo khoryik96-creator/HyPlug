@@ -154,6 +154,15 @@ describe("Settings › JobAdder import", () => {
     expect(within(live).getByRole<HTMLButtonElement>("button", { name: "Sort contacts" }).disabled).toBe(false);
   });
 
+  it("does not ask to press Sort contacts while a run is going (it may be sorting them)", async () => {
+    serve(transfer({ runs: [run({ status: "running", finishedAt: null })] }), { ...NONE, keep: 20, unsorted: 3 });
+    renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    await waitFor(() => { expect(within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" }).disabled).toBe(true); });
+    expect(await within(live).findByText("20")).toBeTruthy(); // the counts are read
+    expect(within(live).queryByText(/Press Sort contacts first/)).toBeNull();
+  });
+
   it("says nothing is waiting once all of it is live", async () => {
     serve(transfer({ holding: false }));
     renderWithClient(<JobAdderImport />);
@@ -164,11 +173,11 @@ describe("Settings › JobAdder import", () => {
 
   it("says what a Make live left in the archive, and why", () => {
     expect(runSummary(run({ action: "release", summary: { companies: { added: 3, inBin: 1 }, contacts: { added: 2, triaged: 4, noCompany: 5, inBin: 1 },
-      jobs: { added: 1, noCompany: 2, leftOut: 2 }, placements: { added: 1, noJob: 3, noStartDate: 6 } } }))).toBe(
+      jobs: { added: 1, noCompany: 2, leftOut: 2 }, placements: { added: 1, noJob: 3, noStartDate: 6, leftOut: 1 } } }))).toBe(
       "Companies: 3 made, 1 left in the archive (in HyPlug’s Bin) · " +
       "Contacts: 2 made, 4 left in the archive, 5 left in the archive with no company, 1 left in the archive (in HyPlug’s Bin) · " +
-      "Jobs: 1 made, 2 left in the archive with no company, 2 left out · " +
-      "Placements: 1 made, 3 left in the archive with no job, 6 left in the archive with no start date");
+      "Jobs: 1 made, 2 left in the archive with no company, 2 left in the archive (their company is left out) · " +
+      "Placements: 1 made, 3 left in the archive with no job, 6 left in the archive with no start date, 1 left in the archive (their company or job is left out)");
   });
 
   it("waits while a run goes, saying where it is", async () => {

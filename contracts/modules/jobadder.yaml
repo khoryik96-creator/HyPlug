@@ -1442,7 +1442,7 @@ components:
             gave no record of).
         sent: { type: string, nullable: true, description: "The same, as JobAdder sent it." }
         shown: { type: string, nullable: true, description: "company and contact: the name of value." }
-        sentShown: { type: string, nullable: true, description: "company and contact: the name of sent." }
+        sentShown: { type: string, nullable: true, description: "company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)." }
         changed: { type: boolean, description: "Edited here (it wins over any newer export until it is reset)." }
         required: { type: boolean, description: "Cannot be emptied." }
         hidesMoney: { type: boolean, description: "An amount of money was taken out of the text shown (value or sent)." }

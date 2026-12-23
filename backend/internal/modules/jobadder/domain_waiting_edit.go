@@ -22,7 +22,7 @@ import (
 type WaitingField struct {
 	Name             string
 	Value, Sent      *string // a company's or contact's: their choice id (nil: JobAdder gave no record of the one Shown names)
-	Shown, SentShown *string // a company's or contact's name
+	Shown, SentShown *string // a company's or contact's name; a status's SentShown is JobAdder's own word for it
 	Changed          bool
 	Required         bool
 	HidesMoney       bool // an amount was taken out of Value or Sent
@@ -72,6 +72,13 @@ func textFields(entity string, now, sent, edits Edits) []WaitingField {
 		out = append(out, w)
 	}
 	return out
+}
+
+// sentStatus is a job's or placement's status in JobAdder's own word: Sent
+// is only how HyPlug reads it.
+func sentStatus(sent []byte) *string {
+	word, _ := shownText("name", named(object(sent), "status"))
+	return word
 }
 
 // textEdit is what setting a text field to typed makes of it: the edit it

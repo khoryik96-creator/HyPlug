@@ -109,9 +109,11 @@ WHERE r.entity = 'jobs' AND r.left_out = 'held'
   AND (CASE WHEN pg_input_is_valid(coalesce(r.edited_record, r.record), 'jsonb')
          THEN coalesce(r.edited_record, r.record)::jsonb -> 'contact' ->> 'contactId' END
     IN (SELECT c.jobadder_id FROM jobadder_record c WHERE c.entity = 'contacts' AND c.id = ANY($1::text[]))) IS TRUE
+  AND (r.company_ref IN (SELECT o.jobadder_id FROM jobadder_record o WHERE o.entity = 'companies' AND o.set_aside_at IS NOT NULL)) IS NOT TRUE
 `
 
-// The waiting jobs that name one of these contacts: they go live without them.
+// The waiting jobs that name one of these contacts: they go live without
+// them (not those of a company left out, which stay).
 func (q *Queries) JobadderJobsNaming(ctx context.Context, ids []string) (int32, error) {
 	row := q.db.QueryRow(ctx, jobadderJobsNaming, ids)
 	var column_1 int32

@@ -137,6 +137,7 @@ function ChoicePicker({ field, box, company, onChange, ...aria }: {
 function extras(f: FieldIn, b: Box, set: (text: string) => void): InputHTMLAttributes<HTMLInputElement> {
   if (isDay(f.field)) return { type: "date" };
   if (f.field === "guaranteeDays") return { inputMode: "numeric" };
+  if (f.field === "jobTitle" || f.field === "companyName") return { placeholder: "As on its job" }; // an empty one is the job's own
   // Not type="email": the browser's rule refuses addresses HyPlug accepts.
   if (f.field === "email") return { inputMode: "email", autoComplete: "off", spellCheck: false };
   if (f.field === "phone" || f.field === "mobile") {

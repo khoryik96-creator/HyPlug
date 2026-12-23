@@ -45,6 +45,21 @@ describe("the opened record", () => {
     expect(within(dialog).queryByText(/Already in HyPlug/)).toBeNull();
   });
 
+  it("does not say who edited it once every field is back to JobAdder's", async () => {
+    const dialog = await open({ ...CONTACT, version: 3, editable: [field("firstName", "Dana"), field("email", "dana.lim@northwind.example")] });
+    expect(within(dialog).queryByText(/^Edited/)).toBeNull();
+  });
+
+  it("says a status as JobAdder wrote it, and how HyPlug reads that", async () => {
+    const dialog = await open(record({ item: { ...record().item, entity: "jobs", bucket: null }, editable: [
+      field("status", "on_hold", { sent: "open", sentShown: "Offer stage", changed: true })] }));
+    expect(within(dialog).getByLabelText("Changed here").textContent).toBe("StatusOn hold · JobAdder sent: Offer stage (read as Open)");
+    cleanup();
+    const same = await open(record({ item: { ...record().item, entity: "jobs", bucket: null }, editable: [
+      field("status", "open", { sent: "closed", sentShown: "closed", changed: true })] }));
+    expect(within(same).getByLabelText("Changed here").textContent).toBe("StatusOpen · JobAdder sent: Closed");
+  });
+
   it("opens on Close, so that a second Enter leaves nothing out", async () => {
     const dialog = await open(CONTACT);
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Close" }));

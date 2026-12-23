@@ -7598,7 +7598,12 @@ class JobadderWaitingField(BaseModel):
     ]
     sent: Annotated[str | None, Field(description="The same, as JobAdder sent it.")]
     shown: Annotated[str | None, Field(description="company and contact: the name of value.")]
-    sentShown: Annotated[str | None, Field(description="company and contact: the name of sent.")]
+    sentShown: Annotated[
+        str | None,
+        Field(
+            description="company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)."
+        ),
+    ]
     changed: Annotated[
         bool, Field(description="Edited here (it wins over any newer export until it is reset).")
     ]

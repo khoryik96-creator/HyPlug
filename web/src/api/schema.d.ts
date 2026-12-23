@@ -15114,7 +15114,7 @@ export interface components {
             sent: string | null;
             /** @description company and contact: the name of value. */
             shown: string | null;
-            /** @description company and contact: the name of sent. */
+            /** @description company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). */
             sentShown: string | null;
             /** @description Edited here (it wins over any newer export until it is reset). */
             changed: boolean;

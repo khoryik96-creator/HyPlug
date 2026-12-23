@@ -51,7 +51,8 @@ export function inWordsOf(entity: Entity, field: FieldName, value: string | null
   if (isPicked(field)) return shown ?? "";
   if (value === null || value === "") return "";
   if (isDay(field)) return formatDay(value);
-  return optionsOf(entity, field)?.find(([k]) => k === value)?.[1] ?? value;
+  const word = optionsOf(entity, field)?.find(([k]) => k === value)?.[1] ?? value;
+  return shown && shown.toLowerCase() !== word.toLowerCase() ? `${shown} (read as ${word})` : word; // a status in JobAdder's own word
 }
 
 /** A company chosen for a job or contact: the job's contact works at the one before, so goes with it, and comes back with it. */

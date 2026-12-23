@@ -141,6 +141,12 @@ func TestAJobAdderCompanyLeftOutOfMakeLiveAndPutBack(t *testing.T) {
 		assert.Contains(t, audits[0], s)
 	}
 	assert.Contains(t, audits[1], "jobadder.waiting_put_back jobadder_leave_out ")
+
+	// With the job's company left out the job stays too: it does not go live without them.
+	a.leaveOut(admin, map[string]any{"entity": "companies", "ids": []string{bluewater}})
+	res = a.request(http.MethodPost, waitingPath+"/leave-out/check", admin, map[string]any{"entity": "contacts", "ids": []string{mei, arif}})
+	res.JSON(&with)
+	assert.Equal(t, api.JobadderLeaveOutCheck{Count: 2}, with)
 }
 
 func TestAllTheJobAdderRecordsThatMatchAreLeftOutAndPutBack(t *testing.T) {

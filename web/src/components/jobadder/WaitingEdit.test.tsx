@@ -253,6 +253,7 @@ describe("the form of each kind", () => {
     f.type("Ends", "");
     expect(within(f.dialog).getByText("JobAdder sent: 30 Jun 2026")).toBeTruthy();
     f.type("Guarantee (days)", "");
+    expect(within(f.dialog).getByLabelText<HTMLInputElement>("Job title").placeholder).toBe("As on its job"); // what an empty one is
     f.save();
     await waitFor(() => {
       expect(f.sent()).toEqual([{ version: 0, set: [{ field: "startDate", value: "2016-02-01" }, { field: "endDate", value: null }, { field: "guaranteeDays", value: null }] }]);

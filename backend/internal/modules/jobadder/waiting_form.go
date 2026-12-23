@@ -72,6 +72,9 @@ func (s *Service) form(ctx context.Context, tx pgx.Tx, q *store.Queries, r store
 	out := textFields(r.Entity, now, sent, edits)
 	e := editing{s: s, tx: tx, q: q}
 	for i, f := range out {
+		if f.Name == "status" {
+			out[i].SentShown = sentStatus([]byte(r.Sent))
+		}
 		if !isRef(f.Name) {
 			continue
 		}

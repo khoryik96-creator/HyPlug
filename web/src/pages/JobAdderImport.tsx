@@ -160,8 +160,8 @@ function RunRow({ run }: { run: Run }) {
 /** Left in the archive: it, or what it hangs off, is in HyPlug's Bin. */
 const IN_BIN: [string, string] = ["inBin", "left in the archive (in HyPlug’s Bin)"];
 
-/** Kept waiting: someone left it, or its company or job, out of Make live. */
-const LEFT_OUT: [string, string] = ["leftOut", "left out"];
+/** Kept waiting: what it hangs off was left out of Make live (those left out themselves are not counted by a run: Make it live says how many). */
+const leftOutWith = (what: string): [string, string] => ["leftOut", `left in the archive (their ${what} is left out)`];
 
 type Counts = Record<string, number | undefined>;
 
@@ -182,12 +182,12 @@ export function runSummary(run: Run): string {
     part("People", "people", [["added", "added"], ["updated", "updated"], ["unchanged", "unchanged"]]),
     part("Notes", "notes", [["added", "added"], ["updated", "updated"]]),
     part("Files", "files", [["added", "added"]]),
-    part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], LEFT_OUT, IN_BIN]),
+    part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], IN_BIN]),
     part("Contacts", "contacts", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], ["triaged", "left in the archive"],
-      ["noCompany", "left in the archive with no company"], LEFT_OUT, IN_BIN]),
-    part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noCompany", "left in the archive with no company"], LEFT_OUT, IN_BIN]),
+      ["noCompany", "left in the archive with no company"], leftOutWith("company"), IN_BIN]),
+    part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noCompany", "left in the archive with no company"], leftOutWith("company"), IN_BIN]),
     part("Placements", "placements", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noJob", "left in the archive with no job"],
-      ["noStartDate", "left in the archive with no start date"], LEFT_OUT, IN_BIN]),
+      ["noStartDate", "left in the archive with no start date"], leftOutWith("company or job"), IN_BIN]),
   ].filter(Boolean);
   return lines.length ? lines.join(" · ") : "Nothing new.";
 }
