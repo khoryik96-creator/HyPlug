@@ -24,10 +24,16 @@ export function cellAt(box: HTMLElement | null, range: Range | null): HTMLTableC
 /** Whether row is a header row: its cells are all headings (th). */
 export const isHeaderRow = (row: HTMLTableRowElement) => [...row.cells].every((c) => c.tagName === "TH");
 
-/** Where the caret is for the table tools: a header row (no row above it, not deleted there), a body row, or no table. */
-export function tableSpot(box: HTMLElement | null, range: Range | null): "header" | "body" | null {
+export type TableSpot = "header" | "body" | "outside" | null;
+
+/**
+ * Where the caret is for the table tools: a header row (no row above it, not deleted there), a body row, outside
+ * the message's tables (room is kept for the tools), or null in a message with none.
+ */
+export function tableSpot(box: HTMLElement | null, range: Range | null): TableSpot {
   const row = cellAt(box, range)?.parentElement;
-  return row instanceof HTMLTableRowElement ? (isHeaderRow(row) ? "header" : "body") : null;
+  if (row instanceof HTMLTableRowElement) return isHeaderRow(row) ? "header" : "body";
+  return box?.querySelector("table") ? "outside" : null;
 }
 
 /**

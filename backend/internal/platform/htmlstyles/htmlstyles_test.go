@@ -68,6 +68,18 @@ func TestAllowParagraphSpace(t *testing.T) {
 			t.Errorf("%s stayed: %s", value, got)
 		}
 	}
+	// All four sides in one, as a browser writes a Word paragraph's once one side changed.
+	for _, value := range []string{"0in 0in 0px", "0in 0in 12pt", "0cm", "0cm 0cm .0001pt 0.5in"} {
+		kept := `<p style="margin: ` + value + `">Dana</p>`
+		if got := p.Sanitize(kept); got != kept {
+			t.Errorf("%s became %s", kept, got)
+		}
+	}
+	for _, value := range []string{"-9px", "0 0 0 -40px", "0 auto", "0 0 900px", "0 0 0 0 0", "calc(1px - 9em) 0"} {
+		if got := p.Sanitize(`<p style="margin: ` + value + `">Dana</p>`); got != "<p>Dana</p>" {
+			t.Errorf("%s stayed: %s", value, got)
+		}
+	}
 	if got := p.Sanitize(`<span style="margin-top: 12pt">Dana</span>`); got != "<span>Dana</span>" {
 		t.Errorf("words got room of their own: %s", got)
 	}

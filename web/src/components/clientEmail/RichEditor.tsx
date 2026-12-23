@@ -1,6 +1,6 @@
 // The message box with its toolbar (EditorToolbar): what is typed, pasted or
 // put in there, one step to undo each. CV Studio's email client, with indent.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
 import type { EditMessage, LookAtMessage } from "./editorEdits";
@@ -13,7 +13,8 @@ import { deletesPicture, PictureTools, takeOut } from "./PictureTools";
 import { useTableResize } from "./tableResize";
 import { updateCandidates } from "./candidateRows";
 import { type OnPicture, usePictures } from "./usePictures";
-import { addRow, caretInto, cellAt, nextCell, tableSpot } from "./tableRows";
+import { addRow, caretInto, cellAt, nextCell, type TableSpot, tableSpot } from "./tableRows";
+import { keepLook, LIST_COMMANDS } from "./listLook";
 
 const NONE: Record<string, string> = {};
 const NO_FIELDS: Schemas["EmailField"][] = [];
@@ -74,7 +75,7 @@ type Props = {
 
 export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, tables = true, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, onPicture, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
   const [picked, setPicked] = useState<HTMLImageElement | null>(null); // the picture clicked: its link and width show
-  const [inTable, setInTable] = useState<"header" | "body" | null>(null); // where the caret is in a table: its row tools show
+  const [spot, setSpot] = useState<TableSpot>(null); // where the caret is among the tables: in one, its tools show
   const vals = values ?? NONE;
   const fields = fieldOptions ?? NO_FIELDS;
   const box = useRef<HTMLDivElement>(null);
@@ -82,6 +83,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const cursor = useRef<Range | null>(null); // where it was before a toolbar dropdown took the focus
   const resizing = useTableResize(box, () => { changed(); }, readOnly);
   const history = useEditorHistory(box, () => { pictures.settle(); setPicked(null); settled(); }); // a step undone or redone
+  const remember = useCallback(() => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setSpot(tableSpot(box.current, cursor.current)); } }, []);
   /** The pictures shown; one that comes later is not a change the person made. */
   const show = () => {
     showBanners(box.current, bannerUrls, () => { reported.current = box.current?.innerHTML ?? ""; history.amend(); });
@@ -102,6 +104,10 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     show();
     reported.current = box.current.innerHTML;
     history.replaced();
+    // The place remembered was in the message before; what the page has left of it, at the very start, is not one the person chose.
+    if (document.activeElement !== box.current && saveRange(box.current)) window.getSelection()?.removeAllRanges();
+    cursor.current = null;
+    setSpot(tableSpot(box.current, null));
     // Only when the message is replaced (a template), not on every change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
@@ -123,10 +129,9 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   // Wherever the cursor goes in the message (a click, the keyboard, a field
   // just put in), it is remembered, so the next field goes exactly there.
   useEffect(() => {
-    const track = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(tableSpot(box.current, cursor.current)); } };
-    document.addEventListener("selectionchange", track);
-    return () => { document.removeEventListener("selectionchange", track); };
-  }, []);
+    document.addEventListener("selectionchange", remember);
+    return () => { document.removeEventListener("selectionchange", remember); };
+  }, [remember]);
   // A template's fields (and any typed before the values came) show their values.
   useEffect(() => {
     if (box.current && fillTypedFields(box.current, fields, vals)) {
@@ -137,7 +142,6 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey, vals, fields]);
 
-  const remember = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(tableSpot(box.current, cursor.current)); } };
   function changed(typing?: unknown) {
     remember();
     if (!box.current) return;
@@ -158,7 +162,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const back = () => { if (box.current) restoreRange(box.current, cursor.current); };
   const run = (command: string, value?: string) => {
     back();
-    history.hold(() => { exec(command, value); });
+    const el = box.current;
+    history.hold(() => { if (el && LIST_COMMANDS.has(command)) keepLook(el, () => { exec(command); }); else exec(command, value); });
     changed();
   };
   const insert = (fragment: string, spaced = false) => {
@@ -178,12 +183,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const pictures = usePictures(onPicture, { box, back, change: step, settled });
   /** What a toolbar's menu asks of the message, where the caret or selection is or was. */
   const look: LookAtMessage = (at) => (box.current ? at(box.current, cursor.current) : undefined);
-  /** A change it makes there: one step to undo. */
+  /** A change it makes there: one step to undo. With no caret in the message yet none is put there, so the next choice is for all of it too. */
   const edit: EditMessage = (change) => {
     const el = box.current;
-    if (!el) return;
+    if (!el || readOnly) return;
     const at = cursor.current;
-    if (at) restoreRange(el, at); else el.focus();
+    if (at) restoreRange(el, at);
     history.hold(() => {
       const to = change(el, at);
       if (to) { restoreRange(el, to); cursor.current = to; }
@@ -214,7 +219,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     if (!cell) { history.onKeyDown(e); return; }
     e.preventDefault();
     const to = nextCell(cell, e.shiftKey);
-    if (to) { cursor.current = caretInto(to); setInTable(tableSpot(box.current, cursor.current)); }
+    if (to) { cursor.current = caretInto(to); setSpot(tableSpot(box.current, cursor.current)); }
     else if (!e.shiftKey) edit(() => { const first = addRow(cell); return first && caretInto(first); });
   };
   useEffect(() => {
@@ -245,7 +250,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   }, [inserting?.id]);
   return (
     <div className="rich">
-      <EditorToolbar compact={compact} iconTools={iconTools} tables={tables} spot={readOnly ? null : inTable} run={run} look={look} edit={edit} insert={insert}
+      <EditorToolbar compact={compact} iconTools={iconTools} tables={tables} readOnly={readOnly} spot={spot} run={run} look={look} edit={edit} insert={insert}
         onFontSize={(pt) => { if (box.current) { back(); setFontSize(box.current, pt); changed(); } }} onAddPictures={onPicture ? pictures.add : undefined}
         fields={fieldOptions} values={values} withheld={withheld} onField={insertField} banners={banners} onUploadBanner={onUploadBanner}
         tools={tools} toolsEnd={toolsEnd} extraTools={extraTools} />

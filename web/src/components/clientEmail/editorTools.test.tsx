@@ -63,6 +63,39 @@ describe("Line spacing on the message's toolbar (1.262.0)", () => {
   });
 });
 
+describe("a message nothing was clicked in (1.262.0)", () => {
+  const message = "<p>Dear Dana,</p><p>Thank you.</p><p>Farah Aziz</p>", heights = (box: HTMLElement) => [...box.querySelectorAll("p")].map((p) => p.style.lineHeight);
+
+  it("takes every choice for the whole message, not only the first, the focus back on the button", () => {
+    const { box } = editor(message);
+    click("Line spacing");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "1.5" }));
+    expect(heights(box)).toEqual(["1.8", "1.8", "1.8"]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Line spacing" }));
+    click("Line spacing");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "2.0" }));
+    expect(heights(box)).toEqual(["2.4", "2.4", "2.4"]);
+    click("Line spacing");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove space after paragraph" }));
+    expect([...box.querySelectorAll("p")].map((p) => p.style.marginBottom)).toEqual(["0px", "0px", "0px"]);
+  });
+
+  it("is one again when another message is put in: the place clicked in the one before is not a place in it", () => {
+    const props = { compact: true, onChange: vi.fn() };
+    const { rerender } = render(<RichEditor {...props} html="<p>Hi</p>" resetKey={0} />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    caretIn(box, "Hi");
+    rerender(<RichEditor {...props} html={message} resetKey={1} />);
+    fireEvent(document, new Event("selectionchange"));
+    click("Line spacing");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "1.5" }));
+    expect(heights(box)).toEqual(["1.8", "1.8", "1.8"]);
+    click("Insert table");
+    fireEvent.click(screen.getByRole("button", { name: "2 columns, 2 rows" }));
+    expect(box.querySelector("table")?.previousElementSibling?.textContent, "at the end, as in any message not clicked in").toBe("Farah Aziz");
+  });
+});
+
 describe("Insert table on the message's toolbar (1.262.0)", () => {
   it("picks columns and rows on the grid with the arrow keys, one step to undo, the caret in the first cell", () => {
     const { box } = editor("<p>Hi Mei,</p><p><br></p>");
@@ -125,7 +158,34 @@ describe("the tools of a table in the message (1.262.0)", () => {
     expect(box.querySelector("table")).toBeTruthy();
   });
 
-  it("changes nothing in a message that is read only, and offers no tables where none are kept", () => {
+  it("keeps the room of its tools in a message with a table, the same in every row, so the message never moves under the mouse", () => {
+    const { box } = editor(TABLE);
+    const group = () => box.closest(".rich")?.querySelector<HTMLElement>(".table-tools"), tools = () => group()?.querySelectorAll("button").length;
+    expect(group()?.style.visibility, "nothing clicked yet: not seen, its room kept").toBe("hidden");
+    expect(tools()).toBe(8);
+    caretIn(box, "Notice period");
+    expect([group()?.style.visibility, tools()]).toEqual(["", 8]);
+    caretIn(box, "Dana Lim");
+    expect([group()?.style.visibility, tools()]).toEqual(["", 8]);
+    caretIn(box, "Hi Mei,");
+    expect([group()?.style.visibility, tools()]).toEqual(["hidden", 8]);
+  });
+
+  it("changes nothing in a message that is read only, not even one that becomes so with a menu open", () => {
+    const props = { compact: true, html: TABLE, resetKey: 0, onChange: vi.fn() };
+    const { rerender } = render(<RichEditor {...props} />);
+    const box = screen.getByRole("textbox", { name: "Message" }), before = box.innerHTML;
+    caretIn(box, "Dana Lim");
+    click("Line spacing");
+    rerender(<RichEditor {...props} readOnly />);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Table" })).toBeNull();
+    for (const name of ["Line spacing", "Insert table"]) expect(screen.getByRole<HTMLButtonElement>("button", { name }).disabled, name).toBe(true);
+    expect(box.innerHTML).toBe(before);
+    expect(props.onChange).not.toHaveBeenCalled();
+  });
+
+  it("offers no tables where none are kept", () => {
     const { box } = editor(TABLE, { tables: false });
     caretIn(box, "Dana Lim");
     expect(screen.queryByRole("button", { name: "Insert table" })).toBeNull();

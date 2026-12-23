@@ -15,7 +15,7 @@ const PARAGRAPH_SPACE = "12pt"; // a <p>'s own at the usual size
 export type Side = "before" | "after";
 
 /** The line-height el is drawn with, from itself or what it is in; "normal" when none says. */
-function heightOf(el: HTMLElement | null, box: HTMLElement): string {
+export function heightOf(el: HTMLElement | null, box: HTMLElement): string {
   for (let at = el; at && at !== box; at = at.parentElement) {
     const said = at.style.lineHeight;
     if (said && said !== "inherit") return said === "initial" ? "normal" : said;

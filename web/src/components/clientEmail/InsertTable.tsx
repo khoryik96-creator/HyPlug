@@ -11,9 +11,9 @@ import { ToolPopover } from "./ToolPopover";
 const GRID_COLUMNS = 10;
 const GRID_ROWS = 8;
 
-export function InsertTable({ className, edit }: { className: string; edit: EditMessage }) {
+export function InsertTable({ className, disabled, edit }: { className: string; disabled: boolean; edit: EditMessage }) {
   return (
-    <ToolPopover label="Insert table" kind="dialog" className={className} icon={<InsertTableIcon />}>
+    <ToolPopover label="Insert table" kind="dialog" disabled={disabled} className={className} icon={<InsertTableIcon />}>
       {(close) => <TablePicker onPick={(columns, rows, heading) => { close(); edit((box, at) => insertTable(box, at, { columns, rows, heading })); }} />}
     </ToolPopover>
   );

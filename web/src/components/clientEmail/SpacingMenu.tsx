@@ -6,9 +6,9 @@ import type { EditMessage, LookAtMessage } from "./editorEdits";
 import { hasSpace, lineSpacingAt, setLineSpacing, setSpace, SPACINGS, spacingName } from "./lineSpacing";
 import { ToolPopover } from "./ToolPopover";
 
-export function SpacingMenu({ className, look, edit }: { className: string; look: LookAtMessage; edit: EditMessage }) {
+export function SpacingMenu({ className, disabled, look, edit }: { className: string; disabled: boolean; look: LookAtMessage; edit: EditMessage }) {
   return (
-    <ToolPopover label="Line spacing" kind="menu" className={className} icon={<LineSpacingIcon />}>
+    <ToolPopover label="Line spacing" kind="menu" disabled={disabled} className={className} icon={<LineSpacingIcon />}>
       {(close) => <Choices look={look} edit={(change) => { close(); edit(change); }} />}
     </ToolPopover>
   );

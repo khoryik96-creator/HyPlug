@@ -42,14 +42,6 @@ function newTable({ rows, columns, heading }: TableSize, font: string): HTMLTabl
 
 const empty = (el: HTMLElement) => !el.textContent.replace(/\u200b/g, "").trim() && !el.querySelector("img, hr, table");
 
-/** The caret, or the paragraph's start when the caret is only beside it. */
-function startIn(paragraph: Paragraph, caret: Range): Range {
-  const words = extent(paragraph);
-  if (words.isPointInRange(caret.startContainer, caret.startOffset)) return caret;
-  words.collapse(true);
-  return words;
-}
-
 /** Parts the paragraph at the caret, what follows it on a line of its own (an empty one, at its end), and puts table between. */
 function putBetween(table: HTMLTableElement, { el, run }: Paragraph, caret: Range) {
   const after = caret.cloneRange();
@@ -79,8 +71,9 @@ const isTable = (node: Node | null, last: boolean): boolean => node instanceof H
 
 /**
  * Puts a new table where the caret is and gives the caret, in its first cell.
- * Below the table, list or candidates the caret is in; with no caret yet, above the
- * signature and the message quoted below. There is a line to write on under
+ * Below the table, list or candidates the caret is in; between two blocks when
+ * the caret is there, in neither (after an undo, or a table deleted); with no caret
+ * yet, above the signature and the message quoted below. There is a line to write on under
  * it, and between it and another table (Outlook on Windows would join them),
  * and above it when it would be the first thing in the message.
  */
@@ -89,11 +82,13 @@ export function insertTable(box: HTMLElement, selection: Range | null, size: Tab
   caret?.collapse(false); // nothing selected is written over
   const table = newTable(size, fontAt(box, caret?.endContainer ?? null));
   let around: Element | null = null;
-  for (let at = caret?.endContainer ?? null; at && at !== box; at = at.parentNode) if (at instanceof Element && at.matches("table, ul, ol, [data-candidate-summary]")) around = at;
-  const paragraph = caret && !around ? paragraphsAt(box, caret)[0] : undefined;
+  for (let at = caret?.endContainer ?? null; at && at !== box; at = at.parentNode) if (at instanceof Element && at.matches("table, ul, ol, hr, [data-candidate-summary]")) around = at;
+  const nearest = caret && !around ? paragraphsAt(box, caret)[0] : undefined;
+  const paragraph = nearest && caret && extent(nearest).isPointInRange(caret.startContainer, caret.startOffset) ? nearest : undefined;
   const below = caret ? undefined : ownPartEnd(box);
   if (around) around.after(table);
-  else if (caret && paragraph) putBetween(table, paragraph, startIn(paragraph, caret));
+  else if (caret && paragraph) putBetween(table, paragraph, caret);
+  else if (caret) caret.insertNode(table);
   else if (below) below.before(table);
   else box.append(table);
   const above = beside(table, false), under = beside(table, true);

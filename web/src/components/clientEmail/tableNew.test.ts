@@ -45,6 +45,18 @@ describe("a new table in the message (1.262.0)", () => {
     expect(put(`<div data-candidate-summary="true">${old}<p><br></p></div>`)).toBe(`<div data-candidate-summary="true">${old.replace("|", "")}<p><br></p></div>[table]<div><br></div>`);
   });
 
+  it("stands between two blocks when the caret is between them, never in a row or a list beside it", () => {
+    const old = '<table class="old"><tbody><tr><td>Dana Lim</td><td>1 month</td></tr></tbody></table>', list = "<ul><li>Dana</li></ul>";
+    // The empty line under a table taken out, or an undo: the caret after the message's last table.
+    expect(put(`<p>Hi Mei,</p>${old}|`)).toBe(`<p>Hi Mei,</p>${old}<div><br></div>[table]<div><br></div>`);
+    expect(put(`<p>Hi Mei,</p>${old}|<p>Regards</p>`)).toBe(`<p>Hi Mei,</p>${old}<div><br></div>[table]<p>Regards</p>`);
+    // A table taken out just above another one, or a list.
+    expect(put(`<p>Hi Mei,</p>|${old}`)).toBe(`<p>Hi Mei,</p>[table]<div><br></div>${old}`);
+    expect(put(`<p>Hi Mei,</p>|${list}`)).toBe(`<p>Hi Mei,</p>[table]${list}`);
+    expect(put(`<p>Hi Mei,</p>${list}|`)).toBe(`<p>Hi Mei,</p>${list}[table]<div><br></div>`);
+    expect(put("<blockquote><p>One</p>|<p>Two</p></blockquote>")).toBe("<blockquote><p>One</p>[table]<p>Two</p></blockquote>");
+  });
+
   it("marks a candidate's block or a signature once, and with no caret goes above the signature", () => {
     expect(put('<p data-candidate-id="c1">Dana| Lim</p>')).toBe('<p data-candidate-id="c1">Dana</p>[table]<p> Lim</p>');
     expect(put('<p>Hi</p><div data-signature="true">Dana| Lim</div>')).toBe('<p>Hi</p><div data-signature="true">Dana[table]<div> Lim</div></div>');

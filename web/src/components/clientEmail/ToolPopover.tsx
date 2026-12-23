@@ -7,22 +7,25 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 const CHOICES = "[role^=menuitem]";
 
-export function ToolPopover({ label, icon, className, kind, tip = label, children }: {
+export function ToolPopover({ label, icon, className, kind, disabled = false, children }: {
   /** The button's and the panel's name. */
   label: string;
   icon: ReactNode;
   className: string;
   kind: "menu" | "dialog";
-  tip?: string;
+  /** Nothing can be changed now: the panel does not open, and closes. */
+  disabled?: boolean;
   /** The panel, made afresh each time it opens. */
   children: (close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [asked, setOpen] = useState(false);
+  const open = asked && !disabled;
   const root = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
+    const opener = button.current;
     const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -33,7 +36,11 @@ export function ToolPopover({ label, icon, className, kind, tip = label, childre
     };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", escape, true); // before the window around the email hears it
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", escape, true); };
+    return () => {
+      document.removeEventListener("mousedown", away); document.removeEventListener("keydown", escape, true);
+      // A choice made with no caret in the message to go back to: the focus is not lost with the panel.
+      if (document.activeElement === document.body) opener?.focus({ preventScroll: true });
+    };
   }, [open]);
   // Moved sideways if it would run past the screen or the window the email is in (a phone), its present choice (or its first) with the focus.
   useLayoutEffect(() => {
@@ -57,7 +64,7 @@ export function ToolPopover({ label, icon, className, kind, tip = label, childre
   };
   return (
     <span className="tool-popover" ref={root}>
-      <button ref={button} type="button" className={className} aria-label={label} data-tip={open ? undefined : tip} aria-haspopup={kind} aria-expanded={open}
+      <button ref={button} type="button" className={className} aria-label={label} data-tip={open ? undefined : label} aria-haspopup={kind} aria-expanded={open} disabled={disabled}
         onMouseDown={(e) => { e.preventDefault(); }} onClick={() => { setOpen(!open); }}>{icon}</button>
       {open && <div ref={panel} className="tool-panel" role={kind} aria-label={label} onKeyDown={kind === "menu" ? move : undefined}
         onMouseDown={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }}>{children(() => { setOpen(false); })}</div>}

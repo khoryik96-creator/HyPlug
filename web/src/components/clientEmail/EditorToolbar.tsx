@@ -13,6 +13,7 @@ import {
 import type { EditMessage, LookAtMessage } from "./editorEdits";
 import { InsertTable } from "./InsertTable";
 import { SpacingMenu } from "./SpacingMenu";
+import type { TableSpot } from "./tableRows";
 import { TableTools } from "./TableTools";
 import "./editor-tools.css";
 
@@ -25,8 +26,10 @@ type Props = {
   iconTools: boolean;
   /** Tables can be put in (not in an appointment's notes, which keep none). */
   tables: boolean;
-  /** The row the caret is in, in a table: its tools show; null: in none, or nothing can be changed. */
-  spot: "header" | "body" | null;
+  /** The message cannot be changed now: no table tools, no menus. */
+  readOnly: boolean;
+  /** Where the caret is among the message's tables: in one, its tools show. */
+  spot: TableSpot;
   /** A browser's own command on the selection. */
   run: (command: string, value?: string) => void;
   look: LookAtMessage;
@@ -45,7 +48,7 @@ type Props = {
   extraTools: ReactNode;
 };
 
-export function EditorToolbar({ compact, iconTools, tables, spot, run, look, edit, insert, onFontSize, onAddPictures, fields, values, withheld, onField, banners, onUploadBanner, tools, toolsEnd, extraTools }: Props) {
+export function EditorToolbar({ compact, iconTools, tables, readOnly, spot, run, look, edit, insert, onFontSize, onAddPictures, fields, values, withheld, onField, banners, onUploadBanner, tools, toolsEnd, extraTools }: Props) {
   const [expanded, setExpanded] = useState(false);
   const extras = !compact || expanded;
   // Toolbar buttons keep the cursor where it is in the message.
@@ -74,12 +77,12 @@ export function EditorToolbar({ compact, iconTools, tables, spot, run, look, edi
         {button("Center", "justifyCenter", iconTools ? <AlignCenterIcon /> : "Center")}
         {button("Right", "justifyRight", iconTools ? <AlignRightIcon /> : "Right")}
       </span>
-      <SpacingMenu className={iconClass} look={look} edit={edit} />
+      <SpacingMenu disabled={readOnly} className={iconClass} look={look} edit={edit} />
       <button type="button" className={iconClass} aria-label="Link" data-tip="Link" onMouseDown={keep} onClick={() => {
         const url = window.prompt("Link to (https://…)");
         if (url && /^(https?:\/\/|mailto:)/i.test(url)) run("createLink", url);
       }}><LinkIcon /></button>
-      {tables && <InsertTable className={iconClass} edit={edit} />}
+      {tables && <InsertTable disabled={readOnly} className={iconClass} edit={edit} />}
       <span className="extra-formatting" hidden={!extras}>{button("Clear format", "removeFormat", iconTools ? <ClearFormatIcon /> : "Clear format")}
         <select aria-label="Font" defaultValue="Calibri" onChange={(e) => { run("fontName", e.target.value); }}>
           {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
@@ -122,7 +125,7 @@ export function EditorToolbar({ compact, iconTools, tables, spot, run, look, edi
       </button>}
       {toolsEnd}
       {/* Last, so the tools before them stay put as they come and go. */}
-      {spot && tables && <TableTools spot={spot} toolClass={toolClass} edit={edit} />}
+      {spot && tables && !readOnly && <TableTools spot={spot} toolClass={toolClass} edit={edit} />}
     </div>
   );
 }

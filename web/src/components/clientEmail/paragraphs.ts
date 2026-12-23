@@ -9,7 +9,7 @@ const HOLDS_WORDS = /^(?:P|DIV|LI|H[1-6]|BLOCKQUOTE|PRE|CENTER|TD|TH|CAPTION|DT|
 
 export const isBlock = (node: Node | null | undefined): node is HTMLElement => node instanceof HTMLElement && node.matches(BLOCKS);
 /** A block, or something inline around one (a <font> around paragraphs). */
-const holdsBlock = (node: Node) => isBlock(node) || (node instanceof HTMLElement && node.querySelector(BLOCKS) !== null);
+export const holdsBlock = (node: Node) => isBlock(node) || (node instanceof HTMLElement && node.querySelector(BLOCKS) !== null);
 
 /** A paragraph: the element that is one, or the words (run) in `el` that have no element of their own. */
 export type Paragraph = { el: HTMLElement; run: ChildNode[] | null };

@@ -20,6 +20,19 @@ func TestLineSpacingAndTablesMadeInTheEditorAreKept(t *testing.T) {
 	assert.Equal(t, spacedTable, sanitizeOutlookHTML(spacedTable))
 }
 
+// A paragraph pasted from Word or Outlook says its margin on every side, and a
+// browser keeps it as one margin when the menu changes one of them (the paste
+// itself: web/e2e/email-spacing-tables.spec.ts).
+func TestSpaceChangedOnAParagraphPastedFromWordIsKept(t *testing.T) {
+	for _, message := range []string{
+		`<p style="margin: 0in 0in 0px; font-size: 11pt; font-family: Calibri">Hi Mei,</p>`,  // Remove space after paragraph
+		`<p style="margin: 0in 0in 12pt; font-size: 11pt; font-family: Calibri">Hi Mei,</p>`, // Add space after paragraph
+	} {
+		assert.Equal(t, message, SanitizeHTML(message))
+		assert.Equal(t, message, sanitizeOutlookHTML(message))
+	}
+}
+
 func TestSpacingAndTableWidthsTakeSafeValuesOnly(t *testing.T) {
 	for _, bad := range []string{
 		`<p style="margin-top: -400px">x</p>`, `<p style="margin-bottom: 9000px">x</p>`, `<p style="margin-top: calc(1px - 90em)">x</p>`,

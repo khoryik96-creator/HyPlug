@@ -37,5 +37,12 @@
 .swatches button { width: 26px; height: 26px; min-height: 0; padding: 0; border: 1px solid rgba(29, 21, 48, 0.25); border-radius: 6px; box-shadow: none; cursor: pointer; }
 .swatches button.none { background: linear-gradient(to top right, transparent 47%, #dc2626 47%, #dc2626 53%, transparent 53%), #fff; }
 .swatches button:is(:hover, :focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
-.toolbar .table-tools { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+/* A table's tools: one pill, narrow enough for the toolbar's own line. */
+.toolbar .table-tools { display: inline-flex; box-sizing: border-box; max-width: 100%; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; }
+.rich .table-tools .tool.icon-tool { width: 2rem; min-width: 0; min-height: 34px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.rich .table-tools > :first-child { border-radius: 999px 0 0 999px; }
+.rich .table-tools > :last-child { border-radius: 0 999px 999px 0; }
+.rich .table-tools .tool:is(:hover, :focus-visible, [aria-expanded="true"]):not([aria-disabled]) { background: var(--accent-soft); color: var(--accent-dark); }
+.rich .table-tools .tool[aria-disabled] { color: #a8a4b8; cursor: default; }
 .toolbar .table-tools > :last-child[data-tip]::after { left: auto; right: 0; transform: none; } /* at a phone's edge */
+.rich .toolbar select[aria-label="Insert field"] { max-width: 11.5rem; } /* its longest field made it half the line */
