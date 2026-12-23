@@ -790,6 +790,14 @@ Carlito for Calibri, Caladea for Cambria, and Quattrocento Sans), so lines
 break where Word breaks them; before, the server had none of them and drew
 every PDF in a wider font, cutting off the name and overflowing the About box.
 A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
+**Always the whole CV ✅ (1.254.7)**: once the About box of a formatted CV
+touches the table above it (dragged there in the Word editor, or the table grew
+down to it), LibreOffice may hide the table behind the box and leave the jobs
+out, though the Word file is fine. So each PDF is compared with its Word file
+before it is kept: where text is missing or hidden it is made again from a copy
+with the box just below the table, and one still wrong is not shown (the CV's
+text is, with a line saying why). PDFs of CVs edited before 1.254.7 are made
+again on their own, the newest first, within hours of the update.
 **Candidates' own Word CVs too ✅ (1.150.1)**: their PDF copies are drawn in
 look-alikes of about 120 more Word fonts (Garamond, Segoe UI, Tahoma, Book
 Antiqua, Century Gothic, Gill Sans, Franklin Gothic, Consolas and others) and
@@ -800,11 +808,14 @@ a Garamond CV's text box. Word's
 bullets and Font Awesome contact icons are drawn, not left blank, and Chinese,
 Japanese, Korean, Indian, Arabic and Thai text too (deploy/fonts/README.md).
 No formatted CV, blind or not, shows how to reach the candidate (1.254.5):
-phone numbers, email addresses and profile links are swept from what the AI and
-the rules made, also when an edited or earlier one is laid out again, and the
-finished Word file is read once more; one that still shows any is not saved.
+phone numbers, email addresses, LinkedIn profiles and messenger names (WeChat,
+Telegram, Skype and so on), however they are written, are swept from what the
+AI and the rules made, also when an edited or earlier one is laid out again,
+and the finished Word file is read once more; one that still shows any is not
+saved. Dates, amounts, certificate and model numbers, a company's own pages and
+links to work (GitHub, a portfolio) stay.
 Formatted CVs made before that are looked through once, by the server itself
-after the update to 1.254.6 (`cv.contact_check`, no AI): one whose words HyPlug
+after the update to 1.254.8 (`cv.contact_check`, no AI): one whose words HyPlug
 kept is laid out again without the details, and takes the old one's place on
 client links too; one edited in Word, uploaded or made before its words were
 kept is never changed. **Formatted CVs that showed contact details** on the
@@ -2939,7 +2950,11 @@ the ad you are viewing, and AI-suggested titles.
   candidate, a contact or a client, from their page, a job or Outlook)
   starts with your own signature below an empty line, as Outlook adds it; a
   template or the AI's version keeps it below, and **Insert signature** under
-  More formatting puts it back if deleted (1.140.3). In Outlook, the first
+  More formatting puts it back if deleted (1.140.3). The signature (Settings ›
+  Your account) is pasted from Outlook or Word as it looks there, with its
+  pictures and the links on them, or written with **Add a picture**; each
+  picture is shrunk to fit an email and kept as the person's own, and a click
+  on it sets its link and width (1.254.6). In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,

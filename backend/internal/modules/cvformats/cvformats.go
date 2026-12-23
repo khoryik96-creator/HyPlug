@@ -15,7 +15,7 @@
 //	domain.go     what fills a template, from a candidate (unit tested)
 //	service.go    use cases: one transaction each
 //	contact_*.go  formatted CVs that show the candidate's contact details: telling
-//	              one (pure), cleaning those made before 1.254.6, the list of them
+//	              one (pure), cleaning those made before 1.254.8, the list of them
 //	http.go       HTTP handlers: contract types <-> service calls
 //	internal/store generated SQL (db/queries/cvformats.sql); private to this module
 package cvformats
@@ -63,6 +63,9 @@ type Deps struct {
 		FormattedName(ctx context.Context, tx pgx.Tx, documentID string) (string, error)
 		// RenameFormatted gives one a new file name and returns the name it had.
 		RenameFormatted(ctx context.Context, tx pgx.Tx, documentID, fileName string) (string, error)
+		// RemakePDFs has the PDFs of these documents made again where they are from
+		// before PDFs were compared with their Word file, at most limit; how many.
+		RemakePDFs(ctx context.Context, tx pgx.Tx, tenantID string, ids []string, limit int) (int, error)
 	}
 	Tenants interface {
 		TenantName(ctx context.Context, tx pgx.Tx, tenantID string) (string, error)
@@ -136,12 +139,14 @@ func (m *Module) FinishedBy(ctx context.Context, tx pgx.Tx, userID string, since
 // JobHandlers returns the handlers for this module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindCvStudioFormatted: m.svc.saveStudio, api.JobKindCvStudioRendered: m.svc.saveRendered,
-		api.JobKindCvContactCheck: m.svc.checkContacts}
+		api.JobKindCvContactCheck: m.svc.checkContacts, api.JobKindCvContactsFound: m.svc.contactsFound}
 }
 
-// DeadJobHandlers keep an edit, with why, when laying it out was given up.
+// DeadJobHandlers keep an edit, with why, when laying it out was given up,
+// and have the look through the CVs already made go on past a few given up.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead, api.JobKindCvStudioRendered: m.svc.savedDead}
+	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead, api.JobKindCvStudioRendered: m.svc.savedDead,
+		api.JobKindCvFindContacts: m.svc.notLookedThrough, api.JobKindCvContactsFound: m.svc.notLookedThrough}
 }
 
 // New wires the module. Templates are kept in files, up to maxUploadBytes.

@@ -180,6 +180,12 @@ SELECT kept_docx FROM office_edit WHERE document_id = @document_id AND kept_docx
 -- name: UnlinkStudioCv :exec
 UPDATE studio_cv SET document_id = NULL WHERE document_id = @document_id;
 
+-- The formatted CVs that are not as a CV Studio run made them: saved from the
+-- Word-like editor (UnlinkStudioCv), or from the template before CV Studio.
+-- name: CvsEditedInWord :many
+SELECT f.document_id FROM formatted_cv f
+WHERE NOT EXISTS (SELECT 1 FROM studio_cv s WHERE s.document_id = f.document_id);
+
 -- A formatted CV renamed: the CV Studio run that made it keeps the name, so an
 -- edit saved from the page later is saved under it.
 -- name: RenameStudioCvFile :exec
@@ -211,7 +217,7 @@ UPDATE cv_contact_leak SET candidate_id = @to_id WHERE candidate_id = @from_id R
 -- name: MoveContactLeaksBack :many
 UPDATE cv_contact_leak SET candidate_id = @to_id WHERE candidate_id = @from_id AND document_id = ANY(@document_ids::text[]) RETURNING document_id;
 
--- Formatted CVs made before 1.254.6 that showed the candidate's contact
+-- Formatted CVs made before 1.254.8 that showed the candidate's contact
 -- details (contact_clean.go). One known already is left as it is.
 -- name: InsertContactLeak :exec
 INSERT INTO cv_contact_leak (tenant_id, document_id, candidate_id, made_by, file_name, kinds, status, cleaning_since, sent)

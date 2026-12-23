@@ -34,7 +34,7 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 		"ul", "ol", "li", "blockquote", "h1", "h2", "h3", "h4", "hr", "font", "sub", "sup",
 		"table", "thead", "tbody", "tr", "td", "th")
 	p.AllowAttrs("href").OnElements("a")
-	p.AllowURLSchemes("http", "https", "mailto")
+	p.AllowURLSchemes("http", "https", "mailto", "tel")
 	p.RequireParseableURLs(true)
 	p.AddTargetBlankToFullyQualifiedLinks(true)
 	p.AllowAttrs("data-banner-id").Matching(bannerIDRe).OnElements("img")
@@ -63,7 +63,8 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 		OnElements("table", "td", "th")
 	// A column's width, as resized in the message (1.141.0): a style, and Outlook's attribute.
 	p.AllowStyles("width").OnElements("td", "th")
-	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th")
+	// A picture's too: Outlook on Windows goes by the attribute and draws one without it at full size.
+	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th", "img")
 	// A table's or cell's shading written as the background shorthand (as Outlook gives a
 	// message back, and HyPlug's salary table did before 1.208.2): a plain colour only,
 	// never a picture, a gradient or anything else the shorthand can carry.

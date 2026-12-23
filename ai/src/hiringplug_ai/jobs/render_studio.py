@@ -12,8 +12,8 @@ import base64
 import logging
 from typing import TYPE_CHECKING
 
-from .. import cvstudio, cvstudio_edit
-from ..contracts import CvRenderStudioJob, CvStudioRenderedJob, JobKind
+from .. import cvstudio, cvstudio_contacts, cvstudio_edit
+from ..contracts import CvRenderStudioJob, CvStudioRenderedJob, JobKind, StudioCvIdentity
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -36,18 +36,22 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
     if problem is not None:
         result.error = problem[:2000]
     else:
+        who = _identity(payload.identity)
+        reach = _identity(payload.reach) or who
+        cv = cvstudio_contacts.phone_sure(payload.cv, reach) if payload.reach else payload.cv
         try:
             docx = cvstudio.render(
-                payload.cv,
+                cv,
                 alignment=payload.alignment.value,
                 bullet_levels=[level.model_dump() for level in payload.bulletLevels],
+                identity=reach,
             )
         except Exception:
             log.exception("cv studio renderer failed")
             result.error = "the Word file could not be made"
         else:
-            left = _identity_left(docx, payload)
-            reached = cvstudio.contacts_left(docx, payload.cv)
+            left = cvstudio.identity_left(docx, who) if who else []
+            reached = cvstudio.contacts_left(docx, cv, identity=reach)
             if reached:
                 shown = " and ".join(reached)
                 result.error = f"this CV would show the candidate's {shown}: take it out and save again"
@@ -56,7 +60,7 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
                 result.error = f"this blind CV would show the candidate's {shown}: take it out and save again"
             else:
                 result.docxBase64 = base64.b64encode(docx).decode("ascii")
-                clean = cvstudio.without_contacts(payload.cv)
+                clean = cvstudio.without_contacts(cv, identity=reach)
                 if clean != payload.cv:
                     result.cv = clean  # what the file says, for HyPlug to keep in the edit's place
     log.info(
@@ -65,10 +69,7 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
     return [FollowUp(queue=RESULT_QUEUE, kind=JobKind.cv_studio_rendered, payload=result)]
 
 
-def _identity_left(docx: bytes, payload: CvRenderStudioJob) -> list[str]:
-    """What of a blind CV's candidate the file still shows (CV Studio's sweep);
-    nothing to look for in one that is not blind."""
-    if payload.identity is None:
-        return []
-    who = {k: v.strip() for k, v in payload.identity.model_dump().items() if isinstance(v, str) and v.strip()}
-    return cvstudio.identity_left(docx, who) if who else []
+def _identity(who: StudioCvIdentity | None) -> dict[str, str]:
+    """Who the candidate is, for the sweeps to look for; empty when not sent."""
+    said = who.model_dump().items() if who else ()
+    return {k: v.strip() for k, v in said if isinstance(v, str) and v.strip()}

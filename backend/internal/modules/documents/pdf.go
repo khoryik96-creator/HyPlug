@@ -44,7 +44,7 @@ func (s *Service) savePdf(ctx context.Context, tx pgx.Tx, job jobqueue.Job) erro
 	if err != nil {
 		return err
 	}
-	_, err = store.New(tx).SavePdf(ctx, store.SavePdfParams{ID: result.DocumentId, PdfStatus: &saved.Status, PdfKey: saved.Key, PdfError: saved.Error})
+	err = s.setPdf(ctx, tx, store.SavePdfParams{ID: result.DocumentId, PdfStatus: &saved.Status, PdfKey: saved.Key, PdfError: saved.Error})
 	if database.IsNoRows(err) {
 		// Gone, or not waited for: this result's own file goes, unless it is
 		// the live copy (this same job, run twice at once, saved it first).

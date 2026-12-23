@@ -1,13 +1,15 @@
 package cvformats
 
-// Which ways to reach a candidate a formatted CV shows, as pure functions on
-// what it says (1.254.6): their phone, an email address, a LinkedIn or a
-// messaging link. A client who has one can go round the agency. Dates,
-// amounts and product names are not one. Never the detail itself, only its
-// kind, leaves this file.
+// Which ways to reach a candidate a formatted CV's file shows, said to the
+// recruiter the moment they put it on a link or an email to a client
+// (1.254.8): the candidate's own, an email address, a LinkedIn or a messaging
+// link. The AI worker's rules (contact_details.py) keep them out of new CVs
+// and find them in those already made (contact_clean.go), with everything CV
+// Studio may write; here only what is quick and sure. Dates, amounts and
+// product names are not one. Never the detail itself, only its kind, leaves
+// this file.
 
 import (
-	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,22 +17,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
-
-// cvLine is one line of a CV. dates: it stands where a job's or a school's
-// dates do, where CV Studio's rules once put a phone number.
-type cvLine struct {
-	text  string
-	dates bool
-}
-
-// ownWords says whose words a CV's lines are.
-type ownWords struct {
-	// studio: CV Studio wrote every line, so any email or number to call on
-	// it is the candidate's. Else the template may have the agency's own.
-	studio bool
-	// agency tells an address of the agency's own team (nil: none known).
-	agency func(email string) bool
-}
 
 const phoneLabel = `(?:tel(?:ephone)?|mobile|hand\s?phone|h\s?/\s?p|hp|phone|cell(?:ular)?|whats\s?app|contact\s*(?:no|num(?:ber)?)|no\.?\s*tel(?:efon)?)`
 
@@ -42,13 +28,10 @@ var (
 
 	// CV Studio writes the dash of a range as "to": "+60 12 to 345 6789".
 	dashAsToRe = regexp.MustCompile(`(?i)(\d)\s+to\s+(\d)`)
-	// A number with its country's code, however its parts are set apart.
-	plusPhoneRe = regexp.MustCompile(`(?:^|[^\w+])(\(?\+\s?\(?\d{1,3}\)?(?:[\s().\-–]*\d){7,12})(?:\D|$)`)
 	// "Sales +35 2019-2021": a figure and years.
-	figureYearsRe   = regexp.MustCompile(`^\+\s?\d{1,2}\s+(?:19|20)\d{2}\s*[\-–]\s*(?:19|20)\d{2}$`)
-	labelledPhoneRe = regexp.MustCompile(`(?i)\b` + phoneLabel + `\b\.?\s*(?:no\b\.?|num(?:ber)?\b)?\s*[:：.\-]?\s*(\+?\(?\d[\d\s().\-–]{6,}\d)`)
-	labelRe         = regexp.MustCompile(`(?i)\b` + phoneLabel + `\b\.?\s*(?:no\b\.?)?\s*[:：]?`)
-	mangledRe       = regexp.MustCompile(`(?i)\(?\+?\(?\d[\d\s().\-–]*\s+to\s+\d[\d\s().\-–]*\d`)
+	figureYearsRe = regexp.MustCompile(`^\+\s?\d{1,2}\s+(?:19|20)\d{2}\s*[\-–]\s*(?:19|20)\d{2}$`)
+	labelRe       = regexp.MustCompile(`(?i)\b` + phoneLabel + `\b\.?\s*(?:no\b\.?)?\s*[:：]?`)
+	mangledRe     = regexp.MustCompile(`(?i)\(?\+?\(?\d[\d\s().\-–]*\s+to\s+\d[\d\s().\-–]*\d`)
 
 	onlyNumbersRe = regexp.MustCompile(`^[+\d\s().,/~\-–—]+$`)
 	plusDigitRe   = regexp.MustCompile(`\+\s?\(?\d`)
@@ -57,26 +40,25 @@ var (
 	numberDateRe = regexp.MustCompile(`(^|\D)(?:(?:19|20)\d{2}[./\-](?:0?[1-9]|1[0-2])(?:[./\-]\d{1,2})?|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:[0-3]\d)?|(?:\d{1,2}[./\-]){0,2}(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])[/.']\d{2})(\D|$)`)
 )
 
-// contactsIn returns the kinds of contact detail lines show, each once, in
-// the contract's order.
-func contactsIn(lines []cvLine, who theirs, words ownWords) []api.CvContactKind {
+// contactsIn returns the kinds of contact detail a formatted CV's text shows,
+// each once, in the contract's order. An email address of the agency's own
+// (agency tells one) and its phone may stand on its template.
+func contactsIn(text string, who theirs, agency func(email string) bool) []api.CvContactKind {
 	found := map[api.CvContactKind]bool{}
-	for _, l := range lines {
-		text := dashAsToRe.ReplaceAllString(l.text, "$1-$2") // twice below: "1 to 2 to 3"
-		text = dashAsToRe.ReplaceAllString(text, "$1-$2")
-		theirsIn := redact.Found(text, who.id)
-		if slices.Contains(theirsIn, "phone") || phoneOn(l, text, words.studio) {
+	for _, line := range strings.Split(text, "\n") { // two lines read as one could look like a number
+		dashed := dashAsToRe.ReplaceAllString(line, "$1-$2") // twice: "1 to 2 to 3"
+		dashed = dashAsToRe.ReplaceAllString(dashed, "$1-$2")
+		theirsIn := redact.Found(dashed, who.id)
+		if slices.Contains(theirsIn, "phone") || phoneForDates(line) {
 			found[api.CvContactKindPhone] = true
 		}
-		if slices.Contains(theirsIn, "email") || slices.ContainsFunc(anyEmailRe.FindAllString(text, -1), func(e string) bool {
-			return words.studio || words.agency == nil || !words.agency(e)
-		}) {
+		if slices.Contains(theirsIn, "email") || slices.ContainsFunc(anyEmailRe.FindAllString(line, -1), func(e string) bool { return !agency(e) }) {
 			found[api.CvContactKindEmail] = true
 		}
-		if linkedInRe.MatchString(text) || slices.ContainsFunc(who.handles, func(h string) bool { return handleOn(text, h) }) {
+		if linkedInRe.MatchString(line) || slices.ContainsFunc(who.handles, func(h string) bool { return handleOn(line, h) }) {
 			found[api.CvContactKindLinkedin] = true
 		}
-		if messagingRe.MatchString(text) {
+		if messagingRe.MatchString(line) {
 			found[api.CvContactKindMessaging] = true
 		}
 	}
@@ -89,26 +71,12 @@ func contactsIn(lines []cvLine, who theirs, words ownWords) []api.CvContactKind 
 	return out
 }
 
-// phoneOn tells a number to call that is not known to be the candidate's: in
-// the place of a job's dates, with its dash turned into "to", or, where CV
-// Studio wrote every word, with a country's code or a label ("Mobile:").
-func phoneOn(l cvLine, text string, studio bool) bool {
-	if l.dates && numberNotDate(l.text) {
-		return true
-	}
-	if m := mangledRe.FindString(l.text); len(digitsOf(m)) >= 9 && numberNotDate(m) && !figureYearsRe.MatchString(dashAsToRe.ReplaceAllString(m, "$1-$2")) &&
-		(strings.Contains(m, "+") || strings.TrimSpace(l.text) == m) {
-		return true
-	}
-	if !studio {
-		return false
-	}
-	for _, m := range plusPhoneRe.FindAllStringSubmatch(text, -1) {
-		if !figureYearsRe.MatchString(m[1]) {
-			return true
-		}
-	}
-	return slices.ContainsFunc(labelledPhoneRe.FindAllStringSubmatch(text, -1), func(m []string) bool { return numberNotDate(m[1]) })
+// phoneForDates tells a number CV Studio took for a job's dates, its dash
+// written as "to": "+60 12 to 345 6789".
+func phoneForDates(line string) bool {
+	m := mangledRe.FindString(line)
+	return len(digitsOf(m)) >= 9 && numberNotDate(m) && !figureYearsRe.MatchString(dashAsToRe.ReplaceAllString(m, "$1-$2")) &&
+		(strings.Contains(m, "+") || strings.TrimSpace(line) == m)
 }
 
 // numberNotDate tells whether what stands for dates is really a phone or an
@@ -141,9 +109,6 @@ func digitsOf(s string) string {
 	}, s)
 }
 
-// normalAddress is an email address as the candidate's own are kept.
-func normalAddress(a string) string { return strings.ToLower(strings.TrimSpace(a)) }
-
 // handleOn tells whether text names a LinkedIn profile by its own part alone
 // ("LinkedIn: dana-lim-4821"): one that is a plain word is not looked for.
 func handleOn(text, handle string) bool {
@@ -166,56 +131,4 @@ func handleOn(text, handle string) bool {
 		after = lower[end : end+1]
 	}
 	return apart(before) && apart(after)
-}
-
-// notPrinted are the candidate's own details, kept with what a CV says for
-// HyPlug's use: the template prints none of them.
-var notPrinted = []string{"name", "email", "phone", "linkedin", "address"}
-
-// linesOf are the words a CV Studio CV prints, one line for each (nil when
-// they are not kept).
-func linesOf(content []byte) []cvLine {
-	var cv map[string]any
-	if json.Unmarshal(content, &cv) != nil {
-		return nil
-	}
-	if c, ok := cv["candidate"].(map[string]any); ok {
-		for _, k := range notPrinted {
-			delete(c, k)
-		}
-	}
-	var out []cvLine
-	var walk func(v any, dates bool)
-	walk = func(v any, dates bool) {
-		switch v := v.(type) {
-		case string:
-			for _, line := range strings.Split(v, "\n") {
-				out = append(out, cvLine{line, dates})
-			}
-		case []any:
-			for _, item := range v {
-				walk(item, dates)
-			}
-		case map[string]any:
-			for k, item := range v {
-				if !strings.HasPrefix(k, "_") {
-					walk(item, k == "date_range")
-				}
-			}
-		}
-	}
-	walk(cv, false)
-	return out
-}
-
-// textLines are a file's words, line by line: two lines read as one could
-// look like a number.
-func textLines(text string) []cvLine {
-	var out []cvLine
-	for _, line := range strings.Split(text, "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			out = append(out, cvLine{text: line})
-		}
-	}
-	return out
 }

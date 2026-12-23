@@ -1,4 +1,4 @@
--- Formatted CVs made before 1.254.6 that showed the candidate's phone, email
+-- Formatted CVs made before 1.254.8 that showed the candidate's phone, email
 -- or a profile link (cvformats module). cv_contact_leak: which CV, what kind
 -- of detail (never the detail), whether HyPlug laid it out again without it
 -- or a person has to, and where it had gone out from HyPlug as looked up
@@ -20,7 +20,7 @@ CREATE TABLE cv_contact_leak (
   candidate_id      text NOT NULL,
   made_by           text NOT NULL,
   file_name         text NOT NULL CHECK (length(file_name) <= 255),
-  kinds             text[] NOT NULL CHECK (kinds <@ ARRAY['phone', 'email', 'linkedin', 'messaging']),
+  kinds             text[] NOT NULL CHECK (kinds <@ ARRAY['phone', 'email', 'linkedin', 'messaging', 'personal']),
   status            text NOT NULL CHECK (status IN ('asked', 'cleaning', 'cleaned', 'by_hand')),
   cleaning_since    timestamptz,
   clean_document_id text,
@@ -50,5 +50,5 @@ SELECT DISTINCT d.tenant_id, 'core', 'cv.contact_check', '{"after": ""}'::jsonb,
 FROM document d WHERE d.source = 'formatted';
 
 -- +goose Down
-DELETE FROM job WHERE kind = 'cv.contact_check';
+DELETE FROM job WHERE kind IN ('cv.contact_check', 'cv.find_contacts', 'cv.contacts_found');
 DROP TABLE IF EXISTS cv_contact_leak;

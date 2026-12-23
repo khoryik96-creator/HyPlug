@@ -70,6 +70,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "cv.render_studio": "Laying out formatted CVs edited on the page",
   "cv.studio_rendered": "Saving formatted CVs edited on the page",
   "cv.contact_check": "Checking formatted CVs already made for contact details",
+  "cv.find_contacts": "Finding contact details in formatted CVs already made",
+  "cv.contacts_found": "Cleaning formatted CVs that show contact details",
   "document.extract_text": "Reading CVs",
   "document.text_extracted": "Saving CV text",
   "document.parse_cv": "Reading details from CVs",

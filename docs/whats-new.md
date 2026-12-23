@@ -19,10 +19,20 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.6
+## 1.254.8
 
 - HyPlug checks the formatted CVs made before 1.254.5 once, by itself, for the candidate's phone, email, LinkedIn or messaging link, and takes them out. Your dashboard lists each CV that showed one, and whether a client had it. CVs edited in Word or uploaded are left as they are: do those by hand.
 - An email to a client now says before it goes when a CV attached to it shows the candidate's contact details, as a client link already does. You can still send it.
+
+## 1.254.7
+
+- After you edit a formatted CV, its preview, its PDF and what a client sees on a link show the whole CV again, not only the summary. CVs already edited are put right on their own within a few hours of the update.
+- If a preview still cannot be made right, HyPlug says so and shows the CV's text: download the Word file, which is always complete.
+
+## 1.254.6
+
+- Your email signature saves again, with its banner, logo and icons: paste it from Outlook or Word as it is, or use Add a picture (Settings › Your account › Email signature). Links on a pasted picture are kept.
+- Click a picture in your signature to set what it opens when clicked, or to change its width. Then send yourself an email from Outlook Mail and click the banner to check it.
 
 ## 1.254.5
 

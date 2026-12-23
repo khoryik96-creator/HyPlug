@@ -1,0 +1,132 @@
+"""cv.find_contacts: which formatted CVs made before 1.254.5 show how to reach
+the candidate, told by the rules that keep it out of new ones. All made up."""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+import pytest
+
+from hiringplug_ai import cvstudio_contacts as contacts
+from hiringplug_ai.contracts import CvContactsFoundJob, CvFindContactsJob, JobKind
+from hiringplug_ai.jobs import find_contacts
+
+from .test_cvstudio_contacts import answer
+from .test_render_studio import deps
+
+DANA = {
+    "name": "Dana Lim",
+    "email": "dana.lim@example.com, d.lim@example.com",
+    "phone": "+60 12-345 6789 / 03-7890 1234",
+    "linkedin": "https://www.linkedin.com/in/dana-lim-4b7a21",
+}
+NOBODY = {"name": "", "email": "", "phone": "", "linkedin": ""}
+FALSE_JOB = {
+    "date_range": "+60 12 to 345 6789",
+    "company": "dana.lim@example.com",
+    "roles": [{"title": "Malaysia | LinkedIn: linkedin.com/in/dana-lim-", "bullets": []}],
+}
+
+
+def shows(
+    cv: dict[str, Any] | None = None, text: str | None = None, reach: dict[str, str] = DANA
+) -> list[str]:
+    doc = "doc_01jbz6w0m0k8q9x2r3s4t5v6w7"
+    ask = {"documentId": doc, "cv": cv, "text": text, "reach": reach}
+    [answered] = find_contacts.run(
+        CvFindContactsJob.model_validate({"after": "", "last": doc, "cvs": [ask]}), deps()
+    )
+    assert (answered.queue, answered.kind) == ("core", JobKind.cv_contacts_found)
+    assert isinstance(answered.payload, CvContactsFoundJob)
+    assert answered.payload.last == doc, "where to go on from"
+    return [kind.value for kind in answered.payload.cvs[0].shows]
+
+
+def leaked(*jobs: dict[str, Any], **more: Any) -> dict[str, Any]:
+    cv = answer(phone="+60 12-345 6789", email="dana.lim@example.com")
+    cv["work_experiences"] = [*copy.deepcopy(jobs), *cv["work_experiences"]]
+    return {**cv, **more}
+
+
+def test_a_line_of_contact_details_read_as_the_first_job_is_found() -> None:
+    assert shows(answer(phone="+60 12-345 6789", email="dana.lim@example.com")) == [], "what is not printed"
+    assert shows(leaked(FALSE_JOB)) == ["phone", "email", "linkedin"]
+    assert shows(leaked(FALSE_JOB), reach=NOBODY) == ["phone", "email", "linkedin"], "known to HyPlug or not"
+
+
+@pytest.mark.parametrize(
+    ("job", "kinds"),
+    [
+        # A page's header read as a job, its number cut over two cells, with the bullets under it.
+        (
+            {"date_range": "6789", "company": "+60 12-345", "roles": [{"title": "Analyst", "bullets": []}]},
+            ["phone"],
+        ),
+        (
+            {"date_range": "12 to 3A, Jalan Ampang", "company": "50450 Kuala Lumpur", "roles": []},
+            ["personal"],
+        ),
+        ({"date_range": "", "company": "Telegram: @danalim88", "roles": []}, ["messaging"]),
+        ({"date_range": "", "company": "wa.me/60123456789", "roles": []}, ["messaging"]),
+    ],
+)
+def test_other_lines_read_as_a_job_are_found_and_taken_out(job: dict[str, Any], kinds: list[str]) -> None:
+    cv = leaked(job)
+    assert shows(cv) == kinds
+    clean = contacts.swept(cv, identity=DANA)
+    assert clean["work_experiences"] == answer()["work_experiences"]
+    assert shows(clean) == []
+
+
+def test_a_header_read_as_a_job_with_another_jobs_bullets_goes_whole() -> None:
+    real = answer()["work_experiences"]
+    bullets = [b for job in real for b in job["roles"][0]["bullets"]]
+    header: dict[str, Any] = {
+        "date_range": "6789",
+        "company": "+60 12-345",
+        "roles": [{"title": "Analyst", "bullets": bullets}],
+    }
+    cv = leaked(header)
+    assert shows(cv) == ["phone"]
+    assert contacts.swept(cv, identity=DANA)["work_experiences"] == real
+    header["roles"][0]["bullets"] = [*bullets, "Trained three new analysts."]  # said nowhere else: it stays
+    assert "Trained three new analysts." in str(contacts.swept(leaked(header), identity=DANA))
+
+
+def test_the_box_at_the_top_is_the_first_real_jobs_again() -> None:
+    cv = leaked(FALSE_JOB)
+    cv["candidate"] |= {"current_company": FALSE_JOB["company"], "current_position": ""}
+    box = contacts.swept(cv, identity=DANA)["candidate"]
+    assert (box["current_company"], box["current_position"]) == ("Contoh Logistik Sdn Bhd", "Senior Engineer")
+
+
+def test_real_work_is_not_a_contact_detail() -> None:
+    cv = answer()
+    cv["summary_bullets"] = [
+        "Grew sales from RM 1 200 000 to 3 400 000 in 2019 to 2021.",
+        "Licence no. 013-2468101, ISO 9001:2015, SAP S/4HANA 1909.",
+        "Cut calls by phone from 3000-4000 a month to 1200.",
+    ]
+    cv["work_experiences"].append(
+        {"date_range": "05-2019 to 06-2021", "company": "Contoh.com Sdn Bhd", "roles": [{"title": "Lead"}]}
+    )
+    assert shows(cv) == []
+
+
+def test_an_amount_kept_as_their_phone_is_not_taken_for_one() -> None:
+    """Before 1.254.5 a CV that named no phone had its first long number for one."""
+    cv = answer(phone="50 000 000")
+    cv["summary_bullets"] = ["Managed a budget of RM 50 000 000 for the plant."]
+    assert shows(cv) == []
+    assert shows(cv, reach={**DANA, "phone": "50 000 000"}) == ["phone"], "one HyPlug has as theirs is"
+
+
+def test_a_file_whose_words_are_not_kept_is_read_for_the_candidates_own() -> None:
+    letterhead = "Northwind Recruitment | Tel: 03-2161 0000 | +60 3-2161 0000"
+    assert shows(text=f"{letterhead}\nDANA LIM\n2019 to 2021 | Bluewater Logistics") == []
+    assert shows(text="Mobile: 012 345 6789") == ["phone"]
+    assert shows(text="Office 03 7890 1234") == ["phone"], "the other one they sent"
+    assert shows(text="+60 11 to 1234 5678 | someone@example.com") == ["phone", "email"], "a false job"
+    assert shows(text="LinkedIn: dana-lim-4b7a21") == ["linkedin"]
+    assert shows(text="") == []

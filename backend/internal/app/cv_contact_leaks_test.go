@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,10 +32,11 @@ func leakedCV() map[string]any {
 const leakedText = "DANA LIM | +60 12 to 345 6789 | dana.lim@example.com | LinkedIn: linkedin.com/in/dana-lim-"
 
 // afterTheUpdate runs what the update does for a company: the migration's own
-// statements, and its look through the formatted CVs.
-func (a *testApp) afterTheUpdate(tenantID string) {
+// statements, and its look through the formatted CVs. It returns how many the
+// AI worker was asked about at once.
+func (a *testApp) afterTheUpdate(aiConn *pgx.Conn, tenantID string) []int {
 	a.t.Helper()
-	raw, err := os.ReadFile("../../db/migrations/00342_cv_contact_leak.sql")
+	raw, err := os.ReadFile("../../db/migrations/00343_cv_contact_leak.sql")
 	require.NoError(a.t, err)
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
 	ran := 0
@@ -47,15 +49,56 @@ func (a *testApp) afterTheUpdate(tenantID string) {
 		}
 	}
 	require.Equal(a.t, 2, ran)
-	a.checkGoesOn(tenantID)
+	return a.checkGoesOn(aiConn, tenantID)
 }
 
-// checkGoesOn lets the look through the CVs go on now, not when it is next due.
-func (a *testApp) checkGoesOn(tenantID string) {
+// checkGoesOn lets the look through the CVs go on now, not when it is next
+// due, until it is through them or waits for those being laid out again.
+func (a *testApp) checkGoesOn(aiConn *pgx.Conn, tenantID string) (asked []int) {
 	a.t.Helper()
 	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE job SET run_after = now() WHERE tenant_id = $1 AND kind = 'cv.contact_check' AND status = 'pending'`, tenantID)
 	require.NoError(a.t, err)
 	runCoreJobsUntilIdle(a.t, a, tenantID)
+	for {
+		job, waits := claimAIJobOfKind(a.t, aiConn, tenantID, api.JobKindCvFindContacts)
+		if !waits {
+			return asked
+		}
+		result := lookedThrough(a.t, job)
+		asked = append(asked, len(result.Cvs))
+		answerAIJob(a.t, a, aiConn, job, api.JobKindCvContactsFound, result)
+	}
+}
+
+// lookedThrough plays the AI worker's look through a few formatted CVs. Its
+// rules have tests of their own (ai/tests/test_find_contacts.py): here the
+// made-up details above are found by their words.
+func lookedThrough(t *testing.T, job claimedJob) api.CvContactsFoundJob {
+	t.Helper()
+	var in api.CvFindContactsJob
+	require.NoError(t, json.Unmarshal(job.Payload, &in))
+	out := api.CvContactsFoundJob{After: in.After, Last: in.Last, Cvs: []api.CvLookedThrough{}}
+	for _, cv := range in.Cvs {
+		said := ""
+		if text, err := cv.Text.Get(); err == nil {
+			said = text
+		} else {
+			jobs, err := json.Marshal(cv.Cv.MustGet()["work_experiences"])
+			require.NoError(t, err)
+			said = string(jobs)
+		}
+		one := api.CvLookedThrough{DocumentId: cv.DocumentId, Shows: []api.CvContactKind{}}
+		for _, k := range []struct {
+			detail string
+			kind   api.CvContactKind
+		}{{"345 6789", api.CvContactKindPhone}, {"@", api.CvContactKindEmail}, {"linkedin.com/in/", api.CvContactKindLinkedin}} {
+			if strings.Contains(said, k.detail) {
+				one.Shows = append(one.Shows, k.kind)
+			}
+		}
+		out.Cvs = append(out.Cvs, one)
+	}
+	return out
 }
 
 func (a *testApp) contactLeaks(token string) []api.CvContactLeak {
@@ -77,7 +120,7 @@ func TestAFormattedCVThatShowedContactDetailsIsCleanedByItself(t *testing.T) {
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer, api.RoleViewer)
 	token, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
 	aiConn := aiConnection(t)
-	a := newTestApp(t, matchingOn)
+	a := newTestApp(t, bigAllowance)
 	jobID, dana, app := a.danaOnAJob(token)
 	run := formattedSaying(t, a, aiConn, token, dana.Id, false, leakedCV(), leakedText)
 	old := run.DocumentId.MustGet()
@@ -92,7 +135,7 @@ func TestAFormattedCVThatShowedContactDetailsIsCleanedByItself(t *testing.T) {
 		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 	}
 
-	a.afterTheUpdate(tenant.ID)
+	assert.Equal(t, []int{2}, a.afterTheUpdate(aiConn, tenant.ID))
 	leaks := a.contactLeaks(token)
 	require.Len(t, leaks, 1, "not the CV with real dates and an amount")
 	assert.Equal(t, dana.Id, leaks[0].CandidateId)
@@ -112,7 +155,11 @@ func TestAFormattedCVThatShowedContactDetailsIsCleanedByItself(t *testing.T) {
 	require.Equal(t, string(api.JobKindCvRenderStudio), job.Kind)
 	var asked api.CvRenderStudioJob
 	require.NoError(t, json.Unmarshal(job.Payload, &asked))
-	assert.Len(t, asked.Cv["work_experiences"], 2)
+	assert.Len(t, asked.Cv["work_experiences"], 2, "as it was kept: the worker takes the false job out")
+	assert.Equal(t, []api.StudioCvBulletLevel{{Text: "sub point under it.", Level: 1}}, asked.BulletLevels)
+	assert.Equal(t, a.studioContent(token, run.Id).Alignment, asked.Alignment)
+	assert.True(t, asked.Identity.IsNull(), "not a blind one")
+	assert.Contains(t, asked.Reach.MustGet().Phone, "123456789", "what is known to be hers, to take out")
 	done, clean := rendered(t, job, simpleDocx(t, "DANA LIM | Senior Accountant | Contoh Berhad"), ""), studioContent("Accountant.")
 	done.Cv = nullable.NewNullableWithValue(clean)
 	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, done)
@@ -120,9 +167,10 @@ func TestAFormattedCVThatShowedContactDetailsIsCleanedByItself(t *testing.T) {
 	leaks = a.contactLeaks(owner)
 	require.Len(t, leaks, 1)
 	assert.Equal(t, api.CvContactLeakStatusCleaned, leaks[0].Status)
-	content := a.studioContent(token, run.Id)
-	assert.NotEqual(t, old, content.DocumentId, "a new file")
-	assert.Len(t, content.Cv["work_experiences"], 1, "and the page shows what it says, without the false job")
+	now := a.studioContent(token, run.Id)
+	assert.NotEqual(t, old, now.DocumentId, "a new file")
+	assert.Len(t, now.Cv["work_experiences"], 1, "and the page shows what it says, without the false job")
+	assert.Equal(t, asked.BulletLevels, now.BulletLevels)
 	file := a.clientCV(link, created.Shortlist.Candidates[0].Id)
 	require.Equal(t, http.StatusOK, file.Status, "the client's link has the clean one")
 	assert.NotContains(t, docxText(t, file.Body), "dana.lim")
@@ -135,8 +183,9 @@ func TestAFormattedCVThatShowedContactDetailsIsCleanedByItself(t *testing.T) {
 	assert.NotContains(t, auditActions(page), "cv.edited", "no one edited it")
 
 	// Looked through again (the job delivered twice): nothing is done twice.
-	a.checkGoesOn(tenant.ID)
+	assert.Equal(t, []int{1}, a.checkGoesOn(aiConn, tenant.ID), "Dana's new one")
 	a.aiSays(tenant.ID, api.JobKindCvContactCheck, api.CvContactCheckJob{})
+	assert.Equal(t, []int{2}, a.checkGoesOn(aiConn, tenant.ID), "Arif's and Dana's new one, not the one known already")
 	assert.Equal(t, leaks, a.contactLeaks(owner))
 
 	assert.Empty(t, a.contactLeaks(tenant.Users[api.RoleSourcer].Token), "neither made nor sent by them")
@@ -160,21 +209,26 @@ func TestAFormattedCVHyPlugCannotCleanIsLeftForAPerson(t *testing.T) {
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
 	aiConn := aiConnection(t)
-	a := newTestApp(t, matchingOn)
+	office := newFakeOffice(t)
+	a := newTestApp(t, bigAllowance, office.env())
 	person := func(first string) api.Candidate {
 		return a.createCandidate(token, map[string]any{"firstName": first, "lastName": "Lim", "email": strings.ToLower(first) + "." + tenant.ID + "@mail.test", "phone": "+60 12-345 6789"})
 	}
-	uploaded, older, editing, refused, asked := person("Mei"), person("Aina"), person("Farah"), person("Arif"), person("Dana")
-	up := a.uploadCV(token, tenant.ID, uploaded.Id, "formatted", "Mei formatted.docx", agencyCV(t), "MEI LIM\nMobile: 012-345 6789")
+	uploaded, older, editing, refused, asked, inWord := person("Mei"), person("Aina"), person("Farah"), person("Arif"), person("Dana"), person("Siti")
+	up := a.uploadCV(token, tenant.ID, uploaded.Id, "formatted", "Mei formatted.docx", simpleDocx(t, "MEI LIM | Mobile: 012-345 6789"), "MEI LIM")
 	kept := formattedSaying(t, a, aiConn, token, older.Id, false, nil, leakedText)
 	draft := formattedSaying(t, a, aiConn, token, editing.Id, false, leakedCV(), leakedText)
+	word := simpleDocx(t, leakedText+" | as her recruiter wrote it in Word")
+	saved := a.saveOfficeEdit(office, token, formattedSaying(t, a, aiConn, token, inWord.Id, false, leakedCV(), leakedText).DocumentId.MustGet(), word)
+	require.Equal(t, api.OfficeEditStateSaved, saved.State, "%v", saved.Message)
+	byWord := saved.SavedDocumentId.MustGet()
 	stays := formattedSaying(t, a, aiConn, token, refused.Id, false, leakedCV(), leakedText)
 	a.formatCv(token, asked.Id, map[string]any{"showContact": true}, http.StatusCreated)
 	edit := studioContent("Accountant, as Farah's recruiter wrote it.")
 	res := a.request(http.MethodPut, "/v1/studio-cvs/"+draft.Id+"/content", token, map[string]any{"version": 1, "cv": edit, "bulletLevels": []any{}})
 	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 
-	a.afterTheUpdate(tenant.ID)
+	a.afterTheUpdate(aiConn, tenant.ID)
 	status := func() map[string]api.CvContactLeakStatus {
 		out := map[string]api.CvContactLeakStatus{}
 		for _, l := range a.contactLeaks(token) {
@@ -184,8 +238,9 @@ func TestAFormattedCVHyPlugCannotCleanIsLeftForAPerson(t *testing.T) {
 		return out
 	}
 	byHand, cleaning := api.CvContactLeakStatusByHand, api.CvContactLeakStatusCleaning
-	assert.Equal(t, map[string]api.CvContactLeakStatus{up: byHand, kept.DocumentId.MustGet(): byHand, draft.DocumentId.MustGet(): byHand, stays.DocumentId.MustGet(): cleaning},
+	assert.Equal(t, map[string]api.CvContactLeakStatus{up: byHand, byWord: byHand, kept.DocumentId.MustGet(): byHand, draft.DocumentId.MustGet(): byHand, stays.DocumentId.MustGet(): cleaning},
 		status(), "not the one whose contact details were asked for")
+	assert.Equal(t, word, a.fileOf(token, byWord).Body, "never changed")
 
 	// Laid out, and it shows them still (an AI worker not updated): not saved.
 	job := claimAIJobWhere(t, aiConn, "studioCvId", stays.Id)
@@ -211,9 +266,35 @@ func TestAFormattedCVHyPlugCannotCleanIsLeftForAPerson(t *testing.T) {
 	var jobs int
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM job WHERE tenant_id = $1 AND kind = 'cv.contact_check' AND status IN ('pending', 'running')`, tenant.ID).Scan(&jobs))
 	assert.Equal(t, 1, jobs, "the check itself, waiting to go on")
-	a.checkGoesOn(tenant.ID)
+	a.checkGoesOn(aiConn, tenant.ID)
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM job WHERE tenant_id = $1 AND kind = 'cv.contact_check' AND status IN ('pending', 'running')`, tenant.ID).Scan(&jobs))
 	assert.Zero(t, jobs, "through with them all: it never comes back")
+}
+
+// A blind CV stays blind when HyPlug takes the details out of it.
+func TestABlindFormattedCVStaysBlindWhenItIsCleaned(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	cv := leakedCV()
+	cv["candidate"].(map[string]any)["name"] = "CANDIDATE"
+	run := formattedSaying(t, a, aiConn, token, c.Id, true, cv, "CANDIDATE | +60 12 to 345 6789 | someone@example.com")
+
+	a.afterTheUpdate(aiConn, tenant.ID)
+	job := claimAIJobWhere(t, aiConn, "studioCvId", run.Id)
+	var asked api.CvRenderStudioJob
+	require.NoError(t, json.Unmarshal(job.Payload, &asked))
+	assert.Equal(t, "Dana Lim", asked.Identity.MustGet().Name, "whose name must not be in it")
+	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(t, job, simpleDocx(t, "CANDIDATE | Senior Accountant"), ""))
+	leaks := a.contactLeaks(token)
+	require.Len(t, leaks, 1)
+	assert.Equal(t, api.CvContactLeakStatusCleaned, leaks[0].Status)
+	now := a.studioContent(token, run.Id)
+	assert.True(t, now.Blind)
+	assert.Equal(t, api.ClientCvKindBlind, offeredCv(t, a.clientCvs(token, c.Id), now.DocumentId).Kind)
 }
 
 // A few at a time: a recruiter's own formatting never waits behind them all.
@@ -223,7 +304,7 @@ func TestFormattedCVsAreCleanedAFewAtATime(t *testing.T) {
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
 	aiConn := aiConnection(t)
-	a := newTestApp(t, matchingOn)
+	a := newTestApp(t, bigAllowance)
 	for range 6 {
 		c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
 		formattedSaying(t, a, aiConn, token, c.Id, false, leakedCV(), leakedText)
@@ -236,27 +317,53 @@ func TestFormattedCVsAreCleanedAFewAtATime(t *testing.T) {
 		}
 		return n
 	}
-	a.afterTheUpdate(tenant.ID)
+	assert.Equal(t, []int{5}, a.afterTheUpdate(aiConn, tenant.ID))
 	assert.Equal(t, 5, cleaning())
-	a.checkGoesOn(tenant.ID)
+	assert.Empty(t, a.checkGoesOn(aiConn, tenant.ID))
 	assert.Len(t, a.contactLeaks(token), 5, "the sixth waits for them")
 
 	// They never come back (the AI worker is down): a person's to do, and the rest go on.
 	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE cv_contact_leak SET cleaning_since = cleaning_since - interval '3 hours' WHERE tenant_id = $1`, tenant.ID)
 	require.NoError(t, err)
-	a.checkGoesOn(tenant.ID)
+	assert.Equal(t, []int{1}, a.checkGoesOn(aiConn, tenant.ID))
 	assert.Len(t, a.contactLeaks(token), 6)
 	assert.Equal(t, 1, cleaning())
 }
 
+// A few the AI worker could not look through do not stop the rest.
+func TestTheLookThroughFormattedCVsGoesOnPastAFewGivenUp(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, bigAllowance)
+	var docs []string
+	for range 6 {
+		c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+		docs = append(docs, formattedSaying(t, a, aiConn, token, c.Id, false, leakedCV(), leakedText).DocumentId.MustGet())
+	}
+	_, err := testutil.Current.Admin.Exec(ctx, `SELECT job_enqueue($1, 'core', 'cv.contact_check', '{"after": ""}'::jsonb, NULL)`, tenant.ID)
+	require.NoError(t, err)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	job, waits := claimAIJobOfKind(t, aiConn, tenant.ID, api.JobKindCvFindContacts)
+	require.True(t, waits)
+	failAIJob(t, aiConn, job, true, "it could not be read")
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.Equal(t, []int{1}, a.checkGoesOn(aiConn, tenant.ID))
+	leaks := a.contactLeaks(token)
+	require.Len(t, leaks, 1)
+	assert.Equal(t, docs[5], leaks[0].DocumentId)
+}
+
 // Before a formatted CV goes to a client, the recruiter is told of a number
-// or a link on it that HyPlug does not know as the candidate's (1.254.6).
+// or a link on it that HyPlug does not know as the candidate's (1.254.8).
 func TestTheRecruiterIsToldOfAnyContactDetailOnACVHyPlugMade(t *testing.T) {
 	t.Parallel()
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
 	aiConn := aiConnection(t)
-	a := newTestApp(t, matchingOn)
+	a := newTestApp(t, bigAllowance)
 	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"}) // no phone, email or link on her profile
 	leaked := formattedSaying(t, a, aiConn, token, c.Id, false, leakedCV(), leakedText)
 	shows := offeredCv(t, a.clientCvs(token, c.Id), leaked.DocumentId.MustGet()).Shows

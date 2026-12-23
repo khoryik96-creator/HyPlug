@@ -2039,7 +2039,7 @@ func (q *Queries) SaveParse(ctx context.Context, arg SaveParseParams) (Document,
 
 const savePdf = `-- name: SavePdf :one
 UPDATE document SET pdf_status = $1, pdf_key = $2, pdf_error = $3
-WHERE id = $4 AND pdf_status = 'queued'
+WHERE id = $4 AND (pdf_status = 'queued' OR strpos(pdf_key, $5::text) = 0)
 RETURNING id
 `
 
@@ -2048,14 +2048,17 @@ type SavePdfParams struct {
 	PdfKey    *string
 	PdfError  *string
 	ID        string
+	Mark      string
 }
 
+// The PDF asked for, or one made again (UncheckedPdfs) in place of the one there.
 func (q *Queries) SavePdf(ctx context.Context, arg SavePdfParams) (string, error) {
 	row := q.db.QueryRow(ctx, savePdf,
 		arg.PdfStatus,
 		arg.PdfKey,
 		arg.PdfError,
 		arg.ID,
+		arg.Mark,
 	)
 	var id string
 	err := row.Scan(&id)
@@ -2287,6 +2290,46 @@ func (q *Queries) TagDocumentSource(ctx context.Context, arg TagDocumentSourcePa
 		&i.FirstSource,
 	)
 	return i, err
+}
+
+const uncheckedPdfs = `-- name: UncheckedPdfs :many
+SELECT id, storage_key FROM document
+WHERE id = ANY($1::text[]) AND strpos(pdf_key, $2::text) = 0 AND binned_at IS NULL
+ORDER BY id DESC LIMIT $3
+FOR UPDATE SKIP LOCKED
+`
+
+type UncheckedPdfsParams struct {
+	Ids      []string
+	Mark     string
+	MaxCount int32
+}
+
+type UncheckedPdfsRow struct {
+	ID         string
+	StorageKey string
+}
+
+// Which of these documents have a PDF from before PDFs were compared with
+// their Word file (no mark in its key), newest first.
+func (q *Queries) UncheckedPdfs(ctx context.Context, arg UncheckedPdfsParams) ([]UncheckedPdfsRow, error) {
+	rows, err := q.db.Query(ctx, uncheckedPdfs, arg.Ids, arg.Mark, arg.MaxCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UncheckedPdfsRow
+	for rows.Next() {
+		var i UncheckedPdfsRow
+		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const unflagReadWrong = `-- name: UnflagReadWrong :execrows

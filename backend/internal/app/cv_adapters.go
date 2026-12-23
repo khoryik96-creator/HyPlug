@@ -132,3 +132,22 @@ func (a cvSources) SourceCV(ctx context.Context, tx pgx.Tx, id string) (cvformat
 	return cvformats.SourceCV{ID: d.ID, CandidateID: d.CandidateID, Source: d.Source, FileName: d.FileName,
 		ContentType: d.ContentType, SizeBytes: d.SizeBytes}, url, err
 }
+
+// remakeEditedPDFs has the previews of CVs edited in the Word-like editor
+// made again where they may leave part of the CV out, at each company with
+// an open or on-hold job (those at work). It returns how many.
+func remakeEditedPDFs(ctx context.Context, m *Modules) (int, error) {
+	tenants, err := m.Jobs.WatchedTenants(ctx)
+	if err != nil {
+		return 0, err
+	}
+	queued := 0
+	for _, id := range tenants {
+		n, err := m.Cvformats.RemakeEditedPDFs(ctx, id)
+		if err != nil {
+			return queued, err
+		}
+		queued += n
+	}
+	return queued, nil
+}

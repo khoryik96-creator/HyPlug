@@ -100,12 +100,11 @@ func (s *Service) pdfDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) erro
 // failPdf ends a PDF copy that has no result coming, unless a newer one is
 // under way (it decides).
 func (s *Service) failPdf(ctx context.Context, tx pgx.Tx, id, why string) error {
-	pdfKinds := []api.JobKind{api.JobKindDocumentRenderPdf, api.JobKindDocumentPdfRendered}
 	if active, err := jobqueue.Active(ctx, tx, pdfKinds, "documentId", id); err != nil || active {
 		return err
 	}
 	failed, msg := string(api.PdfStatusFailed), pdfNotMade
-	_, err := store.New(tx).SavePdf(ctx, store.SavePdfParams{ID: id, PdfStatus: &failed, PdfError: &msg})
+	err := s.setPdf(ctx, tx, store.SavePdfParams{ID: id, PdfStatus: &failed, PdfError: &msg})
 	if database.IsNoRows(err) {
 		return nil // gone, or no longer waited for
 	}

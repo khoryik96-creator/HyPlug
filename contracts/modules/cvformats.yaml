@@ -77,7 +77,17 @@ x-module:
       queue: core
       payload: CvContactCheckJob
       priority: low
-      description: Look once through the formatted CVs already made for the candidate's contact details, a few at a time, and have those that can be laid out again without them (Go worker).
+      description: Look once through the formatted CVs already made for the candidate's contact details, a few at a time; the next few wait until those before are done (Go worker).
+    cv.find_contacts:
+      queue: ai
+      payload: CvFindContactsJob
+      priority: low
+      description: Say which of these formatted CVs show how to reach the candidate, by the rules that keep it out of new ones (Python AI worker; no AI is asked).
+    cv.contacts_found:
+      queue: core
+      payload: CvContactsFoundJob
+      priority: low
+      description: List the formatted CVs that show contact details, and have those that can be laid out again without them (Go worker).
 
 paths:
   /v1/cv-templates:
@@ -314,7 +324,7 @@ paths:
     get:
       operationId: listCvContactLeaks
       tags: [cvformats]
-      summary: Formatted CVs made before 1.254.6 that showed the candidate's contact details
+      summary: Formatted CVs made before 1.254.8 that showed the candidate's contact details
       description: >-
         Found by HyPlug looking once through the formatted CVs already made: what each one showed (only the kind,
         never the detail), whether HyPlug cleaned it or it needs doing by hand, and where it had gone out from
@@ -807,6 +817,10 @@ components:
           nullable: true
           allOf: [{ $ref: '#/components/schemas/StudioCvIdentity' }]
           description: A blind CV's candidate, which must not be left in the file; null for one that is not blind.
+        reach:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/StudioCvIdentity' }]
+          description: Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV.
     StudioCvIdentity:
       type: object
       additionalProperties: false
@@ -837,10 +851,47 @@ components:
       required: [after]
       properties:
         after: { type: string, maxLength: 40, description: The last formatted CV looked at; empty at the start. }
+    CvToLookThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, cv, text, reach]
+      properties:
+        documentId: { $ref: '#/components/schemas/DocumentId' }
+        cv: { type: object, nullable: true, additionalProperties: true, description: What a CV Studio CV says (as kept); null when it is not kept. }
+        text: { type: string, nullable: true, description: "The file's own text, when what it says is not kept; the agency's own addresses left out." }
+        reach:
+          allOf: [{ $ref: '#/components/schemas/StudioCvIdentity' }]
+          description: The candidate, with every phone, email and LinkedIn profile known to be theirs.
+    CvFindContactsJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: { type: string, maxLength: 40, description: The formatted CV before the first of them. }
+        last: { type: string, maxLength: 40, description: "The last one looked at, from which the next few go on." }
+        cvs: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/CvToLookThrough' } }
+    CvLookedThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, shows]
+      properties:
+        documentId: { $ref: '#/components/schemas/DocumentId' }
+        shows: { type: array, items: { $ref: '#/components/schemas/CvContactKind' } }
+    CvContactsFoundJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: { type: string, maxLength: 40 }
+        last: { type: string, maxLength: 40 }
+        cvs: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/CvLookedThrough' } }
     CvContactKind:
       type: string
-      description: A way to reach the candidate that a CV shows; messaging is a WhatsApp, Telegram or other messaging link.
-      enum: [phone, email, linkedin, messaging]
+      description: >-
+        What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other
+        messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, read
+        as a job.
+      enum: [phone, email, linkedin, messaging, personal]
     CvContactLeakStatus:
       type: string
       description: >-

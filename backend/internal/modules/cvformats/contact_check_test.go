@@ -1,12 +1,10 @@
 package cvformats
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
@@ -23,10 +21,13 @@ func dana() theirs {
 	return theirs{id: redact.IdentityOf("Dana Lim", "dana.lim@example.com", "012-345 6789"), handles: []string{"dana-lim-4821"}}
 }
 
+func bluewaters(email string) bool {
+	return strings.HasSuffix(strings.ToLower(email), "@bluewater.example")
+}
+
 func kinds(ks ...api.CvContactKind) []api.CvContactKind { return ks }
 
-func TestWhatACVStudioCVShowsOfHowToReachTheCandidate(t *testing.T) {
-	studio := ownWords{studio: true}
+func TestWhatAFormattedCVShowsOfHowToReachTheCandidate(t *testing.T) {
 	for text, want := range map[string][]api.CvContactKind{
 		// The candidate's own, however written.
 		"Call me on 0123456789":        kinds(phoneK),
@@ -38,11 +39,15 @@ func TestWhatACVStudioCVShowsOfHowToReachTheCandidate(t *testing.T) {
 		"https://my.linkedin.com/in/x": kinds(linkedInK),
 		// Not on their profile: still a way to reach them.
 		"d.lim.other@example.com":        kinds(emailK),
-		"+65 8123 4567":                  kinds(phoneK),
-		"Mobile: 011-1234 5678":          kinds(phoneK),
 		"wa.me/60112345678":              kinds(messagingK),
 		"Telegram: https://t.me/danalim": kinds(messagingK),
 		"+60 12-345 6789 | dana.lim@example.com | linkedin.com/in/dana-lim-48": kinds(phoneK, emailK, linkedInK),
+		// A number CV Studio wrote as a job's dates.
+		"+60 11 to 1234 5678": kinds(phoneK),
+		"011 to 1234 5678":    kinds(phoneK),
+		// The agency's own number and address, on its letterhead.
+		"Mei Tan, Bluewater Logistics | mei@bluewater.example | +60 3-2161 0000": nil,
+		"Tel: 03-2161 0000": nil,
 		// Dates, amounts, versions and products are not.
 		"2019 to 2021":                                 nil,
 		"03/2019 to 05/2021":                           nil,
@@ -50,6 +55,7 @@ func TestWhatACVStudioCVShowsOfHowToReachTheCandidate(t *testing.T) {
 		"20190301 to 20210630":                         nil,
 		"Jan 2019 to Present":                          nil,
 		"Grew sales +35 2019 to 2021":                  nil,
+		"12 500 000 to 15 000 000.":                    nil,
 		"Closed RM 12,500,000 to 15,000,000 a year":    nil,
 		"Budget of 120000000 for 2019 to 2021":         nil,
 		"Raised revenue from 1 200 000 to 3 400 000":   nil,
@@ -63,7 +69,7 @@ func TestWhatACVStudioCVShowsOfHowToReachTheCandidate(t *testing.T) {
 		"Office hours 0900 to 1800":                    nil,
 		"Reference no. 20230101 to 20230131":           nil,
 	} {
-		assert.Equal(t, want, contactsIn(textLines(text), dana(), studio), text)
+		assert.Equal(t, want, contactsIn(text, dana(), bluewaters), text)
 	}
 }
 
@@ -76,44 +82,4 @@ func TestADatesCellThatIsReallyAPhone(t *testing.T) {
 	} {
 		assert.Equal(t, want, numberNotDate(text), text)
 	}
-}
-
-// Where the words are not all CV Studio's (a company template, an uploaded
-// file), the agency's own number and address in it are no leak.
-func TestTheAgencysOwnDetailsAreNotTheCandidates(t *testing.T) {
-	words := ownWords{agency: func(e string) bool { return strings.HasSuffix(strings.ToLower(e), "@bluewater.example") }}
-	for text, want := range map[string][]api.CvContactKind{
-		"Mei Tan, Bluewater Logistics | mei@bluewater.example | +60 3-2161 0000": nil,
-		"Tel: 03-2161 0000":         nil,
-		"dana.lim@example.com":      kinds(emailK),
-		"someone.else@example.com":  kinds(emailK),
-		"Mobile: +60 12-345 6789":   kinds(phoneK),
-		"+60 11 to 1234 5678":       kinds(phoneK),
-		"011 to 1234 5678":          kinds(phoneK),
-		"2019 to 2021":              nil,
-		"12 500 000 to 15 000 000.": nil,
-	} {
-		assert.Equal(t, want, contactsIn(textLines(text), dana(), words), text)
-	}
-}
-
-// The CV of the report, made up: its contact line came back as the first job.
-func TestAFalseFirstJobIsFoundInWhatACVSays(t *testing.T) {
-	cv := map[string]any{
-		"candidate": map[string]any{"name": "Dana Lim", "email": "dana.lim@example.com", "phone": "+60 12-345 6789", "current_company": "Northwind Trading Sdn Bhd"},
-		"work_experiences": []any{
-			map[string]any{"date_range": "2019 to 2021", "company": "Northwind Trading Sdn Bhd", "roles": []any{map[string]any{"title": "Buyer", "bullets": []any{"Bought 10 to 15 lines."}}}},
-		},
-	}
-	shown := func() []api.CvContactKind {
-		raw, err := json.Marshal(cv)
-		require.NoError(t, err)
-		return contactsIn(linesOf(raw), theirs{}, ownWords{studio: true})
-	}
-	assert.Empty(t, shown(), "what the template does not print is not shown")
-	cv["work_experiences"] = append([]any{map[string]any{
-		"date_range": "012 to 345 6789", "company": "dana.lim@example.com", "roles": []any{map[string]any{"title": "Malaysia | LinkedIn: linkedin.com/in/dana-lim-"}},
-	}}, cv["work_experiences"].([]any)...)
-	assert.Equal(t, kinds(phoneK, emailK, linkedInK), shown())
-	assert.Nil(t, linesOf(nil), "its words are not kept")
 }

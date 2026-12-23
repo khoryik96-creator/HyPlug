@@ -78,6 +78,7 @@ func (s ClientShows) with(kinds []api.CvContactKind) ClientShows {
 			s.Email = true
 		case api.CvContactKindLinkedin:
 			s.LinkedIn = true
+		case api.CvContactKindPersonal: // told of CVs already made only (contact_clean.go)
 		}
 	}
 	return s
@@ -146,7 +147,7 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 		item.Shows = showsOf(item.Text, who)
 		item.Shows.Salary = item.Shows.Salary || row.IncludeSalary
 		if here { // HyPlug wrote it: any way to reach someone on it is the candidate's, but for the agency's own
-			item.Shows = item.Shows.with(contactsIn(textLines(item.Text), who, ownWords{agency: agency}))
+			item.Shows = item.Shows.with(contactsIn(item.Text, who, agency))
 		}
 		out.Items = append(out.Items, item)
 	}

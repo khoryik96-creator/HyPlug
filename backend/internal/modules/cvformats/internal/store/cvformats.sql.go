@@ -72,6 +72,33 @@ func (q *Queries) ContactLeaksBeingCleaned(ctx context.Context, since time.Time)
 	return count, err
 }
 
+const cvsEditedInWord = `-- name: CvsEditedInWord :many
+SELECT f.document_id FROM formatted_cv f
+WHERE NOT EXISTS (SELECT 1 FROM studio_cv s WHERE s.document_id = f.document_id)
+`
+
+// The formatted CVs that are not as a CV Studio run made them: saved from the
+// Word-like editor (UnlinkStudioCv), or from the template before CV Studio.
+func (q *Queries) CvsEditedInWord(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, cvsEditedInWord)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteTemplate = `-- name: DeleteTemplate :one
 DELETE FROM cv_template WHERE id = $1 RETURNING storage_key
 `
@@ -393,7 +420,7 @@ type InsertContactLeakParams struct {
 	Sent          []byte
 }
 
-// Formatted CVs made before 1.254.6 that showed the candidate's contact
+// Formatted CVs made before 1.254.8 that showed the candidate's contact
 // details (contact_clean.go). One known already is left as it is.
 func (q *Queries) InsertContactLeak(ctx context.Context, arg InsertContactLeakParams) error {
 	_, err := q.db.Exec(ctx, insertContactLeak,

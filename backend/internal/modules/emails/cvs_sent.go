@@ -118,7 +118,7 @@ func (m *Module) CVEmailedBefore(ctx context.Context, tx pgx.Tx, applicationIDs 
 // FileEmailed is an email that carried a file.
 type FileEmailed struct {
 	SenderID  string
-	ContactID *string // the contact it went to, when it was one
+	ContactID *string  // the contact it went to, when it was one
 	Addresses []string // everyone it went to, copies too
 	At        time.Time
 }

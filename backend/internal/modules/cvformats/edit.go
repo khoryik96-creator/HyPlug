@@ -164,7 +164,11 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 		if run, err = q.StartStudioCvEdit(ctx, store.StartStudioCvEditParams{ID: id, Draft: content, DraftLevels: levels}); err != nil {
 			return err
 		}
-		if err := layOut(ctx, tx, p.TenantID, run, in.Cv, in.BulletLevels, cand); err != nil {
+		own, err := s.deps.Files.ContactsInOwnCVs(ctx, tx, run.CandidateID)
+		if err != nil {
+			return err
+		}
+		if err := layOut(ctx, tx, p.TenantID, run, in.Cv, in.BulletLevels, cand, reachOf(cand, own)); err != nil {
 			return err
 		}
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "cv.edit_saving", EntityType: "candidate", EntityID: run.CandidateID, Changes: map[string]any{
@@ -178,12 +182,14 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 	return out, err
 }
 
-// layOut has a run's draft laid out by CV Studio's renderer (the AI worker).
-func layOut(ctx context.Context, tx pgx.Tx, tenantID string, run StudioCV, cv map[string]any, levels []api.StudioCvBulletLevel, cand Candidate) error {
+// layOut has a run's draft laid out by CV Studio's renderer (the AI worker),
+// without anything known to reach the candidate by.
+func layOut(ctx context.Context, tx pgx.Tx, tenantID string, run StudioCV, cv map[string]any, levels []api.StudioCvBulletLevel, cand Candidate, reach api.StudioCvIdentity) error {
 	job := api.CvRenderStudioJob{
 		StudioCvId: run.ID, Version: int(run.ContentVersion), SavedAt: *run.DraftSince, Cv: cv, BulletLevels: cleanLevels(levels),
 		Alignment: api.StudioCvAlignment(run.Alignment),
 	}
+	job.Reach.Set(reach)
 	job.Identity.SetNull()
 	if run.Blind {
 		job.Identity.Set(identityFor(cand))

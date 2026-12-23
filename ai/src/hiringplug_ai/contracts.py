@@ -337,6 +337,8 @@ class JobKind(StrEnum):
     contact_linkedin_read = "contact.linkedin_read"
     contact_read_linkedin = "contact.read_linkedin"
     cv_contact_check = "cv.contact_check"
+    cv_contacts_found = "cv.contacts_found"
+    cv_find_contacts = "cv.find_contacts"
     cv_format_studio = "cv.format_studio"
     cv_render_studio = "cv.render_studio"
     cv_studio_formatted = "cv.studio_formatted"
@@ -4149,6 +4151,7 @@ class CvContactKind(StrEnum):
     email = "email"
     linkedin = "linkedin"
     messaging = "messaging"
+    personal = "personal"
 
 
 class CvContactLeakStatus(StrEnum):
@@ -5392,7 +5395,13 @@ class EmailSignatureInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    bodyHtml: Annotated[str, Field(max_length=20000)]
+    bodyHtml: Annotated[
+        str,
+        Field(
+            description="As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters.",
+            max_length=500000,
+        ),
+    ]
     version: int
 
 
@@ -13899,6 +13908,61 @@ class CvRenderStudioJob(BaseModel):
             description="A blind CV's candidate, which must not be left in the file; null for one that is not blind."
         ),
     ]
+    reach: Annotated[
+        StudioCvIdentity | None,
+        Field(
+            description="Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV."
+        ),
+    ] = None
+
+
+class CvToLookThrough(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    cv: Annotated[
+        dict[str, Any] | None,
+        Field(description="What a CV Studio CV says (as kept); null when it is not kept."),
+    ]
+    text: Annotated[
+        str | None,
+        Field(
+            description="The file's own text, when what it says is not kept; the agency's own addresses left out."
+        ),
+    ]
+    reach: Annotated[
+        StudioCvIdentity,
+        Field(description="The candidate, with every phone, email and LinkedIn profile known to be theirs."),
+    ]
+
+
+class CvFindContactsJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[str, Field(description="The formatted CV before the first of them.", max_length=40)]
+    last: Annotated[
+        str, Field(description="The last one looked at, from which the next few go on.", max_length=40)
+    ]
+    cvs: Annotated[list[CvToLookThrough], Field(max_length=50)]
+
+
+class CvLookedThrough(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    shows: list[CvContactKind]
+
+
+class CvContactsFoundJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[str, Field(max_length=40)]
+    last: Annotated[str, Field(max_length=40)]
+    cvs: Annotated[list[CvLookedThrough], Field(max_length=50)]
 
 
 class CvContactLeak(BaseModel):

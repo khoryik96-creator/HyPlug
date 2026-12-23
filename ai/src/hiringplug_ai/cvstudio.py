@@ -125,6 +125,7 @@ def after_parse(
         )
     )
     if isinstance(checked.get("data"), dict):
+        contacts.no_phone_made_up(checked["data"], given=parsed, source=source)
         checked["data"] = contacts.swept(shape.shaped(checked["data"], source), source)
     return checked
 
@@ -211,13 +212,22 @@ def blind_levels(levels: list[Any], prepared: dict[str, Any], blinded: dict[str,
     return out
 
 
-def render(data: dict[str, Any], *, alignment: str, bullet_levels: list[Any]) -> bytes:
+def render(
+    data: dict[str, Any],
+    *,
+    alignment: str,
+    bullet_levels: list[Any],
+    identity: dict[str, Any] | None = None,
+) -> bytes:
     """The Word file, from CV Studio's renderer and template. A group inside a
     group (a CV formatted before HyPlug lifted them out) is lifted out here too:
     the renderer would print its name only. Contact details are swept once
-    more, for a CV edited on the page or formatted before 1.254.5."""
+    more, for a CV edited on the page or formatted before 1.254.5; a blind
+    one's data no longer says whose they are, so ``identity`` does."""
     prepared = pipeline.prepare_export(
-        contacts.swept(shape.flat_groups(data)), alignment=alignment, bullet_levels=bullet_levels
+        contacts.swept(shape.flat_groups(data), identity=identity),
+        alignment=alignment,
+        bullet_levels=bullet_levels,
     )
     with tempfile.TemporaryDirectory(prefix="hp-cvstudio-") as tmp:
         payload, output = Path(tmp) / "render-input.json", Path(tmp) / "cv.docx"
@@ -279,15 +289,19 @@ def word_text(docx: bytes) -> str:
     return "\n".join(out)
 
 
-def without_contacts(cv: dict[str, Any], source: str = "") -> dict[str, Any]:
+def without_contacts(
+    cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """A copy of the CV that shows no way to reach the candidate (cvstudio_contacts)."""
-    return contacts.swept(cv, source)
+    return contacts.swept(cv, source, identity)
 
 
-def contacts_left(docx: bytes, cv: dict[str, Any], source: str = "") -> list[str]:
+def contacts_left(
+    docx: bytes, cv: dict[str, Any], source: str = "", identity: dict[str, Any] | None = None
+) -> list[str]:
     """The ways to reach the candidate a finished Word file still shows
     anywhere (body, headers, footers, properties, links)."""
-    return contacts.left_in(word_text(docx), cv, source)
+    return contacts.left_in(word_text(docx), cv, source, identity)
 
 
 # What CV Studio's sweep puts in place of each kind of identity.

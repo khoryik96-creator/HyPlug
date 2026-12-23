@@ -1,4 +1,4 @@
-// The dashboard's list of formatted CVs made before 1.254.6 that showed the
+// The dashboard's list of formatted CVs made before 1.254.8 that showed the
 // candidate's contact details (HyPlug checks them once by itself): which, what
 // kind of detail, cleaned or to do by hand, and which client had it. Only there
 // while there is one; a row goes for everyone once marked done.
@@ -12,7 +12,7 @@ import "./contact-leaks.css";
 
 type Leak = Schemas["CvContactLeak"];
 
-const KIND: Record<Schemas["CvContactKind"], string> = { phone: "phone", email: "email", linkedin: "LinkedIn", messaging: "WhatsApp or other messaging link" };
+const KIND: Record<Schemas["CvContactKind"], string> = { phone: "phone", email: "email", linkedin: "LinkedIn", messaging: "messaging or profile link", personal: "home address or other personal details" };
 const STATUS: Record<Schemas["CvContactLeakStatus"], string> = { by_hand: "To do by hand", cleaning: "Being cleaned", cleaned: "Cleaned", deleted: "Deleted since" };
 const SHOWN = 5;
 

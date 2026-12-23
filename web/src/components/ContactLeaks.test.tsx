@@ -18,7 +18,7 @@ const leak = (n: number, over: Partial<Leak> = {}): Leak => ({
 
 function shown(items: Leak[]) {
   const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ items }));
-  const post = vi.spyOn(api, "POST").mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) } as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) });
   renderWithClient(<ContactLeaks />);
   return { get, post };
 }
