@@ -441,6 +441,58 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/companies/{companyId}/linkedin-number:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+    get:
+      operationId: getCompanyLinkedinNumber
+      tags: [companies]
+      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
+      description: >
+        LinkedIn's number for a company never changes, so once the companion
+        has read it from the company's LinkedIn page it is kept for the whole
+        agency, with that page: Find HR, Job leads and the contacts' LinkedIn
+        checks start from it instead of opening the page. Null when none was
+        read from the page the company has now. For anyone who may do one of
+        these (contacts:create, contacts:update or leads:manage).
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK (kept is null when none was read yet)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyLinkedinNumberOrNone' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: keepCompanyLinkedinNumber
+      tags: [companies]
+      summary: Keep LinkedIn's number for the company, as the companion just read it from the company's LinkedIn page
+      description: >
+        companyUrl is the page it was read from: refused unless it is the page
+        the company has now (or when that address is itself a number, another
+        one). A number that differs from the one kept replaces it (the newest
+        read of the page itself is right: LinkedIn may have merged two pages),
+        and the audit log says from what to what. For the same people as
+        reading it.
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyLinkedinNumberRead' }
+      responses:
+        '200':
+          description: Kept
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyLinkedinNumber' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/companies/{companyId}/benefits:
     parameters:
       - $ref: '#/components/parameters/CompanyIdPath'
@@ -533,7 +585,7 @@ paths:
             schema:
               type: object
               properties:
-                text: { type: string, maxLength: 20000, description: The benefits as pasted. }
+                text: { type: string, maxLength: 60000, description: The benefits as pasted. }
                 file: { type: string, format: binary }
       responses:
         '201':
@@ -790,7 +842,7 @@ components:
       example: brd_01jbz6w0m0k8q9x2r3s4t5v6w7
     CompanyBenefitsReading:
       type: object
-      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, createdAt]
+      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, checkThese, createdAt]
       properties:
         id: { $ref: '#/components/schemas/CompanyBenefitsReadingId' }
         companyId: { $ref: '#/components/schemas/CompanyId' }
@@ -807,6 +859,10 @@ components:
           type: array
           items: { type: string }
           description: Things the text says that fit no item of the template, to show the recruiter (never saved).
+        checkThese:
+          type: array
+          items: { type: string }
+          description: "What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         createdAt: { type: string, format: date-time }
     CompanyBenefitFound:
       type: object
@@ -814,8 +870,8 @@ components:
       required: [key]
       properties:
         key: { type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list. }
-        value: { type: string, nullable: true, maxLength: 1000 }
-        remarks: { type: string, nullable: true, maxLength: 2000 }
+        value: { type: string, nullable: true, maxLength: 4000 }
+        remarks: { type: string, nullable: true, maxLength: 8000 }
         byGrade:
           type: array
           maxItems: 12
@@ -865,6 +921,10 @@ components:
         benefits: { type: array, items: { $ref: '#/components/schemas/CompanyBenefitFound' } }
         preOffer: { type: array, items: { $ref: '#/components/schemas/CompanyPreOfferFound' } }
         notPlaced: { type: array, items: { type: string } }
+        checkThese:
+          type: array
+          items: { type: string }
+          description: "What the worker's check of the AI's answer against the text found to look at (left out: nothing)."
         model: { type: string, nullable: true }
         inputTokens: { type: integer, minimum: 0 }
         outputTokens: { type: integer, minimum: 0 }
@@ -878,8 +938,8 @@ components:
       properties:
         key: { type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list. }
         label: { type: string, minLength: 1, maxLength: 100 }
-        value: { type: string, nullable: true, maxLength: 1000, description: "e.g. 18 days, rising to 21 after 3 years." }
-        remarks: { type: string, nullable: true, maxLength: 2000, description: Remarks or clauses. }
+        value: { type: string, nullable: true, maxLength: 4000, description: "e.g. 18 days, rising to 21 after 3 years." }
+        remarks: { type: string, nullable: true, maxLength: 8000, description: Remarks or clauses. }
         byGrade:
           type: array
           maxItems: 12
@@ -891,7 +951,7 @@ components:
       required: [grade, value]
       properties:
         grade: { type: string, minLength: 1, maxLength: 60 }
-        value: { type: string, minLength: 1, maxLength: 1000, description: "e.g. 18 days." }
+        value: { type: string, minLength: 1, maxLength: 4000, description: "e.g. 18 days." }
     CompanyPreOfferStep:
       type: object
       additionalProperties: false
@@ -978,6 +1038,31 @@ components:
         industryPending: { type: boolean, description: "The AI is picking this new company's industry: read the company again shortly." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+
+    CompanyLinkedinNumber:
+      type: object
+      required: [companyUrl, linkedinCompanyId, linkedinCompanyName, readAt, due]
+      properties:
+        companyUrl: { type: string, description: "The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case." }
+        linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company." }
+        linkedinCompanyName: { type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first." }
+        readAt: { type: string, format: date-time, description: When it was last read from the page. }
+        due: { type: boolean, description: "Read over 180 days ago: read it again first; if that fails, this one is still good to use." }
+    CompanyLinkedinNumberOrNone:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/CompanyLinkedinNumber' }]
+    CompanyLinkedinNumberRead:
+      type: object
+      additionalProperties: false
+      required: [companyUrl, linkedinCompanyId]
+      properties:
+        companyUrl: { type: string, minLength: 1, maxLength: 500, description: The company page the companion read it from. }
+        linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company." }
+        linkedinCompanyName: { type: string, maxLength: 200, description: "The company's name as LinkedIn shows it." }
 
     CompanyCreate:
       type: object

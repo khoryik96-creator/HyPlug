@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot search shortlist folder save",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -70,8 +70,11 @@ const BOLA: HelpTopic = {
       heading: "Fill a client's benefits from their own text",
       needs: ["companies:read"],
       points: [
-        "Paste the client's benefits into Bola's chat (it shows as Pasted: and the number of characters) and say \"fill these benefits\" on the company's page, or name the client: \"fill Northwind's benefits with this\". On a company's page you can also drop the benefits file on Bola, or under Documents in its Benefits: a PDF, a Word file, a picture or a screenshot. One dropped under Documents is kept there and its Benefits form opens filled in for review.",
-        "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are.",
+        "Give Bola the client's benefits any way you like, from any page: paste them into its chat (they show as Pasted: and the number of characters), type them in one line (\"Northwind: AL 14, MC 14, GHS, dental\"), or drop a PDF, a Word file, a text file, a picture or a screenshot on it. Say the company's name with them, say \"put into ATS\", or say nothing.",
+        "Bola asks once: \"These look like a client's benefits. Put them into HyPlug?\" The company is already chosen when it can tell: the one you named, else the one the text or the file's name names, else the page you are on. If two match, choose one; Another company searches for any other. Press Read into and the company's name (or type yes, or the company's name). No, just chat sends your message to Bola as a usual question. Nothing is read before you say yes, and your role must be able to change companies.",
+        "A CV, a job description, a payslip or a question is not taken for benefits. If Bola does not ask when it should, say \"fill these benefits\" with the paste. A file can also be dropped under Documents in the company's Benefits: it is kept there and the Benefits form opens filled in for review.",
+        "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are. A table keeps its columns, whether pasted, in a PDF or Word file, or in a scan or picture with lines drawn round its cells, so each grade gets its own figures. A long handbook is read in parts, up to 60,000 characters; Bola says so when a file is longer than it reads.",
+        "Bola then checks its reading against the text: an amount, percentage, number of days or a benefit the text names that is in no item, or a single and married pair split apart, is listed under Check these, beside Not placed. A benefit it missed at first is filled in with its name alone and listed there too. A scan or a picture is always listed there too: compare its figures with the file before you save.",
         "Press Review and save: the company's Benefits form opens filled in, each change marked with what it said before. Check it and press Save; nothing is saved until you do. Also keep the file keeps a dropped file with the benefits documents.",
       ],
     },
@@ -79,7 +82,9 @@ const BOLA: HelpTopic = {
       heading: "Search and shortlist into a folder",
       points: [
         "Ask Bola to find people by what they are: \"find data engineers with Snowflake\", \"search for SAP FICO consultants in Penang\". Bola turns it into HyPlug's own candidate search (the words and the place) and runs it as you, so it finds only candidates you may see. Years of experience are not a search filter.",
-        "Under the answer it says how many it found and lists the top 10: each name opens the candidate, with their title, company and why (where their CV matched). Open in search opens the Candidates page with the same search filled in, to refine it there.",
+        "Under the answer it says how many it found and lists the top 10: each name opens the candidate, with their title, company and why (where their CV matched). Open in search opens the Candidates page with the same search filled in: the same people in the same order, to refine it there.",
+        "Ask for a role (\"business analysts\", \"a Head of Finance\") and those whose job it is now come first, then those who did it before, then those whose CV only has the words. People far more senior or junior, or in another line of work, are kept out of the top 10 and of Save to folder: the line below the list (\"6 more senior or in another role: show\") opens them, each with why. Ask for a skill only (\"people who know Snowflake\") and the newest come first.",
+        "Short forms (BA, HRBP, sales exec) and common Malay titles count as the full title. Ask for two jobs at once (\"business analysts or project managers\") and both are listed, in turn. A sales coordinator or sales admin comes after those who sell, unless that is who you ask for.",
         "Save to folder saves them to a new folder (Bola suggests a name; change it if you like) or one of your folders, shared ones included: choose the top 10, the top 20 or all found, up to 50, and press Save. Nothing is saved until you do. Those in the folder already are skipped and counted; Open folder shows it.",
         "\"Shortlist finance controllers into my Q1 Finance folder\" chooses that folder for you. Afterwards, \"add Arif Rahman to that folder too\" offers Add to folder for him, into the folder you saved to last in the chat.",
         "Without the AI, type search and the words (\"search data engineer snowflake\"): HyPlug searches your candidates for those words. Bola never exports or makes a file of them.",

@@ -12,7 +12,7 @@ func TestItemsOfAreWhatIsCounted(t *testing.T) {
 	utcDay := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 	note := "note_1"
 	f := Facts{
-		ScreeningCalls: []ScreeningCall{{By: "usr_a", CandidateID: "cand_1", Day: utcDay(at), NoteID: &note}},
+		ScreeningCalls: []ScreeningCall{{Kind: KindScreening, By: "usr_a", CandidateID: "cand_1", Day: utcDay(at), LoggedAt: at, NoteID: &note}},
 		CallNotes: []CallNote{
 			{ID: note, Kind: "screening", By: "usr_a", At: at, SubjectType: "candidate", SubjectID: "cand_1"}, // the call above
 			{ID: "note_2", Kind: "call", By: "usr_a", At: at, SubjectType: "contact", SubjectID: "cont_1"},
@@ -55,4 +55,36 @@ func TestItemsOfAreWhatIsCounted(t *testing.T) {
 	assert.True(t, ValidActivity(ActClientCalls, nil))
 	assert.True(t, ValidActivity(ActInternalInterviews, nil))
 	assert.True(t, ValidActivity(ActClientMeetings, nil))
+}
+
+// An update call recorded with the notice period and salary (1.257.0) is one
+// update call, its note too: at its time when logged on the day it was made,
+// else at that day, for whoever made it.
+func TestAnUpdateCallAndItsNoteAreOneUpdateCall(t *testing.T) {
+	utcDay := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	at := time.Date(2026, 11, 30, 3, 0, 0, 0, time.UTC)
+	same, late := "note_1", "note_2"
+	f := Facts{
+		ScreeningCalls: []ScreeningCall{
+			{Kind: KindUpdateCall, By: "usr_a", CandidateID: "cand_1", Day: utcDay(at), LoggedAt: at, NoteID: &same},
+			{Kind: KindUpdateCall, By: "usr_b", CandidateID: "cand_1", Day: utcDay(at).AddDate(0, 0, -2), LoggedAt: at, NoteID: &late},
+		},
+		CallNotes: []CallNote{
+			{ID: same, Kind: "update_call", By: "usr_a", At: at, SubjectType: "candidate", SubjectID: "cand_1"},
+			{ID: late, Kind: "update_call", By: "usr_a", At: at, SubjectType: "candidate", SubjectID: "cand_1"},
+			{ID: "note_3", Kind: "update_call", By: "usr_a", At: at, SubjectType: "candidate", SubjectID: "cand_1"}, // a note alone
+		},
+		ScreeningNotes: map[string]bool{same: true, late: true},
+	}
+	items := ItemsOf(f, utcDay)
+	assert.Len(t, items, 3)
+	for _, it := range items {
+		assert.Equal(t, "update_call", it.Kind)
+		assert.Equal(t, ActCalls, it.Activity)
+	}
+	assert.Equal(t, at, items[0].At, "logged as it was made: with its time")
+	assert.False(t, items[0].DayOnly)
+	assert.Equal(t, utcDay(at).AddDate(0, 0, -2), items[1].At, "logged later: its day")
+	assert.True(t, items[1].DayOnly)
+	assert.Equal(t, "usr_b", items[1].By, "whoever made it")
 }

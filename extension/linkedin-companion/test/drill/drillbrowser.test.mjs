@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {after, before, test} from 'node:test';
 
-import {OFFLINE, launch} from '../livepage.mjs';
+import {launch} from '../livepage.mjs';
 import {READS, page, pages} from './compose.mjs';
 import {one} from './drill.mjs';
 import {NOW} from './models.mjs';
@@ -27,7 +27,7 @@ function everything() {
 }
 
 let browser;
-before(async () => { browser = await launch(OFFLINE); });
+before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 test('a real browser draws, hides and words the pages as the drill does in JSDOM', async () => {

@@ -25,9 +25,10 @@ import "./bolaLook.css";
  * open chat (1.225.0) opens the chat and asks about it. It nudges (1.233.0)
  * when something on the recruiter's Today list needs them: a dot on the ball,
  * a bubble under it, and the rows at the end of the chat. Only for those who
- * may use the AI assistant. A client's benefits pasted into the chat, or a
- * file dropped on it on a company's page (1.249.0), are read into the
- * company's Benefits form for the recruiter to review and save.
+ * may use the AI assistant. A client's benefits pasted or typed into the
+ * chat, or a file dropped on it (1.249.0), are read into the company's
+ * Benefits form for the recruiter to review and save, once they say yes and
+ * for which company (1.256.0).
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -54,7 +55,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       });
     },
     onRefused: (note) => { setOpen(true); setMin(false); setQueue((q) => [...q.filter((d) => "rec" in d), { nonce: ++drops.current, note }]); },
-    // 1.249.0: a file dropped on a company's page, read as its benefits.
+    // 1.249.0: a file dropped on Bola, a client's benefits to read (1.256.0: from any page; Bola asks first).
     onFile: permissions.includes("companies:read") ? (file) => { setOpen(true); setMin(false); setFileDrop({ nonce: ++drops.current, file }); } : undefined,
   };
   const head = queue[0] ?? null;

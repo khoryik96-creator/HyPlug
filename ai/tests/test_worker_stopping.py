@@ -16,7 +16,7 @@ import pytest
 from hiringplug_ai import worker
 from hiringplug_ai.config import load_config
 from hiringplug_ai.jobs import DICTATION_KINDS
-from hiringplug_ai.queue import ClaimedJob
+from hiringplug_ai.queue import BACKGROUND, ClaimedJob
 
 DB = {"HP_AI_DATABASE_URL": "postgresql://hp_ai:x@localhost/hiringplug"}
 JOB = ClaimedJob("job_1", "ten_1", "dictation.transcribe", {}, 1, 3, None)
@@ -34,7 +34,8 @@ class Q:
         self.claims += 1
         return JOB if self.claims == 1 else None
 
-    claim_except = claim_kinds
+    def claim_except(self, lease: int, kinds: list[str], lowest: int = BACKGROUND) -> ClaimedJob | None:
+        return self.claim_kinds(lease, kinds)
 
     def wait_for_work(self, seconds: float) -> None:
         time.sleep(0.01)

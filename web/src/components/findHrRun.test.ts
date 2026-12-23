@@ -51,6 +51,15 @@ describe("Find HR's run", () => {
     expect(call.mock.calls[1]?.[1]).toEqual({ operation_id: run.operation });
   });
 
+  it("searches anywhere only when no country was chosen: one with no LinkedIn number is not read on", async () => {
+    const call = vi.spyOn(companion, "companionCall").mockResolvedValue({ people: [], has_next: false });
+    vi.spyOn(api, "POST").mockResolvedValue(ok(scan({ status: "done", next: null })));
+    await expect(runScan(scan({ country: "CW", countryName: "Curaçao", geoId: null }), newRun(vi.fn()), vi.fn())).rejects.toThrow(/cannot search LinkedIn in Curaçao yet/);
+    expect(call).not.toHaveBeenCalled();
+    await runScan(scan({ country: null, countryName: null, geoId: null }), newRun(vi.fn()), vi.fn());
+    expect(call.mock.calls[0]?.[1]).not.toHaveProperty("geo_id");
+  });
+
   it("resumes a stopped scan at the page that failed", async () => {
     const call = vi.spyOn(companion, "companionCall").mockResolvedValue({ people: [], has_next: false });
     vi.spyOn(api, "POST").mockResolvedValue(ok(scan({ status: "done", next: null })));

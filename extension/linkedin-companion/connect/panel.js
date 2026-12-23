@@ -30,7 +30,7 @@
     'note-limit': 'No free notes left on LinkedIn',
     'page-error': 'The page stopped the companion',
     moved: 'The tab went to another page',
-    'profile-mismatch': 'Another person still showing',
+    'profile-mismatch': 'Not sure whose page it is',
   };
   const DAY_STOPS = ['weekly-limit', 'verification']; // as the worker's: they stop Connect for the day
   let shown = null; // the newest state from the worker

@@ -8,6 +8,8 @@ package jobadder
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -19,22 +21,90 @@ import (
 type around struct {
 	companies, contacts, jobs map[string]store.JobadderRecordsNamedRow
 	people                    map[string]store.JobadderPeopleNamedRow
+	inHyPlug                  map[string]Named // the companies in HyPlug they are put on (live, or chosen), by HyPlug id (none: gone, or in the Bin)
+	liveJobs                  map[string]bool  // the jobs made live that are in HyPlug still, by HyPlug id
 }
 
-// lookAround gives a page's records the names they leave out, and why any
-// would stay in the archive.
+// lookAround gives a page's records the names they leave out, why any would
+// stay in the archive, and who left out those that are.
 func (s *Service) lookAround(ctx context.Context, tx pgx.Tx, q *store.Queries, items []Waiting) error {
 	a, err := readAround(ctx, q, items)
 	if err != nil {
 		return err
 	}
-	if err := s.markStays(ctx, tx, a, items); err != nil {
+	companies, err := s.deps.Clients.CompaniesNamed(ctx, tx, append(a.hyplugIDs(), targetsOf(a.companies)...))
+	if err != nil {
+		return err
+	}
+	for _, c := range companies {
+		a.inHyPlug[c.ID] = c
+	}
+	if a.liveJobs, err = s.deps.Jobs.JobsThere(ctx, tx, targetsOf(a.jobs)); err != nil {
+		return err
+	}
+	if err := s.markStays(ctx, tx, q, a, items); err != nil {
 		return err
 	}
 	for i := range items {
 		a.name(&items[i])
 	}
-	return nil
+	return s.nameWho(ctx, tx, items)
+}
+
+// nameWho names who left the records out of Make live.
+func (s *Service) nameWho(ctx context.Context, tx pgx.Tx, items []Waiting) error {
+	who := idSet{}
+	for _, w := range items {
+		who.add(ptr(w.SetBy))
+	}
+	if len(who) == 0 {
+		return nil
+	}
+	names, err := s.deps.Users.UserNames(ctx, tx, slices.Collect(maps.Keys(who)))
+	for i, w := range items {
+		items[i].SetByName = opt(names[ptr(w.SetBy)])
+	}
+	return err
+}
+
+// targetsOf are the HyPlug records some archive records are.
+func targetsOf(rows map[string]store.JobadderRecordsNamedRow) []string {
+	var ids []string
+	for _, r := range rows {
+		if r.TargetID != nil {
+			ids = append(ids, *r.TargetID)
+		}
+	}
+	return ids
+}
+
+// hyplugIDs are the companies and contacts in HyPlug someone put the
+// records on.
+func (a *around) hyplugIDs() []string {
+	ids := idSet{}
+	see := func(r Ref) {
+		if r.InHyPlug() {
+			ids.add(r.ID)
+		}
+	}
+	for _, r := range a.contacts {
+		see(ReadContact([]byte(r.Record)).Company)
+	}
+	for _, r := range a.jobs {
+		j := ReadJob([]byte(r.Record))
+		see(j.Company)
+		see(j.Contact)
+	}
+	return slices.Collect(maps.Keys(ids))
+}
+
+// companyName is a company's name as Make live has it: as its own record
+// gives it (edited), or as it is in HyPlug (nil: neither is known).
+func (a *around) companyName(ref Ref) *string {
+	if c, ok := a.inHyPlug[ref.ID]; ok {
+		return &c.Name
+	}
+	return ReadCompany([]byte(a.companies[ref.ID].Record)).Name
 }
 
 // idSet is a set of JobAdder ids to read ("" left out).
@@ -77,7 +147,7 @@ func readAround(ctx context.Context, q *store.Queries, items []Waiting) (*around
 		}
 		return out, err
 	}
-	a := &around{people: map[string]store.JobadderPeopleNamedRow{}}
+	a := &around{people: map[string]store.JobadderPeopleNamedRow{}, inHyPlug: map[string]Named{}}
 	var err error
 	if a.jobs, err = read("jobs", jobs); err != nil {
 		return nil, err
@@ -104,10 +174,13 @@ func readAround(ctx context.Context, q *store.Queries, items []Waiting) (*around
 }
 
 // name fills in what a record left out: a placement's job title, and
-// company through its job; a contact's, job's or placement's company; a
-// placement's candidate (never one deleted for good in HyPlug, whatever
-// the placement's own record still says).
+// company through its job; a contact's or job's company, as the company's
+// own record names it (Make live puts them on that one), and a placement's
+// when its own record names none; a placement's candidate (never one
+// deleted for good in HyPlug, whatever the placement's own record still
+// says).
 func (a *around) name(w *Waiting) {
+	itsOwn := w.Entity == "placements" && w.Company != nil // what Make live writes of it
 	if r, ok := a.jobs[w.jobRef.ID]; ok {
 		j := ReadJob([]byte(r.Record))
 		if w.Job == nil {
@@ -117,8 +190,8 @@ func (a *around) name(w *Waiting) {
 			w.Company, w.companyRef = j.Company.Name, j.Company
 		}
 	}
-	if r, ok := a.companies[w.companyRef.ID]; ok && w.Company == nil {
-		w.Company = ReadCompany([]byte(r.Record)).Name
+	if name := a.companyName(w.companyRef); name != nil && !itsOwn {
+		w.Company = name
 	}
 	if w.Entity != "placements" {
 		return

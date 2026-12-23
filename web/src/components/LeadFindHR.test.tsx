@@ -92,12 +92,15 @@ describe("a lead's Find HR panel", () => {
     expect(within(found).getByRole("button", { name: /Contoh Logistik/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("asks for the page to be pasted when the companion is too old to find it", async () => {
+  it("offers its page by hand when the companion is too old to find it, updating the companion second", async () => {
     serve({ matches: [], version: "1.5.0" });
     show();
     const form = await screen.findByRole("form", { name: "New company" });
     expect(within(form).queryByRole("button", { name: "Find on LinkedIn" })).toBeNull();
-    expect(within(form).getByText(/update the LinkedIn companion to 1.6.0/)).toBeTruthy();
+    expect(within(form).getByText("Finding a company on LinkedIn needs a newer version of the HyPlug LinkedIn companion.")).toBeTruthy();
+    expect(within(form).getByRole("link", { name: "Update the companion" }).getAttribute("href")).toBe("#/companion");
+    fireEvent.click(within(form).getByRole("button", { name: "Fill it in by hand" }));
+    expect(document.activeElement, "its name is the lead's already, and the page is not needed").toBe(within(form).getByRole("button", { name: "Add and link" }));
     fireEvent.change(within(form).getByLabelText("LinkedIn page"), { target: { value: "https://example.com/contoh" } });
     expect(within(form).getByText(/not a LinkedIn company page/)).toBeTruthy();
     expect(within(form).getByRole<HTMLButtonElement>("button", { name: "Add and link" }).disabled).toBe(true);

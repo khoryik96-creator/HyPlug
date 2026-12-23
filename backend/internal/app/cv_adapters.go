@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 type cvCandidates struct{ candidates *candidates.Module }
@@ -48,6 +50,10 @@ func (a cvCandidates) ForCV(ctx context.Context, tx pgx.Tx, p authz.Principal, i
 		}
 	}
 	return c, nil
+}
+
+func (a cvCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	return privacyCandidates(a).Names(ctx, tx, ids)
 }
 
 type cvApplications struct{ pipeline *pipeline.Module }
@@ -95,6 +101,36 @@ func (a cvFiles) FormattedOwner(ctx context.Context, tx pgx.Tx, id string) (stri
 	return a.documents.DocumentOwner(ctx, tx, id)
 }
 
+func (a cvFiles) FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string, limit int) ([]cvformats.MadeCV, error) {
+	cvs, err := a.documents.FormattedCVsAfter(ctx, tx, after, limit)
+	return madeCVs(cvs), err
+}
+
+func (a cvFiles) FormattedCVs(ctx context.Context, tx pgx.Tx, ids []string) ([]cvformats.MadeCV, error) {
+	cvs, err := a.documents.FormattedCVs(ctx, tx, ids)
+	return madeCVs(cvs), err
+}
+
+func madeCVs(cvs []documents.MadeCV) []cvformats.MadeCV {
+	out := make([]cvformats.MadeCV, len(cvs))
+	for i, d := range cvs {
+		out[i] = cvformats.MadeCV{
+			CandidateCV: cvformats.CandidateCV{ID: d.ID, Source: d.Source, FileName: d.FileName, ContentType: d.ContentType, Text: d.Text, File: d.File},
+			CandidateID: d.CandidateID, CreatedBy: d.CreatedBy, BinnedAt: d.BinnedAt, MadeAt: d.MadeAt, Until: d.Until, Sizes: d.Sizes, PDF: d.PDF,
+		}
+	}
+	return out
+}
+
+func (a cvFiles) StillThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	names, err := a.documents.CVNames(ctx, tx, ids)
+	out := make(map[string]bool, len(names))
+	for id := range names {
+		out[id] = true
+	}
+	return out, err
+}
+
 // cvSources gives cvformats a CV to format CV Studio's way (documents module).
 type cvSources struct{ documents *documents.Module }
 
@@ -106,4 +142,25 @@ func (a cvSources) SourceCV(ctx context.Context, tx pgx.Tx, id string) (cvformat
 	d, url, err := a.documents.SourceCV(ctx, tx, id)
 	return cvformats.SourceCV{ID: d.ID, CandidateID: d.CandidateID, Source: d.Source, FileName: d.FileName,
 		ContentType: d.ContentType, SizeBytes: d.SizeBytes}, url, err
+}
+
+// remakePDFs has the previews of formatted CVs made again where they may
+// leave part of the CV out, at every company in use (with or without a job
+// open). It returns how many; one company's trouble does not stop the others.
+func remakePDFs(ctx context.Context, db jobqueue.Querier, m *Modules) (int, error) {
+	tenants, err := jobqueue.Tenants(ctx, db)
+	if err != nil {
+		return 0, err
+	}
+	queued := 0
+	var failed error
+	for _, id := range tenants {
+		n, err := m.Cvformats.RemakePDFs(ctx, id)
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		queued += n
+	}
+	return queued, failed
 }

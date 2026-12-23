@@ -9,7 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
 // Sitting is an application at a stage: when it got there, and its version
@@ -50,4 +53,16 @@ func sittings(rows []store.Application) []Sitting {
 			CreatedAt: r.CreatedAt, Since: r.StageChangedAt}
 	}
 	return out
+}
+
+// NotAFit closes an application as not qualified, as a move to rejected on
+// its job's page does, in the caller's transaction, for who may move
+// applications (Not a fit on the Today list, 1.259.0).
+func (m *Module) NotAFit(ctx context.Context, tx pgx.Tx, p authz.Principal, id string, version int) error {
+	if !p.Can(api.PermissionPipelineUpdate) {
+		return apperr.New(api.ErrorCodeFORBIDDEN, "You cannot move candidates.")
+	}
+	reason := string(api.CloseReasonNotQualified)
+	_, err := m.service.moveIn(ctx, tx, id, version, Move{To: Rejected, Reason: &reason})
+	return err
 }

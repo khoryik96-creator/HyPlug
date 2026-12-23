@@ -569,8 +569,8 @@ components:
       type: object
       required: [at, dayOnly, kind, by, with, subject, job, interviewAt, startDate, fee]
       properties:
-        at: { type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)." }
-        dayOnly: { type: boolean, description: A screening call is logged by its day; there is no time. }
+        at: { type: string, format: date-time, description: "When it was done; for a call logged by its day (dayOnly), that day as midnight UTC (a date, whatever the viewer's time zone)." }
+        dayOnly: { type: boolean, description: "A screening call is logged by its day, and so is an update call logged on another day than it was made: there is no time." }
         kind:
           type: string
           nullable: true

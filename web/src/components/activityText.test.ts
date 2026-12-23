@@ -16,6 +16,18 @@ group("logged screening calls in the timeline", () => {
   });
 });
 
+group("logged update calls in the timeline", () => {
+  const recorded = (changes: Record<string, unknown>) => describe(entry("candidate.update_call_recorded", { calledOn: "2026-12-23", note: true, noticePeriod: false, salary: false, salarySentButOlder: false, ...changes }));
+  it("says what of the profile the call changed, never the values", () => {
+    expect(recorded({ noticePeriod: true, salary: true })).toBe("logged an update call on 23 Dec 2026 and updated the notice period and salary");
+    expect(recorded({ salary: true })).toBe("logged an update call on 23 Dec 2026 and updated the salary");
+    expect(recorded({ noticePeriod: true, salarySentButOlder: true }))
+      .toBe("logged an update call on 23 Dec 2026 and updated the notice period (its salary was kept with the call; a later call's salary stays current)");
+    expect(recorded({})).toBe("logged an update call on 23 Dec 2026");
+    expect(describe(entry("candidate.update_call_removed", { callId: "scl_1", noteId: "note_1" }))).toBe("removed an update call (its note was deleted): it no longer counts as a call");
+  });
+});
+
 group("client shortlist links in the timeline", () => {
   it("says what the recruiter and the client did", () => {
     expect(describe(entry("client_shortlist.created", { candidates: 2, emailedTo: "aisyah@maju.test" })))
@@ -51,6 +63,14 @@ group("owners in the timeline", () => {
     for (const action of ["contact.owner_changed", "company.owner_changed", "candidate.owner_changed", "job.owner_changed"]) {
       expect(describe(entry(action, { ownerId: { from: null, to: "usr_01jbz6w0m0k8q9x2r3s4t5v6w7" } }))).toBe("changed the owner");
     }
+  });
+
+  it("says LinkedIn's number for a company was kept, and when another was read (1.254.9)", () => {
+    const page = "https://www.linkedin.com/company/northwind-trading/";
+    expect(describe(entry("company.linkedin_number_kept", { page, linkedinCompanyId: { from: null, to: "111" } })))
+      .toBe(`kept LinkedIn's number for the company, 111, read from ${page}`);
+    expect(describe(entry("company.linkedin_number_kept", { page, linkedinCompanyId: { from: "111", to: "222" } })))
+      .toBe(`changed LinkedIn's number for the company from 111 to 222, read again from ${page}`);
   });
 
   it("says a merge took the owner from the duplicate, on contacts and companies too", () => {

@@ -110,3 +110,15 @@ UPDATE client_shortlist_candidate SET candidate_id = @to_id WHERE candidate_id =
 
 -- name: MoveShortlistCandidatesBack :many
 UPDATE client_shortlist_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
+
+-- The links some CVs are or were on: when each was made, who made it and for
+-- whom, and when the client first opened it (cvformats: CVs that showed contact details).
+-- name: LinksWithCVs :many
+SELECT DISTINCT c.document_id::text AS document_id, s.id, s.job_id, s.emailed_to, s.created_by, s.created_at, s.opened_at
+FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
+WHERE c.document_id = ANY(@document_ids::text[])
+ORDER BY s.created_at, s.id LIMIT 5000;
+
+-- A CV replaced by the same one without contact details takes its place on links.
+-- name: ReplaceCVOnLinks :exec
+UPDATE client_shortlist_candidate SET document_id = @to_id::text WHERE document_id = @from_id::text;

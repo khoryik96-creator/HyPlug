@@ -1,0 +1,90 @@
+package contacts
+
+// The countries Find HR can narrow LinkedIn's people search to.
+
+// HRCountry is a country as LinkedIn has it: its name as LinkedIn's filter
+// shows it, and LinkedIn's number for it (geoUrn).
+type HRCountry struct{ Name, Geo string }
+
+// HRCountries are the countries Find HR offers, by code. The search goes by
+// the number, so a wrong one would list another country's people: only numbers
+// that two sources or more agree on are here (checked in December 2026 against
+// published lists of LinkedIn's numbers, not on LinkedIn itself). A country of
+// the web app's lists that is not here is in NO_LINKEDIN_NUMBER
+// (web/src/components/findHrCountries.ts), so it is not offered: add it here
+// and take it off there (a test compares the two).
+var HRCountries = map[string]HRCountry{
+	"AD": {"Andorra", "106296266"}, "AE": {"United Arab Emirates", "104305776"}, "AF": {"Afghanistan", "101240012"},
+	"AG": {"Antigua and Barbuda", "100270819"}, "AI": {"Anguilla", "102287072"}, "AL": {"Albania", "102845717"},
+	"AM": {"Armenia", "103030111"}, "AO": {"Angola", "105371935"}, "AR": {"Argentina", "100446943"},
+	"AS": {"American Samoa", "102431220"}, "AT": {"Austria", "103883259"}, "AU": {"Australia", "101452733"},
+	"AW": {"Aruba", "105763200"}, "AZ": {"Azerbaijan", "103226548"}, "BA": {"Bosnia and Herzegovina", "102869081"},
+	"BB": {"Barbados", "102118611"}, "BD": {"Bangladesh", "106215326"}, "BE": {"Belgium", "100565514"},
+	"BF": {"Burkina Faso", "100587095"}, "BG": {"Bulgaria", "105333783"}, "BH": {"Bahrain", "100425729"},
+	"BI": {"Burundi", "100800406"}, "BJ": {"Benin", "101519029"}, "BM": {"Bermuda", "100061709"}, "BN": {"Brunei", "103809722"},
+	"BO": {"Bolivia", "104379274"}, "BR": {"Brazil", "106057199"}, "BS": {"The Bahamas", "106662619"},
+	"BT": {"Bhutan", "103613266"}, "BW": {"Botswana", "105698121"}, "BY": {"Belarus", "101705918"}, "BZ": {"Belize", "105912732"},
+	"CA": {"Canada", "101174742"}, "CD": {"Democratic Republic of the Congo", "101271829"},
+	"CF": {"Central African Republic", "100134827"}, "CG": {"Republic of the Congo", "106796687"},
+	"CH": {"Switzerland", "106693272"}, "CI": {"Côte d'Ivoire", "103295271"}, "CK": {"Cook Islands", "103118752"},
+	"CL": {"Chile", "104621616"}, "CM": {"Cameroon", "105745966"}, "CN": {"China", "102890883"}, "CO": {"Colombia", "100876405"},
+	"CR": {"Costa Rica", "101739942"}, "CU": {"Cuba", "106429766"}, "CV": {"Cape Verde", "101679268"},
+	"CX": {"Christmas Island", "102893931"}, "CY": {"Cyprus", "106774002"}, "CZ": {"Czechia", "104508036"},
+	"DE": {"Germany", "101282230"}, "DJ": {"Djibouti", "100371290"}, "DK": {"Denmark", "104514075"},
+	"DM": {"Dominica", "100720695"}, "DO": {"Dominican Republic", "105057336"}, "DZ": {"Algeria", "106395874"},
+	"EC": {"Ecuador", "106373116"}, "EE": {"Estonia", "102974008"}, "EG": {"Egypt", "106155005"}, "ER": {"Eritrea", "104219996"},
+	"ES": {"Spain", "105646813"}, "ET": {"Ethiopia", "100212432"}, "FI": {"Finland", "100456013"}, "FJ": {"Fiji", "105733447"},
+	"FM": {"Federated States of Micronesia", "102762290"}, "FO": {"Faroe Islands", "104630756"}, "FR": {"France", "105015875"},
+	"GA": {"Gabon", "104471338"}, "GB": {"United Kingdom", "101165590"}, "GD": {"Grenada", "104579260"},
+	"GE": {"Georgia", "106315325"}, "GF": {"French Guiana", "105001561"}, "GG": {"Guernsey", "104019891"},
+	"GH": {"Ghana", "105769538"}, "GI": {"Gibraltar", "100674501"}, "GL": {"Greenland", "103705642"},
+	"GM": {"The Gambia", "106100033"}, "GN": {"Guinea", "100099594"}, "GP": {"Guadeloupe", "104232339"},
+	"GQ": {"Equatorial Guinea", "105141335"}, "GR": {"Greece", "104677530"}, "GT": {"Guatemala", "100877388"},
+	"GU": {"Guam", "107006862"}, "GW": {"Guinea-Bissau", "100115557"}, "GY": {"Guyana", "105836293"},
+	"HK": {"Hong Kong SAR", "103291313"}, "HN": {"Honduras", "101937718"}, "HR": {"Croatia", "104688944"},
+	"HT": {"Haiti", "100993490"}, "HU": {"Hungary", "100288700"}, "ID": {"Indonesia", "102478259"}, "IE": {"Ireland", "104738515"},
+	"IL": {"Israel", "101620260"}, "IM": {"Isle of Man", "106316481"}, "IN": {"India", "102713980"}, "IQ": {"Iraq", "106725625"},
+	"IR": {"Iran", "101934083"}, "IS": {"Iceland", "105238872"}, "IT": {"Italy", "103350119"}, "JE": {"Jersey", "102705533"},
+	"JM": {"Jamaica", "105126983"}, "JO": {"Jordan", "103710677"}, "JP": {"Japan", "101355337"}, "KE": {"Kenya", "100710459"},
+	"KG": {"Kyrgyzstan", "103490790"}, "KH": {"Cambodia", "102500897"}, "KI": {"Kiribati", "104742735"},
+	"KM": {"Comoros", "103069791"}, "KN": {"Saint Kitts and Nevis", "102098694"}, "KP": {"North Korea", "102356536"},
+	"KR": {"South Korea", "105149562"}, "KW": {"Kuwait", "103239229"}, "KY": {"Cayman Islands", "101679506"},
+	"KZ": {"Kazakhstan", "106049128"}, "LA": {"Laos", "100664862"}, "LB": {"Lebanon", "101834488"},
+	"LC": {"Saint Lucia", "104022923"}, "LI": {"Liechtenstein", "100878084"}, "LK": {"Sri Lanka", "100446352"},
+	"LR": {"Liberia", "106579411"}, "LS": {"Lesotho", "103712797"}, "LT": {"Lithuania", "101464403"},
+	"LU": {"Luxembourg", "104042105"}, "LV": {"Latvia", "104341318"}, "LY": {"Libya", "104036859"}, "MA": {"Morocco", "102787409"},
+	"MC": {"Monaco", "101352147"}, "MD": {"Moldova", "106178099"}, "ME": {"Montenegro", "100733275"},
+	"MG": {"Madagascar", "105587166"}, "MH": {"Marshall Islands", "106516799"}, "MK": {"North Macedonia", "103420483"},
+	"ML": {"Mali", "100770782"}, "MM": {"Myanmar", "104136533"}, "MN": {"Mongolia", "102396337"}, "MO": {"Macao SAR", "101316508"},
+	"MP": {"Northern Mariana Islands", "103666514"}, "MQ": {"Martinique", "103091690"}, "MR": {"Mauritania", "106950838"},
+	"MS": {"Montserrat", "101150476"}, "MT": {"Malta", "100961908"}, "MU": {"Mauritius", "106931611"},
+	"MV": {"Maldives", "102161637"}, "MW": {"Malawi", "105992277"}, "MX": {"Mexico", "103323778"}, "MY": {"Malaysia", "106808692"},
+	"MZ": {"Mozambique", "100474128"}, "NA": {"Namibia", "106682822"}, "NC": {"New Caledonia", "105535747"},
+	"NE": {"Niger", "103550069"}, "NF": {"Norfolk Island", "116224156"}, "NG": {"Nigeria", "105365761"},
+	"NI": {"Nicaragua", "105517145"}, "NL": {"Netherlands", "102890719"}, "NO": {"Norway", "103819153"},
+	"NP": {"Nepal", "104630404"}, "NR": {"Nauru", "100348836"}, "NU": {"Niue", "102139488"}, "NZ": {"New Zealand", "105490917"},
+	"OM": {"Oman", "103619019"}, "PA": {"Panama", "100808673"}, "PE": {"Peru", "102927786"},
+	"PF": {"French Polynesia", "102681285"}, "PG": {"Papua New Guinea", "100152180"}, "PH": {"Philippines", "103121230"},
+	"PK": {"Pakistan", "101022442"}, "PL": {"Poland", "105072130"}, "PM": {"Saint Pierre and Miquelon", "102024132"},
+	"PR": {"Puerto Rico", "105245958"}, "PS": {"Palestinian Authority", "93000000"}, "PT": {"Portugal", "100364837"},
+	"PW": {"Palau", "106779877"}, "PY": {"Paraguay", "104065273"}, "QA": {"Qatar", "104170880"}, "RE": {"Reunion", "104265812"},
+	"RO": {"Romania", "106670623"}, "RS": {"Serbia", "101855366"}, "RU": {"Russia", "101728296"}, "RW": {"Rwanda", "103547315"},
+	"SA": {"Saudi Arabia", "100459316"}, "SB": {"Solomon Islands", "104980134"}, "SC": {"Seychelles", "107007050"},
+	"SD": {"Sudan", "106740205"}, "SE": {"Sweden", "105117694"}, "SG": {"Singapore", "102454443"},
+	"SH": {"Saint Helena, Ascension and Tristan da Cunha", "105392771"}, "SI": {"Slovenia", "106137034"},
+	"SK": {"Slovakia", "103119917"}, "SL": {"Sierra Leone", "106524187"}, "SM": {"San Marino", "105730022"},
+	"SN": {"Senegal", "103587512"}, "SO": {"Somalia", "104725424"}, "SR": {"Suriname", "105530931"},
+	"SS": {"South Sudan", "103622308"}, "ST": {"São Tomé and Príncipe", "106867470"}, "SV": {"El Salvador", "106522560"},
+	"SY": {"Syria", "106714035"}, "SZ": {"Eswatini", "106768907"}, "TC": {"Turks and Caicos Islands", "100771715"},
+	"TD": {"Chad", "104655384"}, "TG": {"Togo", "103603395"}, "TH": {"Thailand", "105146118"}, "TJ": {"Tajikistan", "105925962"},
+	"TK": {"Tokelau", "100212364"}, "TL": {"Timor-Leste", "101101678"}, "TM": {"Turkmenistan", "105449295"},
+	"TN": {"Tunisia", "102134353"}, "TO": {"Tonga", "105646927"}, "TR": {"Türkiye", "102105699"},
+	"TT": {"Trinidad and Tobago", "106947126"}, "TV": {"Tuvalu", "103609605"}, "TW": {"Taiwan", "104187078"},
+	"TZ": {"Tanzania", "104604145"}, "UA": {"Ukraine", "102264497"}, "UG": {"Uganda", "106943612"},
+	"US": {"United States", "103644278"}, "UY": {"Uruguay", "100867946"}, "UZ": {"Uzbekistan", "107734735"},
+	"VA": {"Vatican City", "107163060"}, "VC": {"Saint Vincent and the Grenadines", "104703990"}, "VE": {"Venezuela", "101490751"},
+	"VG": {"British Virgin Islands", "105534858"}, "VI": {"US Virgin Islands", "102119762"}, "VN": {"Vietnam", "104195383"},
+	"VU": {"Vanuatu", "102185308"}, "WF": {"Wallis and Futuna", "104246629"}, "WS": {"Samoa", "104031721"},
+	"XK": {"Kosovo", "104640522"}, "YE": {"Yemen", "105962095"}, "YT": {"Mayotte", "104097939"},
+	"ZA": {"South Africa", "104035573"}, "ZM": {"Zambia", "102120260"}, "ZW": {"Zimbabwe", "101367137"},
+}

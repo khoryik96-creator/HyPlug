@@ -220,7 +220,7 @@ def test_a_role_held_inside_a_job_stays_a_job() -> None:
 
 
 def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() -> None:
-    # Review of 1.127: a nationality HyPlug has no demonym for, or a resident's or
+    # Review of 1.127: a nationality HyPlug has no word for, or a resident's or
     # pass holder's status, is not the country the person lives in.
     base = (
         "John Tan\nKuala Lumpur, Malaysia | 012-345 6789\n"
@@ -228,9 +228,8 @@ def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() ->
     )
     assert v(parse_cv(base).nationality) == "MY"
     for said in (
-        "Nationality: German",
-        "Nationality: Nigerian",
-        "Citizenship: Canadian",
+        "Nationality: Arab",
+        "Nationality: Dominican",
         "Nationality: Others",
         "Permanent Resident of Malaysia",
         "Malaysian PR",
@@ -259,6 +258,12 @@ def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() ->
         "Public Relations (PR)",
     ):
         assert v(parse_cv(base + said + "\n").nationality) == "MY", said
+    for said, code in {
+        "Nationality: German": "DE",
+        "Nationality: Nigerian": "NG",
+        "Citizenship: Canadian": "CA",
+    }.items():
+        assert v(parse_cv(base + said + "\n").nationality) == code, "the one stated"
 
 
 def test_a_stated_residents_status_is_no_nationality() -> None:

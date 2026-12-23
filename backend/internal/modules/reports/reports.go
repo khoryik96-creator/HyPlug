@@ -144,7 +144,8 @@ type Deps struct {
 type ActivitySources interface {
 	ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time, by []string) ([]ScreeningCall, error)
 	CallNotes(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CallNote, error)
-	// ScreeningCallNotes returns those of some notes written with a screening call.
+	// ScreeningCallNotes returns those of some notes written with one of the
+	// ScreeningCalls: the note is the call, not another one.
 	ScreeningCallNotes(ctx context.Context, tx pgx.Tx, noteIDs []string) ([]string, error)
 	Submitted(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CVSent, error)
 	CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CVSent, error)
@@ -170,12 +171,14 @@ type ForecastSources interface {
 	Terms(ctx context.Context, tx pgx.Tx, companyID string) (Terms, error)
 }
 
-// ScreeningCall is a screening call made by a user on a day, with the note
-// written with it (nil when none).
+// ScreeningCall is a screening or update call with a candidate, made by a
+// user on a day, with the note written with it (nil when none).
 type ScreeningCall struct {
 	ID, CandidateID string
+	Kind            string // KindScreening or KindUpdateCall
 	By              string
 	Day             time.Time
+	LoggedAt        time.Time
 	NoteID          *string
 }
 

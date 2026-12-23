@@ -59,6 +59,7 @@ SELECT * FROM automation_run WHERE id = @id FOR UPDATE;
 -- name: FinishRun :one
 UPDATE automation_run SET status = @status, detail = sqlc.narg(detail),
   finished_at = CASE WHEN @status::text = 'to_approve' THEN NULL ELSE now() END,
+  waiting_since = CASE WHEN @status::text = 'to_approve' THEN now() ELSE waiting_since END,
   finished_by = sqlc.narg(finished_by)
 WHERE id = @id
 RETURNING *;
@@ -81,6 +82,19 @@ SELECT * FROM recruiter_task
 WHERE user_id = @user_id AND (done_at IS NULL OR done_at > now() - interval '7 days')
 ORDER BY done_at IS NOT NULL, due_on, id
 LIMIT 200;
+
+-- A user's tasks ticked off since a moment, wherever they ticked them (the
+-- Today list's Archive, 1.259.0), newest first.
+-- name: DoneTasksSince :many
+SELECT * FROM recruiter_task
+WHERE user_id = @user_id AND done_at > @since::timestamptz
+ORDER BY done_at DESC, id DESC LIMIT 5000;
+
+-- name: TasksByIDs :many
+SELECT * FROM recruiter_task WHERE user_id = @user_id AND id = ANY(@ids::text[]);
+
+-- name: AutomationNames :many
+SELECT id, name FROM automation WHERE id = ANY(@ids::text[]);
 
 -- name: SetTaskDone :one
 UPDATE recruiter_task SET done_at = CASE WHEN @done::boolean THEN coalesce(done_at, now()) END

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/quote"
 )
 
@@ -36,8 +37,8 @@ func WithAI(text string, d JDDetails, ai api.JdAiDetails) JDDetails {
 			d.Country = c
 		}
 	}
-	if v, err := ai.Country.Get(); err == nil && d.Country == "" && len(v) == 2 {
-		d.Country = strings.ToUpper(v)
+	if v, err := ai.Country.Get(); err == nil && d.Country == "" {
+		d.Country = country.Code(v)
 	}
 	if v, err := ai.WorkType.Get(); err == nil && v.Valid() {
 		d.WorkType = string(v)

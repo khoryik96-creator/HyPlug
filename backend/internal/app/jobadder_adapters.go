@@ -19,6 +19,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
@@ -54,12 +55,14 @@ type jobadderDocuments struct{ d *documents.Module }
 
 // AddCV keeps a file as one of the candidate's CVs (its document id); one
 // the profile has no room for, of a kind HyPlug does not take, too large to
-// upload, or with a virus in it stays on the archive page ("").
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (string, func(), error) {
+// upload, or with a virus in it stays on the archive page (""). It came
+// with an import: no paid AI reads it (documents.AddImported).
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known jobadder.Answered, waited bool) (string, func(), error) {
 	if int64(len(data)) > j.d.MaxUploadBytes() {
 		return "", nil, nil
 	}
-	id, undo, err := j.d.AddFileAs(ctx, tx, tenantID, candidateID, "original", fileName, data)
+	id, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", fileName, data,
+		documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers, Waited: waited})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {
@@ -72,6 +75,10 @@ func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candi
 		return "", undo, err
 	}
 	return id, undo, nil
+}
+
+func (j jobadderDocuments) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known jobadder.Answered) error {
+	return j.d.GiveAnswers(ctx, tx, tenantID, documentID, documents.Imported{TextSHA256: known.TextSHA256, Answers: known.Answers})
 }
 
 // jobadderClients finds or makes JobAdder's companies and contacts through
@@ -140,6 +147,67 @@ func (j jobadderClients) FindContacts(ctx context.Context, tx pgx.Tx, ins []joba
 	return out, err
 }
 
+func (j jobadderClients) CompaniesNamed(ctx context.Context, tx pgx.Tx, ids []string) ([]jobadder.Named, error) {
+	return j.companies(ctx, tx, true, ids, len(ids))
+}
+
+func (j jobadderClients) SearchCompanies(ctx context.Context, tx pgx.Tx, words []string, limit int) ([]jobadder.Named, error) {
+	return j.companies(ctx, tx, false, words, limit)
+}
+
+func (j jobadderClients) companies(ctx context.Context, tx pgx.Tx, byID bool, wanted []string, limit int) ([]jobadder.Named, error) {
+	if limit == 0 {
+		return nil, nil
+	}
+	found, err := j.co.CompaniesToPutOn(ctx, tx, byID, wanted, limit)
+	out := make([]jobadder.Named, len(found))
+	for i, c := range found {
+		out[i] = jobadder.Named{ID: c.ID, Name: c.Name, Detail: c.Website}
+	}
+	return out, err
+}
+
+func (j jobadderClients) ContactsNamed(ctx context.Context, tx pgx.Tx, ids []string) ([]jobadder.Named, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	found, err := j.ct.Briefs(ctx, tx, ids)
+	out := make([]jobadder.Named, 0, len(found))
+	for id, b := range found {
+		out = append(out, jobadder.Named{ID: id, Name: b.Name, Detail: b.Title, CompanyID: b.CompanyID})
+	}
+	return out, err
+}
+
+func (j jobadderClients) SearchContacts(ctx context.Context, tx pgx.Tx, companyID string, words []string, limit int) ([]jobadder.Named, error) {
+	found, err := j.ct.ContactsToName(ctx, tx, companyID, words, limit)
+	out := make([]jobadder.Named, len(found))
+	for i, c := range found {
+		out[i] = jobadder.Named{ID: c.ID, Name: c.Name, Detail: c.Title, CompanyID: companyID}
+	}
+	return out, err
+}
+
+// CheckCompany is the company form's checks.
+func (jobadderClients) CheckCompany(in jobadder.CompanyIn) (jobadder.CompanyIn, apperr.FieldErrors) {
+	d, errs := companies.Normalize(companies.Details{Name: in.Name, Website: in.Website, Phone: in.Phone})
+	in.Name, in.Website, in.Phone = d.Name, d.Website, d.Phone
+	return in, errs
+}
+
+// CheckContact is the contact form's checks (its title is the archive's position).
+func (jobadderClients) CheckContact(in jobadder.ContactIn) (jobadder.ContactIn, apperr.FieldErrors) {
+	d, errs := contacts.Normalize(contacts.Details{FirstName: in.FirstName, LastName: in.LastName, Title: in.Title, Email: in.Email,
+		Phone: in.Phone, Mobile: in.Mobile})
+	in.FirstName, in.LastName, in.Title, in.Email, in.Phone, in.Mobile = d.FirstName, d.LastName, d.Title, d.Email, d.Phone, d.Mobile
+	for i := range errs {
+		if errs[i].Field == "title" {
+			errs[i].Field = "position"
+		}
+	}
+	return in, errs
+}
+
 // jobadderBin says which companies, contacts and jobs are in HyPlug's Bin.
 type jobadderBin struct {
 	co *companies.Module
@@ -164,11 +232,39 @@ func (b jobadderBin) InBin(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 	return out, nil
 }
 
-type jobadderJobs struct{ j *jobs.Module }
+type jobadderJobs struct {
+	j        *jobs.Module
+	matching *matching.Module
+}
 
+// ImportJob writes the job, and notes it as it reads now: thousands made
+// live at once never each have the AI check their possible candidates.
 func (j jobadderJobs) ImportJob(ctx context.Context, tx pgx.Tx, id string, version int, in jobadder.JobIn) (string, int, bool, error) {
-	return j.j.ImportJob(ctx, tx, id, version, jobs.ImportedJob{CompanyID: in.CompanyID, ContactID: in.ContactID, Title: in.Title,
+	newID, v, changed, err := j.j.ImportJob(ctx, tx, id, version, jobs.ImportedJob{CompanyID: in.CompanyID, ContactID: in.ContactID, Title: in.Title,
 		Status: in.Status, SourceStatus: in.SourceStatus, Location: in.Location, Description: in.Description, CreatedAt: in.CreatedAt})
+	if err == nil && (changed || id == "") {
+		err = j.matching.NoteImported(ctx, tx, newID)
+	}
+	return newID, v, changed, err
+}
+
+func (j jobadderJobs) JobsThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	found, err := j.j.Briefs(ctx, tx, ids)
+	for id := range found {
+		out[id] = true
+	}
+	return out, err
+}
+
+// CheckJob is the job form's checks.
+func (jobadderJobs) CheckJob(in jobadder.JobIn) (jobadder.JobIn, apperr.FieldErrors) {
+	d, errs := jobs.Normalize(jobs.Details{Title: in.Title, Status: in.Status, Location: in.Location, Description: in.Description})
+	in.Title, in.Status, in.Location, in.Description = d.Title, d.Status, d.Location, d.Description
+	return in, errs
 }
 
 type jobadderPlacements struct{ p *placements.Module }

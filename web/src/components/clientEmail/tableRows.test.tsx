@@ -20,11 +20,11 @@ describe("adding a row below in a table in the message (1.246.0)", () => {
     expect(screen.queryByRole("button", { name: "Row below" })).toBeNull();
   });
 
-  it("shows Row above, Row below and Delete row together as icons with tips on a toolbar of words too, none in a message that cannot be changed", () => {
+  it("shows the table's tools together as icons with tips on a toolbar of words too, none in a message that cannot be changed", () => {
     const { unmount } = render(<RichEditor html={TABLE} resetKey={0} onChange={vi.fn()} />);
     caretIn(screen.getByRole("textbox", { name: "Message" }), "Dana Lim");
-    const tools = screen.getByRole("group", { name: "Table rows" }).querySelectorAll("button");
-    expect([...tools].map((b) => b.getAttribute("aria-label"))).toEqual(["Row above", "Row below", "Delete row"]);
+    const tools = screen.getByRole("group", { name: "Table" }).querySelectorAll("button");
+    expect([...tools].map((b) => b.getAttribute("aria-label"))).toEqual(["Row above", "Row below", "Delete row", "Column left", "Column right", "Delete column", "Table colours", "Delete table"]);
     for (const tool of tools) {
       expect(tool.getAttribute("data-tip")).toBe(tool.getAttribute("aria-label"));
       expect(tool.querySelector("svg")).toBeTruthy();

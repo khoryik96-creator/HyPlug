@@ -90,6 +90,41 @@ func TestFindHRReadsPageByPageResumesWhereAPageFailedAndKnowsWhoIsAContact(t *te
 	}
 }
 
+// A country HyPlug has no LinkedIn number for is refused, never searched
+// everywhere instead; a scan kept in one still opens.
+func TestFindHRSearchesInAnyCountryItHasANumberForAndRefusesTheOthers(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	company := a.createCompany(token, map[string]any{"name": "Contoh Logistik"})
+	base := "/v1/companies/" + company.Id + "/hr-scan"
+	in := func(country string) map[string]any {
+		return map[string]any{"linkedinCompanyId": "123456", "linkedinCompanyName": "Contoh Logistik", "country": country, "keywords": []string{"HR"}, "pages": 1}
+	}
+	scan := a.hrScan(http.MethodPut, base, token, in("SA"), http.StatusOK)
+	assert.Equal(t, "SA", scan.Country.MustGet())
+	assert.Equal(t, "Saudi Arabia", scan.CountryName.MustGet())
+	assert.Equal(t, "100459316", scan.GeoId.MustGet())
+
+	for code, name := range map[string]string{"CW": "Curaçao", "ZZ": "ZZ"} {
+		res := a.request(http.MethodPut, base, token, in(code))
+		require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+		assert.Equal(t, []string{"country"}, fieldNames(t, res.Error()))
+		assert.Contains(t, string(res.Body), "Find HR cannot search LinkedIn in "+name+" yet; choose Anywhere or another country")
+	}
+	assert.NotEqual(t, http.StatusOK, a.request(http.MethodPut, base, token, in("Saudi Arabia")).Status, "a code, not a name")
+	var kept api.HrScanOrNone
+	a.request(http.MethodGet, base, token, nil).JSON(&kept)
+	assert.Equal(t, "SA", kept.Scan.MustGet().Country.MustGet(), "the last search stays when another is refused")
+
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE hr_scan SET country = 'CW' WHERE tenant_id = $1 AND company_id = $2`, tenant.ID, company.Id)
+	require.NoError(t, err)
+	a.request(http.MethodGet, base, token, nil).JSON(&kept)
+	assert.Equal(t, "Curaçao", kept.Scan.MustGet().CountryName.MustGet())
+	assert.True(t, kept.Scan.MustGet().GeoId.IsNull(), "no number: the web app does not read it on")
+}
+
 // Find HR checks the people it finds against every contact in the agency:
 // the same LinkedIn profile however it is written, the same name in another
 // order or form (bin/binti, Mohd, titles), or one name inside the other, and

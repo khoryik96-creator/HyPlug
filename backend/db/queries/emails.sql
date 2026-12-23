@@ -73,19 +73,20 @@ DELETE FROM email WHERE id = @id AND status = 'queued';
 UPDATE email SET body = @body WHERE id = @id AND status='queued';
 
 -- name: InsertBanner :one
-INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, created_by)
-VALUES (app_current_tenant(), @name, @content_type, @size_bytes, @storage_key, app_current_user())
+INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, personal, created_by)
+VALUES (app_current_tenant(), @name, @content_type, @size_bytes, @storage_key, @personal, app_current_user())
 RETURNING *;
 
+-- The company's banners; a picture in a person's own signature is not one.
 -- name: ListBanners :many
-SELECT * FROM email_banner WHERE deleted_at IS NULL ORDER BY created_at, id LIMIT 100;
+SELECT * FROM email_banner WHERE deleted_at IS NULL AND NOT personal ORDER BY created_at, id LIMIT 100;
 
 -- Banners an email shows, deleted ones too (they were in it when it was sent).
 -- name: GetBanners :many
 SELECT * FROM email_banner WHERE id = ANY(@ids::text[]);
 
 -- name: DeleteBanner :execrows
-UPDATE email_banner SET deleted_at = now() WHERE id = @id AND deleted_at IS NULL;
+UPDATE email_banner SET deleted_at = now() WHERE id = @id AND deleted_at IS NULL AND NOT personal;
 
 -- name: InsertAttachment :one
 INSERT INTO email_attachment (tenant_id, email_id, file_name, content_type, size_bytes, storage_key, created_by)
@@ -298,3 +299,15 @@ UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id A
 INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x
 WHERE EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = x->>'email_id') OR EXISTS (SELECT 1 FROM email e WHERE e.id = x->>'email_id')
 ON CONFLICT DO NOTHING;
+
+-- The attachments sent since a moment that may be one of some CVs: of the size
+-- of one's file or its PDF copy (cvs_sent.go compares them byte for byte), or
+-- by the name of one's PDF copy on an email with that candidate's CV: a PDF
+-- copy is made again at times.
+-- name: AttachmentsLikeCVs :many
+SELECT a.storage_key, a.file_name, a.size_bytes, e.id, e.sent_by, e.contact_id, e.cv_candidate_ids, e.created_at,
+  (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
+FROM email_attachment a JOIN email e ON e.id = a.email_id
+WHERE e.status <> 'failed' AND e.created_at >= @since::timestamptz
+  AND (a.size_bytes = ANY(@sizes::integer[]) OR (a.file_name = ANY(@pdf_names::text[]) AND e.cv_candidate_ids && @candidate_ids::text[]))
+ORDER BY (a.file_name = ANY(@pdf_names::text[])) DESC, e.id DESC LIMIT 1000;

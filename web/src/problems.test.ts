@@ -90,6 +90,7 @@ describe("problems people hit", () => {
     });
     reportCompanionFailure("readProfile", "LinkedIn needs you to sign in or pass a check.", "1.20.1");
     reportCompanionFailure("readProfile", "The companion is busy with another read. Wait for it, or stop it.", "1.20.1");
+    reportCompanionFailure("cancel", "The LinkedIn companion did not answer. Check the LinkedIn tab, then try again.", "1.20.1"); // the read it stops is told already
     expect(post).toHaveBeenCalledTimes(1);
     expect(companionFailure("LinkedIn did not finish loading. Check again.")).toBe("not_loaded");
     // The companion's own words for a page LinkedIn changed (Find HR, Job leads).

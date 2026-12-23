@@ -3,13 +3,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { api, type Permission } from "../../api/client";
 import { ok, renderWithClient, sentBody } from "../../test-utils";
 import { EmailComposer } from "../EmailComposer";
+import { clientCv, cvList } from "../shortlists/testCvs";
 const permissions:Permission[]=["emails:send","candidates:read","documents:read","candidates.compensation:read"];
 afterEach(()=>{cleanup();vi.restoreAllMocks();window.localStorage.clear();});
 function setup(recipient:"contact"|"candidate"="contact"){
  vi.spyOn(api,"GET").mockImplementation(((path:string,init?:{params?:{path?:{candidateId?:string};query?:{q?:string}}})=>{
   if(path==="/v1/email-templates")return Promise.resolve(ok({items:[],fields:[]}));
   if(path==="/v1/candidates")return Promise.resolve(ok({items:[{id:"cand_one",fullName:"First Person",currentTitle:"Analyst"},{id:"cand_two",fullName:"Second Person",currentTitle:"Engineer"}]}));
-  if(path==="/v1/candidates/{candidateId}/documents"){const id=init?.params?.path?.candidateId ?? "";return Promise.resolve(ok({items:[{id:`doc_${id}`,fileName:`${id}.docx`,source:"formatted",createdAt:"2026-11-01T10:00:00Z",pdfStatus:"ready"}]}));}
+  if(path==="/v1/candidates/{candidateId}/documents"){const id=init?.params?.path?.candidateId ?? "";return Promise.resolve(ok({items:[{id:`doc_${id}`,candidateId:id,fileName:`${id}.docx`,source:"formatted",createdAt:"2026-11-01T10:00:00Z",pdfStatus:"ready"}]}));}
+  if(path==="/v1/candidates/{candidateId}/client-cvs"){const id=init?.params?.path?.candidateId ?? "";return Promise.resolve(ok(cvList([clientCv(`doc_${id}`,{shows:{phone:id==="cand_two"}})])));}
   return Promise.resolve(ok({items:[]}));
  }) as never);
  // As the API answers: salary values only when asked for (includeSalary), otherwise named as withheld.
@@ -56,4 +58,14 @@ it("never offers other candidates' salary in an email to a candidate",async()=>{
  await waitFor(()=>{expect(editor.textContent).toContain("Second Person");});
  expect(editor.textContent).not.toContain("RM 24,000");
  expect(salaryAskedFor(post)).toEqual([]); // nor read
+});
+it("says before it goes that a CV on an email to a client shows how to reach its candidate, not on one to a candidate",async()=>{
+ setup();await add();
+ expect(await screen.findByText("Second Person's CV shows their phone: the client could contact them directly.")).toBeTruthy();
+ expect(screen.queryByText(/First Person's CV shows/)).toBeNull();
+ expect(screen.getByRole<HTMLButtonElement>("button",{name:"Send"}).disabled).toBe(false); // told, never stopped
+ cleanup();vi.restoreAllMocks();setup("candidate");await add();
+ await waitFor(()=>{expect(screen.getByLabelText<HTMLSelectElement>("Profile to attach for Second Person").value).toContain("doc_cand_two");});
+ expect(screen.queryByText(/shows their phone/)).toBeNull();
+ expect(vi.mocked(api.GET).mock.calls.some((c)=>c[0]==="/v1/candidates/{candidateId}/client-cvs")).toBe(false);
 });

@@ -182,6 +182,12 @@ func withoutIDsAndTimes(text string) string {
 
 var idsAndTimes = regexp.MustCompile(`[a-z]+_[0-9a-hjkmnp-tv-z]{26}|\d{4}-\d{2}-\d{2}[T ][0-9:.]+(Z|[+-]\d{2}(:?\d{2})?)?`)
 
+func TestWithoutIDsAndTimesKeepsEveryAmount(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, `{"at":"","done_at": "","id":"","fee":"17.35","pay": 9123}`,
+		withoutIDsAndTimes(`{"at":"2026-12-23T09:48:17.355427Z","done_at": "2026-12-23T09:37:14.912345+00:00","id":"jar_01mah8513spz6bnht52qzc1dj9","fee":"17.35","pay": 9123}`))
+}
+
 // with is body with one more field.
 func with(body map[string]any, key string, value any) map[string]any {
 	out := make(map[string]any, len(body)+1)

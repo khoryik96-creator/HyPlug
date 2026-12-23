@@ -8,6 +8,7 @@ package emails
 import (
 	"context"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -19,6 +20,9 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
+
+// maxSignature is how long a signature may be once made safe (as its table's check).
+const maxSignature = 40000
 
 func signatureToAPI(row store.EmailSignature) api.EmailSignature {
 	return api.EmailSignature{BodyHtml: row.BodyHtml, Version: int(row.Version), UpdatedAt: apiconv.OrNull(&row.UpdatedAt)}
@@ -46,6 +50,10 @@ func (s *Service) SaveSignature(ctx context.Context, p authz.Principal, html str
 	clean := SanitizeHTML(html)
 	if TextFromHTML(clean) == "" && len(BannerIDs(clean)) == 0 {
 		clean = ""
+	}
+	if utf8.RuneCountInString(clean) > maxSignature {
+		return api.EmailSignature{}, apperr.New(api.ErrorCodePAYLOADTOOLARGE,
+			"This signature is too long to keep. Take out what is not part of it, or paste it as plain text (Ctrl+Shift+V) and add its picture on its own.")
 	}
 	var out api.EmailSignature
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -83,4 +91,17 @@ func (h *HTTP) SaveEmailSignature(ctx context.Context, r api.SaveEmailSignatureR
 		return nil, err
 	}
 	return api.SaveEmailSignature200JSONResponse(out), nil
+}
+
+// AddSignaturePicture handles POST /v1/email-signature/pictures.
+func (h *HTTP) AddSignaturePicture(ctx context.Context, req api.AddSignaturePictureRequestObject) (api.AddSignaturePictureResponseObject, error) {
+	form, err := readForm(req.Body, maxBannerBytes, "A picture can be at most 1 MB.")
+	if err != nil {
+		return nil, err
+	}
+	row, err := h.svc.AddBanner(ctx, authz.MustFromContext(ctx), form.name, form.fileName, form.data, true)
+	if err != nil {
+		return nil, err
+	}
+	return api.AddSignaturePicture201JSONResponse(bannerToAPI(row)), nil
 }

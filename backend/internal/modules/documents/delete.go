@@ -39,6 +39,9 @@ func (s *Service) DeleteFormatted(ctx context.Context, p authz.Principal, id str
 			return apperr.New(api.ErrorCodeDOCUMENTNOTDELETABLE,
 				"Only formatted CVs and reference files can be deleted; the candidate's own CVs are kept (one tagged formatted too).")
 		}
+		if err := s.whenGoing(ctx, tx, id); err != nil {
+			return err
+		}
 		gone, err := q.DeleteFormattedDocument(ctx, id)
 		if err != nil {
 			return err

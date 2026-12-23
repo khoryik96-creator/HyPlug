@@ -15,6 +15,15 @@ it("shows compact views and keeps Outlook unavailable until the app is configure
   fireEvent.click(screen.getByRole("button", { name: "Week" })); expect(screen.getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Agenda" })); expect(await screen.findAllByText("No appointments")).toHaveLength(7);
 });
+it("asks for an admin's approval only until the calendar is connected, and again when it must be reconnected", async () => {
+  const states = [[disconnected, "Your admin may need to approve it."], [connection, "It is approved."], [{ ...connection, status: "failed", error: "Outlook could not be reached." }, "It is approved."],
+    [{ ...connection, status: "reconnect" }, "Your admin may need to approve it."]] as [Schemas["OutlookConnection"], string][];
+  for (const [state, words] of states) {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], connection: state })); renderWithClient(<Calendar/>);
+    expect((await screen.findByText(/Microsoft Graph delegated permission/)).textContent).toBe(`Microsoft Graph delegated permission: Calendars.ReadWrite. ${words}`);
+    cleanup();
+  }
+});
 it("finishes OAuth in the original signed-in session and removes the ticket from history", async () => {
   window.location.hash = "#/calendar?outlook=confirm&ticket=synthetic-one-time-ticket-0123456789";
   vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], connection })); const post = vi.spyOn(api, "POST").mockResolvedValue(ok(connection)); renderWithClient(<Calendar/>);

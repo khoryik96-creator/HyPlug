@@ -6,10 +6,11 @@ package jobadder
 // candidate deleted for good (the Bin) takes the archive's record of them
 // along: their fields, pay, files and the notes about no one else go, and
 // the row stays emptied, keyed by their JobAdder id, so that running the
-// import again leaves them out instead of bringing them back. Both are the
-// archive's own work, done as the system whoever started the merge or the
-// deletion (row-level security shows archive rows only to roles that see
-// every candidate).
+// import again leaves them out instead of bringing them back. A company or
+// contact merged in HyPlug takes along the JobAdder records it was, and the
+// waiting ones someone put on it (00348). All are the archive's own work,
+// done as the system whoever started the merge or the deletion (row-level
+// security shows archive rows only to roles that see every candidate).
 
 import (
 	"context"
@@ -99,4 +100,59 @@ func (m *Module) ForgetCandidate(ctx context.Context, tx pgx.Tx, candidateID str
 		return nil
 	})
 	return keys, err
+}
+
+// MoveCompany makes the JobAdder companies that were a merged duplicate the
+// one kept, and puts there the waiting contacts and jobs someone put on the
+// duplicate, in the merge's transaction (companies.RecordMover).
+func (m *Module) MoveCompany(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
+	return m.service.moveClient(ctx, tx, "companies", fromID, toID, m.service.deps.Clients.CompaniesNamed)
+}
+
+// MoveContact does the same for a merged duplicate contact, and the waiting
+// jobs someone gave them (contacts.RecordMover).
+func (m *Module) MoveContact(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
+	return m.service.moveClient(ctx, tx, "contacts", fromID, toID, m.service.deps.Clients.ContactsNamed)
+}
+
+func (s *Service) moveClient(ctx context.Context, tx pgx.Tx, entity, fromID, toID string,
+	named func(context.Context, pgx.Tx, []string) ([]Named, error),
+) error {
+	return asSystem(ctx, tx, func(q *store.Queries) error {
+		if err := q.MoveJobadderTarget(ctx, store.MoveJobadderTargetParams{Entity: entity, FromID: fromID, ToID: toID}); err != nil {
+			return err
+		}
+		rows, err := q.JobadderEditsNaming(ctx, fromID)
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		kept, err := named(ctx, tx, []string{toID})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			edits, err := ReadEdits(r.Edits)
+			if err != nil {
+				return err
+			}
+			for field, e := range edits {
+				if !isRef(field) || e.ID != fromID {
+					continue
+				}
+				if e.ID = toID; len(kept) > 0 {
+					e.Value = &kept[0].Name
+				}
+				edits[field] = e
+			}
+			edited, err := ApplyEdits(r.Entity, []byte(r.Sent), edits)
+			if err != nil {
+				return err
+			}
+			if err := q.MoveJobadderEdit(ctx, store.MoveJobadderEditParams{ID: r.ID, Edits: ptr(edits.Kept()), EditedRecord: string(edited),
+				ScoredAs: edits.ScoredAs(r.Entity, r.RecordSha256)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

@@ -97,7 +97,9 @@ export function PdfFrame({ url, file, title, className }: { url: string; file: B
     if (zoom === null) { fit(); return undefined; }
     if (typeof ResizeObserver === "undefined") return undefined;
     let later: ReturnType<typeof setTimeout> | undefined;
-    const sized = new ResizeObserver(() => { clearTimeout(later); later = setTimeout(fit, RESIZE_SETTLE_MS); });
+    // Hidden (a tab behind the one shown) it has no width: it keeps its zoom, and so its place in the PDF, for when it is shown again.
+    const refit = () => { if (el.clientWidth > 0) fit(); };
+    const sized = new ResizeObserver(() => { clearTimeout(later); later = setTimeout(refit, RESIZE_SETTLE_MS); });
     sized.observe(el);
     return () => { clearTimeout(later); sized.disconnect(); };
   }, [zoom, pagePt]);

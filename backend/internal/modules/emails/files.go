@@ -24,12 +24,16 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
-const maxBannerBytes = 1 << 20
+const (
+	maxBannerBytes = 1 << 20
+	bannerTooLarge = "A banner can be at most 1 MB."
+)
 
 var bannerTypes = []string{"image/png", "image/jpeg", "image/gif"}
 
-// AddBanner stores a banner image (PNG, JPEG or GIF, at most 1 MB).
-func (s *Service) AddBanner(ctx context.Context, p authz.Principal, name, fileName string, data []byte) (store.EmailBanner, error) {
+// AddBanner stores a banner image (PNG, JPEG or GIF, at most 1 MB): one of
+// the company's, or (personal) a picture in the person's own signature.
+func (s *Service) AddBanner(ctx context.Context, p authz.Principal, name, fileName string, data []byte, personal bool) (store.EmailBanner, error) {
 	ctype := http.DetectContentType(data)
 	var errs apperr.FieldErrors
 	switch {
@@ -42,7 +46,7 @@ func (s *Service) AddBanner(ctx context.Context, p authz.Principal, name, fileNa
 		return store.EmailBanner{}, err
 	}
 	if len(data) > maxBannerBytes {
-		return store.EmailBanner{}, apperr.New(api.ErrorCodePAYLOADTOOLARGE, "A banner can be at most 1 MB.")
+		return store.EmailBanner{}, apperr.New(api.ErrorCodePAYLOADTOOLARGE, bannerTooLarge)
 	}
 	name = strings.Join(strings.Fields(name), " ")
 	if name == "" {
@@ -58,12 +62,15 @@ func (s *Service) AddBanner(ctx context.Context, p authz.Principal, name, fileNa
 	var out store.EmailBanner
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		row, err := store.New(tx).InsertBanner(ctx, store.InsertBannerParams{
-			Name: clip(name, 100), ContentType: ctype, SizeBytes: int32(len(data)), StorageKey: key, //nolint:gosec // at most 1 MB
+			Name: clip(name, 100), ContentType: ctype, SizeBytes: int32(len(data)), StorageKey: key, Personal: personal, //nolint:gosec // at most 1 MB
 		})
 		if err != nil {
 			return err
 		}
 		out = row
+		if personal { // its owner's own: the audit notes only that there is one
+			return audit.Record(ctx, tx, audit.Entry{Action: "email_signature.picture_added", EntityType: "email_banner", EntityID: row.ID})
+		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "email_banner.added", EntityType: "email_banner", EntityID: row.ID, Changes: map[string]any{"name": row.Name}})
 	})
 	if err != nil {

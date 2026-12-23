@@ -6,7 +6,7 @@ import { WA_KIND } from "./candidateLook";
 import type { CandidateFormState } from "./candidateFormState";
 import { ChoiceButtons } from "./ChoiceButtons";
 import { FavDropdown } from "./FavDropdown";
-import { countryGroups, useFavourites } from "./favourites";
+import { countryChoices, useFavourites } from "./favourites";
 import { Field } from "./Field";
 import { noticeKey, useFieldSettings } from "./useFieldSettings";
 
@@ -30,12 +30,12 @@ export function NoticeField({ form, onChange, label, error }: { form: CandidateF
 }
 
 /** The notice period as buttons (the company's list, then Not known), wrapping onto more rows. */
-export function NoticeButtons({ form, onChange, label, error }: { form: CandidateFormState; onChange: Change; label: string; error?: string }) {
+export function NoticeButtons({ form, onChange, label, error, hint }: { form: CandidateFormState; onChange: Change; label: string; error?: string; hint?: string | undefined }) {
   const fs = useFieldSettings();
   const notice = form.noticeValue.trim() === "" ? "" : noticeKey(form.noticeValue.trim(), form.noticeUnit);
   const choices = [...fs.options("notice_period", notice).map((o) => ({ key: o.key, label: o.label })), { key: "", label: "Not known" }];
   return (
-    <ChoiceButtons label={label} choices={choices} value={notice} error={error} onChange={(key) => {
+    <ChoiceButtons label={label} choices={choices} value={notice} error={error} hint={hint} onChange={(key) => {
       const [value = "", unit = "month"] = key.split("_");
       onChange({ noticeValue: value, noticeUnit: unit as CandidateFormState["noticeUnit"] });
     }} />
@@ -47,11 +47,10 @@ export function NationalityPick({ form, onChange, label, error }: { form: Candid
   const favs = useFavourites();
   const fav = favs.of("country");
   const value = form.nationality.toUpperCase();
-  const g = countryGroups(fav, value || null);
   return (
     <Field label={label} error={error}>
       <FavDropdown aria-label={label} text={value ? countryName(value) : "—"} clear="—" noun="countries" fav={fav}
-        choices={[...g.top, ...g.rest].map((c) => ({ value: c, label: countryName(c) }))}
+        choices={countryChoices(fav, { keep: value || null })}
         onPick={(v) => { onChange({ nationality: v }); }} />
     </Field>
   );

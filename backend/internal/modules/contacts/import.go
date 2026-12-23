@@ -134,6 +134,23 @@ func (m *Module) MatchImportedContacts(ctx context.Context, tx pgx.Tx, ins []Imp
 	return out, nil
 }
 
+// ToName is a contact a job waiting in the JobAdder archive can name.
+type ToName struct {
+	ID, Name string
+	Title    *string
+}
+
+// ContactsToName are a company's contacts with every word in their name;
+// never one in the Bin.
+func (m *Module) ContactsToName(ctx context.Context, tx pgx.Tx, companyID string, words []string, limit int) ([]ToName, error) {
+	rows, err := store.New(tx).ContactsToName(ctx, store.ContactsToNameParams{CompanyID: companyID, Words: words, MaxRows: int32(limit)}) //nolint:gosec // a small limit
+	out := make([]ToName, len(rows))
+	for i, r := range rows {
+		out[i] = ToName{ID: r.ID, Name: FullName(r.FirstName, r.LastName), Title: r.Title}
+	}
+	return out, err
+}
+
 func cutTo(s string, n int) string {
 	if r := []rune(s); len(r) > n {
 		return string(r[:n])

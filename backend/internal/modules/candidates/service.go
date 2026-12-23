@@ -40,6 +40,7 @@ type Service struct {
 	zone        *time.Location      // the agency's time zone: what day it is (UseTimeZone)
 	folderItems folderfilter.Items  // a folder's candidates (UseFolders)
 	meaning     Meaning             // search by meaning (SearchByMeaningWith)
+	roles       RoleRanker          // a search for a role (RankRolesWith)
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	cvReadings  CVReadings          // told when a person corrects what a CV read (RecordCVCorrectionsWith)
 }
@@ -173,11 +174,15 @@ func (s *Service) updateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 		return View{}, err
 	}
 	before := fromRow(row).Profile
-	after, errs := NormalizeProfile(change(before), s.phoneRegion)
+	changed := change(before)
+	if unchangedOK && altersNothing(before, changed) { // nor tidied by today's rules, or refused for what it had already
+		return s.loadView(ctx, tx, s.users, p, fromRow(row))
+	}
+	after, errs := NormalizeProfile(changed, s.phoneRegion)
 	if !sameAvailability(before.Availability, after.Availability) && !p.Can(api.PermissionCandidatesStatusUpdate) {
 		return View{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not change a candidate's status (Settings › Roles and access).")
 	}
-	if unchangedOK && after.IndustrySelections == nil && len(errs) == 0 && len(audit.Diff(profileFields(before), profileFields(after))) == 0 {
+	if unchangedOK && len(errs) == 0 && altersNothing(before, after) {
 		return s.loadView(ctx, tx, s.users, p, fromRow(row))
 	}
 	if int(row.Version) != expectedVersion {
@@ -231,6 +236,11 @@ func (s *Service) updateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 		return View{}, err
 	}
 	return s.loadView(ctx, tx, s.users, p, fromRow(updated))
+}
+
+// altersNothing reports whether a profile changed so is the one there was.
+func altersNothing(before, changed Profile) bool {
+	return changed.IndustrySelections == nil && len(audit.Diff(profileFields(before), profileFields(changed))) == 0
 }
 
 // SetCompensation replaces a candidate's salary details. expectedVersion is 0

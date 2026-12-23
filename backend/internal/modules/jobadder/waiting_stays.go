@@ -6,6 +6,8 @@ package jobadder
 // Waiting list, finding what HyPlug has by the same duplicate rules and
 // making nothing. A change to those rules is a change here:
 // TestJobAdderWaitingListSaysWhatStaysAsTheReleaseLeavesIt compares them.
+// What hangs off something left out of Make live (00348) the release leaves
+// waiting (held), and the list says CompanyLeftOut or JobLeftOut.
 //
 // One thing it cannot know is which contacts' buckets will be ticked: a job
 // whose contact is in HyPlug's Bin is said to stay, though it goes live
@@ -34,31 +36,37 @@ type ahead struct {
 	binned   map[string]bool    // of the HyPlug records they already are
 	company  map[string]InPlace // the HyPlug company a JobAdder one would be, by its id
 	contact  map[string]InPlace
-	refNames map[string]Ref // the companies named in the page's records and around them, with a name when one gives it
+	refNames map[string]Ref  // the companies named in the page's records and around them, with a name when one gives it
+	aside    map[string]bool // names of companies left out, of those JobAdder gave no record of
 }
 
 // markStays says why each of a page's records would stay in the archive.
-func (s *Service) markStays(ctx context.Context, tx pgx.Tx, a *around, items []Waiting) error {
-	h := &ahead{around: a, company: map[string]InPlace{}, contact: map[string]InPlace{}, refNames: map[string]Ref{}}
-	var live []string
+func (s *Service) markStays(ctx context.Context, tx pgx.Tx, q *store.Queries, a *around, items []Waiting) error {
+	h := &ahead{around: a, company: map[string]InPlace{}, contact: map[string]InPlace{}, refNames: map[string]Ref{}, aside: map[string]bool{}}
+	live := a.hyplugIDs()
 	for _, rows := range []map[string]store.JobadderRecordsNamedRow{a.companies, a.contacts, a.jobs} {
-		for _, r := range rows {
-			if r.TargetID != nil {
-				live = append(live, *r.TargetID)
-			}
-		}
+		live = append(live, targetsOf(rows)...)
 	}
 	var err error
 	if h.binned, err = s.deps.Bin.InBin(ctx, tx, live); err != nil {
 		return err
 	}
-	if err := h.findCompanies(ctx, tx, s.deps.Clients); err != nil {
+	if err := h.findCompanies(ctx, tx, q, s.deps.Clients); err != nil {
 		return err
 	}
 	if err := h.findContacts(ctx, tx, s.deps.Clients); err != nil {
 		return err
 	}
 	for i, w := range items {
+		switch w.Entity {
+		case "companies":
+			items[i].InHyPlug = inHyPlug(h.company[w.JobadderID])
+		case "contacts":
+			items[i].InHyPlug = inHyPlug(h.contact[w.JobadderID])
+		}
+		if w.SetAt != nil { // left out itself: nothing to say of what Make live would do
+			continue
+		}
 		switch w.Entity {
 		case "companies":
 			_, items[i].Stays = h.companyStays(Ref{ID: w.JobadderID})
@@ -73,10 +81,19 @@ func (s *Service) markStays(ctx context.Context, tx pgx.Tx, a *around, items []W
 	return nil
 }
 
+// inHyPlug is the company or contact Make live would use as it is in
+// HyPlug (nil: it would make one).
+func inHyPlug(found InPlace) *InPlace {
+	if found.By == "" || found.By == InBin {
+		return nil
+	}
+	return &found
+}
+
 // findCompanies finds what HyPlug has for the companies not live yet, as
-// the release would: by their own record when it is held, else (JobAdder
-// gave none, or an earlier run left it out) by the name a contact or job gives.
-func (h *ahead) findCompanies(ctx context.Context, tx pgx.Tx, clients Clients) error {
+// the release would: by their own record, else (JobAdder gave none) by the
+// name a contact or job gives, unless a company of that name is left out.
+func (h *ahead) findCompanies(ctx context.Context, tx pgx.Tx, q *store.Queries, clients Clients) error {
 	see := func(r Ref) {
 		if had, ok := h.refNames[r.ID]; r.ID != "" && (!ok || had.Name == nil) {
 			h.refNames[r.ID] = r
@@ -91,21 +108,28 @@ func (h *ahead) findCompanies(ctx context.Context, tx pgx.Tx, clients Clients) e
 	for _, r := range h.jobs {
 		see(ReadJob([]byte(r.Record)).Company)
 	}
-	var ids []string
+	var ids, names []string
 	var ins []CompanyIn
 	for id, ref := range h.refNames {
 		r, ok := h.companies[id]
-		switch {
-		case ok && r.TargetID != nil:
-			continue
-		case ok && ptr(r.LeftOut) == Held:
-			ins = append(ins, companyIn(ReadCompany([]byte(r.Record)), id))
-		case ref.Name != nil:
-			ins = append(ins, companyIn(Company{Name: ref.Name}, id))
-		default:
+		c := Company{Name: ref.Name}
+		if own := ReadCompany([]byte(r.Record)); own.Name != nil {
+			c = own
+		}
+		if ref.InHyPlug() || r.TargetID != nil || c.Name == nil && ptr(r.LeftOut) != Held {
 			continue
 		}
-		ids = append(ids, id)
+		if !ok {
+			names = append(names, *ref.Name)
+		}
+		ids, ins = append(ids, id), append(ins, companyIn(c, id))
+	}
+	aside, err := q.JobadderCompanyNamesSetAside(ctx, names)
+	if err != nil {
+		return err
+	}
+	for _, n := range aside {
+		h.aside[n] = true
 	}
 	found, err := clients.FindCompanies(ctx, tx, ins)
 	if err != nil {
@@ -123,11 +147,22 @@ func (h *ahead) companyStays(ref Ref) (id, stays string) {
 	if ref.ID == "" {
 		return "", NoCompany
 	}
-	if r, ok := h.companies[ref.ID]; ok && r.TargetID != nil {
-		if h.binned[*r.TargetID] {
-			return "", InBin
+	r, given := h.companies[ref.ID]
+	if ref.InHyPlug() || r.TargetID != nil { // chosen there, or live
+		id = ref.ID
+		if r.TargetID != nil {
+			id = *r.TargetID
 		}
-		return *r.TargetID, ""
+		switch _, there := h.inHyPlug[id]; {
+		case h.binned[id]:
+			return "", InBin
+		case !there: // deleted for good since
+			return "", NoCompany
+		}
+		return id, ""
+	}
+	if r.SetAside || !given && h.aside[ptr(h.refNames[ref.ID].Name)] {
+		return "", CompanyLeftOut
 	}
 	found, ok := h.company[ref.ID]
 	switch {
@@ -180,9 +215,12 @@ func (h *ahead) already(r store.JobadderRecordsNamedRow) (stays string, done boo
 
 // contactStays is writeContacts ahead.
 func (h *ahead) contactStays(id string) string {
+	if h.binned[id] { // chosen in HyPlug, for a job
+		return InBin
+	}
 	r, ok := h.contacts[id]
-	if !ok {
-		return "" // a job's contact JobAdder gave no record of: the job goes live without them
+	if !ok || r.SetAside {
+		return "" // a job's contact JobAdder gave no record of, or left out: the job goes live without them
 	}
 	if stays, done := h.already(r); done {
 		return stays
@@ -196,29 +234,34 @@ func (h *ahead) contactStays(id string) string {
 	return ""
 }
 
-// jobStays is writeJobs ahead: its company or contact in HyPlug's Bin, else no company.
+// jobStays is writeJobs ahead: its company left out, else that or its
+// contact in HyPlug's Bin, else no company.
 func (h *ahead) jobStays(id string) string {
 	r, ok := h.jobs[id]
-	if !ok {
+	if !ok || r.TargetID != nil && !h.liveJobs[*r.TargetID] && !h.binned[*r.TargetID] { // or made live, and deleted for good since
 		return NoJob
 	}
 	if stays, done := h.already(r); done {
 		return stays
 	}
+	if r.SetAside {
+		return JobLeftOut
+	}
 	j := ReadJob([]byte(r.Record))
 	_, stays := h.companyStays(j.Company)
-	if stays == InBin || h.contactStays(j.Contact.ID) == InBin {
+	if stays != CompanyLeftOut && h.contactStays(j.Contact.ID) == InBin {
 		return InBin
 	}
 	return stays
 }
 
-// placementStays is writePlacements ahead: its job in the Bin (or waiting
-// on something there), no job that is or goes live, else no start date.
+// placementStays is writePlacements ahead: its job (or that one's company)
+// left out, in the Bin (or waiting on something there), no job that is or
+// goes live, else no start date.
 func (h *ahead) placementStays(w Waiting) string {
 	switch stays := h.jobStays(w.jobRef.ID); {
-	case stays == InBin:
-		return InBin
+	case stays == InBin || stays == JobLeftOut || stays == CompanyLeftOut:
+		return stays
 	case stays != "":
 		return NoJob
 	case w.Date == nil:

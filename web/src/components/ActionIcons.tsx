@@ -130,6 +130,16 @@ export const ClearFormatIcon = () => <Svg><path d="M5 5h12M11 5 8.5 17M14 14l6 6
 export const RowAboveIcon = () => <Svg><rect x="3" y="10" width="18" height="11" rx="1.5" /><path d="M3 15.5h18M9 10v11M15 10v11M12 2.5v5M9.5 5h5" /></Svg>;
 export const RowBelowIcon = () => <Svg><rect x="3" y="3" width="18" height="11" rx="1.5" /><path d="M3 8.5h18M9 3v11M15 3v11M12 16.5v5M9.5 19h5" /></Svg>;
 export const DeleteRowIcon = () => <Svg><rect x="3" y="3" width="18" height="11" rx="1.5" /><path d="M3 8.5h18M9 3v11M15 3v11M10 17l4 4m0-4-4 4" /></Svg>;
+/** The same for columns, and the whole table taken out (1.260.0). */
+export const ColumnLeftIcon = () => <Svg><rect x="10" y="3" width="11" height="18" rx="1.5" /><path d="M15.5 3v18M10 9h11M10 15h11M2.5 12h5M5 9.5v5" /></Svg>;
+export const ColumnRightIcon = () => <Svg><rect x="3" y="3" width="11" height="18" rx="1.5" /><path d="M8.5 3v18M3 9h11M3 15h11M16.5 12h5M19 9.5v5" /></Svg>;
+export const DeleteColumnIcon = () => <Svg><rect x="3" y="3" width="11" height="18" rx="1.5" /><path d="M8.5 3v18M3 9h11M3 15h11M17 10l4 4m0-4-4 4" /></Svg>;
+export const DeleteTableIcon = () => <Svg><path d="M21 12V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7" /><path d="M3 9h18M9 3v16M16 16l5 5m0-5-5 5" /></Svg>;
+/** A paint bucket: a table's shading and lines. */
+export const TableColoursIcon = () => <Svg><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0L19 11Z" /><path d="m5 2 5 5M2 13h15M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z" /></Svg>;
+export const InsertTableIcon = () => <Svg><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9.5h18M3 14.8h18M9 4v16M15 4v16" /></Svg>;
+/** Lines of writing, an arrow up and down beside them. */
+export const LineSpacingIcon = () => <Svg><path d="M11 6h10M11 12h10M11 18h10M5 4.5v15M2.5 7 5 4.5 7.5 7M2.5 17 5 19.5 7.5 17" /></Svg>;
 export const BriefcaseIcon = () => <Svg><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></Svg>;
 export const FlagIcon = () => <Svg><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></Svg>;
 export const MapPinIcon = () => <Svg><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></Svg>;

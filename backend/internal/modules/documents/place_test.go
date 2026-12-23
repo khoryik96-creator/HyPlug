@@ -36,6 +36,7 @@ func TestAPlaceIsReadFromItsQuoteWithItsCountryAdded(t *testing.T) {
 		// Never a country besides one the place names, nor from a street named after a town or state.
 		{"United Kingdom, Singapore", "14 Woodlands Road, Leeds, United Kingdom", false},
 		{"Napier, New Zealand, Singapore", "12 Marine Parade, Napier, New Zealand", false},
+		{"Aktau, Kazakhstan, Singapore", "5 Marine Parade, Aktau, Kazakhstan", false},
 		{"UK, Singapore", "88 Jurong Street, Manchester M1 2AB, UK", false},
 		{"3 Bedok Close, Perth WA 6000, Singapore", "3 Bedok Close, Perth WA 6000", false},
 		{"1 Malacca Street, Raffles Place, Malaysia", "1 Malacca Street, Raffles Place", false},

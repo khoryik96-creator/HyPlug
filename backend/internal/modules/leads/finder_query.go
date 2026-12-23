@@ -64,9 +64,10 @@ var (
 )
 
 // WebQueries are the web searches for a run, at most budget: every site
-// asked for with the role and the first region first, then the other titles
-// and regions (up to 4 titles and 3 regions), as `<site hint> "<title>"
-// <region> job <filter words>`.
+// asked for with the role in the first region, then in the other regions (so
+// a second country asked for is searched too), then the other titles (up to
+// 4 titles and 3 regions), as `<site hint> "<title>" <region> job <filter
+// words>`.
 func WebQueries(portals, titles, regions []string, role string, f FinderFilters, budget int) []string {
 	ts := []string{}
 	if r := strings.TrimSpace(role); r != "" {
@@ -97,8 +98,8 @@ func WebQueries(portals, titles, regions []string, role string, f FinderFilters,
 	}
 	include, exclude := filterTerms(f)
 	var out []string
-	for _, r := range rs {
-		for _, t := range ts {
+	for _, t := range ts {
+		for _, r := range rs {
 			for _, p := range ps {
 				q := strings.Join(strings.Fields(PortalSearchHint(p)+` "`+t+`" `+r+" job "+include+" "+exclude), " ")
 				if !containsFold(out, q) {

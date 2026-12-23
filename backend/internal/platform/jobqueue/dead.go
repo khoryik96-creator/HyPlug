@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,9 +42,9 @@ func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 	var dead Job
 	var kind string
 	err := tx.QueryRow(ctx, `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts,
-		coalesce(request_id, ''), coalesce(last_error, '')
+		coalesce(request_id, ''), coalesce(last_error, ''), priority
 		FROM job WHERE id = $1 AND tenant_id = $2 AND status = 'dead'`, n.JobId, notice.TenantID).
-		Scan(&dead.ID, &dead.TenantID, &dead.Queue, &kind, &dead.Payload, &dead.Attempts, &dead.MaxAttempts, &dead.RequestID, &dead.LastError)
+		Scan(&dead.ID, &dead.TenantID, &dead.Queue, &kind, &dead.Payload, &dead.Attempts, &dead.MaxAttempts, &dead.RequestID, &dead.LastError, &dead.Rank)
 	if database.IsNoRows(err) {
 		return nil
 	}
@@ -74,7 +75,8 @@ const LinkExpired = "LinkExpiredError:"
 // go round for ever. When the record already has a job of that kind under
 // way (asked again meanwhile), that one does the work: none is queued, and
 // the dead one's handler does not end it either. The new job keeps the dead
-// one's request id, so the logs follow the work across both.
+// one's request id, so the logs follow the work across both, and its rank
+// (one queued low waits as low again).
 func (w *Worker) relinked(ctx context.Context, tx pgx.Tx, dead Job) (bool, error) {
 	if w.Relink == nil || dead.Queue != QueueAI || !strings.HasPrefix(dead.LastError, LinkExpired) {
 		return false, nil
@@ -97,7 +99,7 @@ func (w *Worker) relinked(ctx context.Context, tx pgx.Tx, dead Job) (bool, error
 		}
 	}
 	payload["downloadUrl"] = link
-	_, err := Enqueue(requestid.With(ctx, dead.RequestID), tx, dead.TenantID, dead.Kind, payload)
+	_, err := enqueue(requestid.With(ctx, dead.RequestID), tx, dead.TenantID, dead.Kind, payload, time.Time{}, dead.Rank)
 	return err == nil, err
 }
 

@@ -4,6 +4,7 @@
 // at that page, to resume there. Sign-in and similar stops are not retried.
 import { api, type Schemas, unwrap } from "../api/client";
 import { companionCall, operationId } from "../companion";
+import { cancelRead, gaveUp, type newStarting } from "./companyNumber";
 
 type Scan = Schemas["HrScan"];
 interface Page { people: { url: string; name: string; title: string; location: string }[]; has_next: boolean }
@@ -47,6 +48,10 @@ export function matchWords(keywords: string[]): string {
 
 /** Reads the scan's pages from where it is (a stopped scan resumes at its failed page), calling onScan after each. */
 export async function runScan(scan: Scan, run: Run, onScan: (s: Scan) => void): Promise<Scan> {
+  // LinkedIn's number for its country is not kept (any more): not read on, as that would find people everywhere.
+  if (scan.country && !scan.geoId) {
+    throw new Error(`Find HR cannot search LinkedIn in ${scan.countryName ?? scan.country} yet. Press New search, then choose Anywhere or another country.`);
+  }
   let s: Scan = scan.status === "stopped" ? { ...scan, status: "running" } : scan; // Resume
   while (s.status === "running" && s.next && !isStopped(run)) {
     const { query, page } = s.next;
@@ -62,7 +67,7 @@ export async function runScan(scan: Scan, run: Run, onScan: (s: Scan) => void): 
         break;
       } catch (e) {
         failure = e instanceof Error ? e.message : String(e);
-        if (gaveUp(e)) cancelRead(run.operation); // the companion may still be reading it: stopped before it is asked again
+        if (gaveUp(e)) void cancelRead(run.operation); // the companion may still be reading it: stopped before it is asked again
         const waitMs = RETRY_WAITS[attempt];
         if (isStopped(run) || NEEDS_YOU.test(failure) || waitMs === undefined) break;
         run.onRetry(`Page ${String(page)} did not load (${failure}). Trying again in ${String(waitMs / 1000)}s…`);
@@ -79,40 +84,19 @@ export async function runScan(scan: Scan, run: Run, onScan: (s: Scan) => void): 
   return s;
 }
 
-/**
- * Starting a search (1.240.0): the companion opens the company's saved LinkedIn page and reads LinkedIn's number for
- * the company, which every search then uses. It answers within 80 seconds (companion 1.24.0); this waits 90 at most
- * for an older one, so the page always ends with the search or a message, never waiting on.
- */
-export const START_WAIT_MS = 90_000;
-export interface Starting { operation: string; started: number; stopped: boolean }
-export const newStarting = (): Starting => ({ operation: operationId(), started: Date.now(), stopped: false });
-
-/** LinkedIn's number and name for the company, from its LinkedIn page; null once Stop was pressed. */
-export async function readCompanyNumber(page: string, starting: Starting): Promise<{ company_id: string; company_name: string } | null> {
-  try {
-    const id = await companionCall<{ company_id: string; company_name: string }>("companyId", { operation_id: starting.operation, company_url: page }, START_WAIT_MS);
-    return starting.stopped ? null : id;
-  } catch (e) {
-    if (gaveUp(e)) cancelRead(starting.operation); // an older companion reads on: stopped, so it is not left busy
-    throw e;
-  }
-}
-
-/** This page stopped waiting for the companion (companionCall's own message). */
-const gaveUp = (e: unknown) => e instanceof Error && /^The LinkedIn companion did not answer/.test(e.message);
-const cancelRead = (operation: string) => { void companionCall("cancel", { operation_id: operation }, 5_000).catch(() => undefined); };
+/** A search being started: LinkedIn's number for the company comes first (companyNumber.ts). */
+export type Starting = ReturnType<typeof newStarting>;
 
 /** Stops a search being started: the companion closes the company's page, and its late answer is not used. */
 export function stopStarting(starting: Starting) {
   starting.stopped = true;
-  cancelRead(starting.operation);
+  void cancelRead(starting.operation);
 }
 
 /** Stops the read in progress (the companion closes its tab). */
 export function stopRun(run: Run) {
   run.stopped = true;
-  void companionCall("cancel", { operation_id: run.operation }, 5_000).catch(() => undefined);
+  void cancelRead(run.operation);
 }
 
 /** "Farah binti Aziz" -> first "Farah binti", last "Aziz" (one word: first only). */

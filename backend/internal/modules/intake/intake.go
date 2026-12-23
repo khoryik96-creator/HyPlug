@@ -42,6 +42,8 @@ type Deps struct {
 		// RTF, ODT or a picture) that can be read.
 		IsCVFile(fileName string, data []byte) bool
 		AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (string, func(), error)
+		// AddFree is AddFileAs for an import given to the free rules: no paid AI reads it.
+		AddFree(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (string, func(), error)
 		// SameCV is a CV with exactly data's content already in HyPlug:
 		// whose (candidateID), their name and its file name; found false: none.
 		SameCV(ctx context.Context, tx pgx.Tx, data []byte) (candidateID, candidateName, fileName string, found bool, err error)
@@ -50,7 +52,15 @@ type Deps struct {
 	Sources interface {
 		HasOption(ctx context.Context, tx pgx.Tx, list, key string) (bool, error)
 	}
+	// Cost says what reading one CV with the company's AI takes (nothing: it is off).
+	Cost interface {
+		ReadingCVs(ctx context.Context, tx pgx.Tx, tenantID string) (ReadingCost, error)
+	}
 }
+
+// ReadingCost is one CV's tokens, those left this month for reading CVs,
+// and the month's limit (0: an amount of money).
+type ReadingCost struct{ PerCV, Left, Month int64 }
 
 // Module is the intake module.
 type Module struct {

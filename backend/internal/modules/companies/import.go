@@ -120,3 +120,26 @@ func (m *Module) MatchImportedCompanies(ctx context.Context, tx pgx.Tx, ins []Im
 	}
 	return out, nil
 }
+
+// PutOn is a company a record waiting in the JobAdder archive can be put on.
+type PutOn struct {
+	ID, Name string
+	Website  *string
+}
+
+// CompaniesToPutOn are the companies with these ids, or (byID false) those
+// with every word in their name; never one in the Bin.
+func (m *Module) CompaniesToPutOn(ctx context.Context, tx pgx.Tx, byID bool, wanted []string, limit int) ([]PutOn, error) {
+	in := store.CompaniesToPutOnParams{ByID: byID, Ids: []string{}, Words: []string{}, MaxRows: int32(limit)} //nolint:gosec // a small limit
+	if byID {
+		in.Ids = wanted
+	} else {
+		in.Words = wanted
+	}
+	rows, err := store.New(tx).CompaniesToPutOn(ctx, in)
+	out := make([]PutOn, len(rows))
+	for i, r := range rows {
+		out[i] = PutOn{ID: r.ID, Name: r.Name, Website: r.Website}
+	}
+	return out, err
+}

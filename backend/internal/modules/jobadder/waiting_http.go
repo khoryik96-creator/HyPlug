@@ -19,6 +19,9 @@ func (h *HTTP) ListJobadderWaiting(ctx context.Context, req api.ListJobadderWait
 	if req.Params.Q != nil {
 		wq.Q = *req.Params.Q
 	}
+	if req.Params.View != nil {
+		wq.LeftOut = *req.Params.View == api.JobadderWaitingViewLeftOut
+	}
 	if req.Params.After != nil {
 		wq.After = *req.Params.After
 	}
@@ -27,10 +30,8 @@ func (h *HTTP) ListJobadderWaiting(ctx context.Context, req api.ListJobadderWait
 		return nil, err
 	}
 	out := api.ListJobadderWaiting200JSONResponse{Items: make([]api.JobadderWaitingItem, len(page.Items)), Matched: page.Matched, Next: orNull(page.Next),
-		Counts: api.JobadderWaitingCounts{Companies: page.Counts["companies"], Contacts: page.Counts["contacts"], Jobs: page.Counts["jobs"],
-			Placements: page.Counts["placements"]},
-		Buckets: api.JobadderWaitingBuckets{Keep: page.Buckets[BucketKeep], Check: page.Buckets[BucketCheck], Moved: page.Buckets[BucketMoved],
-			Dead: page.Buckets[BucketDead], Unsorted: page.Buckets[Unsorted]}}
+		Counts: waitingCounts(page.Counts), LeftOut: waitingCounts(page.LeftOut),
+		Buckets: waitingBuckets(page.Buckets)}
 	for i, w := range page.Items {
 		out.Items[i] = waitingToAPI(w)
 	}
@@ -39,18 +40,37 @@ func (h *HTTP) ListJobadderWaiting(ctx context.Context, req api.ListJobadderWait
 
 // GetJobadderWaiting handles GET /v1/jobadder/transfer/waiting/{recordId}.
 func (h *HTTP) GetJobadderWaiting(ctx context.Context, req api.GetJobadderWaitingRequestObject) (api.GetJobadderWaitingResponseObject, error) {
-	w, fields, err := h.svc.WaitingRecord(ctx, authz.MustFromContext(ctx), req.RecordId)
+	w, err := h.svc.WaitingRecord(ctx, authz.MustFromContext(ctx), req.RecordId)
 	if err != nil {
 		return nil, err
 	}
-	return api.GetJobadderWaiting200JSONResponse{Item: waitingToAPI(w), Fields: fieldsToAPI(fields)}, nil
+	out := api.GetJobadderWaiting200JSONResponse{Item: waitingToAPI(w.Waiting), Fields: fieldsToAPI(w.Fields), Version: w.Version,
+		Editable: make([]api.JobadderWaitingField, len(w.Form)), InHyplug: nullable.NewNullNullable[api.JobadderWaitingInHyplug](),
+		EditedBy: orNull(w.EditedBy), EditedAt: orNull(w.EditedAt)}
+	for i, f := range w.Form {
+		out.Editable[i] = api.JobadderWaitingField{Field: api.JobadderWaitingFieldName(f.Name), Value: orNull(f.Value), Sent: orNull(f.Sent),
+			Shown: orNull(f.Shown), SentShown: orNull(f.SentShown), Changed: f.Changed, Required: f.Required, HidesMoney: f.HidesMoney, Locked: f.Locked}
+	}
+	if m := w.InHyPlug; m != nil {
+		out.InHyplug = nullable.NewNullableWithValue(api.JobadderWaitingInHyplug{Id: m.ID, By: api.JobadderWaitingInHyplugBy(m.By)})
+	}
+	return out, nil
+}
+
+func waitingCounts(n map[string]int) api.JobadderWaitingCounts {
+	return api.JobadderWaitingCounts{Companies: n["companies"], Contacts: n["contacts"], Jobs: n["jobs"], Placements: n["placements"]}
+}
+
+func waitingBuckets(n map[string]int) api.JobadderWaitingBuckets {
+	return api.JobadderWaitingBuckets{Keep: n[BucketKeep], Check: n[BucketCheck], Moved: n[BucketMoved], Dead: n[BucketDead], Unsorted: n[Unsorted]}
 }
 
 func waitingToAPI(w Waiting) api.JobadderWaitingItem {
 	out := api.JobadderWaitingItem{Id: w.ID, JobadderId: w.JobadderID, Entity: api.JobadderWaitingEntity(w.Entity), Name: w.Name,
 		Company: orNull(w.Company), Position: orNull(w.Position), Email: orNull(w.Email), Phone: orNull(w.Phone), Website: orNull(w.Website),
 		Industry: orNull(w.Industry), Location: orNull(w.Location), Status: orNull(w.Status), Date: orNull(w.Date), Job: orNull(w.Job),
-		Jobs: orNull(w.Jobs), Placements: orNull(w.Placements), Score: orNull(w.Score), Reasons: w.Reasons, KeptBack: w.KeptBack, Forgotten: w.Forgotten,
+		Jobs: orNull(w.Jobs), Placements: orNull(w.Placements), Score: orNull(w.Score), Reasons: w.Reasons, KeptBack: w.KeptBack, Forgotten: w.Forgotten, Edited: w.Edited,
+		LeftOut:    nullable.NewNullNullable[api.JobadderLeftOut](),
 		LastActive: nullable.NewNullNullable[openapi_types.Date](), Bucket: nullable.NewNullNullable[api.JobadderContactBucket](),
 		Stays: nullable.NewNullNullable[api.JobadderWaitingStays]()}
 	if w.Reasons == nil {
@@ -58,6 +78,9 @@ func waitingToAPI(w Waiting) api.JobadderWaitingItem {
 	}
 	if w.LastActive != nil {
 		out.LastActive = nullable.NewNullableWithValue(openapi_types.Date{Time: *w.LastActive})
+	}
+	if w.SetAt != nil {
+		out.LeftOut = nullable.NewNullableWithValue(api.JobadderLeftOut{By: orNull(w.SetByName), At: *w.SetAt})
 	}
 	if w.Stays != "" {
 		out.Stays = nullable.NewNullableWithValue(api.JobadderWaitingStays(w.Stays))
