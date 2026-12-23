@@ -31,8 +31,9 @@ import (
 const (
 	// readBatch is how many archive people one transaction looks at.
 	readBatch = 200
-	// readStuckAfter: a reading queued this long ago and still not done
-	// (its job given up while the worker was away) is read again.
+	// readStuckAfter: a reading queued this long ago, still not done and
+	// with no job left to do it (given up while the worker was away) is read
+	// again. One with a job only waits: 80,000 take a day or more.
 	readStuckAfter = 24 * time.Hour
 	// cvLinkTTL covers the job waiting in a long queue and its retries.
 	cvLinkTTL = 7 * 24 * time.Hour
@@ -63,7 +64,11 @@ type toRead struct {
 	readFileID *string
 	readStatus *string
 	readAt     *time.Time
+	hasJob     bool // queued longer than readStuckAfter ago, and still in the queue
 }
+
+// readingKinds are the jobs of an archive résumé's reading.
+var readingKinds = []api.JobKind{api.JobKindJobadderCvExtract, api.JobKindJobadderCvExtracted, api.JobKindJobadderCvRead, api.JobKindJobadderCvReadDone}
 
 // ReadCVs queues reading the archive's résumés, a batch of people a
 // transaction, one audit entry a batch (ids and counts).
@@ -85,7 +90,10 @@ func (s *Service) ReadCVs(ctx context.Context, p authz.Principal, opts ReadOptio
 			if err != nil {
 				return err
 			}
-			people := groupToRead(rows)
+			people, err := groupToRead(ctx, tx, rows, time.Now())
+			if err != nil {
+				return err
+			}
 			if len(people) < readBatch {
 				done = true
 			}
@@ -124,8 +132,9 @@ func (s *Service) ReadCVs(ctx context.Context, p authz.Principal, opts ReadOptio
 	}
 }
 
-// groupToRead is the query's rows (a person's files in a row each) by person.
-func groupToRead(rows []store.JobadderPeopleToReadRow) []toRead {
+// groupToRead is the query's rows (a person's files in a row each) by
+// person, and whether a reading queued long ago still has its job.
+func groupToRead(ctx context.Context, tx pgx.Tx, rows []store.JobadderPeopleToReadRow, now time.Time) ([]toRead, error) {
 	var out []toRead
 	for _, r := range rows {
 		if len(out) == 0 || out[len(out)-1].id != r.PersonID {
@@ -135,7 +144,25 @@ func groupToRead(rows []store.JobadderPeopleToReadRow) []toRead {
 			out[len(out)-1].files = append(out[len(out)-1].files, r)
 		}
 	}
-	return out
+	var old []string
+	for _, person := range out {
+		if beingRead(person) && now.Sub(*person.readAt) >= readStuckAfter {
+			old = append(old, person.id)
+		}
+	}
+	jobs, err := jobqueue.ActiveFor(ctx, tx, readingKinds, "personId", old)
+	if err != nil {
+		return nil, err
+	}
+	for i, person := range out {
+		_, out[i].hasJob = jobs[person.id]
+	}
+	return out, nil
+}
+
+// beingRead: a reading of theirs was queued, and has not ended.
+func beingRead(person toRead) bool {
+	return person.readAt != nil && person.readStatus != nil && *person.readStatus != "read" && *person.readStatus != "failed"
 }
 
 // resumeOf is the résumé of person to read now (ok false: none, read
@@ -166,17 +193,14 @@ func (s *Service) resumeOf(person toRead, c *ReadCounts, again bool) (store.Joba
 }
 
 // readAlready: this very résumé was read (or could not be; again: read
-// again), or a reading of theirs was queued lately and is not done (never
-// queued twice: the AI would read it twice).
+// again), or a reading of theirs was queued lately, or is in the queue still,
+// and is not done (never queued twice: it would be read twice, and the first
+// reading's text dropped).
 func readAlready(person toRead, fileID string, again bool, now time.Time) bool {
-	if person.readStatus == nil {
-		return false
+	if beingRead(person) {
+		return person.hasJob || now.Sub(*person.readAt) < readStuckAfter
 	}
-	switch *person.readStatus {
-	case "read", "failed":
-		return !again && person.readFileID != nil && *person.readFileID == fileID
-	}
-	return person.readAt != nil && now.Sub(*person.readAt) < readStuckAfter
+	return person.readStatus != nil && !again && person.readFileID != nil && *person.readFileID == fileID
 }
 
 // queueRead starts a person's reading: their résumé's text taken out by the

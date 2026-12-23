@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
@@ -49,8 +50,8 @@ func TestBringInAllKeepsThoseRefusedAndGoesOn(t *testing.T) {
 	a.createCandidate(owner, map[string]any{"firstName": "Person", "lastName": "Number5", "email": "person5@example.test"})
 	_, err := a.importJobAdder(tenant.ID, manyInJobAdder(9), false)
 	require.NoError(t, err)
-	loseFile(t, tenant.ID, "1004")            // for good
-	back := loseFile(t, tenant.ID, "1007")    // back before the end
+	loseFile(t, tenant.ID, "1004")         // for good
+	back := loseFile(t, tenant.ID, "1007") // back before the end
 	lost := archivePerson(t, tenant.ID, "1007")
 
 	run := a.startBringAll(admin)
@@ -318,20 +319,34 @@ func TestBringInAllMindsTheDiskAndTheVirusScanner(t *testing.T) {
 func TestBringInAllEndsItsSliceWhenOthersWait(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
+	const patience = time.Minute // what is due this long, so that other tests' jobs never count
 	a.modules.Jobadder.LimitBringAll(func(l *jobadder.BringAllLimits) {
-		l.Free, l.OthersFor = func(string) int64 { return 500 << 30 }, 0
+		l.Slice, l.Free, l.OthersFor = 10*time.Minute, func(string) int64 { return 500 << 30 }, patience
 	})
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
 	owner := tenant.Users[api.RoleOwner].Token
 	_, err := a.importJobAdder(tenant.ID, manyInJobAdder(6), false)
 	require.NoError(t, err)
 	a.startBringAll(owner)
-	require.NoError(t, database.InTx(t.Context(), a.deps.Pool, authz.System(tenant.ID), func(tx pgx.Tx) error {
-		wait, err := jobqueue.OthersWait(t.Context(), tx, "core", jobqueue.RankLow, 0)
-		if err == nil && !wait {
-			_, err = tx.Exec(t.Context(), `INSERT INTO job (tenant_id, queue, kind, payload, priority) SELECT $1, 'core', 'nobody.takes', '{}'::jsonb, 1`, tenant.ID)
-		}
-		return err
-	}))
-	_ = owner
+	waiting := func(rank int) {
+		_, err := testutil.Current.Admin.Exec(t.Context(), `INSERT INTO job (tenant_id, queue, kind, payload, priority, run_after)
+			VALUES ($1, 'core', 'nobody.takes', '{}', $2, now() - interval '1 hour')`, tenant.ID, rank)
+		require.NoError(t, err)
+	}
+	outside := a.modules.OutsideJobHandlers()[api.JobKindJobadderBringAll]
+	payload, err := json.Marshal(api.JobadderBringAllJob{RunId: a.bringAllNow(owner).Id})
+	require.NoError(t, err)
+	slice := func() error {
+		return outside(t.Context(), jobqueue.Job{ID: "job_test", TenantID: tenant.ID, Kind: api.JobKindJobadderBringAll, Payload: payload, Attempts: 1})
+	}
+	waiting(jobqueue.RankLow)
+	require.ErrorContains(t, slice(), "postponed", "its turn is over, and comes again")
+	assert.Equal(t, 1, a.bringAllNow(owner).Made, "one person, then others' work")
+	_, err = testutil.Current.Admin.Exec(t.Context(), `DELETE FROM job WHERE tenant_id = $1 AND kind = 'nobody.takes'`, tenant.ID)
+	require.NoError(t, err)
+	waiting(jobqueue.RankImport)
+	require.NoError(t, slice(), "work of its own rank takes turns with it by the slice")
+	assert.Equal(t, 6, a.bringAllNow(owner).Made)
+	_, err = testutil.Current.Admin.Exec(t.Context(), `DELETE FROM job WHERE tenant_id = $1 AND kind = 'nobody.takes'`, tenant.ID)
+	require.NoError(t, err)
 }

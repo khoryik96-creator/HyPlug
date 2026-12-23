@@ -113,33 +113,61 @@ func (m *Module) DueFollowUps(ctx context.Context, tx pgx.Tx, p authz.Principal)
 func (s *Service) Nudge(ctx context.Context, p authz.Principal, id string, version int) (LeadView, error) {
 	var out LeadView
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		before, err := view(ctx, q, id)
-		if err != nil {
-			return err
-		}
-		if int(before.Lead.Version) != version {
-			return apperr.StaleVersion("lead")
-		}
-		if st := before.Lead.Status; st != statusContacted && st != statusFollowUp {
-			var errs apperr.FieldErrors
-			errs.Add("status", "the lead is not being followed up: mark it contacted first")
-			return errs.Err()
-		}
-		next := NextFollowUp(int(before.Lead.Nudges)+1, s.today(time.Now()))
-		saved, err := q.NudgeLead(ctx, store.NudgeLeadParams{ID: id, ExpectedVersion: int32(version), NextOn: next}) //nolint:gosec // versions are small
-		if database.IsNoRows(err) {
-			return apperr.StaleVersion("lead")
-		}
-		if err != nil {
-			return err
-		}
-		out = LeadView{Lead: saved, Favorite: before.Favorite}
-		if err := s.withPages(ctx, tx, []*LeadView{&out}); err != nil {
-			return err
-		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "job_lead.followed_up", EntityType: "job_lead", EntityID: id,
-			Changes: map[string]any{"status": saved.Status, "nudges": saved.Nudges, "followUpOn": day(next)}})
+		var err error
+		out, err = s.nudgeIn(ctx, tx, p, id, version)
+		return err
 	})
 	return out, err
+}
+
+// FollowedUp is told, in the same transaction, that p sent a lead's follow-up.
+type FollowedUp func(ctx context.Context, tx pgx.Tx, p authz.Principal, leadID string) error
+
+// WhenFollowedUp registers who is told of each follow-up sent: the Today
+// list's Archive, wherever Sent was pressed.
+func (m *Module) WhenFollowedUp(f FollowedUp) { m.service.followedUp = f }
+
+// SentIn records a lead's follow-up as sent, as Nudge does, in the caller's
+// transaction (Done on the Today list, 1.259.0), for who may manage leads.
+func (m *Module) SentIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id string, version int) error {
+	if !p.Can(api.PermissionLeadsManage) {
+		return apperr.New(api.ErrorCodeFORBIDDEN, "You cannot follow up leads.")
+	}
+	_, err := m.service.nudgeIn(ctx, tx, p, id, version)
+	return err
+}
+
+func (s *Service) nudgeIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id string, version int) (LeadView, error) {
+	q := store.New(tx)
+	before, err := view(ctx, q, id)
+	if err != nil {
+		return LeadView{}, err
+	}
+	if int(before.Lead.Version) != version {
+		return LeadView{}, apperr.StaleVersion("lead")
+	}
+	if st := before.Lead.Status; st != statusContacted && st != statusFollowUp {
+		var errs apperr.FieldErrors
+		errs.Add("status", "the lead is not being followed up: mark it contacted first")
+		return LeadView{}, errs.Err()
+	}
+	next := NextFollowUp(int(before.Lead.Nudges)+1, s.today(time.Now()))
+	saved, err := q.NudgeLead(ctx, store.NudgeLeadParams{ID: id, ExpectedVersion: int32(version), NextOn: next}) //nolint:gosec // versions are small
+	if database.IsNoRows(err) {
+		return LeadView{}, apperr.StaleVersion("lead")
+	}
+	if err != nil {
+		return LeadView{}, err
+	}
+	if s.followedUp != nil {
+		if err := s.followedUp(ctx, tx, p, id); err != nil {
+			return LeadView{}, err
+		}
+	}
+	out := LeadView{Lead: saved, Favorite: before.Favorite}
+	if err := s.withPages(ctx, tx, []*LeadView{&out}); err != nil {
+		return LeadView{}, err
+	}
+	return out, audit.Record(ctx, tx, audit.Entry{Action: "job_lead.followed_up", EntityType: "job_lead", EntityID: id,
+		Changes: map[string]any{"status": saved.Status, "nudges": saved.Nudges, "followUpOn": day(next)}})
 }

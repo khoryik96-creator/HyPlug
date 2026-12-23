@@ -135,12 +135,53 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .screening-side .form-grid { grid-template-columns: 1fr; }
 .screening-cv { position: sticky; top: 0.5rem; }
 .screening-cv pre.extracted { max-height: 85vh; overflow: auto; }
+/* Its tabs (1.255.0): the CV, and a job's description to read from. */
+.call-tabs .candidate-tablist { margin-bottom: 0.5rem; }
+.call-tabs .candidate-tablist [role=tab] { font-size: 0.9rem; font-weight: 600; padding: 0.3rem 0 0.4rem; }
+.call-tabs .jd-preview { grid-template-columns: minmax(0, 1fr); }
+.call-tabs .jd-preview-body { height: 85vh; }
+.call-tabs .job-description { max-height: 85vh; }
+.call-tabs .jd-preview select { padding-top: 0.2rem; padding-bottom: 0.2rem; min-height: 0; font-size: 0.85rem; max-width: 100%; }
+.call-job-row { margin-bottom: 0.5rem; }
+.call-tabs .row > select { max-width: 100%; }
+.call-job-search { flex: 1 1 12.5rem; min-width: 0; }
+.call-job-search input { width: 100%; }
+.call-job-name { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+@media (width > 600px) { .call-job-name:not(.long) { display: none; } }
+/* A search's results over what is below, however many: they scroll by themselves. */
+.picker-over { position: relative; }
+.picker-over .picker-results { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; width: 100%; min-width: min(28rem, calc(100vw - 4.2rem)); box-sizing: border-box; margin: 0; padding: 0.3rem 0.7rem; max-height: min(22rem, 50vh); overflow: auto;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15); }
+.picker-over .picker-results > * { flex-shrink: 0; text-align: left; }
+.picker-over .picker-results:focus { outline: none; }
+.picker-over .picker-results:empty { display: none; }
+/* Beside the notes: one card under the bars kept at the top and down to the bottom of the window, so the tabs stay in reach
+   as the notes scroll. The CV or description gets all the height that is left: the tabs are on the line of what a tab
+   starts with (its margin leaves them room), and the page ends right below the card, or the card would be pushed up
+   behind the bars at the end of the page. */
+@media (width > 900px) {
+  main:has(.call-tabs) { margin-bottom: 0.5rem; }
+  .screening-cv.call-tabs { top: calc(var(--under-bars, 4rem) + 0.5rem); height: calc(100vh - var(--under-bars, 4rem) - 1rem); min-height: 24rem; }
+  .call-tabs > .candidate-tabs { position: relative; height: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+  .call-tabs .candidate-tablist { position: absolute; top: 0.6rem; left: 0.9rem; margin: 0; border: 0; }
+  .call-tabs [role=tabpanel] > .panel { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .call-tabs [role=tabpanel] > :not(section), .call-tabs [role=tabpanel] > p.panel, .call-tabs [role=tabpanel] > section > :first-child { margin: 0 0 0.4rem 11.5rem; min-height: 2.4rem; align-content: center; }
+  .call-tabs + .screening-side > :first-child { margin-top: 0; }
+  .call-tabs [role=tabpanel] > section > .row:not(.call-job-row) { flex-wrap: nowrap; }
+  .call-tabs [role=tabpanel] > section > .row:not(.call-job-row) > select { flex: 0 1 auto; min-width: 0; }
+  .call-tabs :is(.candidate-tabs, [role=tabpanel]:not([hidden]), section.panel, .jd-preview) { display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
+  .call-tabs :is(.cv-frame, .jd-preview-body) { height: 100vh; min-height: 0; }
+  .call-tabs :is(pre.extracted, .job-description, .cv-picture) { max-height: none; min-height: 0; overflow: auto; }
+  .call-tabs :is(.candidate-tablist, .row, .call-job-name) { flex-shrink: 0; }
+  .call-tabs .jd-preview > .small { margin: 0; }
+}
 .screening-side textarea { width: 100%; box-sizing: border-box; }
 /* The last screening call above an update call's form (1.133.6). */
 .last-screening { margin-bottom: 0.75rem; padding: 0.7rem 0.9rem; }
 .last-screening > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem; }
 .last-screening .call-qa { margin: 0.5rem 0 0; }
-@media (max-width: 900px) { .screening { grid-template-columns: 1fr; } .screening-cv { position: static; } }
+/* One under the other (minmax: a wide row inside never widens the page; :not(.badge) as above, or that rule wins). */
+@media (max-width: 900px) { .screening:not(.badge) { grid-template-columns: minmax(0, 1fr); } .screening-cv { position: static; } }
 /* Timeline of stage moves. */
 .timeline { list-style: none; margin: 0 0 0.75rem; padding-left: 0.9rem; border-left: 2px solid #e5e7eb; }
 .timeline li { position: relative; padding: 0.2rem 0 0.2rem 0.4rem; }
@@ -257,10 +298,10 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 /* Bullets and Link as icons: as wide as B, I and U, the icon in the middle (1.133.0). */
 .toolbar .icon-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; padding: 0 0.5rem; }
 .toolbar .icon-tool svg { width: 16px; height: 16px; flex: none; }
-/* A table's row tools (1.246.0): their name as a tip on a toolbar of words too, as on the icon toolbars. */
-.toolbar .table-tools [data-tip] { position: relative; }
-.toolbar .table-tools [data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 30; }
-.toolbar .table-tools [data-tip]:hover::after, .toolbar .table-tools [data-tip]:focus-visible::after { opacity: 1; }
+/* Icon tools (a table's, line spacing): their name as a tip on a toolbar of words too, as on the icon toolbars. */
+.toolbar .icon-tool[data-tip] { position: relative; }
+.toolbar .icon-tool[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 30; }
+.toolbar .icon-tool[data-tip]:hover::after, .toolbar .icon-tool[data-tip]:focus-visible::after { opacity: 1; }
 /* Cancel, outlined in red so it is seen (1.133.0). */
 .cancel-btn { background: var(--surface, #fff); color: #b91c1c; border: 1.5px solid #ef4444; }
 .cancel-btn:hover:not(:disabled) { background: #fef2f2; }
@@ -1042,14 +1083,14 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .shortlist-details label { display: inline-flex; align-items: center; gap: 0.25rem; }
 @media (max-width: 700px) { .shortlist-row { grid-template-columns: 1fr; } }
 /* A table in a message (the candidates'): shown as the client will see it, not in the app's table style. */
-.rich-box table, .email-preview table { width: auto; border-collapse: collapse; box-shadow: none; border-radius: 0; margin: 0.4rem 0; }
-.rich-box th, .email-preview th { font-size: inherit; font-weight: 700; letter-spacing: normal; text-transform: none; color: inherit; white-space: normal; }
-.rich-box td, .email-preview td { border-bottom: 0; }
+.rich-box table, .email-preview table, .email-body.formatted table { width: auto; border-collapse: collapse; box-shadow: none; border-radius: 0; margin: 0.4rem 0; }
+.rich-box th, .email-preview th, .email-body.formatted th { font-size: inherit; font-weight: 700; letter-spacing: normal; text-transform: none; color: inherit; white-space: normal; }
+.rich-box td, .email-preview td, .email-body.formatted td { border-bottom: 0; }
 /* A quoted table keeps its words whole (a wide one scrolls in the box) and its cells' own top and bottom (1.253.17). */
 .rich-box td, .rich-box th { overflow-wrap: break-word; }
 .rich-box td[valign="top"] { vertical-align: top; }
 .rich-box td[valign="bottom"] { vertical-align: bottom; }
-.rich-box tr:hover td, .email-preview tr:hover td { background: transparent; }
+.rich-box tr:hover td, .email-preview tr:hover td, .email-body.formatted tr:hover td { background: transparent; }
 
 /* The AI assistant: a header with its dock buttons, quick asks, a question box, answer cards. */
 .assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
@@ -1423,6 +1464,8 @@ button.danger.link { background: transparent; border-color: transparent; color: 
 /* Company > Find HR */
 .hr-settings { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
 .hr-settings .grow { flex: 1 1 18rem; }
+/* The longest country's name does not take the job titles' room. */
+.find-hr:not(.compact) .hr-settings select { max-width: 13rem; }
 .hr-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
 .hr-status > span:first-child { flex: 1; }
 .hr-status.stopped > span:first-child { color: #b45309; }

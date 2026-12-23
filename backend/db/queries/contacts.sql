@@ -485,3 +485,10 @@ SELECT first_name, last_name FROM contact
 WHERE binned_at IS NULL
   AND name_text ~ ('\m(' || (SELECT string_agg(regexp_replace(app_normalize_text(w), '([^[:alnum:][:space:]])', '\\\1', 'g'), '|') FROM unnest(@words::text[]) AS w) || ')\M')
 ORDER BY updated_at DESC, id LIMIT @max_rows;
+
+-- A company's contacts a job waiting in the JobAdder archive can name, by
+-- every word of a search in the name. Never one in the Bin.
+-- name: ContactsToName :many
+SELECT id, first_name, last_name, title FROM contact WHERE company_id = @company_id AND binned_at IS NULL
+  AND name_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))
+ORDER BY name_text, id LIMIT @max_rows;

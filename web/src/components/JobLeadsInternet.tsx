@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "./ErrorMessage";
-import { FINDER_COUNTRIES } from "./leadFinderLabels";
+import { JOBSTREET_COUNTRIES, otherPlaces } from "./leadFinderLabels";
 import { jobLeadsKey } from "./LeadRow";
 import { leadSearchSettingsKey, SEARCH_PROVIDER, usedText } from "./leadSearchLabels";
 import { LeadWebResults } from "./LeadWebResults";
@@ -62,7 +62,7 @@ export function JobLeadsInternet({ initial, canManage, canSetUp, onClose }: {
         <div className="lead-internet-off" role="status">
           <p><strong>Internet search is {st.provider === "free" ? "set to Free" : "off"}.</strong>{" "}
             {st.provider === "free" ? "HyPlug looks only at the leads it has: no key, no cost." : "Job leads lists only the leads saved in HyPlug."}</p>
-          <p className="small">To find JobStreetTo search job sites and careers pages for ads, an ownerapos;s ads, an owner or admin chooses a search service (Tavily, Brave Search, SerpAPI or
+          <p className="small">To find JobStreet&apos;s ads, an owner or admin chooses a search service (Tavily, Brave Search, SerpAPI or
             Serper, each with a free tier) and saves your company&apos;s key in {canSetUp ? <a href="#/integrations">Settings › Integrations</a> : "Settings › Integrations"}.</p>
         </div>
       ) : !canManage ? (
@@ -76,11 +76,16 @@ export function JobLeadsInternet({ initial, canManage, canSetUp, onClose }: {
             <label className="field lead-internet-region">Where
               <select value={region} onChange={(e) => { setRegion(e.target.value); }}>
                 <option value="">Anywhere</option>
-                {FINDER_COUNTRIES.filter((c) => c !== "APAC").map((c) => <option key={c} value={c}>{c}</option>)}
+                <optgroup label="JobStreet's countries">{JOBSTREET_COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+                <optgroup label="All other countries">{otherPlaces(JOBSTREET_COUNTRIES).map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
               </select>
             </label>
             <button type="submit" className="primary" disabled={!ready}>{start.isPending ? "Starting…" : "Search"}</button>
           </form>
+          {region && !JOBSTREET_COUNTRIES.includes(region) && (
+            <p className="muted small" role="status">JobStreet has no site for {region}: this finds the ads for work there on its Malaysia, Singapore,
+              Indonesia and Philippines sites. Lead finder looks on LinkedIn too.</p>
+          )}
           <p className="muted small">With {SEARCH_PROVIDER[st.provider]} · {usedText(st)}. Only direct ads are shown, each once.</p>
           <ErrorMessage error={start.error} />
         </>

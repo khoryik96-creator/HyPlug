@@ -62,6 +62,34 @@ shared/delegated calendars are not included.
   import and webhook subscriptions are not part of this integration. Events
   read once are kept after they leave the window, so **Search invites**
   (1.69.0) finds Outlook invites back to when Outlook was connected.
+- A calendar of more than one page is read to its end by the links Outlook
+  gives, however it writes them (`platform/graphlink`: only that the token
+  stays with Microsoft Graph is checked, never the link's path). When a link goes
+  wrong (leads elsewhere, repeats, brings only empty pages, is refused), an
+  event comes again on a later page (the order shifted, so another may have
+  been passed over) or an answer is over 5 MB, that period is read again in
+  halves, down to a few hours, so a period that fits one page needs no link.
+  After a reading of more than one page, an imported event it did not list is
+  looked for again (at most 100 a refresh) before it is taken as deleted: the
+  calendar is read once more at that event's time. It is not asked for by its
+  id, which may still find a meeting in Deleted Items or moved to another
+  calendar. HyPlug's own appointments are always asked for by id. A refresh starts with a sign-in that
+  outlasts it (renewed when under five minutes are left). One refresh asks for
+  at most 1,000 pages and takes at most 10,000 events. If the whole calendar
+  still cannot be had, nothing of it is used: the busy times stay, the Calendar page says why in plain words, and the
+  next refresh comes by itself five minutes later and clears the message when
+  it works. The log ("outlook calendar: not refreshed", "read in shorter
+  periods") says which check failed and the link's shape, never its ids.
+- One appointment that cannot be taken as it is never stops the rest. One of
+  no minutes is on the calendar at its time and never busy. One that ends
+  before it starts, or whose time cannot be read, is left out and counted in
+  the log ("appointments left out"); if HyPlug had it before, it stays as it
+  was, busy at the time it had, until it is mended, cancelled or deleted in
+  Outlook. One with more than 100 people is busy like any other: an Outlook
+  one keeps the first 100 (its details say so), HyPlug's own keeps everyone,
+  and an interview invitation, which holds 100, is flagged for review. People
+  not changed in HyPlug are never sent back to Outlook. An event with no id is a
+  broken answer, not an odd appointment: nothing of it is used.
 - Outlook events are read-only in HyPlug; **Open in Outlook** opens them at
   their source. Recurring occurrences come from Microsoft's calendarView.
 - **New appointment** and **Schedule interview** open the same Outlook-style

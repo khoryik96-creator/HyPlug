@@ -16,7 +16,7 @@ import pytest
 from psycopg import sql
 
 from hiringplug_ai.contracts import DocumentTextExtractedJob, ExtractionStatus, JobKind
-from hiringplug_ai.queue import BACKGROUND, FollowUp, LeaseLostError, Queue
+from hiringplug_ai.queue import BACKGROUND, UPKEEP, FollowUp, LeaseLostError, Queue
 
 pytestmark = pytest.mark.db
 
@@ -295,13 +295,13 @@ def test_a_slot_kept_for_peoples_own_work_never_takes_an_imports(database: dict[
     with psycopg.connect(database["admin"], autocommit=True) as admin:
         admin.execute("DELETE FROM job")
     imported = enqueue_ai_job(database["admin"], database["tenant"], priority=BACKGROUND)
+    upkeep = enqueue_ai_job(database["admin"], database["tenant"], priority=UPKEEP)
     queue = Queue(database["ai"], "pytest-slot")
-    assert queue.claim_except(60, [], lowest=BACKGROUND - 1) is None, "an import's CV is not its work"
+    assert queue.claim_except(60, [], lowest=UPKEEP - 1) is None, "neither is its work"
     uploaded = enqueue_ai_job(database["admin"], database["tenant"], priority=5)
-    own = queue.claim_except(60, [], lowest=BACKGROUND - 1)
+    own = queue.claim_except(60, [], lowest=UPKEEP - 1)
     assert own is not None
     assert own.id == uploaded, "a CV someone uploaded is"
-    rest = queue.claim_except(60, [])
-    assert rest is not None
-    assert rest.id == imported, "a slot that takes everything reads the import's"
+    rest = [queue.claim_except(60, []), queue.claim_except(60, [])]
+    assert [j.id for j in rest if j is not None] == [upkeep, imported], "HyPlug's upkeep, then the import's"
     queue.close()

@@ -176,7 +176,7 @@ func (sl *bringSlice) mayGoOn(ctx context.Context) error {
 		return nil
 	}
 	sl.looked = time.Now()
-	if wait, err := jobqueue.OthersWait(ctx, sl.s.pool, "core", jobqueue.RankLow, sl.s.bringAll.OthersFor); err != nil {
+	if wait, err := jobqueue.OthersWait(ctx, sl.s.pool, "core", jobqueue.RankImport, sl.s.bringAll.OthersFor); err != nil {
 		return err
 	} else if wait {
 		return errSliceOver

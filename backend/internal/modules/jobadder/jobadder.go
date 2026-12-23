@@ -21,7 +21,8 @@
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
 //	cv*.go          the CV check (1.206.0): the archive's résumés read before anyone is brought in
-//	waiting*.go     the Waiting list (1.254.0): what a release would make live, and what it would leave in the archive
+//	waiting*.go     the Waiting list (1.254.0): what a release would make live, what it would leave in the archive, and changing both
+//	domain_edits.go what someone changed of a waiting record: ApplyEdits is the one place it is put into the record
 //	transfer*.go    Send to HyPlug (1.250.0): MigratorX's export uploaded, then imported, sorted and released on the job queue
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/jobadder.sql); private to this module
@@ -36,6 +37,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
@@ -92,8 +94,8 @@ type Candidates interface {
 }
 
 // Users acts for a user who started a bulk Bring into HyPlug (the identity
-// module): false when they can no longer sign in. UserNames are who started
-// or changed something, also those who have left.
+// module): false when they can no longer sign in. UserNames are who changed
+// the Waiting list or started a Bring in all, also those who have left.
 type Users interface {
 	PrincipalFor(ctx context.Context, tx pgx.Tx, userID string) (authz.Principal, bool, error)
 	UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
@@ -109,13 +111,15 @@ type Notes interface {
 // Documents keeps a CV for a candidate in the caller's transaction (the
 // documents module): documentID is "" when the profile has no room for it
 // or HyPlug does not take its kind; undo removes a file kept, if the
-// transaction rolls back. The free rules alone read it (1.254.13); known is
+// transaction rolls back. The free rules alone read it (1.254.15); known is
 // what the paid AI answered about it in the archive, given back. GiveAnswers
 // is for what it answers after they were brought in: that CV is read again
-// with it, and nothing is asked anew. ImportedWaiting is how many imported
-// CVs the free rules have still to read.
+// with it, and nothing is asked anew. waited: someone waits for this one (its
+// person was brought in on their own), so it is read with people's own work,
+// not after the rest of the import. ImportedWaiting is how many imported CVs
+// the free rules have still to read.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered) (documentID string, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered, waited bool) (documentID string, undo func(), err error)
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
 }
@@ -181,12 +185,28 @@ type ContactIn struct {
 // companies and contacts modules). Nothing is queued. One found in HyPlug's
 // Bin is matchedBy InBin (id ""): it is not used, and none is made beside it.
 // FindCompanies and FindContacts only look: what Company and Contact would
-// find for each, in order, making none (the Waiting list).
+// find for each, in order, making none (the Waiting list). Named and Search
+// are what a waiting record can be put on (never one in the Bin), and Check
+// a form's own checks: the values tidied, and what is wrong by the field's
+// name on the Waiting list (EditFields).
 type Clients interface {
 	Company(ctx context.Context, tx pgx.Tx, in CompanyIn) (id, matchedBy string, err error)
 	Contact(ctx context.Context, tx pgx.Tx, in ContactIn) (id, matchedBy string, err error)
 	FindCompanies(ctx context.Context, tx pgx.Tx, ins []CompanyIn) ([]InPlace, error)
 	FindContacts(ctx context.Context, tx pgx.Tx, ins []ContactIn) ([]InPlace, error)
+	CompaniesNamed(ctx context.Context, tx pgx.Tx, ids []string) ([]Named, error)
+	ContactsNamed(ctx context.Context, tx pgx.Tx, ids []string) ([]Named, error)
+	SearchCompanies(ctx context.Context, tx pgx.Tx, words []string, limit int) ([]Named, error)
+	SearchContacts(ctx context.Context, tx pgx.Tx, companyID string, words []string, limit int) ([]Named, error)
+	CheckCompany(in CompanyIn) (CompanyIn, apperr.FieldErrors)
+	CheckContact(in ContactIn) (ContactIn, apperr.FieldErrors)
+}
+
+// Named is a company or contact in HyPlug a waiting record can be put on.
+type Named struct {
+	ID, Name  string
+	Detail    *string // to tell two apart: a company's website, a contact's position
+	CompanyID string  // a contact's
 }
 
 // InPlace is what HyPlug has for a JobAdder company or contact: its id and
@@ -217,9 +237,13 @@ type JobIn struct {
 // Jobs makes an imported job (id "") or brings it up to date, if no one has
 // changed it since (version: as the import left it), in the caller's
 // transaction (the jobs module). Nothing is queued, and the AI does not
-// check its possible candidates by itself (the matching module).
+// check its possible candidates by itself (the matching module). CheckJob is
+// the job form's own checks (as Clients'), JobsThere which of some are in
+// HyPlug still (also in the Bin).
 type Jobs interface {
+	JobsThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 	ImportJob(ctx context.Context, tx pgx.Tx, id string, version int, in JobIn) (newID string, newVersion int, changed bool, err error)
+	CheckJob(in JobIn) (JobIn, apperr.FieldErrors)
 }
 
 // PlacementIn is a JobAdder placement as the placements module takes it.

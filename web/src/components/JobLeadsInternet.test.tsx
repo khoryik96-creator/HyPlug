@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
+import { ALL_COUNTRIES } from "./countries";
 import { JobLeads } from "./JobLeads";
 
 afterEach(() => {
@@ -83,6 +84,28 @@ describe("job leads: find on JobStreet", () => {
     expect(sentBody(post)).toEqual({ query: "Finance Manager", region: "Malaysia" });
   });
 
+  it("looks in any country: JobStreet's own first, and says what it finds for the others", async () => {
+    reads(settings(), [search({ region: "Saudi Arabia" })]);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(search({ status: "queued", results: undefined })));
+    renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Find new ads ▾" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "On JobStreet" }));
+    const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
+    const where = await within(panel).findByLabelText<HTMLSelectElement>("Where");
+    expect(where.value).toBe("Malaysia");
+    expect(within(within(where).getByRole("group", { name: "JobStreet's countries" })).getAllByRole("option").map((o) => o.textContent))
+      .toEqual(["Malaysia", "Singapore", "Indonesia", "Philippines"]);
+    const others = within(within(where).getByRole("group", { name: "All other countries" })).getAllByRole("option").map((o) => o.textContent);
+    expect(others).toHaveLength(ALL_COUNTRIES.length - 4);
+    expect(others).toEqual(expect.arrayContaining(["Brunei", "Saudi Arabia", "United Arab Emirates", "Qatar", "Hong Kong", "Turkey"]));
+    expect(within(panel).queryByText(/JobStreet has no site for/)).toBeNull();
+    fireEvent.change(where, { target: { value: "Saudi Arabia" } });
+    expect(within(panel).getByText(/JobStreet has no site for Saudi Arabia: this finds the ads for work there on its Malaysia/)).toBeTruthy();
+    fireEvent.change(within(panel).getByLabelText("Job title or company"), { target: { value: "Site Engineer" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Search" }));
+    await waitFor(() => { expect(sentBody(post)).toEqual({ query: "Site Engineer", region: "Saudi Arabia" }); });
+  });
+
   it("says how internet search is turned on when it is off or Free", async () => {
     reads(settings({ provider: "free", internet: false }));
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage", "integrations:manage"]} titleId="t" />);
@@ -90,6 +113,9 @@ describe("job leads: find on JobStreet", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "On JobStreet" }));
     const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     expect(await within(panel).findByText("Internet search is set to Free.")).toBeTruthy();
+    expect(within(panel).getByText(/a search service/).textContent, "in plain words (garbled since 1.164.0)")
+      .toBe("To find JobStreet's ads, an owner or admin chooses a search service (Tavily, Brave Search, SerpAPI or Serper, each with a free tier) "
+        + "and saves your company's key in Settings › Integrations.");
     expect(within(panel).getByRole("link", { name: "Settings › Integrations" }).getAttribute("href")).toBe("#/integrations");
     expect(within(panel).queryByRole("button", { name: "Search" })).toBeNull();
   });

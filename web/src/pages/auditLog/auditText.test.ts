@@ -32,7 +32,15 @@ describe("audit log sentences", () => {
     expect(said("today.marked", { mark: "done" })).toBe("Marked a row of the Today list done");
     expect(said("today.marked", { mark: "later", until: "2026-12-14T00:00:00Z" })).toBe("Put off a row of the Today list");
     expect(said("today.marked", { mark: "stop" })).toBe("Stopped a chaser on the Today list");
+    expect(said("today.marked", { mark: "not_a_fit" })).toBe("Marked a row of the Today list not a fit");
+    expect(said("today.marked", { mark: "sent" })).toBe("Marked a lead's follow-up on the Today list sent");
     expect(said("today.unmarked", { mark: "done" })).toBe("Undid a mark on the Today list");
+  });
+
+  it("words an update call with what of the profile it changed, never the values (1.257.0)", () => {
+    expect(said("candidate.update_call_recorded", { calledOn: "2026-12-23", noticePeriod: true, salary: true, salarySentButOlder: false }))
+      .toBe("Logged an update call on 23 Dec 2026 and updated the notice period and salary");
+    expect(said("candidate.update_call_removed", { callId: "scl_1" })).toBe("Removed an update call (its note was deleted): it no longer counts as a call");
   });
 
   it("words a full call's summary without its words (1.203.0)", () => {

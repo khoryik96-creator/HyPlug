@@ -2,21 +2,42 @@
 .jobadder-waiting > p { margin: 0; }
 .jobadder-waiting .candidate-tabs { width: 100%; }
 .jobadder-waiting-kind { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.6rem; width: 100%; }
+.jobadder-waiting-view { align-self: flex-start; }
+.jobadder-waiting-view .count-chip { margin-left: 0.2rem; }
+.jobadder-waiting-view > button.on .count-chip { background: rgb(255 255 255 / 22%); color: #fff; }
 .jobadder-waiting-buckets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .jobadder-waiting-buckets button { border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.88rem; }
 .jobadder-waiting-buckets button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); font-weight: 600; }
 .jobadder-waiting-search { display: flex; gap: 0.4rem; width: 100%; max-width: 32rem; }
 .jobadder-waiting-search input { flex: 1; min-width: 0; }
-/* 50 rows scroll inside the card, under their headings, so Make live stays near. */
-.jobadder-waiting .table-scroll { max-height: min(36rem, 70vh); overflow: auto; border-radius: 10px; }
+/* 50 rows scroll inside the card, under their headings, so Make live stays near. The box that scrolls has the table's edge, not the table:
+   one that hides what overflows it would keep its headings and buttons from sticking. */
+.jobadder-waiting .table-scroll { max-height: min(36rem, 70vh); overflow: auto; border: 1px solid var(--line); border-radius: 10px; box-sizing: border-box; }
+.jobadder-waiting-table { overflow: visible; border: 0; border-radius: 0; }
 .jobadder-waiting .table-scroll.loading { opacity: 0.45; }
 .jobadder-waiting-table thead th { position: sticky; top: 0; z-index: 1; }
-.jobadder-waiting-table tbody tr { cursor: pointer; }
+.jobadder-waiting-table tbody tr { cursor: pointer; background: var(--surface); }
 .jobadder-waiting-table td button.link { text-align: left; padding: 0; }
-.jobadder-waiting-table tbody tr:hover { background: var(--accent-soft); }
-.jobadder-waiting-table td { vertical-align: top; overflow-wrap: break-word; }
-.jobadder-waiting-table td:first-child { min-width: 9rem; }
-.jobadder-waiting-why { display: block; color: var(--muted); margin-top: 0.2rem; min-width: 11rem; max-width: 22rem; }
+.jobadder-waiting-table tbody tr:hover { background: #fafbfd; }
+.jobadder-waiting-table tbody tr.ticked { background: var(--accent-soft); }
+.jobadder-waiting-table th, .jobadder-waiting-table td { padding-left: 0.8rem; padding-right: 0.8rem; }
+.jobadder-waiting-table td { vertical-align: top; overflow-wrap: break-word; background: inherit; } /* the row's own, also while it is pointed at */
+.jobadder-waiting-table td:nth-child(2) { min-width: 9rem; }
+/* The whole cell is the tick box's, so a near miss ticks it rather than opens the row. */
+.jobadder-waiting-table .jobadder-waiting-tick { width: 1px; padding: 0; cursor: default; }
+.jobadder-waiting-tick label { display: block; padding: 0.75rem 0.2rem 0.75rem 0.9rem; cursor: pointer; }
+.jobadder-waiting-tick input { display: block; margin: 0.2rem 0 0; cursor: pointer; }
+/* A row's button stays in reach at the right when the columns are wider than the window. */
+.jobadder-waiting-table .jobadder-waiting-act { width: 1px; cursor: default; position: sticky; right: 0; }
+.jobadder-waiting-table thead th.jobadder-waiting-act { z-index: 2; }
+.jobadder-waiting-act button { min-height: 32px; padding: 0.2rem 0.7rem; font-size: 0.82rem; white-space: nowrap; }
+.badge.jobadder-edited { background: #e5e7eb; color: #374151; font-size: 0.72rem; }
+/* What is ticked, over the rows: in reach under the page's top bar as it scrolls. */
+.jobadder-waiting-picked.pick-bar.dark { position: sticky; top: var(--waiting-top, 4rem); z-index: 3; box-sizing: border-box; width: 100%; flex: none; }
+.jobadder-waiting-said { margin: 0; padding: 0.45rem 0.8rem; border-radius: 10px; background: #dcfce7; color: #166534; scroll-margin-top: calc(var(--waiting-top, 4rem) + 0.5rem); }
+.jobadder-waiting-said:focus { outline: none; }
+.jobadder-waiting-said button.link { color: inherit; font-weight: 700; text-decoration: underline; margin-left: 0.3rem; }
+.jobadder-waiting-why { display: block; color: var(--muted); margin-top: 0.2rem; min-width: 9.5rem; max-width: 22rem; }
 .jobadder-waiting-note { display: block; color: var(--muted); margin-top: 0.15rem; max-width: 16rem; }
 .jobadder-waiting-note.stays { color: #92400e; }
 .jobadder-waiting-details .jobadder-waiting-note { max-width: none; }
@@ -25,7 +46,37 @@
 .jobadder-waiting-details { display: flex; flex-direction: column; gap: 0.6rem; }
 .jobadder-waiting-details h4 { margin: 0.4rem 0 0; }
 .jobadder-waiting-details p { margin: 0; }
+/* The dialog's buttons stay in reach under a long record. */
+.jobadder-waiting-foot { position: sticky; bottom: -1.25rem; z-index: 1; background: var(--surface); border-top: 1px solid var(--line); margin: 0 0 -1.25rem; padding: 0.7rem 0 1.25rem; }
+.jobadder-waiting-edit small.muted, .jobadder-waiting-sent { display: block; margin-top: 0.25rem; }
+.jobadder-waiting-sent { color: var(--muted); overflow-wrap: anywhere; }
+.jobadder-waiting-sent button.link { white-space: nowrap; }
+.jobadder-waiting-sent details > p { white-space: pre-wrap; max-height: 12rem; overflow: auto; }
+.jobadder-waiting-edit .picker-results button { text-align: left; }
+.jobadder-waiting-edit .field > button.link { align-self: flex-start; } /* No contact, in line with the names above it */
+.jobadder-waiting-locked { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow: auto; background: var(--soft); border-radius: 8px; padding: 0.5rem 0.75rem; }
 .badge.jobadder-bucket.keep { background: #dcfce7; color: #166534; }
 .badge.jobadder-bucket.check { background: #fef3c7; color: #92400e; }
 .badge.jobadder-bucket.moved { background: #e0e7ff; color: #3730a3; }
 .badge.jobadder-bucket.dead { background: #e5e7eb; color: #374151; }
+/* The columns no longer fit: what scrolls under a row's button ends at a line. */
+@media (max-width: 1250px) {
+  .jobadder-waiting-table .jobadder-waiting-act { box-shadow: -1px 0 0 var(--line); }
+}
+/* A phone: a card a record, as the app's other lists: its box, name and button, then each column with its heading. */
+@media (max-width: 700px) {
+  .jobadder-waiting-table, .jobadder-waiting-table thead, .jobadder-waiting-table tbody { display: block; }
+  .jobadder-waiting-table thead { position: sticky; top: 0; z-index: 2; }
+  .jobadder-waiting-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.4rem; border-bottom: 1px solid var(--line); }
+  .jobadder-waiting-table tbody tr { padding-bottom: 0.7rem; }
+  .jobadder-waiting-table tbody tr:last-child { border-bottom: 0; }
+  .jobadder-waiting-table thead tr { background: var(--soft); align-items: center; }
+  .jobadder-waiting-table thead th { position: static; border: 0; }
+  .jobadder-waiting-table thead th:nth-child(n + 3) { display: none; }
+  .jobadder-waiting-table .jobadder-waiting-tick, .jobadder-waiting-table .jobadder-waiting-act { width: auto; }
+  .jobadder-waiting-table td { padding: 0; border: 0; }
+  .jobadder-waiting-table td:nth-child(2) { padding-top: 0.7rem; }
+  .jobadder-waiting-table .jobadder-waiting-act { position: static; grid-area: 1 / 3; padding: 0.6rem 0.8rem 0 0; box-shadow: none; }
+  .jobadder-waiting-table td[data-head] { grid-column: 2 / -1; padding: 0.15rem 0.8rem 0 0; font-size: 0.86rem; overflow-wrap: anywhere; }
+  .jobadder-waiting-table td[data-head]::before { content: attr(data-head) ": "; color: var(--muted); }
+}

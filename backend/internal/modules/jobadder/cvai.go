@@ -1,6 +1,6 @@
 package jobadder
 
-// The paid AI for some of the archive's résumés (1.254.13). Reading the
+// The paid AI for some of the archive's résumés (1.254.15). Reading the
 // archive is free: HyPlug's rules read every résumé, and nothing is sent to
 // the company's AI. An owner or admin may give the AI a number of them (its
 // gain is chiefly a cleaner work history), the most recently active people
@@ -173,8 +173,12 @@ func (s *Service) readWithAI(ctx context.Context, p authz.Principal, opts ReadOp
 			for i, r := range rows {
 				same[i] = store.JobadderPeopleToReadRow(r)
 			}
+			people, err := groupToRead(ctx, tx, same, time.Now())
+			if err != nil {
+				return err
+			}
 			var queued []string
-			for _, person := range groupToRead(same) {
+			for _, person := range people {
 				if len(chosen) == want {
 					break
 				}

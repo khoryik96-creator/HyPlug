@@ -23,14 +23,14 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/pdfcopy"
 )
 
-// queuePdf asks the Python worker for a document's PDF.
-func (s *Service) queuePdf(ctx context.Context, tx pgx.Tx, tenantID string, doc Document, key string) error {
-	if err := store.New(tx).QueuePdf(ctx, doc.ID); err != nil {
+// queuePdf asks the Python worker for a document's PDF, at rank in the queue.
+func (s *Service) queuePdf(ctx context.Context, tx pgx.Tx, tenantID, id, key string, rank int) error {
+	if err := store.New(tx).QueuePdf(ctx, id); err != nil {
 		return err
 	}
 	_, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindDocumentRenderPdf, api.DocumentRenderPdfJob{
-		DocumentId: doc.ID, DownloadUrl: s.files.SignedURL(key, downloadLinkTTL),
-	}, rankOf(doc.FreeReading))
+		DocumentId: id, DownloadUrl: s.files.SignedURL(key, downloadLinkTTL),
+	}, rank)
 	return err
 }
 
@@ -173,8 +173,12 @@ func (s *Service) MakePdf(ctx context.Context, p authz.Principal, id string, aga
 
 // pdfCopy queues an Office document's PDF copy when it has none, or, again,
 // when it failed or was never compared with its Word file; queued says
-// whether it did.
+// whether it did. One on its way already (an import's, or HyPlug's own
+// upkeep's) goes with people's own work from now on.
 func (s *Service) pdfCopy(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document, again bool) (queued bool, err error) {
+	if err := jobqueue.Raise(ctx, tx, pdfKinds, "documentId", []string{row.ID}, jobqueue.RankNormal); err != nil {
+		return false, err
+	}
 	var key string
 	q := store.New(tx)
 	switch failed := row.PdfStatus != nil && *row.PdfStatus == string(api.PdfStatusFailed); {

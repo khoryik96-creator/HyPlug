@@ -20,9 +20,10 @@ export type Grid = {
  * out of its group). A cell across rows reaches at most to the group's end,
  * rowspan="0" right to it, as browsers draw them; the table is as wide as the
  * columns cells start in, so a title cell across "100%" of them (colspan
- * 100) does not make a hundred columns (1.246.0).
+ * 100) does not make a hundred columns (1.246.0). atLeast: as wide as the
+ * table's other groups (a head of one title cell over a body of four).
  */
-export function gridOf(group: HTMLTableSectionElement | HTMLTableElement): Grid {
+export function gridOf(group: HTMLTableSectionElement | HTMLTableElement, atLeast = 0): Grid {
   const rows = [...group.rows];
   const at: (HTMLTableCellElement | undefined)[][] = rows.map(() => []);
   const place = new Map<HTMLTableCellElement, Place>();
@@ -38,10 +39,22 @@ export function gridOf(group: HTMLTableSectionElement | HTMLTableElement): Grid 
       c += spanCols;
     }
   });
-  const width = Math.max(0, ...[...place.values()].map((p) => p.col + 1));
+  const width = Math.max(atLeast, ...[...place.values()].map((p) => p.col + 1));
   for (const p of place.values()) p.cols = Math.min(p.cols, width - p.col);
   for (const line of at) line.length = Math.min(line.length, width);
   return { rows, at, place, width };
+}
+
+/** The rows a row's cells can reach across: its head or body (a cell across rows never leaves it), else the table. */
+export function groupOf(row: HTMLTableRowElement, table: HTMLTableElement): HTMLTableSectionElement | HTMLTableElement {
+  return row.parentElement instanceof HTMLTableSectionElement ? row.parentElement : table;
+}
+
+/** The grids of all the table's groups, each as wide as the table. */
+export function gridsOf(table: HTMLTableElement): Grid[] {
+  const groups = [...new Set([...table.rows].map((row) => groupOf(row, table)))];
+  const width = Math.max(0, ...groups.map((group) => gridOf(group).width));
+  return groups.map((group) => gridOf(group, width));
 }
 
 /** Writes each cell's rows as drawn back where the attribute says more (or 0): a row added at the end is not swallowed. */

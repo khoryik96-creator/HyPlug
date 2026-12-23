@@ -228,4 +228,16 @@ describe("Bola searches and shortlists into a folder", () => {
     expect(callsTo(post, "/v1/assistant/answers")).toEqual([]);
     expect(within(chat).getByRole("button", { name: "Save to folder" })).toBeTruthy();
   });
+
+  it("without the AI, the same words asked again are searched again", async () => {
+    enabled = false;
+    const post = posts();
+    const chat = await openChat(RECRUITER);
+    const box = within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola");
+    for (const times of [1, 2]) {
+      fireEvent.change(box, { target: { value: "search data engineer snowflake" } });
+      fireEvent.submit(box.closest("form") as HTMLFormElement);
+      await waitFor(() => { expect(callsTo(post, "/v1/candidates/search")).toHaveLength(times); });
+    }
+  });
 });

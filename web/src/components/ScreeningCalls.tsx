@@ -1,38 +1,39 @@
 // A candidate's screening calls, latest first (open), the others folded: when,
 // by whom, what was said (the call's note, as questions and answers) and the
-// salary given on that call. Shown at the top of Notes and activity.
+// salary given on that call. For who sees salaries, the update calls a salary
+// was given on are among them, by their own name (1.257.0), so what they were
+// paid and wanted reads as one history. Shown at the top of Notes and activity.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Note, type Permission, unwrap } from "../api/client";
-import { notesKey, screeningCallsKey } from "../api/keys";
+import { notesKey } from "../api/keys";
 import { myUserId } from "./AttendeePicker";
 import { CallQA } from "./callLines";
 import { editedLine, mayEdit, refusedTip } from "./noteEditing";
 import { ScreeningSalarySnapshot } from "./ScreeningSalarySnapshot";
 import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
-import { callsShowSalary } from "../api/salaryShown";
+import { listedCalls, useCandidateCalls } from "./useCandidateCalls";
 
 export function ScreeningCalls({ candidateId, permissions, onEdit }: { candidateId: string; permissions: Permission[];
   /** Opens a call's note to edit (1.156.0), in the reader of Notes and activity below. */
   onEdit?: (note: Note) => void }) {
   const [me] = useState(myUserId);
-  const calls = useQuery({
-    queryKey: screeningCallsKey(candidateId),
-    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId } } })).items,
-    refetchOnWindowFocus: (q) => !callsShowSalary(q.state.data),
-  });
+  const seesSalary = permissions.includes("candidates.compensation:read");
+  const calls = useCandidateCalls(candidateId);
   const notes = useQuery({
     queryKey: notesKey("candidate", candidateId),
     queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType: "candidate", subjectId: candidateId } } })),
     enabled: permissions.includes("notes:read"),
   });
   const noteOf = (id: string | null) => (id ? notes.data?.items.find((n) => n.id === id) : undefined);
-  const list = calls.data ?? [];
+  const list = listedCalls(calls.data, seesSalary);
+  const updates = list.some((c) => c.kind === "update_call"), screenings = list.some((c) => c.kind !== "update_call");
+  const heading = !updates ? "Screening calls" : screenings ? "Screening calls and salary updates" : "Salary updates";
   return (
-    <section className="panel screening-calls" aria-label="Screening calls">
-      <h3>Screening calls {list.length > 0 && <span className="muted small">({list.length})</span>}</h3>
+    <section className="panel screening-calls" aria-label={heading}>
+      <h3>{heading} {list.length > 0 && <span className="muted small">({list.length})</span>}</h3>
       <ErrorMessage error={calls.error} />
       {calls.data && list.length === 0 && <p className="muted">No call logged yet.</p>}
       <ol className="call-list">
@@ -43,6 +44,7 @@ export function ScreeningCalls({ candidateId, permissions, onEdit }: { candidate
               <details open={i === 0}>
                 <summary>
                   <strong>{formatDay(c.calledOn)}</strong>
+                  {updates && <span> · {c.kind === "update_call" ? "Update call" : "Screening call"}</span>}
                   <span className="muted"> · {c.calledByName ?? "someone no longer here"}</span>
                   {i === 0 && <span className="badge interview">Latest</span>}
                   {c.salaryRecorded && <span className="badge placed">Salary updated</span>}
@@ -51,7 +53,7 @@ export function ScreeningCalls({ candidateId, permissions, onEdit }: { candidate
                 {note && <CallEditLine note={note} me={me} permissions={permissions} onEdit={onEdit} />}
                 {note ? <CallQA body={note.body} />
                   : <p className="muted small">{c.noteId ? "The note is hidden for your role." : "No notes were written on this call."}</p>}
-                {permissions.includes("candidates.compensation:read") && c.salarySnapshot && <ScreeningSalarySnapshot value={c.salarySnapshot} />}
+                {seesSalary && c.salarySnapshot && <ScreeningSalarySnapshot value={c.salarySnapshot} />}
               </details>
             </li>
           );

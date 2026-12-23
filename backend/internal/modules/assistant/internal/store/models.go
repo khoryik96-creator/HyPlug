@@ -266,6 +266,7 @@ type AutomationRun struct {
 	CreatedAt     time.Time
 	FinishedAt    *time.Time
 	FinishedBy    *string
+	WaitingSince  *time.Time
 }
 
 type AutomationSetting struct {
@@ -971,6 +972,23 @@ type ContactMailboxCheck struct {
 	RequestedBy      string
 	RequestedAt      time.Time
 	CheckedAt        *time.Time
+}
+
+type CvContactLeak struct {
+	TenantID        string
+	DocumentID      string
+	CandidateID     string
+	MadeBy          string
+	FileName        string
+	Kinds           []string
+	Status          string
+	CleaningSince   *time.Time
+	CleanDocumentID *string
+	Sent            []byte
+	FoundAt         time.Time
+	CleanedAt       *time.Time
+	DoneAt          *time.Time
+	DoneBy          *string
 }
 
 type CvImport struct {
@@ -2121,25 +2139,34 @@ type JobadderPersonCompensation struct {
 }
 
 type JobadderRecord struct {
-	ID            string
-	TenantID      string
-	Entity        string
-	JobadderID    string
-	Record        string
-	RecordSha256  string
-	TargetID      *string
-	TargetVersion *int32
-	MatchedBy     *string
-	LeftOut       *string
-	ImportID      string
-	ImportedAt    time.Time
-	ListDate      *string
-	ListName      string
-	ListWords     string
-	PersonWords   string
-	CompanyRef    *string
-	JobRef        *string
-	PersonRef     *string
+	ID             string
+	TenantID       string
+	Entity         string
+	JobadderID     string
+	Record         string
+	RecordSha256   string
+	TargetID       *string
+	TargetVersion  *int32
+	MatchedBy      *string
+	LeftOut        *string
+	ImportID       string
+	ImportedAt     time.Time
+	ListDate       *string
+	ListName       string
+	ListWords      string
+	PersonWords    string
+	CompanyRef     *string
+	JobRef         *string
+	PersonRef      *string
+	SetAsideAt     *time.Time
+	SetAsideBy     *string
+	SetAsideChange *string
+	Edits          *string
+	EditedRecord   *string
+	EditVersion    int32
+	EditedBy       *string
+	EditedAt       *time.Time
+	ScoredAs       *string
 }
 
 type JobadderRecordPay struct {
@@ -2850,6 +2877,7 @@ type ScreeningCall struct {
 	RemovedAt        *time.Time
 	SaveKey          *string
 	SavePrint        *string
+	Kind             string
 }
 
 type ScreeningCallSalary struct {
@@ -3002,6 +3030,19 @@ type TenantPolicy struct {
 	Value    string
 }
 
+type TodayDone struct {
+	TenantID      string
+	UserID        string
+	ItemKey       string
+	FactAt        time.Time
+	How           string
+	DoneAt        time.Time
+	CandidateID   *string
+	ApplicationID *string
+	JobID         *string
+	Number        int32
+}
+
 type TodayMark struct {
 	TenantID string
 	UserID   string
@@ -3009,6 +3050,7 @@ type TodayMark struct {
 	Mark     string
 	Until    *time.Time
 	MarkedAt time.Time
+	FactAt   *time.Time
 }
 
 type UserLink struct {

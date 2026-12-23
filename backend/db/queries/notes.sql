@@ -111,6 +111,15 @@ FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = @user_id AND m.created_at >= @since
 ORDER BY m.created_at DESC, n.id DESC LIMIT 100;
 
+-- What some notes are on now (a merged record's notes are on the one kept),
+-- and who tagged the user in each (none: no longer tagged), as the user may
+-- see them: the Today list's Archive (1.259.0).
+-- name: NotesTagging :many
+SELECT n.id, n.subject_type, n.subject_id, coalesce(m.tagged_by_name, CASE WHEN m.note_id IS NOT NULL THEN n.author_name END, '')::text AS tagged_by_name,
+  coalesce(m.tagged_by, CASE WHEN m.note_id IS NOT NULL THEN n.author_id END, '')::text AS tagged_by
+FROM note n LEFT JOIN note_mention m ON m.note_id = n.id AND m.user_id = @user_id
+WHERE n.id = ANY(@ids::text[]);
+
 -- Taken out of a note's tags in an edit (1.156.0).
 -- name: DeleteMentions :exec
 DELETE FROM note_mention WHERE note_id = @note_id AND user_id = ANY(@user_ids::text[]);

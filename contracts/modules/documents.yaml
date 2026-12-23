@@ -276,7 +276,7 @@ paths:
           in: query
           description: >-
             HyPlug asks by itself (an older reading brought up to date before its review), not a person:
-            a CV read by the free rules stays so (1.254.13).
+            a CV read by the free rules stays so (1.254.15).
           schema: { type: boolean, default: false }
       responses:
         '202':
@@ -638,7 +638,7 @@ components:
           type: boolean
           description: >-
             It came with an import (JobAdder, or many files at once), so the free rules alone read it,
-            until a person has it read again (1.254.13).
+            until a person has it read again (1.254.15).
         readWrong:
           type: boolean
           description: >-

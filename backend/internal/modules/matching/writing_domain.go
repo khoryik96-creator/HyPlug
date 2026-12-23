@@ -14,6 +14,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/boolsearch"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
@@ -186,8 +187,7 @@ func chosen(got *[]string, list *[]string, max int) *[]string {
 	return &out
 }
 
-var countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
-
+// countries are the codes the AI gave, or named ("UK", "Saudi Arabia").
 func countries(got *[]string) *[]api.CountryCode {
 	if got == nil {
 		return nil
@@ -195,8 +195,8 @@ func countries(got *[]string) *[]api.CountryCode {
 	seen := map[string]bool{}
 	out := []api.CountryCode{}
 	for _, g := range *got {
-		c := strings.ToUpper(strings.TrimSpace(g))
-		if countryCode.MatchString(c) && !seen[c] && len(out) < 50 {
+		c := country.Code(g)
+		if c != "" && !seen[c] && len(out) < 50 {
 			seen[c] = true
 			out = append(out, c)
 		}

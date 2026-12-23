@@ -26,7 +26,7 @@ func (s *Service) saveExtraction(ctx context.Context, tx pgx.Tx, job jobqueue.Jo
 	if err := job.Decode(&result); err != nil {
 		return err
 	}
-	return s.applyExtraction(ctx, tx, job.TenantID, result)
+	return s.applyExtraction(ctx, tx, job.TenantID, result, job.Rank)
 }
 
 // readHere is the text of a file read here (text, RTF or ODT), as the AI
@@ -47,8 +47,8 @@ func readHere(id, contentType string, data []byte) api.DocumentTextExtractedJob 
 }
 
 // applyExtraction saves a document's text (read by the AI worker, or here),
-// then parses it and tells whoever waits for CVs to be read.
-func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID string, result api.DocumentTextExtractedJob) error {
+// then parses it (at rank in the queue) and tells whoever waits for CVs to be read.
+func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID string, result api.DocumentTextExtractedJob, rank int) error {
 	var text *string
 	if t, err := result.Text.Get(); err == nil {
 		cleaned := CleanExtractedText(t)
@@ -67,7 +67,7 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 		before, err := store.New(tx).GetDocument(ctx, result.DocumentId)
 		if err == nil && before.Status == string(api.DocumentStatusExtracted) && hasText(before.ExtractedText) && IsCV(before.Source) {
 			logx.From(ctx).Warn("a document's text could not be read again; the text read before is kept", "document_id", result.DocumentId)
-			return s.queueParse(ctx, tx, tenantID, before)
+			return s.queueParse(ctx, tx, tenantID, before, rank)
 		}
 	}
 	row, err := store.New(tx).SaveExtraction(ctx, store.SaveExtractionParams{
@@ -89,7 +89,7 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 		// A referee's file: its text is kept to show it, never read as a CV
 		// (no details, no matching, no search by meaning).
 	case row.Status == string(api.DocumentStatusExtracted) && hasText(row.ExtractedText):
-		if err := s.queueParse(ctx, tx, tenantID, row); err != nil {
+		if err := s.queueParse(ctx, tx, tenantID, row, rank); err != nil {
 			return err
 		}
 		if row.Source != "formatted" {
@@ -117,8 +117,9 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 
 // queueParse asks the AI worker to parse a document's saved text; the AI may
 // fill in what the rules leave empty when it is on and allowance is left
-// (never for a CV that came with an import, until a person asks).
-func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document) error {
+// (never for a CV that came with an import, until a person asks). rank is
+// where in the queue what led here was (rankOf).
+func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document, rank int) error {
 	ai, useAI, on, err := s.mayAsk(ctx, tx, tenantID, !row.ReadFree)
 	if err != nil {
 		return err
@@ -160,7 +161,7 @@ func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, ro
 			job.Industries = &labels
 		}
 	}
-	if _, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindDocumentParseCv, job, rankOf(row.ReadFree)); err != nil {
+	if _, err := jobqueue.EnqueueRanked(ctx, tx, tenantID, api.JobKindDocumentParseCv, job, rankOf(row, rank)); err != nil {
 		return err
 	}
 	_, err = store.New(tx).QueueParse(ctx, row.ID)
@@ -258,7 +259,7 @@ func (s *Service) saveParse(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 	if err := s.readDone(ctx, tx, job.TenantID, row.ID, kept); err != nil || !again {
 		return err
 	}
-	return s.queueParse(ctx, tx, job.TenantID, row)
+	return s.queueParse(ctx, tx, job.TenantID, row, job.Rank)
 }
 
 // recordAI counts a reading's AI tokens once (by the run key its parse job

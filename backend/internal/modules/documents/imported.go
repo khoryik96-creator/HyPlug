@@ -1,10 +1,11 @@
 package documents
 
-// CVs that came with an import (1.254.13): JobAdder's archive brought in, or
+// CVs that came with an import (1.254.15): JobAdder's archive brought in, or
 // very many files dropped at once and given to the free rules. A migration of
 // 80,000 people must not use the company's AI up, so the free rules alone
-// read them, after everyone's own work in the queue (read_free), until a
-// person asks for one to be read again (Parse); and nothing paid ever starts
+// read them (read_free), until a person asks for one to be read again
+// (Parse), and after everyone's own work in the queue, unless someone waits
+// for that one (Imported.Waited, lookedAt); and nothing paid ever starts
 // by itself from them (imported: no fit score, no check of a new profile).
 // What the AI answered about the very same text elsewhere is given back,
 // never paid twice, also when it answers after they were brought in.
@@ -12,6 +13,7 @@ package documents
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -24,10 +26,23 @@ import (
 )
 
 // Imported is what is known of a CV that came with an import: what the AI
-// answered about its text before (AiAnswer rows as JSON; none: "").
+// answered about its text before (AiAnswer rows as JSON; none: ""), and
+// whether someone waits for it (a person brought in on their own, files
+// dropped on Import profiles).
 type Imported struct {
 	TextSHA256 string
 	Answers    []byte
+	Waited     bool
+}
+
+// rank is where a new CV's first jobs go in the queue (nil: one uploaded):
+// an import's after everything else, unless someone waits for that one. What
+// follows them keeps their place (rankOf).
+func (i *Imported) rank() int {
+	if i == nil || i.Waited {
+		return jobqueue.RankNormal
+	}
+	return jobqueue.RankImport
 }
 
 // keep saves what the AI answered before with the document, for its first
@@ -86,7 +101,7 @@ func (s *Service) giveAnswers(ctx context.Context, tx pgx.Tx, tenantID, id strin
 	if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil || active {
 		return err // that reading was queued without them: read again when it ends (answersWaiting)
 	}
-	if err := s.queueParse(ctx, tx, tenantID, row); err != nil {
+	if err := s.queueParse(ctx, tx, tenantID, row, jobqueue.RankImport); err != nil {
 		return err
 	}
 	return audit.Record(ctx, tx, audit.Entry{Action: "document.parse_requested", EntityType: "document", EntityID: id, Changes: map[string]any{"via": "jobadder"}})
@@ -150,13 +165,27 @@ func (m *Module) ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error) {
 // answered in the archive was given back.
 func readWithAI(parser *string) bool { return parser != nil && strings.Contains(*parser, "+ai") }
 
-// rankOf is where a CV's jobs go in the queue: an import's after everyone's
-// own work.
-func rankOf(imported bool) int {
-	if imported {
-		return jobqueue.RankLow
+// rankOf is where a CV's next job goes in the queue: where the one before it
+// was, and no later than people's own work when the CV is not an import's
+// (or a person asked for it since).
+func rankOf(row store.Document, before int) int {
+	if row.ReadFree {
+		return before
 	}
-	return jobqueue.RankNormal
+	return min(before, jobqueue.RankNormal)
+}
+
+// lookedAt moves what is still to be made of these CVs (their text, details
+// and PDF copy) up to people's own work: someone looks at them, and one
+// brought in with thousands of others would wait behind them for hours.
+func lookedAt(ctx context.Context, tx pgx.Tx, docs []Document) error {
+	var waited []string
+	for _, d := range docs {
+		if beingRead(d) || (d.PdfStatus != nil && *d.PdfStatus == string(api.PdfStatusQueued)) {
+			waited = append(waited, d.ID)
+		}
+	}
+	return jobqueue.Raise(ctx, tx, slices.Concat(readingKinds, pdfKinds), "documentId", waited, jobqueue.RankNormal)
 }
 
 // mayAsk says whether a reading may ask the paid AI now (use: wanted, the AI

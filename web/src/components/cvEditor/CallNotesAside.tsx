@@ -1,7 +1,8 @@
 // The candidate's call notes beside a formatted CV being edited (1.129.0):
 // the CV on the left, what was said on the screening, update and reference
 // calls on the right, newest first, to write the CV from. Read only. With
-// salary and notice at the top, and each screening call's salary (1.133.5).
+// salary and notice at the top, and the salary given on each screening call
+// (1.133.5) and update call (1.257.0).
 // A recorded call's AI summary among them (1.245.0), as on Notes and activity,
 // never the whole call: its salary was taken out before the AI read it.
 import { useQuery } from "@tanstack/react-query";
@@ -43,12 +44,12 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
   const permissions = useMyPermissions(); // Summarize on a call with no summary (notes:create), as on Notes and activity
   const calls = (notes.data?.items ?? []).filter(shownHere);
   const shown = calls.filter((n) => kind === "all" || n.kind === kind);
-  // Asked for once a screening note is shown (each answer with a salary is counted as a salary view): not for
-  // update or reference calls alone, and not again when the calls shown are switched away and back.
-  const screeningShown = shown.some((n) => n.kind === "screening");
+  // Asked for once a call that may have a salary of its own is shown (each answer with a salary is counted as a
+  // salary view): not for reference calls alone, and not again when the calls shown are switched away and back.
+  const salaryCallShown = shown.some((n) => n.kind === "screening" || n.kind === "update_call");
   const [askedFor, setAskedFor] = useState<string | null>(null);
-  if (screeningShown && askedFor !== candidateId) setAskedFor(candidateId);
-  const salaries = useCallSalaries(candidateId, screeningShown || askedFor === candidateId);
+  if (salaryCallShown && askedFor !== candidateId) setAskedFor(candidateId);
+  const salaries = useCallSalaries(candidateId, salaryCallShown || askedFor === candidateId);
   return (
     <aside className="cv-editor-calls" aria-label="Call notes">
       <h3>Call notes</h3>

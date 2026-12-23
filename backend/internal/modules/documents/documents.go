@@ -49,7 +49,8 @@ type Module struct {
 
 // New wires the module.
 func New(pool *pgxpool.Pool, files *blob.Store, candidates Candidates, maxUploadBytes int64) *Module {
-	svc := &Service{pool: pool, files: files, candidates: candidates, stuckFailed: map[string]time.Time{}}
+	svc := &Service{pool: pool, files: files, candidates: candidates, stuckFailed: map[string]time.Time{},
+		whenGoing: func(context.Context, pgx.Tx, string) error { return nil }}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc, maxUploadBytes: maxUploadBytes}}
 }
 

@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
@@ -330,6 +331,9 @@ func placeIn(s string) string {
 	return best
 }
 
+// countryOf is the country a location is in: one of the places above, else
+// any country it names or a main city of one, as the whole of a part of it
+// ("Jeddah", "Riyadh, Saudi Arabia"; not "Kent Street Tower").
 func countryOf(location string) string {
 	l := strings.ToLower(location)
 	for _, p := range jdPlaces {
@@ -337,7 +341,7 @@ func countryOf(location string) string {
 			return p.country
 		}
 	}
-	return ""
+	return country.Of(location)
 }
 
 func dateIn(s string) *time.Time {

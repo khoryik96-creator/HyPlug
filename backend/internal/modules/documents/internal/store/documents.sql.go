@@ -119,7 +119,7 @@ SELECT id, source, file_name, content_type, status, pdf_status, is_main, created
 FROM document
 WHERE candidate_id = $1 AND source <> 'reference' AND binned_at IS NULL
   AND ($2::text IS NULL OR id = $2::text)
-ORDER BY id DESC
+ORDER BY created_at DESC, id DESC
 `
 
 type CVsForClientParams struct {
@@ -771,6 +771,128 @@ func (q *Queries) ForgetOldRechecks(ctx context.Context) error {
 	return err
 }
 
+const formattedCVsAfter = `-- name: FormattedCVsAfter :many
+SELECT d.id, d.candidate_id, d.file_name, d.content_type, coalesce(d.extracted_text, '')::text AS extracted_text, d.size_bytes, d.storage_key, d.pdf_key, d.created_by,
+  d.binned_at, d.created_at, coalesce(least(d.binned_at, (
+    SELECT min(n.created_at) FROM document n
+    WHERE n.candidate_id = d.candidate_id AND n.source = 'formatted' AND n.file_name = d.file_name AND n.created_at > d.created_at
+  )), now())::timestamptz AS until
+FROM document d WHERE d.source = 'formatted' AND d.id > $1::text ORDER BY d.id LIMIT $2::integer
+`
+
+type FormattedCVsAfterParams struct {
+	After   string
+	MaxRows int32
+}
+
+type FormattedCVsAfterRow struct {
+	ID            string
+	CandidateID   string
+	FileName      string
+	ContentType   string
+	ExtractedText string
+	SizeBytes     int64
+	StorageKey    string
+	PdfKey        *string
+	CreatedBy     string
+	BinnedAt      *time.Time
+	CreatedAt     time.Time
+	Until         time.Time
+}
+
+// The formatted CVs after one, in the order they were made, those in the Bin
+// too when the transaction shows it, each with its text (cvformats:
+// looking through them once for contact details). until: when another by the
+// same name took its place, or it went to the Bin.
+func (q *Queries) FormattedCVsAfter(ctx context.Context, arg FormattedCVsAfterParams) ([]FormattedCVsAfterRow, error) {
+	rows, err := q.db.Query(ctx, formattedCVsAfter, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FormattedCVsAfterRow
+	for rows.Next() {
+		var i FormattedCVsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CandidateID,
+			&i.FileName,
+			&i.ContentType,
+			&i.ExtractedText,
+			&i.SizeBytes,
+			&i.StorageKey,
+			&i.PdfKey,
+			&i.CreatedBy,
+			&i.BinnedAt,
+			&i.CreatedAt,
+			&i.Until,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const formattedCVsByID = `-- name: FormattedCVsByID :many
+SELECT d.id, d.candidate_id, d.file_name, d.content_type, d.size_bytes, d.storage_key, d.pdf_key, d.created_by,
+  d.binned_at, d.created_at, coalesce(least(d.binned_at, (
+    SELECT min(n.created_at) FROM document n
+    WHERE n.candidate_id = d.candidate_id AND n.source = 'formatted' AND n.file_name = d.file_name AND n.created_at > d.created_at
+  )), now())::timestamptz AS until
+FROM document d WHERE d.source = 'formatted' AND d.id = ANY($1::text[])
+`
+
+type FormattedCVsByIDRow struct {
+	ID          string
+	CandidateID string
+	FileName    string
+	ContentType string
+	SizeBytes   int64
+	StorageKey  string
+	PdfKey      *string
+	CreatedBy   string
+	BinnedAt    *time.Time
+	CreatedAt   time.Time
+	Until       time.Time
+}
+
+// Some of them by id, the same way, without their text.
+func (q *Queries) FormattedCVsByID(ctx context.Context, ids []string) ([]FormattedCVsByIDRow, error) {
+	rows, err := q.db.Query(ctx, formattedCVsByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FormattedCVsByIDRow
+	for rows.Next() {
+		var i FormattedCVsByIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CandidateID,
+			&i.FileName,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.StorageKey,
+			&i.PdfKey,
+			&i.CreatedBy,
+			&i.BinnedAt,
+			&i.CreatedAt,
+			&i.Until,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const formattedDocumentName = `-- name: FormattedDocumentName :one
 SELECT file_name FROM document WHERE id = $1 AND source = 'formatted' AND binned_at IS NULL
 `
@@ -1087,7 +1209,7 @@ SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes,
        parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at,
        is_main, first_source, imported, read_free
 FROM document WHERE candidate_id = $1 AND ($2::boolean OR source <> 'reference')
-ORDER BY id DESC
+ORDER BY created_at DESC, id DESC
 `
 
 type ListDocumentsForCandidateParams struct {
@@ -2196,6 +2318,22 @@ func (q *Queries) SearchCVs(ctx context.Context, arg SearchCVsParams) ([]SearchC
 		return nil, err
 	}
 	return items, nil
+}
+
+const setDocumentMadeAt = `-- name: SetDocumentMadeAt :exec
+UPDATE document SET created_at = $1 WHERE id = $2
+`
+
+type SetDocumentMadeAtParams struct {
+	CreatedAt time.Time
+	ID        string
+}
+
+// One HyPlug made again by itself (without the contact details it showed)
+// keeps the place of the one it replaced: it is no newer than a CV made since.
+func (q *Queries) SetDocumentMadeAt(ctx context.Context, arg SetDocumentMadeAtParams) error {
+	_, err := q.db.Exec(ctx, setDocumentMadeAt, arg.CreatedAt, arg.ID)
+	return err
 }
 
 const setMainDocument = `-- name: SetMainDocument :one

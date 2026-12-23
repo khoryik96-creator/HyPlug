@@ -42,7 +42,7 @@ type Deps struct {
 		// RTF, ODT or a picture) that can be read.
 		IsCVFile(fileName string, data []byte) bool
 		AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (string, func(), error)
-		// AddFree is AddFileAs for an import given to the free rules: no paid AI reads it, and it waits behind everyone's own work.
+		// AddFree is AddFileAs for an import given to the free rules: no paid AI reads it.
 		AddFree(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (string, func(), error)
 		// SameCV is a CV with exactly data's content already in HyPlug:
 		// whose (candidateID), their name and its file name; found false: none.

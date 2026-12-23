@@ -26,7 +26,7 @@ func (a *testApp) cvAI(token string) api.JobadderCvAi {
 	return out
 }
 
-// An owner gives the paid AI some of the archive's CVs (1.254.13): told what
+// An owner gives the paid AI some of the archive's CVs (1.254.15): told what
 // they take and what is left, at most a quarter offered, never more than is
 // left; the most recently active people first, within a budget kept in the
 // database; the rest read by the free rules.
@@ -64,7 +64,7 @@ func TestAnOwnerGivesTheAIABudgetForSomeOfTheArchivesCVs(t *testing.T) {
 	assert.Equal(t, [2]int64{budget, 0}, [2]int64{given.Tokens, given.UsedTokens})
 	assert.Equal(t, 1_000_000-budget-1_000, offer.LeftTokens, "promised to those two, and held by the one queued to be read")
 
-	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE jobadder_cv_reading SET queued_at = now() - interval '2 days' WHERE tenant_id = $1`, tenant.ID)
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE jobadder_cv_reading SET queued_at = now() - interval '8 days' WHERE tenant_id = $1`, tenant.ID)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1_000_000-1_000, a.cvAI(owner).LeftTokens, "readings that got stuck hold nothing up")
 

@@ -3,7 +3,7 @@
 // expectation, in the same type. They are filled in from the wording as it is
 // typed, currency and period included, and each can be changed here. A
 // figure in another currency shows about how much it is in ringgit beside it.
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "../api/client";
 import { keysOf, PAY_PERIOD } from "../labels";
@@ -73,11 +73,15 @@ export function SalaryReceipt({ form, set, parts, errors, children }: {
 /** A figure typed over in place, sized to what it holds: 9,667 to read, 9667.00 while typed in. */
 function Amount({ label, value, onValue, placeholder = "—" }: { label: string; value: string; onValue: (v: string) => void; placeholder?: string }) {
   const [typing, setTyping] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  const pressed = useRef(false); // reached with the mouse: the caret stays where it was put
+  // Reached with Tab, the figure is typed over whole, though it is now shown another way (9,667 as 9667.00).
+  useEffect(() => { if (typing && !pressed.current) box.current?.select(); }, [typing]);
   const shown = typing || !/^\d+(\.\d+)?$/.test(value) ? value : figure(value);
   return (
-    <input aria-label={label} inputMode="decimal" value={shown} placeholder={placeholder} size={1}
+    <input ref={box} aria-label={label} inputMode="decimal" value={shown} placeholder={placeholder} size={1}
       style={{ width: `${String(Math.max(2, (shown || placeholder).length) + 0.6)}ch` }}
-      onFocus={() => { setTyping(true); }} onBlur={() => { setTyping(false); }} onChange={(e) => { onValue(e.target.value); }} />
+      onPointerDown={() => { pressed.current = true; }} onFocus={() => { setTyping(true); }} onBlur={() => { pressed.current = false; setTyping(false); }} onChange={(e) => { onValue(e.target.value); }} />
   );
 }
 

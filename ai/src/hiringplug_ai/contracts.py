@@ -213,12 +213,14 @@ class ErrorCode(StrEnum):
     JOBADDER_BRING_ALL_ENDED = "JOBADDER_BRING_ALL_ENDED"
     JOBADDER_CONTACTS_NOT_SORTED = "JOBADDER_CONTACTS_NOT_SORTED"
     JOBADDER_NOTHING_TO_BRING = "JOBADDER_NOTHING_TO_BRING"
+    JOBADDER_NOT_WAITING = "JOBADDER_NOT_WAITING"
     JOBADDER_TRANSFER_BAD_FILE = "JOBADDER_TRANSFER_BAD_FILE"
     JOBADDER_TRANSFER_BUSY = "JOBADDER_TRANSFER_BUSY"
     JOBADDER_TRANSFER_DISK_FULL = "JOBADDER_TRANSFER_DISK_FULL"
     JOBADDER_TRANSFER_INCOMPLETE = "JOBADDER_TRANSFER_INCOMPLETE"
     JOBADDER_TRANSFER_OFF = "JOBADDER_TRANSFER_OFF"
     JOBADDER_TRANSFER_OFFSET = "JOBADDER_TRANSFER_OFFSET"
+    JOBADDER_WAITING_CHANGED = "JOBADDER_WAITING_CHANGED"
     JOB_AD_BLIND_AI_OFF = "JOB_AD_BLIND_AI_OFF"
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
@@ -340,6 +342,9 @@ class JobKind(StrEnum):
     contact_check_mailbox = "contact.check_mailbox"
     contact_linkedin_read = "contact.linkedin_read"
     contact_read_linkedin = "contact.read_linkedin"
+    cv_contact_check = "cv.contact_check"
+    cv_contacts_found = "cv.contacts_found"
+    cv_find_contacts = "cv.find_contacts"
     cv_format_studio = "cv.format_studio"
     cv_render_studio = "cv.render_studio"
     cv_studio_formatted = "cv.studio_formatted"
@@ -2347,6 +2352,11 @@ class SimilarCandidateList(BaseModel):
     items: list[SimilarCandidate]
 
 
+class CandidateCallKind(StrEnum):
+    screening = "screening"
+    update_call = "update_call"
+
+
 class CandidateMergeId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["cmg_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^cmg_[0-9a-hjkmnp-tv-z]{26}$")
@@ -3617,26 +3627,6 @@ class ContactApolloLookupJob(BaseModel):
     lookupId: Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
 
 
-class HrCountry(StrEnum):
-    MY = "MY"
-    SG = "SG"
-    ID = "ID"
-    PH = "PH"
-    TH = "TH"
-    VN = "VN"
-    HK = "HK"
-    TW = "TW"
-    CN = "CN"
-    JP = "JP"
-    KR = "KR"
-    IN = "IN"
-    AU = "AU"
-    NZ = "NZ"
-    AE = "AE"
-    GB = "GB"
-    US = "US"
-
-
 class Keyword(RootModel[str]):
     root: Annotated[str, Field(max_length=60, min_length=1)]
 
@@ -3662,7 +3652,10 @@ class HrScanStart(BaseModel):
         ),
     ] = None
     country: Annotated[
-        HrCountry | None, Field(description="Only people in this country; none means anywhere.")
+        CountryCode | None,
+        Field(
+            description="Only people in this country; none means anywhere. A country HyPlug has no LinkedIn number for is refused (HRCountries in the contacts module has them)."
+        ),
     ] = None
     keywords: Annotated[list[Keyword], Field(max_length=12, min_length=1)]
     pages: Annotated[int, Field(description="Pages read for each search.", ge=1, le=10)]
@@ -4249,8 +4242,60 @@ class CvStudioRenderedJob(BaseModel):
     version: int
     savedAt: Annotated[AwareDatetime, Field(description="The save this answers (as sent).")]
     docxBase64: Annotated[str | None, Field(description="The Word file laid out again.")]
+    cv: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="What the file says, when the worker took contact details out of what it was sent; kept in its place."
+        ),
+    ] = None
     error: Annotated[
         str | None, Field(description="Why it was not laid out (or not blind).", max_length=2000)
+    ]
+
+
+class CvContactCheckJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[
+        str, Field(description="The last formatted CV looked at; empty at the start.", max_length=40)
+    ]
+
+
+class CvContactKind(StrEnum):
+    phone = "phone"
+    email = "email"
+    linkedin = "linkedin"
+    messaging = "messaging"
+    personal = "personal"
+
+
+class CvContactLeakStatus(StrEnum):
+    cleaning = "cleaning"
+    cleaned = "cleaned"
+    by_hand = "by_hand"
+    deleted = "deleted"
+
+
+class How(StrEnum):
+    link = "link"
+    email = "email"
+
+
+class CvSentOut(BaseModel):
+    how: How
+    at: AwareDatetime
+    to: Annotated[
+        str,
+        Field(
+            description="The client: the company's name, or the address when HyPlug has no company for it."
+        ),
+    ]
+    openedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)."
+        ),
     ]
 
 
@@ -7826,6 +7871,11 @@ class JobadderWaitingEntity(StrEnum):
     placements = "placements"
 
 
+class JobadderWaitingView(StrEnum):
+    waiting = "waiting"
+    left_out = "left_out"
+
+
 class JobadderWaitingBucket(StrEnum):
     keep = "keep"
     check = "check"
@@ -7849,77 +7899,192 @@ class JobadderWaitingBuckets(BaseModel):
     unsorted: int
 
 
+class JobadderWaitingStaying(BaseModel):
+    contacts: int
+    jobs: int
+    placements: int
+    buckets: JobadderWaitingBuckets
+
+
 class JobadderWaitingStays(StrEnum):
     in_bin = "in_bin"
     no_company = "no_company"
     no_job = "no_job"
     no_start_date = "no_start_date"
+    company_left_out = "company_left_out"
+    job_left_out = "job_left_out"
 
 
-class JobadderWaitingItem(BaseModel):
-    id: JobadderRecordId
-    jobadderId: Annotated[str, Field(description="Its id in JobAdder.")]
-    entity: JobadderWaitingEntity
-    name: Annotated[
+class JobadderLeftOut(BaseModel):
+    by: Annotated[str | None, Field(description="The person's name (null: no longer in HyPlug).")]
+    at: AwareDatetime
+
+
+class By2(StrEnum):
+    website = "website"
+    name = "name"
+    email = "email"
+
+
+class JobadderWaitingInHyplug(BaseModel):
+    id: str
+    by: By2
+
+
+class JobadderWaitingFieldName(StrEnum):
+    name = "name"
+    website = "website"
+    phone = "phone"
+    firstName = "firstName"
+    lastName = "lastName"
+    position = "position"
+    company = "company"
+    email = "email"
+    mobile = "mobile"
+    title_ = "title"
+    contact = "contact"
+    location = "location"
+    status = "status"
+    description = "description"
+    startDate = "startDate"
+    endDate = "endDate"
+    jobTitle = "jobTitle"
+    companyName = "companyName"
+    type = "type"
+    guaranteeDays = "guaranteeDays"
+
+
+class JobadderWaitingField(BaseModel):
+    field: JobadderWaitingFieldName
+    value: Annotated[
+        str | None,
+        Field(
+            description="What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).\n"
+        ),
+    ]
+    sent: Annotated[str | None, Field(description="The same, as JobAdder sent it.")]
+    shown: Annotated[str | None, Field(description="company and contact: the name of value.")]
+    sentShown: Annotated[
+        str | None,
+        Field(
+            description="company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)."
+        ),
+    ]
+    changed: Annotated[
+        bool, Field(description="Edited here (it wins over any newer export until it is reset).")
+    ]
+    required: Annotated[bool, Field(description="Cannot be emptied.")]
+    hidesMoney: Annotated[
+        bool, Field(description="An amount of money was taken out of the text shown (value or sent).")
+    ]
+    locked: Annotated[
+        bool,
+        Field(
+            description="Shown but not editable here: a long text with an amount of money taken out, which saving would lose."
+        ),
+    ]
+
+
+class SetItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field: JobadderWaitingFieldName
+    value: Annotated[str | None, Field(max_length=20000)]
+
+
+class JobadderWaitingEdit(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[int, Field(ge=0)]
+    set: Annotated[list[SetItem] | None, Field(max_length=20)] = None
+    reset: Annotated[
+        list[JobadderWaitingFieldName] | None,
+        Field(
+            description="Fields back to what JobAdder sent (all of those changed: the whole record).",
+            max_length=20,
+        ),
+    ] = None
+
+
+class JobadderWaitingChoiceId(RootModel[str]):
+    root: Annotated[
         str,
         Field(
-            description="A company's or contact's name, a job's title, a placement's candidate (\"JobAdder 7\" when none)."
-        ),
-    ]
-    company: Annotated[str | None, Field(description="A contact's, job's or placement's company.")]
-    position: Annotated[str | None, Field(description="A contact's position.")]
-    email: Annotated[str | None, Field(...)]
-    phone: Annotated[str | None, Field(description="A contact's mobile, else phone; a company's phone.")]
-    website: Annotated[str | None, Field(...)]
-    industry: Annotated[str | None, Field(...)]
-    location: Annotated[str | None, Field(description="A company's town and state, a job's location.")]
-    status: Annotated[str | None, Field(description="Its status in JobAdder, as written.")]
-    date: Annotated[
-        AwareDatetime | None, Field(description="A job's or company's date made, a placement's start date.")
-    ]
-    job: Annotated[str | None, Field(description="A placement's job title.")]
-    lastActive: Annotated[
-        date_aliased | None,
-        Field(description="A contact's last activity (as sorted, else their record's last change)."),
-    ]
-    jobs: Annotated[int | None, Field(description="A sorted contact's jobs given.")]
-    placements: Annotated[int | None, Field(description="A sorted contact's placements on those jobs.")]
-    bucket: Annotated[
-        JobadderContactBucket | None, Field(description="A contact's bucket (null: not sorted yet).")
-    ]
-    score: Annotated[int | None, Field(...)]
-    reasons: Annotated[list[str], Field(description="Why the contact is in its bucket, the strongest first.")]
-    keptBack: Annotated[
-        bool,
-        Field(description="A contact an earlier Make live left in the archive (its bucket was not ticked)."),
-    ]
-    stays: Annotated[
-        JobadderWaitingStays | None,
-        Field(description="Why Make live would leave it in the archive (null: it goes live)."),
-    ]
-    forgotten: Annotated[
-        bool,
-        Field(
-            description="A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."
+            description="A record waiting (jar_), or a company or contact in HyPlug (comp_, cont_).",
+            pattern="^(jar|comp|cont)_[0-9a-hjkmnp-tv-z]{26}$",
         ),
     ]
 
 
-class JobadderWaitingList(BaseModel):
-    counts: JobadderWaitingCounts
-    buckets: JobadderWaitingBuckets
-    items: list[JobadderWaitingItem]
-    matched: Annotated[int, Field(description="How many of this kind match the search and bucket.")]
-    next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
+class Where(StrEnum):
+    waiting = "waiting"
+    hyplug = "hyplug"
 
 
-class JobadderWaitingRecord(BaseModel):
-    item: JobadderWaitingItem
-    fields: Annotated[
-        list[JobadderField],
-        Field(
-            description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
-        ),
+class JobadderWaitingChoice(BaseModel):
+    id: JobadderWaitingChoiceId
+    name: str
+    detail: Annotated[
+        str | None, Field(description="To tell two apart: a company's website, a contact's position.")
+    ]
+    where: Where
+
+
+class JobadderWaitingMatch(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bucket: JobadderWaitingBucket | None = None
+    q: Annotated[str | None, Field(max_length=200)] = None
+    matched: Annotated[
+        int, Field(description="The list's matched, as shown: another number now is refused.", ge=1)
+    ]
+
+
+class JobadderWaitingChosen(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    entity: JobadderWaitingEntity
+    ids: Annotated[list[JobadderRecordId] | None, Field(max_length=500, min_length=1)] = None
+    match: JobadderWaitingMatch | None = None
+
+
+class JobadderLeaveOutId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^jlo_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class JobadderPutBack(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    entity: JobadderWaitingEntity | None = None
+    ids: Annotated[list[JobadderRecordId] | None, Field(max_length=500, min_length=1)] = None
+    match: JobadderWaitingMatch | None = None
+    change: JobadderLeaveOutId | None = None
+
+
+class JobadderLeaveOutCheck(BaseModel):
+    count: Annotated[int, Field(description="The records chosen.")]
+    contacts: Annotated[
+        int, Field(description="Waiting contacts that stay in the archive with their company.")
+    ]
+    jobs: Annotated[int, Field(description="Waiting jobs that stay in the archive with their company.")]
+    placements: Annotated[
+        int, Field(description="Waiting placements that stay in the archive with their job.")
+    ]
+    invoices: Annotated[int, Field(description="Invoices that stay in the archive with their job.")]
+    jobsWithoutContact: Annotated[
+        int, Field(description="contacts: waiting jobs that go live without their contact.")
+    ]
+
+
+class JobadderWaitingChange(BaseModel):
+    count: Annotated[int, Field(description="How many were left out or put back.")]
+    change: Annotated[
+        JobadderLeaveOutId | None, Field(description="A leave-out's id, for Undo (null after a put back).")
     ]
 
 
@@ -12517,6 +12682,18 @@ class TodayItem(BaseModel):
         AwareDatetime, Field(description="When it happened or is due (an interview: when it starts).")
     ]
     due: Annotated[date_aliased | None, Field(description="A task's day, or the day an offer lapses.")] = None
+    fact: Annotated[
+        AwareDatetime,
+        Field(
+            description="What the row is about, as a time, to send back with Done: only something newer brings it back (someone else reaching 7 days at Submitted, new emails to approve, approval asked for again...), or for an interview another time.\n"
+        ),
+    ]
+    doneSays: Annotated[
+        str | None,
+        Field(
+            description='What to say after Done when the work itself is still to do ("Off your list. The offer to Dana Lim still waits for your approval.").'
+        ),
+    ] = None
     action: TodayAction
     choices: list[TodayChoice]
     refs: TodayRefs
@@ -12531,23 +12708,62 @@ class TodayCounts(BaseModel):
     tasks: Annotated[int, Field(ge=0)]
 
 
-class TodayList(BaseModel):
-    items: Annotated[list[TodayItem], Field(max_length=30)]
-    total: Annotated[
-        int,
-        Field(description="How many rows there are (in the filter asked for); at most 30 are listed.", ge=0),
+class TodayHow(StrEnum):
+    done = "done"
+    sent = "sent"
+    not_a_fit = "not_a_fit"
+
+
+class TodayFinished(BaseModel):
+    key: TodayKey
+    kind: TodayKind
+    label: Annotated[str, Field(description="Its tag, as on the list.")]
+    title: list[TodayText]
+    how: TodayHow
+    doneAt: AwareDatetime
+    day: Annotated[date_aliased, Field(description="The agency's day it was finished.")]
+    href: Annotated[
+        str | None,
+        Field(description="Where its record opens in the app; left out when there is nothing to open."),
+    ] = None
+    gone: Annotated[
+        bool,
+        Field(
+            description='Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). A task about such a record too, as its own words can name them.'
+        ),
     ]
-    counts: TodayCounts
-    doneToday: Annotated[int, Field(description="Rows you marked done today (agency time).", ge=0)]
-    totalToday: Annotated[int, Field(description="Done today plus the rows still on the list.", ge=0)]
-    putOff: Annotated[int, Field(description="Rows you put off today until tomorrow or later.", ge=0)]
-    asOf: AwareDatetime
+    canPutBack: Annotated[
+        bool,
+        Field(
+            description="Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again."
+        ),
+    ]
+
+
+class TodayDay(BaseModel):
+    day: date_aliased
+    count: Annotated[int, Field(ge=1)]
+
+
+class TodayArchive(BaseModel):
+    items: Annotated[list[TodayFinished], Field(max_length=100)]
+    days: Annotated[
+        list[TodayDay],
+        Field(
+            description="Every day with something finished in the last 30, newest first, with how many (all pages')."
+        ),
+    ]
+    total: Annotated[int, Field(ge=0)]
+    keptDays: Annotated[int, Field(description="How many days a finished thing is kept (30).")]
+    today: Annotated[date_aliased, Field(description="The agency's day now.")]
+    nextCursor: Annotated[str | None, Field(description="The next page; null on the last.")]
 
 
 class Mark(StrEnum):
     done = "done"
     later = "later"
     stop = "stop"
+    not_a_fit = "not_a_fit"
 
 
 class Later(StrEnum):
@@ -12562,6 +12778,19 @@ class TodayMarkCreate(BaseModel):
     )
     key: TodayKey
     mark: Mark
+    fact: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="done: the row's fact as you saw it, so something that happened since you looked still brings it back (left out: as it is now)."
+        ),
+    ] = None
+    version: Annotated[
+        int | None,
+        Field(
+            description="not_a_fit: refs.applicationVersion; done on a lead's follow-up: refs.leadVersion.",
+            ge=1,
+        ),
+    ] = None
     later: Annotated[
         Later | None,
         Field(
@@ -12570,9 +12799,17 @@ class TodayMarkCreate(BaseModel):
     ] = None
 
 
+class Mark1(StrEnum):
+    done = "done"
+    later = "later"
+    stop = "stop"
+    sent = "sent"
+    not_a_fit = "not_a_fit"
+
+
 class TodayMark(BaseModel):
     key: TodayKey
-    mark: Mark
+    mark: Annotated[Mark1, Field(description="sent: a lead's follow-up recorded as sent.")]
     until: Annotated[AwareDatetime | None, Field(description="later: hidden until then.")] = None
 
 
@@ -13280,12 +13517,22 @@ class ScreeningCallInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    kind: Annotated[
+        CandidateCallKind | None,
+        Field(
+            description="Which call it was; screening when left out. An update call takes only version, saveKey, notes, sensitive, outcome, reminders, transcript, noticePeriod, compensation, calledOn and calledBy: another field is refused.\n"
+        ),
+    ] = None
     saveKey: SaveKey | None = None
     industrySelections: IndustrySelections | None = None
     version: Annotated[int, Field(description="The candidate's version you loaded.", ge=1)]
-    notes: Annotated[str | None, Field(description="What was said; empty for no note.", max_length=10000)] = (
-        None
-    )
+    notes: Annotated[
+        str | None,
+        Field(
+            description="What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused.",
+            max_length=10000,
+        ),
+    ] = None
     sensitive: Annotated[
         bool | None,
         Field(description="Make the note sensitive (needs notes.sensitive:read). Defaults to false."),
@@ -13293,13 +13540,13 @@ class ScreeningCallInput(BaseModel):
     outcome: Annotated[
         CallOutcome | None,
         Field(
-            description="How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes)."
+            description="How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or on an update call that leaves its note without them)."
         ),
     ] = None
     reminders: Annotated[
         list[date_aliased] | None,
         Field(
-            description="Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes).\n",
+            description="Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or on an update call that leaves its note without them).\n",
             max_length=5,
         ),
     ] = None
@@ -13312,7 +13559,12 @@ class ScreeningCallInput(BaseModel):
     ] = None
     nationality: CountryCode | None = None
     workAuthorization: WorkAuthorization | None = None
-    noticePeriod: NoticePeriod | None = None
+    noticePeriod: Annotated[
+        NoticePeriod | None,
+        Field(
+            description="Left out: not changed. Null clears it on a screening call; on an update call it is not changed either."
+        ),
+    ] = None
     availability: Annotated[
         CandidateAvailability | None,
         Field(
@@ -13325,7 +13577,7 @@ class ScreeningCallInput(BaseModel):
     compensation: Annotated[
         CompensationUpdate | None,
         Field(
-            description="Current and expected salary, replacing both (needs candidates.compensation:update)."
+            description="Current and expected salary (needs candidates.compensation:update). A screening call replaces both. On an update call send only what was changed on the call: a currentSalary or expectedSalary that is null, and salaryNotes left out, null or empty, are not changed, so nothing is ever cleared (it needs candidates.compensation:read too). Its expectedVersion is compared only when the parts sent change something.\n"
         ),
     ] = None
     calledOn: Annotated[
@@ -13335,6 +13587,7 @@ class ScreeningCallInput(BaseModel):
 
 
 class ScreeningCallSummary(BaseModel):
+    kind: CandidateCallKind
     salarySnapshot: ScreeningSalarySnapshot | None = None
     id: Annotated[str, Field(examples=["scl_01jbz6w0m0k8q9x2r3s4t5v6w7"])]
     calledOn: date_aliased
@@ -14178,6 +14431,95 @@ class CvRenderStudioJob(BaseModel):
             description="A blind CV's candidate, which must not be left in the file; null for one that is not blind."
         ),
     ]
+    reach: Annotated[
+        StudioCvIdentity | None,
+        Field(
+            description="Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV."
+        ),
+    ] = None
+    earlier: Annotated[
+        bool | None,
+        Field(
+            description="HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at."
+        ),
+    ] = None
+
+
+class CvToLookThrough(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    cv: Annotated[
+        dict[str, Any] | None,
+        Field(description="What a CV Studio CV says (as kept); null when it is not kept."),
+    ]
+    text: Annotated[
+        str | None,
+        Field(
+            description="The file's own text, when what it says is not kept; the agency's own addresses left out."
+        ),
+    ]
+    reach: Annotated[
+        StudioCvIdentity,
+        Field(description="The candidate, with every phone, email and LinkedIn profile known to be theirs."),
+    ]
+
+
+class CvFindContactsJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[str, Field(description="The formatted CV before the first of them.", max_length=40)]
+    last: Annotated[
+        str, Field(description="The last one looked at, from which the next few go on.", max_length=40)
+    ]
+    cvs: Annotated[list[CvToLookThrough], Field(max_length=50)]
+
+
+class CvLookedThrough(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    shows: list[CvContactKind]
+
+
+class CvContactsFoundJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: Annotated[str, Field(max_length=40)]
+    last: Annotated[str, Field(max_length=40)]
+    cvs: Annotated[list[CvLookedThrough], Field(max_length=50)]
+
+
+class CvContactLeak(BaseModel):
+    documentId: DocumentId
+    candidateId: CandidateId
+    candidateName: str
+    fileName: str
+    shows: list[CvContactKind]
+    status: CvContactLeakStatus
+    formatAgain: Annotated[
+        bool,
+        Field(
+            description="By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again."
+        ),
+    ]
+    sent: list[CvSentOut]
+    foundAt: AwareDatetime
+
+
+class CvContactLeakList(BaseModel):
+    items: list[CvContactLeak]
+
+
+class CvContactLeaksDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentIds: Annotated[list[DocumentId], Field(max_length=500, min_length=1)]
 
 
 class FormattedCv(BaseModel):
@@ -14839,6 +15181,100 @@ class JobadderCvAi(BaseModel):
     budget: Annotated[
         JobadderCvAiBudget | None,
         Field(description="The last one given, and how far it is; null when none was."),
+    ]
+
+
+class JobadderWaitingItem(BaseModel):
+    id: JobadderRecordId
+    jobadderId: Annotated[str, Field(description="Its id in JobAdder.")]
+    entity: JobadderWaitingEntity
+    name: Annotated[
+        str,
+        Field(
+            description="A company's or contact's name, a job's title, a placement's candidate (\"JobAdder 7\" when none)."
+        ),
+    ]
+    company: Annotated[str | None, Field(description="A contact's, job's or placement's company.")]
+    position: Annotated[str | None, Field(description="A contact's position.")]
+    email: Annotated[str | None, Field(...)]
+    phone: Annotated[str | None, Field(description="A contact's mobile, else phone; a company's phone.")]
+    website: Annotated[str | None, Field(...)]
+    industry: Annotated[str | None, Field(...)]
+    location: Annotated[str | None, Field(description="A company's town and state, a job's location.")]
+    status: Annotated[str | None, Field(description="Its status in JobAdder, as written.")]
+    date: Annotated[
+        AwareDatetime | None, Field(description="A job's or company's date made, a placement's start date.")
+    ]
+    job: Annotated[str | None, Field(description="A placement's job title.")]
+    lastActive: Annotated[
+        date_aliased | None,
+        Field(description="A contact's last activity (as sorted, else their record's last change)."),
+    ]
+    jobs: Annotated[int | None, Field(description="A sorted contact's jobs given.")]
+    placements: Annotated[int | None, Field(description="A sorted contact's placements on those jobs.")]
+    bucket: Annotated[
+        JobadderContactBucket | None, Field(description="A contact's bucket (null: not sorted yet).")
+    ]
+    score: Annotated[int | None, Field(...)]
+    reasons: Annotated[list[str], Field(description="Why the contact is in its bucket, the strongest first.")]
+    keptBack: Annotated[
+        bool,
+        Field(description="A contact an earlier Make live left in the archive (its bucket was not ticked)."),
+    ]
+    stays: Annotated[
+        JobadderWaitingStays | None,
+        Field(
+            description="Why Make live would leave it in the archive (null: it goes live, or it was itself left out)."
+        ),
+    ]
+    forgotten: Annotated[
+        bool,
+        Field(
+            description="A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."
+        ),
+    ]
+    edited: Annotated[bool, Field(description="Someone changed what Make live writes of it.")]
+    leftOut: Annotated[
+        JobadderLeftOut | None,
+        Field(description="Who left it out of Make live, and when (null: it is waiting)."),
+    ]
+
+
+class JobadderWaitingList(BaseModel):
+    counts: JobadderWaitingCounts
+    leftOut: Annotated[JobadderWaitingCounts, Field(description="How many of each kind are left out.")]
+    buckets: JobadderWaitingBuckets
+    items: list[JobadderWaitingItem]
+    matched: Annotated[int, Field(description="How many of this kind match the search and bucket.")]
+    next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
+
+
+class JobadderWaitingRecord(BaseModel):
+    item: JobadderWaitingItem
+    inHyplug: Annotated[
+        JobadderWaitingInHyplug | None,
+        Field(
+            description="The company or contact in HyPlug it already is by the duplicate rules (null: none, Make live makes one; always null for jobs and placements)."
+        ),
+    ]
+    version: Annotated[
+        int, Field(description="Sent back with an edit: refused when someone edited the record since.")
+    ]
+    editedBy: Annotated[
+        str | None, Field(description="Who edited it last (null: nobody, or no longer in HyPlug).")
+    ]
+    editedAt: Annotated[AwareDatetime | None, Field(...)]
+    editable: Annotated[
+        list[JobadderWaitingField],
+        Field(
+            description="What Make live writes into HyPlug for this kind of record, in the form's order (read only while it is left out)."
+        ),
+    ]
+    fields: Annotated[
+        list[JobadderField],
+        Field(
+            description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
+        ),
     ]
 
 
@@ -15785,10 +16221,15 @@ class ActivityItem(BaseModel):
     at: Annotated[
         AwareDatetime,
         Field(
-            description="When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."
+            description="When it was done; for a call logged by its day (dayOnly), that day as midnight UTC (a date, whatever the viewer's time zone)."
         ),
     ]
-    dayOnly: Annotated[bool, Field(description="A screening call is logged by its day; there is no time.")]
+    dayOnly: Annotated[
+        bool,
+        Field(
+            description="A screening call is logged by its day, and so is an update call logged on another day than it was made: there is no time."
+        ),
+    ]
     kind: Annotated[
         str | None,
         Field(
@@ -16103,6 +16544,32 @@ class PublicClientShortlist(BaseModel):
     candidates: list[PublicShortlistCandidate]
 
 
+class TodayList(BaseModel):
+    items: Annotated[list[TodayItem], Field(max_length=30)]
+    total: Annotated[
+        int,
+        Field(description="How many rows there are (in the filter asked for); at most 30 are listed.", ge=0),
+    ]
+    counts: TodayCounts
+    done: Annotated[
+        list[TodayFinished],
+        Field(
+            description="What you finished today (agency time), newest first, as in the Archive; the newest 50. Empty when only some kinds are asked for.",
+            max_length=50,
+        ),
+    ]
+    doneToday: Annotated[
+        int,
+        Field(
+            description="How many things you finished today (agency time): marked done, sent or not a fit, and tasks ticked off anywhere.",
+            ge=0,
+        ),
+    ]
+    totalToday: Annotated[int, Field(description="Done today plus the rows still on the list.", ge=0)]
+    putOff: Annotated[int, Field(description="Rows you put off today until tomorrow or later.", ge=0)]
+    asOf: AwareDatetime
+
+
 class AiProviders(BaseModel):
     active: AiProviderChoice
     serverAvailable: Annotated[
@@ -16164,7 +16631,7 @@ class ScreeningCallResult(BaseModel):
     salaryApplied: Annotated[
         bool,
         Field(
-            description="False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call."
+            description="False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. An update call whose salary is the one the profile has: true."
         ),
     ]
     call: ScreeningCallSummary
@@ -16277,11 +16744,16 @@ class HrScan(BaseModel):
     companyId: CompanyId
     linkedinCompanyId: str
     linkedinCompanyName: str
-    country: Annotated[HrCountry | None, Field(...)]
+    country: Annotated[CountryCode | None, Field(...)]
     countryName: Annotated[
         str | None, Field(description='The country as LinkedIn names it ("Hong Kong SAR").')
     ]
-    geoId: Annotated[str | None, Field(description="LinkedIn's number for the country (its geoUrn).")]
+    geoId: Annotated[
+        str | None,
+        Field(
+            description="LinkedIn's number for the country (its geoUrn); null for anywhere, and when HyPlug has none for it: such a scan is shown, not read on."
+        ),
+    ]
     keywords: list[str]
     queries: Annotated[
         list[str],
@@ -16962,7 +17434,7 @@ class Document(BaseModel):
     freeReading: Annotated[
         bool | None,
         Field(
-            description="It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.13)."
+            description="It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15)."
         ),
     ] = None
     readWrong: Annotated[

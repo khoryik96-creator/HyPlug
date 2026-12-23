@@ -60,13 +60,13 @@ func TestBounceNoticesReadsSubjectsPageByPageThenOnlyTheNoticesText(t *testing.T
 		w.Header().Set("Content-Type", "application/json")
 		assert.Equal(t, "Bearer synthetic-access", r.Header.Get("Authorization"))
 		switch r.URL.Path {
-		case "/me/mailFolders/inbox/messages":
+		case "/me/mailFolders/inbox/messages", "/users('synthetic')/mailFolders('AAMk')/messages":
 			assert.Equal(t, "id,subject", r.URL.Query().Get("$select"), "subjects only: bodies can be large")
 			switch r.URL.Query().Get("$skip") {
 			case "":
 				assert.Equal(t, "receivedDateTime ge 2026-11-14T01:00:00Z", r.URL.Query().Get("$filter"))
 				_, _ = w.Write([]byte(`{"value":[{"id":"m1","subject":"Weekly newsletter"},{"id":"m/2","subject":"Undeliverable: Hi"}],
-					"@odata.nextLink":"` + server.URL + `/me/mailFolders/inbox/messages?%24select=id%2Csubject&%24skip=2"}`))
+					"@odata.nextLink":"` + server.URL + `/users('synthetic')/mailFolders('AAMk')/messages?%24select=id%2Csubject&%24skip=2"}`))
 			case "2":
 				_, _ = w.Write([]byte(`{"value":[{"id":"m3","subject":"Mail delivery failed"}],"@odata.nextLink":"https://elsewhere.test/steal?$skip=3"}`))
 			default:

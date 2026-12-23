@@ -52,6 +52,10 @@ func (a cvCandidates) ForCV(ctx context.Context, tx pgx.Tx, p authz.Principal, i
 	return c, nil
 }
 
+func (a cvCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	return privacyCandidates(a).Names(ctx, tx, ids)
+}
+
 type cvApplications struct{ pipeline *pipeline.Module }
 
 func (a cvApplications) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]cvformats.Application, error) {
@@ -95,6 +99,36 @@ func (a cvFiles) FormattedFile(ctx context.Context, tx pgx.Tx, id string) (cvfor
 
 func (a cvFiles) FormattedOwner(ctx context.Context, tx pgx.Tx, id string) (string, string, error) {
 	return a.documents.DocumentOwner(ctx, tx, id)
+}
+
+func (a cvFiles) FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string, limit int) ([]cvformats.MadeCV, error) {
+	cvs, err := a.documents.FormattedCVsAfter(ctx, tx, after, limit)
+	return madeCVs(cvs), err
+}
+
+func (a cvFiles) FormattedCVs(ctx context.Context, tx pgx.Tx, ids []string) ([]cvformats.MadeCV, error) {
+	cvs, err := a.documents.FormattedCVs(ctx, tx, ids)
+	return madeCVs(cvs), err
+}
+
+func madeCVs(cvs []documents.MadeCV) []cvformats.MadeCV {
+	out := make([]cvformats.MadeCV, len(cvs))
+	for i, d := range cvs {
+		out[i] = cvformats.MadeCV{
+			CandidateCV: cvformats.CandidateCV{ID: d.ID, Source: d.Source, FileName: d.FileName, ContentType: d.ContentType, Text: d.Text, File: d.File},
+			CandidateID: d.CandidateID, CreatedBy: d.CreatedBy, BinnedAt: d.BinnedAt, MadeAt: d.MadeAt, Until: d.Until, Sizes: d.Sizes, PDF: d.PDF,
+		}
+	}
+	return out
+}
+
+func (a cvFiles) StillThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	names, err := a.documents.CVNames(ctx, tx, ids)
+	out := make(map[string]bool, len(names))
+	for id := range names {
+		out[id] = true
+	}
+	return out, err
 }
 
 // cvSources gives cvformats a CV to format CV Studio's way (documents module).

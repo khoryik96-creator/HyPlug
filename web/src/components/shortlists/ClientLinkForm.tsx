@@ -95,7 +95,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
         <button type="button" onClick={onClose}>Cancel</button>
       </div>
       <p className="muted small">
-        The client sees only these candidates, each with the CV you choose: any of theirs. If it shows their email, phone or salary, that is said
+        The client sees only these candidates, each with the CV you choose: any of theirs. If it shows their contact details or salary, that is said
         beside it. With a blind CV the client sees a reference instead of the name. They approve or reject each one, or ask you a question first;
         approved candidates move to {interview}, rejected ones to Rejected (client said no). They can change an answer for 30 minutes. The page shows them your name, email and phone (set your phone under Your account).
       </p>

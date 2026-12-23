@@ -43,6 +43,7 @@ type Job struct {
 	Attempts    int
 	MaxAttempts int
 	RequestID   string
+	Rank        int // how urgent it is (rank.go): what it queues next may keep it
 	// LastError is why it failed, for a dead-job handler (OnDead); empty otherwise.
 	LastError string
 	// Worker and Lease are who claimed it and for how long (KeepLease).
@@ -85,26 +86,6 @@ func Enqueue(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, 
 // when zero), e.g. a reminder the day before an interview.
 func EnqueueAt(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, runAfter time.Time) (string, error) {
 	return enqueue(ctx, tx, tenantID, kind, payload, runAfter, Kinds()[kind].Rank())
-}
-
-// Ranks for EnqueueRanked: lower runs first (KindInfo.Rank).
-const (
-	RankNormal = 5 // someone's own work: a CV just uploaded
-	RankLow    = 9 // what came with an import, and upkeep: after everyone's own work
-)
-
-// EnqueueRanked is Enqueue with a rank of its own, for a kind whose jobs
-// are not all as urgent (an import's 80,000 CVs never hold up one uploaded
-// now). The results the AI worker queues for it keep its rank.
-func EnqueueRanked(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any, rank int) (string, error) {
-	return enqueue(ctx, tx, tenantID, kind, payload, time.Time{}, rank)
-}
-
-// EnqueueLow is Enqueue for upkeep no one waits for (previews made again on
-// their own): it runs after every other job of the queue, whatever its kind's
-// priority, so what a person asked for never waits behind it.
-func EnqueueLow(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKind, payload any) (string, error) {
-	return EnqueueRanked(ctx, tx, tenantID, kind, payload, RankLow)
 }
 
 // enqueue queues a job with a rank (KindInfo.Rank).
@@ -290,8 +271,8 @@ func (w *Worker) complete(ctx context.Context, tx pgx.Tx, job Job) error {
 }
 
 const (
-	claimAny       = `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts, request_id FROM job_claim($1, $2, $3)`
-	claimForTenant = `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts, request_id FROM job_claim_for_tenant($1, $2, $3, $4)`
+	claimAny       = `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts, request_id, priority FROM job_claim($1, $2, $3)`
+	claimForTenant = `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts, request_id, priority FROM job_claim_for_tenant($1, $2, $3, $4)`
 )
 
 func (w *Worker) claim(ctx context.Context) (Job, bool, error) {
@@ -302,7 +283,7 @@ func (w *Worker) claim(ctx context.Context) (Job, bool, error) {
 	if w.Tenant != "" {
 		query, args = claimForTenant, append(args, w.Tenant)
 	}
-	err := w.Pool.QueryRow(ctx, query, args...).Scan(&j.ID, &j.TenantID, &j.Queue, &kind, &j.Payload, &j.Attempts, &j.MaxAttempts, &reqID)
+	err := w.Pool.QueryRow(ctx, query, args...).Scan(&j.ID, &j.TenantID, &j.Queue, &kind, &j.Payload, &j.Attempts, &j.MaxAttempts, &reqID, &j.Rank)
 	if database.IsNoRows(err) {
 		return Job{}, false, nil
 	}
@@ -417,19 +398,7 @@ type KindInfo struct {
 	Module   string `json:"module"`
 	Queue    string `json:"queue"`
 	Payload  string `json:"payload"`
-	Priority string `json:"priority"` // high, normal or low
-}
-
-// Rank is the queue's number for the priority: lower runs first.
-func (k KindInfo) Rank() int {
-	switch k.Priority {
-	case "high":
-		return 1
-	case "low":
-		return 9
-	default:
-		return 5
-	}
+	Priority string `json:"priority"` // high, normal, low or lowest
 }
 
 // Kinds returns every job kind declared in the contract.

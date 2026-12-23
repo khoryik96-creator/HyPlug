@@ -346,6 +346,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	} else if n > 0 {
 		d.Logger.Info("old dictations forgotten", "count", n)
 	}
+	// The Today list's Archive keeps what was finished for 30 days, also of someone who no longer opens HyPlug.
+	if n, err := m.Today.ForgetOldDone(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("old done items not deleted from the Today archive", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("done items over 30 days old deleted from the Today archive", "count", n)
+	}
 	// Outcome suggestions are kept an hour, also where no one asked for one since.
 	if err := m.Notes.ForgetOldSuggestions(ctx); err != nil && ctx.Err() == nil {
 		d.Logger.Warn("old call outcome suggestions not forgotten", "error", err)

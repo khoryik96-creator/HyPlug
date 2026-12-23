@@ -59,8 +59,7 @@ const BUILT_IN: Record<ListName, Record<string, string>> = {
     next_steps: "Next steps",
   },
   candidate_update_call: {
-    interest: "Interest and motivation", interviews: "Interviews and offers elsewhere", availability: "Availability and notice",
-    feedback: "Feedback", next_steps: "Next steps",
+    interest: "Interest and motivation", interviews: "Interviews and offers elsewhere", feedback: "Feedback", next_steps: "Next steps",
   },
   candidate_internal_interview: {
     background: "Background and experience", motivation: "Motivation and reasons for moving", skills: "Skills and achievements",

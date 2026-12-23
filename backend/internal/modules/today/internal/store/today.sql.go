@@ -10,27 +10,80 @@ import (
 	"time"
 )
 
-const deleteMarks = `-- name: DeleteMarks :many
-DELETE FROM today_mark WHERE user_id = app_current_user() AND item_key = ANY ($1::text[])
-RETURNING item_key, mark
+const deleteDone = `-- name: DeleteDone :exec
+DELETE FROM today_done
+WHERE user_id = app_current_user() AND item_key = $1 AND how = 'done' AND (done_at = $2 OR $3::boolean)
 `
 
-type DeleteMarksRow struct {
+type DeleteDoneParams struct {
 	ItemKey string
-	Mark    string
+	DoneAt  time.Time
+	IsTask  bool
 }
 
-// Undo: the row's mark and the stop kept under its item's key.
-func (q *Queries) DeleteMarks(ctx context.Context, keys []string) ([]DeleteMarksRow, error) {
-	rows, err := q.db.Query(ctx, deleteMarks, keys)
+// Put back: what that mark put in the archive leaves it (a task: whenever
+// it was ticked off).
+func (q *Queries) DeleteDone(ctx context.Context, arg DeleteDoneParams) error {
+	_, err := q.db.Exec(ctx, deleteDone, arg.ItemKey, arg.DoneAt, arg.IsTask)
+	return err
+}
+
+const deleteMark = `-- name: DeleteMark :one
+DELETE FROM today_mark WHERE user_id = app_current_user() AND item_key = $1
+RETURNING mark, marked_at
+`
+
+type DeleteMarkRow struct {
+	Mark     string
+	MarkedAt time.Time
+}
+
+// Undo: the row's mark.
+func (q *Queries) DeleteMark(ctx context.Context, itemKey string) (DeleteMarkRow, error) {
+	row := q.db.QueryRow(ctx, deleteMark, itemKey)
+	var i DeleteMarkRow
+	err := row.Scan(&i.Mark, &i.MarkedAt)
+	return i, err
+}
+
+const doneSince = `-- name: DoneSince :many
+SELECT item_key, fact_at, how, done_at, candidate_id, application_id, job_id, number FROM today_done
+WHERE user_id = app_current_user() AND done_at > $1::timestamptz
+ORDER BY done_at DESC, item_key DESC LIMIT 5000
+`
+
+type DoneSinceRow struct {
+	ItemKey       string
+	FactAt        time.Time
+	How           string
+	DoneAt        time.Time
+	CandidateID   *string
+	ApplicationID *string
+	JobID         *string
+	Number        int32
+}
+
+// What the person finished since a moment, newest first (at most 5000: 30
+// days of 160 a day; the page shown is cut from them, no query per row).
+func (q *Queries) DoneSince(ctx context.Context, since time.Time) ([]DoneSinceRow, error) {
+	rows, err := q.db.Query(ctx, doneSince, since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []DeleteMarksRow
+	var items []DoneSinceRow
 	for rows.Next() {
-		var i DeleteMarksRow
-		if err := rows.Scan(&i.ItemKey, &i.Mark); err != nil {
+		var i DoneSinceRow
+		if err := rows.Scan(
+			&i.ItemKey,
+			&i.FactAt,
+			&i.How,
+			&i.DoneAt,
+			&i.CandidateID,
+			&i.ApplicationID,
+			&i.JobID,
+			&i.Number,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -41,48 +94,36 @@ func (q *Queries) DeleteMarks(ctx context.Context, keys []string) ([]DeleteMarks
 	return items, nil
 }
 
-const markCounts = `-- name: MarkCounts :one
-SELECT
-  count(*) FILTER (WHERE mark = 'done')::integer AS done_today,
-  count(*) FILTER (WHERE mark = 'later' AND until >= $1::timestamptz)::integer AS put_off
-FROM today_mark
-WHERE user_id = app_current_user() AND marked_at >= $2::timestamptz
+const forgetOldDone = `-- name: ForgetOldDone :one
+SELECT today_forget_old_done()::integer
 `
 
-type MarkCountsParams struct {
-	Tomorrow time.Time
-	DayStart time.Time
-}
-
-type MarkCountsRow struct {
-	DoneToday int32
-	PutOff    int32
-}
-
-// The side panel: rows marked done since the day began, and rows put off
-// since then until the next day or later.
-func (q *Queries) MarkCounts(ctx context.Context, arg MarkCountsParams) (MarkCountsRow, error) {
-	row := q.db.QueryRow(ctx, markCounts, arg.Tomorrow, arg.DayStart)
-	var i MarkCountsRow
-	err := row.Scan(&i.DoneToday, &i.PutOff)
-	return i, err
+func (q *Queries) ForgetOldDone(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, forgetOldDone)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const marksFor = `-- name: MarksFor :many
 
-SELECT item_key, mark, until FROM today_mark
+SELECT item_key, mark, until, fact_at, marked_at FROM today_mark
 WHERE user_id = app_current_user() AND item_key = ANY ($1::text[])
 `
 
 type MarksForRow struct {
-	ItemKey string
-	Mark    string
-	Until   *time.Time
+	ItemKey  string
+	Mark     string
+	Until    *time.Time
+	FactAt   *time.Time
+	MarkedAt time.Time
 }
 
 // Queries owned by the today module. Run inside a tenant-scoped transaction
-// (row-level security: only the person's own marks).
-// The person's marks on some rows (and on the items whose chasers they stopped).
+// (row-level security: only the person's own marks and archive), but for the
+// upkeep's, which serves every company.
+// The person's marks on some rows (and on the items whose chasers they
+// stopped), with what each row was about when they marked it.
 func (q *Queries) MarksFor(ctx context.Context, keys []string) ([]MarksForRow, error) {
 	rows, err := q.db.Query(ctx, marksFor, keys)
 	if err != nil {
@@ -92,7 +133,13 @@ func (q *Queries) MarksFor(ctx context.Context, keys []string) ([]MarksForRow, e
 	var items []MarksForRow
 	for rows.Next() {
 		var i MarksForRow
-		if err := rows.Scan(&i.ItemKey, &i.Mark, &i.Until); err != nil {
+		if err := rows.Scan(
+			&i.ItemKey,
+			&i.Mark,
+			&i.Until,
+			&i.FactAt,
+			&i.MarkedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -103,29 +150,96 @@ func (q *Queries) MarksFor(ctx context.Context, keys []string) ([]MarksForRow, e
 	return items, nil
 }
 
-const putMark = `-- name: PutMark :one
-INSERT INTO today_mark (tenant_id, user_id, item_key, mark, until)
-VALUES (app_current_tenant(), app_current_user(), $1, $2, $3)
+const putDone = `-- name: PutDone :exec
+INSERT INTO today_done (tenant_id, user_id, item_key, fact_at, how, done_at, candidate_id, application_id, job_id, number)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4,
+        $5, $6, $7, $8)
+ON CONFLICT (tenant_id, user_id, item_key, fact_at)
+DO UPDATE SET how = EXCLUDED.how, done_at = EXCLUDED.done_at, candidate_id = EXCLUDED.candidate_id,
+  application_id = EXCLUDED.application_id, job_id = EXCLUDED.job_id, number = EXCLUDED.number
+`
+
+type PutDoneParams struct {
+	ItemKey       string
+	FactAt        time.Time
+	How           string
+	DoneAt        time.Time
+	CandidateID   *string
+	ApplicationID *string
+	JobID         *string
+	Number        int32
+}
+
+// The archive (1.259.0): the row goes to it, once for the same facts.
+func (q *Queries) PutDone(ctx context.Context, arg PutDoneParams) error {
+	_, err := q.db.Exec(ctx, putDone,
+		arg.ItemKey,
+		arg.FactAt,
+		arg.How,
+		arg.DoneAt,
+		arg.CandidateID,
+		arg.ApplicationID,
+		arg.JobID,
+		arg.Number,
+	)
+	return err
+}
+
+const putMark = `-- name: PutMark :exec
+INSERT INTO today_mark (tenant_id, user_id, item_key, mark, until, fact_at, marked_at)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5)
 ON CONFLICT (tenant_id, user_id, item_key)
-DO UPDATE SET mark = EXCLUDED.mark, until = EXCLUDED.until, marked_at = now()
-RETURNING item_key, mark, until
+DO UPDATE SET mark = EXCLUDED.mark, until = EXCLUDED.until, fact_at = EXCLUDED.fact_at, marked_at = EXCLUDED.marked_at
 `
 
 type PutMarkParams struct {
-	ItemKey string
-	Mark    string
-	Until   *time.Time
+	ItemKey  string
+	Mark     string
+	Until    *time.Time
+	FactAt   *time.Time
+	MarkedAt time.Time
 }
 
-type PutMarkRow struct {
-	ItemKey string
-	Mark    string
-	Until   *time.Time
+func (q *Queries) PutMark(ctx context.Context, arg PutMarkParams) error {
+	_, err := q.db.Exec(ctx, putMark,
+		arg.ItemKey,
+		arg.Mark,
+		arg.Until,
+		arg.FactAt,
+		arg.MarkedAt,
+	)
+	return err
 }
 
-func (q *Queries) PutMark(ctx context.Context, arg PutMarkParams) (PutMarkRow, error) {
-	row := q.db.QueryRow(ctx, putMark, arg.ItemKey, arg.Mark, arg.Until)
-	var i PutMarkRow
-	err := row.Scan(&i.ItemKey, &i.Mark, &i.Until)
-	return i, err
+const putOffCount = `-- name: PutOffCount :one
+SELECT count(*)::integer FROM today_mark
+WHERE user_id = app_current_user() AND mark = 'later' AND marked_at >= $1::timestamptz AND until >= $2::timestamptz
+`
+
+type PutOffCountParams struct {
+	DayStart time.Time
+	Tomorrow time.Time
+}
+
+// The side panel: rows put off since the day began until the next day or later.
+func (q *Queries) PutOffCount(ctx context.Context, arg PutOffCountParams) (int32, error) {
+	row := q.db.QueryRow(ctx, putOffCount, arg.DayStart, arg.Tomorrow)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const restoreMark = `-- name: RestoreMark :exec
+INSERT INTO today_mark (tenant_id, user_id, item_key, mark, fact_at, marked_at)
+SELECT d.tenant_id, d.user_id, d.item_key, 'done', d.fact_at, d.done_at FROM today_done d
+WHERE d.user_id = app_current_user() AND d.item_key = $1 AND d.how = 'done'
+ORDER BY d.done_at DESC LIMIT 1
+ON CONFLICT DO NOTHING
+`
+
+// A row done before, back for something new and marked again: with that
+// mark undone, what was done before stays done.
+func (q *Queries) RestoreMark(ctx context.Context, itemKey string) error {
+	_, err := q.db.Exec(ctx, restoreMark, itemKey)
+	return err
 }

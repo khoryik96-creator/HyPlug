@@ -20,13 +20,21 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Every country in every country list (next free patch)
+### Email editor: line spacing, and tables made by hand (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/all-countries
-- Touches: the job ad form, Find HR, Lead finder and job leads' country choices; backend/internal/platform/country, companies/autofill.go, contacts/hr_scan_domain.go, leads and jobs country names; ai parsing/residence.py
+- Branch: claude/email-spacing-tables
+- Touches: web/src/components/clientEmail (RichEditor, table tools), what the server keeps of an email's styles
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress (owner's request)
-- Next: build, review, merge when green, server update.
+- Next: build, review, merge when green.
+
+### JobAdder: bring in everyone in one press (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bring-in-all (stands on claude/import-no-ai)
+- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: background run with progress, pause and stop; then review, PR and merge after claude/import-no-ai and the Waiting list branch.
 
 ### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
 - Who: Claude (account A), session "relaxed-hopper"

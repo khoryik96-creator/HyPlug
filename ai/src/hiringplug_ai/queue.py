@@ -18,8 +18,10 @@ from .contracts import JobKind
 
 AI_QUEUE = "ai"
 
-# The least urgent priority: an import's work and HyPlug's upkeep (the
-# contract's "low", jobqueue.RankLow in Go). Anything above is someone's own.
+# The least urgent priorities (jobqueue/rank.go): HyPlug's own upkeep (the
+# contract's "low"), then an import's work ("lowest": thousands of CVs at
+# once). Anything more urgent is someone's own.
+UPKEEP = 8
 BACKGROUND = 9
 
 
@@ -32,7 +34,7 @@ class ClaimedJob:
     attempts: int
     max_attempts: int
     request_id: str | None
-    # 1 (someone waits on screen) to 9 (background upkeep); its results inherit it.
+    # 1 (someone waits on screen) to 9 (an import's); its results inherit it.
     priority: int = 5
 
 

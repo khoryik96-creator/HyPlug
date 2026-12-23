@@ -51,7 +51,7 @@ func (s *Service) AIUse(ctx context.Context, p authz.Principal, files int) (AIUs
 }
 
 // Create starts an import whose candidates get source; free: the free rules
-// alone read its files (1.254.13).
+// alone read its files (1.254.15).
 func (s *Service) Create(ctx context.Context, p authz.Principal, source string, free bool) (Import, error) {
 	var out Import
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {

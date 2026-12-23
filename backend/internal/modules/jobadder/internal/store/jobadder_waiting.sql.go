@@ -7,16 +7,48 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const countJobadderSetAside = `-- name: CountJobadderSetAside :many
+SELECT entity, count(*)::int AS n FROM jobadder_record WHERE set_aside_at IS NOT NULL GROUP BY entity
+`
+
+type CountJobadderSetAsideRow struct {
+	Entity string
+	N      int32
+}
+
+// How many records of each kind someone left out of Make live.
+func (q *Queries) CountJobadderSetAside(ctx context.Context) ([]CountJobadderSetAsideRow, error) {
+	rows, err := q.db.Query(ctx, countJobadderSetAside)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountJobadderSetAsideRow
+	for rows.Next() {
+		var i CountJobadderSetAsideRow
+		if err := rows.Scan(&i.Entity, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const countJobadderWaitingBuckets = `-- name: CountJobadderWaitingBuckets :many
 
 SELECT coalesce(h.bucket, 'unsorted')::text AS bucket, count(*)::int AS n
 FROM jobadder_record r
-LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = r.record_sha256
+LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256)
 WHERE r.entity = 'contacts' AND r.left_out IN ('held', 'triaged')
+  AND (r.set_aside_at IS NOT NULL) = $1::boolean
 GROUP BY 1
 `
 
@@ -27,13 +59,14 @@ type CountJobadderWaitingBucketsRow struct {
 
 // Settings › JobAdder import's Waiting list (1.254.0): the companies,
 // contacts, jobs and placements waiting in the archive until made live
-// (held, and the contacts an earlier triage kept back), read-only. Never
+// (held, and the contacts an earlier triage kept back), and those someone
+// left out of it (set_aside_at), as edited since (00348). Never
 // jobadder_record_pay: pay and fees are not read here. Run inside a
 // tenant-scoped transaction.
-// The contacts waiting in each bucket, by their score of the record as it
-// is now (unsorted: never scored, or scored on an older extraction).
-func (q *Queries) CountJobadderWaitingBuckets(ctx context.Context) ([]CountJobadderWaitingBucketsRow, error) {
-	rows, err := q.db.Query(ctx, countJobadderWaitingBuckets)
+// The contacts waiting (or left out) in each bucket, by their score of the
+// record as it is now (unsorted: never scored, or scored on an older extraction).
+func (q *Queries) CountJobadderWaitingBuckets(ctx context.Context, setAside bool) ([]CountJobadderWaitingBucketsRow, error) {
+	rows, err := q.db.Query(ctx, countJobadderWaitingBuckets, setAside)
 	if err != nil {
 		return nil, err
 	}
@@ -53,29 +86,39 @@ func (q *Queries) CountJobadderWaitingBuckets(ctx context.Context) ([]CountJobad
 }
 
 const getJobadderWaiting = `-- name: GetJobadderWaiting :one
-SELECT r.id, r.entity, r.jobadder_id, r.record, r.left_out,
+SELECT r.id, r.entity, r.jobadder_id, r.record AS sent, coalesce(r.edited_record, r.record)::text AS record, r.record_sha256, r.left_out,
+       r.edits, r.edit_version, r.edited_by, r.edited_at, r.set_aside_by, r.set_aside_at,
        h.bucket, h.score, h.reasons, h.last_active,
        h.jobs, h.placements
 FROM jobadder_record r
-LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = r.record_sha256
+LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256)
 WHERE r.id = $1 AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
 `
 
 type GetJobadderWaitingRow struct {
-	ID         string
-	Entity     string
-	JobadderID string
-	Record     string
-	LeftOut    *string
-	Bucket     *string
-	Score      *int16
-	Reasons    []string
-	LastActive pgtype.Date
-	Jobs       *int32
-	Placements *int32
+	ID           string
+	Entity       string
+	JobadderID   string
+	Sent         string
+	Record       string
+	RecordSha256 string
+	LeftOut      *string
+	Edits        *string
+	EditVersion  int32
+	EditedBy     *string
+	EditedAt     *time.Time
+	SetAsideBy   *string
+	SetAsideAt   *time.Time
+	Bucket       *string
+	Score        *int16
+	Reasons      []string
+	LastActive   pgtype.Date
+	Jobs         *int32
+	Placements   *int32
 }
 
-// One waiting record, with its contact's score (never its pay).
+// One waiting or left out record as JobAdder sent it and as edited, with
+// its contact's score (never its pay).
 func (q *Queries) GetJobadderWaiting(ctx context.Context, id string) (GetJobadderWaitingRow, error) {
 	row := q.db.QueryRow(ctx, getJobadderWaiting, id)
 	var i GetJobadderWaitingRow
@@ -83,8 +126,16 @@ func (q *Queries) GetJobadderWaiting(ctx context.Context, id string) (GetJobadde
 		&i.ID,
 		&i.Entity,
 		&i.JobadderID,
+		&i.Sent,
 		&i.Record,
+		&i.RecordSha256,
 		&i.LeftOut,
+		&i.Edits,
+		&i.EditVersion,
+		&i.EditedBy,
+		&i.EditedAt,
+		&i.SetAsideBy,
+		&i.SetAsideAt,
 		&i.Bucket,
 		&i.Score,
 		&i.Reasons,
@@ -135,7 +186,9 @@ func (q *Queries) JobadderPeopleNamed(ctx context.Context, jobadderIds []string)
 }
 
 const jobadderRecordsNamed = `-- name: JobadderRecordsNamed :many
-SELECT jobadder_id, record, target_id, left_out FROM jobadder_record WHERE entity = $1 AND jobadder_id = ANY($2::text[])
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id, r.left_out, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
+FROM jobadder_record r
+WHERE r.entity = $1 AND r.jobadder_id = ANY($2::text[])
 `
 
 type JobadderRecordsNamedParams struct {
@@ -144,14 +197,17 @@ type JobadderRecordsNamedParams struct {
 }
 
 type JobadderRecordsNamedRow struct {
+	ID         string
 	JobadderID string
 	Record     string
 	TargetID   *string
 	LeftOut    *string
+	SetAside   bool
 }
 
 // The archive records of a kind with these JobAdder ids (a waiting record's
-// company, job or contact: its name, and whether it goes live), any state.
+// company, job or contact: its name, and whether it goes live), any state,
+// as edited; set_aside: left out of Make live.
 func (q *Queries) JobadderRecordsNamed(ctx context.Context, arg JobadderRecordsNamedParams) ([]JobadderRecordsNamedRow, error) {
 	rows, err := q.db.Query(ctx, jobadderRecordsNamed, arg.Entity, arg.JobadderIds)
 	if err != nil {
@@ -162,10 +218,12 @@ func (q *Queries) JobadderRecordsNamed(ctx context.Context, arg JobadderRecordsN
 	for rows.Next() {
 		var i JobadderRecordsNamedRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.JobadderID,
 			&i.Record,
 			&i.TargetID,
 			&i.LeftOut,
+			&i.SetAside,
 		); err != nil {
 			return nil, err
 		}
@@ -181,11 +239,12 @@ const listJobadderWaiting = `-- name: ListJobadderWaiting :many
 WITH page AS MATERIALIZED (
   SELECT r.id, row_number() OVER w AS place, count(*) OVER ()::int AS matched
   FROM jobadder_record r
-  LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = r.record_sha256
+  LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256)
   WHERE r.entity = $1::text
     AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
-    AND ($2::text = '' OR ($2::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $2::text)
-    AND (cardinality($3::text[]) = 0 OR concat_ws(' ', r.list_words,
+    AND (r.set_aside_at IS NOT NULL) = $2::boolean
+    AND ($3::text = '' OR ($3::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $3::text)
+    AND (cardinality($4::text[]) = 0 OR concat_ws(' ', r.list_words,
           (SELECT c.list_words FROM jobadder_record c
            WHERE $1::text IN ('jobs', 'placements') AND c.entity = 'companies' AND c.jobadder_id = r.company_ref),
           (SELECT concat_ws(' ', j.list_words, c.list_words) FROM jobadder_record j
@@ -194,22 +253,24 @@ WITH page AS MATERIALIZED (
           CASE WHEN $1::text = 'placements' THEN coalesce(
             (SELECT CASE WHEN p.erased_at IS NULL THEN concat_ws(' ', r.person_words, p.search_text) ELSE '' END
              FROM jobadder_person p WHERE p.jobadder_id = r.person_ref), r.person_words) END)
-        LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($3::text[]) AS w)))
+        LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($4::text[]) AS w)))
   WINDOW w AS (ORDER BY r.list_date DESC NULLS LAST, r.list_name, r.id)
   ORDER BY place
-  OFFSET $4 LIMIT $5
+  OFFSET $5 LIMIT $6
 )
-SELECT r.id, r.jobadder_id, r.record, r.left_out,
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.left_out,
+       (r.edits IS NOT NULL)::boolean AS edited, r.set_aside_by, r.set_aside_at,
        h.bucket, h.score, h.reasons, h.last_active,
        h.jobs, h.placements, page.matched
 FROM page
 JOIN jobadder_record r ON r.id = page.id
-LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = r.record_sha256
+LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256)
 ORDER BY page.place
 `
 
 type ListJobadderWaitingParams struct {
 	Entity    string
+	SetAside  bool
 	Bucket    string
 	Words     []string
 	RowOffset int32
@@ -221,6 +282,9 @@ type ListJobadderWaitingRow struct {
 	JobadderID string
 	Record     string
 	LeftOut    *string
+	Edited     bool
+	SetAsideBy *string
+	SetAsideAt *time.Time
 	Bucket     *string
 	Score      *int16
 	Reasons    []string
@@ -230,8 +294,8 @@ type ListJobadderWaitingRow struct {
 	Matched    int32
 }
 
-// A page of the waiting records of a kind: every word in what the row shows
-// (a company's or contact's name, a contact's email, a job's title or
+// A page of the waiting (or left out) records of a kind: every word in what
+// the row shows (a company's or contact's name, a contact's email, a job's title or
 // company, a placement's candidate, job or company), looked up in the
 // company's, job's or person's own archive record too when the record gives
 // only its id; never a candidate deleted for good in HyPlug. Of a bucket
@@ -244,6 +308,7 @@ type ListJobadderWaitingRow struct {
 func (q *Queries) ListJobadderWaiting(ctx context.Context, arg ListJobadderWaitingParams) ([]ListJobadderWaitingRow, error) {
 	rows, err := q.db.Query(ctx, listJobadderWaiting,
 		arg.Entity,
+		arg.SetAside,
 		arg.Bucket,
 		arg.Words,
 		arg.RowOffset,
@@ -261,6 +326,9 @@ func (q *Queries) ListJobadderWaiting(ctx context.Context, arg ListJobadderWaiti
 			&i.JobadderID,
 			&i.Record,
 			&i.LeftOut,
+			&i.Edited,
+			&i.SetAsideBy,
+			&i.SetAsideAt,
 			&i.Bucket,
 			&i.Score,
 			&i.Reasons,
