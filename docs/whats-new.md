@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.255.0
+
+- On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
+- On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
+
 ## 1.254.13
 
 - A full Outlook calendar now syncs to its end, and one odd appointment (no minutes, or over 100 people) no longer stops it. A calendar on "Sync needs attention" is read again within a few minutes of the update. Press Reconnect only if the Calendar page asks for it.
