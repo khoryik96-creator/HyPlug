@@ -20,6 +20,22 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Outlook calendars too big for one page sync again (next free patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/outlook-calendar-pages
+- Touches: backend/internal/modules/calendars (reading events page by page, the words of a failed sync), perhaps the same check in modules/emails
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's report)
+- Next: fix, review, merge when green, server update.
+
+### Email editor: line spacing, and tables made by hand (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/email-spacing-tables
+- Touches: web/src/components/clientEmail (RichEditor, table tools), what the server keeps of an email's styles
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (owner's request)
+- Next: build, review, merge when green.
+
 ### JobAdder: bring in everyone in one press (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bring-in-all (stands on claude/import-no-ai)
