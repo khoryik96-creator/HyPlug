@@ -2924,7 +2924,11 @@ the ad you are viewing, and AI-suggested titles.
   candidate, a contact or a client, from their page, a job or Outlook)
   starts with your own signature below an empty line, as Outlook adds it; a
   template or the AI's version keeps it below, and **Insert signature** under
-  More formatting puts it back if deleted (1.140.3). In Outlook, the first
+  More formatting puts it back if deleted (1.140.3). The signature (Settings ›
+  Your account) is pasted from Outlook or Word as it looks there, with its
+  pictures and the links on them, or written with **Add a picture**; each
+  picture is shrunk to fit an email and kept as the person's own, and a click
+  on it sets its link and width (1.254.6). In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,

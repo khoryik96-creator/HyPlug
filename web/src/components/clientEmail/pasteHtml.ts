@@ -7,7 +7,12 @@
 // (data-field: a pasted salary is words, never a field the message counts as
 // put in by HyPlug). The server cleans the message again when it is saved
 // (emails/html.go), and allows all that is kept here.
+// A signature's paste (Look, 1.254.6) keeps its fonts, colours and pictures
+// too: how it looks is what is being copied.
 import { insertHtml } from "./richText";
+
+/** Keep how it looks as well (a signature): fonts, colours, sizes, and each picture as `picture` gives it back (null: left out). */
+export type Look = { picture: (img: Element, doc: Document) => Element | null };
 
 /** Kept as they are (their allowed attributes and styles only). */
 const KEEP = new Set(["TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "P", "BR", "B", "STRONG", "I", "EM", "U", "UL", "OL", "LI", "DIV"]);
@@ -29,6 +34,7 @@ const SIDES = ["border-top", "border-right", "border-bottom", "border-left", "bo
 const TABLE_STYLES = ["border", ...SIDES, "border-collapse", "background-color"];
 const CELL_STYLES = ["border", ...SIDES, "padding", "width", "text-align", "vertical-align", "background-color", "font-weight", "font-style", "text-decoration"];
 const TEXT_STYLES = ["text-align", "font-weight", "font-style", "text-decoration"];
+const LOOK_STYLES = ["color", "background-color", "font-family", "font-size", "line-height", "margin-left", "padding-left"];
 const STYLES: Record<string, string[]> = { TABLE: TABLE_STYLES, TD: CELL_STYLES, TH: CELL_STYLES };
 
 /** A style value that only draws: lengths, words, colours (rgb()/#hex); never url(), expression() or var(). */
@@ -49,7 +55,7 @@ function declarations(style: string): Map<string, string> {
   return out;
 }
 
-const ZERO = /^0(?:\.0*)?(?:px|pt|em|rem|%)?\s*(?:!important)?$/i;
+const ZERO = /^0(?:\.0*)?(?:px|pt|em|rem|cm|mm|in|%)?\s*(?:!important)?$/i;
 
 /**
  * Not shown where it was copied from, nor anything it holds: left out with all
@@ -80,29 +86,37 @@ const systemColours = (value: string) => value
   .replace(/\b(?:window|buttonface|threedface)\b/gi, "white");
 
 /** The styles kept on an element of this kind: only the allowed ones, with values that only draw. */
-function keptStyle(tag: string, style: string): string {
-  const allowed = STYLES[tag] ?? TEXT_STYLES;
+function keptStyle(tag: string, style: string, look: Look | undefined): string {
+  const allowed = [...new Set([...(STYLES[tag] ?? TEXT_STYLES), ...(look && tag !== "TABLE" ? LOOK_STYLES : [])])];
   const d = declarations(style);
   const background = d.get("background");
   if (!d.has("background-color") && background && COLOUR.test(background)) d.set("background-color", background);
   const kept: string[] = [];
   for (const name of allowed) {
-    const value = d.get(name)?.replace(/\s*!important$/i, "");
+    let value = d.get(name)?.replace(/\s*!important$/i, "");
+    if (name === "font-family") value = value?.replace(/["']/g, ""); // "Segoe UI" is a name without its quotes too
     if (value && value.length <= 80 && SAFE_VALUE.test(value)) kept.push(`${name}: ${name === "border" || name === "background-color" ? systemColours(value) : value}`);
   }
   return kept.join("; ");
 }
 
 /** The element's copy with only what is allowed on it; null: unwrap it (keep its words). */
-function copyOf(el: Element, doc: Document): Element | null {
-  const tag = RENAME[el.tagName] ?? el.tagName;
-  const style = keptStyle(tag, el.getAttribute("style") ?? "");
+function copyOf(el: Element, doc: Document, look: Look | undefined): Element | null {
+  const tag = look && el.tagName === "P" && tight(el) ? "DIV" : RENAME[el.tagName] ?? el.tagName;
+  const style = keptStyle(tag, el.getAttribute("style") ?? "", look);
   if (tag === "A") {
     const href = el.getAttribute("href")?.trim() ?? "";
-    if (!/^(?:https:\/\/|mailto:)/i.test(href)) return null;
+    if (!(look ? /^(?:https?:\/\/|mailto:|tel:)/i : /^(?:https:\/\/|mailto:)/i).test(href)) return null;
     const a = doc.createElement("a");
     a.setAttribute("href", href);
+    if (look && style) a.setAttribute("style", style);
     return a;
+  }
+  if (tag === "FONT" && look) { // an older mail app's fonts and colours, as styles
+    const span = doc.createElement("span");
+    const d = [["color", el.getAttribute("color")], ["font-family", el.getAttribute("face")]].filter((x) => x[1]).map(([k, v]) => `${k ?? ""}: ${v ?? ""}`);
+    span.setAttribute("style", [keptStyle("SPAN", d.join(";"), look), style].filter(Boolean).join("; "));
+    return span;
   }
   if (tag === "SPAN") { // a plain container: kept only for its bold, italic or underline
     if (!style) return null;
@@ -126,6 +140,15 @@ function copyOf(el: Element, doc: Document): Element | null {
   return out;
 }
 
+/** A paragraph without room around it, as Outlook's and Word's are: a line here, or a signature's lines would stand far apart. */
+function tight(el: Element): boolean {
+  if (/(?:^|\s)Mso(?:Normal|NoSpacing|PlainText|AutoSig)\b/.test(el.getAttribute("class") ?? "")) return true;
+  const d = declarations(el.getAttribute("style") ?? "");
+  const all = (d.get("margin") ?? "").split(/\s+/);
+  const sides = [d.get("margin-top") ?? all[0], d.get("margin-bottom") ?? all[2] ?? all[0]];
+  return sides.every((v) => v !== undefined && ZERO.test(v));
+}
+
 const XHTML = "http://www.w3.org/1999/xhtml";
 
 /** Left out with all it holds: what runs or loads, hidden, SVG and MathML (their styles and titles are no words), Word's o:p and VML shapes. */
@@ -133,15 +156,22 @@ const dropped = (el: Element) => el.namespaceURI !== XHTML || DROP.has(el.tagNam
   || el.classList.contains("Apple-interchange-newline") /* the browser's mark of a copy ending at a line's end, not a line */ || hidden(el);
 
 /** Copies what is allowed of `from`'s children into `to` (its own words too unless `wordless`). */
-function copyChildren(from: Node, to: Node, doc: Document, words = true): void {
+function copyChildren(from: Node, to: Node, doc: Document, look: Look | undefined, words = true): void {
   for (const node of from.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
       if (words) to.appendChild(doc.createTextNode(node.textContent ?? ""));
       continue;
     }
+    if (look && node instanceof Element && node.tagName === "IMG" && !hidden(node)) {
+      const picture = look.picture(node, doc);
+      if (picture) to.appendChild(picture);
+      continue;
+    }
     if (!(node instanceof Element) || dropped(node)) continue; // comments too
-    const copy = copyOf(node, doc); // other namespaced tags (Word's st1:City) are unwrapped: their words stay
-    copyChildren(node, copy ?? to, doc, !wordless(node));
+    const copy = copyOf(node, doc, look); // other namespaced tags (Word's st1:City) are unwrapped: their words stay
+    copyChildren(node, copy ?? to, doc, look, !wordless(node));
+    // Word's empty line, a paragraph holding only its own mark, is a line still.
+    if (look && copy && /^(?:P|DIV)$/.test(node.tagName) && copy.childNodes.length === 0) copy.appendChild(doc.createElement("br"));
     if (copy) to.appendChild(copy);
   }
 }
@@ -150,13 +180,13 @@ function copyChildren(from: Node, to: Node, doc: Document, words = true): void {
  * The clipboard's HTML as a message may hold it; "" when it holds nothing to
  * show (no words and no table), so the plain text is pasted instead.
  */
-export function pastedHtml(clipboardHtml: string): string {
+export function pastedHtml(clipboardHtml: string, look?: Look): string {
   if (!clipboardHtml.trim()) return "";
   const source = new DOMParser().parseFromString(clipboardHtml, "text/html");
   const doc = document.implementation.createHTMLDocument("");
   const box = doc.createElement("div");
-  copyChildren(source.body, box, doc);
-  if (!box.textContent.trim() && !box.querySelector("table")) return "";
+  copyChildren(source.body, box, doc, look);
+  if (!box.textContent.trim() && !box.querySelector("table, img")) return "";
   return box.innerHTML.trim();
 }
 
