@@ -12400,7 +12400,7 @@ export interface components {
             cvs: components["schemas"]["CvLookedThrough"][];
         };
         /**
-         * @description What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, read as a job.
+         * @description What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, or a blind CV's contact line with the details blanked, read as a job.
          * @enum {string}
          */
         CvContactKind: "phone" | "email" | "linkedin" | "messaging" | "personal";
@@ -12419,7 +12419,7 @@ export interface components {
             to: string;
             /**
              * Format: date-time
-             * @description When the client first opened the link; null when they did not (or it was an email).
+             * @description When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email).
              */
             openedAt: string | null;
         };

@@ -46,17 +46,19 @@ func (q *Queries) ContactLeakByHand(ctx context.Context, documentID string) erro
 }
 
 const contactLeakCleaned = `-- name: ContactLeakCleaned :exec
-UPDATE cv_contact_leak SET status = 'cleaned', clean_document_id = $1, cleaned_at = now()
-WHERE document_id = $2
+UPDATE cv_contact_leak SET status = 'cleaned', clean_document_id = $1, cleaned_at = now(), sent = $2
+WHERE document_id = $3
 `
 
 type ContactLeakCleanedParams struct {
 	CleanDocumentID *string
+	Sent            []byte
 	DocumentID      string
 }
 
+// sent is where it had gone out by then.
 func (q *Queries) ContactLeakCleaned(ctx context.Context, arg ContactLeakCleanedParams) error {
-	_, err := q.db.Exec(ctx, contactLeakCleaned, arg.CleanDocumentID, arg.DocumentID)
+	_, err := q.db.Exec(ctx, contactLeakCleaned, arg.CleanDocumentID, arg.Sent, arg.DocumentID)
 	return err
 }
 
@@ -521,6 +523,19 @@ func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const isCleanedCopy = `-- name: IsCleanedCopy :one
+SELECT EXISTS (SELECT 1 FROM cv_contact_leak WHERE clean_document_id = $1::text)
+`
+
+// Whether HyPlug made this one, taking the details out of another: one that
+// shows some still is a person's to do, never laid out again and again.
+func (q *Queries) IsCleanedCopy(ctx context.Context, documentID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isCleanedCopy, documentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const keepOfficeEdit = `-- name: KeepOfficeEdit :exec
@@ -1295,6 +1310,21 @@ func (q *Queries) SaveStudioCvEdit(ctx context.Context, arg SaveStudioCvEditPara
 		&i.EditedAt,
 	)
 	return i, err
+}
+
+const setContactLeakSent = `-- name: SetContactLeakSent :exec
+UPDATE cv_contact_leak SET sent = $1 WHERE document_id = $2 AND status <> 'cleaned'
+`
+
+type SetContactLeakSentParams struct {
+	Sent       []byte
+	DocumentID string
+}
+
+// Where one that shows them still has gone by now.
+func (q *Queries) SetContactLeakSent(ctx context.Context, arg SetContactLeakSentParams) error {
+	_, err := q.db.Exec(ctx, setContactLeakSent, arg.Sent, arg.DocumentID)
+	return err
 }
 
 const setOfficeEdit = `-- name: SetOfficeEdit :exec

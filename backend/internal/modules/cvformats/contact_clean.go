@@ -14,10 +14,8 @@ package cvformats
 // never the detail.
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
-	"slices"
 	"strings"
 	"time"
 
@@ -43,35 +41,11 @@ const (
 type MadeCV struct {
 	CandidateCV
 	CandidateID, CreatedBy string
-	Binned                 bool
+	BinnedAt               *time.Time
 	MadeAt, Until          time.Time              // until another by its name took its place, or now
+	Sizes                  []int64                // in bytes, of its file and of its PDF copy
 	PDF                    func() ([]byte, error) // nil when it has no PDF copy
 }
-
-// SentCV is once that a CV went out from HyPlug: on a client link, or
-// attached to an email.
-type SentCV struct {
-	How      string     `json:"how"` // link or email
-	At       time.Time  `json:"at"`
-	To       string     `json:"to"` // the client's name, or the address
-	OpenedAt *time.Time `json:"openedAt,omitempty"`
-	By       string     `json:"by"` // the user who sent it
-	// Addresses are everyone an email went to: one only to the candidate or
-	// colleagues did not go to a client.
-	Addresses []string `json:"-"`
-}
-
-// Sent knows where CVs went out from HyPlug (shortlists and emails modules).
-type Sent interface {
-	// SentOut is every time a CV did, found by its id and its files' bytes,
-	// and by its PDF copy's name while it was the candidate's.
-	SentOut(ctx context.Context, tx pgx.Tx, cv MadeCV, files ...[]byte) ([]SentCV, error)
-	// ReplaceCV puts a cleaned CV in the old one's place on client links.
-	ReplaceCV(ctx context.Context, tx pgx.Tx, fromID, toID string) error
-}
-
-// KnowSentWith gives the module where CVs went (wired after both exist).
-func (m *Module) KnowSentWith(s Sent) { m.svc.sent = s }
 
 // checkContacts handles cv.contact_check: the next few formatted CVs, then
 // the job for those after them.
@@ -98,13 +72,13 @@ func (s *Service) checkContacts(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 		logx.From(ctx).Info("formatted cvs looked through for contact details")
 		return nil
 	}
-	agency, err := s.deps.Users.AgencyAddress(ctx, tx)
+	own, err := s.agencyOwn(ctx, tx)
 	if err != nil {
 		return err
 	}
 	ask := api.CvFindContactsJob{After: in.After, Last: cvs[len(cvs)-1].ID, Cvs: []api.CvToLookThrough{}}
 	for _, cv := range cvs {
-		if err := s.addToLookThrough(ctx, tx, job.TenantID, cv, agency, &ask); err != nil {
+		if err := s.addToLookThrough(ctx, tx, job.TenantID, cv, own, &ask); err != nil {
 			return err
 		}
 	}
@@ -123,12 +97,12 @@ func (s *Service) lookOn(ctx context.Context, tx pgx.Tx, tenantID, last string) 
 
 // addToLookThrough adds a formatted CV to those the AI worker looks through,
 // but one known already, or on which the details were asked for.
-func (s *Service) addToLookThrough(ctx context.Context, tx pgx.Tx, tenantID string, cv MadeCV, agency func(string) bool, ask *api.CvFindContactsJob) error {
+func (s *Service) addToLookThrough(ctx context.Context, tx pgx.Tx, tenantID string, cv MadeCV, own agencyOwn, ask *api.CvFindContactsJob) error {
 	q := store.New(tx)
 	if _, err := q.ContactLeak(ctx, cv.ID); !database.IsNoRows(err) {
 		return err
 	}
-	_, reach, err := s.whoseCV(ctx, tx, tenantID, cv.CandidateID)
+	cand, reach, err := s.whoseCV(ctx, tx, tenantID, cv.CandidateID)
 	if err != nil || reach == nil {
 		return err
 	}
@@ -142,14 +116,13 @@ func (s *Service) addToLookThrough(ctx context.Context, tx pgx.Tx, tenantID stri
 	var says map[string]any
 	if run != nil && json.Unmarshal(run.Content, &says) == nil && says != nil {
 		one.Cv.Set(says)
-	} else { // its words are not kept: the file's own, less the agency's own addresses
+	} else { // its words are not kept: the file's own, less the agency's own details
 		text, _ := allText(cv.CandidateCV)
-		one.Text.Set(anyEmailRe.ReplaceAllStringFunc(strings.ToValidUTF8(text, " "), func(e string) string {
-			if agency(e) {
-				return ""
-			}
-			return e
-		}))
+		sent, err := s.deps.Files.ContactsInOwnCVs(ctx, tx, cv.CandidateID)
+		if err != nil {
+			return err
+		}
+		one.Text.Set(own.takenOut(strings.ToValidUTF8(text, " "), theirsOf(cand, sent)))
 	}
 	ask.Cvs = append(ask.Cvs, one)
 	return nil
@@ -215,13 +188,9 @@ func (s *Service) contactsFound(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 		if err != nil {
 			return err
 		}
-		agency, err := s.deps.Users.AgencyAddress(ctx, tx)
-		if err != nil {
-			return err
-		}
 		for _, cv := range cvs {
 			if kinds := shows[cv.ID]; len(kinds) > 0 {
-				if err := s.leakFound(ctx, tx, job.TenantID, cv, kinds, agency); err != nil {
+				if err := s.leakFound(ctx, tx, job.TenantID, cv, kinds); err != nil {
 					return err
 				}
 			}
@@ -245,8 +214,9 @@ func (s *Service) notLookedThrough(ctx context.Context, tx pgx.Tx, job jobqueue.
 }
 
 // leakFound records a CV that shows how to reach the candidate, and has it
-// laid out again where HyPlug can. One deleted that no client has is left.
-func (s *Service) leakFound(ctx context.Context, tx pgx.Tx, tenantID string, cv MadeCV, kinds []api.CvContactKind, agency func(string) bool) error {
+// laid out again where HyPlug can: once, so a clean file that shows some still
+// is a person's to do. One deleted that no client has is left.
+func (s *Service) leakFound(ctx context.Context, tx pgx.Tx, tenantID string, cv MadeCV, kinds []api.CvContactKind) error {
 	q := store.New(tx)
 	if _, err := q.ContactLeak(ctx, cv.ID); !database.IsNoRows(err) {
 		return err // known already
@@ -255,8 +225,12 @@ func (s *Service) leakFound(ctx context.Context, tx pgx.Tx, tenantID string, cv 
 	if err != nil || reach == nil {
 		return err
 	}
-	sent, err := s.sentToClients(ctx, tx, cv, *reach, agency)
-	if err != nil || (cv.Binned && len(sent) == 0) {
+	sent, err := s.sentToClients(ctx, tx, tenantID, []MadeCV{cv}, time.Time{})
+	if err != nil || (cv.BinnedAt != nil && len(sent[cv.ID]) == 0) {
+		return err
+	}
+	again, err := q.IsCleanedCopy(ctx, cv.ID)
+	if err != nil {
 		return err
 	}
 	leak := store.InsertContactLeakParams{
@@ -266,10 +240,10 @@ func (s *Service) leakFound(ctx context.Context, tx pgx.Tx, tenantID string, cv 
 	for i, k := range kinds {
 		leak.Kinds[i] = string(k)
 	}
-	if leak.Sent, err = json.Marshal(sent); err != nil {
+	if leak.Sent, err = asSent(sent[cv.ID]); err != nil {
 		return err
 	}
-	if !cv.Binned {
+	if cv.BinnedAt == nil && !again {
 		run, err := s.madeBy(ctx, q, cv)
 		if err != nil {
 			return err
@@ -284,35 +258,6 @@ func (s *Service) leakFound(ctx context.Context, tx pgx.Tx, tenantID string, cv 
 		}
 	}
 	return q.InsertContactLeak(ctx, leak)
-}
-
-// sentToClients is where a CV went out from HyPlug: not to the candidate
-// themselves, nor to a colleague.
-func (s *Service) sentToClients(ctx context.Context, tx pgx.Tx, cv MadeCV, reach api.StudioCvIdentity, agency func(string) bool) ([]SentCV, error) {
-	var files [][]byte
-	for _, read := range []func() ([]byte, error){cv.File, cv.PDF} {
-		if read == nil {
-			continue
-		}
-		if data, err := read(); err == nil && len(data) > 0 { // one that cannot be read was logged; no email can be told by it
-			files = append(files, data)
-		}
-	}
-	all, err := s.sent.SentOut(ctx, tx, cv, files...)
-	out := []SentCV{}
-	for _, one := range all {
-		if one.How == "email" {
-			outside := slices.DeleteFunc(slices.Clone(one.Addresses), func(a string) bool {
-				return agency(a) || slices.Contains(strings.Split(strings.ToLower(reach.Email), ", "), strings.ToLower(strings.TrimSpace(a)))
-			})
-			if len(outside) == 0 {
-				continue
-			}
-			one.To = cmp.Or(one.To, strings.Join(outside, ", "))
-		}
-		out = append(out, one)
-	}
-	return out, err
 }
 
 // startCleaning has a CV laid out again without the details and returns
@@ -406,12 +351,27 @@ func (s *Service) cleanNow(ctx context.Context, tx pgx.Tx, q *store.Queries, lea
 	if err != nil {
 		return false, err
 	}
-	return len(contactsIn(fileText(contents), theirsOf(cand, own), func(string) bool { return false })) == 0, nil
+	return len(contactsIn(fileText(contents), theirsOf(cand, own))) == 0, nil
 }
 
-// cleaned records that a clean file took a CV's place, on client links too.
-func (s *Service) cleaned(ctx context.Context, tx pgx.Tx, q *store.Queries, leak *leaking, documentID string) error {
-	if err := q.ContactLeakCleaned(ctx, store.ContactLeakCleanedParams{DocumentID: leak.DocumentID, CleanDocumentID: &documentID}); err != nil {
+// sentBefore is where a leaking CV went out, looked up the moment a clean file
+// takes its place: a client may have opened their link since it was found.
+func (s *Service) sentBefore(ctx context.Context, tx pgx.Tx, tenantID string, leak *leaking) ([]byte, error) {
+	cvs, err := s.deps.Files.FormattedCVs(ctx, tx, []string{leak.DocumentID})
+	if err != nil || len(cvs) == 0 {
+		return leak.Sent, err
+	}
+	sent, err := s.sentToClients(ctx, tx, tenantID, cvs, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	return asSent(sent[leak.DocumentID])
+}
+
+// cleaned records that a clean file took a CV's place, on client links too,
+// and where it had gone by then (sentBefore).
+func (s *Service) cleaned(ctx context.Context, tx pgx.Tx, q *store.Queries, leak *leaking, documentID string, sent []byte) error {
+	if err := q.ContactLeakCleaned(ctx, store.ContactLeakCleanedParams{DocumentID: leak.DocumentID, CleanDocumentID: &documentID, Sent: sent}); err != nil {
 		return err
 	}
 	if err := s.sent.ReplaceCV(ctx, tx, leak.DocumentID, documentID); err != nil {

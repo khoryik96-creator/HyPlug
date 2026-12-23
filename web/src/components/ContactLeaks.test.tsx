@@ -46,6 +46,15 @@ describe("formatted CVs that showed contact details", () => {
     expect(within(second).queryByRole("button"), "nothing to mark while it is being cleaned").toBeNull();
   });
 
+  it("claims no more of a link than was known when the CV was cleaned or deleted", async () => {
+    const link = (openedAt: string | null) => [{ how: "link" as const, at: "2026-12-05T02:00:00Z", to: "Bluewater Logistics", openedAt }];
+    shown([leak(1, { status: "deleted", shows: ["personal"], sent: link(null) }), leak(2, { sent: link("2026-12-06T02:00:00Z") }), leak(3), leak(4)]);
+    expect(await screen.findByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened before it was deleted")).toBeTruthy();
+    expect(screen.getByText("Showed their personal details or a blanked contact line")).toBeTruthy();
+    expect(screen.getByText("Client link to Bluewater Logistics, 5 Dec 2026: opened 6 Dec 2026")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear the 2 cleaned with no client known" }), "not the one a client opened in time").toBeTruthy();
+  });
+
   it("is not there when no CV showed any", async () => {
     const { get } = shown([]);
     await waitFor(() => { expect(get).toHaveBeenCalled(); });
@@ -59,7 +68,7 @@ describe("formatted CVs that showed contact details", () => {
     expect(await screen.findAllByRole("listitem")).toHaveLength(5);
     fireEvent.click(screen.getByRole("button", { name: "Show all 8" }));
     expect(document.querySelectorAll(".leaks-row")).toHaveLength(8);
-    expect(screen.getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened, and it now shows the clean CV")).toBeTruthy();
+    expect(screen.getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened before it was cleaned, so it shows the clean CV")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Done with Agency CV 1.docx" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/formatted-cvs/contact-leaks/done", { body: { documentIds: ["doc_1"] } }); });
     fireEvent.click(await screen.findByRole("button", { name: "Clear the 6 cleaned with no client known" }));

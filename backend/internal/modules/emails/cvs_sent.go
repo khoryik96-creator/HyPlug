@@ -8,8 +8,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"os"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -121,51 +123,77 @@ type FileEmailed struct {
 	ContactID *string  // the contact it went to, when it was one
 	Addresses []string // everyone it went to, copies too
 	At        time.Time
+	MadeAt    time.Time // when it was written: At, but for one that waited to be sent
 }
 
 // CVOut is a candidate's CV to look for among the emails sent.
 type CVOut struct {
-	CandidateID string
-	Files       [][]byte // the CV's file, and its PDF copy
+	ID, CandidateID string
+	Sizes           []int64                  // of its file, and of its PDF copy
+	Files           []func() ([]byte, error) // reads them (one that cannot be read tells of no email)
 	// PDFName is its PDF copy's, from MadeAt Until another took its place: the
 	// copy may have been made again since it was emailed ("": it has none).
 	PDFName       string
 	MadeAt, Until time.Time
 }
 
-// EmailsWithCV returns the emails sent from HyPlug that carried a CV, its
-// files told byte for byte (attached from the ATS, or downloaded and attached
-// again) or its PDF copy by name, the oldest first, in the caller's
-// transaction.
-func (m *Module) EmailsWithCV(ctx context.Context, tx pgx.Tx, cv CVOut) ([]FileEmailed, error) {
-	sizes := make([]int32, 0, len(cv.Files))
-	for _, f := range cv.Files {
-		sizes = append(sizes, int32(len(f))) //nolint:gosec // an attachment is at most 10 MB
+// carried tells whether an attachment is the CV: its PDF copy by name while it
+// was the candidate's CV, or one of its files byte for byte (data reads the
+// attachment's), attached from the ATS, or downloaded and attached again.
+func (cv CVOut) carried(a store.AttachmentsLikeCVsRow, data func() ([]byte, error)) (bool, error) {
+	if cv.PDFName != "" && a.FileName == cv.PDFName && slices.Contains(a.CvCandidateIds, cv.CandidateID) && !a.CreatedAt.Before(cv.MadeAt) && a.CreatedAt.Before(cv.Until) {
+		return true, nil
 	}
-	rows, err := store.New(tx).EmailsWithCVFile(ctx, store.EmailsWithCVFileParams{
-		Sizes: sizes, CandidateID: cv.CandidateID, PdfName: cv.PDFName, MadeAt: cv.MadeAt, Until: cv.Until,
-	})
+	if !slices.Contains(cv.Sizes, int64(a.SizeBytes)) {
+		return false, nil
+	}
+	attached, err := data()
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return slices.ContainsFunc(cv.Files, func(read func() ([]byte, error)) bool {
+		file, unread := read()
+		return unread == nil && len(file) > 0 && bytes.Equal(file, attached)
+	}), err
+}
+
+// EmailsWithCVs returns the emails sent from HyPlug since a moment that
+// carried some CVs, by the CV's id, the oldest first, in the caller's
+// transaction.
+func (m *Module) EmailsWithCVs(ctx context.Context, tx pgx.Tx, cvs []CVOut, since time.Time) (map[string][]FileEmailed, error) {
+	like := store.AttachmentsLikeCVsParams{Since: since, Sizes: []int32{}, PdfNames: []string{}, CandidateIds: []string{}}
+	for _, cv := range cvs {
+		for _, n := range cv.Sizes {
+			like.Sizes = append(like.Sizes, int32(min(n, math.MaxInt32))) //nolint:gosec // bounded
+		}
+		if cv.PDFName != "" {
+			like.PdfNames, like.CandidateIds = append(like.PdfNames, cv.PDFName), append(like.CandidateIds, cv.CandidateID)
+		}
+	}
+	rows, err := store.New(tx).AttachmentsLikeCVs(ctx, like)
 	if err != nil {
 		return nil, err
 	}
-	var out []FileEmailed
-	seen := map[string]bool{}
+	out := map[string][]FileEmailed{}
+	seen := map[[2]string]bool{}
 	for _, r := range rows {
-		if seen[r.ID] {
-			continue
-		}
-		if !r.Named {
-			data, err := m.service.read(r.StorageKey)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return nil, err
-			}
-			if err != nil || !slices.ContainsFunc(cv.Files, func(f []byte) bool { return bytes.Equal(f, data) }) {
+		data := sync.OnceValues(func() ([]byte, error) { return m.service.read(r.StorageKey) })
+		for _, cv := range cvs {
+			if seen[[2]string{cv.ID, r.ID}] {
 				continue
 			}
+			carried, err := cv.carried(r, data)
+			if err != nil {
+				return nil, err
+			}
+			if carried {
+				seen[[2]string{cv.ID, r.ID}] = true
+				out[cv.ID] = append(out[cv.ID], FileEmailed{SenderID: r.SentBy, ContactID: r.ContactID, Addresses: r.Addresses, At: r.At, MadeAt: r.CreatedAt})
+			}
 		}
-		seen[r.ID] = true
-		out = append(out, FileEmailed{SenderID: r.SentBy, ContactID: r.ContactID, Addresses: r.Addresses, At: r.At})
 	}
-	slices.SortStableFunc(out, func(a, b FileEmailed) int { return a.At.Compare(b.At) })
+	for _, found := range out {
+		slices.SortStableFunc(found, func(a, b FileEmailed) int { return a.At.Compare(b.At) })
+	}
 	return out, nil
 }

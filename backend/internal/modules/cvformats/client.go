@@ -127,9 +127,9 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 		return out, err
 	}
 	who := theirsOf(cand, sent)
-	var agency func(string) bool
+	var own agencyOwn
 	if len(rows) > 0 {
-		if agency, err = m.svc.deps.Users.AgencyAddress(ctx, tx); err != nil {
+		if own, err = m.svc.agencyOwn(ctx, tx); err != nil {
 			return out, err
 		}
 	}
@@ -147,7 +147,7 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 		item.Shows = showsOf(item.Text, who)
 		item.Shows.Salary = item.Shows.Salary || row.IncludeSalary
 		if here { // HyPlug wrote it: any way to reach someone on it is the candidate's, but for the agency's own
-			item.Shows = item.Shows.with(contactsIn(item.Text, who, agency))
+			item.Shows = item.Shows.with(contactsIn(own.takenOut(item.Text, who), who))
 		}
 		out.Items = append(out.Items, item)
 	}

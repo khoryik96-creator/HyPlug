@@ -64,6 +64,75 @@ func (q *Queries) AttachToEmail(ctx context.Context, arg AttachToEmailParams) (i
 	return result.RowsAffected(), nil
 }
 
+const attachmentsLikeCVs = `-- name: AttachmentsLikeCVs :many
+SELECT a.storage_key, a.file_name, a.size_bytes, e.id, e.sent_by, e.contact_id, e.cv_candidate_ids, e.created_at,
+  (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
+FROM email_attachment a JOIN email e ON e.id = a.email_id
+WHERE e.status <> 'failed' AND e.created_at >= $1::timestamptz
+  AND (a.size_bytes = ANY($2::integer[]) OR (a.file_name = ANY($3::text[]) AND e.cv_candidate_ids && $4::text[]))
+ORDER BY (a.file_name = ANY($3::text[])) DESC, e.id DESC LIMIT 1000
+`
+
+type AttachmentsLikeCVsParams struct {
+	Since        time.Time
+	Sizes        []int32
+	PdfNames     []string
+	CandidateIds []string
+}
+
+type AttachmentsLikeCVsRow struct {
+	StorageKey     string
+	FileName       string
+	SizeBytes      int32
+	ID             string
+	SentBy         string
+	ContactID      *string
+	CvCandidateIds []string
+	CreatedAt      time.Time
+	Addresses      []string
+	At             time.Time
+}
+
+// The attachments sent since a moment that may be one of some CVs: of the size
+// of one's file or its PDF copy (cvs_sent.go compares them byte for byte), or
+// by the name of one's PDF copy on an email with that candidate's CV: a PDF
+// copy is made again at times.
+func (q *Queries) AttachmentsLikeCVs(ctx context.Context, arg AttachmentsLikeCVsParams) ([]AttachmentsLikeCVsRow, error) {
+	rows, err := q.db.Query(ctx, attachmentsLikeCVs,
+		arg.Since,
+		arg.Sizes,
+		arg.PdfNames,
+		arg.CandidateIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AttachmentsLikeCVsRow
+	for rows.Next() {
+		var i AttachmentsLikeCVsRow
+		if err := rows.Scan(
+			&i.StorageKey,
+			&i.FileName,
+			&i.SizeBytes,
+			&i.ID,
+			&i.SentBy,
+			&i.ContactID,
+			&i.CvCandidateIds,
+			&i.CreatedAt,
+			&i.Addresses,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const beginEmailDelivery = `-- name: BeginEmailDelivery :execrows
 UPDATE email SET delivery_attempted_at = now()
 WHERE id = $1 AND status = 'queued' AND delivery_attempted_at IS NULL
@@ -391,74 +460,6 @@ func (q *Queries) EmailStates(ctx context.Context, ids []string) ([]EmailStatesR
 			&i.ID,
 			&i.Status,
 			&i.Error,
-			&i.At,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const emailsWithCVFile = `-- name: EmailsWithCVFile :many
-WITH found AS (
-  SELECT a.storage_key, a.email_id, (a.file_name = $1::text AND e.cv_candidate_ids @> ARRAY[$2::text]
-    AND e.created_at >= $3::timestamptz AND e.created_at < $4::timestamptz)::boolean AS named, a.size_bytes = ANY($5::integer[]) AS sized
-  FROM email_attachment a JOIN email e ON e.id = a.email_id
-  WHERE e.status <> 'failed'
-)
-SELECT f.storage_key, f.named, e.id, e.sent_by, e.contact_id, (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
-FROM found f JOIN email e ON e.id = f.email_id
-WHERE f.named OR f.sized
-ORDER BY f.named DESC, e.id LIMIT 500
-`
-
-type EmailsWithCVFileParams struct {
-	PdfName     string
-	CandidateID string
-	MadeAt      time.Time
-	Until       time.Time
-	Sizes       []int32
-}
-
-type EmailsWithCVFileRow struct {
-	StorageKey string
-	Named      bool
-	ID         string
-	SentBy     string
-	ContactID  *string
-	Addresses  []string
-	At         time.Time
-}
-
-// The emails with an attachment of one of these sizes, to look in for a CV's
-// own file (cvs_sent.go: byte for byte), and those that carried its PDF copy
-// (named) while it was the candidate's CV: a PDF copy is made again at times.
-func (q *Queries) EmailsWithCVFile(ctx context.Context, arg EmailsWithCVFileParams) ([]EmailsWithCVFileRow, error) {
-	rows, err := q.db.Query(ctx, emailsWithCVFile,
-		arg.PdfName,
-		arg.CandidateID,
-		arg.MadeAt,
-		arg.Until,
-		arg.Sizes,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EmailsWithCVFileRow
-	for rows.Next() {
-		var i EmailsWithCVFileRow
-		if err := rows.Scan(
-			&i.StorageKey,
-			&i.Named,
-			&i.ID,
-			&i.SentBy,
-			&i.ContactID,
-			&i.Addresses,
 			&i.At,
 		); err != nil {
 			return nil, err

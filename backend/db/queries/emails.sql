@@ -300,17 +300,14 @@ INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate,
 WHERE EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = x->>'email_id') OR EXISTS (SELECT 1 FROM email e WHERE e.id = x->>'email_id')
 ON CONFLICT DO NOTHING;
 
--- The emails with an attachment of one of these sizes, to look in for a CV's
--- own file (cvs_sent.go: byte for byte), and those that carried its PDF copy
--- (named) while it was the candidate's CV: a PDF copy is made again at times.
--- name: EmailsWithCVFile :many
-WITH found AS (
-  SELECT a.storage_key, a.email_id, (a.file_name = @pdf_name::text AND e.cv_candidate_ids @> ARRAY[@candidate_id::text]
-    AND e.created_at >= @made_at::timestamptz AND e.created_at < @until::timestamptz)::boolean AS named, a.size_bytes = ANY(@sizes::integer[]) AS sized
-  FROM email_attachment a JOIN email e ON e.id = a.email_id
-  WHERE e.status <> 'failed'
-)
-SELECT f.storage_key, f.named, e.id, e.sent_by, e.contact_id, (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
-FROM found f JOIN email e ON e.id = f.email_id
-WHERE f.named OR f.sized
-ORDER BY f.named DESC, e.id LIMIT 500;
+-- The attachments sent since a moment that may be one of some CVs: of the size
+-- of one's file or its PDF copy (cvs_sent.go compares them byte for byte), or
+-- by the name of one's PDF copy on an email with that candidate's CV: a PDF
+-- copy is made again at times.
+-- name: AttachmentsLikeCVs :many
+SELECT a.storage_key, a.file_name, a.size_bytes, e.id, e.sent_by, e.contact_id, e.cv_candidate_ids, e.created_at,
+  (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
+FROM email_attachment a JOIN email e ON e.id = a.email_id
+WHERE e.status <> 'failed' AND e.created_at >= @since::timestamptz
+  AND (a.size_bytes = ANY(@sizes::integer[]) OR (a.file_name = ANY(@pdf_names::text[]) AND e.cv_candidate_ids && @candidate_ids::text[]))
+ORDER BY (a.file_name = ANY(@pdf_names::text[])) DESC, e.id DESC LIMIT 1000;

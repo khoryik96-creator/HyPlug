@@ -4299,7 +4299,7 @@ class CvSentOut(BaseModel):
     openedAt: Annotated[
         AwareDatetime | None,
         Field(
-            description="When the client first opened the link; null when they did not (or it was an email)."
+            description="When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)."
         ),
     ]
 

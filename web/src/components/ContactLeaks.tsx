@@ -12,7 +12,7 @@ import "./contact-leaks.css";
 
 type Leak = Schemas["CvContactLeak"];
 
-const KIND: Record<Schemas["CvContactKind"], string> = { phone: "phone", email: "email", linkedin: "LinkedIn", messaging: "messaging or profile link", personal: "home address or other personal details" };
+const KIND: Record<Schemas["CvContactKind"], string> = { phone: "phone", email: "email", linkedin: "LinkedIn", messaging: "messaging or profile link", personal: "personal details or a blanked contact line" };
 const STATUS: Record<Schemas["CvContactLeakStatus"], string> = { by_hand: "To do by hand", cleaning: "Being cleaned", cleaned: "Cleaned", deleted: "Deleted since" };
 const SHOWN = 5;
 
@@ -21,8 +21,13 @@ const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).jo
 /** "Client link to Northwind Trading, 3 Dec 2026: opened 4 Dec 2026". */
 function sentText(l: Leak, s: Schemas["CvSentOut"]): string {
   if (s.how === "email") return `Emailed to ${s.to}, ${added(s.at)}`;
-  return `Client link to ${s.to}, ${added(s.at)}: ${s.openedAt ? `opened ${added(s.openedAt)}` : `not opened${inTime(l, s) ? ", and it now shows the clean CV" : " yet"}`}`;
+  return `Client link to ${s.to}, ${added(s.at)}: ${s.openedAt ? `opened ${added(s.openedAt)}` : UNOPENED[l.status]}`;
 }
+
+/** A link not opened while the CV on it showed the details (whether it was since is no matter). */
+const UNOPENED: Record<Schemas["CvContactLeakStatus"], string> = {
+  by_hand: "not opened yet", cleaning: "not opened yet", cleaned: "not opened before it was cleaned, so it shows the clean CV", deleted: "not opened before it was deleted",
+};
 
 /** Cleaned before the client opened their link, so they never had the details. */
 const inTime = (l: Leak, s: Schemas["CvSentOut"]) => l.status === "cleaned" && s.how === "link" && !s.openedAt;

@@ -59,6 +59,9 @@ type Deps struct {
 		// Bin; a CV the candidate sent, tagged formatted, back among their own: DOCUMENT_LIMIT or
 		// FILE_LIMIT when it does not fit, nothing changed).
 		ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (string, func(), error)
+		// CleanFormatted is ReplaceFormatted for one HyPlug made again by itself: it keeps the place
+		// the one replaced had among the candidate's CVs, no newer than one made since.
+		CleanFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (string, func(), error)
 		// FormattedName is a formatted CV's file name.
 		FormattedName(ctx context.Context, tx pgx.Tx, documentID string) (string, error)
 		// RenameFormatted gives one a new file name and returns the name it had.
@@ -73,8 +76,9 @@ type Deps struct {
 	}
 	Users interface {
 		UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
-		// AgencyAddress tells an email address of the company's own team.
-		AgencyAddress(ctx context.Context, tx pgx.Tx) (func(email string) bool, error)
+		// AgencyAddress tells an email address of the company's own: its team's,
+		// one of also, or at the domain of one of them.
+		AgencyAddress(ctx context.Context, tx pgx.Tx, also []string) (func(email string) bool, error)
 	}
 	// SourceCVs gives a CV to format CV Studio's way and a signed link to it (documents module).
 	SourceCVs interface {
@@ -97,6 +101,8 @@ type Deps struct {
 		FormattedOwner(ctx context.Context, tx pgx.Tx, documentID string) (candidateID, source string, err error)
 		// FormattedCVsAfter is up to limit formatted CVs after one, by id, those in the Bin too.
 		FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string, limit int) ([]MadeCV, error)
+		// FormattedCVs are those of some formatted CVs not deleted for good, those in the Bin too, without their text.
+		FormattedCVs(ctx context.Context, tx pgx.Tx, ids []string) ([]MadeCV, error)
 		// StillThere is which CVs are, not deleted nor in the Bin.
 		StillThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 	}

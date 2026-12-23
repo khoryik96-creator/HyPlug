@@ -3,6 +3,7 @@ package cvformats
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -69,7 +70,7 @@ func TestWhatAFormattedCVShowsOfHowToReachTheCandidate(t *testing.T) {
 		"Office hours 0900 to 1800":                    nil,
 		"Reference no. 20230101 to 20230131":           nil,
 	} {
-		assert.Equal(t, want, contactsIn(text, dana(), bluewaters), text)
+		assert.Equal(t, want, contactsIn(agencyOwn{address: bluewaters}.takenOut(text, dana()), dana()), text)
 	}
 }
 
@@ -82,4 +83,43 @@ func TestADatesCellThatIsReallyAPhone(t *testing.T) {
 	} {
 		assert.Equal(t, want, numberNotDate(text), text)
 	}
+}
+
+// What the agency's own Word template says is the agency's, however the CV
+// has it: not the candidate's, unless it is theirs.
+func TestWhatTheAgencysTemplateSaysIsTheAgencys(t *testing.T) {
+	own := agencyOwn{address: bluewaters, says: map[string]bool{}}
+	for _, said := range saidIn("{{name}} {{phone}}\nTel +60 3-2161 0000 | hello@contoh-talent.example | https://www.linkedin.com/in/contoh-talent/\n" +
+		"WhatsApp wa.me/60321610000 | Telegram @contoh_talent | dana.lim@example.com") {
+		own.says[said] = true
+	}
+	for text, want := range map[string]string{
+		"Tel (+60) 3 2161 0000 | Hello@Contoh-Talent.example": "Tel   |  ",
+		"linkedin.com/in/contoh-talent | wa.me/60321610000":   "  |  ",
+		"Telegram: @contoh_talent":                            "Telegram:  ",
+		"mei@bluewater.example":                               " ",
+		// Not on it, or the candidate's own.
+		"+60 3-2161 0001 | linkedin.com/in/contoh-talent-2": "+60 3-2161 0001 | linkedin.com/in/contoh-talent-2",
+		"dana.lim@example.com":                              "dana.lim@example.com",
+		"2019 to 2021 | 03/2019 - 05/2021":                  "2019 to 2021 | 03/2019 - 05/2021",
+	} {
+		assert.Equal(t, want, own.takenOut(text, dana()), text)
+	}
+	hers := theirs{id: redact.IdentityOf("Dana Lim", "dana@bluewater.example", "")}
+	assert.Equal(t, "dana@bluewater.example", own.takenOut("dana@bluewater.example", hers), "a colleague once, a candidate now")
+}
+
+// A CV's sends as they were when it was found, brought up to date.
+func TestWhereACVWentIsBroughtUpToDate(t *testing.T) {
+	at := func(day int) time.Time { return time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC) }
+	opened := at(24)
+	link := SentCV{How: "link", At: at(3), To: "Northwind Trading Sdn Bhd", By: "mei"}
+	email := SentCV{How: "email", At: at(4), To: "hr@example.com", By: "mei", MadeAt: at(4)}
+	openedLink, newLink := link, SentCV{How: "link", At: at(25), To: "Bluewater Logistics", By: "arif"}
+	openedLink.OpenedAt = &opened
+	newEmail := SentCV{How: "email", At: at(26), To: "hr@example.com", By: "arif", MadeAt: at(26)}
+	sentLate := SentCV{How: "email", At: at(24), To: "hr@example.com", By: "mei", MadeAt: at(4)} // the first, which waited to be sent
+	assert.Equal(t, []SentCV{openedLink, newLink, email, newEmail},
+		broughtUpToDate([]SentCV{link, email}, []SentCV{openedLink, newLink, sentLate, newEmail}, at(23)))
+	assert.Equal(t, []SentCV{link, email}, broughtUpToDate([]SentCV{link, email}, nil, at(23)), "the link's job is gone: it had gone out all the same")
 }

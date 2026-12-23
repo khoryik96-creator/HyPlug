@@ -12,6 +12,7 @@ import { AttachedFiles, attachmentProblem, useEmailAttach } from "./clientEmail/
 import { ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
 import { useCandidatePackages } from "./clientEmail/useCandidatePackages";
 import { useSpokenEmail } from "./dictation/useSpokenEmail";
+import { CvContactWarnings } from "./shortlists/CvContactWarnings";
 import { RichEditor } from "./clientEmail/RichEditor";
 import { unsigned, useStartSigned, withUnsigned } from "./clientEmail/useStartSigned";
 import { hasSignature } from "./outlook/outlookSignature";
@@ -285,7 +286,8 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
           Fill in before sending: {unfilled.map((k) => `[${k}]`).join(", ")}
         </p>
       )}
-      <div className="full"><AttachedFiles uploads={uploads} onUploads={setUploads} others={list.cvs.length}/></div>
+      <div className="full"><AttachedFiles uploads={uploads} onUploads={setUploads} others={list.cvs.length}/>
+        {contactId && <CvContactWarnings cvs={list.attached.map((p) => ({ candidateId: p.doc.candidateId, documentId: p.doc.id, who: p.who }))} />}</div>
       <ErrorMessage error={show.error}/>
       {preview && <div className="email-preview full" aria-label="Email preview"><strong>{preview.subject}</strong><div ref={previewBox} dangerouslySetInnerHTML={{__html:preview.bodyHtml}}/>{preview.missing.length>0 && <p className="warning">Fill in: {preview.missing.join(", ")}</p>}</div>}
       <SaveError error={send.error} shown={[]} onReload={()=>{packages.clear();void list.refresh();send.reset();}} reloadLabel="Refresh candidate details (your message is kept)" />

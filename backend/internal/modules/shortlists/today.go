@@ -43,16 +43,17 @@ type CVLink struct {
 	OpenedAt         *time.Time // the client's first visit
 }
 
-// LinksWithCV returns the links a CV is or was on, revoked and expired ones
-// too, the oldest first, in the caller's transaction.
-func (m *Module) LinksWithCV(ctx context.Context, tx pgx.Tx, documentID string) ([]CVLink, error) {
-	rows, err := store.New(tx).LinksWithCV(ctx, documentID)
-	out := make([]CVLink, len(rows))
-	for i, r := range rows {
-		out[i] = CVLink{JobID: r.JobID, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, OpenedAt: r.OpenedAt}
+// LinksWithCVs returns the links some CVs are or were on, by the CV's id,
+// revoked and expired ones too, the oldest first, in the caller's transaction.
+func (m *Module) LinksWithCVs(ctx context.Context, tx pgx.Tx, documentIDs []string) (map[string][]CVLink, error) {
+	rows, err := store.New(tx).LinksWithCVs(ctx, documentIDs)
+	out := map[string][]CVLink{}
+	for _, r := range rows {
+		l := CVLink{JobID: r.JobID, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, OpenedAt: r.OpenedAt}
 		if r.EmailedTo != nil {
-			out[i].EmailedTo = *r.EmailedTo
+			l.EmailedTo = *r.EmailedTo
 		}
+		out[r.DocumentID] = append(out[r.DocumentID], l)
 	}
 	return out, err
 }

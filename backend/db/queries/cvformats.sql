@@ -227,6 +227,11 @@ ON CONFLICT (tenant_id, document_id) DO NOTHING;
 -- name: ContactLeak :one
 SELECT * FROM cv_contact_leak WHERE document_id = @document_id;
 
+-- Whether HyPlug made this one, taking the details out of another: one that
+-- shows some still is a person's to do, never laid out again and again.
+-- name: IsCleanedCopy :one
+SELECT EXISTS (SELECT 1 FROM cv_contact_leak WHERE clean_document_id = @document_id::text);
+
 -- Whether CVs are being laid out again without the details: the next few wait for them.
 -- name: ContactLeaksBeingCleaned :one
 SELECT count(*) FROM cv_contact_leak WHERE status = 'cleaning' AND cleaning_since > @since::timestamptz;
@@ -238,9 +243,14 @@ UPDATE cv_contact_leak SET status = 'by_hand' WHERE status = 'cleaning' AND clea
 -- name: ContactLeakByHand :exec
 UPDATE cv_contact_leak SET status = 'by_hand' WHERE document_id = @document_id AND status = 'cleaning';
 
+-- sent is where it had gone out by then.
 -- name: ContactLeakCleaned :exec
-UPDATE cv_contact_leak SET status = 'cleaned', clean_document_id = @clean_document_id, cleaned_at = now()
+UPDATE cv_contact_leak SET status = 'cleaned', clean_document_id = @clean_document_id, cleaned_at = now(), sent = @sent
 WHERE document_id = @document_id;
+
+-- Where one that shows them still has gone by now.
+-- name: SetContactLeakSent :exec
+UPDATE cv_contact_leak SET sent = @sent WHERE document_id = @document_id AND status <> 'cleaned';
 
 -- Not done yet, the newest first.
 -- name: OpenContactLeaks :many

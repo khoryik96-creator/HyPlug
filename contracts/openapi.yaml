@@ -18838,7 +18838,7 @@ components:
     CvContactKind:
       type: string
       description: >-
-        What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, read as a job.
+        What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, or a blind CV's contact line with the details blanked, read as a job.
       enum: [phone, email, linkedin, messaging, personal]
     CvContactLeakStatus:
       type: string
@@ -18853,7 +18853,7 @@ components:
         how: {type: string, enum: [link, email]}
         at: {type: string, format: date-time}
         to: {type: string, description: "The client: the company's name, or the address when HyPlug has no company for it."}
-        openedAt: {type: string, format: date-time, nullable: true, description: When the client first opened the link; null when they did not (or it was an email).}
+        openedAt: {type: string, format: date-time, nullable: true, description: "When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)."}
     CvContactLeak:
       type: object
       required: [documentId, candidateId, candidateName, fileName, shows, status, sent, foundAt]

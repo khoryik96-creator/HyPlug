@@ -376,34 +376,36 @@ func (q *Queries) JobShortlists(ctx context.Context, jobID string) ([]ClientShor
 	return items, nil
 }
 
-const linksWithCV = `-- name: LinksWithCV :many
-SELECT DISTINCT s.id, s.job_id, s.emailed_to, s.created_by, s.created_at, s.opened_at
+const linksWithCVs = `-- name: LinksWithCVs :many
+SELECT DISTINCT c.document_id::text AS document_id, s.id, s.job_id, s.emailed_to, s.created_by, s.created_at, s.opened_at
 FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
-WHERE c.document_id = $1::text
-ORDER BY s.created_at, s.id LIMIT 100
+WHERE c.document_id = ANY($1::text[])
+ORDER BY s.created_at, s.id LIMIT 5000
 `
 
-type LinksWithCVRow struct {
-	ID        string
-	JobID     string
-	EmailedTo *string
-	CreatedBy string
-	CreatedAt time.Time
-	OpenedAt  *time.Time
+type LinksWithCVsRow struct {
+	DocumentID string
+	ID         string
+	JobID      string
+	EmailedTo  *string
+	CreatedBy  string
+	CreatedAt  time.Time
+	OpenedAt   *time.Time
 }
 
-// The links a CV is or was on: when each was made, who made it and for whom,
-// and when the client first opened it (cvformats: a CV that showed contact details).
-func (q *Queries) LinksWithCV(ctx context.Context, documentID string) ([]LinksWithCVRow, error) {
-	rows, err := q.db.Query(ctx, linksWithCV, documentID)
+// The links some CVs are or were on: when each was made, who made it and for
+// whom, and when the client first opened it (cvformats: CVs that showed contact details).
+func (q *Queries) LinksWithCVs(ctx context.Context, documentIds []string) ([]LinksWithCVsRow, error) {
+	rows, err := q.db.Query(ctx, linksWithCVs, documentIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []LinksWithCVRow
+	var items []LinksWithCVsRow
 	for rows.Next() {
-		var i LinksWithCVRow
+		var i LinksWithCVsRow
 		if err := rows.Scan(
+			&i.DocumentID,
 			&i.ID,
 			&i.JobID,
 			&i.EmailedTo,

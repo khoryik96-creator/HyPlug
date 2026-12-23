@@ -320,7 +320,9 @@ func TestABlindFormattedCVStaysBlindWhenItIsCleaned(t *testing.T) {
 	var asked api.CvRenderStudioJob
 	require.NoError(t, json.Unmarshal(job.Payload, &asked))
 	assert.Equal(t, "Dana Lim", asked.Identity.MustGet().Name, "whose name must not be in it")
-	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(t, job, simpleDocx(t, "CANDIDATE | Senior Accountant"), ""))
+	done := rendered(t, job, simpleDocx(t, "CANDIDATE | Senior Accountant"), "")
+	done.Cv = nullable.NewNullableWithValue(studioContent("Accountant."))
+	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, done)
 	leaks := a.contactLeaks(token)
 	require.Len(t, leaks, 1)
 	assert.Equal(t, api.CvContactLeakStatusCleaned, leaks[0].Status)

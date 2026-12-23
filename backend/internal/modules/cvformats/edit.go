@@ -261,19 +261,24 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 			return fail("This blind CV would show the candidate's " + strings.Join(leaks, " and ") + ": take it out and save again.")
 		}
 	}
-	clean := false
-	if leak != nil {
-		if clean, err = s.cleanNow(ctx, tx, q, leak, docx, cand); err != nil {
-			return err
-		}
-		if leak.ours && !clean {
-			return fail("It still shows the candidate's contact details.")
-		}
-	}
 	var content []byte // what the file says, where the worker took something out of the edit
 	if cv, err := r.Cv.Get(); err == nil && cv != nil {
 		if content, err = json.Marshal(cv); err != nil {
 			return err
+		}
+	}
+	clean, sent := false, []byte(nil)
+	if leak != nil {
+		if clean, err = s.cleanNow(ctx, tx, q, leak, docx, cand); err != nil {
+			return err
+		}
+		if leak.ours && (!clean || content == nil) { // content nil: nothing was taken out of it, so it would be found again
+			return fail("It still shows the candidate's contact details.")
+		}
+		if clean {
+			if sent, err = s.sentBefore(ctx, tx, job.TenantID, leak); err != nil {
+				return err
+			}
 		}
 	}
 	actor := run.CreatedBy
@@ -281,7 +286,11 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		actor = *run.EditedBy
 	}
 	old := *run.DocumentID
-	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, job.TenantID, actor, run.CandidateID, old, val(run.FileName), docx)
+	replace := s.deps.Documents.ReplaceFormatted
+	if leak != nil && leak.ours { // no one made it now
+		replace = s.deps.Documents.CleanFormatted
+	}
+	docID, undo, err := replace(ctx, tx, job.TenantID, actor, run.CandidateID, old, val(run.FileName), docx)
 	if err != nil {
 		undo()
 		return err
@@ -303,7 +312,7 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	}
 	logx.From(ctx).Info("studio cv edited", "studio_cv_id", run.ID, "document_id", docID)
 	if clean {
-		if err := s.cleaned(ctx, tx, q, leak, docID); err != nil {
+		if err := s.cleaned(ctx, tx, q, leak, docID, sent); err != nil {
 			undo()
 			return err
 		}

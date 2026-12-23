@@ -27,6 +27,7 @@ type ContactLeak struct {
 	Status                                           api.CvContactLeakStatus
 	Sent                                             []SentCV
 	FoundAt                                          time.Time
+	madeBy                                           string // whose CV it is
 }
 
 // ContactLeaks lists those p sees, what a person has to do first, then those
@@ -57,22 +58,28 @@ func (s *Service) contactLeaks(ctx context.Context, tx pgx.Tx, p authz.Principal
 	if err != nil {
 		return nil, err
 	}
-	var out []ContactLeak
-	for _, r := range rows {
-		l := ContactLeak{DocumentID: r.DocumentID, CandidateID: r.CandidateID, FileName: r.FileName, Shows: r.Kinds,
-			Status: api.CvContactLeakStatus(r.Status), FoundAt: r.FoundAt}
-		if err := json.Unmarshal(r.Sent, &l.Sent); err != nil {
+	found := make([]ContactLeak, len(rows))
+	for i, r := range rows {
+		found[i] = ContactLeak{DocumentID: r.DocumentID, CandidateID: r.CandidateID, FileName: r.FileName, Shows: r.Kinds,
+			Status: api.CvContactLeakStatus(r.Status), FoundAt: r.FoundAt, madeBy: r.MadeBy}
+		if err := json.Unmarshal(r.Sent, &found[i].Sent); err != nil {
 			return nil, err
 		}
+	}
+	if err := s.sentByNow(ctx, tx, p.TenantID, found); err != nil {
+		return nil, err
+	}
+	var out []ContactLeak
+	for _, l := range found {
 		var known bool
-		if l.CandidateName, known = names[r.CandidateID]; !known {
+		if l.CandidateName, known = names[l.CandidateID]; !known {
 			continue // the candidate is in the Bin
 		}
-		theirs := r.MadeBy == p.UserID || slices.ContainsFunc(l.Sent, func(o SentCV) bool { return o.By == p.UserID })
+		theirs := l.madeBy == p.UserID || slices.ContainsFunc(l.Sent, func(o SentCV) bool { return o.By == p.UserID })
 		if !theirs && !p.Can(api.PermissionReportsTeamRead) {
 			continue
 		}
-		if l.Status == api.CvContactLeakStatusByHand && !there[r.DocumentID] {
+		if l.Status == api.CvContactLeakStatusByHand && !there[l.DocumentID] {
 			if l.Status = api.CvContactLeakStatusDeleted; len(l.Sent) == 0 {
 				continue // gone, and no client has it
 			}

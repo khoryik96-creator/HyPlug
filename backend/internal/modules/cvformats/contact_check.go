@@ -41,9 +41,9 @@ var (
 )
 
 // contactsIn returns the kinds of contact detail a formatted CV's text shows,
-// each once, in the contract's order. An email address of the agency's own
-// (agency tells one) and its phone may stand on its template.
-func contactsIn(text string, who theirs, agency func(email string) bool) []api.CvContactKind {
+// each once, in the contract's order. The agency's own, which may stand on its
+// template, are taken out first (contact_own.go).
+func contactsIn(text string, who theirs) []api.CvContactKind {
 	found := map[api.CvContactKind]bool{}
 	for _, line := range strings.Split(text, "\n") { // two lines read as one could look like a number
 		dashed := dashAsToRe.ReplaceAllString(line, "$1-$2") // twice: "1 to 2 to 3"
@@ -52,7 +52,7 @@ func contactsIn(text string, who theirs, agency func(email string) bool) []api.C
 		if slices.Contains(theirsIn, "phone") || phoneForDates(line) {
 			found[api.CvContactKindPhone] = true
 		}
-		if slices.Contains(theirsIn, "email") || slices.ContainsFunc(anyEmailRe.FindAllString(line, -1), func(e string) bool { return !agency(e) }) {
+		if slices.Contains(theirsIn, "email") || anyEmailRe.MatchString(line) {
 			found[api.CvContactKindEmail] = true
 		}
 		if linkedInRe.MatchString(line) || slices.ContainsFunc(who.handles, func(h string) bool { return handleOn(line, h) }) {

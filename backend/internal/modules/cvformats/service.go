@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,8 @@ type Service struct {
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	office      office              // the Word-like editor (UseOffice); off when not set
 	sent        Sent                // where CVs went out from HyPlug (KnowSentWith)
+	// saidOnTemplates keeps, by a template's file, the ways to reach someone it says (contact_own.go).
+	saidOnTemplates sync.Map
 }
 
 // TemplateView is a template as listed.

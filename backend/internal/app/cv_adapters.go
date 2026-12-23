@@ -103,14 +103,23 @@ func (a cvFiles) FormattedOwner(ctx context.Context, tx pgx.Tx, id string) (stri
 
 func (a cvFiles) FormattedCVsAfter(ctx context.Context, tx pgx.Tx, after string, limit int) ([]cvformats.MadeCV, error) {
 	cvs, err := a.documents.FormattedCVsAfter(ctx, tx, after, limit)
+	return madeCVs(cvs), err
+}
+
+func (a cvFiles) FormattedCVs(ctx context.Context, tx pgx.Tx, ids []string) ([]cvformats.MadeCV, error) {
+	cvs, err := a.documents.FormattedCVs(ctx, tx, ids)
+	return madeCVs(cvs), err
+}
+
+func madeCVs(cvs []documents.MadeCV) []cvformats.MadeCV {
 	out := make([]cvformats.MadeCV, len(cvs))
 	for i, d := range cvs {
 		out[i] = cvformats.MadeCV{
 			CandidateCV: cvformats.CandidateCV{ID: d.ID, Source: d.Source, FileName: d.FileName, ContentType: d.ContentType, Text: d.Text, File: d.File},
-			CandidateID: d.CandidateID, CreatedBy: d.CreatedBy, Binned: d.Binned, MadeAt: d.MadeAt, Until: d.Until, PDF: d.PDF,
+			CandidateID: d.CandidateID, CreatedBy: d.CreatedBy, BinnedAt: d.BinnedAt, MadeAt: d.MadeAt, Until: d.Until, Sizes: d.Sizes, PDF: d.PDF,
 		}
 	}
-	return out, err
+	return out
 }
 
 func (a cvFiles) StillThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {

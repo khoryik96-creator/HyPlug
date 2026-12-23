@@ -301,6 +301,7 @@ func NewModules(d Deps) *Modules {
 	m.Notifications = notifications.New(d.Pool, notificationSources{m}, m.Identity, notificationMailer{m}, notifications.Settings{TimeZone: d.Config.TimeZone, PublicURL: d.Config.PublicURL})
 	m.Shortlists = newShortlists(d, m)
 	m.Cvformats.KnowSentWith(cvSent{m.Shortlists, m.Emails, m.Jobs, m.Contacts, m.Companies})
+	m.Documents.WhenFormattedGoes(m.Cvformats.FormattedGoes)
 	m.AuditLog = newAuditLog(d, m)
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
