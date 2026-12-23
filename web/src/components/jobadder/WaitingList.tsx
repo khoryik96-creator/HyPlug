@@ -1,20 +1,18 @@
 // Settings › JobAdder import's Waiting list (1.254.0): the companies,
 // contacts, jobs and placements waiting in the archive until Make live, a
-// tab each with its count. Read-only: it helps decide which contacts'
-// buckets to tick. Shown whenever anything is waiting: also after a Make
-// live, for the contacts it left in the archive.
+// tab each with its count. A record can be corrected here before it goes
+// live, or left out of it (and put back). Shown whenever anything is waiting
+// or left out: also after a Make live, for what it left in the archive.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { ErrorMessage } from "../ErrorMessage";
 import { SectionTabs } from "../SectionTabs";
-import { type Entity, ENTITY_LABEL, useWaitingCounts, waitingKey } from "./waitingQuery";
+import { ENTITIES, type Entity, ENTITY_LABEL, RUN_GOING, useWaitingCounts, waitingKey } from "./waitingQuery";
 import { WaitingKind } from "./WaitingKind";
 import "./waiting.css";
 
-const ENTITIES = Object.keys(ENTITY_LABEL) as Entity[];
-
-/** holding: an import is held until Make live (else only contacts an earlier one left can wait). */
+/** holding: an import is held until Make live (else only what an earlier one left, or was put back since, can wait). */
 export function WaitingList({ running, holding }: { running: boolean; holding: boolean }) {
   const client = useQueryClient();
   const [tab, setTab] = useState<Entity>("contacts");
@@ -26,19 +24,23 @@ export function WaitingList({ running, holding }: { running: boolean; holding: b
   }, [running, client]);
   if (first.error) return <section className="panel" aria-label="Waiting list"><h3>Waiting list</h3><ErrorMessage error={first.error} /></section>;
   if (first.isPending && holding) return <section className="panel" aria-label="Waiting list" aria-busy="true"><h3>Waiting list</h3><p className="muted">Loading…</p></section>;
-  const counts = first.data?.counts;
-  if (!counts || ENTITIES.every((e) => counts[e] === 0)) return null;
+  if (!first.data) return null;
+  const { counts, leftOut } = first.data;
+  if (ENTITIES.every((e) => counts[e] === 0 && leftOut[e] === 0)) return null;
   return (
     <section className="panel jobadder-waiting" aria-label="Waiting list">
       <h3>Waiting list</h3>
       <p className="muted small">
-        {holding
-          ? "What Make live would bring into HyPlug, as JobAdder sent it. Look through the contacts of each bucket before you tick it."
-          : "The contacts an earlier Make live left in the archive: their bucket was not ticked. Look through them, then tick a bucket below to bring it in."}
-        {" "}A row that says it stays in the archive is not brought in, whatever you tick. Nothing here changes until you press Make live.
+        {holding ? "What Make live would bring into HyPlug." : "What is still waiting in the archive after an earlier Make live."}
+        {" "}Open a row to correct its details, or leave out what you do not want: it stays in the archive and can be put back.
+        {" "}A row that says it stays in the archive is not brought in, whatever you tick. Nothing goes into HyPlug until you press Make live.
       </p>
+      {running && <p className="muted small" role="note">{RUN_GOING}</p>}
       <SectionTabs name="jobadder-waiting" label="What is waiting" active={tab} onChange={setTab}
-        sections={ENTITIES.map((e) => ({ id: e, label: ENTITY_LABEL[e], count: counts[e], content: <WaitingKind entity={e} /> }))} />
+        sections={ENTITIES.map((e) => ({
+          id: e, label: ENTITY_LABEL[e], count: counts[e],
+          content: <WaitingKind entity={e} waiting={counts[e]} leftOut={leftOut[e]} running={running} />,
+        }))} />
     </section>
   );
 }

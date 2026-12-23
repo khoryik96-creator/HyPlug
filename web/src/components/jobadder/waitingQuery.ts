@@ -1,26 +1,64 @@
-// The Waiting list (1.254.0): what Settings › JobAdder import's tabs share.
-import { useQuery } from "@tanstack/react-query";
+// The Waiting list (1.254.0): what Settings › JobAdder import's tabs share:
+// reading it, its words, and changing it (leave out, put back, edit).
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, type Schemas, unwrap } from "../../api/client";
+import { api, ApiError, type Schemas, unwrap } from "../../api/client";
 
 export type Entity = Schemas["JobadderWaitingEntity"];
 export type WaitingFilter = Schemas["JobadderWaitingBucket"] | "";
+/** waiting: what Make live would take. left_out: what someone left out of it. */
+export type View = Schemas["JobadderWaitingView"];
+/** Records chosen: by their ids, or all that match the search and bucket shown (counted by the server, never sent as ids). */
+export type Chosen = Pick<Schemas["JobadderWaitingChosen"], "ids" | "match">;
+export type Change = Schemas["JobadderWaitingChange"];
 
+const transferKey = ["jobadder", "transfer"] as const;
 /** The Waiting list's queries sit under the page's, so refreshing the page refreshes them. */
-export const waitingKey = ["jobadder", "transfer", "waiting"] as const;
+export const waitingKey = [...transferKey, "waiting"] as const;
 
-/** A page of one kind's waiting records: read again after half a minute or a run; let go (signal) when another is asked for. */
-export function waitingQuery(entity: Entity, bucket: WaitingFilter, q: string, after: number) {
+/** A page of one kind's waiting (or left out) records: read again after half a minute or a run; let go (signal) when another is asked for. */
+export function waitingQuery(entity: Entity, view: View, bucket: WaitingFilter, q: string, after: number) {
   return {
-    queryKey: [...waitingKey, entity, bucket, q, after] as const,
+    queryKey: [...waitingKey, entity, view, bucket, q, after] as const,
     staleTime: 30_000,
     queryFn: async ({ signal }: { signal: AbortSignal }) => unwrap(await api.GET("/v1/jobadder/transfer/waiting", {
-      signal, params: { query: { entity, ...(bucket ? { bucket } : {}), ...(q ? { q } : {}), ...(after ? { after } : {}) } },
+      signal, params: { query: { entity, ...(view === "left_out" ? { view } : {}), ...(bucket ? { bucket } : {}), ...(q ? { q } : {}), ...(after ? { after } : {}) } },
     })),
   };
 }
+/** Whether a waitingQuery's key is of a view: what waits is never shown, dimmed, as what is left out. */
+export const ofView = (key: readonly unknown[] | undefined, view: View) => key?.[waitingKey.length + 1] === view;
 
 /** How many wait of each kind and bucket: they come with every page, and this is the Contacts tab's first, read once for all. */
-export const useWaitingCounts = () => useQuery(waitingQuery("contacts", "", "", 0));
+export const useWaitingCounts = () => useQuery(waitingQuery("contacts", "waiting", "", "", 0));
+
+export const recordKey = (id: string) => [...waitingKey, "record", id] as const;
+
+/** The Waiting list read again after a change. One refused: the page too, as a run may have started, or a Make live ended. */
+export const reread = (client: QueryClient, error?: unknown) =>
+  client.invalidateQueries({ queryKey: error instanceof ApiError ? transferKey : waitingKey });
+
+/** Leave out or put back: done once the list is read again, so the rows go as it is said that they went. */
+function useChange<V>(send: (what: V) => Promise<Change>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: send, onSettled: (_, error) => reread(client, error) });
+}
+export const useLeaveOut = () => useChange(async (body: Schemas["JobadderWaitingChosen"]) =>
+  unwrap(await api.POST("/v1/jobadder/transfer/waiting/leave-out", { body })));
+export const usePutBack = () => useChange(async (body: Schemas["JobadderPutBack"]) =>
+  unwrap(await api.POST("/v1/jobadder/transfer/waiting/put-back", { body })));
 
 export const ENTITY_LABEL: Record<Entity, string> = { companies: "Companies", contacts: "Contacts", jobs: "Jobs", placements: "Placements" };
+export const ENTITIES = Object.keys(ENTITY_LABEL) as Entity[];
+/** One of them: "contact". */
+export const ONE: Record<Entity, string> = { companies: "company", contacts: "contact", jobs: "job", placements: "placement" };
+
+/** "1 contact", "325 contacts". */
+export const countOf = (n: number, entity: Entity) => `${n} ${n === 1 ? ONE[entity] : ENTITY_LABEL[entity].toLowerCase()}`;
+
+/** "14 contacts, 2 jobs and 1 placement", without those there are none of. */
+export const inWords = (counts: Partial<Record<Entity, number>>, more: string[] = []) => new Intl.ListFormat("en-GB", { type: "conjunction" })
+  .format([...ENTITIES.flatMap((e) => (counts[e] ? [countOf(counts[e], e)] : [])), ...more]);
+
+/** While a run is queued or running, nothing here can be changed. */
+export const RUN_GOING = "A run is going: changes can be made once it is done.";
