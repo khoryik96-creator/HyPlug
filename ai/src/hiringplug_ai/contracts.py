@@ -3052,6 +3052,50 @@ class ImportedFrom(StrEnum):
     jobadder = "jobadder"
 
 
+class CompanyLinkedinNumber(BaseModel):
+    companyUrl: Annotated[
+        str,
+        Field(
+            description="The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case."
+        ),
+    ]
+    linkedinCompanyId: Annotated[
+        str, Field(description="LinkedIn's number for the company.", pattern="^[0-9]{1,24}$")
+    ]
+    linkedinCompanyName: Annotated[
+        str | None,
+        Field(
+            description="The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first."
+        ),
+    ]
+    readAt: Annotated[AwareDatetime, Field(description="When it was last read from the page.")]
+    due: Annotated[
+        bool,
+        Field(
+            description="Read over 180 days ago: read it again first; if that fails, this one is still good to use."
+        ),
+    ]
+
+
+class CompanyLinkedinNumberOrNone(BaseModel):
+    kept: Annotated[CompanyLinkedinNumber | None, Field(...)]
+
+
+class CompanyLinkedinNumberRead(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    companyUrl: Annotated[
+        str, Field(description="The company page the companion read it from.", max_length=500, min_length=1)
+    ]
+    linkedinCompanyId: Annotated[
+        str, Field(description="LinkedIn's number for the company.", pattern="^[0-9]{1,24}$")
+    ]
+    linkedinCompanyName: Annotated[
+        str | None, Field(description="The company's name as LinkedIn shows it.", max_length=200)
+    ] = None
+
+
 class CompanyMerge(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -8081,7 +8125,7 @@ class LeadFollow(BaseModel):
     linkedinCompanyId: Annotated[
         str | None,
         Field(
-            description="LinkedIn's number for the company (its jobs search's f_C), once read; null before.",
+            description="LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does).",
             pattern="^[0-9]{1,24}$",
         ),
     ]
@@ -8100,7 +8144,7 @@ class LeadFollowPulled(BaseModel):
     linkedinCompanyId: Annotated[
         str | None,
         Field(
-            description="LinkedIn's number for the company, as read for this pull (kept for the next).",
+            description="Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number.",
             pattern="^[0-9]{1,24}$",
         ),
     ] = None
@@ -13660,6 +13704,7 @@ class ContactPage(BaseModel):
 
 
 class ContactLinkedinChecksStarted(BaseModel):
+    companyId: CompanyId
     companyUrl: Annotated[
         str, Field(description="The company's LinkedIn page, https://www.linkedin.com/company/.../")
     ]

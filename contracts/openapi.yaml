@@ -3217,6 +3217,49 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/companies/{companyId}/linkedin-number:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+    get:
+      operationId: getCompanyLinkedinNumber
+      tags: [companies]
+      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
+      description: >
+        LinkedIn's number for a company never changes, so once the companion has read it from the company's LinkedIn page it is kept for the whole agency, with that page: Find HR, Job leads and the contacts' LinkedIn checks start from it instead of opening the page. Null when none was read from the page the company has now. For anyone who may do one of these (contacts:create, contacts:update or leads:manage).
+
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK (kept is null when none was read yet)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyLinkedinNumberOrNone'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: keepCompanyLinkedinNumber
+      tags: [companies]
+      summary: Keep LinkedIn's number for the company, as the companion just read it from the company's LinkedIn page
+      description: >
+        companyUrl is the page it was read from: refused unless it is the page the company has now (or when that address is itself a number, another one). A number that differs from the one kept replaces it (the newest read of the page itself is right: LinkedIn may have merged two pages), and the audit log says from what to what. For the same people as reading it.
+
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyLinkedinNumberRead'}
+      responses:
+        '200':
+          description: Kept
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyLinkedinNumber'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/companies/{companyId}/benefits:
     parameters:
       - $ref: '#/components/parameters/CompanyIdPath'
@@ -9715,7 +9758,7 @@ paths:
       operationId: listLeadFollows
       tags: [leads]
       summary: "Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads"
-      description: Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+      description: Yours only (each person follows their own, as many as they like); with when each one's ads were last pulled.
       x-permission: leads:read
       responses:
         '200':
@@ -9758,7 +9801,7 @@ paths:
     post:
       operationId: leadFollowPulled
       tags: [leads]
-      summary: Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way)
+      summary: Says a followed company's LinkedIn job ads were pulled now
       x-permission: leads:manage
       requestBody:
         required: true
@@ -17185,6 +17228,30 @@ components:
         industryPending: {type: boolean, description: "The AI is picking this new company's industry: read the company again shortly."}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+    CompanyLinkedinNumber:
+      type: object
+      required: [companyUrl, linkedinCompanyId, linkedinCompanyName, readAt, due]
+      properties:
+        companyUrl: {type: string, description: "The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case."}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company."}
+        linkedinCompanyName: {type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first."}
+        readAt: {type: string, format: date-time, description: When it was last read from the page.}
+        due: {type: boolean, description: "Read over 180 days ago: read it again first; if that fails, this one is still good to use."}
+    CompanyLinkedinNumberOrNone:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/CompanyLinkedinNumber'}]
+    CompanyLinkedinNumberRead:
+      type: object
+      additionalProperties: false
+      required: [companyUrl, linkedinCompanyId]
+      properties:
+        companyUrl: {type: string, minLength: 1, maxLength: 500, description: The company page the companion read it from.}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company."}
+        linkedinCompanyName: {type: string, maxLength: 200, description: "The company's name as LinkedIn shows it."}
     CompanyCreate:
       type: object
       additionalProperties: false
@@ -18178,8 +18245,9 @@ components:
         profileUrl: {type: string, description: "https://www.linkedin.com/in/..."}
     ContactLinkedinChecksStarted:
       type: object
-      required: [companyUrl, companyName, checks, skipped]
+      required: [companyId, companyUrl, companyName, checks, skipped]
       properties:
+        companyId: {$ref: '#/components/schemas/CompanyId'}
         companyUrl: {type: string, description: "The company's LinkedIn page, https://www.linkedin.com/company/.../"}
         companyName: {type: string, description: "The company's name in HyPlug: a role linked to no LinkedIn page may match it by name."}
         checks:
@@ -23296,7 +23364,7 @@ components:
       required: [companyId, linkedinCompanyId, lastPulledAt, createdAt]
       properties:
         companyId: {$ref: '#/components/schemas/CompanyId'}
-        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company (its jobs search's f_C), once read; null before."}
+        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)."}
         lastPulledAt: {type: string, format: date-time, nullable: true}
         createdAt: {type: string, format: date-time}
     LeadFollowList:
@@ -23308,7 +23376,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company, as read for this pull (kept for the next)."}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number."}
     LeadPeopleAsk:
       type: object
       additionalProperties: false

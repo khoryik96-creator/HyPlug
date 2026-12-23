@@ -2217,8 +2217,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   (with their LinkedIn sign-in; the server never reads LinkedIn), in a
   background tab it closes afterwards, unless the recruiter looked at it. It
   takes the dates of their time at the company's exact LinkedIn page (by its
-  link and LinkedIn's number for the company, never by a similar name or job
-  title), as precise as shown: still there since 2021-06, left in 2025-08, or
+  link and LinkedIn's number for the company, kept once read: see Find HR;
+  never by a similar name or job title), as precise as shown: still there since 2021-06, left in 2025-08, or
   unclear (collapsed, missing or ambiguous roles). The server makes each check
   (bound to the contact, their profile and the company's page; answered only
   by whoever asked, within 15 minutes) and checks the dates make sense. A
@@ -2556,8 +2556,10 @@ Tick followed companies (up to 15; the first 15 to begin with, remembered on
 this computer), choose **Pages each** (1 to 5) and **Save picked into** a
 folder, and **Pull job ads**: the LinkedIn companion reads each company's
 LinkedIn jobs in turn (LinkedIn's number for the company is read once from its
-page and kept), saying which company and page it is on, with Stop; a company
-that fails is said and the next goes on. The jobs found are listed to pick, as
+page and kept for the whole agency, 1.254.9), saying which company and page it
+is on, with Stop; a company that fails is said and the next goes on. When kept
+numbers show no job, or their search fails, "No jobs found at …" offers to check those companies'
+LinkedIn pages again. The jobs found are listed to pick, as
 in Find on LinkedIn (those in Leads already marked); only those saved become
 leads, into the folder chosen.
 
@@ -3114,7 +3116,19 @@ the ad you are viewing, and AI-suggested titles.
   short searches (LinkedIn returns nothing for long ORs) and each page is its
   own address, so a page that fails is tried again on its own (after 5, 15
   and 30 seconds) and the scan then stops at that page, keeping what it
-  found, to resume there. A sign-in or check page is never retried. People
+  found, to resume there. A sign-in or check page is never retried. It
+  searches by LinkedIn's number for the company, read once from the company's
+  LinkedIn page and then kept for the whole agency (1.254.9), so Find HR, Job
+  leads and the contacts' LinkedIn checks no longer open that page to start
+  and go on working when LinkedIn redraws it. The number counts only while
+  the page it was read from is the company's page in HyPlug, and is read
+  again after 180 days (the kept one is used if that fails); so is one noted
+  without LinkedIn's name for the company (by a contact's check or a client's
+  pull before 1.254.9) when Find HR or a contact's check, which use that name
+  too, start from it. When a search with a kept number finds nobody, or stops
+  before it found anyone (but for a sign-in, a busy companion or the
+  country), **Check the company's LinkedIn page again** reads it afresh and
+  searches once more. People
   are ranked A (recruitment and HR leads), B (HR managers and partners), C;
   former staff and interns are hidden. Each is checked against every contact
   in the agency, and the likeliest one is shown with their company, job title,

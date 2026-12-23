@@ -16,6 +16,7 @@
 .li-company .picker-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; padding: 0.4rem 0.6rem;
   background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
 .li-go { gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.li-search > .error .doc-btn { color: var(--ink); } /* a button after why the search failed: not red itself */
 .li-progress { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .li-progress:not(.done)::before { content: ""; display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.5rem; border-radius: 50%;
   border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: li-spin 1s linear infinite; vertical-align: -0.1rem; }
