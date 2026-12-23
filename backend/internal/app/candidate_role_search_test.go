@@ -39,7 +39,7 @@ func rankingOf(t *testing.T, page api.CandidateSearchPage) api.CandidateRanking 
 	return r
 }
 
-// "Find business analysts" (1.254.7; the owner still saw heads and C-level
+// "Find business analysts" (1.254.8; the owner still saw heads and C-level
 // people recommended): everyone found is ranked as a job's possible
 // candidates are, not newest first. Those whose title now is the role come
 // first, then those who held it before, then those whose CV only says it;

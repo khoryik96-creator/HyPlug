@@ -1192,6 +1192,7 @@ type EmailBanner struct {
 	CreatedBy   string
 	CreatedAt   time.Time
 	DeletedAt   *time.Time
+	Personal    bool
 }
 
 type EmailCandidate struct {

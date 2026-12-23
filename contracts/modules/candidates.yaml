@@ -224,7 +224,7 @@ paths:
         location); a candidate is found when either matches. Each hit says
         where, with a snippet of the CV and the words to highlight. With a
         role, everyone found is ranked for it instead of newest first
-        (1.254.7).
+        (1.254.8).
       x-permission: candidates:read
       requestBody:
         required: true
@@ -1212,7 +1212,7 @@ components:
           type: string
           maxLength: 100
           description: >-
-            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.7): everyone the search
+            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search
             finds is ranked for it as a job's possible candidates are, best first: those whose title now is the
             role, then those who held it before, then those whose CV only says the words, each by meaning,
             level and job function against their title now. Those three or more levels away, or in another job
@@ -1223,7 +1223,7 @@ components:
           type: boolean
           description: >-
             With no role given, work it out from the boolean's own job title where it plainly has one
-            ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.7).
+            ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.8).
         folderId: { type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "Only the candidates in this folder (yours, or shared with you)." }
         boolean: { type: string, maxLength: 1000, description: "AND, OR, NOT (or -word), ( ), \"phrases\", word*; words side by side must all appear." }
         availability: { type: array, maxItems: 4, items: { $ref: '#/components/schemas/CandidateAvailability' } }
@@ -1301,7 +1301,7 @@ components:
           nullable: true
     CandidateRoleFit:
       type: object
-      description: How a candidate stands to the role a search is for (1.254.7), by the rule a job's possible candidates use.
+      description: How a candidate stands to the role a search is for (1.254.8), by the rule a job's possible candidates use.
       required: [apart]
       properties:
         held: { type: string, enum: [now, similar, past, mentioned], description: "Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words." }
@@ -1311,7 +1311,7 @@ components:
         mismatch: { type: string, maxLength: 100, description: "How their title now differs from the role, when it does: \"Far more senior and another job function\"." }
     CandidateRanking:
       type: object
-      description: How a search with a role was ranked (1.254.7).
+      description: How a search with a role was ranked (1.254.8).
       required: [role, fits, apart, more, meaning]
       properties:
         role: { type: string, maxLength: 100, description: "The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for." }

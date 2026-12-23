@@ -147,7 +147,7 @@ func (a matchingMeaning) ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Pri
 }
 
 // ForRole reads only these candidates for a role a search is for, read as
-// the same words typed in a search by meaning are (1.254.7).
+// the same words typed in a search by meaning are (1.254.8).
 func (a matchingMeaning) ForRole(ctx context.Context, tx pgx.Tx, p authz.Principal, role string, among []string) (matching.MeaningFound, error) {
 	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Body: role, Within: among, Limit: len(among)})
 	return foundByMeaning(res), err

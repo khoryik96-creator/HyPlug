@@ -2,7 +2,7 @@
 // asked ("find data engineers with Snowflake") runs as the recruiter through
 // the Candidates page's own search, so only those they may see are found; the
 // top ones show under the answer, with Open in search and Save to folder.
-// Since 1.254.7 those found are ranked for the role asked for (roleFit.ts).
+// Since 1.254.8 those found are ranked for the role asked for (roleFit.ts).
 // Nothing leaves HyPlug: no export, download or file.
 import { useEffect } from "react";
 

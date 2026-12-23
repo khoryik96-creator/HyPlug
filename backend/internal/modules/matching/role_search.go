@@ -2,7 +2,7 @@ package matching
 
 // Ranking a search's people for its role, in the caller's transaction: by
 // title, level and job function at once, then by meaning for those it is
-// worth reading (1.254.7). The rule is role.go.
+// worth reading (1.254.8). The rule is role.go.
 
 import (
 	"context"

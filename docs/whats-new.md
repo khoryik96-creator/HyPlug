@@ -19,10 +19,20 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.254.7
+## 1.254.8
 
 - Ask Bola for business analysts and those whose job it is now come first. Heads, directors and C-level stay out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first. Open in search shows the same people in the same order.
 - Short forms and Malay titles count (BA, HRBP, sales exec, Eksekutif Jualan), and you can ask for two jobs at once: "accountants or finance managers". A search by meaning for "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.
+
+## 1.254.6
+
+- Your email signature saves again, with its banner, logo and icons: paste it from Outlook or Word as it is, or use Add a picture (Settings › Your account › Email signature). Links on a pasted picture are kept.
+- Click a picture in your signature to set what it opens when clicked, or to change its width. Then send yourself an email from Outlook Mail and click the banner to check it.
+
+## 1.254.5
+
+- A formatted CV no longer shows the candidate's phone, email or LinkedIn. Some CVs with these on one line near the top had them come out as the first job and as Last company. HyPlug now takes them out, reads the finished Word file once more, and does not save one that still shows any.
+- Check formatted CVs made before this update before you send them: the first job, and Last position and Last company in the box at the top. Editing one on the page and saving it, or formatting the CV again, takes the details out.
 
 ## 1.254.4
 

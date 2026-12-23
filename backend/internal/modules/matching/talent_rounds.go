@@ -119,7 +119,7 @@ func mayReadCVs(p authz.Principal) error {
 
 // talentPool is who the search finds (as the user may see them), in the
 // order the AI reads them: the best for the job title the boolean plainly
-// has (as Bola's search ranks them, 1.254.7), else the newest; with a job
+// has (as Bola's search ranks them, 1.254.8), else the newest; with a job
 // description, those whose CVs share most words with it first.
 func (s *Service) talentPool(ctx context.Context, tx pgx.Tx, p authz.Principal, jd string, search api.CandidateSearch) (pool, order []PoolCandidate, err error) {
 	byRole := true

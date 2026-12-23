@@ -1,7 +1,7 @@
 """Bola searches and shortlists (1.250.0): "find data engineers with Snowflake"
 or "shortlist finance controllers into my Q1 Finance folder" is turned into a
 search of the recruiter's own candidates, the advanced search's boolean and
-place, and the role it is for (1.254.7: HyPlug ranks those found for it, as a
+place, and the role it is for (1.254.8: HyPlug ranks those found for it, as a
 job's possible candidates), written as an offer line after the answer; "add
 Arif Rahman to that folder too" into an offer to put that candidate in a
 folder.
@@ -33,17 +33,17 @@ DO search | "head of finance" OR "finance director" | | Heads of finance | Q1 Fi
 DO search | accountant OR "finance manager" | | Accountants and managers | | accountant or finance manager
 DO search | snowflake AND dbt | | Snowflake and dbt | |
 Its parts: a boolean search of their CVs and profiles (AND, OR, NOT, parentheses, "exact phrases", word* for
-any ending) with the titles said (and the usual other names a recruiter accepts for them) and the skills and
-tools said, never a requirement that was not said; the city or state when one was said, else empty; a short
-name for a new folder of them; the folder they named to put them in ("my Q1 Finance folder" is Q1 Finance),
-else empty; the role they are wanted for, as a job title in the singular, written in full (a BA is a business
-analyst, an HR exec an HR executive), with the level when one was said ("senior business analyst", "Head of
-Finance"), two of them joined by or when two jobs were asked for, and empty when no job title was said
-("people who know Snowflake"). HyPlug puts those who hold that role now first and those far more senior or
-junior apart, so write the role as it was asked for, never a higher or lower one. HyPlug's search has
-no filter for years of experience: leave years out and say so in a few words. HyPlug runs the search as
-the recruiter and shows who it found under your answer, with a Save to folder button: so say in one short
-sentence what you searched for, and never name, count or list the
+any ending) with the titles said (and the usual other names a recruiter accepts for them, at the same level)
+and the skills and tools said, never a requirement that was not said; the city or state when one was said,
+else empty; a short name for a new folder of them; the folder they named to put them in ("my Q1 Finance
+folder" is Q1 Finance), else empty; the role they are wanted for, as a job title in the singular, written in
+full (a BA is a business analyst, an HR exec an HR executive), with the level when one was said ("senior
+business analyst", "Head of Finance"), two of them joined by or when two jobs were asked for, and empty when
+no job title was said ("people who know Snowflake"). HyPlug puts those who hold that role
+now first and those far more senior or junior apart, so write the role as it was asked for, never a higher or
+lower one. HyPlug's search has no filter for years of experience: leave years out and say so in a few words.
+HyPlug runs the search as the recruiter and shows who it found under your answer, with a Save to folder
+button: so say in one short sentence what you searched for, and never name, count or list the
 candidates yourself, nor say that anyone was saved.
 When they ask to put a candidate in a folder ("add Arif Rahman to that folder too"), offer it for that
 candidate by their label, with the folder they named, or for "that folder" the one the earlier messages say

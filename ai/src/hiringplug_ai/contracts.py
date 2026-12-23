@@ -1086,7 +1086,7 @@ class AssistantSearch(BaseModel):
     role: Annotated[
         str | None,
         Field(
-            description='The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.7).',
+            description='The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.8).',
             max_length=100,
         ),
     ] = None
@@ -5417,7 +5417,13 @@ class EmailSignatureInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    bodyHtml: Annotated[str, Field(max_length=20000)]
+    bodyHtml: Annotated[
+        str,
+        Field(
+            description="As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters.",
+            max_length=500000,
+        ),
+    ]
     version: int
 
 
@@ -12925,14 +12931,14 @@ class CandidateSearch(BaseModel):
     role: Annotated[
         str | None,
         Field(
-            description='The role they are wanted for ("business analyst", "Head of Finance"; 1.254.7): everyone the search finds is ranked for it as a job\'s possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.',
+            description='The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job\'s possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.',
             max_length=100,
         ),
     ] = None
     findRole: Annotated[
         bool | None,
         Field(
-            description="With no role given, work it out from the boolean's own job title where it plainly has one (\"business analyst*\" AND sql); none: newest first, as without it (Bola's search, 1.254.7)."
+            description="With no role given, work it out from the boolean's own job title where it plainly has one (\"business analyst*\" AND sql); none: newest first, as without it (Bola's search, 1.254.8)."
         ),
     ] = None
     folderId: Annotated[

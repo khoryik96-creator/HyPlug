@@ -316,9 +316,9 @@ has got. When a word search finds few, it offers to search the same words
 by meaning. **Export** of a search by meaning exports its best 100, in order.
 A role with a level in its name ("business analyst", "finance director"; in
 the plural or a short form too) also puts anyone whose title now is three or
-more levels away lower (1.254.7), and the Match column says why ("Far more senior: listed lower"); "recruiter" says
+more levels away lower (1.254.8), and the Match column says why ("Far more senior: listed lower"); "recruiter" says
 none, so finds them at any level.
-**Bola's Open in search** (1.254.7) brings the role along, shown as **Best for:
+**Bola's Open in search** (1.254.8) brings the role along, shown as **Best for:
 business analyst**, a chip that comes off like the others: the list is best for
 the role first, with how each stands to it in the Match column ("Role now",
 "Past role · Was Business Analyst until 2019", "Words only"), those far from
@@ -367,7 +367,7 @@ read as for a new job) or paste it, and/or write a boolean; the same filters
 as the advanced search narrow who may be considered. With a JD, those found
 (up to 300) are ordered by how many words their CVs share with it; with a
 boolean alone, by how they fit the job title it plainly names (as Bola's
-search ranks them, 1.254.7), else the newest first. The first
+search ranks them, 1.254.8), else the newest first. The first
 10, 15 or 20 are sent to the AI by reference (C1, C2...) with their profile
 and CV, without names, contact details or salary, and none who withdrew
 consent. The AI reads what the job needs as CV Studio's Job Fit does
@@ -811,6 +811,13 @@ gets Liberation Sans or Serif, not the much wider DejaVu that cut off a job in
 a Garamond CV's text box. Word's
 bullets and Font Awesome contact icons are drawn, not left blank, and Chinese,
 Japanese, Korean, Indian, Arabic and Thai text too (deploy/fonts/README.md).
+No formatted CV, blind or not, shows how to reach the candidate (1.254.5):
+phone numbers, email addresses, LinkedIn profiles and messenger names (WeChat,
+Telegram, Skype and so on), however they are written, are swept from what the
+AI and the rules made, also when an edited or earlier one is laid out again,
+and the finished Word file is read once more; one that still shows any is not
+saved. Dates, amounts, certificate and model numbers, a company's own pages and
+links to work (GitHub, a portfolio) stay.
 
 **Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
 one) docks on the left and the candidate's screening, update and reference
@@ -1488,7 +1495,7 @@ saved to last, and later questions are told what was saved where. The search's
 words never go to the audit or logs. Without the AI, "search data engineer
 snowflake" runs the same card as a plain search of those words. Nothing is
 exported, downloaded or made a file; the chat lists at most 10.
-**Those found are ranked for the role asked for** (1.254.7), by the rule a
+**Those found are ranked for the role asked for** (1.254.8), by the rule a
 job's Possible candidates use, not newest first: Bola says which role the
 search is for ("business analyst", "Head of Finance"; none for "people who
 know Snowflake"); if it leaves it out, or the AI is off, the role is read from
@@ -2970,7 +2977,11 @@ the ad you are viewing, and AI-suggested titles.
   candidate, a contact or a client, from their page, a job or Outlook)
   starts with your own signature below an empty line, as Outlook adds it; a
   template or the AI's version keeps it below, and **Insert signature** under
-  More formatting puts it back if deleted (1.140.3). In Outlook, the first
+  More formatting puts it back if deleted (1.140.3). The signature (Settings ›
+  Your account) is pasted from Outlook or Word as it looks there, with its
+  pictures and the links on them, or written with **Add a picture**; each
+  picture is shrunk to fit an email and kept as the person's own, and a click
+  on it sets its link and width (1.254.6). In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,

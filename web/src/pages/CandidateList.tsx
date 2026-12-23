@@ -96,7 +96,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     const kept = readSort();
     return Object.values(SORTABLE).some((s) => (s.asc === kept || s.desc === kept) && (!s.salary || canSeeSalary)) ? kept : "newest";
   });
-  // A search for a role (Bola's Open in search, 1.254.7) lists the best for it first; choosing an order puts the role aside.
+  // A search for a role (Bola's Open in search, 1.254.8) lists the best for it first; choosing an order puts the role aside.
   const role = meaningText ? "" : effective.role.trim();
   const sortList = (v: CandidateSort) => { setSortBy(v); keepSort(v); if (role) apply({ ...adv, role: "" }); };
   // A search by meaning is best match first: no order applies (the kept one is back with the words).

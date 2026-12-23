@@ -24,7 +24,7 @@ const (
 )
 
 // searchAction is a search offer as kept: its boolean and place cleaned,
-// the role it is for (those found are ranked for it, 1.254.7; none given: the
+// the role it is for (those found are ranked for it, 1.254.8; none given: the
 // search reads it from the boolean), a name for a new folder of them, and a
 // folder the recruiter named. None without a boolean or a place to search by.
 func searchAction(p api.AssistantProposal) (api.AssistantAction, bool) {

@@ -1986,7 +1986,7 @@ paths:
       tags: [candidates]
       summary: Advanced search - filters and a boolean search of their CVs and profiles, newest first
       description: >
-        Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight. With a role, everyone found is ranked for it instead of newest first (1.254.7).
+        Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight. With a role, everyone found is ranked for it instead of newest first (1.254.8).
 
       x-permission: candidates:read
       requestBody:
@@ -6513,6 +6513,32 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/email-signature/pictures:
+    post:
+      operationId: addSignaturePicture
+      tags: [emails]
+      summary: Upload a picture of your own for your signature (PNG, JPEG or GIF, up to 1 MB); it is not listed with the company's banners
+      x-permission: emails:send
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                name: {type: string, maxLength: 100}
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailBanner'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
   /v1/email-banners:
     get:
       operationId: listEmailBanners
@@ -14517,7 +14543,7 @@ components:
       properties:
         boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT, ( ), \"phrases\", word*: the titles, skills and tools asked for."}
         location: {type: string, maxLength: 100, description: "Part of where they are, when a place was asked for."}
-        role: {type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\", \"accountant or finance manager\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.7)."}
+        role: {type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\", \"accountant or finance manager\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.8)."}
     AssistantAction:
       type: object
       additionalProperties: false
@@ -16059,11 +16085,11 @@ components:
           type: string
           maxLength: 100
           description: >-
-            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.7): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.
+            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.
         findRole:
           type: boolean
           description: >-
-            With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.7).
+            With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.8).
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "Only the candidates in this folder (yours, or shared with you)."}
         boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT (or -word), ( ), \"phrases\", word*; words side by side must all appear."}
         availability: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/CandidateAvailability'}}
@@ -16136,7 +16162,7 @@ components:
           nullable: true
     CandidateRoleFit:
       type: object
-      description: How a candidate stands to the role a search is for (1.254.7), by the rule a job's possible candidates use.
+      description: How a candidate stands to the role a search is for (1.254.8), by the rule a job's possible candidates use.
       required: [apart]
       properties:
         held: {type: string, enum: [now, similar, past, mentioned], description: "Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words."}
@@ -16146,7 +16172,7 @@ components:
         mismatch: {type: string, maxLength: 100, description: "How their title now differs from the role, when it does: \"Far more senior and another job function\"."}
     CandidateRanking:
       type: object
-      description: How a search with a role was ranked (1.254.7).
+      description: How a search with a role was ranked (1.254.8).
       required: [role, fits, apart, more, meaning]
       properties:
         role: {type: string, maxLength: 100, description: "The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for."}
@@ -20460,7 +20486,10 @@ components:
       additionalProperties: false
       required: [bodyHtml, version]
       properties:
-        bodyHtml: {type: string, maxLength: 20000}
+        bodyHtml:
+          type: string
+          maxLength: 500000
+          description: "As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters."
         version: {type: integer}
     EmailBanner:
       type: object

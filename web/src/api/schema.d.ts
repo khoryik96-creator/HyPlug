@@ -903,7 +903,7 @@ export interface paths {
         put?: never;
         /**
          * Advanced search - filters and a boolean search of their CVs and profiles, newest first
-         * @description Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight. With a role, everyone found is ranked for it instead of newest first (1.254.7).
+         * @description Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight. With a role, everyone found is ranked for it instead of newest first (1.254.8).
          */
         post: operations["searchCandidates"];
         delete?: never;
@@ -3665,6 +3665,23 @@ export interface paths {
         /** Save your email signature, added to the emails you write in Outlook Mail */
         put: operations["saveEmailSignature"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/email-signature/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a picture of your own for your signature (PNG, JPEG or GIF, up to 1 MB); it is not listed with the company's banners */
+        post: operations["addSignaturePicture"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9217,7 +9234,7 @@ export interface components {
             boolean?: string;
             /** @description Part of where they are, when a place was asked for. */
             location?: string;
-            /** @description The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.7). */
+            /** @description The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.8). */
             role?: string;
         };
         AssistantAction: {
@@ -10232,9 +10249,9 @@ export interface components {
             q?: string;
             /** @description Search by meaning: a role or what the person did ("talent acquisition", "headhunter for finance roles", "someone who hired engineers"). Those found are the best matches by meaning that pass the other filters, best first (at most 100; sort and paging do not apply), each with why. */
             meaning?: string;
-            /** @description The role they are wanted for ("business analyst", "Head of Finance"; 1.254.7): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole. */
+            /** @description The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole. */
             role?: string;
-            /** @description With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.7). */
+            /** @description With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.8). */
             findRole?: boolean;
             /** @description Only the candidates in this folder (yours, or shared with you). */
             folderId?: string;
@@ -10299,7 +10316,7 @@ export interface components {
             /** @description With a role, how they stand to it; with a search by meaning for a role with a level, only when their level or job function put them lower. */
             fit?: components["schemas"]["CandidateRoleFit"] | null;
         };
-        /** @description How a candidate stands to the role a search is for (1.254.7), by the rule a job's possible candidates use. */
+        /** @description How a candidate stands to the role a search is for (1.254.8), by the rule a job's possible candidates use. */
         CandidateRoleFit: {
             /**
              * @description Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words.
@@ -10315,7 +10332,7 @@ export interface components {
             /** @description How their title now differs from the role, when it does: "Far more senior and another job function". */
             mismatch?: string;
         };
-        /** @description How a search with a role was ranked (1.254.7). */
+        /** @description How a search with a role was ranked (1.254.8). */
         CandidateRanking: {
             /** @description The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for. */
             role: string;
@@ -13273,6 +13290,7 @@ export interface components {
             updatedAt: string | null;
         };
         EmailSignatureInput: {
+            /** @description As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters. */
             bodyHtml: string;
             version: number;
         };
@@ -26706,6 +26724,38 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    addSignaturePicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailBanner"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
         };
     };
     listEmailBanners: {

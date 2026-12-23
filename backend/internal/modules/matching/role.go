@@ -1,6 +1,6 @@
 package matching
 
-// Everyone a search found, ranked for the role it names (1.254.7): Bola's
+// Everyone a search found, ranked for the role it names (1.254.8): Bola's
 // "find business analysts" and the Candidates page's "For" a role. The rule
 // is a job's possible candidates' own: the guard on their title now
 // (level.go), how near meaning finds them, and how fresh the profile is.
@@ -228,7 +228,7 @@ func inTurn(places []RolePlace) {
 }
 
 // LowerForLevel is what a match by meaning for a role typed in a search by
-// meaning counts for beside the others ("business analyst"; 1.254.7): less
+// meaning counts for beside the others ("business analyst"; 1.254.8): less
 // for someone whose title now is three or more levels from it, and why; 1
 // and "" for everyone when the role says no level ("recruiter"). Which job
 // function they are in is that search's own to weigh.

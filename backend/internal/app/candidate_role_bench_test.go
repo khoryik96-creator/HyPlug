@@ -1,6 +1,6 @@
 package app_test
 
-// How well a search for a role ranks (1.254.7), on a made-up company of 200
+// How well a search for a role ranks (1.254.8), on a made-up company of 200
 // candidates (testdata/role_search_bench.json): many functions and levels,
 // heads and chief executives whose CVs mention the lower title, business
 // analysts of long ago who are directors now, Malay titles, a title left

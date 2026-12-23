@@ -106,12 +106,14 @@ def test_bola_is_told_how_to_write_a_search_and_never_to_list_or_save_itself() -
     assert "DO search |" in system
     assert "DO folder | Candidate 3 |" in system
     assert "no filter for years of experience" in system
+    assert "accepts for them, at the same level" in system
+    system = " ".join(system.split())
     assert "the role they are wanted for" in system
     assert "never a higher or lower one" in system
     # Two jobs at once are both the role, and a short form is written in full.
     assert "two of them joined by or when two jobs were asked for" in system
     assert "an HR exec an HR executive" in system
-    assert "never name, count or list the\ncandidates yourself" in system
+    assert "never name, count or list the candidates yourself" in system
     assert "DO search" not in assistant_ask.system_for(chat("find data engineers", [PAGE])), (
         "beside a page: no cards"
     )
