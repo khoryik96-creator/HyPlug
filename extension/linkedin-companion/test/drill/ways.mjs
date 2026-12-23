@@ -19,7 +19,8 @@ import {stage} from './stage.mjs';
  * The second way, once built: files (put in after today's), poll(tab, page) → {loading} | {refused: why} | a value as
  * the read's finish() below takes it. A value is taken once SAME polls running give it.
  */
-export const SECOND = null;
+export const SECOND = {files: ['lasting.js', 'lastingcards.js', 'lastingcompany.js', 'lastingpeople.js', 'lastingwork.js', 'lastingjobs.js'],
+  poll: async (tab, page) => { const v = await tab.run(function readLasting(read, args) { return globalThis.HyplugLasting.read(read, args); }, page.read, page.asked); return v?.value ?? v; }};
 const SAME = 3;
 
 const checks = vm.createContext({});
