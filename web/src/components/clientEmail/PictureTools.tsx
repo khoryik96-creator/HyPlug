@@ -13,16 +13,41 @@ export function asLink(typed: string): string | null {
   return /^[\w-]+(?:\.[\w-]+)+(?:[/?#]\S*)?$/.test(text) ? `https://${text}` : null;
 }
 
-/** Gives the picture a link, or takes its link away (""). */
+/** Splits a link the picture shares with words or other pictures: what stands before and after it keeps its own. */
+function splitLink(img: HTMLImageElement, link: HTMLAnchorElement) {
+  const before = document.createRange();
+  before.setStartBefore(link);
+  before.setEndBefore(img);
+  const after = document.createRange();
+  after.setStartAfter(img);
+  after.setEndAfter(link);
+  for (const [side, range] of [["before", before], ["after", after]] as const) {
+    const part = range.extractContents().querySelector("a");
+    if (!part) continue;
+    if (part.textContent.trim() !== "" || part.querySelector("img")) link[side](part);
+    else if (part.textContent !== "" || part.querySelector("br")) link[side](...part.childNodes); // a space or a line: no link of its own
+  }
+}
+
+/** Gives the picture a link, or takes its link away (""); only the picture's own. */
 function setLink(img: HTMLImageElement, href: string) {
   const link = img.closest("a");
-  if (!href) { link?.replaceWith(...link.childNodes); return; }
-  if (link && link.querySelectorAll("img").length === 1 && link.textContent.trim() === "") { link.setAttribute("href", href); return; }
-  const a = document.createElement("a");
-  a.setAttribute("href", href);
-  if (link) link.replaceWith(...link.childNodes); // shared with words or another picture: this one's is its own
-  img.replaceWith(a);
-  a.appendChild(img);
+  if (link) splitLink(img, link);
+  if (link && href) link.setAttribute("href", href);
+  else if (link) link.replaceWith(...link.childNodes);
+  else if (href) {
+    const a = document.createElement("a");
+    a.setAttribute("href", href);
+    img.replaceWith(a);
+    a.appendChild(img);
+  }
+}
+
+/** Takes the picture out, and its link when that held nothing else. */
+function takeOut(img: HTMLImageElement) {
+  const link = img.closest("a");
+  img.remove();
+  if (link && link.textContent.trim() === "" && !link.querySelector("img")) link.remove();
 }
 
 export function PictureTools({ img, change, onDone }: { img: HTMLImageElement; change: (make: () => void) => void; onDone: () => void }) {
@@ -55,7 +80,7 @@ export function PictureTools({ img, change, onDone }: { img: HTMLImageElement; c
           {[...new Set([...WIDTHS, width])].sort((a, b) => a - b).map((w) => <option key={w} value={w}>{w} px</option>)}
         </select>
       </label>
-      <button type="button" className="tool" onClick={() => { change(() => { (img.closest("a")?.childNodes.length === 1 ? img.closest("a") : img)?.remove(); }); onDone(); }}>Remove picture</button>
+      <button type="button" className="tool" onClick={() => { change(() => { takeOut(img); }); onDone(); }}>Remove picture</button>
       {saved && <span className="muted small" role="status">{link ? "The picture opens this link." : "No link."}</span>}
       {problem && <span className="small error" role="alert">Write a web address (www.yourcompany.com) or an email address.</span>}
     </div>

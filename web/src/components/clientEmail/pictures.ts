@@ -42,8 +42,19 @@ const named = (blob: Blob, name: string) => {
   return new File([blob], `${stem}.${blob.type === "image/png" ? "png" : blob.type === "image/gif" ? "gif" : "jpg"}`, { type: blob.type });
 };
 
+/** What else says how large a picture was shown where it was copied from: its height, and the most it may be wide (px). */
+export type Fit = { height: number | undefined; most: number | undefined };
+
+/** How wide to show it: as wide as asked, else by its height and its own proportions, else its own size, no wider than an email. */
+function shownWidth(img: HTMLImageElement, width?: number, fit?: Fit): number {
+  const natural = img.naturalWidth || SHOWN;
+  const byHeight = fit?.height && img.naturalHeight ? (fit.height * natural) / img.naturalHeight : 0;
+  const asked = width && width > 0 ? width : byHeight;
+  return Math.max(1, Math.round(Math.min(asked || Math.min(natural, SHOWN), fit?.most ?? WIDEST, WIDEST)));
+}
+
 /** The picture as it can be uploaded, and how wide to show it; an error that says what to do when it cannot be. */
-export async function readyPicture(blob: Blob, name = "Picture", width?: number): Promise<ReadyPicture> {
+export async function readyPicture(blob: Blob, name = "Picture", width?: number, fit?: Fit): Promise<ReadyPicture> {
   let img: HTMLImageElement;
   try {
     img = await shown(blob);
@@ -51,7 +62,7 @@ export async function readyPicture(blob: Blob, name = "Picture", width?: number)
     throw new Error("This file is not a picture HyPlug can read. Save it as a PNG or JPG and try again.");
   }
   const natural = img.naturalWidth || SHOWN;
-  const show = Math.max(1, Math.round(width && width > 0 ? Math.min(width, WIDEST) : Math.min(natural, SHOWN)));
+  const show = shownWidth(img, width, fit);
   if (TAKEN.test(blob.type) && blob.size <= MOST && natural <= 2 * WIDEST) return { file: named(blob, name), width: show };
   if (blob.type === "image/gif") throw new Error("This GIF is over 1 MB. Make it smaller, or save it as a PNG or JPG, and try again.");
   for (let wide = Math.min(natural, WIDEST); wide >= 200; wide = Math.round(wide * 0.75)) {

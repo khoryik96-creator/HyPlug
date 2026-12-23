@@ -107,6 +107,9 @@ export function setFontSize(editor: HTMLElement, pt: string): void {
   });
 }
 
+/** Its address is one this page can show; a draft opened again names the email's own part (cid:), which it cannot. */
+const shown = (img: HTMLImageElement) => /^(?:blob|data):/i.test(img.getAttribute("src") ?? "");
+
 /**
  * Shows banner images in the editor or a preview (their address is a local
  * blob). One that is not among the company's banners (a picture in a person's
@@ -117,9 +120,9 @@ export function showBanners(root: HTMLElement | null, urls: Record<string, strin
     const id = img.dataset.bannerId ?? "";
     const url = urls[id];
     if (url && img.getAttribute("src") !== url) img.setAttribute("src", url);
-    else if (!url && !img.getAttribute("src")) {
+    else if (!url && !shown(img)) {
       void pictureUrl(id).then((got) => {
-        if (!got || img.getAttribute("src")) return;
+        if (!got || shown(img)) return; // shown meanwhile
         img.setAttribute("src", got);
         later?.();
       });
