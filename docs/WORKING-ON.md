@@ -20,6 +20,22 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Email signature: banners, logos and their links are saved (1.254.6)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/signature-banner
+- Touches: web/src/components/EmailSignature.tsx, web/src/components/clientEmail (RichEditor, pasting, pictures), emails module (signature.go, files.go, html.go), migration 00342
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: PR 242 open, in review (urgent, owner's request); merges after PR 241
+- Next: fix the review's findings, merge when green, server update.
+
+### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/edited-cv-preview
+- Touches: ai/src/hiringplug_ai (render_pdf, office and what repairs an edited Word file), cvformats module's PDF copies
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress (urgent, owner's request)
+- Next: finish the fix and the copies already made, review, merge when green, server update.
+
 ### Contact details in formatted CVs (1.254.5 fix, then 1.254.6 cleans the CVs already made)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/cv-contact-leak (then claude/cv-contact-cleanup)
