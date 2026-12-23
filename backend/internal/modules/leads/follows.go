@@ -3,9 +3,10 @@ package leads
 // Leads › Clients (1.168.0), as CV Studio's Signed clients: each person
 // follows companies (their clients, a company they may see) to pull their
 // LinkedIn job ads through the companion, as many as they like (the owner:
-// no limit; a pull reads up to 15 at a time). LinkedIn's
-// number for a company is kept once read (the next pull need not read its
-// page again), and when its ads were last pulled. Pulling happens in the
+// no limit; a pull reads up to 15 at a time), with when its
+// ads were last pulled. (LinkedIn's number for a company is kept by the
+// companies module since 1.254.9; the one here, from pages before it, is no
+// longer used.) Pulling happens in the
 // recruiter's browser; only the jobs they pick become leads.
 
 import (

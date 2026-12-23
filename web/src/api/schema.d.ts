@@ -1798,6 +1798,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/{companyId}/linkedin-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
+         * @description LinkedIn's number for a company never changes, so once the companion has read it from the company's LinkedIn page it is kept for the whole agency, with that page: Find HR, Job leads and the contacts' LinkedIn checks start from it instead of opening the page. Null when none was read from the page the company has now. For anyone who may do one of these (contacts:create, contacts:update or leads:manage).
+         */
+        get: operations["getCompanyLinkedinNumber"];
+        /**
+         * Keep LinkedIn's number for the company, as the companion just read it from the company's LinkedIn page
+         * @description companyUrl is the page it was read from: refused unless it is the page the company has now (or when that address is itself a number, another one). A number that differs from the one kept replaces it (the newest read of the page itself is right: LinkedIn may have merged two pages), and the audit log says from what to what. For the same people as reading it.
+         */
+        put: operations["keepCompanyLinkedinNumber"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companies/{companyId}/benefits": {
         parameters: {
             query?: never;
@@ -6001,7 +6027,7 @@ export interface paths {
         };
         /**
          * Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads
-         * @description Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+         * @description Yours only (each person follows their own, as many as they like); with when each one's ads were last pulled.
          */
         get: operations["listLeadFollows"];
         put?: never;
@@ -6046,7 +6072,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way) */
+        /** Says a followed company's LinkedIn job ads were pulled now */
         post: operations["leadFollowPulled"];
         delete?: never;
         options?: never;
@@ -11123,6 +11149,32 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        CompanyLinkedinNumber: {
+            /** @description The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case. */
+            companyUrl: string;
+            /** @description LinkedIn's number for the company. */
+            linkedinCompanyId: string;
+            /** @description The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first. */
+            linkedinCompanyName: string | null;
+            /**
+             * Format: date-time
+             * @description When it was last read from the page.
+             */
+            readAt: string;
+            /** @description Read over 180 days ago: read it again first; if that fails, this one is still good to use. */
+            due: boolean;
+        };
+        CompanyLinkedinNumberOrNone: {
+            kept: components["schemas"]["CompanyLinkedinNumber"] | null;
+        };
+        CompanyLinkedinNumberRead: {
+            /** @description The company page the companion read it from. */
+            companyUrl: string;
+            /** @description LinkedIn's number for the company. */
+            linkedinCompanyId: string;
+            /** @description The company's name as LinkedIn shows it. */
+            linkedinCompanyName?: string;
+        };
         CompanyCreate: {
             name: string;
             /** @description Defaults to client. */
@@ -11871,6 +11923,7 @@ export interface components {
             profileUrl: string;
         };
         ContactLinkedinChecksStarted: {
+            companyId: components["schemas"]["CompanyId"];
             /** @description The company's LinkedIn page, https://www.linkedin.com/company/.../ */
             companyUrl: string;
             /** @description The company's name in HyPlug: a role linked to no LinkedIn page may match it by name. */
@@ -15491,7 +15544,7 @@ export interface components {
         JobLeadId: string;
         LeadFollow: {
             companyId: components["schemas"]["CompanyId"];
-            /** @description LinkedIn's number for the company (its jobs search's f_C), once read; null before. */
+            /** @description LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does). */
             linkedinCompanyId: string | null;
             /** Format: date-time */
             lastPulledAt: string | null;
@@ -15502,7 +15555,7 @@ export interface components {
             items: components["schemas"]["LeadFollow"][];
         };
         LeadFollowPulled: {
-            /** @description LinkedIn's number for the company, as read for this pull (kept for the next). */
+            /** @description Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number. */
             linkedinCompanyId?: string;
         };
         LeadPeopleAsk: {
@@ -22770,6 +22823,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getCompanyLinkedinNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK (kept is null when none was read yet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLinkedinNumberOrNone"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    keepCompanyLinkedinNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyLinkedinNumberRead"];
+            };
+        };
+        responses: {
+            /** @description Kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLinkedinNumber"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getCompanyBenefits: {
