@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 type cvCandidates struct{ candidates *candidates.Module }
@@ -108,21 +110,23 @@ func (a cvSources) SourceCV(ctx context.Context, tx pgx.Tx, id string) (cvformat
 		ContentType: d.ContentType, SizeBytes: d.SizeBytes}, url, err
 }
 
-// remakeEditedPDFs has the previews of CVs edited in the Word-like editor
-// made again where they may leave part of the CV out, at each company with
-// an open or on-hold job (those at work). It returns how many.
-func remakeEditedPDFs(ctx context.Context, m *Modules) (int, error) {
-	tenants, err := m.Jobs.WatchedTenants(ctx)
+// remakePDFs has the previews of formatted CVs made again where they may
+// leave part of the CV out, at every company in use (with or without a job
+// open). It returns how many; one company's trouble does not stop the others.
+func remakePDFs(ctx context.Context, db jobqueue.Querier, m *Modules) (int, error) {
+	tenants, err := jobqueue.Tenants(ctx, db)
 	if err != nil {
 		return 0, err
 	}
 	queued := 0
+	var failed error
 	for _, id := range tenants {
-		n, err := m.Cvformats.RemakeEditedPDFs(ctx, id)
+		n, err := m.Cvformats.RemakePDFs(ctx, id)
 		if err != nil {
-			return queued, err
+			failed = errors.Join(failed, err)
+			continue
 		}
 		queued += n
 	}
-	return queued, nil
+	return queued, failed
 }

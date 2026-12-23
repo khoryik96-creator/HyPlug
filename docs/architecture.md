@@ -239,8 +239,9 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   description's preview on the job's page), `low` for upkeep (webhooks,
   calendar refreshes, industry guesses), `normal` otherwise (a CV's preview
   among them). A preview takes LibreOffice seconds but would wait behind every
-  fit score and AI call as `low`. A result job inherits the priority of the
-  job that made it.
+  fit score and AI call as `low`; one the upkeep has made again on its own is
+  queued low whatever its kind says (`jobqueue.EnqueueLow`). A result job
+  inherits the priority of the job that made it.
 - **Several at once.** Each worker runs several jobs side by side
   (`HP_WORKER_CONCURRENCY`, `HP_AI_CONCURRENCY`), each slot holding its own
   leases, so one slow job (a webhook to a slow server, a long AI call) does

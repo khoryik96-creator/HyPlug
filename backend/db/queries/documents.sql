@@ -62,12 +62,14 @@ UPDATE document SET pdf_status = @pdf_status, pdf_key = sqlc.narg(pdf_key), pdf_
 WHERE id = @id AND (pdf_status = 'queued' OR strpos(pdf_key, @mark::text) = 0)
 RETURNING id;
 
--- Which of these documents have a PDF from before PDFs were compared with
--- their Word file (no mark in its key), newest first.
+-- The formatted CVs whose PDF is from before PDFs were compared with their
+-- Word file (no mark in its key), those named first, then newest first,
+-- leaving out skip (ones that could not be made again lately).
 -- name: UncheckedPdfs :many
 SELECT id, storage_key FROM document
-WHERE id = ANY(@ids::text[]) AND strpos(pdf_key, @mark::text) = 0 AND binned_at IS NULL
-ORDER BY id DESC LIMIT @max_count
+WHERE source = 'formatted' AND strpos(pdf_key, @mark::text) = 0 AND binned_at IS NULL
+  AND id NOT IN (SELECT unnest(@skip::text[]))
+ORDER BY (id IN (SELECT unnest(@first::text[]))) DESC, id DESC LIMIT @max_count
 FOR UPDATE SKIP LOCKED;
 
 -- The text of the candidate's newest CV that was read (not one the app made).

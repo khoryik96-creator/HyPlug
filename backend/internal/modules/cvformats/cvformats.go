@@ -59,9 +59,10 @@ type Deps struct {
 		FormattedName(ctx context.Context, tx pgx.Tx, documentID string) (string, error)
 		// RenameFormatted gives one a new file name and returns the name it had.
 		RenameFormatted(ctx context.Context, tx pgx.Tx, documentID, fileName string) (string, error)
-		// RemakePDFs has the PDFs of these documents made again where they are from
-		// before PDFs were compared with their Word file, at most limit; how many.
-		RemakePDFs(ctx context.Context, tx pgx.Tx, tenantID string, ids []string, limit int) (int, error)
+		// RemakePDFs has the PDFs of formatted CVs made again where they are from
+		// before PDFs were compared with their Word file, those in first before
+		// the others, at most limit on their way at a time; how many.
+		RemakePDFs(ctx context.Context, tx pgx.Tx, tenantID string, first []string, limit int) (int, error)
 	}
 	Tenants interface {
 		TenantName(ctx context.Context, tx pgx.Tx, tenantID string) (string, error)
