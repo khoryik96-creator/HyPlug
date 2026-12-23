@@ -4,7 +4,7 @@
 // verified; their time at the company checked on LinkedIn, which records
 // since when, or marks them as having left).
 import { api, type Contact, type Schemas, unwrap } from "../api/client";
-import { companionCall, operationId } from "../companion";
+import { companionCall } from "../companion";
 import { companyNumber, newStarting } from "./companyNumber";
 import { companyPage } from "./linkedinCompany";
 
