@@ -137,7 +137,7 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 			if err != nil {
 				return err
 			}
-			if changed > 0 { // sent with every CV formatted: the same choices again are not audited as a change
+			if changed > 0 { // the same choices again (chosen anew, or in another tab) are not audited as a change
 				changes["cvFormat"] = in.CvFormat
 			}
 		}

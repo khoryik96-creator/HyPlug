@@ -755,7 +755,7 @@ rather than as the CV's own paragraph): its length (short 4-5 points,
 normal 6-7, detailed 8-10), what it brings out (CV Studio's General,
 Technology, Leadership or Commercial) and your own direction and tone in a
 sentence or two ("confident and concise, lead with the S/4HANA migration").
-**Asked once, then remembered ✅ (1.254.2)**: the paragraphs' alignment, whether
+**Asked once, then remembered ✅ (1.254.3)**: the paragraphs' alignment, whether
 there is an AI summary, its length and its focus are kept for the person once
 they format a CV (`cvFormat` in `/v1/me/preferences`, on any computer; never
 another person's), for one CV and several at once alike. From then on one line
@@ -765,10 +765,12 @@ chosen then is kept from the next CV on. The direction is about one candidate,
 so its box stays in sight (while there is an AI summary) and starts empty each
 time; blind, "the candidate", spelling and the CV are asked each time too.
 Someone with nothing kept yet starts from what the browser remembered before
-1.254.2. When their settings are slow (over a second) or cannot be read, what
-was read earlier is used, or else the boxes are shown, and that stays as it is:
-a CV is always formatted as the screen says, and what nobody touched then never
-replaces what was kept. The summary still sticks to the CV and never mentions
+1.254.3. The settings are read again each time the form opens, so another tab's or
+computer's last choice is the one it says. When they are slow (over a second)
+or cannot be read, what was read earlier is used, or else the boxes are shown,
+and that stays as it is: a CV is always formatted as the screen says, and only
+what someone chose in the form is kept (or, with nothing kept yet, the boxes as
+they stood): a line or a box nobody touched never replaces what was kept. The summary still sticks to the CV and never mentions
 pay; a direction about the candidate's pay ("expected
 salary", "current package") is refused, since pay is never sent to the AI
 (work that only sounds like pay, "compensation and benefits design", is fine). **From their profile** is

@@ -273,7 +273,7 @@ func TestEachPersonKeepsHowTheyFormatCvs(t *testing.T) {
 	}
 	assert.Equal(t, api.StudioCvAlignment("justify"), prefs(me).CvFormat.Alignment, "a refused save changes nothing")
 
-	// Sent with every CV formatted: the same choices again are no change, so not audited.
+	// The same choices again are no change, so not audited.
 	save(me, choices(map[string]any{"summaryFocus": "leadership"}))
 	rows, err := testutil.Current.Admin.Query(context.Background(), `SELECT changes->'cvFormat'->>'summaryFocus' FROM audit_log
 		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed' AND changes ? 'cvFormat' ORDER BY created_at, id`,

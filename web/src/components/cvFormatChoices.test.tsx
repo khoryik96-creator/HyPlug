@@ -1,42 +1,20 @@
 // How a CV is formatted, kept for the person: the same on one candidate's CV
-// and on several at once.
+// and on several at once. In two tabs, and one CV straight after another:
+// cvFormatTabs.test.tsx.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Schemas } from "../api/client";
+import type { Schemas } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
-import { BatchFormat } from "./BatchFormat";
 import { preferencesKey } from "./candidateColumns";
 import { choicesInWords, SETTINGS_WAIT_MS } from "./cvFormatChoices";
-import { FormatCv } from "./FormatCv";
+import { BROWSER, get, KEPT, post, put, SCREENS, server, startServer, stopServer } from "./cvFormatFixtures";
 
-type Choices = Schemas["CvFormatChoices"];
-const BROWSER = "hiringplug.studio.summary";
-const KEPT: Choices = { alignment: "justify", summary: true, summaryLength: "detailed", summaryFocus: "technology" };
+beforeEach(startServer);
+afterEach(stopServer);
 
-/** The person's own settings on the server, as every screen reads and saves them. */
-let server: { cvFormat?: Choices };
-let readSettings: () => Promise<never>;
-let saveSettings: (body: { cvFormat: Choices }) => Promise<never>;
-
-const get = () => vi.spyOn(api, "GET").mockImplementation(((path: string) => path === "/v1/me/preferences" ? readSettings()
-  : Promise.resolve(ok({ items: [{ id: "doc_1", source: "original", contentType: "application/pdf", fileName: "Dana Lim.pdf", createdAt: "2026-12-01T00:00:00Z" }] }))) as never);
-const post = () => vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/studio-cvs/batch" ? { items: [] } : { id: "scv_1", status: "queued" }))) as never);
-const put = () => vi.spyOn(api, "PUT").mockImplementation(((_: string, init: { body: { cvFormat: Choices } }) => saveSettings(init.body)) as never);
-
-beforeEach(() => {
-  localStorage.removeItem(BROWSER);
-  server = {};
-  readSettings = () => Promise.resolve(ok({ candidateColumns: null, dashboardBlocks: null, ...server }));
-  saveSettings = (body) => { server = { ...server, ...body }; return Promise.resolve(ok({ candidateColumns: null, dashboardBlocks: null, ...server })); };
-});
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); localStorage.removeItem(BROWSER); });
-
-describe.each([
-  ["one candidate's CV", "Format CV", () => <FormatCv candidateId="cand_1" permissions={["cvformats:create"]} onDone={vi.fn()} />],
-  ["several at once", "Format 2 CVs", () => <BatchFormat people={[{ candidateId: "cand_1", name: "Dana Lim" }, { candidateId: "cand_2", name: "Arif Rahman" }]} onClose={vi.fn()} />],
-])("the format of %s", (_, button, form) => {
+describe.each(SCREENS)("the format of %s", (_, button, form) => {
   const open = () => { cleanup(); return renderWithClient(form()); };
   /** Opened on a page that read the settings a while ago. */
   const openWith = (read: Schemas["Preferences"]) => {
@@ -80,7 +58,7 @@ describe.each([
   });
 
   it("is changed with the same boxes, starting from last time's, and kept from the next one on", async () => {
-    server = { cvFormat: KEPT };
+    server.cvFormat = KEPT;
     get();
     const [sent, saved] = [post(), put()];
     open();
@@ -120,14 +98,14 @@ describe.each([
 
   it("goes by the person's own, not by what the browser remembers of someone", async () => {
     localStorage.setItem(BROWSER, JSON.stringify({ write: false, length: "short", focus: "commercial" }));
-    server = { cvFormat: KEPT };
+    server.cvFormat = KEPT;
     get();
     open();
     expect((await screen.findByText(/As last time/)).textContent).toContain("detailed summary, technology focus");
   });
 
   it("says what another computer kept since this page was opened", async () => {
-    server = { cvFormat: KEPT };
+    server.cvFormat = KEPT;
     const reads = get();
     const { client } = openWith({ cvFormat: { ...KEPT, alignment: "left", summaryLength: "short" } });
     expect((await screen.findByText(/As last time/)).textContent).toContain("justified paragraphs, detailed summary");
@@ -135,7 +113,7 @@ describe.each([
     expect(client.getQueryData(preferencesKey)).toMatchObject({ cvFormat: KEPT });
 
     // The server not answering: what was read before is used, but never put over what may have been kept since.
-    readSettings = () => Promise.resolve(failure("INTERNAL", "Something went wrong", undefined, 500));
+    server.read = () => Promise.resolve(failure("INTERNAL", "Something went wrong", undefined, 500));
     const [sent, saved] = [post(), put()];
     openWith({ cvFormat: { ...KEPT, summaryLength: "short" } });
     expect((await screen.findByText(/As last time/)).textContent).toContain("justified paragraphs, short summary");
@@ -147,7 +125,7 @@ describe.each([
   });
 
   it("is asked when the settings cannot be read, and an untouched default never replaces theirs", async () => {
-    readSettings = () => Promise.resolve(failure("INTERNAL", "Something went wrong", undefined, 500));
+    server.read = () => Promise.resolve(failure("INTERNAL", "Something went wrong", undefined, 500));
     get();
     const [sent, saved] = [post(), put()];
     open();
@@ -169,7 +147,7 @@ describe.each([
   it("waits a moment for slow settings, then asks; coming late they change nothing on the screen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let arrive: (v: never) => void = () => undefined;
-    readSettings = () => new Promise<never>((resolve) => { arrive = resolve; });
+    server.read = () => new Promise<never>((resolve) => { arrive = resolve; });
     get();
     const [sent, saved] = [post(), put()];
     open();
@@ -185,14 +163,14 @@ describe.each([
     await press();
     await waitFor(() => { expect(sent).toHaveBeenCalled(); });
     expect(sentBody(sent), "exactly what the screen says").toMatchObject({ alignment: "left", summary: "normal" });
-    await act(() => vi.advanceTimersByTimeAsync(50));
+    await act(async () => { arrive(ok({ cvFormat: KEPT })); await vi.advanceTimersByTimeAsync(50); }); // read again before keeping any
     expect(saved, "what they had kept stays").not.toHaveBeenCalled();
   });
 
   it("keeps an untouched default when slow settings turn out to hold none, not while that is unknown", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let arrive: (v: never) => void = () => undefined;
-    readSettings = () => new Promise<never>((resolve) => { arrive = resolve; });
+    server.read = () => new Promise<never>((resolve) => { arrive = resolve; });
     get();
     const [sent, saved] = [post(), put()];
     openWith({}); // none kept an hour ago; another computer may have since
@@ -202,11 +180,7 @@ describe.each([
     await waitFor(() => { expect(sent).toHaveBeenCalledTimes(1); });
     await act(() => vi.advanceTimersByTimeAsync(50));
     expect(saved).not.toHaveBeenCalled();
-
-    openWith({});
-    await act(() => vi.advanceTimersByTimeAsync(SETTINGS_WAIT_MS));
     await act(async () => { arrive(ok({})); await vi.advanceTimersByTimeAsync(50); });
-    await press();
     await waitFor(() => { expect(saved).toHaveBeenCalledTimes(1); });
     expect(sentBody(saved)).toEqual({ cvFormat: { alignment: "left", summary: true, summaryLength: "normal", summaryFocus: "general" } });
   });
@@ -214,7 +188,7 @@ describe.each([
   it("is formatted all the same when keeping it fails, without a word", async () => {
     get();
     const [sent, saved] = [post(), put()];
-    saveSettings = () => Promise.resolve(failure("INTERNAL", "Something went wrong", undefined, 500));
+    server.save = () => Promise.resolve(failure("INTERNAL", "Something went wrong", undefined, 500));
     localStorage.setItem(BROWSER, JSON.stringify({ write: true, length: "short", focus: "commercial" }));
     open();
     await screen.findByLabelText("Paragraphs");
