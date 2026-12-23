@@ -43,7 +43,8 @@ api.use({
   onRequest({ request }) {
     const token = getToken();
     if (token) request.headers.set("Authorization", `Bearer ${token}`);
-    return request.method === "GET" ? new Request(request, { signal: AbortSignal.any([request.signal, reads.signal]) }) : request;
+    // Without AbortSignal.any (Safari and iOS before 17.4, which the build still supports) a read only goes on to its end.
+    return request.method === "GET" && "any" in AbortSignal ? new Request(request, { signal: AbortSignal.any([request.signal, reads.signal]) }) : request;
   },
 });
 
