@@ -415,11 +415,13 @@ archive résumé.
 
 **How long it takes** (measured with 600 made-up two-page CVs, one in five a
 Word file, on 4 cores shared with other work, one AI worker): the archive's CV
-check read 373 a minute; bringing people in and reading their CVs 316 a
-minute; reading them by meaning about 150 a minute beside that and 284 a minute
-after it. For 80,000 people: about 4 hours for the CV check, and about 7 hours
-from bringing them in until all are found by meaning. Scans and photos take
-longer (OCR). A CV uploaded meanwhile was read within 0.4 to 1.3 seconds.
+check read 401 a minute; bringing people in and reading their CVs 222 a
+minute; reading them by meaning 70 to 150 a minute beside that and 210 to 280 a
+minute after it. For 80,000 people: about 3.5 hours for the CV check, about 6
+hours to bring them in and read their CVs, and 8 to 11 hours from the start
+until all are found by meaning. Scans and photos take longer (OCR). A CV
+uploaded meanwhile was read within 0.4 to 1.0 seconds, and the time the AI took
+to answer.
 
 ## Implemented: cleaning up the contacts before they go live (1.226.0)
 
