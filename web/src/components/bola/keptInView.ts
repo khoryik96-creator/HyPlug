@@ -1,0 +1,66 @@
+import { useEffect, useRef } from "react";
+
+// What Bola's chat scrolls to. "Needs you now" stands last in it, after the
+// conversation, so the end of the chat is not what was asked last: with a few
+// rows due, that would be scrolled out of sight, a question of Bola's with it.
+
+const GAP = 10; // px kept clear above and below what is brought into view
+const NEAR = 20; // px off a place and still there
+
+/** Where something in the chat starts and ends, from the top of all that is in it. */
+function placeOf(chat: Element, el: Element) {
+  const top = el.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
+  return { top, bottom: top + el.getBoundingClientRect().height };
+}
+
+/**
+ * Brings the newest thing asked in this chat into view, all of it (its end,
+ * when it is longer than the chat), with what needs the recruiter under it as
+ * far as it fits. The end of the chat instead until something is asked
+ * (`asked`): "Needs you now" is what it is opened for. An answer being
+ * written is followed, but not for one who has scrolled elsewhere since.
+ */
+export function useNewestInView({ asked, count, newest, written, minimised }: { asked: boolean; count: number; newest: string | null; written: number; minimised: boolean }) {
+  const body = useRef<HTMLDivElement>(null);
+  const put = useRef<{ top: number; what: string } | null>(null); // where the chat was last put, and for what
+  useEffect(() => {
+    const chat = body.current;
+    if (!chat || minimised) { put.current = null; return; }
+    const what = `${String(asked)} ${String(count)}`; // the same: only its answer has grown or come in
+    const most = chat.scrollHeight - chat.clientHeight;
+    if (put.current?.what === what && Math.abs(chat.scrollTop - Math.min(put.current.top, most)) > NEAR) return;
+    const turn = asked ? [...chat.querySelectorAll(".bola-turn")].at(-1) : undefined;
+    const at = turn && placeOf(chat, turn);
+    chat.scrollTop = at ? Math.max(at.top - GAP, at.bottom + GAP - chat.clientHeight) : chat.scrollHeight;
+    put.current = { top: chat.scrollTop, what };
+  }, [asked, count, newest, written, minimised]);
+  return body;
+}
+
+/**
+ * Keeps the end of one of Bola's messages in view as it grows (a client's
+ * benefits: the card as its companies are found, then what was read), so its
+ * button is never left below the chat's edge; but never the box being typed
+ * in (the card's company search) above it. One who has scrolled up to read
+ * something else is left there.
+ */
+export function useKeptInView(keep: boolean) {
+  const message = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = message.current, chat = el?.closest(".bola-chat-body");
+    if (!keep || !el || !chat || typeof ResizeObserver === "undefined") return; // no ResizeObserver in jsdom
+    let height = el.offsetHeight;
+    const seen = new ResizeObserver(() => {
+      const grown = el.offsetHeight - height;
+      height = el.offsetHeight;
+      const end = placeOf(chat, el).bottom + GAP - chat.clientHeight; // scrolled to here, its end is in view
+      if (grown <= 0 || end - grown > chat.scrollTop + NEAR) return;
+      const typing = document.activeElement;
+      const to = typing instanceof HTMLInputElement && el.contains(typing) ? Math.min(end, placeOf(chat, typing.labels?.[0] ?? typing).top - GAP) : end;
+      if (to > chat.scrollTop) chat.scrollTop = to;
+    });
+    seen.observe(el);
+    return () => { seen.disconnect(); };
+  }, [keep]);
+  return message;
+}

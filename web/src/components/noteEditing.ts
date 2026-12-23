@@ -5,6 +5,7 @@
 // so the dashboard's counts never move.
 import { ApiError, type Permission, type Schemas } from "../api/client";
 import type { CallAnswers, CallList } from "./CallItems";
+import { GONE } from "./goneSections";
 import { notAllowed } from "./refused";
 
 type Note = Schemas["Note"];
@@ -166,6 +167,22 @@ export function sectionsOfNote(body: string, builtIn: readonly { key: string; la
     else at = has;
   }
   return sections;
+}
+
+/**
+ * The company's sections to edit a call in, with one HyPlug no longer asks for that the note was written in
+ * (goneSections.ts), where it stands in the note: its words keep their own box.
+ */
+export function withGoneSections(list: CallList, items: { key: string; label: string }[], body: string): { key: string; label: string }[] {
+  const lines = body.split("\n");
+  const at = (label: string) => lines.findIndex((l) => l.startsWith(`${label}: `));
+  return (GONE[list] ?? []).reduce((all, gone) => {
+    if (all.some((i) => i.label === gone.label)) return all;
+    const own = { key: `gone:${gone.key}`, label: gone.label };
+    const before = all.findLastIndex((i) => { const l = at(i.label); return l >= 0 && l < at(gone.label); });
+    const next = [...all.slice(0, before + 1), own, ...all.slice(before + 1)];
+    return callPartsOf(body, next).answers[own.key] === undefined ? all : next; // not written in it
+  }, items);
 }
 
 /** "Call on 8 Nov 2026 by Hafiz", without the blank line. */

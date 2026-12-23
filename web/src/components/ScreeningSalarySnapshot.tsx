@@ -2,7 +2,7 @@ import type { Schemas } from "../api/client";
 import { rangeText, salaryText } from "./candidateLook";
 
 /**
- * Recorded values stay with their call even after the profile salary is edited. Written as the
+ * Recorded values (an update call's: only those given on it) stay with their call even after the profile salary is edited. Written as the
  * salary is everywhere else (1.133.6): "RM 9,400 / month", the breakdown written one way when known.
  */
 export function ScreeningSalarySnapshot({ value }: { value: Schemas["ScreeningSalarySnapshot"] }) {

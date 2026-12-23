@@ -64,6 +64,75 @@ func (q *Queries) AttachToEmail(ctx context.Context, arg AttachToEmailParams) (i
 	return result.RowsAffected(), nil
 }
 
+const attachmentsLikeCVs = `-- name: AttachmentsLikeCVs :many
+SELECT a.storage_key, a.file_name, a.size_bytes, e.id, e.sent_by, e.contact_id, e.cv_candidate_ids, e.created_at,
+  (e.to_addresses || e.cc_addresses || e.bcc_addresses)::text[] AS addresses, coalesce(e.sent_at, e.created_at)::timestamptz AS at
+FROM email_attachment a JOIN email e ON e.id = a.email_id
+WHERE e.status <> 'failed' AND e.created_at >= $1::timestamptz
+  AND (a.size_bytes = ANY($2::integer[]) OR (a.file_name = ANY($3::text[]) AND e.cv_candidate_ids && $4::text[]))
+ORDER BY (a.file_name = ANY($3::text[])) DESC, e.id DESC LIMIT 1000
+`
+
+type AttachmentsLikeCVsParams struct {
+	Since        time.Time
+	Sizes        []int32
+	PdfNames     []string
+	CandidateIds []string
+}
+
+type AttachmentsLikeCVsRow struct {
+	StorageKey     string
+	FileName       string
+	SizeBytes      int32
+	ID             string
+	SentBy         string
+	ContactID      *string
+	CvCandidateIds []string
+	CreatedAt      time.Time
+	Addresses      []string
+	At             time.Time
+}
+
+// The attachments sent since a moment that may be one of some CVs: of the size
+// of one's file or its PDF copy (cvs_sent.go compares them byte for byte), or
+// by the name of one's PDF copy on an email with that candidate's CV: a PDF
+// copy is made again at times.
+func (q *Queries) AttachmentsLikeCVs(ctx context.Context, arg AttachmentsLikeCVsParams) ([]AttachmentsLikeCVsRow, error) {
+	rows, err := q.db.Query(ctx, attachmentsLikeCVs,
+		arg.Since,
+		arg.Sizes,
+		arg.PdfNames,
+		arg.CandidateIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AttachmentsLikeCVsRow
+	for rows.Next() {
+		var i AttachmentsLikeCVsRow
+		if err := rows.Scan(
+			&i.StorageKey,
+			&i.FileName,
+			&i.SizeBytes,
+			&i.ID,
+			&i.SentBy,
+			&i.ContactID,
+			&i.CvCandidateIds,
+			&i.CreatedAt,
+			&i.Addresses,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const beginEmailDelivery = `-- name: BeginEmailDelivery :execrows
 UPDATE email SET delivery_attempted_at = now()
 WHERE id = $1 AND status = 'queued' AND delivery_attempted_at IS NULL
@@ -194,7 +263,7 @@ func (q *Queries) ClearMailboxStates(ctx context.Context) error {
 }
 
 const deleteBanner = `-- name: DeleteBanner :execrows
-UPDATE email_banner SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
+UPDATE email_banner SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL AND NOT personal
 `
 
 func (q *Queries) DeleteBanner(ctx context.Context, id string) (int64, error) {
@@ -462,7 +531,7 @@ func (q *Queries) ForgetEmailCandidateApplications(ctx context.Context, ids []st
 }
 
 const getBanners = `-- name: GetBanners :many
-SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at FROM email_banner WHERE id = ANY($1::text[])
+SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal FROM email_banner WHERE id = ANY($1::text[])
 `
 
 // Banners an email shows, deleted ones too (they were in it when it was sent).
@@ -485,6 +554,7 @@ func (q *Queries) GetBanners(ctx context.Context, ids []string) ([]EmailBanner, 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.Personal,
 		); err != nil {
 			return nil, err
 		}
@@ -636,9 +706,9 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 }
 
 const insertBanner = `-- name: InsertBanner :one
-INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, created_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4, app_current_user())
-RETURNING id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at
+INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, personal, created_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user())
+RETURNING id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal
 `
 
 type InsertBannerParams struct {
@@ -646,6 +716,7 @@ type InsertBannerParams struct {
 	ContentType string
 	SizeBytes   int32
 	StorageKey  string
+	Personal    bool
 }
 
 func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) (EmailBanner, error) {
@@ -654,6 +725,7 @@ func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) (Ema
 		arg.ContentType,
 		arg.SizeBytes,
 		arg.StorageKey,
+		arg.Personal,
 	)
 	var i EmailBanner
 	err := row.Scan(
@@ -666,6 +738,7 @@ func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) (Ema
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Personal,
 	)
 	return i, err
 }
@@ -838,9 +911,10 @@ func (q *Queries) InsertWhatsAppTemplate(ctx context.Context, arg InsertWhatsApp
 }
 
 const listBanners = `-- name: ListBanners :many
-SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at FROM email_banner WHERE deleted_at IS NULL ORDER BY created_at, id LIMIT 100
+SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal FROM email_banner WHERE deleted_at IS NULL AND NOT personal ORDER BY created_at, id LIMIT 100
 `
 
+// The company's banners; a picture in a person's own signature is not one.
 func (q *Queries) ListBanners(ctx context.Context) ([]EmailBanner, error) {
 	rows, err := q.db.Query(ctx, listBanners)
 	if err != nil {
@@ -860,6 +934,7 @@ func (q *Queries) ListBanners(ctx context.Context) ([]EmailBanner, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.Personal,
 		); err != nil {
 			return nil, err
 		}

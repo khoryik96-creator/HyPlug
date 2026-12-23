@@ -5,8 +5,9 @@ SELECT new_id('doc')::text AS id;
 
 -- name: InsertDocument :one
 -- created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
-INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by)
-VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by)
+-- imported: it came with an import (AddImported): the free rules alone read it (read_free), until a person asks.
+INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free)
+VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by, @imported, @imported)
 RETURNING *;
 
 -- name: GetDocument :one
@@ -16,9 +17,9 @@ SELECT * FROM document WHERE id = @id;
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key,
        status, NULL::text AS extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at,
        parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at,
-       is_main, first_source
+       is_main, first_source, imported, read_free
 FROM document WHERE candidate_id = @candidate_id AND (@with_references::boolean OR source <> 'reference')
-ORDER BY id DESC;
+ORDER BY created_at DESC, id DESC;
 
 -- name: SaveExtraction :one
 UPDATE document SET
@@ -31,6 +32,11 @@ UPDATE document SET
   updated_at = now()
 WHERE id = @id
 RETURNING *;
+
+-- A person asked for this one CV of an import to be read again: with the AI
+-- from now on. Nothing else paid starts from it (imported stays).
+-- name: ReadWithAI :exec
+UPDATE document SET read_free = false WHERE id = @id;
 
 -- name: QueueParse :one
 UPDATE document SET parse_status = 'queued', parse_error = NULL, updated_at = now() WHERE id = @id RETURNING *;
@@ -56,14 +62,32 @@ UPDATE document SET pdf_status = 'queued', pdf_key = NULL, pdf_error = NULL WHER
 -- name: QueuePdfIfNone :one
 UPDATE document SET pdf_status = 'queued' WHERE id = @id AND pdf_status IS NULL RETURNING storage_key;
 
+-- The PDF asked for, or one made again (UncheckedPdfs) in place of the one there.
 -- name: SavePdf :one
 UPDATE document SET pdf_status = @pdf_status, pdf_key = sqlc.narg(pdf_key), pdf_error = sqlc.narg(pdf_error)
-WHERE id = @id AND pdf_status = 'queued'
+WHERE id = @id AND (pdf_status = 'queued' OR strpos(pdf_key, @mark::text) = 0)
 RETURNING id;
+
+-- The formatted CVs whose PDF is from before PDFs were compared with their
+-- Word file (no mark in its key), those named first, then newest first,
+-- leaving out skip (ones that could not be made again lately).
+-- name: UncheckedPdfs :many
+SELECT id, storage_key FROM document
+WHERE source = 'formatted' AND strpos(pdf_key, @mark::text) = 0 AND binned_at IS NULL
+  AND id NOT IN (SELECT unnest(@skip::text[]))
+ORDER BY (id IN (SELECT unnest(@first::text[]))) DESC, id DESC LIMIT @max_count
+FOR UPDATE SKIP LOCKED;
 
 -- The text of the candidate's newest CV that was read (not one the app made).
 -- name: LatestCvText :one
 SELECT extracted_text::text FROM document
+WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND extracted_text IS NOT NULL AND extracted_text <> ''
+ORDER BY id DESC
+LIMIT 1;
+
+-- Whether the CV LatestCvText gives came with an import (no row: they have none).
+-- name: LatestCvImported :one
+SELECT imported FROM document
 WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND extracted_text IS NOT NULL AND extracted_text <> ''
 ORDER BY id DESC
 LIMIT 1;
@@ -223,7 +247,7 @@ DELETE FROM document WHERE candidate_id = @candidate_id RETURNING storage_key, p
 -- A document's candidate, kind and text (for other modules reading a CV just read).
 -- Whose a document is and what kind, without its text.
 -- name: DocumentOwner :one
-SELECT candidate_id, source FROM document WHERE id = @id;
+SELECT candidate_id, source, read_free FROM document WHERE id = @id;
 
 -- name: CVTextOf :one
 SELECT candidate_id, source, coalesce(extracted_text, '')::text AS text FROM document WHERE id = @id;
@@ -480,7 +504,7 @@ SELECT id, source, file_name, content_type, status, pdf_status, is_main, created
 FROM document
 WHERE candidate_id = @candidate_id AND source <> 'reference' AND binned_at IS NULL
   AND (sqlc.narg(only_id)::text IS NULL OR id = sqlc.narg(only_id)::text)
-ORDER BY id DESC;
+ORDER BY created_at DESC, id DESC;
 
 -- The contact details read from the CVs a candidate sent, on their profile or
 -- not, whatever each is tagged since (first_source). A formatted CV's may be
@@ -496,3 +520,29 @@ WHERE candidate_id = @candidate_id AND coalesce(first_source, source) NOT IN ('f
 -- name: CVsStillThere :many
 SELECT id, file_name, content_type, created_at, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
 FROM document WHERE id = ANY(@ids::text[]) AND source <> 'reference' AND binned_at IS NULL;
+
+-- The formatted CVs after one, in the order they were made, those in the Bin
+-- too when the transaction shows it, each with its text (cvformats:
+-- looking through them once for contact details). until: when another by the
+-- same name took its place, or it went to the Bin.
+-- name: FormattedCVsAfter :many
+SELECT d.id, d.candidate_id, d.file_name, d.content_type, coalesce(d.extracted_text, '')::text AS extracted_text, d.size_bytes, d.storage_key, d.pdf_key, d.created_by,
+  d.binned_at, d.created_at, coalesce(least(d.binned_at, (
+    SELECT min(n.created_at) FROM document n
+    WHERE n.candidate_id = d.candidate_id AND n.source = 'formatted' AND n.file_name = d.file_name AND n.created_at > d.created_at
+  )), now())::timestamptz AS until
+FROM document d WHERE d.source = 'formatted' AND d.id > @after::text ORDER BY d.id LIMIT @max_rows::integer;
+
+-- Some of them by id, the same way, without their text.
+-- name: FormattedCVsByID :many
+SELECT d.id, d.candidate_id, d.file_name, d.content_type, d.size_bytes, d.storage_key, d.pdf_key, d.created_by,
+  d.binned_at, d.created_at, coalesce(least(d.binned_at, (
+    SELECT min(n.created_at) FROM document n
+    WHERE n.candidate_id = d.candidate_id AND n.source = 'formatted' AND n.file_name = d.file_name AND n.created_at > d.created_at
+  )), now())::timestamptz AS until
+FROM document d WHERE d.source = 'formatted' AND d.id = ANY(@ids::text[]);
+
+-- One HyPlug made again by itself (without the contact details it showed)
+-- keeps the place of the one it replaced: it is no newer than a CV made since.
+-- name: SetDocumentMadeAt :exec
+UPDATE document SET created_at = @created_at WHERE id = @id;

@@ -97,6 +97,90 @@ test("after LinkedIn's address moves to another profile, the old title is no nam
   assert.equal((await state(b)).result.tab.name, 'Ana Lim');
 });
 
+// The four ways a tab's title was already the right person's and never changed again (companion 1.25.4): the panel said
+// "LinkedIn profile", and Connect + note took the page for the last person's, for ever.
+const dana = 'https://www.linkedin.com/in/dana-lim', arif = 'https://www.linkedin.com/in/arif-rahman';
+/** A LinkedIn tab whose events come as Chrome's do, on a clock of the test's own; next(): the worker stopped and started again. */
+function tabOf(url, title) {
+  let b = browser(), now = Date.now();
+  const clock = () => { vm.runInContext('Date', b.context).now = () => now; }; // the worker's own clock
+  clock();
+  front(b, 'https://www.linkedin.com/feed/', 'Feed | LinkedIn');
+  const tell = change => { Object.assign(b.tabs.get(20), change); b.listeners.updated.forEach(f => f(20, change, {...b.tabs.get(20)})); };
+  const t = {
+    wait: ms => { now += ms; },
+    moves: to => { tell({url: to}); },
+    titled: name => { tell({title: name + ' | LinkedIn'}); },
+    reloads: () => { tell({status: 'loading'}); tell({status: 'complete'}); }, // F5: the same address and title
+    shown: async () => (await state(b)).result.tab.name,
+    next: async () => {
+      const session = await b.context.chrome.storage.session.get('hyplugTabTitles'), tab = b.tabs.get(20);
+      b = browser({session}); clock(); front(b, tab.url, tab.title);
+    },
+  };
+  return {...t, open: async () => { await t.shown(); t.moves(url); t.titled(title); t.wait(20000); assert.equal(await t.shown(), title); }};
+}
+
+test('a title that came just before the address is the next person', async () => {
+  for (const restart of [false, true]) {
+    const t = tabOf(arif + '/', 'Arif Rahman');
+    await t.open();
+    if (restart) await t.next(); // the worker had stopped, as Chrome stops it after half a minute
+    t.titled('Dana Lim'); t.wait(200); t.moves('https://www.linkedin.com/in/xk29-qz/');
+    assert.equal(await t.shown(), 'Dana Lim');
+    t.wait(20000); t.moves(arif + '/'); // back: the address first
+    assert.equal(await t.shown(), '', "never the last person's name between two people");
+    t.wait(60000);
+    assert.equal(await t.shown(), '', 'however long LinkedIn takes');
+    t.titled('(2) Dana Lim'); // only the unread count changed
+    assert.equal(await t.shown(), '');
+    t.titled('Arif Rahman');
+    assert.equal(await t.shown(), 'Arif Rahman');
+  }
+});
+
+test('Contact info or a section of a profile, opened and closed, is the same person', async () => {
+  for (const section of ['/overlay/contact-info/', '/details/experience/', '/recent-activity/all/']) {
+    const t = tabOf(dana + '/', 'Dana Lim');
+    await t.open();
+    t.moves('https://www.linkedin.com/in/Dana-Lim' + section); t.wait(500); t.moves(dana + '/');
+    assert.equal(await t.shown(), 'Dana Lim', section);
+  }
+});
+
+test("a member number turned into the person's own address keeps their name", async () => {
+  const t = tabOf('https://www.linkedin.com/in/ACoAAB123/', 'Dana Lim');
+  await t.open();
+  t.moves(dana + '/');
+  assert.equal(await t.shown(), 'Dana Lim', "the address has the name's words");
+  const odd = tabOf('https://www.linkedin.com/in/ACoAAB123/', 'Dana Lim');
+  await odd.open();
+  odd.moves('https://www.linkedin.com/in/xk29-qz/');
+  assert.equal(await odd.shown(), '', 'it may be another person LinkedIn is still loading');
+  odd.wait(6000);
+  assert.equal(await odd.shown(), 'Dana Lim', 'the page has settled');
+});
+
+test("another page opened and left before it had a title of its own is no last person: back, the name is there at once", async () => {
+  for (const between of ['https://www.linkedin.com/feed/', 'https://www.linkedin.com/preload/custom-invite/?vanityName=xk29-qz', arif + '/']) {
+    const t = tabOf('https://www.linkedin.com/in/xk29-qz/', 'Dana Lim');
+    await t.open();
+    t.moves(between); t.wait(1200);
+    t.moves('https://www.linkedin.com/in/xk29-qz/');
+    assert.equal(await t.shown(), 'Dana Lim', between);
+    t.moves(arif + '/'); t.wait(60000);
+    assert.equal(await t.shown(), '', 'and still never the next person');
+  }
+});
+
+test('a reload keeps the name: nothing is left of the last person', async () => {
+  const t = tabOf(arif + '/', 'Arif Rahman');
+  await t.open();
+  t.titled('Dana Lim'); t.moves(dana + '/'); // both at once, the title first
+  t.reloads(); t.wait(1000);
+  assert.equal(await t.shown(), 'Dana Lim');
+});
+
 test('answers only its own panel: never a tab, a framed copy, the popup or another extension', async () => {
   const b = browser({hyplug: signedIn});
   const refused = [

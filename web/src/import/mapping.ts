@@ -2,7 +2,7 @@
 // row becomes an API request. Values are tidied only where the meaning is
 // clear (a country name to its code); everything else goes to the API as
 // written and is checked there, like a form.
-import { regionName } from "../labels";
+import { nationalityNamed } from "../components/countryNames";
 
 export type ImportKind = "candidates" | "companies" | "contacts";
 
@@ -92,29 +92,10 @@ export function rowValues(row: string[], mapping: string[]): Record<string, stri
   return out;
 }
 
-const DEMONYMS: Record<string, string> = {
-  malaysian: "MY", singaporean: "SG", indonesian: "ID", filipino: "PH", filipina: "PH", thai: "TH", vietnamese: "VN",
-  indian: "IN", chinese: "CN", japanese: "JP", korean: "KR", "south korean": "KR", australian: "AU", british: "GB",
-  american: "US", bangladeshi: "BD", pakistani: "PK", "sri lankan": "LK", nepalese: "NP", burmese: "MM", myanmar: "MM",
-  "hong konger": "HK", taiwanese: "TW", "new zealander": "NZ", german: "DE", french: "FR", dutch: "NL", canadian: "CA",
-};
-
-let countryNames: Map<string, string> | null = null;
-
 /** "Malaysia", "Malaysian" or "my" -> "MY"; the text unchanged if unknown. */
 export function countryCode(text: string): string {
   const t = text.trim();
-  if (/^[A-Za-z]{2}$/.test(t)) return t.toUpperCase();
-  if (!countryNames) {
-    countryNames = new Map();
-    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    for (const a of letters) for (const b of letters) {
-      const name = regionName(a + b);
-      if (name) countryNames.set(name.toLowerCase(), a + b);
-    }
-  }
-  const lower = t.toLowerCase();
-  return countryNames.get(lower) ?? DEMONYMS[lower] ?? t;
+  return nationalityNamed(t) ?? (/^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : t);
 }
 
 /** "Siti Aisyah" -> ["Siti", "Aisyah"]. */

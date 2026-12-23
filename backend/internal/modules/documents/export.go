@@ -104,6 +104,13 @@ func (m *Module) WhenReadDone(hooks ...ReadDoneHook) { m.service.whenDone = hook
 // WhenCVBinned registers what runs when a candidate's CV is moved to the Bin or back.
 func (m *Module) WhenCVBinned(hooks ...CVBinnedHook) { m.service.whenBinned = hooks }
 
+// FormattedGoingHook runs before a formatted CV is deleted for good, in the
+// same transaction: what is known by its id goes with it.
+type FormattedGoingHook func(ctx context.Context, tx pgx.Tx, documentID string) error
+
+// WhenFormattedGoes registers it.
+func (m *Module) WhenFormattedGoes(hook FormattedGoingHook) { m.service.whenGoing = hook }
+
 // UseAI lets the AI fill in what the rules leave empty when reading CVs,
 // while ai allows it, and records what it used there.
 func (m *Module) UseAI(ai AIAllowance) { m.service.ai = ai }

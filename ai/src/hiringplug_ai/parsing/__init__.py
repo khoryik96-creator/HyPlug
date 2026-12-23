@@ -16,11 +16,12 @@ from .choice import Choice
 from .education import education
 from .experience import experience
 from .file_title import title_from_file_name
+from .home import home_country
 from .layout import Line, read_lines
 from .location import location_choices
 from .names import name_choices
 from .pick import Picker
-from .residence import home_country, residence_choices
+from .residence import residence_choices
 from .skills import skills
 from .work_pass import work_pass_choices
 
@@ -80,7 +81,7 @@ def read_people(lines: list[Line], file_name: str | None, learned: Learned | Non
         "residenceCountry": lives,
         # Only what the CV states: a nationality written in it, or the one
         # country all of it is about (home_country); never a guess from a name.
-        "nationality": nationality or home_country(lines, lives),
+        "nationality": nationality or home_country(lines, lives, place, phone),
         "fullName": pick(
             "fullName", name_choices(lines, email and email[0], linkedin and linkedin[0], file_name)
         ),

@@ -2,14 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
-import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
+import { activityKey, notesKey } from "../api/keys";
 import { actorOf, describe } from "./activityText";
 import { JOINABLE, myUserId } from "./AttendeePicker";
 import { EditIcon, IconButton, TrashIcon } from "./ActionIcons";
 import { DeleteNote } from "./DeleteNote";
 import { ErrorMessage } from "./ErrorMessage";
 import { ScreeningCalls } from "./ScreeningCalls";
-import { callsShowSalary } from "../api/salaryShown";
 import { hashParam } from "../hashQuery";
 import { NoteAttendees } from "./NoteAttendees";
 import { NoteEdit } from "./NoteEdit";
@@ -17,6 +16,7 @@ import { lacks, mayDelete, mayEdit, refusedTip } from "./noteEditing";
 import { NoteForm } from "./NoteForm";
 import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import { mergeAction, useUndoableMerges } from "./UndoMerge";
+import { listedCalls, useCandidateCalls } from "./useCandidateCalls";
 import "./activity.css";
 
 type Subject = Schemas["NoteSubjectType"];
@@ -44,7 +44,7 @@ const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "c
  * Notes on a record and what changed on it (1.116.0): a list, newest first,
  * filtered by kind and searchable, beside a reader showing the chosen note in
  * full (the latest call to start with). Changes are grey lines in the list.
- * A candidate's screening calls stay on top, the latest open with its salary.
+ * A candidate's screening calls, and the salary given on an update call, stay on top, the latest open.
  */
 export function Timeline({ subjectType, subjectId, permissions }: { subjectType: Subject; subjectId: string; permissions: Permission[] }) {
   const canWrite = permissions.includes("notes:create");
@@ -83,12 +83,8 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
     enabled: permissions.includes("notes.activity:read"),
   });
   // A candidate's calls say when each was and who made it (logged later, or by someone else).
-  const calls = useQuery({
-    queryKey: screeningCallsKey(subjectId),
-    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: subjectId } } })).items,
-    enabled: subjectType === "candidate",
-    refetchOnWindowFocus: (q) => !callsShowSalary(q.state.data),
-  });
+  const calls = useCandidateCalls(subjectId, subjectType === "candidate");
+  const onTopCalls = listedCalls(calls.data, permissions.includes("candidates.compensation:read"));
   // A merge into this candidate can be undone for 30 days (1.192.0), from its line here.
   const merges = useUndoableMerges(subjectId, subjectType === "candidate" && permissions.includes("candidates:merge"));
 
@@ -102,7 +98,7 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
     const el = under ? reader.current : document.getElementById(`note-${linked}`);
     if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: under ? "start" : "center" });
   }, [linked, linkedThere]);
-  const hasCalls = (calls.data?.length ?? 0) > 0;
+  const hasCalls = onTopCalls.length > 0;
 
   const items = [
     ...allNotes.map((n) => ({ key: n.id, at: n.createdAt, note: n, text: null as string | null, who: n.authorName, kind: filterOf(n), action: null as ReactNode })),
@@ -120,8 +116,8 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
   });
   const shownNotes = shown.flatMap((i) => (i.note ? [i.note] : []));
   // The note read: the one chosen (or linked) while it is in the list; else the latest call, but not the
-  // screening call already open on top (a candidate's), else the newest note.
-  const onTop = calls.data?.[0]?.noteId;
+  // one already open on top (a candidate's), else the newest note.
+  const onTop = onTopCalls[0]?.noteId;
   const chosen = shownNotes.find((n) => n.id === chosenId)
     ?? (hasCalls ? shownNotes.find((n) => n.id !== onTop) : shownNotes.find(isCall))
     ?? shownNotes[0];

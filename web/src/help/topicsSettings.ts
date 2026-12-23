@@ -16,7 +16,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "Click your name in the top bar, then Your account (on a phone: Menu, then your name). Settings, Help and Sign out are there too.",
           "Change your password there, and set up two-step sign-in: a code from an authenticator app after your password, with ten recovery codes.",
           "Forgot your password? \"Forgot your password?\" on the sign-in page emails you a link.",
-          "Settings › Your account › Email signature: write your signature, then Save signature. It is added to the emails you write in Outlook Mail (new messages, replies and forwards); delete it from any one email as you write it.",
+          "Settings › Your account › Email signature: paste your signature from Outlook or Word with its pictures and links, or write it and use Add a picture for a banner or logo, then Save signature. Click a picture to give it a link (what it opens when clicked) or change its width. The signature is added to the emails you write in Outlook Mail (new messages, replies and forwards); delete it from any one email as you write it.",
         ],
       },
       {
@@ -122,8 +122,11 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         points: [
           "Settings › JobAdder import: Make a code, then paste it with the address shown into MigratorX's Send to HyPlug. MigratorX sends only what HyPlug does not have yet, and HyPlug imports it by itself; its progress shows under Runs.",
           "Make it live: press Sort contacts first, tick the contacts to bring (Keep and Check to start with), then Make live. A code can only send the export, works 30 days and can be revoked.",
-          "Waiting list: before Make live, look through the companies, contacts, jobs and placements waiting, a tab each. List the contacts of one bucket to see why each landed there, and click a row to see every field JobAdder sent (never pay or fees). One that would stay in the archive (no company, no job, no start date, or in HyPlug's Bin) says so.",
-          "Contacts whose bucket you did not tick stay in the Waiting list after Make live: tick their bucket and press Make live again to bring them in.",
+          "Waiting list: before Make live, look through the companies, contacts, jobs and placements waiting, a tab each. List the contacts of one bucket to see why each landed there, and click a row to see every field JobAdder sent (never pay or fees). One that would stay in the archive (no company, no job, no start date, its company or job left out, or in HyPlug's Bin) says so.",
+          "To correct a record before it goes live, click its row in the Waiting list and press Edit: a wrong name, email or phone, the company of a contact or job, a placement's missing start date. What JobAdder sent stays under each field you change, with Back to JobAdder's, and a newer export keeps your changes.",
+          "To keep some out, press Leave out on a row, or tick rows (or Select all that match, for a whole bucket or search) and press Leave out. HyPlug first says what stays behind with them: a company's contacts, jobs and placements stay in the archive too, and Make it live says how many. Nothing is deleted: press Undo right after, or open Left out on that tab and press Put back.",
+          "Bringing people over uses no paid AI: HyPlug's free rules read their CVs, and jobs made live are not checked by the AI. Open a person and press Read it again to have the AI read one CV. To have it read some of the archive's CVs first, open Import › Archive CV check and tick Have the paid AI read some of them too: it says about what that takes and stops there.",
+          "Contacts whose bucket you did not tick stay in the Waiting list after Make live, and so does what you put back later: press Make live again to bring them in. What is new in an upload after the first Make live goes live by itself.",
         ],
       },
       { // last, so the parts before keep their numbers

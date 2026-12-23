@@ -61,9 +61,14 @@ func TestAnEarlierReadingsLateResultIsNotSavedAndAMissingFileFailsAlone(t *testi
 	assert.Equal(t, api.JobadderCvReadingStatusFailed, got.Status)
 	assert.Equal(t, "The résumé file could not be opened.", got.Error.MustGet())
 
-	// Priya's first reading is stuck; asked again, a new one starts.
+	// Priya's first reading was queued two days ago: with a job it only waits
+	// (a long queue); once it has none it is stuck, and asked again, a new one starts.
 	first := claimAIJobWhere(t, conn, "personId", priya)
-	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE jobadder_cv_reading SET queued_at = now() - interval '2 days' WHERE person_id = $1`, priya)
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE jobadder_cv_reading SET queued_at = now() - interval '2 days' WHERE person_id = ANY ($1)`, []string{priya, nurul})
+	require.NoError(t, err)
+	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1, AlreadyRead: 2, NoResume: 1}, a.readArchiveCVs(owner, map[string]any{"again": true}),
+		"Tan's (failed) again; Priya's is being read and Nurul's waits its turn")
+	_, err = testutil.Current.Admin.Exec(ctx, `DELETE FROM job WHERE id = $1`, first.ID)
 	require.NoError(t, err)
 	assert.Equal(t, api.JobadderCvReadQueued{Queued: 2, AlreadyRead: 1, NoResume: 1}, a.readArchiveCVs(owner, map[string]any{"again": true}),
 		"Priya's (stuck) and Tan's (failed) again; Nurul's is being read")

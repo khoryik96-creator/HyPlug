@@ -62,10 +62,11 @@ UPDATE studio_cv
  WHERE id = @id
 RETURNING *;
 
--- The edit laid out and saved as the new formatted CV: it becomes what the CV says.
+-- The edit laid out and saved as the new formatted CV: it becomes what the CV
+-- says, less the contact details the worker took out of it (content).
 -- name: SaveStudioCvEdit :one
 UPDATE studio_cv
-   SET content = draft, bullet_levels = draft_levels, content_version = content_version + 1,
+   SET content = coalesce(sqlc.narg(content)::jsonb, draft), bullet_levels = draft_levels, content_version = content_version + 1,
        document_id = @document_id, draft = NULL, draft_levels = NULL, draft_since = NULL, draft_error = NULL,
        edited_at = now()
  WHERE id = @id AND draft_since IS NOT NULL AND content_version = @content_version
@@ -179,6 +180,12 @@ SELECT kept_docx FROM office_edit WHERE document_id = @document_id AND kept_docx
 -- name: UnlinkStudioCv :exec
 UPDATE studio_cv SET document_id = NULL WHERE document_id = @document_id;
 
+-- The formatted CVs that are not as a CV Studio run made them: saved from the
+-- Word-like editor (UnlinkStudioCv), or from the template before CV Studio.
+-- name: CvsEditedInWord :many
+SELECT f.document_id FROM formatted_cv f
+WHERE NOT EXISTS (SELECT 1 FROM studio_cv s WHERE s.document_id = f.document_id);
+
 -- A formatted CV renamed: the CV Studio run that made it keeps the name, so an
 -- edit saved from the page later is saved under it.
 -- name: RenameStudioCvFile :exec
@@ -203,3 +210,65 @@ UPDATE office_edit SET candidate_id = @to_id WHERE candidate_id = @from_id RETUR
 
 -- name: MoveOfficeEditsBack :many
 UPDATE office_edit SET candidate_id = @to_id WHERE candidate_id = @from_id AND document_id = ANY(@document_ids::text[]) RETURNING document_id;
+
+-- name: MoveContactLeaksNoted :many
+UPDATE cv_contact_leak SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING document_id;
+
+-- name: MoveContactLeaksBack :many
+UPDATE cv_contact_leak SET candidate_id = @to_id WHERE candidate_id = @from_id AND document_id = ANY(@document_ids::text[]) RETURNING document_id;
+
+-- Formatted CVs made before 1.254.14 that showed the candidate's contact
+-- details (contact_clean.go). One known already is left as it is.
+-- name: InsertContactLeak :exec
+INSERT INTO cv_contact_leak (tenant_id, document_id, candidate_id, made_by, file_name, kinds, status, cleaning_since, sent)
+VALUES (app_current_tenant(), @document_id, @candidate_id, @made_by, @file_name, @kinds::text[], @status, sqlc.narg(cleaning_since), @sent)
+ON CONFLICT (tenant_id, document_id) DO NOTHING;
+
+-- name: ContactLeak :one
+SELECT * FROM cv_contact_leak WHERE document_id = @document_id;
+
+-- Whether HyPlug made this one, taking the details out of another: one that
+-- shows some still is a person's to do, never laid out again and again.
+-- name: IsCleanedCopy :one
+SELECT EXISTS (SELECT 1 FROM cv_contact_leak WHERE clean_document_id = @document_id::text);
+
+-- Whether CVs are being laid out again without the details: the next few wait for them.
+-- name: ContactLeaksBeingCleaned :one
+SELECT count(*) FROM cv_contact_leak WHERE status = 'cleaning' AND cleaning_since > @since::timestamptz;
+
+-- Those whose laying out never came back.
+-- name: GiveUpContactLeaks :exec
+UPDATE cv_contact_leak SET status = 'by_hand' WHERE status = 'cleaning' AND cleaning_since <= @since::timestamptz;
+
+-- name: ContactLeakByHand :exec
+UPDATE cv_contact_leak SET status = 'by_hand' WHERE document_id = @document_id AND status = 'cleaning';
+
+-- A clean file took its place: cleaned, or by_hand when no job is left in it.
+-- sent is where it had gone out by then.
+-- name: ContactLeakCleaned :exec
+UPDATE cv_contact_leak SET status = @status, clean_document_id = @clean_document_id, cleaned_at = now(), sent = @sent
+WHERE document_id = @document_id;
+
+-- Where one that shows them still has gone by now.
+-- name: SetContactLeakSent :exec
+UPDATE cv_contact_leak SET sent = @sent WHERE document_id = @document_id AND status <> 'cleaned';
+
+-- Not done yet, the newest first.
+-- name: OpenContactLeaks :many
+SELECT * FROM cv_contact_leak WHERE status <> 'asked' AND done_at IS NULL ORDER BY found_at DESC, document_id DESC LIMIT 2000;
+
+-- name: FinishContactLeaks :many
+UPDATE cv_contact_leak SET done_at = now(), done_by = app_current_user()
+WHERE document_id = ANY(@document_ids::text[]) AND status IN ('cleaned', 'by_hand') AND done_at IS NULL
+RETURNING document_id, candidate_id;
+
+-- HyPlug lays a CV out again by itself: as an edit, whose it was before.
+-- name: StartStudioCvCleaning :one
+UPDATE studio_cv
+   SET draft = content, draft_levels = bullet_levels, draft_since = now(), draft_error = NULL
+ WHERE id = @id AND draft IS NULL AND content IS NOT NULL
+RETURNING *;
+
+-- What HyPlug asked for by itself was not laid out: nothing is kept of it.
+-- name: DropStudioCvCleaning :exec
+UPDATE studio_cv SET draft = NULL, draft_levels = NULL, draft_since = NULL, draft_error = NULL WHERE id = @id;

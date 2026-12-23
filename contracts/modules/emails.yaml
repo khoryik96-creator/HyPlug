@@ -1688,6 +1688,33 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/email-signature/pictures:
+    post:
+      operationId: addSignaturePicture
+      tags: [emails]
+      summary: Upload a picture of your own for your signature (PNG, JPEG or GIF, up to 1 MB); it is not listed with the company's banners
+      x-permission: emails:send
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                name: { type: string, maxLength: 100 }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailBanner' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
   /v1/email-banners:
     get:
       operationId: listEmailBanners
@@ -2857,7 +2884,10 @@ components:
       additionalProperties: false
       required: [bodyHtml, version]
       properties:
-        bodyHtml: { type: string, maxLength: 20000 }
+        bodyHtml:
+          type: string
+          maxLength: 500000
+          description: "As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters."
         version: { type: integer }
     EmailBanner:
       type: object

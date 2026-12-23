@@ -47,6 +47,12 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       if (entry.changes.salarySentButOlder === true) return `logged a screening call${on} (its salary was kept with the call; a later call's salary stays current)`;
       return `logged a screening call${on}`;
     }
+    case "candidate.update_call_recorded": { // 1.257.0: what of the profile it changed, never the values
+      const on = typeof entry.changes.calledOn === "string" ? ` on ${formatDay(entry.changes.calledOn)}` : "";
+      const parts = [entry.changes.noticePeriod === true ? "notice period" : "", entry.changes.salary === true ? "salary" : ""].filter(Boolean);
+      return `logged an update call${on}${parts.length > 0 ? ` and updated the ${parts.join(" and ")}` : ""}`
+        + (entry.changes.salarySentButOlder === true ? " (its salary was kept with the call; a later call's salary stays current)" : "");
+    }
     case "candidate.compensation_updated":
       return "changed the salary details";
     case "job.salary_updated":
@@ -80,6 +86,8 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     }
     case "candidate.screening_call_removed":
       return "removed a screening call (its note was deleted): it no longer counts as a call";
+    case "candidate.update_call_removed":
+      return "removed an update call (its note was deleted): it no longer counts as a call";
     case "candidate.merged":
     case "contact.merged":
     case "company.merged": {
@@ -91,6 +99,13 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     case "contact.merged_into":
     case "company.merged_into":
       return "merged this record into another one";
+    // Only the first read and a different number are noted, never the same one read again (1.254.9).
+    case "company.linkedin_number_kept": {
+      const n = entry.changes.linkedinCompanyId as { from?: unknown; to?: unknown } | undefined;
+      const page = typeof entry.changes.page === "string" ? ` from ${entry.changes.page}` : "";
+      return n?.from ? `changed LinkedIn's number for the company from ${show(n.from)} to ${show(n.to)}, read again${page}`
+        : `kept LinkedIn's number for the company, ${show(n?.to)}, read${page}`;
+    }
     // Undoing a merge, within its 30 days (1.192.0): ids only, so no names.
     case "candidate.merge_undone":
       return "undid a merge: the duplicate merged in is back, with their own CVs, notes and jobs";

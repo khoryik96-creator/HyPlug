@@ -62,3 +62,19 @@ func (m *Module) ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, acto
 	}
 	return documentID, undo, nil
 }
+
+// CleanFormatted is ReplaceFormatted for a formatted CV HyPlug made again by
+// itself, without the contact details it showed. The new one keeps the place
+// the old one had among the candidate's CVs: no one made it now, so it is not
+// their newest, offered before one a recruiter made since.
+func (m *Module) CleanFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (documentID string, undo func(), err error) {
+	q := store.New(tx)
+	was, err := q.GetDocument(ctx, replaceID)
+	if err != nil && !database.IsNoRows(err) {
+		return "", func() {}, err
+	}
+	if documentID, undo, err = m.ReplaceFormatted(ctx, tx, tenantID, actorID, candidateID, replaceID, fileName, data); err != nil {
+		return documentID, undo, err // not there, among others
+	}
+	return documentID, undo, q.SetDocumentMadeAt(ctx, store.SetDocumentMadeAtParams{ID: documentID, CreatedAt: was.CreatedAt})
+}

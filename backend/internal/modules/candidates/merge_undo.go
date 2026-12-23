@@ -173,7 +173,7 @@ func moveOwnBack(ctx context.Context, q *store.Queries, dupID, keptID, keptName 
 			return err
 		}
 		if len(back) != len(own.ScreeningCalls) {
-			return mergeChanged("a screening call that moved was deleted")
+			return mergeChanged("a screening or update call that moved was deleted")
 		}
 	}
 	if own.Work != nil {

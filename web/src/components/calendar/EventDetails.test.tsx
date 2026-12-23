@@ -41,3 +41,12 @@ it("says nothing about Outlook changes for a meeting never changed there", () =>
   expect(screen.queryByText(/Changed in Outlook/)).toBeNull();
   expect(screen.getByText("Change this meeting in its HyPlug interview or booking link.")).toBeTruthy();
 });
+
+it("says that only the first 100 people of a big Outlook appointment are listed", () => {
+  const people = Array.from({ length: 100 }, (_, i) => ({ email: `guest${i}@example.test` })), said = "The first 100 people (Outlook has everyone):";
+  renderWithClient(<EventDetails event={{ ...invitation, source: "outlook", outlookChangedAt: null, attendees: people }} onClose={none} onEdit={none} onChanged={none} />);
+  expect(screen.getByText(said)).toBeTruthy();
+  cleanup();
+  renderWithClient(<EventDetails event={{ ...invitation, source: "outlook", outlookChangedAt: null }} onClose={none} onEdit={none} onChanged={none} />);
+  expect(screen.queryByText(said)).toBeNull();
+});

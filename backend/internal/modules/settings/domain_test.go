@@ -48,8 +48,8 @@ func TestDefaultsUntilACompanySaves(t *testing.T) {
 	assert.Equal(t, "contact_client_meeting", all[18].Name)
 	assert.Equal(t, []string{"Who attended", "Agenda", "Roles discussed", "Feedback on candidates", "Fees and terms", "Next steps"}, labelsOf(all[18].Options))
 	assert.Equal(t, "candidate_update_call", all[19].Name)
-	assert.Equal(t, []string{"Interest and motivation", "Interviews and offers elsewhere", "Availability and notice", "Feedback", "Next steps"},
-		labelsOf(all[19].Options), "a candidate's update call: never salary")
+	assert.Equal(t, []string{"Interest and motivation", "Interviews and offers elsewhere", "Feedback", "Next steps"},
+		labelsOf(all[19].Options), "a candidate's update call: never salary, nor the notice period (their own fields on the call)")
 	assert.Equal(t, "candidate_internal_interview", all[20].Name)
 	assert.NotContains(t, labelsOf(all[20].Options), "Salary", "an internal interview: never salary")
 	assert.Equal(t, "candidate_source", all[0].Name)

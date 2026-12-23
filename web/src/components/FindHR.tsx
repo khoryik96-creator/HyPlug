@@ -8,8 +8,9 @@
 // While a search runs its page is kept as it was left when you go elsewhere,
 // its tab orange until the search ends (1.204.0); closing that tab stops it.
 // It searches by the company's saved LinkedIn page (LinkedIn's number for the
-// company), and from the click on Find HR people it always ends with the
-// search or a message (1.240.0, FindHRStart).
+// company: the one HyPlug keeps, else read from the page, companyNumber.ts),
+// and from the click on Find HR people it always ends with the search or a
+// message (1.240.0, FindHRStart).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 
@@ -18,19 +19,19 @@ import { companionAtLeast, companionCall, operationId, useCompanion } from "../c
 import { linkedinDates } from "../labels";
 import { PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { CountryOptions, useFavourites } from "./favourites";
 import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindHRApollo";
 import { ApolloEmailAction } from "./FindHRApolloRow";
 import { HRGuess, HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
-import { activeRuns, newRun, newStarting, readCompanyNumber, type Run, runScan, splitName, type Starting, stopRun, stopStarting } from "./findHrRun";
-import { FindHRByPageNote, FindHRNeedsPage, FindHRStarting } from "./FindHRStart";
+import { companyNumber, maybeTheNumber, newStarting } from "./companyNumber";
+import { FIND_HR_USUAL, NO_LINKEDIN_NUMBER } from "./findHrCountries";
+import { activeRuns, newRun, type Run, runScan, splitName, type Starting, stopRun, stopStarting } from "./findHrRun";
+import { FindHRByPageNote, FindHRNeedsPage, FindHRNobody, FindHRStarting } from "./FindHRStart";
 import { PageContext, useHoldPage, whenDropped } from "./keptPages";
 import { companyPage } from "./linkedinCompany";
 
 type Scan = Schemas["HrScan"];
 type Person = Schemas["HrScanPerson"];
-const COUNTRIES: [Schemas["HrCountry"], string][] = [["MY", "Malaysia"], ["SG", "Singapore"], ["ID", "Indonesia"], ["PH", "Philippines"],
-  ["TH", "Thailand"], ["VN", "Vietnam"], ["HK", "Hong Kong"], ["TW", "Taiwan"], ["CN", "China"], ["JP", "Japan"], ["KR", "South Korea"],
-  ["IN", "India"], ["AU", "Australia"], ["NZ", "New Zealand"], ["AE", "United Arab Emirates"], ["GB", "United Kingdom"], ["US", "United States"]];
 const DEFAULT_KEYWORDS = "talent acquisition, recruiter, recruitment, human resources, HR, people and culture";
 const NEEDS = "1.2.0";
 const newer = (v: string | null) => companionAtLeast(v, NEEDS);
@@ -50,6 +51,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
   const scan = useQuery({ queryKey: key, queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/hr-scan", { params: { path: { companyId: company.id } } })).scan });
   const [form, setForm] = useState({ country: "MY", keywords: DEFAULT_KEYWORDS, pages: 3 });
   const [editing, setEditing] = useState(false);
+  const favs = useFavourites();
   const apollo = useHRApollo(canUseApollo);
   const [showApollo, setShowApollo] = useState(false);
   const [apolloPerson, setApolloPerson] = useState<Person | null>(null);
@@ -58,7 +60,8 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
   // A run goes on while another tab of the company is shown; shown again here, it is picked up.
   const [running, setRunning] = useState<Run | null>(() => activeRuns.get(company.id) ?? null);
   const [note, setNote] = useState(() => activeRuns.get(company.id)?.note ?? "");
-  const [starting, setStarting] = useState<Starting | null>(null); // the company's LinkedIn page being opened to start
+  const [starting, setStarting] = useState<Starting | null>(null); // a search being started
+  const [reading, setReading] = useState(false); // by opening the company's LinkedIn page: its number is not kept, or old
   const [error, setError] = useState<unknown>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [showHidden, setShowHidden] = useState(false);
@@ -90,17 +93,19 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
     setRunning(run); setError(null); setNow(run.started);
     try { await runScan(from, run, show); } catch (e) { setError(e); } finally { activeRuns.delete(company.id); setRunning(null); setNote(""); }
   };
-  // From the click, what it does shows (FindHRStarting) until the search runs or a message says why not.
-  const start = async () => {
+  // While the company's LinkedIn page is opened that shows (FindHRStarting), until the search runs or a message
+  // says why not. again: the last search, which found nobody or stopped, once more with the number read from the page now.
+  const start = async (again: Scan | null = null) => {
     const st = newStarting();
-    setStarting(st); setError(null); setNow(st.started);
+    setStarting(st); setReading(false); setError(null); setNow(st.started);
     try {
-      const id = await readCompanyNumber(page, st);
+      const id = await companyNumber({ companyId: company.id, linkedinUrl: page, run: st, withName: true, again: again !== null, onRead: () => { setReading(true); } });
       if (!id) return; // stopped
+      const country = again ? again.country : form.country;
       const fresh = unwrap(await api.PUT("/v1/companies/{companyId}/hr-scan", { params: { path: { companyId: company.id } }, body: {
-        linkedinCompanyId: id.company_id, linkedinCompanyName: id.company_name || company.name, linkedinCompanyUrl: page, pages: form.pages,
-        keywords: form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
-        ...(form.country ? { country: form.country as Schemas["HrCountry"] } : {}),
+        linkedinCompanyId: id.id, linkedinCompanyName: id.name || company.name, linkedinCompanyUrl: page, pages: again ? again.pages : form.pages,
+        keywords: again ? again.keywords : form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
+        ...(country ? { country } : {}),
       } }));
       show(fresh); setEditing(false); setPicked([]); // saved even if stopped meanwhile: shown as it is, to resume
       if (st.stopped) return;
@@ -192,7 +197,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
         {compact ? <a className="muted small" href={page} target="_blank" rel="noreferrer">{company.name} on LinkedIn ↗</a>
           : <h3>Find HR <a className="muted small" href={page} target="_blank" rel="noreferrer">on LinkedIn ↗</a></h3>}
         <div className="row">
-          {s && !settings && !running && canCreate && <button type="button" className="doc-btn" onClick={() => { setEditing(true); }}><PlusIcon /> New search</button>}
+          {s && !settings && !running && !starting && canCreate && <button type="button" className="doc-btn" onClick={() => { setEditing(true); }}><PlusIcon /> New search</button>}
           {canUseApollo && <button type="button" className="doc-btn" onClick={() => { setShowApollo(true); }}>Apollo</button>}
         </div>
       </div>
@@ -204,7 +209,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           <label className="field">Country
             <select value={form.country} onChange={(e) => { setForm({ ...form, country: e.target.value }); }}>
               <option value="">Anywhere</option>
-              {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              <CountryOptions fav={favs.of("country")} usual={FIND_HR_USUAL} without={NO_LINKEDIN_NUMBER} />
             </select>
           </label>
           <label className="field grow">Job titles (comma between)
@@ -221,7 +226,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           </div>
         </form>
       )}
-      {starting && <FindHRStarting name={company.name} seconds={seconds} onStop={() => { stopStarting(starting); setStarting(null); }} />}
+      {starting && reading && <FindHRStarting name={company.name} seconds={seconds} onStop={() => { stopStarting(starting); setStarting(null); }} />}
       {s && !settings && (
         <div className={`hr-status ${running ? "running" : s.status}`} role="status">
           <span>
@@ -234,7 +239,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           </span>
           {running && <span className="studio-timer">{seconds}s</span>}
           {running && <button type="button" className="doc-btn" onClick={() => { stopRun(running); }}>Stop</button>}
-          {!running && s.status !== "done" && canCreate && <button type="button" className="doc-btn primary" disabled={!companion.ready || !newer(companion.version)} onClick={() => { void go(s); }}>Resume</button>}
+          {!running && !starting && s.status !== "done" && canCreate && <button type="button" className="doc-btn primary" disabled={!companion.ready || !newer(companion.version)} onClick={() => { void go(s); }}>Resume</button>}
         </div>
       )}
       {note && <p className="muted small" role="status">{note}</p>}
@@ -296,7 +301,8 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
           onUseGuess={canCreate && guessable(apolloPerson) ? () => tryGuess(apolloPerson) : undefined}
           onUnlock={(fresh) => { setSent((x) => (!fresh && apolloPerson.url in x ? x : { ...x, [apolloPerson.url]: Date.now() })); }}
           openConnection={() => { setShowApollo(true); }} />}
-      {s?.status === "done" && people.length === 0 && <p className="muted">LinkedIn showed no one with these job titles here.</p>}
+      {s && people.length === 0 && !starting && (s.status === "done" || (s.status === "stopped" && !running && !settings && maybeTheNumber(s.error ?? ""))) &&
+        <FindHRNobody scan={s} page={page} canCheck={!settings && canCreate && companion.ready === true && newer(companion.version)} onAgain={() => { void start(s); }} />}
     </section>
   );
 }

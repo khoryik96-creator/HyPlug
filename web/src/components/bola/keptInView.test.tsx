@@ -1,0 +1,158 @@
+import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api, type Permission } from "../../api/client";
+import { ok } from "../../test-utils";
+import { ROWS } from "../today/todayFixtures";
+import type { TodayItem } from "../today/todayModel";
+import { button, card, EDITOR, openBola, pageOf, paste, serve, type } from "./benefitsChatFixture";
+import { B, N } from "./benefitsMessagesFixtures";
+import { B_EN } from "./benefitsTextsFixtures";
+
+vi.mock("../dictation/Dictate", () => ({ DictateButton: () => null }));
+
+// jsdom lays nothing out, so the chat is laid out here as a browser does: 400
+// px of it seen, each thing in it under the one before, as high as what it holds.
+const VIEW = 400, YOU = 40, LINE = 40, ROW = 80;
+let scrolled = 0;
+const count = (el: Element, what: string) => el.querySelectorAll(what).length;
+/** How high one of Bola's messages is. */
+const messageHigh = (el: Element) => LINE * (el.querySelector(".bola-benefits-ask") ? 5 + 2 * count(el, "input:not([type=radio])") + count(el, ".picker-results button")
+  : el.querySelector(".bola-benefits") ? 6 : Math.max(1, count(el, ".ad-text p, p:not(.bola-typing)")));
+const high = (el: Element): number => el.matches(".bola-nudges") ? ROW * count(el, "li") : el.matches(".bola-turn") ? YOU + messageHigh(el) : 0;
+const inChat = (body: Element) => [...body.children].reduce((sum, el) => sum + high(el), 0);
+/** Where something is, from the top of all that is in the chat, and how high. */
+function laid(el: Element): { top: number; height: number } {
+  const body = el.closest(".bola-chat-body");
+  if (!body || el === body) return { top: scrolled, height: VIEW };
+  const piece = [...body.children].find((c) => c.contains(el)) as Element;
+  const top = [...body.children].slice(0, [...body.children].indexOf(piece)).reduce((sum, c) => sum + high(c), 0);
+  const message = piece.querySelector(".bola-msg.bola");
+  if (el === piece || !message || !piece.matches(".bola-turn") || !message.contains(el)) return { top, height: high(piece) };
+  if (el === message) return { top: top + YOU, height: messageHigh(piece) };
+  const end = top + high(piece); // in the card: the question first, the box and what it found, the buttons last
+  if (el.matches(".row button, .bola-benefits button")) return { top: end - LINE, height: LINE };
+  return { top: top + YOU + (el.matches("input, label") ? 2 * LINE : 0), height: LINE };
+}
+const resized = new Set<() => void>();
+/** Whether all of it is seen in the chat, once the chat has had its sizes. */
+const seen = (el: Element) => {
+  resized.forEach((f) => { f(); });
+  const { top, height } = laid(el);
+  return top >= scrolled && top + height <= scrolled + VIEW;
+};
+const bodyOf = (chat: HTMLElement) => chat.querySelector(".bola-chat-body") as HTMLElement;
+const atEnd = (chat: HTMLElement) => scrolled === Math.max(0, inChat(bodyOf(chat)) - VIEW);
+
+const MAY: Permission[] = [...EDITOR, "today:read"];
+const task = ROWS.find((r) => r.kind === "task") as TodayItem;
+/** So many follow-ups due. */
+const due = (n: number) => Array.from({ length: n }, (_, i) => ({ ...task, key: `task:t_${String(i)}` }));
+
+beforeEach(() => {
+  scrolled = 0;
+  resized.clear();
+  vi.stubGlobal("ResizeObserver", class { constructor(private f: () => void) {} observe() { resized.add(this.f); } disconnect() { resized.delete(this.f); } });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) { return laid(this).height; });
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) { return laid(this).height; });
+  vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) { return Math.max(VIEW, inChat(this)); });
+  vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(() => scrolled);
+  vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation(function (this: Element, to: number) { scrolled = Math.max(0, Math.min(to, inChat(this) - VIEW)); });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const { top, height } = laid(this);
+    return new DOMRect(0, 100 + top - scrolled, 300, height);
+  });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.location.hash = ""; localStorage.clear(); });
+
+describe("what was asked last stays in view, over what needs the recruiter", () => {
+  it.each([0, 2, 4, 5])("the question before a client's benefits are read, and its button, with %i rows due", async (n) => {
+    serve({ today: due(n) });
+    const chat = await openBola(MAY, pageOf(N));
+    if (n > 0) await within(chat).findByRole("region", { name: "Needs you now" });
+    paste(chat, B_EN);
+    const ask = await card(chat), go = await button(ask, /^Read into/);
+    expect(seen(within(ask).getByText(/Put them into HyPlug/))).toBe(true);
+    expect(seen(go)).toBe(true);
+    fireEvent.click(go);
+    const save = await button(chat, "Review and save");
+    expect(seen(save)).toBe(true);
+    expect(seen(save.closest(".bola-msg") as Element)).toBe(true);
+  });
+
+  it("the box another company is searched for in, with many found under it", async () => {
+    const { get } = serve({ today: due(2) });
+    const answer = get.getMockImplementation() as unknown as (...a: unknown[]) => unknown;
+    get.mockImplementation(((path: string, o?: { params?: { query?: { q?: string } } }) => path === "/v1/companies" && o?.params?.query?.q
+      ? Promise.resolve(ok({ items: Array.from({ length: 8 }, (_, i) => ({ id: `comp_9${String(i)}`, name: `Bluewater ${String(i)}`, city: null, country: "MY" })), nextCursor: null })) : answer(path, o)) as never);
+    const chat = await openBola(MAY, pageOf(N));
+    paste(chat, B_EN);
+    const ask = await card(chat);
+    fireEvent.click(await button(ask, "Another company"));
+    const search = await within(ask).findByLabelText("Another company");
+    await waitFor(() => { expect(document.activeElement).toBe(search); });
+    expect(seen(search)).toBe(true);
+    expect(seen(await button(ask, /^Read into/))).toBe(true);
+    fireEvent.change(search, { target: { value: "bluewater" } });
+    await button(ask, /Bluewater 7/);
+    expect(seen(search)).toBe(true);
+  });
+
+  it("an answer of Bola's, and the card again when the chat was folded; the rows once the chat is opened anew", async () => {
+    serve({ today: due(5) });
+    const chat = await openBola(MAY, pageOf(N));
+    const rows = await within(chat).findByRole("region", { name: "Needs you now" });
+    type(chat, "Who is at Interview?");
+    const answer = await within(chat).findByText("Noted.");
+    expect(seen(answer.closest(".bola-turn") as Element)).toBe(true);
+    expect(seen(rows)).toBe(false);
+    paste(chat, B_EN);
+    const go = await button(await card(chat), /^Read into/);
+    fireEvent.click(within(chat).getByRole("button", { name: "Minimise" }));
+    scrolled = 0; // what is hidden is not scrolled
+    fireEvent.click(within(chat).getByRole("button", { name: "Open the chat" }));
+    expect(seen(go)).toBe(true);
+    expect(seen(within(chat).getByText(/Put them into HyPlug/))).toBe(true);
+    cleanup();
+    const again = await openBola(MAY, pageOf(N));
+    await within(again).findByRole("region", { name: "Needs you now" });
+    expect(atEnd(again)).toBe(true);
+  });
+});
+
+describe("one who has scrolled elsewhere", () => {
+  it("is left there while an answer is written; it is followed for the others", async () => {
+    const { get } = serve({ today: due(5) });
+    const said = ["One."];
+    const now = () => ({ id: "ans_1", status: said.length < 4 ? "queued" : "done", question: "asked", answer: said.join("\n\n"), people: [], actions: [], createdAt: new Date().toISOString() });
+    vi.spyOn(api, "POST").mockImplementation((() => Promise.resolve(ok(now()))) as never);
+    const chat = await openBola(MAY);
+    await within(chat).findByRole("region", { name: "Needs you now" });
+    const answer = get.getMockImplementation() as unknown as (...a: unknown[]) => unknown;
+    get.mockImplementation(((path: string, o?: object) => path === "/v1/assistant/answers" ? Promise.resolve(ok({ items: [now()] })) : answer(path, o)) as never);
+    type(chat, "Who is at Interview?");
+    const turn = (await within(chat).findByText("One.")).closest(".bola-turn") as Element;
+    expect(seen(turn)).toBe(true);
+    said.push("Two.");
+    await within(chat).findByText("Two.");
+    expect(seen(turn)).toBe(true);
+    bodyOf(chat).scrollTop = 9999; // down to the rows
+    said.push("Three.", "Four.");
+    const there = scrolled;
+    await within(chat).findByText("Four.");
+    await waitFor(() => { expect(turn.querySelector(".bola-typing")).toBeNull(); });
+    expect(scrolled).toBe(there);
+  });
+
+  it("is left there as benefits are read, and Review and save is kept in view for the others", async () => {
+    serve();
+    const chat = await openBola(EDITOR, pageOf(B));
+    for (const n of [1, 2, 3]) { type(chat, `Question ${String(n)}?`); await waitFor(() => { expect(within(chat).getAllByText("Noted.")).toHaveLength(n); }); }
+    paste(chat, B_EN);
+    fireEvent.click(await button(await card(chat), `Read into ${B}`));
+    const save = await button(chat, "Review and save");
+    scrolled = 0; // up, to read the first answer
+    expect(seen(save)).toBe(false);
+    expect(scrolled).toBe(0);
+  });
+});

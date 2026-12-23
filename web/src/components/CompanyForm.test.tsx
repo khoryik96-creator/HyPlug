@@ -214,12 +214,14 @@ describe("company form", () => {
     expect(screen.getByLabelText<HTMLSelectElement>("Country").value, "as a lead's new company gets it").toBe("MY");
   });
 
-  it("says why LinkedIn could not be read, and offers the companion when it is not installed", async () => {
-    const fake = fakeCompanion(() => ({ error: "LinkedIn needs a verification check. Nothing was read." }));
+  it("says kindly that LinkedIn could not be read, and offers the companion when it is not installed", async () => {
+    const fake = fakeCompanion(() => ({ error: "LinkedIn needs a verification check. Nothing was read." }), "1.6.0");
     stopCompanion = fake.stop;
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
-    expect((await screen.findByRole("alert")).textContent).toContain("verification check");
+    expect((await screen.findByText("LinkedIn did not show this company’s page just now.", {}, { timeout: 3000 })).closest(".by-hand")?.textContent)
+      .toContain("first sign in to it (or pass its check) in another tab");
+    expect(screen.queryByRole("alert"), "nothing in red: they can go on").toBeNull();
     expect(fake.asked.filter((a) => a.action === "companyAbout"), "read by itself, once").toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => { expect(fake.asked.filter((a) => a.action === "companyAbout")).toHaveLength(2); });
@@ -227,7 +229,8 @@ describe("company form", () => {
     cleanup();
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
-    expect(await screen.findByText(/With the HyPlug LinkedIn companion/, {}, { timeout: 3000 })).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "Set up the companion" }, { timeout: 3000 })).getAttribute("href")).toBe("#/companion");
+    expect(document.querySelectorAll(".by-hand"), "said once").toHaveLength(1);
   });
 });
 
@@ -255,7 +258,7 @@ describe("Fill in from LinkedIn, by CV Studio's companion rules", () => {
     stopCompanion = fake.stop;
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
-    expect(await screen.findByText(/Update the HyPlug LinkedIn companion/)).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "Update the companion" })).getAttribute("href")).toBe("#/companion");
     expect(screen.queryByRole("button", { name: /from LinkedIn/ })).toBeNull();
   });
 

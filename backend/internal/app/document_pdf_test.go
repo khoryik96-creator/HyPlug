@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -96,16 +97,21 @@ func TestAPDFCopySurvivesItsSavingJobRunningTwice(t *testing.T) {
 	var word api.Document
 	res.JSON(&word)
 	pdf := []byte("%PDF-1.4 Lim's CV")
-	result, err := json.Marshal(api.DocumentPdfRenderedJob{DocumentId: word.Id,
-		PdfBase64: nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString(pdf)), Error: nullable.NewNullNullable[string]()})
+	refused := false
+	saved := api.DocumentPdfRenderedJob{DocumentId: word.Id, Refused: &refused,
+		PdfBase64: nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString(pdf)), Error: nullable.NewNullNullable[string]()}
+	result, err := json.Marshal(saved)
 	require.NoError(t, err)
 	_, err = testutil.Current.Admin.Exec(ctx, `SELECT job_enqueue($1, 'core', $2, $3::jsonb, NULL)`, tenant.ID, string(api.JobKindDocumentPdfRendered), string(result))
 	require.NoError(t, err)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	require.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/documents/"+word.Id+"/pdf", token, nil).Status)
 
-	runAgain(t, a, tenant.ID, a.modules.Documents.JobHandlers(), api.JobKindDocumentPdfRendered, api.DocumentPdfRenderedJob{DocumentId: word.Id,
-		PdfBase64: nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString(pdf)), Error: nullable.NewNullNullable[string]()})
+	var id string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT id FROM job WHERE tenant_id = $1 AND kind = $2 AND status = 'done'`,
+		tenant.ID, string(api.JobKindDocumentPdfRendered)).Scan(&id))
+	require.NoError(t, a.modules.OutsideJobHandlers()[api.JobKindDocumentPdfRendered](ctx,
+		jobqueue.Job{ID: id, TenantID: tenant.ID, Queue: jobqueue.QueueCore, Kind: api.JobKindDocumentPdfRendered, Payload: result}))
 	got := a.request(http.MethodGet, "/v1/documents/"+word.Id+"/pdf", token, nil)
 	require.Equal(t, http.StatusOK, got.Status, "%s", got.Body)
 	assert.Equal(t, pdf, got.Body)

@@ -2,21 +2,35 @@ import { describe, expect, it, vi } from "vitest";
 
 import { EMPTY } from "../search/candidateSearch";
 import { offerWords } from "./bolaOffers";
-import { foundSummary, giveAgain, lastFolder, namedFolder, nameOf, pickFolder, plainSearch, searchBody, searchFromHash, searchHref, whyLine } from "./bolaFound";
+import { foundSummary, giveAgain, lastFolder, namedFolder, nameOf, pickFolder, plainSearch, roleLine, searchBody, searchFromHash, searchHref, whyLine } from "./bolaFound";
 
 const folder = (id: string, name: string) => ({ id, kind: "candidate" as const, name, ownerId: "usr_1", mine: true, sharedWith: [], itemCount: 0, version: 1, createdAt: "", updatedAt: "" });
 
 describe("Bola's search, as the app runs it", () => {
   it("asks for one more than it may save, to tell more than 50", () => {
-    expect(searchBody({ boolean: " snowflake ", location: " Penang " })).toEqual({ limit: 51, skillsMatch: "all", boolean: "snowflake", location: "Penang" });
-    expect(searchBody({ boolean: "  " })).toEqual({ limit: 51, skillsMatch: "all" });
+    expect(searchBody({ boolean: " snowflake ", location: " Penang " })).toEqual({ limit: 51, skillsMatch: "all", findRole: true, boolean: "snowflake", location: "Penang" });
+    expect(searchBody({ boolean: "  " })).toEqual({ limit: 51, skillsMatch: "all", findRole: true });
   });
 
-  it("sums up who was found", () => {
+  it("asks for those best for the role, else for the role its words plainly name", () => {
+    expect(searchBody({ boolean: '"business analyst"', role: " business analyst " })).toEqual({ limit: 51, skillsMatch: "all", role: "business analyst", boolean: '"business analyst"' });
+    expect(searchBody({ boolean: "business analyst*", role: " " })).toEqual({ limit: 51, skillsMatch: "all", findRole: true, boolean: "business analyst*" });
+  });
+
+  it("sums up who was found: without a role, the newest ones", () => {
     expect(foundSummary(0)).toBe("Found nobody.");
     expect(foundSummary(4)).toBe("Found 4:");
-    expect(foundSummary(23)).toBe("Found 23; top 10:");
-    expect(foundSummary(51)).toBe("Found more than 50; top 10:");
+    expect(foundSummary(23)).toBe("Found 23; newest 10:");
+    expect(foundSummary(51, null)).toBe("Found more than 50; newest 10:");
+  });
+
+  it("sums up those a role fits, the others not counted among them", () => {
+    const ranking = (fits: number, apart: number, more = false) => ({ role: "business analyst", fits, apart, more, meaning: "ready" as const });
+    expect(foundSummary(51, ranking(63, 9))).toBe("Found 63 for business analyst; top 10:");
+    expect(foundSummary(7, ranking(5, 2))).toBe("Found 5 for business analyst:");
+    expect(foundSummary(51, ranking(19000, 1000, true))).toBe("Found more than 19,000 for business analyst; top 10:");
+    expect(foundSummary(6, ranking(0, 6))).toBe("Found 6, but none is a fit for business analyst.");
+    expect(foundSummary(0, ranking(0, 0))).toBe("Found nobody.");
   });
 
   it("opens the Candidates page with the same search, and reads it back from there", () => {
@@ -25,6 +39,18 @@ describe("Bola's search, as the app runs it", () => {
     expect(searchFromHash(EMPTY, href)).toEqual({ ...EMPTY, boolean: '"SAP FICO" AND consultant', location: "Penang" });
     expect(searchFromHash(EMPTY, "#/candidates?q=dana")).toBeNull();
     expect(searchFromHash(EMPTY, "#/candidates")).toBeNull();
+    const forRole = searchHref({ boolean: "business analyst*", role: "business analyst" });
+    expect(forRole).toBe("#/candidates?boolean=business+analyst*&role=business+analyst");
+    expect(searchFromHash(EMPTY, forRole)).toEqual({ ...EMPTY, boolean: "business analyst*", role: "business analyst" });
+  });
+
+  it("says how they stand to the role, else why they were found", () => {
+    const hit = (fit: object | undefined) => ({ candidate: { id: "c", fullName: "Dana Lim" } as never, matchedIn: ["cv" as const], cvSnippet: "a [[business]] [[analyst]] for", fit: fit as never });
+    expect(roleLine(hit({ held: "now", title: "Business Analyst", when: "now", apart: false }))).toBe("CV mentions business, analyst");
+    expect(roleLine(hit({ held: "past", title: "Business Analyst", when: "until 2014", apart: true, mismatch: "Far more senior" }))).toBe("Far more senior\u00a0· was Business Analyst until 2014");
+    expect(roleLine(hit({ held: "past", title: "Business Analyst", when: "earlier", apart: false }))).toBe("Was Business Analyst earlier");
+    expect(roleLine(hit({ held: "mentioned", apart: true, mismatch: "Another job function" }))).toBe("Another job function");
+    expect(roleLine(hit(undefined))).toBe("CV mentions business, analyst");
   });
 
   it("says why in one line: the CV's words, else the profile", () => {
@@ -66,6 +92,7 @@ describe("Bola's search, as the app runs it", () => {
   it("without the AI, reads a plain search phrase as its words", () => {
     expect(plainSearch("search data engineer snowflake")).toEqual({ boolean: "data engineer snowflake" });
     expect(plainSearch("Find data engineers with Snowflake.")).toEqual({ boolean: "data engineer* snowflake" });
+    expect(plainSearch("search BAs and CFOs")).toEqual({ boolean: "ba cfo" }); // letters that say a job, in the plural
     expect(plainSearch("search for SAP FICO consultants in Penang with 5+ years")).toEqual({ boolean: "sap fico consultant* penang" });
     expect(plainSearch("look for business analysts")).toEqual({ boolean: "business analyst*" });
     expect(plainSearch("what is new?")).toBeNull();

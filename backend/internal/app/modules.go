@@ -194,7 +194,7 @@ func NewModules(d Deps) *Modules {
 	m.Leads.SearchWith(leads.SearchConfig{KeysSecret: d.Config.AI.KeysSecret, Client: leads.SearchClient{BaseURL: d.Config.LeadsSearchURL}, Zone: d.Config.TimeZone})
 	m.Cvformats = cvformats.New(d.Pool, cvformats.Deps{
 		Candidates: cvCandidates{m.Candidates}, Applications: cvApplications{m.Pipeline}, Documents: m.Documents,
-		Tenants: m.Identity, Users: m.Identity, SourceCVs: cvSources{m.Documents}, Files: cvFiles{m.Documents},
+		Tenants: m.Identity, Users: cvUsers{m.Identity}, SourceCVs: cvSources{m.Documents}, Files: cvFiles{m.Documents},
 		AI: cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders},
 	}, d.Files, d.Config.MaxUploadBytes)
 	m.Cvformats.UseOffice(d.Config.Office, d.Config.InternalBaseURL)
@@ -224,12 +224,14 @@ func NewModules(d Deps) *Modules {
 		Jobs: matchingJobs{m.Jobs}, Consent: m.Privacy, AI: m.AIProviders, Meaning: matchingMeaning{m.Meaning},
 		Usage: aiLedger{m.AIUsage}, Clients: matchingClients{m.Jobs, m.Pipeline}, Users: m.Identity,
 	})
-	m.Matching.UseWatch(matchWatch{m})             // Bola's alerts: new possible candidates (1.218.0)
-	m.Leads.FindPeopleWith(leadPeople{m.Matching}) // a lead's candidates (1.171.0)
-	m.Leads.UseJobs(leadJobs{m.Jobs})              // the morning search (1.179.0); the job a lead became (1.188.0)
-	m.Jobs.LinkLeadsWith(m.Leads)                  // a job made from a lead links it (1.188.0)
+	m.Candidates.RankRolesWith(candidatesRoles{m.Matching}) // a search for a role ranks as possible candidates do (1.254.8)
+	m.Matching.UseWatch(matchWatch{m})                      // Bola's alerts: new possible candidates (1.218.0)
+	m.Leads.FindPeopleWith(leadPeople{m.Matching})          // a lead's candidates (1.171.0)
+	m.Leads.UseJobs(leadJobs{m.Jobs})                       // the morning search (1.179.0); the job a lead became (1.188.0)
+	m.Jobs.LinkLeadsWith(m.Leads)                           // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,
+		Cost: intakeCost{cvReadingCost{m.AIUsage, m.AIProviders}},
 	}, d.Config.MaxUploadBytes)
 	// Imported CVs fill their candidates in; every CV read suggests a work authorization.
 	// Last: search by meaning reads the candidate as the CV left them.
@@ -299,6 +301,8 @@ func NewModules(d Deps) *Modules {
 	}, d.Config.TimeZone)
 	m.Notifications = notifications.New(d.Pool, notificationSources{m}, m.Identity, notificationMailer{m}, notifications.Settings{TimeZone: d.Config.TimeZone, PublicURL: d.Config.PublicURL})
 	m.Shortlists = newShortlists(d, m)
+	m.Cvformats.KnowSentWith(cvSent{m.Shortlists, m.Emails, m.Jobs, m.Contacts, m.Companies})
+	m.Documents.WhenFormattedGoes(m.Cvformats.FormattedGoes)
 	m.AuditLog = newAuditLog(d, m)
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
@@ -308,12 +312,14 @@ func NewModules(d Deps) *Modules {
 	m.Companion = companion.New(d.Pool)
 	m.Companion.UseAI(cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders})                        // suggested LinkedIn fixes (1.207.0), in the AI allowance
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
+	m.Leads.WhenFollowedUp(m.Today.FollowedUp)                                                // ... whose Archive keeps each follow-up sent (1.259.0)
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},
-		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs}, Placements: jobadderPlacements{m.Placements},
+		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},
 		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)
-		Emails: jobadderEmails{m.Contacts}, // migrated contacts' health (1.226.0)
+		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.15)
+		Emails: jobadderEmails{m.Contacts},              // migrated contacts' health (1.226.0)
 		// Send to HyPlug (1.250.0): MigratorX's export, kept apart from the (backed-up) file store.
 		TransferDir: d.Config.JobadderTransferDir, MaxUploadBytes: d.Config.MaxUploadBytes, PublicURL: d.Config.PublicURL,
 	})

@@ -73,7 +73,7 @@ func whatToRead(in ReadInput) (source, contentType, name string, data []byte, er
 			return "", "", "", nil, unreadable("There is no text to read: paste the client's benefits.")
 		}
 		if !utf8.ValidString(t) || utf8.RuneCountInString(t) > ReadTextMax {
-			return "", "", "", nil, unreadable("The text is too long for Bola to read at once: paste at most 20,000 characters.")
+			return "", "", "", nil, unreadable("The text is too long for Bola to read at once: paste at most 60,000 characters.")
 		}
 		return "text", filekind.TXT, "benefits.txt", []byte(t), nil
 	case len(in.Data) == 0:
@@ -295,6 +295,9 @@ func keysOf(items []TemplateItem) map[string]bool {
 // readFromAPI is the worker's reading as the domain has it.
 func readFromAPI(r api.CompanyBenefitsReadJob) BenefitsRead {
 	out := BenefitsRead{Grades: r.Grades, NotPlaced: r.NotPlaced}
+	if r.CheckThese != nil {
+		out.CheckThese = *r.CheckThese
+	}
 	for _, b := range r.Benefits {
 		x := FoundBenefit{Key: b.Key, Value: valueOf(b.Value), Remarks: valueOf(b.Remarks)}
 		if b.ByGrade != nil {

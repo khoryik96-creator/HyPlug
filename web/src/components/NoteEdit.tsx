@@ -28,7 +28,7 @@ import { useMentionPicker } from "./MentionPicker";
 import { tagsIn } from "./mentions";
 import { MAX_REMINDERS } from "./noteDates";
 import {
-  callListOf, callPartsOf, heldText, lacks, sectionsNotReadText, sectionsOfNote, SOMEONE_ELSE_CHANGED, writtenAsText,
+  callListOf, callPartsOf, heldText, lacks, sectionsNotReadText, sectionsOfNote, SOMEONE_ELSE_CHANGED, withGoneSections, writtenAsText,
 } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
 import { notAllowed } from "./refused";
@@ -242,7 +242,7 @@ export function NoteEdit({ note, onDone, permissions }: { note: Note; onDone: ()
 
 /**
  * The sections to edit a call in, as first settled: the company's once read (a call's sections are
- * theirs), or, once that read failed, those the note was written in and HyPlug's own, with why. Never
+ * theirs, and one HyPlug no longer asks for that it was written in), or, once that read failed, those the note was written in and HyPlug's own, with why. Never
  * waits on a failed read: a role without settings:read is refused it, and Loading… stayed for ever;
  * editing your own note does not need it. Kept while the form is open: a read tried again meanwhile (a
  * part mounting, back to the tab) neither takes the form away nor changes its sections under what was
@@ -253,7 +253,7 @@ function useSectionsOnce(list: CallList | null, body: string): { items: Option[]
   const [kept, setKept] = useState<{ items: Option[]; notice: string | null } | null>(null);
   if (kept === null && list && (settings.loaded || settings.error)) {
     const now = settings.loaded
-      ? { items: settings.options(list), notice: null }
+      ? { items: withGoneSections(list, settings.options(list), body), notice: null }
       : { items: sectionsOfNote(body, settings.options(list)), notice: sectionsNotReadText(settings.error) };
     setKept(now);
     return now;

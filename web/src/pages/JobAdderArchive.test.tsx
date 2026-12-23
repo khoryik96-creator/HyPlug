@@ -35,6 +35,7 @@ describe("the JobAdder archive list", () => {
     const get = serve();
     renderWithClient(<JobAdderArchive canBring />);
     const list = await screen.findByRole("list", { name: "Archive people" });
+    expect(screen.getByText("Bringing people over uses no paid AI: HyPlug's free rules read their CVs.")).toBeTruthy();
     expect(within(list).getByText("Already in HyPlug (same email):", { exact: false })).toBeTruthy();
     expect(within(list).getByRole("link", { name: "Nurul Aina" }).getAttribute("href")).toBe("#/candidates/cand_4");
     expect(within(list).getByText("Possible match (same phone, another name):", { exact: false })).toBeTruthy();

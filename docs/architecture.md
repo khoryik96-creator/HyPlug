@@ -238,13 +238,19 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   when someone waits on screen (an assistant question, an email, a job
   description's preview on the job's page), `low` for upkeep (webhooks,
   calendar refreshes, industry guesses), `normal` otherwise (a CV's preview
-  among them). A preview takes LibreOffice seconds but would wait behind every
-  fit score and AI call as `low`. A result job inherits the priority of the
-  job that made it.
+  among them), and `lowest` for an import's work, which goes on for hours
+  (`jobqueue/rank.go`). A preview takes LibreOffice seconds but would wait
+  behind every fit score and AI call as `low`; one the upkeep has made again on
+  its own is queued low whatever its kind says (`jobqueue.EnqueueLow`). A
+  result job inherits the priority of the job that made it. What someone comes
+  to wait for is moved up (`jobqueue.Raise`): opening a candidate's CVs, or
+  asking for one or its PDF, puts what is left to do for it with people's own
+  work.
 - **Several at once.** Each worker runs several jobs side by side
   (`HP_WORKER_CONCURRENCY`, `HP_AI_CONCURRENCY`), each slot holding its own
   leases, so one slow job (a webhook to a slow server, a long AI call) does
-  not hold up the rest.
+  not hold up the rest. On the AI queue only one general slot takes upkeep and
+  an import's work, upkeep first, so people's own finds a slot free.
 - **Nothing personal left behind.** A finished job's payload (CV text,
   details read from CVs, PDFs) is emptied when it completes; finished and
   dead jobs are deleted after 30 days (the Go worker prunes every hour).
@@ -418,7 +424,7 @@ stateless and scale by running more copies:
 |---|---|
 | `contracts/` | API and job contract (one file per module) |
 | `backend/cmd/` | `api`, `worker`, `hp` (admin), `contracts` (merge), `scaffold` (new module) |
-| `backend/internal/platform/` | config, errors, auth, database, job queue, files, HTTP, logs, audit, Microsoft Graph's per-mailbox limits (`graphlimit`), the job a CV's candidate has now (`currentjob`) |
+| `backend/internal/platform/` | config, errors, auth, database, job queue, files, HTTP, logs, audit, Microsoft Graph's per-mailbox limits (`graphlimit`), which of its links the token may follow (`graphlink`), the job a CV's candidate has now (`currentjob`) |
 | `backend/internal/modules/` | the business modules |
 | `backend/internal/app/` | wiring and the integration tests |
 | `backend/db/` | migrations and SQL queries |

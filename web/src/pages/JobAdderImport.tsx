@@ -4,7 +4,8 @@
 // imports them by itself (into the JobAdder archive, held until made live).
 // The contacts' sorting and the release run from here too, on the job
 // queue, with their progress, and the Waiting list (1.254.0) shows what a
-// release would make live. jobadder.transfer:manage (owners and admins).
+// release would make live, to correct or leave out of it.
+// jobadder.transfer:manage (owners and admins).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -14,6 +15,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { BUCKET, BUCKETS } from "../components/jobadder/buckets";
 import { MakeLive } from "../components/jobadder/MakeLive";
+import { NoPaidAi } from "../components/jobadder/NoPaidAi";
 import { WaitingList } from "../components/jobadder/WaitingList";
 import { formatWhen } from "../labels";
 import { fileSize } from "./Backups";
@@ -127,6 +129,7 @@ export function JobAdderImport() {
 
           <section className="panel" aria-label="Make it live">
             <h3>Make it live</h3>
+            <NoPaidAi />
             <MakeLive holding={t.holding} busy={running || start.isPending} onStart={(run) => { start.mutate(run); }} />
             <ErrorMessage error={start.error ?? drop.error} />
           </section>
@@ -159,6 +162,11 @@ function RunRow({ run }: { run: Run }) {
 /** Left in the archive: it, or what it hangs off, is in HyPlug's Bin. */
 const IN_BIN: [string, string] = ["inBin", "left in the archive (in HyPlug’s Bin)"];
 
+/** Left out themselves: only an import reads those (Make it live says how many there are). */
+const LEFT_OUT: [string, string] = ["leftOut", "left out"];
+/** Kept waiting: what it hangs off was left out of Make live. */
+const leftOutWith = (what: string): [string, string] => ["leftOutWith", `left in the archive (their ${what} is left out)`];
+
 type Counts = Record<string, number | undefined>;
 
 /** What a run did, in a line: "People: 3 added, 1 updated · Companies: 2 waiting" (and what it left in the archive, and why). */
@@ -178,12 +186,12 @@ export function runSummary(run: Run): string {
     part("People", "people", [["added", "added"], ["updated", "updated"], ["unchanged", "unchanged"]]),
     part("Notes", "notes", [["added", "added"], ["updated", "updated"]]),
     part("Files", "files", [["added", "added"]]),
-    part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], IN_BIN]),
+    part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], LEFT_OUT, IN_BIN]),
     part("Contacts", "contacts", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], ["triaged", "left in the archive"],
-      ["noCompany", "left in the archive with no company"], IN_BIN]),
-    part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noCompany", "left in the archive with no company"], IN_BIN]),
+      ["noCompany", "left in the archive with no company"], LEFT_OUT, leftOutWith("company"), IN_BIN]),
+    part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noCompany", "left in the archive with no company"], LEFT_OUT, leftOutWith("company"), IN_BIN]),
     part("Placements", "placements", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noJob", "left in the archive with no job"],
-      ["noStartDate", "left in the archive with no start date"], IN_BIN]),
+      ["noStartDate", "left in the archive with no start date"], LEFT_OUT, leftOutWith("company or job"), IN_BIN]),
   ].filter(Boolean);
   return lines.length ? lines.join(" · ") : "Nothing new.";
 }

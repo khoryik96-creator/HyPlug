@@ -182,3 +182,23 @@ test('a job search HyPlug left mid-run (reloaded) does not keep Save this job ad
   assert.equal((await send(b, 'jobAdSave', {url: AD})).result.status, 'created');
   assert.equal(plain(await b.send({action: 'status'})).result.busy, false);
 });
+
+test('an ad whose title came just before its address, or whose worker had stopped, is named (companion 1.25.4)', async () => {
+  const b = companion();
+  let now = Date.now();
+  vm.runInContext('Date', b.context).now = () => now;
+  const name = async () => (await send(b, 'panelState')).result.tab.title;
+  const title = text => { b.tabs.get(20).title = text; b.listeners.updated.forEach(f => f(20, {title: text}, {...b.tabs.get(20)})); };
+  assert.equal(await name(), 'Finance Manager · Maju Foods Bhd');
+  now += 20000;
+  title('Finance Manager | Sinar Kapital | LinkedIn'); // the same job title, another company
+  now += 100;
+  b.navigate(20, 'https://www.linkedin.com/jobs/view/4022222222/');
+  assert.equal(await name(), 'Finance Manager · Sinar Kapital');
+  const later = companion({url: 'https://www.linkedin.com/feed/', title: 'Tax Manager | Sinar Kapital | LinkedIn'});
+  vm.runInContext('Date', later.context).now = () => now;
+  later.navigate(20, 'https://www.linkedin.com/jobs/view/4022222222/'); // the first thing this worker hears of the tab
+  assert.equal((await send(later, 'panelState')).result.tab.title, '', 'it may be the last ad');
+  now += 6000;
+  assert.equal((await send(later, 'panelState')).result.tab.title, 'Tax Manager · Sinar Kapital');
+});

@@ -92,8 +92,9 @@ type Deps struct {
 		NewestCVs(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]CV, error)
 		// NewestCVKeys returns which CV NewestCVs would return for each, without its text.
 		NewestCVKeys(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]CVKey, error)
-		// CandidateOf returns the candidate a document belongs to ("" for none or a formatted CV).
-		CandidateOf(ctx context.Context, tx pgx.Tx, documentID string) (string, error)
+		// CandidateOf returns the candidate a document belongs to ("" for none or a formatted CV),
+		// and whether it came with an import (JobAdder, or many files at once).
+		CandidateOf(ctx context.Context, tx pgx.Tx, documentID string) (candidateID string, imported bool, err error)
 		// SearchCVs returns the candidates whose CVs best match the terms, best first.
 		SearchCVs(ctx context.Context, tx pgx.Tx, terms []Term, exclude []string, limit int) ([]CVHit, error)
 		// DocumentExists says whether a document is still there.
@@ -123,7 +124,9 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 }
 
 // ReadDone is the documents module's hook for a CV whose reading has ended:
-// its candidate is read again by meaning (now, not at the next sweep).
+// its candidate is read again by meaning now, not at the next sweep, and
+// before the read-through's own; one that came with an import after
+// everyone's own work (cvRead).
 func (m *Module) ReadDone(ctx context.Context, tx pgx.Tx, tenantID, documentID string, _ *api.ParsedProfile) error {
 	return m.service.cvRead(ctx, tx, tenantID, documentID)
 }

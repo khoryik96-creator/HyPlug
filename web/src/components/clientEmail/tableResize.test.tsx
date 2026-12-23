@@ -97,4 +97,19 @@ describe("resizing a table's column in the message", () => {
     fireEvent.pointerUp(box, { pointerId: 1 });
     expect(box.querySelector("[width]")).toBeNull();
   });
+
+  it("drags a column of a table as wide as the message, and changes nothing on a mere click at an edge (1.260.0)", () => {
+    const wide = TABLE.replace('<table style="', '<table width="100%" style="width:100%;');
+    const onChange = vi.fn();
+    const box = render(<RichEditor compact html={wide} resetKey={0} onChange={onChange} />).getByRole("textbox", { name: "Message" });
+    const before = box.innerHTML, notice = screen.getByText("Notice period");
+    fireEvent.pointerDown(notice, { clientX: 198, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(box, { clientX: 198, pointerId: 1 });
+    expect(box.innerHTML).toBe(before);
+    fireEvent.pointerDown(notice, { clientX: 198, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(box, { clientX: 158, pointerId: 1 });
+    fireEvent.pointerUp(box, { clientX: 158, pointerId: 1 });
+    expect(notice.getAttribute("width")).toBe("50");
+    expect([box.querySelector("table")?.getAttribute("width"), box.querySelector("table")?.style.width], "as wide as its columns now").toEqual([null, ""]);
+  });
 });

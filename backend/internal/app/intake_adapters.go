@@ -39,6 +39,12 @@ func (a intakeCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) (m
 
 type intakeDocuments struct{ *documents.Module }
 
+// AddFree keeps a file dropped on Import profiles and given to the free rules
+// (documents.AddImported): someone's own work all the same, never behind the archive's.
+func (d intakeDocuments) AddFree(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (string, func(), error) {
+	return d.AddImported(ctx, tx, tenantID, candidateID, source, fileName, data, documents.Imported{Waited: true})
+}
+
 func (intakeDocuments) IsCVFile(fileName string, data []byte) bool {
 	return documents.Readable(fileName, data)
 }

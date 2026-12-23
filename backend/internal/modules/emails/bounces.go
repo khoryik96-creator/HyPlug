@@ -149,7 +149,7 @@ func (s *Service) bounceNotices(ctx context.Context, sendURL, token string, sinc
 			}
 		}
 		next = ""
-		if strings.HasPrefix(list.Next, inbox+"?") { // only the same folder: the token goes with it
+		if outlookContinuation(inbox, list.Next) { // only to Microsoft: the token goes with it
 			next = list.Next
 		}
 	}

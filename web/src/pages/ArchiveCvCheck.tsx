@@ -1,6 +1,7 @@
 // The archive's CV check (1.206.0), for owners and admins: Read the
 // archive's CVs (each archive person's newest résumé, read in the background
-// by HyPlug's CV reader; nobody becomes a candidate), how far the reading is,
+// by HyPlug's CV reader: the free rules, and the paid AI only for as many as
+// are chosen, CvAiChoice; nobody becomes a candidate), how far the reading is,
 // and what it sorted, in groups with counts: names that don't match their CV
 // first (nothing changes until accepted), then the fixes Bring into HyPlug
 // will use (undone here while they are in the archive).
@@ -9,6 +10,8 @@ import { useState } from "react";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { CvCheckGroup } from "../components/jobadder/CvCheckGroup";
+import { CvAiChoice, type CvAiTyped } from "../components/jobadder/CvAiChoice";
+import { chosenCvs, cvAiKey, getCvAi } from "../components/jobadder/cvAi";
 import { cvCheckKey, getCvCheck, orderGroups, readArchiveCvs } from "../components/jobadder/cvCheck";
 import { useTabName } from "../components/openRecords";
 import type { Schemas } from "../api/client";
@@ -36,7 +39,8 @@ export function queuedText(q: Schemas["JobadderCvReadQueued"]): string {
     q.noResume > 0 && `${count(q.noResume, "person has", "people have")} no résumé`,
     q.tooLarge > 0 && `${count(q.tooLarge, "résumé is", "résumés are")} too large to read`,
   ].filter(Boolean);
-  const head = q.queued > 0 ? `${count(q.queued, "résumé", "résumés")} queued to be read.` : "Nothing new to read.";
+  const ai = q.withAi > 0 ? `, ${q.withAi.toLocaleString("en-GB")} of them by the AI too` : "";
+  const head = q.queued > 0 ? `${count(q.queued, "résumé", "résumés")} queued to be read${ai}.` : "Nothing new to read.";
   return left.length > 0 ? `${head} ${left.join("; ")}.` : head;
 }
 
@@ -49,11 +53,15 @@ export function ArchiveCvCheck() {
     queryFn: getCvCheck,
     refetchInterval: (q) => ((q.state.data?.reading ?? 0) > 0 ? LOOK_AGAIN_MS : false),
   });
-  const read = useMutation({
-    mutationFn: () => readArchiveCvs(again),
-    onSuccess: () => client.invalidateQueries({ queryKey: cvCheckKey }),
-  });
   const c = check.data;
+  const [aiTyped, setAiTyped] = useState<CvAiTyped>(null);
+  const ai = useQuery({ queryKey: cvAiKey, queryFn: getCvAi, refetchInterval: (c?.reading ?? 0) > 0 ? LOOK_AGAIN_MS : false });
+  const typed = ai.data?.on && ai.data.maxCvs > 0 ? aiTyped : null; // used up meanwhile: the free rules read them all
+  const aiCvs = typed === null || !ai.data ? null : chosenCvs(typed, ai.data);
+  const read = useMutation({
+    mutationFn: () => readArchiveCvs(again, aiCvs ?? undefined),
+    onSuccess: () => { setAiTyped(null); return client.invalidateQueries({ queryKey: cvCheckKey }); },
+  });
   const groups = c ? orderGroups(c.groups) : [];
   return (
     <main className="roomy cv-check">
@@ -69,11 +77,13 @@ export function ArchiveCvCheck() {
           <span>{c ? progressText(c) : check.error ? "" : "Loading…"}</span>
           <span className="row">
             <label className="row small"><input type="checkbox" checked={again} onChange={(e) => { setAgain(e.target.checked); }} /> Read again those read before</label>
-            <button type="button" className="primary" disabled={read.isPending} onClick={() => { read.mutate(); }}>
+            <button type="button" className="primary" disabled={read.isPending || (typed !== null && aiCvs === null)} onClick={() => { read.mutate(); }}>
               {read.isPending ? "Queuing…" : "Read the archive's CVs"}
             </button>
           </span>
         </div>
+        {ai.data && <CvAiChoice ai={ai.data} typed={typed} onType={setAiTyped} disabled={read.isPending} />}
+        {ai.error && <ErrorMessage error={ai.error} />}
         {read.data && <p role="status" className="small">{queuedText(read.data)}</p>}
         {(c?.reading ?? 0) > 0 && <p className="muted small">Résumés are read in the background; this page updates as they are.</p>}
         {read.error && <ErrorMessage error={read.error} />}

@@ -91,7 +91,7 @@ type Goal struct {
 type Facts struct {
 	ScreeningCalls []ScreeningCall
 	CallNotes      []CallNote
-	ScreeningNotes map[string]bool // notes written with a screening call: the call itself
+	ScreeningNotes map[string]bool // notes written with one of the ScreeningCalls: the call itself
 	Submitted      []CVSent
 	Emailed        []CVSent
 	Interviews     []Done

@@ -1,6 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { ApiError, throwFor, unwrap } from "./client";
+import { api, ApiError, throwFor, unwrap } from "./client";
+
+describe("a read", () => {
+  // From the review of 1.254.15: every GET threw there, also a client's
+  // shortlist link and a candidate's booking page.
+  it("goes out in a browser without AbortSignal.any (Safari and iOS before 17.4)", async () => {
+    const any = Object.getOwnPropertyDescriptor(AbortSignal, "any");
+    expect(any).toBeDefined();
+    Reflect.deleteProperty(AbortSignal, "any");
+    try {
+      expect("any" in AbortSignal).toBe(false);
+      const fetched = vi.fn<(request: Request) => Promise<Response>>(() => Promise.resolve(Response.json({ name: "Dana Lim" })));
+      const mine = new AbortController();
+      expect(unwrap(await api.GET("/v1/me", { baseUrl: "http://localhost", fetch: fetched, signal: mine.signal }))).toEqual({ name: "Dana Lim" });
+      mine.abort();
+      expect(fetched.mock.calls[0]?.[0].signal.aborted).toBe(true); // its own signal still stops it
+    } finally {
+      Object.defineProperty(AbortSignal, "any", any ?? {});
+    }
+  });
+});
 
 describe("unwrap", () => {
   it("returns the data, accepts a 204 with none (a delete), and throws the API's errors", () => {

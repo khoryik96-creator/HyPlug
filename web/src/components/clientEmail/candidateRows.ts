@@ -24,7 +24,7 @@ export function updateCandidates(box: HTMLElement, removeIds: readonly string[] 
     }
     rows.forEach((r) => {
       const at = order.indexOf(r.dataset.candidateId ?? "");
-      const title = r.tagName === "P" ? r.querySelector("b") : null;
+      const title = r.tagName === "TR" ? null : r.querySelector("b"); // a block with a list in it is a <div> (listLook.ts)
       const first = title?.firstChild;
       if (at >= 0 && first?.nodeType === Node.TEXT_NODE) first.textContent = first.textContent?.replace(/^\d+\./, `${String(at + 1)}.`) ?? "";
     });

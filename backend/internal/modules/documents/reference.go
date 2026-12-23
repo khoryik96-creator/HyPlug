@@ -56,7 +56,7 @@ func (m *Module) PrepareReference(fileName string, data []byte) (contentType str
 // sensitive notes). It returns the document's id and its file name as kept;
 // undo removes the stored file: call it if the transaction rolls back.
 func (m *Module) AddReference(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName, contentType string, read *api.DocumentTextExtractedJob, data []byte) (documentID, keptName string, undo func(), err error) {
-	doc, key, err := m.service.addRead(ctx, tx, tenantID, actorID, candidateID, SourceReference, fileName, contentType, read, data, nil)
+	doc, key, err := m.service.addRead(ctx, tx, tenantID, actorID, candidateID, SourceReference, fileName, contentType, read, data, nil, nil)
 	undo = func() {
 		if key != "" {
 			_ = m.service.files.Delete(key)

@@ -308,11 +308,15 @@ x-error-codes:
   JOBADDER_CONTACTS_NOT_SORTED:
     module: jobadder
     status: 422
-    description: 'A release with contact buckets was asked for, but the contacts it would make live are not sorted: sort the contacts first (or release every contact).'
+    description: 'A release with contact buckets was asked for, but contacts it would make live are not sorted (never, or changed since: a newer export, an edit): sort the contacts first (or release every contact). details: notSorted.'
   JOBADDER_NOTHING_TO_BRING:
     module: jobadder
     status: 422
     description: 'No one to bring in: the people chosen were all brought in already, or none match the search and filter.'
+  JOBADDER_NOT_WAITING:
+    module: jobadder
+    status: 409
+    description: 'The record (or one of those chosen) is not where this change needs it any more: made live, left out, put back or cleared since. Nothing was changed. details: count (how many of those chosen).'
   JOBADDER_TRANSFER_BAD_FILE:
     module: jobadder
     status: 422
@@ -337,6 +341,10 @@ x-error-codes:
     module: jobadder
     status: 409
     description: 'This piece of the file does not start where HyPlug''s copy ends. details: received (the bytes HyPlug holds), to go on from there.'
+  JOBADDER_WAITING_CHANGED:
+    module: jobadder
+    status: 409
+    description: '"All that match" was asked for, but another number matches now than the page showed: nothing was changed. details: matched (now).'
   JOB_AD_BLIND_AI_OFF:
     module: jobs
     status: 409
@@ -1990,7 +1998,7 @@ paths:
       tags: [candidates]
       summary: Advanced search - filters and a boolean search of their CVs and profiles, newest first
       description: >
-        Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight.
+        Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight. With a role, everyone found is ranked for it instead of newest first (1.254.8).
 
       x-permission: candidates:read
       requestBody:
@@ -2346,9 +2354,9 @@ paths:
     post:
       operationId: recordScreeningCall
       tags: [candidates]
-      summary: Record a screening call, updating the candidate from it
+      summary: Record a screening or update call, updating the candidate from it
       description: >
-        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false). With a saveKey sent before, the call kept then is answered, not a second one kept.
+        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false), whichever kind of call either was. With a saveKey sent before, the call kept then is answered, not a second one kept. An update call (kind update_call) takes only the notice period and the salary, and never empties anything: a part left out, null or empty was not said on the call, so the profile keeps what it has. The parts sent go over those the profile has, each on its own; where they change nothing, neither the profile nor its salary is touched. It always leaves an update_call note (needs notes:create): the notes, or without any one naming what was updated, never a value. An update call by someone who may not change candidates is a note (POST /v1/notes), as before.
 
       x-permission: candidates:update
       requestBody:
@@ -2370,8 +2378,15 @@ paths:
     get:
       operationId: listScreeningCalls
       tags: [candidates]
-      summary: A candidate's screening calls, latest first
+      summary: A candidate's screening calls (and update calls, when asked), latest first
       x-permission: candidates:read
+      parameters:
+        - name: includeUpdateCalls
+          in: query
+          description: >
+            Also the update calls recorded here (kind update_call), each with the salary given on it for roles that see salaries. Without it, screening calls only.
+
+          schema: {type: boolean, default: false}
       responses:
         '200':
           description: OK
@@ -3221,6 +3236,49 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/companies/{companyId}/linkedin-number:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+    get:
+      operationId: getCompanyLinkedinNumber
+      tags: [companies]
+      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
+      description: >
+        LinkedIn's number for a company never changes, so once the companion has read it from the company's LinkedIn page it is kept for the whole agency, with that page: Find HR, Job leads and the contacts' LinkedIn checks start from it instead of opening the page. Null when none was read from the page the company has now. For anyone who may do one of these (contacts:create, contacts:update or leads:manage).
+
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK (kept is null when none was read yet)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyLinkedinNumberOrNone'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: keepCompanyLinkedinNumber
+      tags: [companies]
+      summary: Keep LinkedIn's number for the company, as the companion just read it from the company's LinkedIn page
+      description: >
+        companyUrl is the page it was read from: refused unless it is the page the company has now (or when that address is itself a number, another one). A number that differs from the one kept replaces it (the newest read of the page itself is right: LinkedIn may have merged two pages), and the audit log says from what to what. For the same people as reading it.
+
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyLinkedinNumberRead'}
+      responses:
+        '200':
+          description: Kept
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyLinkedinNumber'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/companies/{companyId}/benefits:
     parameters:
       - $ref: '#/components/parameters/CompanyIdPath'
@@ -3305,7 +3363,7 @@ paths:
             schema:
               type: object
               properties:
-                text: {type: string, maxLength: 20000, description: The benefits as pasted.}
+                text: {type: string, maxLength: 60000, description: The benefits as pasted.}
                 file: {type: string, format: binary}
       responses:
         '201':
@@ -4477,6 +4535,39 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StudioCvNotEditable'}
+  /v1/formatted-cvs/contact-leaks:
+    get:
+      operationId: listCvContactLeaks
+      tags: [cvformats]
+      summary: Formatted CVs made before 1.254.14 that showed the candidate's contact details
+      description: >-
+        Found by HyPlug looking once through the formatted CVs already made: what each one showed (only the kind, never the detail), whether HyPlug cleaned it or it needs doing by hand, and where it had gone out from HyPlug. Those who see the team's activity see them all, everyone else the CVs they made or sent. Those marked done are left out. By hand first, then those that had gone out.
+      x-permission: cvformats:create
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CvContactLeakList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/formatted-cvs/contact-leaks/done:
+    post:
+      operationId: finishCvContactLeaks
+      tags: [cvformats]
+      summary: Mark some of them done (they leave the list, for everyone)
+      description: Those the user does not see on the list, and those being cleaned, are left as they are.
+      x-permission: cvformats:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CvContactLeaksDone'}
+      responses:
+        '204': {description: Marked}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/formatted-cvs/office-editing:
     get:
       operationId: getOfficeEditing
@@ -4854,9 +4945,15 @@ paths:
       tags: [documents]
       summary: Read the profile details out of a CV again
       description: >
-        CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning).
+        CVs are parsed automatically after their text is read. Use this for CVs uploaded before parsing existed, or to re-run a newer reader: the text is taken out of the file again (a newer reader may see more, such as tables), then the details are read. A text, RTF or ODT file's text is read on the server and only its details are read again. If taking the text out fails, the text read before is kept and read again. Returns the document with parseStatus `queued`. A document whose text could not be read (status `failed`) has its text taken out of the file again (status `queued`). Asked while a reading of its details is under way, it queues nothing more and returns the document as it is. If the new reading fails for good, the details read before are kept (parseStatus `parsed` with a parseError warning). A CV read by the free rules alone (freeReading: it came with an import) is read with the company's AI from now on, unless automatic; nothing else paid starts from that (no fit score, no check against the open jobs).
 
       x-permission: documents:create
+      parameters:
+        - name: automatic
+          in: query
+          description: >-
+            HyPlug asks by itself (an older reading brought up to date before its review), not a person: a CV read by the free rules stays so (1.254.15).
+          schema: {type: boolean, default: false}
       responses:
         '202':
           description: Accepted
@@ -4915,7 +5012,7 @@ paths:
       tags: [documents]
       summary: Make a Word document's PDF copy (for previewing it), if it has none yet, or again after it failed
       description: >-
-        Word CVs uploaded since previews began get one at once; this makes one for older ones. With again (a person asked: "Make the PDF again"), a copy that failed is made again, from a newly signed link. A PDF, or a document whose copy is made or being made, is left as it is.
+        Word CVs uploaded since previews began get one at once; this makes one for older ones. With again (a person asked: "Make the PDF again"), a copy that failed, or one from before copies were compared with their Word file (1.254.10), is made again, from a newly signed link; the one there is served until the new one is saved. A PDF, or a document whose copy is made or being made, is left as it is.
       x-permission: documents:read
       requestBody:
         required: false
@@ -4925,7 +5022,7 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                again: {type: boolean, description: Make a copy that failed again.}
+                again: {type: boolean, description: "Make again a copy that failed, or one never compared with its Word file."}
       responses:
         '202':
           description: Being made (or already there)
@@ -6554,6 +6651,32 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/email-signature/pictures:
+    post:
+      operationId: addSignaturePicture
+      tags: [emails]
+      summary: Upload a picture of your own for your signature (PNG, JPEG or GIF, up to 1 MB); it is not listed with the company's banners
+      x-permission: emails:send
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                name: {type: string, maxLength: 100}
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailBanner'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
   /v1/email-banners:
     get:
       operationId: listEmailBanners
@@ -7579,7 +7702,7 @@ paths:
     get:
       operationId: getMyPreferences
       tags: [identity]
-      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen
+      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs
       x-permission: authenticated
       responses:
         '200':
@@ -8083,6 +8206,29 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CvImportLinkedinCheck'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/cv-imports/ai-use:
+    get:
+      operationId: getCvImportAiUse
+      tags: [intake]
+      summary: How much of the month's AI reading this many files would use
+      description: >
+        Asked before many files start (1.254.15). ask is true when they would use more than a quarter of what is left of the month's AI: the app then offers to have them read by the free rules (freeRules). A few files (under 20) are never asked about.
+
+      x-permission: intake:create
+      parameters:
+        - name: files
+          in: query
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 100000}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CvImportAiUse'}
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -8835,7 +8981,7 @@ paths:
       tags: ["jobadder"]
       summary: "Read the archive's résumés in the background (each person's newest), before anyone is brought in"
       description: >
-        Queues HyPlug's CV reader for archive people not brought in yet: the rules first, the AI only where a CV's reading would use it (the company's provider and allowance; salary never goes to it). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+        Queues HyPlug's CV reader for archive people not brought in yet: the free rules read them, and no paid AI is asked unless aiCvs says for how many (1.254.15): then that many, those most recently active in JobAdder first (also those only the rules read before), are read with the AI too, within a fixed budget of tokens (GET .../cv-check/ai says how much); what is beyond it is read by the rules. Salary never goes to the AI. More than what is left of the month's AI covers is refused (400). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
 
       x-permission: jobadder.cv_check:manage
       requestBody:
@@ -8850,6 +8996,23 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/JobadderCvReadQueued'}
         '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/cv-check/ai:
+    get:
+      operationId: getJobadderCvAi
+      tags: ["jobadder"]
+      summary: "What reading the archive's résumés with the AI would use, and the budget last given"
+      description: >
+        Before anyone chooses the AI (1.254.15): the tokens one résumé takes (the company's own average, else measured from the archive's texts), what is left of the month, how many are offered (never more than a quarter of what is left) and the most what is left covers. Reading without it is free.
+
+      x-permission: jobadder.cv_check:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderCvAi'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /v1/jobadder/cv-check/fixes:
@@ -9107,9 +9270,9 @@ paths:
     get:
       operationId: listJobadderWaiting
       tags: ["jobadder"]
-      summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)"
+      summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live, or those left out of it"
       description: >
-        What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+        What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here. A record edited here (edited) is shown, searched and sorted as edited. view=left_out: those someone left out of Make live, with who and when, by the same search and bucket; buckets counts the contacts of the view asked for, counts and leftOut are always every kind's.
 
       x-permission: jobadder.transfer:manage
       parameters:
@@ -9117,6 +9280,10 @@ paths:
           in: query
           required: true
           schema: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        - name: view
+          in: query
+          description: "waiting: what Make live would take. left_out: what someone left out of it."
+          schema: {$ref: '#/components/schemas/JobadderWaitingView'}
         - name: bucket
           in: query
           description: "contacts only: those of this bucket, or not sorted yet (unsorted)."
@@ -9146,7 +9313,7 @@ paths:
     get:
       operationId: getJobadderWaiting
       tags: ["jobadder"]
-      summary: "One record of the Waiting list: what is shown in the list, and every field of the record as extracted (never pay or fee)"
+      summary: "One record of the Waiting list (waiting or left out): what is shown in the list, the fields that can be edited, and every field of the record as extracted (never pay or fee)"
       x-permission: jobadder.transfer:manage
       responses:
         '200':
@@ -9157,6 +9324,159 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      operationId: editJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Change what Make live writes into HyPlug for a waiting record (JobAdder's own record is kept as it is)"
+      description: >
+        Only the fields sent change. set: a field's new value (null or blank: none, for a field that is not required), checked as HyPlug's own forms check it. reset: fields back to what JobAdder sent. A newer export keeps the edited fields and updates the others. A name, email or company changed on a contact makes them not sorted yet. A new company on a job empties its contact unless they work there.
+
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderWaitingEdit'}
+      responses:
+        '200':
+          description: The record as it is now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingRecord'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Not waiting any more, a run is queued or running, or edited by someone else since (JOBADDER_NOT_WAITING, JOBADDER_TRANSFER_BUSY, CONFLICT_STALE_VERSION).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting/choices:
+    get:
+      operationId: listJobadderWaitingChoices
+      tags: ["jobadder"]
+      summary: "The companies (or a company's contacts) a waiting contact or job can be put on: those waiting, and those in HyPlug"
+      description: >
+        At most 20, by name: every word of q in the name. Never one left out, or in HyPlug's Bin. contacts: only those of the company given.
+
+      x-permission: jobadder.transfer:manage
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema: {type: string, enum: [companies, contacts]}
+        - name: company
+          in: query
+          description: "contacts only, and needed for them: the company they work at, by its choice id."
+          schema: {$ref: '#/components/schemas/JobadderWaitingChoiceId'}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/JobadderWaitingChoice'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/staying:
+    get:
+      operationId: getJobadderWaitingStaying
+      tags: ["jobadder"]
+      summary: "How many waiting records would stay in the archive at a Make live as their company or job is left out"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingStaying'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/leave-out/check:
+    post:
+      operationId: checkJobadderLeaveOut
+      tags: ["jobadder"]
+      summary: "What leaving these waiting records out would keep in the archive with them (nothing is changed)"
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderWaitingChosen'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderLeaveOutCheck'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: One is not waiting any more, or another number matches now (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting/leave-out:
+    post:
+      operationId: leaveOutJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Leave waiting records out of Make live, all or none (they stay in the archive and can be put back)"
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderWaitingChosen'}
+      responses:
+        '200':
+          description: Left out
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingChange'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: One is not waiting any more, another number matches now, or a run is queued or running (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED, JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting/put-back:
+    post:
+      operationId: putBackJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Put records left out back on the Waiting list, all or none: those chosen, or all one leave-out took (Undo)"
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderPutBack'}
+      responses:
+        '200':
+          description: Put back
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingChange'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: One is not left out any more, another number matches now, or a run is queued or running (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED, JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /v1/jobs/export:
     get:
       operationId: exportJobs
@@ -9730,7 +10050,7 @@ paths:
       operationId: listLeadFollows
       tags: [leads]
       summary: "Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads"
-      description: Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+      description: Yours only (each person follows their own, as many as they like); with when each one's ads were last pulled.
       x-permission: leads:read
       responses:
         '200':
@@ -9773,7 +10093,7 @@ paths:
     post:
       operationId: leadFollowPulled
       tags: [leads]
-      summary: Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way)
+      summary: Says a followed company's LinkedIn job ads were pulled now
       x-permission: leads:manage
       requestBody:
         required: true
@@ -13279,13 +13599,41 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/today/archive:
+    get:
+      operationId: getTodayArchive
+      tags: [today]
+      summary: What you finished from your Today list in the last 30 days, newest first, with how many each day (1.259.0)
+      description: >
+        Your own only, whatever your role: rows you marked done, applicants you marked Not a fit, lead follow-ups you sent, and your tasks ticked off anywhere. Nothing older than 30 days is shown.
+
+      x-permission: today:read
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page.
+          schema: {type: string, maxLength: 400}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TodayArchive'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/today/marks:
     post:
       operationId: markToday
       tags: [today]
-      summary: Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
+      summary: Mark a row done (off your list, into your Archive), for later (gone until then), stopped (no more chasers of that kind for it) or not a fit
       description: >
-        A lead follow-up's row keeps its own Sent, Later and Stop (the lead's endpoints, with refs.leadVersion): it cannot be marked here.
+        Done takes the row off your own list and changes nothing else, but for a task, which is ticked off, and a lead's follow-up, which is recorded as sent (the lead's own action, with `version`; for who may not manage leads it is only off their list). not_a_fit closes a new applicant's application (the pipeline's move to rejected, reason not_qualified, with `version`). A lead's Later and Stop stay the lead's own endpoints: they cannot be marked here.
 
       x-permission: today:read
       requestBody:
@@ -13303,10 +13651,11 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
     delete:
       operationId: unmarkToday
       tags: [today]
-      summary: Undo a mark (the row comes back; a task ticked off from here is open again)
+      summary: Undo a mark, or put a done row back (it returns to the list and leaves the Archive; a task ticked off is open again, whatever its mark)
       x-permission: today:read
       parameters:
         - name: key
@@ -13763,12 +14112,14 @@ components:
         - JOBADDER_ALREADY_BROUGHT
         - JOBADDER_CONTACTS_NOT_SORTED
         - JOBADDER_NOTHING_TO_BRING
+        - JOBADDER_NOT_WAITING
         - JOBADDER_TRANSFER_BAD_FILE
         - JOBADDER_TRANSFER_BUSY
         - JOBADDER_TRANSFER_DISK_FULL
         - JOBADDER_TRANSFER_INCOMPLETE
         - JOBADDER_TRANSFER_OFF
         - JOBADDER_TRANSFER_OFFSET
+        - JOBADDER_WAITING_CHANGED
         - JOB_AD_BLIND_AI_OFF
         - JOB_AD_BLIND_TOO_SHORT
         - JOB_AD_NOT_PUBLISHABLE
@@ -13890,6 +14241,9 @@ components:
         - contact.check_mailbox
         - contact.linkedin_read
         - contact.read_linkedin
+        - cv.contact_check
+        - cv.contacts_found
+        - cv.find_contacts
         - cv.format_studio
         - cv.render_studio
         - cv.studio_formatted
@@ -14559,6 +14913,7 @@ components:
       properties:
         boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT, ( ), \"phrases\", word*: the titles, skills and tools asked for."}
         location: {type: string, maxLength: 100, description: "Part of where they are, when a place was asked for."}
+        role: {type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\", \"accountant or finance manager\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.8)."}
     AssistantAction:
       type: object
       additionalProperties: false
@@ -14958,7 +15313,7 @@ components:
     SalaryViewKind:
       type: string
       description: >
-        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
+        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (the salary of a screening or update call), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
 
       enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link, jobadder]
     SalaryView:
@@ -16096,6 +16451,15 @@ components:
           maxLength: 500
           description: >-
             Search by meaning: a role or what the person did ("talent acquisition", "headhunter for finance roles", "someone who hired engineers"). Those found are the best matches by meaning that pass the other filters, best first (at most 100; sort and paging do not apply), each with why.
+        role:
+          type: string
+          maxLength: 100
+          description: >-
+            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.
+        findRole:
+          type: boolean
+          description: >-
+            With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.8).
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "Only the candidates in this folder (yours, or shared with you)."}
         boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT (or -word), ( ), \"phrases\", word*; words side by side must all appear."}
         availability: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/CandidateAvailability'}}
@@ -16128,7 +16492,7 @@ components:
         limit: {type: integer, minimum: 1, maximum: 100, default: 25}
         cursor: {$ref: '#/components/schemas/CandidateId'}
         sort: {$ref: '#/components/schemas/CandidateSort'}
-        offset: {type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, the nextOffset of the previous page."}
+        offset: {type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, or a role, the nextOffset of the previous page."}
         includeSalary:
           type: boolean
           description: >
@@ -16162,6 +16526,30 @@ components:
           description: With a search by meaning, why they were found.
           allOf: [{$ref: '#/components/schemas/MeaningWhy'}]
           nullable: true
+        fit:
+          description: With a role, how they stand to it; with a search by meaning for a role with a level, only when their level or job function put them lower.
+          allOf: [{$ref: '#/components/schemas/CandidateRoleFit'}]
+          nullable: true
+    CandidateRoleFit:
+      type: object
+      description: How a candidate stands to the role a search is for (1.254.8), by the rule a job's possible candidates use.
+      required: [apart]
+      properties:
+        held: {type: string, enum: [now, similar, past, mentioned], description: "Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words."}
+        title: {type: string, maxLength: 200, description: "The title that is the role (not when only mentioned)."}
+        when: {type: string, maxLength: 40, description: "When it was theirs: now, until 2019, or earlier (no dates)."}
+        apart: {type: boolean, description: "Three or more levels away, or in another job function: listed after everyone else, never among the best."}
+        mismatch: {type: string, maxLength: 100, description: "How their title now differs from the role, when it does: \"Far more senior and another job function\"."}
+    CandidateRanking:
+      type: object
+      description: How a search with a role was ranked (1.254.8).
+      required: [role, fits, apart, more, meaning]
+      properties:
+        role: {type: string, maxLength: 100, description: "The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for."}
+        fits: {type: integer, minimum: 0, description: "How many of those found are for the role: listed first, best first."}
+        apart: {type: integer, minimum: 0, description: "How many were put apart for their level or job function: listed after them."}
+        more: {type: boolean, description: "More matched than are ranked at once: these are the newest of them."}
+        meaning: {type: string, enum: [ready, reading, unavailable], description: "Whether meaning helped order them: reading, ask again in a moment for a closer order; unavailable, no meaning model on this server."}
     CandidateSort:
       type: string
       enum: [newest, name, name_desc, notice, notice_desc, current_salary_asc, current_salary_desc, expected_salary_asc, expected_salary_desc, updated_desc, updated_asc]
@@ -16171,7 +16559,7 @@ components:
       type: object
       required: [items, nextCursor, terms]
       properties:
-        nextOffset: {type: integer, nullable: true, description: "With a sort other than newest, pass as offset for the next page."}
+        nextOffset: {type: integer, nullable: true, description: "With a sort other than newest, or a role, pass as offset for the next page."}
         items:
           type: array
           items: {$ref: '#/components/schemas/CandidateSearchHit'}
@@ -16185,6 +16573,10 @@ components:
         meaning:
           description: With a search by meaning, how it went and how it was read.
           allOf: [{$ref: '#/components/schemas/MeaningOutcome'}]
+          nullable: true
+        ranking:
+          description: With a role (given, or worked out), how those found were ranked for it; null otherwise.
+          allOf: [{$ref: '#/components/schemas/CandidateRanking'}]
           nullable: true
     CandidatePage:
       type: object
@@ -16216,28 +16608,37 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/SimilarCandidate'}
+    CandidateCallKind:
+      type: string
+      description: A first call (screening) or a later one to catch up (update_call).
+      enum: [screening, update_call]
     ScreeningCallInput:
       type: object
       additionalProperties: false
       required: [version]
       properties:
+        kind:
+          description: >
+            Which call it was; screening when left out. An update call takes only version, saveKey, notes, sensitive, outcome, reminders, transcript, noticePeriod, compensation, calledOn and calledBy: another field is refused.
+
+          allOf: [{$ref: '#/components/schemas/CandidateCallKind'}]
         saveKey: {$ref: '#/components/schemas/SaveKey'}
         industrySelections: {$ref: '#/components/schemas/IndustrySelections'}
         version:
           type: integer
           minimum: 1
           description: The candidate's version you loaded.
-        notes: {type: string, maxLength: 10000, description: What was said; empty for no note.}
+        notes: {type: string, maxLength: 10000, description: "What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused."}
         sensitive: {type: boolean, description: 'Make the note sensitive (needs notes.sensitive:read). Defaults to false.'}
         outcome:
           allOf: [{$ref: '#/components/schemas/CallOutcome'}]
-          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes).
+          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes, or on an update call that leaves its note without them).
         reminders:
           type: array
           maxItems: 5
           uniqueItems: true
           description: >
-            Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes).
+            Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes, or on an update call that leaves its note without them).
 
           items: {type: string, format: date}
         transcript:
@@ -16253,6 +16654,7 @@ components:
           allOf: [{$ref: '#/components/schemas/WorkAuthorization'}]
           nullable: true
         noticePeriod:
+          description: "Left out: not changed. Null clears it on a screening call; on an update call it is not changed either."
           allOf: [{$ref: '#/components/schemas/NoticePeriod'}]
           nullable: true
         availability:
@@ -16263,7 +16665,9 @@ components:
           description: Set only when the candidate has no source yet.
           allOf: [{$ref: '#/components/schemas/CandidateSource'}]
         compensation:
-          description: Current and expected salary, replacing both (needs candidates.compensation:update).
+          description: >
+            Current and expected salary (needs candidates.compensation:update). A screening call replaces both. On an update call send only what was changed on the call: a currentSalary or expectedSalary that is null, and salaryNotes left out, null or empty, are not changed, so nothing is ever cleared (it needs candidates.compensation:read too). Its expectedVersion is compared only when the parts sent change something.
+
           allOf: [{$ref: '#/components/schemas/CompensationUpdate'}]
         calledOn: {type: string, format: date, description: "When the call was (today when left out; not in the future)."}
         calledBy:
@@ -16284,12 +16688,13 @@ components:
         sourceKept: {type: boolean, description: True when a source was sent but the candidate already had one.}
         salaryApplied:
           type: boolean
-          description: "False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call."
+          description: "False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. An update call whose salary is the one the profile has: true."
         call: {$ref: '#/components/schemas/ScreeningCallSummary'}
     ScreeningCallSummary:
       type: object
-      required: [id, calledOn, calledBy, calledByName, noteId, salaryRecorded, createdAt]
+      required: [id, kind, calledOn, calledBy, calledByName, noteId, salaryRecorded, createdAt]
       properties:
+        kind: {$ref: '#/components/schemas/CandidateCallKind'}
         salarySnapshot: {$ref: '#/components/schemas/ScreeningSalarySnapshot'}
         id: {type: string, example: scl_01jbz6w0m0k8q9x2r3s4t5v6w7}
         calledOn: {type: string, format: date}
@@ -16493,7 +16898,7 @@ components:
       type: object
       additionalProperties: false
       required: [currentSalary, expectedSalary]
-      description: Salary recorded on this call; visible only with compensation read permission.
+      description: Salary recorded on this call; visible only with compensation read permission. An update call's holds only the parts given on it (null, or no salaryNotes, for one not given).
       properties:
         currentSalary:
           allOf: [{$ref: '#/components/schemas/SalaryAmount'}]
@@ -16968,7 +17373,7 @@ components:
       example: brd_01jbz6w0m0k8q9x2r3s4t5v6w7
     CompanyBenefitsReading:
       type: object
-      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, createdAt]
+      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, checkThese, createdAt]
       properties:
         id: {$ref: '#/components/schemas/CompanyBenefitsReadingId'}
         companyId: {$ref: '#/components/schemas/CompanyId'}
@@ -16985,6 +17390,10 @@ components:
           type: array
           items: {type: string}
           description: Things the text says that fit no item of the template, to show the recruiter (never saved).
+        checkThese:
+          type: array
+          items: {type: string}
+          description: "What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         createdAt: {type: string, format: date-time}
     CompanyBenefitFound:
       type: object
@@ -16992,8 +17401,8 @@ components:
       required: [key]
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
-        value: {type: string, nullable: true, maxLength: 1000}
-        remarks: {type: string, nullable: true, maxLength: 2000}
+        value: {type: string, nullable: true, maxLength: 4000}
+        remarks: {type: string, nullable: true, maxLength: 8000}
         byGrade:
           type: array
           maxItems: 12
@@ -17043,6 +17452,10 @@ components:
         benefits: {type: array, items: {$ref: '#/components/schemas/CompanyBenefitFound'}}
         preOffer: {type: array, items: {$ref: '#/components/schemas/CompanyPreOfferFound'}}
         notPlaced: {type: array, items: {type: string}}
+        checkThese:
+          type: array
+          items: {type: string}
+          description: "What the worker's check of the AI's answer against the text found to look at (left out: nothing)."
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
@@ -17056,8 +17469,8 @@ components:
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
         label: {type: string, minLength: 1, maxLength: 100}
-        value: {type: string, nullable: true, maxLength: 1000, description: "e.g. 18 days, rising to 21 after 3 years."}
-        remarks: {type: string, nullable: true, maxLength: 2000, description: Remarks or clauses.}
+        value: {type: string, nullable: true, maxLength: 4000, description: "e.g. 18 days, rising to 21 after 3 years."}
+        remarks: {type: string, nullable: true, maxLength: 8000, description: Remarks or clauses.}
         byGrade:
           type: array
           maxItems: 12
@@ -17069,7 +17482,7 @@ components:
       required: [grade, value]
       properties:
         grade: {type: string, minLength: 1, maxLength: 60}
-        value: {type: string, minLength: 1, maxLength: 1000, description: "e.g. 18 days."}
+        value: {type: string, minLength: 1, maxLength: 4000, description: "e.g. 18 days."}
     CompanyPreOfferStep:
       type: object
       additionalProperties: false
@@ -17155,6 +17568,30 @@ components:
         industryPending: {type: boolean, description: "The AI is picking this new company's industry: read the company again shortly."}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+    CompanyLinkedinNumber:
+      type: object
+      required: [companyUrl, linkedinCompanyId, linkedinCompanyName, readAt, due]
+      properties:
+        companyUrl: {type: string, description: "The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case."}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company."}
+        linkedinCompanyName: {type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first."}
+        readAt: {type: string, format: date-time, description: When it was last read from the page.}
+        due: {type: boolean, description: "Read over 180 days ago: read it again first; if that fails, this one is still good to use."}
+    CompanyLinkedinNumberOrNone:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/CompanyLinkedinNumber'}]
+    CompanyLinkedinNumberRead:
+      type: object
+      additionalProperties: false
+      required: [companyUrl, linkedinCompanyId]
+      properties:
+        companyUrl: {type: string, minLength: 1, maxLength: 500, description: The company page the companion read it from.}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company."}
+        linkedinCompanyName: {type: string, maxLength: 200, description: "The company's name as LinkedIn shows it."}
     CompanyCreate:
       type: object
       additionalProperties: false
@@ -18006,10 +18443,6 @@ components:
       required: [lookupId]
       properties:
         lookupId: {type: string, pattern: '^[a-f0-9]{64}$'}
-    HrCountry:
-      type: string
-      description: A country LinkedIn's people search is narrowed to (its two-letter code).
-      enum: [MY, SG, ID, PH, TH, VN, HK, TW, CN, JP, KR, IN, AU, NZ, AE, GB, US]
     HrScanStart:
       type: object
       additionalProperties: false
@@ -18022,8 +18455,8 @@ components:
           maxLength: 500
           description: The company page the companion used to resolve the LinkedIn ID. Required for Apollo lookup.
         country:
-          description: Only people in this country; none means anywhere.
-          allOf: [{$ref: '#/components/schemas/HrCountry'}]
+          description: "Only people in this country; none means anywhere. A country HyPlug has no LinkedIn number for is refused (HRCountries in the contacts module has them)."
+          allOf: [{$ref: '#/components/schemas/CountryCode'}]
         keywords:
           type: array
           minItems: 1
@@ -18141,9 +18574,9 @@ components:
         linkedinCompanyName: {type: string}
         country:
           nullable: true
-          allOf: [{$ref: '#/components/schemas/HrCountry'}]
+          allOf: [{$ref: '#/components/schemas/CountryCode'}]
         countryName: {type: string, nullable: true, description: "The country as LinkedIn names it (\"Hong Kong SAR\")."}
-        geoId: {type: string, nullable: true, description: "LinkedIn's number for the country (its geoUrn)."}
+        geoId: {type: string, nullable: true, description: "LinkedIn's number for the country (its geoUrn); null for anywhere, and when HyPlug has none for it: such a scan is shown, not read on."}
         keywords: {type: array, items: {type: string}}
         queries:
           type: array
@@ -18461,8 +18894,9 @@ components:
         profileUrl: {type: string, description: "https://www.linkedin.com/in/..."}
     ContactLinkedinChecksStarted:
       type: object
-      required: [companyUrl, companyName, checks, skipped]
+      required: [companyId, companyUrl, companyName, checks, skipped]
       properties:
+        companyId: {$ref: '#/components/schemas/CompanyId'}
         companyUrl: {type: string, description: "The company's LinkedIn page, https://www.linkedin.com/company/.../"}
         companyName: {type: string, description: "The company's name in HyPlug: a role linked to no LinkedIn page may match it by name."}
         checks:
@@ -18946,6 +19380,13 @@ components:
           nullable: true
           allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
           description: A blind CV's candidate, which must not be left in the file; null for one that is not blind.
+        reach:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
+          description: Every phone, email and LinkedIn profile known to be the candidate's, taken out of any CV.
+        earlier:
+          type: boolean
+          description: HyPlug cleans a CV made earlier by itself; a number that may be a registration's, not a phone, stays for a person to look at.
     StudioCvIdentity:
       type: object
       additionalProperties: false
@@ -18964,7 +19405,95 @@ components:
         version: {type: integer}
         savedAt: {type: string, format: date-time, description: The save this answers (as sent).}
         docxBase64: {type: string, nullable: true, description: The Word file laid out again.}
+        cv:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: What the file says, when the worker took contact details out of what it was sent; kept in its place.
         error: {type: string, nullable: true, maxLength: 2000, description: Why it was not laid out (or not blind).}
+    CvContactCheckJob:
+      type: object
+      additionalProperties: false
+      required: [after]
+      properties:
+        after: {type: string, maxLength: 40, description: The last formatted CV looked at; empty at the start.}
+    CvToLookThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, cv, text, reach]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        cv: {type: object, nullable: true, additionalProperties: true, description: What a CV Studio CV says (as kept); null when it is not kept.}
+        text: {type: string, nullable: true, description: "The file's own text, when what it says is not kept; the agency's own addresses left out."}
+        reach:
+          allOf: [{$ref: '#/components/schemas/StudioCvIdentity'}]
+          description: The candidate, with every phone, email and LinkedIn profile known to be theirs.
+    CvFindContactsJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: {type: string, maxLength: 40, description: The formatted CV before the first of them.}
+        last: {type: string, maxLength: 40, description: "The last one looked at, from which the next few go on."}
+        cvs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/CvToLookThrough'}}
+    CvLookedThrough:
+      type: object
+      additionalProperties: false
+      required: [documentId, shows]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        shows: {type: array, items: {$ref: '#/components/schemas/CvContactKind'}}
+    CvContactsFoundJob:
+      type: object
+      additionalProperties: false
+      required: [after, last, cvs]
+      properties:
+        after: {type: string, maxLength: 40}
+        last: {type: string, maxLength: 40}
+        cvs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/CvLookedThrough'}}
+    CvContactKind:
+      type: string
+      description: >-
+        What a CV shows of the candidate that a client could reach them by. messaging: a WhatsApp, Telegram or other messenger name or link, or a page of theirs elsewhere; personal: their home address or other particulars, or a blind CV's contact line with the details blanked, read as a job.
+      enum: [phone, email, linkedin, messaging, personal]
+    CvContactLeakStatus:
+      type: string
+      description: >-
+        cleaning: being laid out again without them; cleaned: a clean file is in its place; by_hand: a person has to (edited in Word, uploaded, made before HyPlug kept what a CV says, a number that may not be a phone, or no job left: formatAgain); deleted: deleted or replaced since, and listed only because it had gone out.
+      enum: [cleaning, cleaned, by_hand, deleted]
+    CvSentOut:
+      type: object
+      description: Once that the CV went out from HyPlug while it showed them.
+      required: [how, at, to, openedAt]
+      properties:
+        how: {type: string, enum: [link, email]}
+        at: {type: string, format: date-time}
+        to: {type: string, description: "The client: the company's name, or the address when HyPlug has no company for it."}
+        openedAt: {type: string, format: date-time, nullable: true, description: "When the client first opened the link; null when they had not by the time the CV was cleaned or deleted, or have not yet (or it was an email)."}
+    CvContactLeak:
+      type: object
+      required: [documentId, candidateId, candidateName, fileName, shows, status, formatAgain, sent, foundAt]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        candidateName: {type: string}
+        fileName: {type: string}
+        shows: {type: array, items: {$ref: '#/components/schemas/CvContactKind'}}
+        status: {$ref: '#/components/schemas/CvContactLeakStatus'}
+        formatAgain: {type: boolean, description: "By hand, though the details are out: every job it had was a line of contact details, so none is left and the CV has to be formatted again."}
+        sent: {type: array, items: {$ref: '#/components/schemas/CvSentOut'}}
+        foundAt: {type: string, format: date-time}
+    CvContactLeakList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CvContactLeak'}}
+    CvContactLeaksDone:
+      type: object
+      additionalProperties: false
+      required: [documentIds]
+      properties:
+        documentIds: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/DocumentId'}}
     CvStudioFormattedJob:
       type: object
       additionalProperties: false
@@ -19335,6 +19864,10 @@ components:
           type: boolean
           description: >-
             A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first.
+        freeReading:
+          type: boolean
+          description: >-
+            It came with an import (JobAdder, or many files at once), so the free rules alone read it, until a person has it read again (1.254.15).
         readWrong:
           type: boolean
           description: >-
@@ -19618,6 +20151,11 @@ components:
         documentId: {$ref: '#/components/schemas/DocumentId'}
         pdfBase64: {type: string, nullable: true, maxLength: 28000000, description: The PDF (base64); null when it failed.}
         error: {type: string, nullable: true, maxLength: 1000}
+        refused:
+          type: boolean
+          default: false
+          description: >-
+            True when a PDF was made but leaves part of the document out or hidden, so none is to be shown, also not one made before; false when it is right, or could not be made at all (a PDF made before stays). Left out by a worker from before 1.254.10, which did not compare the PDF with the document.
     DocumentTextExtractedJob:
       type: object
       additionalProperties: false
@@ -20769,7 +21307,10 @@ components:
       additionalProperties: false
       required: [bodyHtml, version]
       properties:
-        bodyHtml: {type: string, maxLength: 20000}
+        bodyHtml:
+          type: string
+          maxLength: 500000
+          description: "As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters."
         version: {type: integer}
     EmailBanner:
       type: object
@@ -21402,6 +21943,23 @@ components:
           description: >
             The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
 
+        cvFormat: {$ref: '#/components/schemas/CvFormatChoices'}
+    CvFormatChoices:
+      type: object
+      additionalProperties: false
+      required: [alignment, summary, summaryLength, summaryFocus]
+      description: >
+        How you last formatted a CV (or several) CV Studio's way: the start for your next one, on any computer. Left out until you format one. What is about one candidate (blind, the summary's direction) is not kept.
+
+      properties:
+        alignment: {$ref: '#/components/schemas/StudioCvAlignment'}
+        summary: {type: boolean, description: "The AI writes the About Him / Her summary (false: the CV's own is kept)."}
+        summaryLength: {$ref: '#/components/schemas/CvFormatSummaryLength'}
+        summaryFocus: {$ref: '#/components/schemas/StudioCvSummaryFocus'}
+    CvFormatSummaryLength:
+      type: string
+      description: The summary's length when the AI writes one (StudioCvSummary without none); kept while it is off, for when it is on again.
+      enum: [short, normal, detailed]
     Favourites:
       type: object
       additionalProperties: false
@@ -21913,6 +22471,14 @@ components:
           allOf: [{$ref: '#/components/schemas/CandidateId'}]
           nullable: true
         candidateName: {type: string, nullable: true, description: Null when nobody has it or you may not see them.}
+    CvImportAiUse:
+      type: object
+      required: [ask, tokens, percentOfLeft, percentOfMonth]
+      properties:
+        ask: {type: boolean, description: "Ask before they start: more than a quarter of what is left."}
+        tokens: {type: integer, format: int64, description: "About how many tokens reading them takes (0: the AI is off, or nothing is left)."}
+        percentOfLeft: {type: integer, minimum: 0, maximum: 100, description: "Of what is left this month, at most 100 (all of it)."}
+        percentOfMonth: {type: integer, minimum: 0, nullable: true, description: "Of the whole month's limit; null when it is an amount of money."}
     CvImportCounts:
       type: object
       required: [reading, created, added, unread, failed, duplicate]
@@ -21949,6 +22515,9 @@ components:
         source:
           description: The new candidates' source (e.g. linkedin for LinkedIn PDFs), from the company's list.
           allOf: [{$ref: '#/components/schemas/CandidateSource'}]
+        freeRules:
+          type: boolean
+          description: Read its files by the free rules alone, without the paid AI (offered when many are dropped at once).
     ApiKeyId:
       type: string
       pattern: '^akey_[0-9a-hjkmnp-tv-z]{26}$'
@@ -22666,14 +23235,50 @@ components:
       properties:
         limit: {type: integer, minimum: 1, maximum: 100000, description: "Read at most this many people (all when left out)."}
         again: {type: boolean, default: false, description: "Read again people read before (their newest résumé)."}
+        aiCvs: {type: integer, minimum: 1, maximum: 100000, description: "Read at most this many with the paid AI too, the most recently active first, within a fixed budget. Left out: no paid AI."}
     JobadderCvReadQueued:
       type: object
-      required: [queued, alreadyRead, noResume, tooLarge]
+      required: [queued, alreadyRead, noResume, tooLarge, withAi]
       properties:
         queued: {type: integer, description: "People whose newest résumé is now being read."}
         alreadyRead: {type: integer, description: "Left as they were: read before (or being read)."}
         noResume: {type: integer, description: "People in the archive with no résumé to read."}
         tooLarge: {type: integer, description: "Résumés larger than HyPlug takes as a CV: not read."}
+        withAi: {type: integer, description: "Of those queued, how many the AI reads too, within its budget (0: no paid AI)."}
+    JobadderCvAi:
+      type: object
+      required: [on, people, tokensPerCv, measured, leftTokens, offerCvs, maxCvs, spareTokens, pricePerCv, currency, budget]
+      properties:
+        on: {type: boolean, description: "The company has an AI set up."}
+        people: {type: integer, description: "People in the archive with files of their own that the AI has not read."}
+        tokensPerCv: {type: integer, description: "About how many tokens the AI uses on one résumé."}
+        measured:
+          type: string
+          enum: [company, text]
+          description: "company = the average of the CVs the AI read for this company; text = worked out from the length of the archive's résumés."
+        leftTokens: {type: integer, format: int64, description: "What is left of this month's AI for reading CVs (0: nothing)."}
+        offerCvs: {type: integer, description: "How many are offered: at most a quarter of what is left (0: too little is left)."}
+        maxCvs: {type: integer, description: "The most what is left covers."}
+        spareTokens: {type: integer, description: "Added to a budget so that its last résumés are read whole: a budget is résumés × tokensPerCv + this, never more."}
+        pricePerCv:
+          allOf: [{$ref: '#/components/schemas/AiCost'}]
+          nullable: true
+          description: "About what one costs in currency; null when no prices are set (Settings › AI usage)."
+        currency: {$ref: '#/components/schemas/CurrencyCode'}
+        budget:
+          allOf: [{$ref: '#/components/schemas/JobadderCvAiBudget'}]
+          nullable: true
+          description: "The last one given, and how far it is; null when none was."
+    JobadderCvAiBudget:
+      type: object
+      required: [cvs, tokens, usedTokens, read, waiting, startedAt]
+      properties:
+        cvs: {type: integer, description: "Résumés chosen for the AI."}
+        tokens: {type: integer, format: int64, description: "The most it may use."}
+        usedTokens: {type: integer, format: int64, description: "Used so far (with what is being read now)."}
+        read: {type: integer, description: "Résumés the AI has read."}
+        waiting: {type: integer, description: "Résumés not read yet."}
+        startedAt: {type: string, format: date-time}
     JobadderCvGroup:
       type: object
       required: [field, kind, state, count]
@@ -22785,7 +23390,7 @@ components:
         personId: {$ref: '#/components/schemas/JobadderPersonId'}
         text: {type: string, pattern: '^[^\x00]*$', description: "The résumé's saved text, so quotes match it exactly."}
         fileName: {type: string, maxLength: 255, description: "The file's name, a hint to the candidate's name."}
-        useAi: {type: boolean, description: "The AI may help, as a CV's reading would: the AI is on and the company has allowance left."}
+        useAi: {type: boolean, description: "The AI may help: an owner or admin gave this résumé to it, the AI is on and the company has allowance left. The worker first takes its tokens from the budget given (jobadder_cv_ai_take)."}
         industries:
           type: array
           maxItems: 400
@@ -22933,6 +23538,10 @@ components:
     JobadderWaitingEntity:
       type: string
       enum: [companies, contacts, jobs, placements]
+    JobadderWaitingView:
+      type: string
+      enum: [waiting, left_out]
+      default: waiting
     JobadderWaitingBucket:
       type: string
       enum: [keep, check, moved, dead, unsorted]
@@ -22954,16 +23563,25 @@ components:
         moved: {type: integer}
         dead: {type: integer}
         unsorted: {type: integer}
+    JobadderWaitingStaying:
+      type: object
+      description: "Counted among those waiting: they go live with a Make live once their company or job is put back."
+      required: [contacts, jobs, placements, buckets]
+      properties:
+        contacts: {type: integer}
+        jobs: {type: integer}
+        placements: {type: integer}
+        buckets: {$ref: '#/components/schemas/JobadderWaitingBuckets'}
     JobadderWaitingStays:
       type: string
-      enum: [in_bin, no_company, no_job, no_start_date]
+      enum: [in_bin, no_company, no_job, no_start_date, company_left_out, job_left_out]
       description: >
-        Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date.
+        Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date; a contact, job or placement whose company was left out, or a placement whose job was (these two go on waiting: they go live at the next Make live once it is put back).
 
     JobadderWaitingItem:
       type: object
-      description: "A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record)."
-      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten]
+      description: "A record waiting in the archive: what is read from it as JobAdder wrote it, or as edited since (null: not in the record)."
+      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten, edited, leftOut]
       properties:
         id: {$ref: '#/components/schemas/JobadderRecordId'}
         jobadderId: {type: string, description: "Its id in JobAdder."}
@@ -22989,13 +23607,22 @@ components:
           description: "Why the contact is in its bucket, the strongest first."
           items: {type: string}
         keptBack: {type: boolean, description: "A contact an earlier Make live left in the archive (its bucket was not ticked)."}
-        stays: {allOf: [{$ref: '#/components/schemas/JobadderWaitingStays'}], nullable: true, description: "Why Make live would leave it in the archive (null: it goes live)."}
+        stays: {allOf: [{$ref: '#/components/schemas/JobadderWaitingStays'}], nullable: true, description: "Why Make live would leave it in the archive (null: it goes live, or it was itself left out)."}
         forgotten: {type: boolean, description: "A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."}
+        edited: {type: boolean, description: "Someone changed what Make live writes of it."}
+        leftOut: {allOf: [{$ref: '#/components/schemas/JobadderLeftOut'}], nullable: true, description: "Who left it out of Make live, and when (null: it is waiting)."}
+    JobadderLeftOut:
+      type: object
+      required: [by, at]
+      properties:
+        by: {type: string, nullable: true, description: "The person's name (null: no longer in HyPlug)."}
+        at: {type: string, format: date-time}
     JobadderWaitingList:
       type: object
-      required: [counts, buckets, items, matched, next]
+      required: [counts, leftOut, buckets, items, matched, next]
       properties:
         counts: {$ref: '#/components/schemas/JobadderWaitingCounts'}
+        leftOut: {allOf: [{$ref: '#/components/schemas/JobadderWaitingCounts'}], description: "How many of each kind are left out."}
         buckets: {$ref: '#/components/schemas/JobadderWaitingBuckets'}
         items:
           type: array
@@ -23004,13 +23631,139 @@ components:
         next: {type: integer, nullable: true, description: "The after that goes on from here (null at the end)."}
     JobadderWaitingRecord:
       type: object
-      required: [item, fields]
+      required: [item, inHyplug, version, editedBy, editedAt, editable, fields]
       properties:
         item: {$ref: '#/components/schemas/JobadderWaitingItem'}
+        inHyplug: {allOf: [{$ref: '#/components/schemas/JobadderWaitingInHyplug'}], nullable: true, description: "The company or contact in HyPlug it already is by the duplicate rules (null: none, Make live makes one; always null for jobs and placements)."}
+        version: {type: integer, description: "Sent back with an edit: refused when someone edited the record since."}
+        editedBy: {type: string, nullable: true, description: "Who edited it last (null: nobody, or no longer in HyPlug)."}
+        editedAt: {type: string, format: date-time, nullable: true}
+        editable:
+          type: array
+          description: "What Make live writes into HyPlug for this kind of record, in the form's order (read only while it is left out)."
+          items: {$ref: '#/components/schemas/JobadderWaitingField'}
         fields:
           type: array
           description: "Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
           items: {$ref: '#/components/schemas/JobadderField'}
+    JobadderWaitingInHyplug:
+      type: object
+      description: "Make live uses it as it is: nothing in it changes, by an edit made here either."
+      required: [id, by]
+      properties:
+        id: {type: string}
+        by: {type: string, enum: [website, name, email]}
+    JobadderWaitingFieldName:
+      type: string
+      enum: [name, website, phone, firstName, lastName, position, company, email, mobile, title, contact, location, status, description, startDate, endDate, jobTitle, companyName, type, guaranteeDays]
+      description: >
+        companies: name, website, phone. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
+
+    JobadderWaitingField:
+      type: object
+      required: [field, value, sent, shown, sentShown, changed, required, hidesMoney, locked]
+      properties:
+        field: {$ref: '#/components/schemas/JobadderWaitingFieldName'}
+        value:
+          type: string
+          nullable: true
+          description: >
+            What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).
+
+        sent: {type: string, nullable: true, description: "The same, as JobAdder sent it."}
+        shown: {type: string, nullable: true, description: "company and contact: the name of value."}
+        sentShown: {type: string, nullable: true, description: "company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)."}
+        changed: {type: boolean, description: "Edited here (it wins over any newer export until it is reset)."}
+        required: {type: boolean, description: "Cannot be emptied."}
+        hidesMoney: {type: boolean, description: "An amount of money was taken out of the text shown (value or sent)."}
+        locked: {type: boolean, description: "Shown but not editable here: a long text with an amount of money taken out, which saving would lose."}
+    JobadderWaitingEdit:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 0}
+        set:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, value]
+            properties:
+              field: {$ref: '#/components/schemas/JobadderWaitingFieldName'}
+              value: {type: string, nullable: true, maxLength: 20000}
+        reset:
+          type: array
+          maxItems: 20
+          description: "Fields back to what JobAdder sent (all of those changed: the whole record)."
+          items: {$ref: '#/components/schemas/JobadderWaitingFieldName'}
+    JobadderWaitingChoiceId:
+      type: string
+      pattern: '^(jar|comp|cont)_[0-9a-hjkmnp-tv-z]{26}$'
+      description: "A record waiting (jar_), or a company or contact in HyPlug (comp_, cont_)."
+    JobadderWaitingChoice:
+      type: object
+      required: [id, name, detail, where]
+      properties:
+        id: {$ref: '#/components/schemas/JobadderWaitingChoiceId'}
+        name: {type: string}
+        detail: {type: string, nullable: true, description: "To tell two apart: a company's website, a contact's position."}
+        where: {type: string, enum: [waiting, hyplug]}
+    JobadderWaitingMatch:
+      type: object
+      description: "All that match, as the list shows them now: decided by HyPlug from the same search and bucket."
+      additionalProperties: false
+      required: [matched]
+      properties:
+        bucket: {$ref: '#/components/schemas/JobadderWaitingBucket'}
+        q: {type: string, maxLength: 200}
+        matched: {type: integer, minimum: 1, description: "The list's matched, as shown: another number now is refused."}
+    JobadderWaitingChosen:
+      type: object
+      description: "Either ids or match."
+      additionalProperties: false
+      required: [entity]
+      properties:
+        entity: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {$ref: '#/components/schemas/JobadderRecordId'}
+        match: {$ref: '#/components/schemas/JobadderWaitingMatch'}
+    JobadderLeaveOutId:
+      type: string
+      pattern: '^jlo_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderPutBack:
+      type: object
+      description: "One of ids, match (both with entity) or change."
+      additionalProperties: false
+      properties:
+        entity: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {$ref: '#/components/schemas/JobadderRecordId'}
+        match: {$ref: '#/components/schemas/JobadderWaitingMatch'}
+        change: {$ref: '#/components/schemas/JobadderLeaveOutId'}
+    JobadderLeaveOutCheck:
+      type: object
+      required: [count, contacts, jobs, placements, invoices, jobsWithoutContact]
+      properties:
+        count: {type: integer, description: "The records chosen."}
+        contacts: {type: integer, description: "Waiting contacts that stay in the archive with their company."}
+        jobs: {type: integer, description: "Waiting jobs that stay in the archive with their company."}
+        placements: {type: integer, description: "Waiting placements that stay in the archive with their job."}
+        invoices: {type: integer, description: "Invoices that stay in the archive with their job."}
+        jobsWithoutContact: {type: integer, description: "contacts: waiting jobs that go live without their contact."}
+    JobadderWaitingChange:
+      type: object
+      required: [count, change]
+      properties:
+        count: {type: integer, description: "How many were left out or put back."}
+        change: {allOf: [{$ref: '#/components/schemas/JobadderLeaveOutId'}], nullable: true, description: "A leave-out's id, for Undo (null after a put back)."}
     BlindRewriteId:
       type: string
       pattern: '^jbr_[0-9a-hjkmnp-tv-z]{26}$'
@@ -23554,7 +24307,7 @@ components:
       required: [companyId, linkedinCompanyId, lastPulledAt, createdAt]
       properties:
         companyId: {$ref: '#/components/schemas/CompanyId'}
-        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company (its jobs search's f_C), once read; null before."}
+        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)."}
         lastPulledAt: {type: string, format: date-time, nullable: true}
         createdAt: {type: string, format: date-time}
     LeadFollowList:
@@ -23566,7 +24319,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company, as read for this pull (kept for the next)."}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number."}
     LeadPeopleAsk:
       type: object
       additionalProperties: false
@@ -26862,8 +27615,8 @@ components:
       type: object
       required: [at, dayOnly, kind, by, with, subject, job, interviewAt, startDate, fee]
       properties:
-        at: {type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."}
-        dayOnly: {type: boolean, description: A screening call is logged by its day; there is no time.}
+        at: {type: string, format: date-time, description: "When it was done; for a call logged by its day (dayOnly), that day as midnight UTC (a date, whatever the viewer's time zone)."}
+        dayOnly: {type: boolean, description: "A screening call is logged by its day, and so is an update call logged on another day than it was made: there is no time."}
         kind:
           type: string
           nullable: true
@@ -27494,7 +28247,7 @@ components:
     FieldListName:
       type: string
       description: >
-        candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary), and contact_client_meeting (what to cover at a meeting with a client's contact).
+        candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary, nor on an update call the notice period: both have their own fields there), and contact_client_meeting (what to cover at a meeting with a client's contact).
 
       enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call, candidate_internal_interview, contact_client_meeting]
     FieldListKind:
@@ -27848,7 +28601,7 @@ components:
       type: string
       enum: [done, later, stop, not_a_fit]
       description: >
-        The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks). On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+        The buttons a row offers beside its main one, all marks (POST /v1/today/marks). done is on every row (1.259.0). not_a_fit closes the application (with refs.applicationVersion). On a lead_follow_up row done records the follow-up as sent (with refs.leadVersion), and later and stop are the lead's own: later moves the follow-up two days on and stop ends the follow-ups (the lead's update).
 
     TodayActionKind:
       type: string
@@ -27901,7 +28654,7 @@ components:
         automationId: {type: string}
     TodayItem:
       type: object
-      required: [key, kind, category, label, title, why, at, action, choices, refs]
+      required: [key, kind, category, label, title, why, at, fact, action, choices, refs]
       properties:
         key: {$ref: '#/components/schemas/TodayKey'}
         kind: {$ref: '#/components/schemas/TodayKind'}
@@ -27913,6 +28666,15 @@ components:
         why: {type: string, description: 'The line under it, e.g. "2 hours ago, from the careers page".'}
         at: {type: string, format: date-time, description: "When it happened or is due (an interview: when it starts)."}
         due: {type: string, format: date, description: "A task's day, or the day an offer lapses."}
+        fact:
+          type: string
+          format: date-time
+          description: >
+            What the row is about, as a time, to send back with Done: only something newer brings it back (someone else reaching 7 days at Submitted, new emails to approve, approval asked for again...), or for an interview another time.
+
+        doneSays:
+          type: string
+          description: 'What to say after Done when the work itself is still to do ("Off your list. The offer to Dana Lim still waits for your approval.").'
         action: {$ref: '#/components/schemas/TodayAction'}
         choices:
           type: array
@@ -27930,7 +28692,7 @@ components:
         tasks: {type: integer, minimum: 0}
     TodayList:
       type: object
-      required: [items, total, counts, doneToday, totalToday, putOff, asOf]
+      required: [items, total, counts, done, doneToday, totalToday, putOff, asOf]
       properties:
         items:
           type: array
@@ -27938,17 +28700,67 @@ components:
           items: {$ref: '#/components/schemas/TodayItem'}
         total: {type: integer, minimum: 0, description: "How many rows there are (in the filter asked for); at most 30 are listed."}
         counts: {$ref: '#/components/schemas/TodayCounts'}
-        doneToday: {type: integer, minimum: 0, description: Rows you marked done today (agency time).}
+        done:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/TodayFinished'}
+          description: What you finished today (agency time), newest first, as in the Archive; the newest 50. Empty when only some kinds are asked for.
+        doneToday: {type: integer, minimum: 0, description: "How many things you finished today (agency time): marked done, sent or not a fit, and tasks ticked off anywhere."}
         totalToday: {type: integer, minimum: 0, description: Done today plus the rows still on the list.}
         putOff: {type: integer, minimum: 0, description: Rows you put off today until tomorrow or later.}
         asOf: {type: string, format: date-time}
+    TodayHow:
+      type: string
+      enum: [done, sent, not_a_fit]
+      description: "How it was finished: marked done (or a task ticked off), a lead's follow-up sent, or an applicant marked not a fit."
+    TodayFinished:
+      type: object
+      required: [key, kind, label, title, how, doneAt, day, gone, canPutBack]
+      description: One thing finished, its words made from the records as you may see them now.
+      properties:
+        key: {$ref: '#/components/schemas/TodayKey'}
+        kind: {$ref: '#/components/schemas/TodayKind'}
+        label: {type: string, description: "Its tag, as on the list."}
+        title:
+          type: array
+          items: {$ref: '#/components/schemas/TodayText'}
+        how: {$ref: '#/components/schemas/TodayHow'}
+        doneAt: {type: string, format: date-time}
+        day: {type: string, format: date, description: "The agency's day it was finished."}
+        href: {type: string, description: "Where its record opens in the app; left out when there is nothing to open."}
+        gone: {type: boolean, description: 'Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). A task about such a record too, as its own words can name them.'}
+        canPutBack: {type: boolean, description: "Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again."}
+    TodayDay:
+      type: object
+      required: [day, count]
+      properties:
+        day: {type: string, format: date}
+        count: {type: integer, minimum: 1}
+    TodayArchive:
+      type: object
+      required: [items, days, total, keptDays, today, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/TodayFinished'}
+        days:
+          type: array
+          items: {$ref: '#/components/schemas/TodayDay'}
+          description: "Every day with something finished in the last 30, newest first, with how many (all pages')."
+        total: {type: integer, minimum: 0}
+        keptDays: {type: integer, description: How many days a finished thing is kept (30).}
+        today: {type: string, format: date, description: "The agency's day now."}
+        nextCursor: {type: string, nullable: true, description: The next page; null on the last.}
     TodayMarkCreate:
       type: object
       additionalProperties: false
       required: [key, mark]
       properties:
         key: {$ref: '#/components/schemas/TodayKey'}
-        mark: {type: string, enum: [done, later, stop]}
+        mark: {type: string, enum: [done, later, stop, not_a_fit]}
+        fact: {type: string, format: date-time, description: "done: the row's fact as you saw it, so something that happened since you looked still brings it back (left out: as it is now)."}
+        version: {type: integer, minimum: 1, description: "not_a_fit: refs.applicationVersion; done on a lead's follow-up: refs.leadVersion."}
         later:
           type: string
           enum: [later_today, tomorrow, next_week]
@@ -27958,7 +28770,7 @@ components:
       required: [key, mark]
       properties:
         key: {$ref: '#/components/schemas/TodayKey'}
-        mark: {type: string, enum: [done, later, stop]}
+        mark: {type: string, enum: [done, later, stop, sent, not_a_fit], description: "sent: a lead's follow-up recorded as sent."}
         until: {type: string, format: date-time, description: "later: hidden until then."}
   parameters:
     AiProviderPath:
@@ -28794,7 +29606,7 @@ x-permissions:
     roles: [owner, admin, recruiter]
   today:read:
     module: today
-    description: See your own Today list and mark its rows done, for later or stopped.
+    description: See your own Today list and Archive, and mark the list's rows done, for later or stopped.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
 x-jobs:
@@ -29053,6 +29865,24 @@ x-jobs:
     payload: ContactReadLinkedinJob
     priority: high
     description: Read a contact's LinkedIn profile PDF and the jobs in it (Python AI worker).
+  cv.contact_check:
+    module: cvformats
+    queue: core
+    payload: CvContactCheckJob
+    priority: low
+    description: Look once through the formatted CVs already made for the candidate's contact details, a few at a time; the next few wait until those before are done (Go worker).
+  cv.contacts_found:
+    module: cvformats
+    queue: core
+    payload: CvContactsFoundJob
+    priority: low
+    description: List the formatted CVs that show contact details, and have those that can be laid out again without them (Go worker).
+  cv.find_contacts:
+    module: cvformats
+    queue: ai
+    payload: CvFindContactsJob
+    priority: low
+    description: Say which of these formatted CVs show how to reach the candidate, by the rules that keep it out of new ones (Python AI worker; no AI is asked).
   cv.format_studio:
     module: cvformats
     queue: ai
@@ -29294,31 +30124,31 @@ x-jobs:
     module: jobadder
     queue: ai
     payload: JobadderCvExtractJob
-    priority: low
+    priority: lowest
     description: Take the text out of an archive person's newest résumé, to read it before they are brought in (1.206.0; Python AI worker).
   jobadder.cv_extracted:
     module: jobadder
     queue: core
     payload: JobadderCvExtractedJob
-    priority: low
+    priority: lowest
     description: Keep a résumé's text beside its archive person, then queue reading it as a CV is read (Go worker).
   jobadder.cv_read:
     module: jobadder
     queue: ai
     payload: JobadderCvReadJob
-    priority: low
+    priority: lowest
     description: 'Read an archive résumé''s details with HyPlug''s CV reader: the rules first, the AI only where a CV''s reading would use it (the company''s provider and allowance; never salary) (Python AI worker).'
   jobadder.cv_read_done:
     module: jobadder
     queue: core
     payload: JobadderCvReadDoneJob
-    priority: low
+    priority: lowest
     description: 'Keep what was read (only values quoted in the résumé) and sort each field against JobAdder''s: fixed from the CV, flagged, or left (Go worker).'
   jobadder.transfer_run:
     module: jobadder
     queue: core
     payload: JobadderTransferRunJob
-    priority: low
+    priority: lowest
     description: 'Run what was asked in Settings › JobAdder import or by MigratorX (1.250.0): import the export sent (into the archive, held until released), sort the contacts, or release what is held (Go worker; hours for a whole account, its lease kept).'
   lead_morning.search:
     module: leads
@@ -29555,4 +30385,4 @@ x-modules:
   - name: shortlists
     description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with any one of their CVs (one HyPlug made, blind or with the name, one edited in HyPlug, or one uploaded, their own included), and gets a link to send the client (copied, or emailed to the job''s hiring contact). Before the link is made the recruiter is told what each CV itself shows: the name, email, phone, LinkedIn profile or salary (listClientCvs). The client needs no account: the link opens a page with only those candidates and CVs. The page itself never has the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links. A salary in a note, or in a CV made with it, counts as a salary shown when the link is made. The client approves or rejects each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
   - name: today
-    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item).'
+    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item), and their Archive (1.259.0): what they finished in the last 30 days, by ids and numbers alone, its words made from the records when shown, as the person may see them then. Done is on every row and takes it off that person''s list only: it approves, closes, records and moves nothing. A row about something that goes on is back when something new happens to it (someone else waits, the interview is moved, approval is asked for again), never for the same facts. Tasks ticked off anywhere are in the Archive too, read from the automations module. After 30 days an entry is deleted from the Archive, and only there: the row stays off the list and a task keeps its own record.'

@@ -18,9 +18,11 @@
  *   1.15.0). It sends nothing on LinkedIn.
  * - The tab is always the active tab of the panel's own window: a panel that
  *   could not learn its window is told so, never shown another window's tab.
- * - LinkedIn changes the address before the title when one profile leads to
- *   another, so a title is not taken as the name until it has changed after
- *   the address did (the name would otherwise be the previous person's).
+ * - LinkedIn changes a tab's address and its title one after the other, in
+ *   either order, so a title the last person had is not taken as the next
+ *   one's name (note() and titleOf() below; since 1.25.4 a title that came
+ *   first, a section of the same profile opened and closed, and a member
+ *   number turned into the person's own address leave no one nameless).
  */
 (() => {
   const PANEL = 'panel.html';
@@ -36,18 +38,108 @@
   // 1.16.0's Add | Connect tabs kept the tab chosen (hyplugPanelTab); nothing reads it since 1.16.1, so an update drops it.
   chrome.runtime.onInstalled?.addListener?.(({reason}) => (reason === 'update' ? Promise.resolve().then(() => chrome.storage.local.remove('hyplugPanelTab')).catch(() => {}) : undefined));
 
-  // Per tab: the profile or job ad its address last went to, and the title it still had then (stale until it
-  // changes): LinkedIn moves the address first, so the last person's name, or the last ad's job, is never shown for the next.
+  // Per tab, on LinkedIn: the person, job ad or page its address shows (key), since when (at), and its title: whether it
+  // is still the one from before the address changed (stale), when it changed (titleAt) and from what (was); and whose
+  // page came before (last: what its title said; person: the last profile's name, '' after a page of nobody's, none when
+  // not known; owner: the address that title belongs to; from: the address just before; via: a member number with a title
+  // of its own, so maybe this same person). Kept over a stop of the worker (storage.session).
+  const TITLES = 'hyplugTabTitles';
+  const EARLY_MS = 3000; // a title that came this shortly before the address is the next page's
+  const SETTLED_MS = 5000; // an address with the same title this long is not between two people any more
   const titles = new Map();
-  chrome.tabs?.onUpdated?.addListener?.((tabId, change, tab) => {
+  let ready = Promise.resolve().then(() => chrome.storage.session.get(TITLES))
+    .then(got => { for (const [id, seen] of Object.entries(got?.[TITLES] || {})) titles.set(Number(id), seen); }).catch(() => {});
+  const keep = () => Promise.resolve().then(() => chrome.storage.session.set({[TITLES]: Object.fromEntries(titles)})).catch(() => {});
+  /** What an address shows: a person whatever section of the profile is open, a job ad, or the page itself; '' off LinkedIn. */
+  function keyOf(value) {
+    try {
+      const u = new URL(value);
+      if (u.origin !== 'https://www.linkedin.com') return '';
+      const person = /^\/in\/([^/]+)/.exec(u.pathname);
+      return person ? u.origin + '/in/' + person[1].toLowerCase() : globalThis.hyplugJobs?.jobURL(value) || u.origin + u.pathname; // jobsearch.js: a job ad (1.17.0)
+    } catch { return ''; }
+  }
+  const memberId = key => /\/in\/acoa/.test(key);
+  /** A title less its unread count; '' for one that says nothing yet ("LinkedIn", an address while a page loads). */
+  const bare = title => {
+    const t = String(title ?? '').replace(/^\(\d+\+?\)\s*/, '').replace(/\s+/g, ' ').trim();
+    return /^linkedin$/i.test(t) || /^(https?:\/\/)?(www\.)?linkedin\.com(\/|$)/i.test(t) ? '' : t;
+  };
+
+  /** Whom or what a title names, to tell two apart: a person by name, any other page by its whole title. */
+  const called = (key, title) => (key.includes('/in/') ? nameOf(title) : bare(title));
+
+  // Back on the page the last person's title is from, with no other person between: there is no last person.
+  const view = (seen, title) => ({url: seen.key, name: nameOf(title), said: called(seen.key, title), stale: seen.stale && title === seen.title,
+    at: seen.at, last: seen.last, person: seen.owner === seen.key && !seen.from.includes('/in/') ? '' : seen.person, from: seen.from, via: seen.via});
+
+  /**
+   * What a page the tab leaves tells of the next one: last, person and owner as above, from its own title (settled), else
+   * from the page before it. A search, a post or a job ad is nobody's: its title often says the very person clicked there.
+   */
+  const left = (seen, title, settled) => ({from: seen.key, last: settled ? called(seen.key, title) : seen.last, owner: settled ? seen.key : seen.owner,
+    person: !settled ? seen.person : seen.key.includes('/in/') ? nameOf(title) || undefined : ''});
+
+  function note(tabId, change, tab, now) {
+    const seen = titles.get(tabId);
+    const settled = !!seen && shows(view(seen, seen.title)); // its title was its own
     if (change.url !== undefined) {
-      const profile = profileOf(change.url) || globalThis.hyplugJobs?.jobURL(change.url) || ''; // jobsearch.js: a job ad (1.17.0)
-      if (profile !== titles.get(tabId)?.profile) titles.set(tabId, {profile, stale: change.title === undefined ? String(tab?.title ?? '') : null});
-    } else if (change.title !== undefined && titles.has(tabId)) {
-      titles.get(tabId).stale = null;
+      const key = keyOf(change.url);
+      if (!key) return titles.delete(tabId);
+      if (key === seen?.key) return false; // the same person: Contact info, a /details/ page, another spelling
+      const title = bare(change.title ?? tab?.title);
+      // LinkedIn set the title first: it changed with the address, or just before it, on a page that had one of its own.
+      const own = !settled ? '' : title === seen.title ? seen.was : seen.title;
+      const early = !!title && !!own && called(key, own) !== called(key, title)
+        && (title !== seen.title || (now - seen.titleAt < EARLY_MS && seen.titleAt - seen.at > EARLY_MS));
+      // Back where that title is from, before the page between had one (Home by mistake, LinkedIn's own invitation closed).
+      const back = !settled && !!seen && seen.owner === key && title === seen.title;
+      titles.set(tabId, {key, at: now, title, titleAt: now, was: '', stale: change.title === undefined && !early && !back,
+        ...(seen ? left(seen, early ? own : seen.title, settled) : {last: '', from: ''}), via: settled && !early && memberId(seen.key)});
+      return true;
     }
+    if (change.title === undefined || !seen) return false;
+    const title = bare(change.title);
+    if (!title || title === seen.title) return false; // only the unread count changed, or it says nothing yet
+    Object.assign(seen, {was: settled ? seen.title : '', title, titleAt: now, stale: false});
+    return true;
+  }
+  chrome.tabs?.onUpdated?.addListener?.((tabId, change, tab) => {
+    const now = Date.now();
+    if (change.url !== undefined || change.title !== undefined) ready = ready.then(() => { if (note(tabId, change, tab, now)) return keep(); });
   });
-  chrome.tabs?.onRemoved?.addListener?.(tabId => { titles.delete(tabId); });
+  chrome.tabs?.onRemoved?.addListener?.(tabId => { ready = ready.then(() => { if (titles.delete(tabId)) return keep(); }); });
+
+  /** What is known of a tab's title (view); null off LinkedIn. */
+  async function titleOf(tab) {
+    await ready;
+    const key = keyOf(tab?.url), title = bare(tab?.title);
+    if (!key) return null;
+    let seen = titles.get(tab.id);
+    if (seen && seen.key !== key) { // its change is on its way
+      seen = {key, at: Date.now(), title, stale: true, ...left(seen, seen.title, shows(view(seen, seen.title)))};
+    } else if (!seen) { // open since before the companion looked
+      seen = {key, at: 0, title, titleAt: 0, was: '', stale: false, last: '', from: '', via: false};
+      titles.set(tab.id, seen);
+      void keep();
+    }
+    return view(seen, title);
+  }
+
+  /**
+   * Whether a tab's title may be shown for its address. One from before the address changed: when the address itself
+   * has the name's words in it, or when it stayed so and is not the last person's (after a member number, the same
+   * name is the same person's: LinkedIn put their own address in).
+   */
+  function shows(seen) {
+    if (!seen.stale) return true;
+    const words = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1);
+    const name = words(seen.name), slug = seen.url.split('/in/')[1];
+    let address = [];
+    try { address = words(decodeURIComponent(slug || '')); } catch { /* a broken address */ }
+    if (name.length && address.includes(name[0]) && address.includes(name[name.length - 1])) return true;
+    return Date.now() - seen.at >= SETTLED_MS && (seen.said !== seen.last || seen.via);
+  }
 
   /** Whether a message comes from the companion's own side panel (Kano's kanoBgIsSidePanelPort). */
   function from(sender) {
@@ -60,8 +152,8 @@
   // LinkedIn's tab title, "(3) Ana Lim | LinkedIn" or "Ana Lim - Talent Lead - Maju | LinkedIn": the name (Kano's fallback).
   // A dash inside a name (Mary-Jane) stays: only " - " or " – " between parts ends it. "LinkedIn" alone is no name (still loading).
   function nameOf(title) {
-    const name = String(title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*\|.*$/, '').replace(/\s+[–-]\s.*$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
-    return /^linkedin$/i.test(name) ? '' : name;
+    return bare(title).replace(/^(experience|education|skills|contact info)\s+\|\s+(?=.+\|)/i, '') // a section's title: "Experience | Ana Lim | LinkedIn"
+      .replace(/\s*\|.*$/, '').replace(/\s+[–-]\s.*$/, '').trim().slice(0, 120);
   }
 
   /** A LinkedIn profile's own address (linkedin.com/in/<them>), or '' for any other page. */
@@ -89,17 +181,10 @@
     const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
     const url = typeof tab?.url === 'string' ? tab.url : '';
     const profile = profileOf(url);
-    if (profile) {
-      const seen = titles.get(tab.id);
-      const stale = seen?.profile === profile && seen.stale !== null && String(tab.title ?? '') === seen.stale;
-      return {kind: 'profile', url: profile, name: stale ? '' : nameOf(tab.title)};
-    }
-    const job = globalThis.hyplugJobs?.jobURL(url) || ''; // jobsearch.js (1.17.0): an ad, on its page or beside a search
-    if (job) {
-      const seen = titles.get(tab.id);
-      const stale = seen?.profile === job && seen.stale !== null && String(tab.title ?? '') === seen.stale;
-      return {kind: 'job', url: job, title: stale ? '' : jobTitleOf(url, tab.title)};
-    }
+    const job = profile ? '' : globalThis.hyplugJobs?.jobURL(url) || ''; // jobsearch.js (1.17.0): an ad, on its page or beside a search
+    const seen = profile || job ? await titleOf(tab) : null;
+    if (profile) return {kind: 'profile', url: profile, name: shows(seen) ? seen.name : ''};
+    if (job) return {kind: 'job', url: job, title: shows(seen) ? jobTitleOf(url, tab.title) : ''};
     try { if (new URL(url).hostname === 'www.linkedin.com') return {kind: 'linkedin'}; } catch { /* not a web page */ }
     return {kind: 'other'};
   }
@@ -162,5 +247,5 @@
     throw safeError('The companion does not know this action. Update it.');
   }
 
-  globalThis.hyplugSidePanel = {from, handle, configure, nameOf, profileOf, activeTab, jobTitleOf};
+  globalThis.hyplugSidePanel = {from, handle, configure, nameOf, profileOf, titleOf, activeTab, jobTitleOf};
 })();

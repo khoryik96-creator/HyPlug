@@ -26,11 +26,25 @@ export type ErrorBody = Schemas["Error"];
 
 export const api = createClient<paths>({ baseUrl: "" });
 
+/** Aborts the reads on their way (dropReads). */
+let reads = new AbortController();
+
+/**
+ * Drops the reads on their way: the session is about to end, and the server
+ * would refuse one that arrives after it (a 401). React Query's cancelQueries
+ * aborts only those of queries that take its signal; most take none.
+ */
+export function dropReads(): void {
+  reads.abort();
+  reads = new AbortController();
+}
+
 api.use({
   onRequest({ request }) {
     const token = getToken();
     if (token) request.headers.set("Authorization", `Bearer ${token}`);
-    return request;
+    // Without AbortSignal.any (Safari and iOS before 17.4, which the build still supports) a read only goes on to its end.
+    return request.method === "GET" && "any" in AbortSignal ? new Request(request, { signal: AbortSignal.any([request.signal, reads.signal]) }) : request;
   },
 });
 

@@ -103,4 +103,24 @@ describe("a PDF shown in the page", () => {
     act(() => { vi.advanceTimersByTime(RESIZE_SETTLE_MS); });
     expect(src()).toBe(`blob:jd#navpanes=0&zoom=${String(pdfZoom(500))}`);
   });
+
+  it("keeps its zoom, and so its place, while hidden behind another tab", async () => {
+    let resized = () => undefined as unknown;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => unknown) { resized = callback; }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    const width = wide(1348);
+    render(<PdfFrame className="x" title="Dana Lim CV.pdf" url="blob:cv" file={pdf()} />);
+    expect(await opened("Dana Lim CV.pdf")).toBe("blob:cv#navpanes=0&zoom=100");
+    const frame = screen.getByTitle("Dana Lim CV.pdf");
+    vi.useFakeTimers();
+    for (const px of [0, 1348]) { // hidden, then shown again
+      width.mockReturnValue(px);
+      act(() => { resized(); vi.advanceTimersByTime(RESIZE_SETTLE_MS); });
+      expect(screen.getByTitle("Dana Lim CV.pdf"), "the same viewer: a new one would open at the first page").toBe(frame);
+    }
+    expect(frame.getAttribute("src")).toBe("blob:cv#navpanes=0&zoom=100");
+  });
 });

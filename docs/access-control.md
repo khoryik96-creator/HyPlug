@@ -471,7 +471,7 @@ without `candidates.compensation:read`.
 **Who was shown a salary.** Each time a salary reaches a person (a page, a
 list or search that asked for salaries or was sorted or filtered by salary,
 an export, an email's fields or an email sent or read again, a copy of a
-candidate's data, a formatted CV, a screening call, an offer, a placement
+candidate's data, a formatted CV, a screening or update call, an offer, a placement
 or an invoice that prints it) it is counted in `salary_view` (see [features.md](features.md#audit-log-and-who-was-shown-a-salary--1450-the-api-the-page-follows)):
 who, which candidate, where and which day, never the amount, never for the
 system. Lines are written only by the database function

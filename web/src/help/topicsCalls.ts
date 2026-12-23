@@ -1,0 +1,30 @@
+// Help on the calls with a candidate: what is beside the notes (the CV, and a
+// job's description since 1.255.0), the notice period and salary an update
+// call takes too (1.257.0), and a reference check from a file; sections of
+// "A candidate's page and CVs" (topicsRecruiting.ts).
+import type { HelpSection } from "./help";
+import { REFERENCE_FILE_HELP } from "./topicsReferenceFile";
+
+export const CALL_HELP: HelpSection[] = [
+  {
+    heading: "A job description beside a call",
+    needs: ["jobs:read"],
+    points: [
+      "A Screening call, an Update call and an Internal interview have two tabs on the left: CV, and Job description, to read what the client asks for while you talk.",
+      "The jobs the candidate is on come first, the latest open one chosen for you. For any other job, type its title or company in the search beside it: open jobs first, then closed ones. Your choice is kept for this candidate until you close the browser tab, after a reload too.",
+      "It shows the job's description file (with several, the newest; pick another from its list), else the text on the job, else its ad. Open job opens the job in a new browser tab. The budget and fees are never shown there.",
+      "Go back and forth as you like: your notes, a recording and where you were in the CV and the description stay as they are.",
+    ],
+  },
+  {
+    heading: "Notice period and salary on an update call",
+    needs: ["candidates:update"],
+    points: [
+      "An Update call with a candidate has the screening call's Notice period and Salary, filled in with what their profile has now. Change what you hear on the call and save: only what you changed goes on the profile, the notice period, current salary, expected salary and salary notes each on their own.",
+      "Left as they were, they change nothing. Emptied, they change nothing either: a line beside the part says what the profile keeps. To clear a notice period or salary, edit the profile.",
+      "The Salary part shows only to roles that may see and change salaries. No salary is ever written in the note; it is kept with the call, under Activity, where the calls with a salary are listed on top.",
+      "Someone may have changed the candidate during your call: it is saved over their version, unless you both changed the same thing, or you typed a percentage of a current salary they changed. Then you are asked to reload, with what you typed kept.",
+    ],
+  },
+  REFERENCE_FILE_HELP,
+];

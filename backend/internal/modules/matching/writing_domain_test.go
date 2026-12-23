@@ -92,7 +92,7 @@ func TestTheSearchWrittenKeepsToWhatTheSearchTakesAndTheCompanysLists(t *testing
 	f := api.TalentWrittenFilters{
 		Availability:      &[]string{"looking", "eager", "passive", "looking"},
 		WorkAuthorization: &[]string{"local", "citizen"},
-		Nationality:       &[]string{"my", "Malaysia", "SG"},
+		Nationality:       &[]string{"my", "Malaysia", "SG", "UK", "Saudi Arabia", "XX", "Asian"},
 		Specialization:    &[]string{"finance & accounting", "Audit"},
 		Skills:            &[]string{"sap fico"},
 		SkillsMatch:       nullable.NewNullableWithValue("ANY"),
@@ -108,7 +108,7 @@ func TestTheSearchWrittenKeepsToWhatTheSearchTakesAndTheCompanysLists(t *testing
 	assert.Equal(t, `("finance manager" OR "head of finance") NOT audit`, *got.Boolean)
 	assert.Equal(t, []api.CandidateAvailability{"looking", "passive"}, *got.Availability, "only the search's values, each once")
 	assert.Equal(t, []api.WorkAuthorizationKind{"local"}, *got.WorkAuthorization)
-	assert.Equal(t, []string{"MY", "SG"}, *got.Nationality, "country codes only")
+	assert.Equal(t, []string{"MY", "SG", "GB", "SA"}, *got.Nationality, "countries' codes only, a name turned into its code")
 	assert.Equal(t, []string{"Finance & Accounting"}, *got.Specialization, "as the company's list spells it; not one off the list")
 	assert.Equal(t, []string{"SAP FICO"}, *got.Skills)
 	assert.Equal(t, api.CandidateSearchSkillsMatchAny, *got.SkillsMatch)

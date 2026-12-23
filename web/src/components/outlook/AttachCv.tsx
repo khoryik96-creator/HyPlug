@@ -5,6 +5,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { fetchDocumentFile, fetchDocumentPdf, pdfName } from "../../api/files";
 import { choiceKey, profilesOf } from "../clientEmail/shortlistHtml";
 import { ErrorMessage } from "../ErrorMessage";
+import { CvContactWarnings } from "../shortlists/CvContactWarnings";
 
 /** Where an attached CV is seen in the app: HyPlug's own copy (its PDF), by the attachment's name. */
 export interface AttachedCvView { fileName: string; path: string }
@@ -28,7 +29,8 @@ export function AttachCv({ candidateId, name, onAttach }: { candidateId: string;
   if (docs.error) return <ErrorMessage error={docs.error} />;
   if (!docs.data.length) return <span className="muted small">No CV on record</span>;
   const profiles = profilesOf(docs.data);
-  return <select aria-label={`Attach a CV of ${name}`} value={attached} onChange={(event) => {
+  const going = profiles.find((p) => choiceKey(p.choice) === attached)?.choice.documentId;
+  return <div><select aria-label={`Attach a CV of ${name}`} value={attached} onChange={(event) => {
     const choice = profiles.find((p) => choiceKey(p.choice) === event.target.value)?.choice;
     const doc = docs.data.find((d) => d.id === choice?.documentId);
     if (!doc || !choice) return;
@@ -41,5 +43,5 @@ export function AttachCv({ candidateId, name, onAttach }: { candidateId: string;
   }}>
     <option value="">📎 Attach CV…</option>
     {profiles.map(({ choice, label }) => <option key={choiceKey(choice)} value={choiceKey(choice)}>{choiceKey(choice) === attached ? `📎 ${label}` : label}</option>)}
-  </select>;
+  </select>{going && <CvContactWarnings cvs={[{ candidateId, documentId: going }]} />}</div>;
 }

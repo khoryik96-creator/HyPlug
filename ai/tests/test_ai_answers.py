@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import dataclass, field
 
-from hiringplug_ai.contracts import DocumentCvParsedJob, DocumentParseCvJob
+from hiringplug_ai.contracts import (
+    DocumentCvParsedJob,
+    DocumentParseCvJob,
+    JobadderCvReadDoneJob,
+    JobadderCvReadJob,
+)
 from hiringplug_ai.extraction import DEFAULT_LIMITS
-from hiringplug_ai.jobs import Deps, parse_cv
+from hiringplug_ai.jobs import Deps, cv_history, jobadder_cv, parse_cv
 from hiringplug_ai.jobs.ai_answers import Answers, question_key
 from hiringplug_ai.providers import Completion, ProviderError
 
@@ -81,3 +87,76 @@ def test_without_the_ai_a_question_not_kept_is_not_asked() -> None:
     else:
         raise AssertionError("nothing new may be asked without the AI")
     assert [a.text for a in kept.to_keep() or []] == ["kept answer"], "only what was used is kept"
+
+
+WORK = {
+    "jobs": [{"company": "Contoh Sdn Bhd", "title": "Senior Accountant", "dates": None, "current": True}],
+    "industry": "Accounting",
+}
+MORE = {
+    "fullName": {"value": "Siti", "quote": "siti"},
+    "currentTitle": {"value": "Senior Accountant", "quote": "Senior Accountant"},
+}
+
+
+@dataclass
+class TwoQuestionsAI:
+    """Answers the work history question and the fill each its own way, or fails."""
+
+    down: bool = False
+    calls: list[str] = field(default_factory=list)
+
+    def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+        self.calls.append(system)
+        if self.down:
+            raise ProviderError("down")
+        reply = WORK if system == cv_history.SYSTEM else MORE
+        return Completion(text=json.dumps(reply), model="m", input_tokens=400, output_tokens=60)
+
+
+def test_a_changed_question_does_not_lose_what_was_paid_for() -> None:
+    """A resume the AI read in the archive, its person brought in once the
+    industry list had changed: the work history question is another one word
+    for word, and nothing new may be asked, but its answer still stands."""
+    chosen = TwoQuestionsAI()
+    deps = Deps(download=lambda u, n: b"", ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1, ai=chosen)
+    asked: dict[str, object] = {
+        "personId": "jap_01jbz6w0m0k8q9x2r3s4t5v6w7",
+        "runKey": "RUN-1",
+        "text": THIN_CV,
+        "aiText": THIN_CV,
+        "useAi": True,
+        "industries": ["Accounting"],
+    }
+    covered = dataclasses.replace(deps, cv_budget=lambda person, run, tokens: True)
+    [out] = jobadder_cv.run_read(JobadderCvReadJob.model_validate(asked), covered)
+    archive = JobadderCvReadDoneJob.model_validate(out.payload.model_dump(mode="json"))
+    assert archive.profile is not None
+    assert archive.profile.experience, "the AI found the job"
+    assert len(chosen.calls) == 2, "the work history, then the fill"
+    answers = [a.model_dump() for a in archive.aiAnswers or []]
+    assert len(answers) == 2
+
+    changed: dict[str, object] = {
+        "documentId": DOC,
+        "text": THIN_CV,
+        "aiText": THIN_CV,
+        "industries": ["Accounting", "Banking"],
+        "aiAnswers": answers,
+    }
+    for why, use_ai, ai in (
+        ("an import's CV asks nothing new", False, TwoQuestionsAI()),
+        ("the AI gives no answer", True, TwoQuestionsAI(down=True)),
+    ):
+        deps = Deps(download=lambda u, n: b"", ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1, ai=ai)
+        [out] = parse_cv.run(DocumentParseCvJob.model_validate(changed | {"useAi": use_ai}), deps)
+        got = DocumentCvParsedJob.model_validate(out.payload.model_dump(mode="json"))
+        assert len(ai.calls) == int(use_ai), why
+        assert got.profile == archive.profile, why
+        assert got.aiTokens == 0, why
+        assert [a.model_dump() for a in got.aiAnswers or []] == answers, f"{why}: both still kept"
+
+    ai = TwoQuestionsAI()
+    deps = Deps(download=lambda u, n: b"", ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1, ai=ai)
+    parse_cv.run(DocumentParseCvJob.model_validate(changed | {"useAi": True}), deps)
+    assert ai.calls == [cv_history.SYSTEM], "where the AI may be asked, a changed question is asked anew"

@@ -49,7 +49,8 @@ type Module struct {
 
 // New wires the module.
 func New(pool *pgxpool.Pool, files *blob.Store, candidates Candidates, maxUploadBytes int64) *Module {
-	svc := &Service{pool: pool, files: files, candidates: candidates, stuckFailed: map[string]time.Time{}}
+	svc := &Service{pool: pool, files: files, candidates: candidates, stuckFailed: map[string]time.Time{},
+		whenGoing: func(context.Context, pgx.Tx, string) error { return nil }}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc, maxUploadBytes: maxUploadBytes}}
 }
 
@@ -76,6 +77,10 @@ func (m *Module) SameCV(ctx context.Context, tx pgx.Tx, data []byte) (candidateI
 }
 
 func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (documentID string, undo func(), err error) {
+	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, nil)
+}
+
+func (m *Module) addFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, imported *Imported) (documentID string, undo func(), err error) {
 	contentType, ok := DetectContentType(fileName, data)
 	if !ok {
 		return "", func() {}, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Upload "+filekind.Accepted+".")
@@ -87,9 +92,12 @@ func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 		return "", func() {}, err
 	}
 	if same != nil {
-		return same.DocumentID, func() {}, nil
+		if imported != nil { // what the AI answered about it elsewhere is not paid for again here
+			err = m.service.giveAnswers(ctx, tx, tenantID, same.DocumentID, *imported)
+		}
+		return same.DocumentID, func() {}, err
 	}
-	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, nil)
+	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, nil, imported)
 	undo = func() {
 		if key != "" {
 			_ = m.service.files.Delete(key)
@@ -104,7 +112,7 @@ func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 // call it if the transaction rolls back.
 func (m *Module) AddFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName string, data []byte, replace []string) (documentID string, undo func(), err error) {
 	doc, key, err := m.service.add(ctx, tx, tenantID, actorID, candidateID, "formatted", fileName,
-		ContentTypeDOCX, data, replace)
+		ContentTypeDOCX, data, replace, nil)
 	undo = func() {
 		if key != "" {
 			_ = m.service.files.Delete(key)
@@ -150,11 +158,16 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
 		api.JobKindDocumentTextExtracted: m.service.saveExtraction,
 		api.JobKindDocumentCvParsed:      m.service.saveParse,
-		api.JobKindDocumentPdfRendered:   m.service.savePdf,
 		api.JobKindDocumentCvRechecked:   m.service.saveRecheck,
 		api.JobKindCvReaderFeatured:      m.service.saveLearnBatch,
 		api.JobKindCvReaderFitted:        m.service.saveLearned,
 	}
+}
+
+// OutsideJobHandlers save a PDF in a transaction of their own, so the file it
+// replaces is deleted only once that is committed.
+func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
+	return jobqueue.OutsideHandlers{api.JobKindDocumentPdfRendered: m.service.savePdf}
 }
 
 // NameUsersWith names who corrected a CV reading (identity; called by internal/app).

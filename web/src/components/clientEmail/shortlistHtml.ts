@@ -4,6 +4,7 @@
 // attaches.
 import type { Schemas } from "../../api/client";
 import { escapeHtml } from "./richText";
+import { CELL_LOOK, HEADING_LOOK } from "./tableNew";
 
 export type Layout = "blocks" | "table";
 export type CvChoice = Schemas["EmailCvAttachment"];
@@ -53,9 +54,8 @@ export function blocksHtml(people: Person[], details: Detail[]): string {
 
 /** One table, a row for each candidate and a column for each detail. */
 export function tableHtml(people: Person[], details: Detail[]): string {
-  const cell = "border:1px solid #c8c8d0;padding:6px 8px;text-align:left;vertical-align:top";
-  // The header's shading as background-color: the server keeps that (emails/html.go), and the shorthand only as a colour.
-  const head = ["Candidate", ...details.map((d) => d.label)].map((h) => `<th style="${cell};background-color:#f0edf9">${escapeHtml(h)}</th>`).join("");
+  const cell = CELL_LOOK;
+  const head = ["Candidate", ...details.map((d) => d.label)].map((h) => `<th style="${HEADING_LOOK}">${escapeHtml(h)}</th>`).join("");
   const rows = people.map((p) => {
     const who = escapeHtml(p.name);
     const cells = details.map((d) => {

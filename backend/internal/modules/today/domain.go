@@ -32,6 +32,15 @@ const (
 	KindPossibleMatch  = "possible_match"
 )
 
+// labels are the kinds' tags, on the list and in the Archive (a task's can
+// also be Reminder or Call back: taskLabel).
+var labels = map[string]string{
+	KindOfferEnds: "Offer ends", KindClientAnswer: "Client answered", KindNewApplicant: "New applicant", KindInterview: "Interview",
+	KindOfferApproval: "To approve", KindClientQuiet: "Client quiet", KindNoFeedback: "No feedback", KindInterviewQuiet: "No feedback",
+	KindMention: "You were mentioned", KindTask: "Task", KindFeedbackDue: "Your feedback", KindAutomation: "To approve",
+	KindLeadFollowUp: "Follow up", KindPossibleMatch: "Possible match",
+}
+
 // The filters.
 const (
 	CatCandidates = "candidates"
@@ -48,6 +57,9 @@ const (
 	NotAFit = "not_a_fit"
 )
 
+// Sent is how a lead's follow-up is finished (its Done).
+const Sent = "sent"
+
 // Settings of the list (the defaults the owner approved).
 const (
 	Shown          = 30 // rows listed at most
@@ -61,6 +73,8 @@ const (
 	QuietUpTo      = 30 // ... and at most 30 days ago
 	InterviewAhead = 14 // interviews today and in the next 14 days
 	OfferDays      = 2  // offers that lapse today, tomorrow or in 2 days
+	KeptDays       = 30 // how long the Archive keeps what was finished
+	DoneShown      = 50 // of today's finished things, listed beside the list
 )
 
 // Text is part of a row's title; Strong parts are shown in bold.
@@ -89,6 +103,9 @@ type Item struct {
 	Why                        string
 	At                         time.Time
 	Due                        *time.Time
+	Fact                       time.Time // what it is about, as a time: only something newer brings it back once done (facts.go)
+	DoneSays                   string    // what to say after Done when the work itself is still to do
+	Number                     int       // how many it is about (emails, candidates), for the Archive's line; 0: one
 	Action                     Action
 	Choices                    []string
 	Refs                       Refs
@@ -145,26 +162,6 @@ func Rank(items []Item, today time.Time, loc *time.Location) {
 	})
 }
 
-// Mark is a user's mark on a row.
-type Mark struct {
-	Mark  string
-	Until *time.Time // later: hidden until then
-}
-
-// Shows reports whether a row of a kind shows with its mark at now: not
-// done, not stopped, and not put off past now. A task's row is there only
-// while the task is open, so Done does not hide it: a task ticked off from
-// the list and opened again (on Your tasks' page, or its note) is back.
-func Shows(kind string, m Mark, ok bool, now time.Time) bool {
-	if !ok || (kind == KindTask && m.Mark == Done) {
-		return true
-	}
-	if m.Mark == Later {
-		return m.Until != nil && !m.Until.After(now)
-	}
-	return false
-}
-
 // Counts is how many rows there are in all and in each filter.
 type Counts struct{ All, Candidates, Clients, Approvals, Tasks int }
 
@@ -202,13 +199,15 @@ func CheckMark(key, mark string) (string, error) {
 	switch {
 	case m == nil, tier[kind].rank == 0:
 		errs.Add("key", "is not a row of the Today list")
-	case kind == KindLeadFollowUp:
-		errs.Add("key", "a lead's follow-up is marked on the lead (Sent, Later or Stop)")
+	case kind == KindLeadFollowUp && (mark == Later || mark == Stop):
+		errs.Add("mark", "a lead's Later and Stop are its own (on the lead)")
 	case mark == Stop && !slices.Contains(chasers, kind):
 		errs.Add("mark", "only a chaser can be stopped")
+	case mark == NotAFit && kind != KindNewApplicant:
+		errs.Add("mark", "only a new applicant can be marked not a fit")
 	}
-	if mark != Done && mark != Later && mark != Stop {
-		errs.Add("mark", "must be done, later or stop")
+	if !slices.Contains([]string{Done, Later, Stop, NotAFit}, mark) {
+		errs.Add("mark", "must be done, later, stop or not_a_fit")
 	}
 	return kind, errs.Err()
 }

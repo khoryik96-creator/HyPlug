@@ -19,10 +19,113 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.255.0
+## 1.264.0
 
 - When LinkedIn changes a page and the companion can no longer read it, HyPlug finds a fix by itself, tries it with your team's companions and keeps it only if reads work again. Owners and admins are told in the bell, can press Undo, and choose how far it goes in Settings › LinkedIn companion.
 - Update the companion to 1.26.0 to get this. It also checks what it read first, so a company is never saved as "Overview", and reads company pages and Find HR's results even when LinkedIn redraws them. A fix changes only where it looks, never what it clicks or sends.
+
+## 1.260.1
+
+- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.
+- Update the LinkedIn companion to 1.25.4 for this (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. When it is not sure, it says so: open the profile in a new tab and press Connect there.
+
+## 1.260.0
+
+- When you write an email, Line spacing sets 1.0 to 3.0 for a paragraph or the whole message and adds or removes the space before and after it, as in Outlook.
+- Insert table puts in a table with the rows and columns you choose. Click in any table to add or delete rows and columns, colour cells and lines, or delete the table.
+
+## 1.259.0
+
+- Every row of your Today list has Done, also in Bola's Needs you now. It takes the row off your own list only, with Undo: an offer still waits for your approval, a candidate stays where they are. It is back only for something new, such as an interview moved or another candidate waiting 7 days.
+- Done rows go to the new Archive, beside the filters: the last 30 days by day, with tasks ticked and lead follow-ups sent, and Put back. After 30 days they leave the Archive only: a task stays on its record. What to check: press Done on a few rows, then open Archive.
+
+## 1.258.0
+
+- Settings › JobAdder import, Waiting list: leave out what you do not want before Make live: one row, those you tick, or all that match a search. A company's contacts, jobs and placements stay out with it; HyPlug says how many first. Nothing is deleted: Undo, or Put back under Left out.
+- Open a row and press Edit to correct what comes in: a name, email or phone, the company of a contact or job, a placement's missing start date. What JobAdder sent stays shown under it, and a newer upload keeps your changes.
+
+## 1.257.0
+
+- An update call with a candidate now has the screening call's notice period and salary, filled in with what the profile has. Change what you hear and save: only what you changed goes on the profile. Left as they were, or emptied, the profile stays as it is.
+- The update call's Availability and notice box is gone: the notice buttons take its place. Update calls with a salary are listed with the screening calls on top of Activity, for those who see salaries.
+
+## 1.256.0
+
+- Give Bola a client's benefits any way you like: paste them, type them in one line, or drop a PDF, Word file or picture on it from any page. It asks once whether to put them into HyPlug and for which company, already chosen when it can tell.
+- Nothing is read until you say yes, or saved until you press Save. No, just chat sends your message to Bola as usual. If two companies match, choose one, or search for another.
+
+## 1.255.0
+
+- On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
+- On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
+
+## 1.254.15
+
+- Bringing people, companies, contacts and jobs over from JobAdder uses no paid AI, however many: HyPlug's free rules read the CVs, and people still come up in every job's Possible candidates. You can read one person's CV again with the AI whenever you like.
+- Archive CV check: owners and admins can have the AI read some of the CVs too, within a budget they choose. Import profiles asks first when very many CVs would take over a quarter of what is left of the month's AI. A CV you upload or open is read at once, even while thousands wait.
+
+## 1.254.14
+
+- HyPlug checks formatted CVs made before 1.254.5 once and takes out the candidate's phone, email, LinkedIn or messaging link. Your dashboard lists each, and the client links and emails it went out on. Do by hand those edited in Word, uploaded, made long ago or with a number that may not be a phone.
+- An email to a client, from a contact's page too, now says before it goes when a CV attached to it shows the candidate's contact details, as a client link already does. You can still send it.
+
+## 1.254.13
+
+- A full Outlook calendar now syncs to its end, and one odd appointment (no minutes, or over 100 people) no longer stops it. A calendar on "Sync needs attention" is read again within a few minutes of the update. Press Reconnect only if the Calendar page asks for it.
+- If Outlook cannot be read, the Calendar page now says in plain words what happened and what comes next. Connection details says when the calendar permission is approved.
+
+## 1.254.12
+
+- Every country can now be chosen, for example Saudi Arabia, Qatar or Kuwait: on a job ad, in Find HR, in Lead finder (+ Add a country) and in Job leads when you find ads on JobStreet. On the first three, the countries you starred come first.
+- HyPlug also understands every country and nationality in new CVs, imports, job ads and company websites. JobStreet itself has sites in Malaysia, Singapore, Indonesia and the Philippines only: for another country, HyPlug looks there for jobs based in it.
+
+## 1.254.11
+
+- Several scanned CVs read, or CV previews made, at the same moment could stop the part of HyPlug that reads CVs and recorded calls until it started again. They now wait their turn, which takes a moment, and nothing stops.
+
+## 1.254.10
+
+- After you edit a formatted CV, its preview, its PDF and what a client sees on a link show the whole CV again, not only the summary. CVs already edited are put right on their own within a few hours of the update.
+- If a preview still cannot be made right, HyPlug says so and shows the CV's text: download the Word file, which is always complete. Formatted CVs also leave out a phone number with an unusual label, such as "Mobile (SG):".
+
+## 1.254.9
+
+- HyPlug now remembers a company on LinkedIn once it has read its page, so Find HR, Job leads and contact checks start faster and keep working when LinkedIn redraws company pages. If a search finds nobody or stops, a button checks the company's LinkedIn page again.
+
+## 1.254.8
+
+- Ask Bola for business analysts and those whose job it is now come first. Heads, directors and C-level stay out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first. Open in search shows the same people in the same order.
+- Short forms and Malay titles count (BA, HRBP, sales exec, Eksekutif Jualan), and you can ask for two jobs at once: "accountants or finance managers". A search by meaning for "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.
+
+## 1.254.7
+
+- A signature pasted from Outlook or Word now looks as it did there: fonts, sizes, colours, coloured lines, and the logo, icons and banner at their own size, each with its own link. If you added yours today and something came out plain, paste it once more and save.
+- When a picture cannot come along with the paste, HyPlug says so: right-click it where you copied it, choose Copy image, and paste it on its own, or use Add a picture. Words you type while the signature is being saved now stay.
+
+## 1.254.6
+
+- Your email signature saves again, with its banner, logo and icons: paste it from Outlook or Word as it is, or use Add a picture (Settings › Your account › Email signature). Links on a pasted picture are kept.
+- Click a picture in your signature to set what it opens when clicked, or to change its width. Then send yourself an email from Outlook Mail and click the banner to check it.
+
+## 1.254.5
+
+- A formatted CV no longer shows the candidate's phone, email or LinkedIn. Some CVs with these on one line near the top had them come out as the first job and as Last company. HyPlug now takes them out, reads the finished Word file once more, and does not save one that still shows any.
+- Check formatted CVs made before this update before you send them: the first job, and Last position and Last company in the box at the top. Editing one on the page and saving it, or formatting the CV again, takes the details out.
+
+## 1.254.4
+
+- When LinkedIn is slow or does not answer while you add a company or contact, HyPlug says so within about 10 seconds and offers Fill it in by hand, which takes you to the first empty box. You can type while it looks: nothing you typed is lost or replaced.
+- When Get PDF cannot save a LinkedIn profile, Add them by hand opens a short form with their link in it (and their name, when the link shows it). Someone already in HyPlug is named, with a link to open them. Drop their CV on their page later.
+
+## 1.254.3
+
+- Format a CV remembers how you like it: once you choose left or justified paragraphs and how the AI summary is written, HyPlug stops asking. The next CV says "As last time", with Change beside it, on any computer and for several CVs at once.
+- The direction and tone box stays, as it is about one candidate. Blind, spelling and which CV are still asked each time. The first CV you format after this update asks once more, then it is kept.
+
+## 1.254.2
+
+- Bola reads a client's benefits in full: single and married amounts, each grade's own figures, dental and optical in their own row, from pasted text, tables in PDF and Word files, scans and pictures. A long write-up (up to 60,000 characters) is read in parts.
+- What the text says but Bola did not place (an amount, a percentage, a number of days, a benefit) is listed under Check these, beside Not placed. Compare each with the form before you save, and every figure read from a scan or a picture.
 
 ## 1.254.1
 

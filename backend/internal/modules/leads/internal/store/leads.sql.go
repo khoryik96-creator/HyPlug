@@ -1231,6 +1231,36 @@ func (q *Queries) LeadLike(ctx context.Context, arg LeadLikeParams) (string, err
 	return id, err
 }
 
+const leadNames = `-- name: LeadNames :many
+SELECT id, title, company_name FROM job_lead WHERE id = ANY ($1::text[])
+`
+
+type LeadNamesRow struct {
+	ID          string
+	Title       string
+	CompanyName string
+}
+
+func (q *Queries) LeadNames(ctx context.Context, ids []string) ([]LeadNamesRow, error) {
+	rows, err := q.db.Query(ctx, leadNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeadNamesRow
+	for rows.Next() {
+		var i LeadNamesRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.CompanyName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const leadSignals = `-- name: LeadSignals :many
 SELECT l.id,
   -- -1 once closed (sqlc reads the column as never null).

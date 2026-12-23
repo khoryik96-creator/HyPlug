@@ -5,10 +5,12 @@ documents.
 The order is CV Studio's own: the CV's text (lines stating the candidate's
 pay removed first, so they never reach the AI); the AI reads it into CV
 Studio's structure with its prompt; CV Studio's rules tidy and check it
-against the text (a warning when something may be lost or changed); for a
-blind CV the AI anonymises it and CV Studio's checks run again; its renderer
-writes the Word file with its template. Anything that fails is sent back as
-the reason, never raised, so the person waiting sees why.
+against the text (a warning when something may be lost or changed), and the
+candidate's phone, email and profile links are taken out; for a blind CV the
+AI anonymises it and CV Studio's checks run again; its renderer writes the
+Word file with its template, and the file is read once more for them. Anything
+that fails is sent back as the reason, never raised, so the person waiting
+sees why.
 """
 
 from __future__ import annotations
@@ -116,6 +118,7 @@ def _format(
     cv = checked["data"]
     warning = checked.get("warning") if checked.get("degraded") else None
     removed += _with_summary(payload, cv, checked, ask_text, text)
+    cv = cvstudio.without_contacts(cv, text)  # the summary just written too, before anything is blinded
 
     levels = checked.get("bullet_levels") or []
     if payload.contentType.endswith("wordprocessingml.document"):  # the Word file's own list depth first
@@ -138,13 +141,21 @@ def _format(
     except Exception as exc:
         log.exception("cv studio renderer failed")
         raise _FailedError("the Word file could not be made") from exc
-    if identity is not None:  # the file itself, as the client would open it, never only the data
-        left = cvstudio.identity_left(docx, identity)
-        if left:
-            raise _FailedError(
-                f"This blind CV would still show the candidate's {' and '.join(left)}, so it was not saved."
-            )
+    _check_file(docx, cv, text, identity)
     return docx, str(warning) if warning else None, removed, cv, list(levels)
+
+
+def _check_file(docx: bytes, cv: dict[str, object], text: str, identity: dict[str, object] | None) -> None:
+    """The file itself, as the client would open it, never only the data: no
+    way round the agency in any CV, nothing of who they are in a blind one."""
+    reached = cvstudio.contacts_left(docx, cv, text, identity)
+    if reached:
+        shown = " and ".join(reached)
+        raise _FailedError(f"This CV would still show the candidate's {shown}, so it was not saved.")
+    left = cvstudio.identity_left(docx, identity) if identity is not None else []
+    if left:
+        shown = " and ".join(left)
+        raise _FailedError(f"This blind CV would still show the candidate's {shown}, so it was not saved.")
 
 
 def kept_levels(levels: list[object]) -> list[StudioCvBulletLevel]:

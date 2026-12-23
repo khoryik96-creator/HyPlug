@@ -2,8 +2,8 @@
 // pipeline, interviews, offers, placements and invoices. Summarised from
 // docs/features.md; keep them short and in the words the screens use.
 import type { HelpTopic } from "./help";
+import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
-import { REFERENCE_FILE_HELP } from "./topicsReferenceFile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
   {
@@ -51,7 +51,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "PDF, Word (.docx and .doc), text, RTF, OpenDocument and photos or scans of a CV are read; scans are read with OCR.",
           "Each CV becomes a candidate owned by you, filled in from the CV: name, email, phone, location, nationality, current job, skills, work history and education.",
           "One check for duplicates, every way a candidate comes in (CVs, spreadsheets, applications, WhatsApp, Outlook, the LinkedIn companion): the same email, the same LinkedIn profile, or the same phone number with a name that agrees means someone already there, and the CV is added to them instead, filling only their empty fields. The same phone number with another name makes a new candidate, and the two are put on a list of possible duplicates to review. From a WhatsApp chat or an email, the chat's number or the sender's address fills an empty phone or email when their name agrees with the CV's.",
-          "Choose the source first: click its logo beside Source (hover over a logo to see its name), e.g. LinkedIn or JobStreet. The import shows each file's progress with a link to each candidate.",
+          "Choose the source first: click its logo beside Source (hover over a logo to see its name), e.g. LinkedIn or JobStreet. The import shows each file's progress with a link to each candidate. Very many files at once: when reading them would take more than a quarter of what is left of this month's AI, HyPlug says so first and offers its free rules instead.",
         ],
       },
       {
@@ -59,7 +59,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["intake:create"],
         points: [
           "On a LinkedIn profile choose More › Save to PDF, then import the PDF like a CV.",
-          "Or install the LinkedIn companion (Settings › LinkedIn companion) to add the profile you are looking at in one click.",
+          "Or install the LinkedIn companion (Settings › LinkedIn companion) to add the profile you are looking at in one click, or paste a profile's link on Import and press Get PDF. If LinkedIn is slow or does not give it, Add them by hand opens a short form with their link in it; drop their CV on their page later.",
         ],
       },
       {
@@ -130,7 +130,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage",
+    words: "profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call notice period interview job description jd beside",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
@@ -159,12 +159,12 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Compare side by side shows two CVs and what they disagree on: the check before sending a formatted CV.",
         ],
       },
-      REFERENCE_FILE_HELP,
+      ...CALL_HELP,
       {
         heading: "Formatted and blind CVs",
         needs: ["cvformats:create"],
         points: [
-          "\"Make formatted CV\" lays the CV out in your agency's template, from their CV (with the AI) or from their profile (with a Word template).",
+          "\"Make formatted CV\" lays the CV out in your agency's template, from their CV (with the AI) or from their profile (with a Word template). From their CV, HyPlug remembers how you like it: once you format one, the next says \"As last time: justified paragraphs, detailed summary, technology focus\" instead of asking, on any computer and for several CVs at once. Press Change for something else; that is kept from then on.",
           "Blind leaves out the name and contact details and describes employers instead of naming them.",
           "✎ on a formatted CV opens it as its page: type on it, bold, indent, add or remove a job, then Save. It is laid out again in the same template; a blind one is checked for the candidate first. Call notes beside it shows the candidate's calls and the AI summary of each recorded call (Call summary), salary left out.",
           "When your server has the Word editor, ✎ opens the CV's Word file in it instead (any formatted CV); closing it saves it in its place. A blind one is checked first; one not saved is kept to open again and fix.",
@@ -284,7 +284,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["placements:read"],
         points: [
           "At the offer stage, Record placement: the start date, guarantee period, the recruiter credited, the salary and the fee (a % of the yearly salary or a fixed amount).",
-          "Recording the placement marks the candidate Placed, makes the salary agreed (or, without one, the salary offered) their current salary and clears their expected salary; a later screening call sets both again.",
+          "Recording the placement marks the candidate Placed, makes the salary agreed (or, without one, the salary offered) their current salary and clears their expected salary; a later screening call sets both again, an update call what is given on it.",
           "The fee starts from the client's terms of business (on the company's page) and can be changed for that placement.",
           "The Placements page shows starts, guarantees ending, invoices not sent and overdue, with the fees billed and paid.",
           "If someone leaves within the guarantee, mark it fell through: the client is owed a replacement until you mark it provided or refunded.",

@@ -6,8 +6,9 @@ import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { CvFormatOptions, formatFields, type SentFormat, useCvFormat } from "./cvFormatChoices";
 import { ErrorMessage } from "./ErrorMessage";
-import { loadSummaryChoice, saveSummaryChoice, studioCvsKey, SummaryOptions } from "./FormatCv";
+import { studioCvsKey } from "./FormatCv";
 import { fieldErrors } from "./forms";
 
 /** At most this many in one go (the API's limit). */
@@ -34,19 +35,19 @@ export function BatchFormat({ people: chosen, onClose }: { people: BatchPerson[]
   const [asking, setAsking] = useState(false);
   const [skip, setSkip] = useState<string[]>([]);
   const people = chosen.filter((p) => !skip.includes(p.candidateId));
-  const [form, setForm] = useState({ blind: false, neutralGender: false, correctLanguage: true, alignment: "left" as "left" | "justify" });
-  const [summary, setSummary] = useState(loadSummaryChoice);
+  const [form, setForm] = useState({ blind: false, neutralGender: false, correctLanguage: true });
+  const format = useCvFormat();
+  const { sent } = format;
   const start = useMutation({
-    mutationFn: async () => unwrap(await api.POST("/v1/studio-cvs/batch", {
+    mutationFn: async (chosen: SentFormat) => unwrap(await api.POST("/v1/studio-cvs/batch", {
       body: {
         candidateIds: people.map((p) => p.candidateId),
-        blind: form.blind, neutralGender: form.blind && form.neutralGender, correctLanguage: form.correctLanguage, alignment: form.alignment,
-        summary: summary.write ? summary.length : "none",
-        ...(summary.write ? { summaryFocus: summary.focus, ...(summary.direction.trim() ? { summaryDirection: summary.direction.trim() } : {}) } : {}),
+        blind: form.blind, neutralGender: form.blind && form.neutralGender, correctLanguage: form.correctLanguage,
+        ...formatFields(chosen),
       },
     })),
-    onSuccess: async (out) => {
-      saveSummaryChoice(summary);
+    onSuccess: async (out, chosen) => {
+      format.keep(chosen);
       await Promise.all(out.items.filter((i) => i.started).map((i) => queryClient.invalidateQueries({ queryKey: studioCvsKey(i.candidateId) })));
     },
   });
@@ -68,9 +69,9 @@ export function BatchFormat({ people: chosen, onClose }: { people: BatchPerson[]
       <p className="small batch-names">{people.map((p) => p.name).join(", ")}</p>
       <form className="form-grid" onSubmit={(e) => {
         e.preventDefault();
-        if (tooMany || none) return;
+        if (tooMany || none || !sent) return;
         if (already.have.length > 0 && skip.length === 0 && !asking) { setAsking(true); return; }
-        start.mutate();
+        start.mutate(sent);
       }}>
         <label className="row full">
           <input type="checkbox" checked={form.correctLanguage} onChange={(e) => { setForm({ ...form, correctLanguage: e.target.checked }); }} />{" "}
@@ -86,22 +87,16 @@ export function BatchFormat({ people: chosen, onClose }: { people: BatchPerson[]
             &ldquo;The candidate&rdquo; instead of he or she
           </label>
         )}
-        <SummaryOptions choice={summary} onChange={setSummary} error={fieldErrors(start.error).summaryDirection} />
-        <label className="field">Paragraphs
-          <select value={form.alignment} onChange={(e) => { setForm({ ...form, alignment: e.target.value === "justify" ? "justify" : "left" }); }}>
-            <option value="left">Aligned left</option>
-            <option value="justify">Justified</option>
-          </select>
-        </label>
+        <CvFormatOptions format={format} error={fieldErrors(start.error).summaryDirection} />
         <ErrorMessage error={fieldErrors(start.error).summaryDirection ? null : start.error} />
-        {asking && <FormattedAlready have={already.have} all={chosen.length} pending={start.isPending}
-          onAll={() => { setAsking(false); start.mutate(); }}
+        {asking && sent && <FormattedAlready have={already.have} all={chosen.length} pending={start.isPending}
+          onAll={() => { setAsking(false); start.mutate(sent); }}
           onWithout={() => { setAsking(false); setSkip(already.have.map((p) => p.candidateId)); }}
           onCancel={() => { setAsking(false); }} />}
         {skip.length > 0 && <p className="muted small full">Leaving out {skip.length} with a formatted CV already.{" "}
           <button type="button" className="link small" onClick={() => { setSkip([]); }}>Format them too</button></p>}
         <div className="row full">
-          <button type="submit" className="primary" disabled={start.isPending || tooMany || none || asking || already.pending}>
+          <button type="submit" className="primary" disabled={start.isPending || tooMany || none || asking || already.pending || !sent}>
             {start.isPending ? "Starting…" : `Format ${people.length} CV${people.length === 1 ? "" : "s"}`}
           </button>
           {tooMany && <span className="warning small">At most {BATCH_MAX} at a time.</span>}

@@ -54,7 +54,7 @@ func TestCountActivity(t *testing.T) {
 	note := "note_1"
 	at := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
 	f := Facts{
-		ScreeningCalls: []ScreeningCall{{By: "usr_a", Day: date("2026-11-18"), NoteID: &note}, {By: "usr_b", Day: date("2026-11-18")}},
+		ScreeningCalls: []ScreeningCall{{Kind: KindScreening, By: "usr_a", Day: date("2026-11-18"), NoteID: &note}, {Kind: KindScreening, By: "usr_b", Day: date("2026-11-18")}},
 		CallNotes: []CallNote{
 			{ID: "note_1", Kind: "screening", By: "usr_a", At: at, SubjectType: "candidate"}, // the call's own note: not another call
 			{ID: "note_2", Kind: "screening", By: "usr_a", At: at, SubjectType: "candidate"},

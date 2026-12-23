@@ -191,7 +191,11 @@ text's fingerprint and the reader (`document_reading`). When the same text is
 read again (a newer reader, "Read again"), Go sends them back with the job,
 even with the allowance used up while the AI is on; the worker answers a
 question asked again word for word from them (no tokens) and asks the AI only
-what is new (another industry list, more of the CV), with `useAi`.
+what is new (another industry list, more of the CV), with `useAi`. Where it
+may not ask, or gets no answer, what the AI said of that text before stands,
+whatever the question was word for word then (`earlier`, 1.254.15), so an
+answer paid for in the JobAdder archive still serves once the person is
+brought in and an industry was added meanwhile.
 
 **The JD's details** (`jobs/jd_ai.py`, `job.read_jd` with `useAi`): the AI
 reads the title, hiring company, location, country, work type and
@@ -230,19 +234,37 @@ old .doc files):
   Honorifics ("Ts.", "Dr."), letters after the
   name (", PMP"), nicknames ("(Aaron)") and OCR's "BINT]" are handled.
 - `residence.py`: country of residence (address, places near the top, phone's
-  country code). With no nationality written, the CV's one country is taken
+  country code, any country's: `calling.py`; +1 and +7 are several countries'
+  and say none alone). "Amman, Jordan" in the header counts when the phone is
+  Jordan's too ("Smith, Kenya" may be a name). A "Country:" counts last, and
+  only in the header or among the person's own particulars, not beside a
+  company, a client, a project or dates.
+- `particulars.py`: a nationality or a place of birth beside its label, in a
+  table ("Nationality | Saudi"), or under it. It is never where someone lives,
+  nor a town of their address; a relative's ("Spouse Nationality", "Father's
+  Nationality") is not theirs.
+- `home.py`: with no nationality written, the CV's one country is taken
   as the nationality when every country it names, in places and phone codes,
-  is where the person lives, named on two lines or more (rules@5, 1.124.0):
+  is where the person lives, named on two lines or more (rules@5, 1.124.0;
+  every country's name counts, with a capital: "Contoh University, Yemen"
+  stops it), except in the Gulf, where most residents are not citizens:
   someone who lived, studied or worked in another country is not guessed,
   however it is written (UK, Dubai, London, a "+" code from elsewhere:
   rules@7, 1.127.1), nor is a CV that writes a nationality HyPlug has no
-  word for ("Nationality: German") or a status that is not a citizen's:
+  word for ("Nationality: Arab") or a status that is not a citizen's:
   permanent resident, PR (in capitals, as a status: "Singapore PR", not
   "PR Executive"), or a pass, permit or visa ("Dependant's Pass", "S Pass",
   "EP holder"; rules@9). A
   number without a country code is then read in that country by Go, not the
   agency's (`candidates.cvPhone`). Employer-sector classification runs in the Go industries
   module after extraction/grounding; see [industries.md](industries.md).
+- `countries.py`: every country by its names (the server's, `platform/country`;
+  a test compares them) and what its people are called, for a CV's own fields
+  only: "Nationality: Saudi", "Country of residence: Kuwait", "City: Jeddah |
+  Country: Saudi Arabia" (`residence.py`), and the
+  country an address ends in ("Kampala, Uganda"; not Georgia, a US state
+  too). Never from a sentence, a name or an employer: Jordan, Chad or Kenya
+  there says nothing. A "Country" field alone never makes someone its citizen.
 - `location.py`: where the candidate lives, as town, state and country
   ("Ipoh, Perak, Malaysia"; "Pune, Maharashtra, India"; "Tampines, Singapore"
   from a Blk address), without postcodes, units, "Federal Territory of" or
@@ -492,7 +514,36 @@ then CV Studio's renderer lays it out as in step 5, and a blind one (its
 `identity` set: the candidate's name, email and phone as HyPlug holds them) is
 swept as in step 6. The Word file, or why not, goes back as
 `cv.studio_rendered`; Go checks a blind one again and saves it in place of the
-formatted CV it was made from. What the CV says is never logged.
+formatted CV it was made from. Contact details are swept as when a CV is
+formatted, with every phone, email and profile known to be the candidate's
+(`reach`), and what the CV then says goes back too when something was taken out
+(`cv`), for Go to keep in the edit's place. What the CV says is never logged.
+
+### Contact details in formatted CVs already made (built: `cv.find_contacts`, 1.254.14)
+
+After the update to 1.254.14 the server looks once through the formatted CVs
+already made (`cv.contact_check`, five at a time, one batch after the other).
+Each batch goes to the worker as `cv.find_contacts`: what each CV says as
+kept, or its file's text where that is not kept, with what is known to reach
+the candidate by. No AI is asked: `cvstudio_contacts.shown_by` tells what the
+sweep that lays a CV out would take out of it, so what is found is what is
+cleaned, and gone once it is: a text of several lines is read whole and line by
+line, and swept until nothing in it reads as one. A blind CV's line of blanked
+details read as a job counts too. Two cases are told but not cleaned. A job or
+school whose dates only look odd ("Part 1-2", figures with a 0 in front), with
+nothing else on it that reaches anyone, may be real, so it stays and the CV is
+left to a person. So
+does a number that may be a registration's (`contact_doubt`): Go asks for such
+a CV with `earlier` set, which a person's own edit has not. A number that is
+not known and has no "+" or 0 in front ("WhatsApp me on 9553 9081",
+"60125539081") is told too when it stands after a phone's words, beside the
+candidate's name or alone in its field; it is taken out only right beside an
+email or another sure detail. In a CV cleaned of the rest it is found again, so
+that CV is a person's to do. (`shown_in` is for
+a file's text, where a number counts only when it is the candidate's; Go takes
+out what the agency's own templates say first.) Only the kinds
+found go back (`cv.contacts_found`), never the detail. Go then lists the CV and
+has it laid out again (`cv.render_studio`), or leaves it to a person.
 
 ### Blind job ads, CV Studio's way (built: `jd.blind`)
 
@@ -605,7 +656,10 @@ which take the offer's terms or the placement report first). A question beside
 a page (the companion's Read page) gets the chat prompt without offers.
 Nothing is done by the worker or Go. Since 1.250.0 (`jobs/bola_search.py`) it
 may also write `DO search | <boolean> | <place> | <new folder's name> | <folder
-named>` for "find data engineers with Snowflake" (`jobs/bola_boolean.py`
+named> | <role>` for "find data engineers with Snowflake" (the role, since
+1.254.8, is the job title asked for, "" for a skill alone: those found are ranked
+for it, and left out, the search reads it from the boolean; two jobs asked for
+are written with "or": accountant or finance manager; `jobs/bola_boolean.py`
 mends the boolean into one the advanced search reads: curly quotes, lone
 operators, empty or unpaired brackets, at most 50 words and 1,000 characters
 cut between words; `platform/boolsearch/testdata/bola_cleaned.json` holds
@@ -689,7 +743,13 @@ right people first more often (NDCG@10 0.875 against 0.835), at the same
 speed and size. It has its own slot (`job_claim_kinds`), so
 searches are read in a moment even while CVs are being read; searches first.
 The other slots never take its jobs (`job_claim_except_kinds`), so reading a
-whole company in the background never holds up CV reading or AI jobs. The
+whole company in the background never holds up CV reading or AI jobs. Nor
+does an import (1.254.15): with two general slots or more, only the last one
+takes upkeep and an import's work (`p_lowest` of `job_claim_except_kinds`,
+migration 00346), so a CV someone uploads finds a slot while thousands from an
+import are read, some of them waiting on the paid AI. That slot takes upkeep
+(priority `low`, such as formatted CVs' previews made again) before the
+import's (`lowest`), so upkeep that queues a few at a time goes on meanwhile. The
 model uses at most half the cores (up to 4), without spinning while idle, and
 reads texts in batches of about the same length.
 
@@ -914,6 +974,13 @@ queued within the allowance makes no call once the month's, today's or its
 feature's own limit is reached meanwhile. A reached limit raises
 `AllowanceReachedError`, a `PaidAIPausedError`, handled as paid AI paused
 below (the rules alone, or an answer saying which limit).
+
+The JobAdder archive's résumés are read by the rules; where an owner or admin
+gave the AI a budget for some of them (1.254.15), the worker first takes the
+most a résumé's calls could use from it (`jobadder_cv_ai_take()`, migration
+00346, `cv_budget.py`), and reads by the rules alone when it is not covered or
+cannot be asked. Besides the queue, the paid-AI switch, the heartbeat and
+`ai_allowance_reached()`, it is the only thing the worker's role may call.
 
 What a failed attempt spent is reported (`ai.attempt_spent`, with the
 attempt's own `attemptId`, so a job tried again from attempt 1 counts each

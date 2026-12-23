@@ -23,6 +23,7 @@ type mergeMoved struct {
 	Runs      []string `json:"runs,omitempty"`
 	Formatted []string `json:"formatted,omitempty"`
 	Edits     []string `json:"edits,omitempty"`
+	Leaks     []string `json:"leaks,omitempty"` // CVs that showed contact details, by document
 }
 
 // MoveCandidateKeeping moves as MoveCandidate does and returns what moved
@@ -40,7 +41,10 @@ func (m *Module) MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, to
 	if mv.Edits, err = q.MoveOfficeEditsNoted(ctx, store.MoveOfficeEditsNotedParams{FromID: fromID, ToID: toID}); err != nil {
 		return nil, err
 	}
-	if len(mv.Runs)+len(mv.Formatted)+len(mv.Edits) == 0 {
+	if mv.Leaks, err = q.MoveContactLeaksNoted(ctx, store.MoveContactLeaksNotedParams{FromID: fromID, ToID: toID}); err != nil {
+		return nil, err
+	}
+	if len(mv.Runs)+len(mv.Formatted)+len(mv.Edits)+len(mv.Leaks) == 0 {
 		return nil, nil
 	}
 	return json.Marshal(mv)
@@ -64,6 +68,9 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 	}
 	edits, err := q.MoveOfficeEditsBack(ctx, store.MoveOfficeEditsBackParams{FromID: toID, ToID: fromID, DocumentIds: mv.Edits})
 	if err != nil {
+		return "", err
+	}
+	if _, err := q.MoveContactLeaksBack(ctx, store.MoveContactLeaksBackParams{FromID: toID, ToID: fromID, DocumentIds: mv.Leaks}); err != nil {
 		return "", err
 	}
 	if len(runs) < len(mv.Runs) || len(formatted) < len(mv.Formatted) || len(edits) < len(mv.Edits) {

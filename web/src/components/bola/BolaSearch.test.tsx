@@ -65,12 +65,12 @@ const folderOffer = async (chat: HTMLElement) => (await within(chat).findByText(
 const callsTo = (post: ReturnType<typeof posts>, path: string) => post.mock.calls.filter((c) => c[0] === path).map((c) => (c[1] as { body?: unknown }).body);
 
 describe("Bola searches and shortlists into a folder", () => {
-  it("runs Bola's search as the recruiter and shows the top 10 with why, Open in search, and no file", async () => {
+  it("runs Bola's search as the recruiter and shows the newest 10 of one for no role, with why, Open in search, and no file", async () => {
     items = [answer("asa_1", [search()])];
     const post = posts();
     const chat = await openChat(RECRUITER);
-    expect(await within(chat).findByText("Found 12; top 10:")).toBeTruthy();
-    expect(callsTo(post, "/v1/candidates/search")).toEqual([{ limit: 51, skillsMatch: "all", boolean }]);
+    expect(await within(chat).findByText("Found 12; newest 10:")).toBeTruthy();
+    expect(callsTo(post, "/v1/candidates/search")).toEqual([{ limit: 51, skillsMatch: "all", findRole: true, boolean }]);
     const found = within(chat).getByLabelText("Who Bola found");
     expect(within(found).getAllByRole("listitem")).toHaveLength(10);
     expect(within(found).getByRole("link", { name: "Dana Lim" }).getAttribute("href")).toBe("#/candidates/cand_0");
@@ -83,7 +83,7 @@ describe("Bola searches and shortlists into a folder", () => {
     expect(callsTo(post, "/v1/folders")).toEqual([]);
   });
 
-  it("saves the top 10 to a new folder only on Save, then says so with the folder to open", async () => {
+  it("saves the first 10 to a new folder only on Save, then says so with the folder to open", async () => {
     items = [answer("asa_1", [search()])];
     const post = posts();
     const chat = await openChat(RECRUITER);
@@ -91,7 +91,7 @@ describe("Bola searches and shortlists into a folder", () => {
     const form = within(chat).getByRole("form", { name: "Save to folder" });
     expect(within(form).getByLabelText<HTMLInputElement>("New folder's name").value).toBe("Data engineers – Snowflake");
     expect(within(form).getByLabelText<HTMLSelectElement>("How many").value).toBe("10");
-    expect(within(form).getAllByRole("option").map((o) => o.textContent)).toEqual(["Top 10", "All 12"]);
+    expect(within(form).getAllByRole("option").map((o) => o.textContent)).toEqual(["Newest 10", "All 12"]);
     expect(callsTo(post, "/v1/folders")).toEqual([]);
     fireEvent.click(within(form).getByRole("button", { name: "Save 10" }));
     expect(await within(chat).findByText(/Saved 10 to Data engineers – Snowflake/)).toBeTruthy();
@@ -108,13 +108,13 @@ describe("Bola searches and shortlists into a folder", () => {
     items = [answer("asa_1", [search({ text: "Finance controllers", folder: "q1 finance" })])];
     const post = posts();
     const chat = await openChat(RECRUITER);
-    expect(await within(chat).findByText("Found more than 50; top 10:")).toBeTruthy();
+    expect(await within(chat).findByText("Found more than 50; newest 10:")).toBeTruthy();
     fireEvent.click(within(chat).getByRole("button", { name: "Save to folder" }));
     const form = within(chat).getByRole("form", { name: "Save to folder" });
     const mine = await within(form).findByLabelText("Your folder");
     expect((mine as HTMLSelectElement).value).toBe(Q1);
     expect(within(form).getByRole("option", { name: "Q1 Finance (shared with you)" })).toBeTruthy();
-    expect(within(form).getAllByRole("option").filter((o) => o.closest("label")).map((o) => o.textContent)).toEqual(["Top 10", "Top 20", "Top 50"]);
+    expect(within(form).getAllByRole("option").filter((o) => o.closest("label")).map((o) => o.textContent)).toEqual(["Newest 10", "Newest 20", "Newest 50"]);
     fireEvent.change(within(form).getByLabelText("How many"), { target: { value: "50" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save 50" }));
     expect(await within(chat).findByText(/Saved 47 to Q1 Finance \(3 already there\)/)).toBeTruthy();
@@ -223,9 +223,21 @@ describe("Bola searches and shortlists into a folder", () => {
     const box = within(chat).getByLabelText("Ask Bola");
     fireEvent.change(box, { target: { value: "search data engineers with snowflake" } });
     fireEvent.submit(box.closest("form") as HTMLFormElement);
-    expect(await within(chat).findByText("Found 12; top 10:")).toBeTruthy();
-    expect(callsTo(post, "/v1/candidates/search")).toEqual([{ limit: 51, skillsMatch: "all", boolean: "data engineer* snowflake" }]);
+    expect(await within(chat).findByText("Found 12; newest 10:")).toBeTruthy();
+    expect(callsTo(post, "/v1/candidates/search")).toEqual([{ limit: 51, skillsMatch: "all", findRole: true, boolean: "data engineer* snowflake" }]);
     expect(callsTo(post, "/v1/assistant/answers")).toEqual([]);
     expect(within(chat).getByRole("button", { name: "Save to folder" })).toBeTruthy();
+  });
+
+  it("without the AI, the same words asked again are searched again", async () => {
+    enabled = false;
+    const post = posts();
+    const chat = await openChat(RECRUITER);
+    const box = within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola");
+    for (const times of [1, 2]) {
+      fireEvent.change(box, { target: { value: "search data engineer snowflake" } });
+      fireEvent.submit(box.closest("form") as HTMLFormElement);
+      await waitFor(() => { expect(callsTo(post, "/v1/candidates/search")).toHaveLength(times); });
+    }
   });
 });

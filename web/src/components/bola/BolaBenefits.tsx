@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, unwrap } from "../../api/client";
 import { keepCompanyDocument, readCompanyBenefits } from "../../api/files";
@@ -8,125 +8,188 @@ import { goTo } from "../../leaveGuard";
 import { AiError } from "../AiError";
 import { companyDocumentsKey } from "../CompanyDocuments";
 import { useFieldSettings } from "../useFieldSettings";
-import { benefitsIntent, foundWords, namedClient } from "./benefitsIntent";
+import { BolaBenefitsAsk, BolaNotBenefits } from "./BolaBenefitsAsk";
+import { type Place, placeNow } from "./bolaTimeline";
+import { chosenBy, type Company } from "./benefitsCompany";
+import { foundWords } from "./benefitsIntent";
+import { saysCompany } from "./benefitsNames";
+import { replyToAsk } from "./benefitsReply";
+import { isTextFile, maybeHis, spotFile, spotPaste, type Spotted, spotTyped } from "./benefitsSpot";
+import { type Ask, companyFor, fileNames, findCompany, type Names, pasteNames, typedNames } from "./findBenefitsCompany";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
+import { ReadingLists } from "./ReadingLists";
 
 // Bola reads a client's benefits (1.249.0): the client's own benefits text,
-// pasted into the chat, or a file dropped on Bola on a company's page, read
-// by the AI into the agency's benefits template. Bola offers, the recruiter
-// confirms: "Review and save" opens the company's Benefits form filled in,
-// and nothing is saved until they press Save there.
+// pasted or typed into the chat, or a file dropped on Bola, read by the AI
+// into the agency's benefits template. Bola asks first (1.256.0), and for
+// which company; the recruiter confirms again at the end: "Review and save"
+// opens the company's Benefits form filled in, and nothing is saved until
+// they press Save there.
 
-type Company = { id: string; name: string };
-/** What was given to read: pasted text or a dropped file. */
+/** What was given to read: pasted or typed text, or a file. */
 type What = { text: string } | { file: File };
 export type BenefitsTurn = {
-  id: string; at: string; said: string; chip: string; what: What;
-  stage: "confirm" | "choose" | "reading" | "note";
-  company?: Company; choices?: Company[]; readingId?: string; note?: string;
+  id: string; place: Place; said: string; chip: string; what: What;
+  /** ask: the card that asks first; other: a file that says it is something else; note: why nothing was read. */
+  stage: "ask" | "other" | "reading" | "note";
+  /** What "No, just chat" asks Bola: the words and the paste, once ("" for a file). */
+  question: string; names: Names; unsure?: boolean; ask?: Ask;
+  company?: Company; readingId?: string; note?: string;
 };
 
 export const AI_OFF_BENEFITS = "The AI is off, so Bola cannot read benefits: no AI provider is set up.";
-const WHICH = "Which client are these benefits for? Open the company's page, or name it, e.g. “fill Northwind's benefits with this”.";
-/** How long the chat waits for a reading before it stops asking. */
-export const READING_PATIENCE_MS = 5 * 60_000;
-const TOO_LONG = "Bola has been reading these benefits for five minutes and has not finished, so it has stopped waiting. Paste or drop them again to try once more.";
+const ROLE = "Your role can't change a client's benefits, so nothing was read.";
+const FILE_KINDS = "Bola reads PDF, Word, text files and pictures. For a spreadsheet, copy the cells and paste them here.";
+const CHOOSE = "Choose the company first, or type its name.";
+/** How long the chat waits for a reading before it stops asking: a long file is read in up to five parts, each up to minutes. */
+export const READING_PATIENCE_MS = 15 * 60_000;
+const TOO_LONG = "Bola has been reading these benefits for fifteen minutes and has not finished, so it has stopped waiting. Paste or drop them again to try once more.";
 const sizeWords = (n: number) => `${n.toLocaleString("en")} characters`;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-/** The chat's benefits turns, and how pasted text or a dropped file starts one. */
-export function useBolaBenefits(enabled: boolean, askBola: (question: string) => void) {
+/**
+ * The chat's benefits turns, and how pasted or typed text or a file starts
+ * one: always with the card that asks. mayChange: the role may change a
+ * client's benefits; without it there is no card and nothing is read.
+ */
+export function useBolaBenefits(enabled: boolean, askBola: (question: string) => void, mayChange: boolean) {
   const client = useQueryClient();
   const [turns, setTurns] = useState<BenefitsTurn[]>([]);
+  const started = useRef(new Set<string>()); // turns read: a double click reads once
+  const looks = useRef(new Map<string, number>()); // a turn's newest company search: an older one that ends later, or after No, does nothing
   const change = useCallback((id: string, to: Partial<BenefitsTurn>) => { setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...to } : t))); }, []);
-  /** Not benefits after all (no such client, or "No"): the words and the paste go to Bola as a question, as before. */
-  const handBack = (turn: BenefitsTurn) => {
-    setTurns((ts) => ts.filter((t) => t.id !== turn.id));
-    if ("text" in turn.what) askBola(`${turn.said}\n\n${turn.what.text}`.trim());
-  };
-  const read = useCallback((turn: BenefitsTurn, company: Company) => {
-    change(turn.id, { stage: "reading", company, choices: undefined });
-    if (!enabled) { change(turn.id, { stage: "note", note: AI_OFF_BENEFITS }); return; }
+  const read = (turn: BenefitsTurn, company: Company) => {
+    if (started.current.has(turn.id)) return;
+    started.current.add(turn.id);
+    change(turn.id, { stage: "reading", company });
     readCompanyBenefits(company.id, turn.what).then((r) => {
       client.setQueryData(readingKey(company.id, r.id), r);
       change(turn.id, { readingId: r.id });
     }).catch((e: unknown) => { change(turn.id, { stage: "note", note: messageOf(e) }); });
-  }, [client, change, enabled]);
-  const companyNamed = useCallback(async (id: string): Promise<Company> => {
-    const c = await client.query({ queryKey: companyKey(id),
-      queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })) });
-    return { id: c.id, name: c.name };
-  }, [client]);
-  const add = (t: Omit<BenefitsTurn, "id" | "at">) => {
-    const turn = { ...t, id: `benefits-${String(Date.now())}-${String(Math.random()).slice(2, 6)}`, at: new Date().toISOString() };
+  };
+  /** The company whose page is open, if any. */
+  const pageCompany = async (): Promise<Company | undefined> => {
+    const page = onScreenPage();
+    if (page?.type !== "company") return undefined;
+    const c = await client.query({ queryKey: companyKey(page.id),
+      queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: page.id } } })) });
+    return { id: c.id, name: c.name, detail: "the page you are on" };
+  };
+  const newer = (turn: BenefitsTurn) => {
+    const n = (looks.current.get(turn.id) ?? 0) + 1;
+    looks.current.set(turn.id, n);
+    return n;
+  };
+  /** Looks for a turn's company; done gets what was found, unless a newer search of this turn has begun. */
+  const look = (turn: BenefitsTurn, run: () => Promise<Ask>, done: (ask: Ask) => void) => {
+    const n = newer(turn);
+    run().catch((e: unknown): Ask => ({ choices: turn.ask?.choices ?? [], picked: turn.ask?.picked ?? null, problem: messageOf(e) }))
+      .then((ask) => { if (looks.current.get(turn.id) === n) done(ask); }, () => undefined);
+  };
+  /** Shows the card, then the company once found. */
+  const ask = (turn: BenefitsTurn) => {
+    change(turn.id, { stage: "ask", note: undefined, ask: { choices: null, picked: null } });
+    look(turn, async () => companyFor(turn.names, await pageCompany()), (found) => { change(turn.id, { ask: found }); });
+  };
+  const add = (t: Pick<BenefitsTurn, "said" | "chip" | "what" | "question" | "names"> & Partial<BenefitsTurn>) => {
+    const turn: BenefitsTurn = { stage: "ask", ...t, id: `benefits-${String(Date.now())}-${String(Math.random()).slice(2, 6)}`, place: placeNow(client) };
     setTurns((ts) => [...ts, turn]);
-    return turn;
+    if (turn.stage === "ask" && !turn.ask) ask(turn);
+  };
+  /** The card; or without it, why not, for words that asked for one (told). False: an ordinary question. */
+  const offer = (t: Parameters<typeof add>[0], told: boolean): boolean => {
+    if (!mayChange && !told) return false;
+    add(!mayChange ? { ...t, stage: "note", note: ROLE } : enabled ? t : { ...t, stage: "note", note: AI_OFF_BENEFITS });
+    return true;
+  };
+  /** What Bola spotted: the card; for one person's package or a client's, only once a company is plainly named (the page open is not enough), else the question it is. */
+  const offerSpotted = ({ benefits, told, ifCompany }: Spotted, t: Parameters<typeof add>[0]): boolean => {
+    if (!benefits || !ifCompany || !mayChange || !enabled) return benefits && !(ifCompany && !mayChange) && offer(t, told);
+    pageCompany().then((page) => companyFor(t.names, page)).then((found) => {
+      if (found.clear && !found.named) add({ ...t, ask: found }); else askBola(t.question);
+    }).catch(() => { add(t); }); // it could not be looked up: the card says why
+    return true;
   };
   /** Pasted text with the words typed: false when it is an ordinary question (the chat asks it). */
   const fromPaste = (words: string, text: string): boolean => {
-    const intent = benefitsIntent(words, text);
-    if (intent === "none") return false;
-    const turn = add({ said: words, chip: `Pasted: ${sizeWords(text.length)}`, what: { text }, stage: "reading" });
-    const page = onScreenPage();
-    const named = namedClient(words);
-    const go = (company: Company) => { if (intent === "read") read(turn, company); else change(turn.id, { stage: "confirm", company }); };
-    void (async () => {
-      try {
-        if (named) {
-          const found = unwrap(await api.GET("/v1/companies", { params: { query: { q: named, limit: 5 } } })).items;
-          if (found.length === 1 && found[0]) { go({ id: found[0].id, name: found[0].name }); return; }
-          if (found.length > 1) { change(turn.id, { stage: "choose", choices: found.map((c) => ({ id: c.id, name: c.name })) }); return; }
-        }
-        if (page?.type === "company") { go(await companyNamed(page.id)); return; }
-        // No client to fill: words naming something else, or a paste with no words, are Bola's question; "fill these benefits" asks which client.
-        if (named || intent === "ask") { handBack(turn); return; }
-        change(turn.id, { stage: "note", note: WHICH });
-      } catch (e) { change(turn.id, { stage: "note", note: messageOf(e) }); }
-    })();
+    const names = pasteNames(words, text), named = saysCompany(names.said), spotted = spotPaste(words, text, named);
+    return offerSpotted(named && maybeHis(words, text) ? { ...spotted, ifCompany: true } : spotted, { said: words, chip: `Pasted: ${sizeWords(text.length)}`, what: { text },
+      question: `${words}\n\n${text}`.trim(), names });
+  };
+  /** Benefits typed (or said) in one message: false when it is an ordinary question. */
+  const fromTyped = (words: string): boolean => offerSpotted(spotTyped(words), { said: words, chip: "", what: { text: words }, question: words, names: typedNames(words) });
+  /** A file dropped on Bola (or a picture pasted): the card, unless its name, or a text file's words, say it is something else. */
+  const fromFile = (file: File, how = "Dropped") => {
+    const kind = spotFile(file.name);
+    const turn = { said: "", chip: `${how}: ${file.name}`, what: { file }, question: "", names: fileNames(file.name), unsure: kind !== "benefits" };
+    if (mayChange && kind === "unreadable") { add({ ...turn, stage: "note", note: FILE_KINDS }); return; }
+    const notThese = (like: string) => { add({ ...turn, stage: "other", note: `${file.name} ${like}, not a client's benefits, so nothing was read.` }); };
+    if (!mayChange || !enabled) { offer(turn, true); return; }
+    if (kind === "other") { notThese("looks like a CV or a candidate's paper"); return; }
+    if (!isTextFile(file.name)) { offer(turn, true); return; }
+    file.slice(0, 64_000).text().then((text) => {
+      if (kind !== "benefits" && !spotPaste("", text).benefits) { notThese("reads like something else"); return; }
+      offer({ ...turn, unsure: false, names: fileNames(file.name, text) }, true);
+    }).catch(() => { offer(turn, true); }); // it could not be opened here: the recruiter knows what it is
+  };
+  /** Words sent while the card waits as the newest thing in the chat: yes, no or a company. False: an ordinary message. */
+  const reply = (turn: BenefitsTurn, words: string): boolean => {
+    const r = turn.stage === "ask" ? replyToAsk(words) : null;
+    if (!r) return false;
+    if (r.yes === false) { decline(turn); return true; }
+    if (!r.name) {
+      const picked = turn.ask?.choices?.find((c) => c.id === turn.ask?.picked);
+      if (picked) read(turn, picked);
+      else if (turn.ask?.choices) change(turn.id, { ask: { ...turn.ask, problem: CHOOSE } });
+      return true;
+    }
+    look(turn, async () => {
+      const choices = turn.ask?.choices ?? [], one = chosenBy(r.name, choices); // "the Singapore one"
+      if (one) return { choices, picked: one.id };
+      const m = await findCompany({ name: r.name, cue: "for" }, await pageCompany());
+      if (m.sure) return { choices: m.choices, picked: m.picked, ...(m.slip ? { slip: r.name } : {}) };
+      return r.yes ? { choices: turn.ask?.choices ?? m.choices, picked: null, named: r.name } : { choices: null, picked: null };
+    }, (found) => {
+      if (!found.choices) { // a name alone, and no such company: an ordinary question, and the card stays
+        askBola(words);
+        if (!turn.ask?.choices) ask(turn);
+        return;
+      }
+      change(turn.id, { ask: found });
+      const picked = found.choices.find((c) => c.id === found.picked);
+      if (r.yes && picked && !found.problem && !found.slip) read(turn, picked); // a name spelt otherwise: asked again
+    });
     return true;
   };
-  /** A file dropped on Bola on a company's page: read at once as its benefits. */
-  const fromFile = (file: File) => {
-    const page = onScreenPage();
-    if (page?.type !== "company") return;
-    const turn = add({ said: "", chip: `Dropped: ${file.name}`, what: { file }, stage: "reading" });
-    companyNamed(page.id).then((c) => { read(turn, c); }).catch((e: unknown) => { change(turn.id, { stage: "note", note: messageOf(e) }); });
+  /** No: the words and the paste go to Bola as a question, as they are; a file is left. */
+  const decline = (turn: BenefitsTurn) => {
+    newer(turn);
+    setTurns((ts) => ts.filter((t) => t.id !== turn.id));
+    if (turn.question) askBola(turn.question);
   };
   return {
-    turns, fromPaste, fromFile,
-    confirm: (t: BenefitsTurn) => { if (t.company) read(t, t.company); },
-    choose: (t: BenefitsTurn, c: Company) => { read(t, c); },
-    decline: (t: BenefitsTurn) => { handBack(t); },
+    turns, fromPaste, fromTyped, fromFile, reply, read, decline,
+    /** "It is a client's benefits", of a file that said otherwise. */
+    mean: (turn: BenefitsTurn) => { change(turn.id, { unsure: false }); ask(turn); },
+    /** A company chosen on the card, from its list or searched for. */
+    pick: (turn: BenefitsTurn, c: Company) => {
+      const choices = turn.ask?.choices ?? [];
+      newer(turn); // "yes, X" still being looked up no longer reads: this one was chosen after it
+      change(turn.id, { ask: { ...turn.ask, problem: undefined, slip: undefined, choices: choices.some((x) => x.id === c.id) ? choices : [...choices, c], picked: c.id } });
+    },
   };
 }
+export type BenefitsOn = ReturnType<typeof useBolaBenefits>;
 
 export const readingKey = (companyId: string, id: string) => ["company", companyId, "benefits-reading", id] as const;
 
-/** One benefits turn's answer: the question, the choice of client, or what was read. */
-export function BolaBenefitsAnswer({ turn, permissions, on }: {
-  turn: BenefitsTurn; permissions: Permission[]; on: ReturnType<typeof useBolaBenefits>;
-}) {
+/** One benefits turn's answer: the question, why nothing was read, or what was read. */
+export function BolaBenefitsAnswer({ turn, permissions, on }: { turn: BenefitsTurn; permissions: Permission[]; on: BenefitsOn }) {
   const { company } = turn;
+  if (turn.stage === "ask") return <BolaBenefitsAsk turn={turn} on={on} />;
+  if (turn.stage === "other") return <BolaNotBenefits turn={turn} on={on} />;
   if (turn.stage === "note") return <p className="warning">{turn.note}</p>;
-  if (turn.stage === "confirm" && company) {
-    return (
-      <div className="bola-offer">
-        <p>Fill {company.name}&apos;s benefits with this?</p>
-        <div className="row">
-          <button type="button" onClick={() => { on.confirm(turn); }}>Yes, read them</button>
-          <button type="button" className="link" onClick={() => { on.decline(turn); }}>No</button>
-        </div>
-      </div>
-    );
-  }
-  if (turn.stage === "choose") {
-    return (
-      <div className="bola-found"><strong>Which client are these benefits for?</strong>
-        <ul>{(turn.choices ?? []).map((c) => <li key={c.id}><button type="button" className="link" onClick={() => { on.choose(turn, c); }}>{c.name}</button></li>)}</ul>
-      </div>
-    );
-  }
   if (!company || !turn.readingId) {
     return <p className="bola-typing" role="status"><span className="visually-hidden">Reading…</span><i /><i /><i /></p>;
   }
@@ -135,7 +198,7 @@ export function BolaBenefitsAnswer({ turn, permissions, on }: {
 
 function ReadingAnswer({ company, readingId, file, permissions }: { company: Company; readingId: string; file?: File; permissions: Permission[] }) {
   const client = useQueryClient();
-  // A reading is a minute or so; after a few, the chat stops asking (a job that died is ended failed by the server anyway).
+  // A reading is a minute or so, a long file's several; in the end the chat stops asking (a job that died is ended failed by the server anyway).
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => { const t = setTimeout(() => { setGaveUp(true); }, READING_PATIENCE_MS); return () => { clearTimeout(t); }; }, []);
   const reading = useQuery({
@@ -164,10 +227,7 @@ function ReadingAnswer({ company, readingId, file, permissions }: { company: Com
       <p><strong>{foundWords(r, company.name)}</strong></p>
       {filled.length > 0 && <p className="small">{filled.join(" · ")}</p>}
       {r.grades.length > 0 && <p className="small muted">Grades: {r.grades.join(" · ")}</p>}
-      {r.notPlaced.length > 0 && (
-        <div className="small"><span className="muted">Not placed (not saved anywhere):</span>
-          <ul className="bola-not-placed">{r.notPlaced.map((n) => <li key={n}>{n}</li>)}</ul></div>
-      )}
+      <ReadingLists checkThese={r.checkThese} notPlaced={r.notPlaced} />
       <div className="row">
         {canSave && r.found > 0 && (
           <button type="button" onClick={() => { offerFill(r); goTo(`#/companies/${company.id}`); }}>Review and save</button>

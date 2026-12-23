@@ -28,6 +28,10 @@ type Waiting struct {
 	KeptBack                                                          bool   // a contact an earlier triage left in the archive
 	Stays                                                             string // why Make live would leave it in the archive ("": it goes live)
 	Forgotten                                                         bool   // a placement of a candidate deleted for good in HyPlug
+	Edited                                                            bool   // someone changed what Make live writes of it
+	SetBy, SetByName                                                  *string
+	SetAt                                                             *time.Time // left out of Make live, by whom and when (nil: waiting)
+	InHyPlug                                                          *InPlace   // the company or contact there already that Make live uses as it is
 
 	// The records it names, to read their names from when it does not give
 	// them, and whether it can go live without them.
@@ -76,8 +80,17 @@ func ReadWaiting(entity, jobadderID string, record []byte) Waiting {
 		w.Job, w.jobRef, w.Company, w.companyRef = p.JobTitle, p.Job, p.CompanyName, p.Company
 		w.Status, w.Date = p.SourceStatus, p.StartDate
 	}
+	if word, ok := statusWords[ptr(text(object(o[hyplugMember]), "status"))]; ok {
+		w.Status = &word
+	}
 	return w
 }
+
+// statusWords are HyPlug's words for a job's or placement's status, as its
+// own screens say them (web/src/labels.ts JOB_STATUS and PLACEMENT_STATUS):
+// what someone chose, else JobAdder's own is shown.
+var statusWords = map[string]string{"open": "Open", "on_hold": "On hold", "filled": "Filled", "closed": "Closed",
+	"active": "Placed", "cancelled": "Did not start"}
 
 // orID is a name, else "JobAdder <id>" (as an archive person's).
 func orID(name *string, jobadderID string) string {

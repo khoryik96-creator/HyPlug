@@ -185,6 +185,54 @@ func (q *Queries) CompaniesNamedLike(ctx context.Context, name string) ([]Compan
 	return items, nil
 }
 
+const companiesToPutOn = `-- name: CompaniesToPutOn :many
+SELECT id, name, website FROM company
+WHERE binned_at IS NULL AND CASE WHEN $1::boolean THEN id = ANY($2::text[])
+  ELSE name_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($3::text[]) AS w)) END
+ORDER BY name_key, id LIMIT $4
+`
+
+type CompaniesToPutOnParams struct {
+	ByID    bool
+	Ids     []string
+	Words   []string
+	MaxRows int32
+}
+
+type CompaniesToPutOnRow struct {
+	ID      string
+	Name    string
+	Website *string
+}
+
+// The companies a record waiting in the JobAdder archive can be put on
+// (1.254.0's Waiting list, edited): these ids, or by every word of a search
+// in the name. Never one in the Bin.
+func (q *Queries) CompaniesToPutOn(ctx context.Context, arg CompaniesToPutOnParams) ([]CompaniesToPutOnRow, error) {
+	rows, err := q.db.Query(ctx, companiesToPutOn,
+		arg.ByID,
+		arg.Ids,
+		arg.Words,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompaniesToPutOnRow
+	for rows.Next() {
+		var i CompaniesToPutOnRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Website); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companyCategories = `-- name: CompanyCategories :many
 SELECT id, category::text AS category FROM company WHERE id = ANY($1::text[]) AND category IS NOT NULL
 `
@@ -743,6 +791,24 @@ func (q *Queries) GetCompanyTerms(ctx context.Context, companyID string) (GetCom
 	return i, err
 }
 
+const getLinkedinNumber = `-- name: GetLinkedinNumber :one
+SELECT tenant_id, page, linkedin_company_id, linkedin_name, read_at FROM company_linkedin_number WHERE page = $1
+`
+
+// LinkedIn's number for a company, kept by the LinkedIn page it was read from (00343, 1.254.9).
+func (q *Queries) GetLinkedinNumber(ctx context.Context, page string) (CompanyLinkedinNumber, error) {
+	row := q.db.QueryRow(ctx, getLinkedinNumber, page)
+	var i CompanyLinkedinNumber
+	err := row.Scan(
+		&i.TenantID,
+		&i.Page,
+		&i.LinkedinCompanyID,
+		&i.LinkedinName,
+		&i.ReadAt,
+	)
+	return i, err
+}
+
 const getSuggestion = `-- name: GetSuggestion :one
 SELECT id, tenant_id, company_id, field, value, source, status, created_at FROM company_suggestion WHERE id = $1 AND company_id = $2
 `
@@ -1071,6 +1137,33 @@ func (q *Queries) InsertIndustryPick(ctx context.Context, companyID string) (str
 	return id, err
 }
 
+const insertLinkedinNumber = `-- name: InsertLinkedinNumber :one
+INSERT INTO company_linkedin_number (tenant_id, page, linkedin_company_id, linkedin_name)
+VALUES (app_current_tenant(), $1, $2, $3)
+ON CONFLICT (tenant_id, page) DO NOTHING
+RETURNING tenant_id, page, linkedin_company_id, linkedin_name, read_at
+`
+
+type InsertLinkedinNumberParams struct {
+	Page              string
+	LinkedinCompanyID string
+	LinkedinName      *string
+}
+
+// The first number read from a page (no row: someone kept one already).
+func (q *Queries) InsertLinkedinNumber(ctx context.Context, arg InsertLinkedinNumberParams) (CompanyLinkedinNumber, error) {
+	row := q.db.QueryRow(ctx, insertLinkedinNumber, arg.Page, arg.LinkedinCompanyID, arg.LinkedinName)
+	var i CompanyLinkedinNumber
+	err := row.Scan(
+		&i.TenantID,
+		&i.Page,
+		&i.LinkedinCompanyID,
+		&i.LinkedinName,
+		&i.ReadAt,
+	)
+	return i, err
+}
+
 const insertSuggestion = `-- name: InsertSuggestion :exec
 INSERT INTO company_suggestion (tenant_id, company_id, field, value, source)
 VALUES (app_current_tenant(), $1, $2, $3, $4)
@@ -1257,6 +1350,23 @@ func (q *Queries) ListCompanyDocuments(ctx context.Context, companyID string) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockLinkedinNumber = `-- name: LockLinkedinNumber :one
+SELECT tenant_id, page, linkedin_company_id, linkedin_name, read_at FROM company_linkedin_number WHERE page = $1 FOR UPDATE
+`
+
+func (q *Queries) LockLinkedinNumber(ctx context.Context, page string) (CompanyLinkedinNumber, error) {
+	row := q.db.QueryRow(ctx, lockLinkedinNumber, page)
+	var i CompanyLinkedinNumber
+	err := row.Scan(
+		&i.TenantID,
+		&i.Page,
+		&i.LinkedinCompanyID,
+		&i.LinkedinName,
+		&i.ReadAt,
+	)
+	return i, err
 }
 
 const markCompanyTouched = `-- name: MarkCompanyTouched :exec
@@ -2038,5 +2148,32 @@ func (q *Queries) UpdateCompanyTerms(ctx context.Context, arg UpdateCompanyTerms
 	)
 	var i UpdateCompanyTermsRow
 	err := row.Scan(&i.Version, &i.UpdatedAt)
+	return i, err
+}
+
+const updateLinkedinNumber = `-- name: UpdateLinkedinNumber :one
+UPDATE company_linkedin_number SET linkedin_company_id = $1, read_at = now(),
+  linkedin_name = coalesce($2, CASE WHEN linkedin_company_id = $1 THEN linkedin_name END)
+WHERE page = $3
+RETURNING tenant_id, page, linkedin_company_id, linkedin_name, read_at
+`
+
+type UpdateLinkedinNumberParams struct {
+	LinkedinCompanyID string
+	LinkedinName      *string
+	Page              string
+}
+
+// Read again: the newest read of the page is right. The same number read without a name keeps the name noted before.
+func (q *Queries) UpdateLinkedinNumber(ctx context.Context, arg UpdateLinkedinNumberParams) (CompanyLinkedinNumber, error) {
+	row := q.db.QueryRow(ctx, updateLinkedinNumber, arg.LinkedinCompanyID, arg.LinkedinName, arg.Page)
+	var i CompanyLinkedinNumber
+	err := row.Scan(
+		&i.TenantID,
+		&i.Page,
+		&i.LinkedinCompanyID,
+		&i.LinkedinName,
+		&i.ReadAt,
+	)
 	return i, err
 }
