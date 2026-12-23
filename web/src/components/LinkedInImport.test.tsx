@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
 import * as companion from "../companion";
-import { ok, renderWithClient, testFieldSettings } from "../test-utils";
+import { ok, RECRUITER, renderWithClient, testFieldSettings, testMe } from "../test-utils";
 import { CvImports } from "./CvImports";
+import { GIVE_UP_MS } from "./linkedin/linkedinAsk";
 import { pdfFile } from "./LinkedInImport";
 
 afterEach(() => {
@@ -23,7 +24,7 @@ const saved = { url: "https://www.linkedin.com/in/ana-lim-example", name: "Ana L
 /** The API: who already has that profile (none unless given). */
 function serve(already: { id: string; fullName: string }[] = []) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-    path === "/v1/settings/fields" ? testFieldSettings() : { items: path === "/v1/candidates" ? already : [], nextCursor: null },
+    path === "/v1/settings/fields" ? testFieldSettings() : path === "/v1/me" ? testMe(RECRUITER) : { items: path === "/v1/candidates" ? already : [], nextCursor: null },
   ))) as never);
 }
 const companionIs = (version: string | null, ready: boolean | null = true) =>
@@ -47,7 +48,7 @@ describe("importing a profile from its LinkedIn link", () => {
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "LinkedIn profile link" }).value).toBe("");
     // Looked for by the profile's own address, then saved by the companion.
     expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { linkedin: "https://www.linkedin.com/in/ana-lim-example", limit: 1 } } });
-    expect(call).toHaveBeenCalledWith("profilePdf", expect.objectContaining({ url: "https://www.linkedin.com/in/ana-lim-example" }), 180_000);
+    expect(call).toHaveBeenCalledWith("profilePdf", expect.objectContaining({ url: "https://www.linkedin.com/in/ana-lim-example" }), GIVE_UP_MS.pdf);
   });
 
   it("shows who is already in HyPlug with that profile, and imports anyway when asked", async () => {
@@ -145,14 +146,16 @@ describe("importing a profile from its LinkedIn link", () => {
     expect(filesListed()).toEqual(["LinkedIn - Ana Lim.pdf · as LinkedIn×"]); // Siti.pdf went: not sent twice
   });
 
-  it("says what went wrong, and lists nothing", async () => {
+  it("says kindly that LinkedIn could not give it, with what they can do about it, and lists nothing", async () => {
     serve();
     companionIs("1.8.0");
     vi.spyOn(companion, "companionCall").mockRejectedValue(new Error("LinkedIn showed no Save to PDF on this profile. Save it yourself (More › Save to PDF) and drop it here."));
     renderWithClient(<CvImports />);
     paste(link);
     getPdf();
-    expect((await screen.findByRole("alert")).textContent).toMatch(/no Save to PDF.*drop it here/);
+    expect((await screen.findByText("LinkedIn did not give us their profile just now.")).closest(".by-hand")?.textContent)
+      .toMatch(/their link is kept.*save it yourself on LinkedIn \(More › Save to PDF\) and drop it here/);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("list", { name: "Files to import" })).toBeNull();
   });
 
@@ -167,7 +170,7 @@ describe("importing a profile from its LinkedIn link", () => {
     paste(link);
     getPdf();
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
-    expect(call).toHaveBeenCalledWith("cancel", expect.objectContaining({ operation_id: expect.stringMatching(/^[0-9a-f]{32}$/) as unknown }), 10_000);
+    expect(call).toHaveBeenCalledWith("cancel", expect.objectContaining({ operation_id: expect.stringMatching(/^[0-9a-f]{32}$/) as unknown }), 5_000);
     const field = screen.getByRole<HTMLInputElement>("textbox", { name: "LinkedIn profile link" });
     expect(field.disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
@@ -200,14 +203,17 @@ describe("importing a profile from its LinkedIn link", () => {
     serve();
     companionIs(null, false);
     renderWithClient(<CvImports />);
-    paste(link);
     expect(screen.getByRole("link", { name: "set it up" }).getAttribute("href")).toBe("#/companion");
+    expect(document.querySelector(".by-hand"), "no Add button of its own on the page: only once there is a link").toBeNull();
+    paste(link);
+    expect(screen.getByRole("link", { name: "Set up the companion" }).getAttribute("href")).toBe("#/companion");
+    expect(screen.queryByRole("link", { name: "set it up" }), "said once").toBeNull();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(true);
     cleanup();
     companionIs("1.7.2");
     renderWithClient(<CvImports />);
     paste(link);
-    expect(screen.getByText(/Load the LinkedIn companion 1.8.0/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Update the companion" })).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(true);
   });
 

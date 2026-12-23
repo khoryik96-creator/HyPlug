@@ -32,6 +32,8 @@ func (m *Module) SearchCVsWith(c CVs) { m.service.cvs = c }
 type SearchFilter struct {
 	Query, Boolean                                  *string
 	Meaning                                         *string // search by meaning: the best matches, in that order
+	Role                                            *string // the role it is for: everyone found ranked for it (search_role.go)
+	FindRole                                        bool    // no role given: the boolean's own job title, when it plainly has one
 	Availability, WorkKinds, Nationality, Residence []string
 	Sources, Industries, Skills, Tags               []string
 	Specializations, Certifications                 []string
@@ -52,17 +54,19 @@ type SearchFilter struct {
 type SearchHit struct {
 	Summary
 	InCV, InProfile bool
-	CVSnippet       *string         // the words found between [[ and ]]
-	Why             *api.MeaningWhy // found by meaning: why
+	CVSnippet       *string               // the words found between [[ and ]]
+	Why             *api.MeaningWhy       // found by meaning: why
+	Fit             *api.CandidateRoleFit // a search for a role: how they stand to it
 }
 
 // SearchPage is a page of hits, and the boolean's words to highlight.
 type SearchPage struct {
 	Items      []SearchHit
 	NextCursor *string
-	NextOffset *int // with a sort other than newest
+	NextOffset *int // with a sort other than newest, or a role
 	Terms      []string
-	Meaning    *api.MeaningOutcome // with a search by meaning: how it went
+	Meaning    *api.MeaningOutcome   // with a search by meaning: how it went
+	Ranking    *api.CandidateRanking // with a role: how those found were ranked for it
 }
 
 // Search runs an advanced search, newest first.
@@ -78,8 +82,8 @@ func (s *Service) Search(ctx context.Context, p authz.Principal, f SearchFilter,
 			shown[i] = h.Summary
 		}
 		// Found by the expected salary, or ordered by salary (a search by
-		// meaning keeps its own order): it tells about each one found.
-		probed := canSeeSalary(p) && (f.SalaryMax != nil || (salarySort(f.Order.Sort) && f.Meaning == nil))
+		// meaning or for a role keeps its own order): it tells about each one found.
+		probed := canSeeSalary(p) && (f.SalaryMax != nil || (salarySort(f.Order.Sort) && f.Meaning == nil && page.Ranking == nil))
 		return salaryview.In(ctx, tx, s.salaryViews, salaryview.CandidateList, probedOrShown(shown, probed)...)
 	})
 	return page, err
@@ -95,6 +99,7 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 	var page SearchPage
 	var ts, prefilter *string
 	var plan []byte
+	var parts [][]string // what the boolean asks for, to read its role from
 	if f.Boolean != nil {
 		q, err := boolsearch.ParseField("boolean", *f.Boolean)
 		if err != nil {
@@ -113,6 +118,7 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 				}
 			}
 		}
+		parts = q.Parts()
 		for _, term := range q.Terms {
 			page.Terms = append(page.Terms, term.Text())
 		}
@@ -157,18 +163,26 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 		in.InIds = keepOrder(ranked, inIDs)
 		sort, in.Cursor, offset, limit = "newest", nil, 0, len(in.InIds) // all of them, ordered by meaning below
 	}
-	in.RowLimit = int32(limit + 1) //nolint:gosec // limit is 1..100 per the contract (a meaning search: at most MeaningPool)
-	rows, err := searchRows(ctx, store.New(tx), in, sort, offset)
-	if err != nil {
-		return page, err
-	}
-	if ranked != nil { // best by meaning first; one page, no more
-		rows = inOrder(rows, in.InIds, func(r store.SearchCandidatesRow) string { return r.ID })
-		rows, limit = rows[:min(len(rows), pageSize)], pageSize
-	}
-	if len(rows) > limit {
-		rows = rows[:limit]
-		page.NextCursor, page.NextOffset = f.Order.nextPage(sort, true, rows[len(rows)-1].ID, limit)
+	var rows []store.SearchCandidatesRow
+	var fit map[string]api.CandidateRoleFit
+	if role := s.roleOf(f, parts); role != "" { // everyone found, best for the role first
+		if rows, fit, err = s.byRole(ctx, tx, p, role, parts, in, f.Order.Offset, limit, &page); err != nil {
+			return page, err
+		}
+	} else {
+		in.RowLimit = int32(limit + 1) //nolint:gosec // limit is 1..100 per the contract (a meaning search: at most MeaningPool)
+		if rows, err = searchRows(ctx, store.New(tx), in, sort, offset); err != nil {
+			return page, err
+		}
+		if ranked != nil { // best by meaning first; one page, no more
+			rows = inOrder(rows, in.InIds, func(r store.SearchCandidatesRow) string { return r.ID })
+			fit = s.lowerForLevel(rows, why, page.Meaning)
+			rows, limit = rows[:min(len(rows), pageSize)], pageSize
+		}
+		if len(rows) > limit {
+			rows = rows[:limit]
+			page.NextCursor, page.NextOffset = f.Order.nextPage(sort, true, rows[len(rows)-1].ID, limit)
+		}
 	}
 	summaries := make([]Summary, len(rows))
 	var matched []string
@@ -202,6 +216,9 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 		page.Items[i] = SearchHit{Summary: summaries[i], InCV: r.CvHit, InProfile: r.ProfileHit}
 		if w, ok := why[r.ID]; ok {
 			page.Items[i].Why = &w
+		}
+		if ft, ok := fit[r.ID]; ok {
+			page.Items[i].Fit = &ft
 		}
 		if sn, ok := snippets[r.ID]; ok && strings.TrimSpace(sn) != "" {
 			page.Items[i].CVSnippet = &sn

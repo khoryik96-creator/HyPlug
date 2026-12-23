@@ -1,6 +1,8 @@
 // Small helpers for the email editor (a contenteditable box): commands from
 // the toolbar, inserting at the cursor, and plain text as HTML.
 
+import { pictureUrl } from "./pictureUrl";
+
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -105,11 +107,26 @@ export function setFontSize(editor: HTMLElement, pt: string): void {
   });
 }
 
-/** Shows banner images in the editor or a preview (their address is a local blob). */
-export function showBanners(root: HTMLElement | null, urls: Record<string, string>): void {
+/** Its address is one this page can show; a draft opened again names the email's own part (cid:), which it cannot. */
+const shown = (img: HTMLImageElement) => /^(?:blob|data):/i.test(img.getAttribute("src") ?? "");
+
+/**
+ * Shows banner images in the editor or a preview (their address is a local
+ * blob). One that is not among the company's banners (a picture in a person's
+ * signature) is fetched by its id; `later` says it has come.
+ */
+export function showBanners(root: HTMLElement | null, urls: Record<string, string>, later?: () => void): void {
   root?.querySelectorAll<HTMLImageElement>("img[data-banner-id]").forEach((img) => {
-    const url = urls[img.dataset.bannerId ?? ""];
+    const id = img.dataset.bannerId ?? "";
+    const url = urls[id];
     if (url && img.getAttribute("src") !== url) img.setAttribute("src", url);
+    else if (!url && !shown(img)) {
+      void pictureUrl(id).then((got) => {
+        if (!got || shown(img)) return; // shown meanwhile
+        img.setAttribute("src", got);
+        later?.();
+      });
+    }
     img.style.maxWidth = "100%";
   });
 }

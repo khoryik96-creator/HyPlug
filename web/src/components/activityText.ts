@@ -91,6 +91,13 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     case "contact.merged_into":
     case "company.merged_into":
       return "merged this record into another one";
+    // Only the first read and a different number are noted, never the same one read again (1.254.9).
+    case "company.linkedin_number_kept": {
+      const n = entry.changes.linkedinCompanyId as { from?: unknown; to?: unknown } | undefined;
+      const page = typeof entry.changes.page === "string" ? ` from ${entry.changes.page}` : "";
+      return n?.from ? `changed LinkedIn's number for the company from ${show(n.from)} to ${show(n.to)}, read again${page}`
+        : `kept LinkedIn's number for the company, ${show(n?.to)}, read${page}`;
+    }
     // Undoing a merge, within its 30 days (1.192.0): ids only, so no names.
     case "candidate.merge_undone":
       return "undid a merge: the duplicate merged in is back, with their own CVs, notes and jobs";

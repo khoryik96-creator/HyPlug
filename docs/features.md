@@ -314,6 +314,16 @@ for accounts executive (accounting), executive level first, whatever their
 titles say") and, while the company's CVs are still being read, how far it
 has got. When a word search finds few, it offers to search the same words
 by meaning. **Export** of a search by meaning exports its best 100, in order.
+A role with a level in its name ("business analyst", "finance director"; in
+the plural or a short form too) also puts anyone whose title now is three or
+more levels away lower (1.254.8), and the Match column says why ("Far more senior: listed lower"); "recruiter" says
+none, so finds them at any level.
+**Bola's Open in search** (1.254.8) brings the role along, shown as **Best for:
+business analyst**, a chip that comes off like the others: the list is best for
+the role first, with how each stands to it in the Match column ("Role now",
+"Past role · Was Business Analyst until 2019", "Words only"), those far from
+it last with why. Taking the chip off, or choosing an order, goes back to that
+order. A boolean typed by hand stays newest first, or as sorted.
 **Say who you need** ✅ (1.165.0): with Meaning on, the **🎤 mic** beside the
 switch (for those who may dictate) records what you say; Whisper writes it into
 the search box, after any words typed, and the search by meaning runs on it.
@@ -355,7 +365,9 @@ the choices offered. Counted in Settings › AI usage as *AI candidate search*
 the company's own candidates): drop the client's JD (PDF, Word or text; it is
 read as for a new job) or paste it, and/or write a boolean; the same filters
 as the advanced search narrow who may be considered. With a JD, those found
-(up to 300) are ordered by how many words their CVs share with it; the first
+(up to 300) are ordered by how many words their CVs share with it; with a
+boolean alone, by how they fit the job title it plainly names (as Bola's
+search ranks them, 1.254.8), else the newest first. The first
 10, 15 or 20 are sent to the AI by reference (C1, C2...) with their profile
 and CV, without names, contact details or salary, and none who withdrew
 consent. The AI reads what the job needs as CV Studio's Job Fit does
@@ -790,6 +802,18 @@ Carlito for Calibri, Caladea for Cambria, and Quattrocento Sans), so lines
 break where Word breaks them; before, the server had none of them and drew
 every PDF in a wider font, cutting off the name and overflowing the About box.
 A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
+**Always the whole CV ✅ (1.254.10)**: once the About box of a formatted CV
+touches the table above it (dragged there in the Word editor, or the table grew
+down to it), LibreOffice may hide the table behind the box and leave the jobs
+out, though the Word file is fine. So each PDF is compared with its Word file
+before it is kept: where text is missing or hidden it is made again from a copy
+with the box just below the table, and one still wrong is not shown (the CV's
+text is, with a line saying why). PDFs of formatted CVs made before 1.254.10 are
+made again on their own, 40 an hour per company and only while the server has
+nothing else to do: those edited in Word first, then CV Studio's and uploaded
+ones, the newest first. Until then, or when making one again fails (it is tried
+again a day later), the PDF there is stays; only one that comes out wrong is
+taken away.
 **Candidates' own Word CVs too ✅ (1.150.1)**: their PDF copies are drawn in
 look-alikes of about 120 more Word fonts (Garamond, Segoe UI, Tahoma, Book
 Antiqua, Century Gothic, Gill Sans, Franklin Gothic, Consolas and others) and
@@ -799,6 +823,13 @@ gets Liberation Sans or Serif, not the much wider DejaVu that cut off a job in
 a Garamond CV's text box. Word's
 bullets and Font Awesome contact icons are drawn, not left blank, and Chinese,
 Japanese, Korean, Indian, Arabic and Thai text too (deploy/fonts/README.md).
+No formatted CV, blind or not, shows how to reach the candidate (1.254.5):
+phone numbers, email addresses, LinkedIn profiles and messenger names (WeChat,
+Telegram, Skype and so on), however they are written, are swept from what the
+AI and the rules made, also when an edited or earlier one is laid out again,
+and the finished Word file is read once more; one that still shows any is not
+saved. Dates, amounts, certificate and model numbers, a company's own pages and
+links to work (GitHub, a portfolio) stay.
 
 **Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
 one) docks on the left and the candidate's screening, update and reference
@@ -1461,9 +1492,10 @@ skills and tools said, and a place; years of experience are no filter, and
 Bola says so), kept by Go as a `search` offer (one per answer; none for a
 question asking to export). The app runs it as the recruiter through the
 Candidates page's search (`candidates:read`, row-level security), so only
-those they may see are found: "Found 23; top 10:" with each name opening the
-record, their title and company and why (the CV's matched words), **Open in
-search** (the Candidates page with the same boolean and place, by words) and
+those they may see are found: "Found 23 for business analyst; top 10:" with
+each name opening the record, their title and company and why (the CV's
+matched words), **Open in search** (the Candidates page with the same boolean,
+place and role, so the same people in the same order) and
 **Save to folder** (`folders:use`): a new folder with Bola's suggested name,
 or one of theirs (shared ones too; the one named is chosen), and the top 10,
 20 or all found up to 50. Only Save calls the folders endpoints (create, then
@@ -1475,6 +1507,39 @@ saved to last, and later questions are told what was saved where. The search's
 words never go to the audit or logs. Without the AI, "search data engineer
 snowflake" runs the same card as a plain search of those words. Nothing is
 exported, downloaded or made a file; the chat lists at most 10.
+**Those found are ranked for the role asked for** (1.254.8), by the rule a
+job's Possible candidates use, not newest first: Bola says which role the
+search is for ("business analyst", "Head of Finance"; none for "people who
+know Snowflake"); if it leaves it out, or the AI is off, the role is read from
+the search's own words where they plainly name one. Everyone found (the newest
+20,000 when more) is ranked: first those whose title now is the role, in
+English or the common Malay forms; then those doing it now under another name
+(a strong match by meaning); then those who held it before, the latest first;
+then those whose CV or profile only has the words. Within each, the closest by
+meaning come first. **Anyone whose title now is three or more levels away** (a
+manager, head, director, VP or C-level for an analyst; an analyst for a Head
+of Finance) **or clearly in another job function** is not among them, nor in
+what Save to folder takes: one line under the list, "6 more senior or in
+another role: show", opens them, each with why ("Far more senior · was
+Business Analyst until 2010"). When everyone found is far from the role, the
+card says so and shows them. A role that says no level ("recruiter") puts no
+one apart for theirs; a search for no role lists the newest 10, and says so.
+The role's words are read by meaning in a moment; without the meaning model,
+or while it is busy (at most a second and a half), the list is ordered by
+title, level and job function alone, and does not move afterwards. A "VP" at a
+bank, a middle grade there, counts as a manager.
+**Titles are read as recruiters write them**: short forms in full ("Sr. BA",
+"HR Exec", "TA Mgr", "HRBP"), plurals and the common Malay words as one title,
+the same for a search, a job's Possible candidates and a search by meaning.
+Those with several meanings (AM, SM, SA, RM) are left as they are. A title is
+the role when it says the same thing with the same kind of job word: a
+production supervisor is not a production manager, and a sales team's back
+office (sales admin, coordinator, support, assistant) does not sell. Asked for
+a senior one, those a level below come after them. **Up to three jobs** may be
+asked for at once ("accountants and finance managers", "business analyst or
+project manager"): each person is measured against the nearest of them, and
+those who do one of them now come in turn, so each job is at the top. When the
+role Bola gives is no job title, the search's own words are read instead.
 
 Bola **knows what's new** (1.235.0): a chat question that asks what is new
 ("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's
@@ -2051,15 +2116,39 @@ for each of their jobs, with **Score fit** / **Score again**.
   reads LinkedIn; with the HyPlug LinkedIn companion in the recruiter's
   browser, the company's About page there is read by itself as soon as its
   LinkedIn page is in the form (name, size, website, overview; CV Studio's
-  access rules stop it at any sign-in, check or restriction; Try again after
-  a failure), and a company in HyPlug with a LinkedIn page has **Update from
-  LinkedIn** (1.212.1): what LinkedIn says replaces what differs, the name
-  staying, until Save. LinkedIn's industry is kept only as a hint.
+  access rules stop it at any sign-in, check or restriction), and a company in
+  HyPlug with a LinkedIn page has **Update from LinkedIn** (1.212.1): what
+  LinkedIn says replaces what differs, the name staying, until Save. LinkedIn's
+  industry is kept only as a hint.
   On Add company, **Find on LinkedIn** (the form's first row since 1.212.1) searches LinkedIn by the name typed
   (through the companion) and lists up to 5 companies with a ↗ link to each;
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
   company already has is named and blocks saving.
+- **When LinkedIn cannot do it, by hand** ✅ (1.254.4): wherever LinkedIn
+  helps to add someone or something (Add company and its quick form on a job
+  or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
+  one calm message says what happened, that nothing typed is lost, and offers
+  the way on: **Fill it in by hand** puts the cursor in the form's first empty
+  box (opening More details only when every box in sight is filled; after a
+  search, not the LinkedIn page, which LinkedIn could not find), with the
+  name looked for on LinkedIn in Name when that is empty or holds an earlier
+  spelling nobody typed there; **Try again** comes
+  second. After a wrong pick, how a search for another company went is said
+  too, and by hand then takes out the picked company's page and what it filled
+  in, never what was typed. A reason is given only when the person can do
+  something about it: sign in to LinkedIn when it asks for that, check the
+  sign-in when the companion's tab was moved away or the page not confirmed,
+  look at LinkedIn when it shows a limit, refresh the page, wait for another
+  check. The same message covers no company found by the name, and a
+  companion that is missing or too old (setting it up comes second). The form
+  is never locked while LinkedIn is read, and an answer fills only empty
+  boxes (**Update from LinkedIn**, on a company or contact in HyPlug, replaces
+  what differs but not what was typed since the click). After 10 seconds it says LinkedIn is slow; HyPlug gives up after 35
+  seconds for a search or a company's page, 45 for a contact's profile (two
+  pages) and 100 for a profile's PDF, stops the companion's work so it is free
+  for the next one, and leaves a late answer unused. The failure still goes to
+  Settings › Problems.
 - **AI industry pick** ✅: a new company without an industry is given the
   closest of the agency's industries or subindustries (Settings, Industries),
   picked by the AI from its name, website, what it says of itself (its
@@ -2150,8 +2239,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   (with their LinkedIn sign-in; the server never reads LinkedIn), in a
   background tab it closes afterwards, unless the recruiter looked at it. It
   takes the dates of their time at the company's exact LinkedIn page (by its
-  link and LinkedIn's number for the company, never by a similar name or job
-  title), as precise as shown: still there since 2021-06, left in 2025-08, or
+  link and LinkedIn's number for the company, kept once read: see Find HR;
+  never by a similar name or job title), as precise as shown: still there since 2021-06, left in 2025-08, or
   unclear (collapsed, missing or ambiguous roles). The server makes each check
   (bound to the contact, their profile and the company's page; answered only
   by whoever asked, within 15 minutes) and checks the dates make sense. A
@@ -2489,8 +2578,10 @@ Tick followed companies (up to 15; the first 15 to begin with, remembered on
 this computer), choose **Pages each** (1 to 5) and **Save picked into** a
 folder, and **Pull job ads**: the LinkedIn companion reads each company's
 LinkedIn jobs in turn (LinkedIn's number for the company is read once from its
-page and kept), saying which company and page it is on, with Stop; a company
-that fails is said and the next goes on. The jobs found are listed to pick, as
+page and kept for the whole agency, 1.254.9), saying which company and page it
+is on, with Stop; a company that fails is said and the next goes on. When kept
+numbers show no job, or their search fails, "No jobs found at …" offers to check those companies'
+LinkedIn pages again. The jobs found are listed to pick, as
 in Find on LinkedIn (those in Leads already marked); only those saved become
 leads, into the folder chosen.
 
@@ -2922,7 +3013,13 @@ the ad you are viewing, and AI-suggested titles.
   candidate, a contact or a client, from their page, a job or Outlook)
   starts with your own signature below an empty line, as Outlook adds it; a
   template or the AI's version keeps it below, and **Insert signature** under
-  More formatting puts it back if deleted (1.140.3). In Outlook, the first
+  More formatting puts it back if deleted (1.140.3). The signature (Settings ›
+  Your account) is pasted from Outlook or Word as it looks there, with its
+  pictures and the links on them, or written with **Add a picture**; each
+  picture is shrunk to fit an email and kept as the person's own, and a click
+  on it sets its link and width (1.254.6). Fonts, sizes, colours, lines and the
+  spacing of its tables stay as they were, also when Word keeps them in the
+  copy's style block (1.254.7); what cannot be kept is said. In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,
@@ -3017,7 +3114,8 @@ the ad you are viewing, and AI-suggested titles.
   that may be theirs are offered, the one with the same LinkedIn page first
   (then similar names). Editing a contact with a LinkedIn profile offers
   **Update from LinkedIn** (1.212.1): their job title there now replaces the
-  one in the form (a name already there stays) until Save.
+  one in the form (a name already there stays, and a job title typed since the
+  click) until Save.
   An email that belongs to a contact already is flagged as you type it. Once
   saved, a contact with no email gets one guessed from colleagues' (then
   verified like every new address), and their time at the company is checked
@@ -3040,7 +3138,19 @@ the ad you are viewing, and AI-suggested titles.
   short searches (LinkedIn returns nothing for long ORs) and each page is its
   own address, so a page that fails is tried again on its own (after 5, 15
   and 30 seconds) and the scan then stops at that page, keeping what it
-  found, to resume there. A sign-in or check page is never retried. People
+  found, to resume there. A sign-in or check page is never retried. It
+  searches by LinkedIn's number for the company, read once from the company's
+  LinkedIn page and then kept for the whole agency (1.254.9), so Find HR, Job
+  leads and the contacts' LinkedIn checks no longer open that page to start
+  and go on working when LinkedIn redraws it. The number counts only while
+  the page it was read from is the company's page in HyPlug, and is read
+  again after 180 days (the kept one is used if that fails); so is one noted
+  without LinkedIn's name for the company (by a contact's check or a client's
+  pull before 1.254.9) when Find HR or a contact's check, which use that name
+  too, start from it. When a search with a kept number finds nobody, or stops
+  before it found anyone (but for a sign-in, a busy companion or the
+  country), **Check the company's LinkedIn page again** reads it afresh and
+  searches once more. People
   are ranked A (recruitment and HR leads), B (HR managers and partners), C;
   former staff and interns are hidden. Each is checked against every contact
   in the agency, and the likeliest one is shown with their company, job title,
@@ -4480,6 +4590,22 @@ recruiter may see), and shows them instead, with **Import anyway** (a LinkedIn
 PDF rarely has an email to join them by). At a sign-in or check page, on
 another profile, or when LinkedIn shows no Save to PDF, it stops and says so,
 and how to save the PDF by hand.
+**By hand, when LinkedIn cannot give the PDF (1.254.4):** the message then
+(also when LinkedIn is slow, or there is no companion and a link is pasted)
+offers **Add them by hand** to those who may add candidates
+(`candidates:create`; others are told who can allow it): a short form with the
+link in it, the first and last name when the link's own words are plainly a
+name (`dana-lim-4b7a2191` is Dana Lim), email, phone, current title and
+company, location, the source (LinkedIn) and whatever Settings makes mandatory
+(for a role that may not read Settings, what a save says is missing). As on
+Edit profile, what is missing is said under its own box.
+It saves as any candidate does (`POST /v1/candidates`): someone already in
+HyPlug by email, LinkedIn profile, or phone and name is named with a link, the
+form kept; then their page opens, where a CV can be dropped later (with files
+waiting to import, a link to their page instead, so the files stay). The form
+also opens from an address, `#/candidates?add=hand&linkedin=<link>`: only a
+`linkedin.com/in/…` link is taken, shown as text and never opened. There is no
+button for it elsewhere: candidates come from CVs.
 Each file becomes a candidate named after
 the file, owned by whoever imported it, and is read like any CV; when the
 reading is done the candidate is filled in from it: name, email, phone,

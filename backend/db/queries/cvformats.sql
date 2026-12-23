@@ -179,6 +179,12 @@ SELECT kept_docx FROM office_edit WHERE document_id = @document_id AND kept_docx
 -- name: UnlinkStudioCv :exec
 UPDATE studio_cv SET document_id = NULL WHERE document_id = @document_id;
 
+-- The formatted CVs that are not as a CV Studio run made them: saved from the
+-- Word-like editor (UnlinkStudioCv), or from the template before CV Studio.
+-- name: CvsEditedInWord :many
+SELECT f.document_id FROM formatted_cv f
+WHERE NOT EXISTS (SELECT 1 FROM studio_cv s WHERE s.document_id = f.document_id);
+
 -- A formatted CV renamed: the CV Studio run that made it keeps the name, so an
 -- edit saved from the page later is saved under it.
 -- name: RenameStudioCvFile :exec

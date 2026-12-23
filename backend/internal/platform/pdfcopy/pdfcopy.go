@@ -19,6 +19,14 @@ const (
 	Failed = "failed"
 )
 
+// Mark is in the key of every PDF compared with its Word file before it was
+// saved (the worker's pdf_check): one without it is from before, and may
+// leave part of the document out.
+const Mark = "_pdf2_"
+
+// Checked reports whether key is of a PDF compared with its Word file (Mark).
+func Checked(key string) bool { return strings.Contains(key, Mark) }
+
 // Putter stores a file under a key (blob.Store).
 type Putter interface {
 	Put(key string, data []byte) error
@@ -35,6 +43,17 @@ type Result struct {
 // Save stores the worker's PDF for record id (made by job jobID): Ready with
 // its key, or Failed with the reason.
 func Save(files Putter, tenantID, id, jobID string, pdfBase64, workerError nullable.Nullable[string]) (Result, error) {
+	return save(files, tenantID+"/"+id+Mark+jobID, pdfBase64, workerError)
+}
+
+// SaveUnchecked is Save for the answer of a worker that did not compare the
+// PDF with its Word file (one from before it did): stored without the Mark,
+// so it is made again later.
+func SaveUnchecked(files Putter, tenantID, id, jobID string, pdfBase64, workerError nullable.Nullable[string]) (Result, error) {
+	return save(files, tenantID+"/"+id+"_pdf_"+jobID, pdfBase64, workerError)
+}
+
+func save(files Putter, key string, pdfBase64, workerError nullable.Nullable[string]) (Result, error) {
 	out := Result{Status: Failed}
 	if msg, err := workerError.Get(); err == nil && msg != "" {
 		out.Error = &msg
@@ -48,7 +67,6 @@ func Save(files Putter, tenantID, id, jobID string, pdfBase64, workerError nulla
 		out.Error = &msg
 		return out, nil
 	}
-	key := tenantID + "/" + id + "_pdf_" + jobID
 	if err := files.Put(key, pdf); err != nil {
 		return out, err
 	}
