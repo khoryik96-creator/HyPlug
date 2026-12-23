@@ -2491,7 +2491,7 @@ Tick followed companies (up to 15; the first 15 to begin with, remembered on
 this computer), choose **Pages each** (1 to 5) and **Save picked into** a
 folder, and **Pull job ads**: the LinkedIn companion reads each company's
 LinkedIn jobs in turn (LinkedIn's number for the company is read once from its
-page and kept for the whole agency, 1.254.7), saying which company and page it
+page and kept for the whole agency, 1.254.9), saying which company and page it
 is on, with Stop; a company that fails is said and the next goes on. When kept
 numbers show no job, or their search fails, "No jobs found at …" offers to check those companies'
 LinkedIn pages again. The jobs found are listed to pick, as
@@ -3047,13 +3047,13 @@ the ad you are viewing, and AI-suggested titles.
   and 30 seconds) and the scan then stops at that page, keeping what it
   found, to resume there. A sign-in or check page is never retried. It
   searches by LinkedIn's number for the company, read once from the company's
-  LinkedIn page and then kept for the whole agency (1.254.7), so Find HR, Job
+  LinkedIn page and then kept for the whole agency (1.254.9), so Find HR, Job
   leads and the contacts' LinkedIn checks no longer open that page to start
   and go on working when LinkedIn redraws it. The number counts only while
   the page it was read from is the company's page in HyPlug, and is read
   again after 180 days (the kept one is used if that fails); so is one noted
   without LinkedIn's name for the company (by a contact's check or a client's
-  pull before 1.254.7) when Find HR or a contact's check, which use that name
+  pull before 1.254.9) when Find HR or a contact's check, which use that name
   too, start from it. When a search with a kept number finds nobody, or stops
   before it found anyone (but for a sign-in, a busy companion or the
   country), **Check the company's LinkedIn page again** reads it afresh and

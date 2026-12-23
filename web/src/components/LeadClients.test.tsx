@@ -101,7 +101,7 @@ describe("Leads › Clients (1.168.0)", () => {
     expect(fake.asked.find((a) => a.action === "jobSearchBegin")?.args).toMatchObject({ use_open: false, query: "", company_id: "1234567", max_pages: 2 });
     const pulled = post.mock.calls.findIndex((c) => c[0] === "/v1/lead-follows/{companyId}/pulled");
     expect(sentBody(post, pulled)).toEqual({});
-    expect(put.mock.calls, "LinkedIn's number kept for everyone (1.254.7)").toEqual([["/v1/companies/{companyId}/linkedin-number", {
+    expect(put.mock.calls, "LinkedIn's number kept for everyone (1.254.9)").toEqual([["/v1/companies/{companyId}/linkedin-number", {
       params: { path: { companyId: maju.id } }, body: { companyUrl: "https://www.linkedin.com/company/maju-foods/", linkedinCompanyId: "1234567" } }]]);
 
     const list = screen.getByRole("region", { name: "Jobs found on LinkedIn" });
@@ -113,7 +113,7 @@ describe("Leads › Clients (1.168.0)", () => {
   it.each([
     ["showed no job", null],
     ["failed", "The LinkedIn job search changed (f_C). The jobs found are kept: start again to read more."],
-  ])("offers to check a company's LinkedIn page again when the search by its kept number %s, and keeps the rest (1.254.7)", async (_, failure) => {
+  ])("offers to check a company's LinkedIn page again when the search by its kept number %s, and keeps the rest (1.254.9)", async (_, failure) => {
     const withPage = company(sinar.id, "Sinar Kapital", "vip_client", "https://www.linkedin.com/company/sinar-kapital/");
     serve([maju, withPage].map((c) => ({ companyId: c.id, linkedinCompanyId: null, lastPulledAt: null, createdAt: "2026-12-10T00:00:00Z" })));
     const usual = vi.mocked(api.GET).getMockImplementation() as unknown as (...a: unknown[]) => Promise<unknown>;

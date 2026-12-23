@@ -5,7 +5,7 @@ package leads
 // LinkedIn job ads through the companion, as many as they like (the owner:
 // no limit; a pull reads up to 15 at a time), with when its
 // ads were last pulled. (LinkedIn's number for a company is kept by the
-// companies module since 1.254.7; the one here, from pages before it, is no
+// companies module since 1.254.9; the one here, from pages before it, is no
 // longer used.) Pulling happens in the
 // recruiter's browser; only the jobs they pick become leads.
 

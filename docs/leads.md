@@ -45,7 +45,7 @@ comes in which step. What the owner sees is in [features.md](features.md)
   /v1/lead-follows/{companyId}`, no limit); **Pull job ads** runs in the
   browser (`clientPull.ts`): for each ticked company (at most 15) LinkedIn's
   number (the one the companies module keeps, else the companion's `companyId`
-  from its page, then kept: `companyNumber.ts`, 1.254.7; the number in
+  from its page, then kept: `companyNumber.ts`, 1.254.9; the number in
   `lead_follow` is no longer used), then its jobs search (`f_C`, no keywords)
   walked as Find on LinkedIn walks one, then `POST .../pulled` keeps the time.
 - **Sources** (`#/leads/sources`): the job board feeds and careers pages

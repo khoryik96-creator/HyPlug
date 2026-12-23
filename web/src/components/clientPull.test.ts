@@ -14,7 +14,7 @@ const newWalk = (): search.Walk => ({ operation: "op", pages: 2, stopped: false,
 const found = { url: "https://www.linkedin.com/jobs/view/1", company: "Bluewater Logistics", role: "Clerk", location: "", date_posted: "", date_posted_estimate: "", summary: "" };
 
 describe("pulling followed companies' LinkedIn jobs", () => {
-  it("uses the numbers kept, opening no company's page; names those LinkedIn showed no job of (1.254.7)", async () => {
+  it("uses the numbers kept, opening no company's page; names those LinkedIn showed no job of (1.254.9)", async () => {
     vi.spyOn(api, "GET").mockImplementation(((_: string, init: { params: { path: { companyId: string } } }) => Promise.resolve(ok({ kept: init.params.path.companyId === "comp_1"
       ? { companyUrl: northwind.linkedinUrl, linkedinCompanyId: "11", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false }
       : { companyUrl: bluewater.linkedinUrl, linkedinCompanyId: "22", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }))) as never);

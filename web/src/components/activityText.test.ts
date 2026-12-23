@@ -53,7 +53,7 @@ group("owners in the timeline", () => {
     }
   });
 
-  it("says LinkedIn's number for a company was kept, and when another was read (1.254.7)", () => {
+  it("says LinkedIn's number for a company was kept, and when another was read (1.254.9)", () => {
     const page = "https://www.linkedin.com/company/northwind-trading/";
     expect(describe(entry("company.linkedin_number_kept", { page, linkedinCompanyId: { from: null, to: "111" } })))
       .toBe(`kept LinkedIn's number for the company, 111, read from ${page}`);

@@ -1,6 +1,6 @@
 package companies
 
-// LinkedIn's number for a company (1.254.7): it never changes, so once the
+// LinkedIn's number for a company (1.254.9): it never changes, so once the
 // companion has read it from the company's LinkedIn page it is kept for the
 // whole agency, and Find HR, Job leads and the contacts' LinkedIn checks
 // start from it. It is kept by the page it was read from: a company has the
