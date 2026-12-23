@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola asks before reading benefits, and for which company (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-benefits-ask
-- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; the reading itself is on main (1.254.2)
-- Started: 22 Dec 2026    Last update: 23 Dec 2026
-- State: built, reviewed and tested; PR 238 waiting on its checks
-- Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
-
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
@@ -41,8 +33,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/faster-calls
 - Touches: ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py, worker.py's dictation slots, web/src/components/dictation (waiting words), deploy/ai.Dockerfile and compose settings for speech
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: a 20 to 30 minute call still reads 14 minutes after End. Measure why (two calls at once, other work on the server), compare faster readers, then build; reviews, PR, merge when green.
+- State: in progress again, the owner put it first (23 Dec): odd Malay/Chinese words, then review
+- Next: joins main 1.260.0, build in, review, PR; provisional 1.261.0, migration 00350.
 
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -54,16 +46,16 @@ How to write an entry (newest at the top, one per task):
 
 ### JobAdder: bring in everyone in one press (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bring-in-all (stands on claude/tonight-dec-23, PR 253)
+- Branch: claude/bring-in-all
 - Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress (owner's request)
-- Next: finish the build, review, PR and merge after PR 253 (migration 00350).
+- Next: finish the build, review, PR and merge; provisional 1.261.0 and migration 00350: whoever merges second renumbers.
 
 ### Companion: Connect + fill note on the right person (1.260.1, companion 1.25.4)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/connect-right-person (stands on claude/tonight-dec-23, PR 253)
+- Branch: claude/connect-right-person
 - Touches: extension/linkedin-companion (sidepanel.js, panel.js, connect/), docs/features.md
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: built, reviewed, being tested once more against inviting the wrong person
-- Next: PR and merge after PR 253, server at once.
+- Next: PR and merge, server at once.
