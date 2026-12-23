@@ -8,8 +8,9 @@
 // While a search runs its page is kept as it was left when you go elsewhere,
 // its tab orange until the search ends (1.204.0); closing that tab stops it.
 // It searches by the company's saved LinkedIn page (LinkedIn's number for the
-// company: the one HyPlug keeps, else read from the page, companyNumber.ts), and from the click on Find HR people it always ends with the
-// search or a message (1.240.0, FindHRStart).
+// company: the one HyPlug keeps, else read from the page, companyNumber.ts),
+// and from the click on Find HR people it always ends with the search or a
+// message (1.240.0, FindHRStart).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 

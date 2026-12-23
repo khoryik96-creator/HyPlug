@@ -22,6 +22,7 @@ number is not the top one here.
 ## 1.254.3
 
 - HyPlug now remembers a company on LinkedIn once it has read its page, so Find HR, Job leads and contact checks start faster and keep working when LinkedIn redraws company pages. If Find HR finds nobody, a button checks the company's LinkedIn page again.
+
 ## 1.254.1
 
 - Find HR people and Job leads work again on LinkedIn's newer company pages, which they said "did not finish loading". Update the LinkedIn companion to 1.25.3 (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. Problems now puts the latest LinkedIn problem first.
