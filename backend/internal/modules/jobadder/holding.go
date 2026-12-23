@@ -9,7 +9,7 @@ package jobadder
 // makes live what was held, through the same import functions and rules as
 // a plain run (each found or made once, HyPlug's Bin respected, nothing
 // fires), puts held invoices on their jobs, and ends the hold. What someone
-// left out of it on the Waiting list (00342) stays held, with what hangs off
+// left out of it on the Waiting list (00348) stays held, with what hangs off
 // it, for a release after it is put back: the hold ends all the same, and an
 // import never makes live what still waits.
 

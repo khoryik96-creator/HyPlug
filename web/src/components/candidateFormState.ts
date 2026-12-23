@@ -57,6 +57,9 @@ export const FIELD_PATHS: Record<keyof CandidateFormState, string> = {
   certifications: "certifications",
 };
 
+/** The problems a box shows beside itself: each input's, and the two the API names whole when a mandatory one is left empty. */
+export const SHOWN_FIELDS: readonly string[] = [...Object.values(FIELD_PATHS), "workAuthorization", "noticePeriod"];
+
 export function formFromCandidate(c: Candidate): CandidateFormState {
   return {
     firstName: c.firstName,
@@ -131,6 +134,21 @@ export function toUpdateBody(f: CandidateFormState, version: number): Schemas["C
     skills: f.skills,
     certifications: f.certifications,
   };
+}
+
+/** Someone not in HyPlug yet, added by hand: nothing known but what is given. */
+export function emptyCandidateForm(known: Partial<CandidateFormState> = {}): CandidateFormState {
+  return {
+    firstName: "", lastName: "", email: "", phone: "", altEmail: "", altPhone: "", linkedinUrl: "", nationality: "", residenceCountry: "",
+    waStatus: "", waBasis: "", waNote: "", noticeValue: "", noticeUnit: "month", industry: "", specialization: "",
+    currentTitle: "", currentCompany: "", location: "", source: "", tags: [], skills: [], certifications: [], ...known,
+  };
+}
+
+/** The POST body of a new candidate: only what was filled in, so the API names a mandatory one left out. */
+export function toCreateBody(f: CandidateFormState): Schemas["CandidateCreate"] {
+  const said = Object.entries(toUpdateBody(f, 0)).filter(([key, value]) => key !== "version" && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0));
+  return { ...Object.fromEntries(said), firstName: f.firstName.trim(), joinExisting: false };
 }
 
 /**

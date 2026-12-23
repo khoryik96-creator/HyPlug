@@ -60,7 +60,7 @@ type CountJobadderWaitingBucketsRow struct {
 // Settings › JobAdder import's Waiting list (1.254.0): the companies,
 // contacts, jobs and placements waiting in the archive until made live
 // (held, and the contacts an earlier triage kept back), and those someone
-// left out of it (set_aside_at), as edited since (00342). Never
+// left out of it (set_aside_at), as edited since (00348). Never
 // jobadder_record_pay: pay and fees are not read here. Run inside a
 // tenant-scoped transaction.
 // The contacts waiting (or left out) in each bucket, by their score of the

@@ -430,3 +430,24 @@ SELECT id, name, website FROM company
 WHERE binned_at IS NULL AND CASE WHEN @by_id::boolean THEN id = ANY(@ids::text[])
   ELSE name_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w)) END
 ORDER BY name_key, id LIMIT @max_rows;
+
+-- LinkedIn's number for a company, kept by the LinkedIn page it was read from (00343, 1.254.9).
+-- name: GetLinkedinNumber :one
+SELECT * FROM company_linkedin_number WHERE page = @page;
+
+-- name: LockLinkedinNumber :one
+SELECT * FROM company_linkedin_number WHERE page = @page FOR UPDATE;
+
+-- The first number read from a page (no row: someone kept one already).
+-- name: InsertLinkedinNumber :one
+INSERT INTO company_linkedin_number (tenant_id, page, linkedin_company_id, linkedin_name)
+VALUES (app_current_tenant(), @page, @linkedin_company_id, sqlc.narg(linkedin_name))
+ON CONFLICT (tenant_id, page) DO NOTHING
+RETURNING *;
+
+-- Read again: the newest read of the page is right. The same number read without a name keeps the name noted before.
+-- name: UpdateLinkedinNumber :one
+UPDATE company_linkedin_number SET linkedin_company_id = @linkedin_company_id, read_at = now(),
+  linkedin_name = coalesce(sqlc.narg(linkedin_name), CASE WHEN linkedin_company_id = @linkedin_company_id THEN linkedin_name END)
+WHERE page = @page
+RETURNING *;

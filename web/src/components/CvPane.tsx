@@ -101,6 +101,7 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
       {!doc ? <p className="muted">Loading…</p> : isPdf && view === "original" ? <Original key={doc.id} doc={doc} /> : marking ? null : (
         <>
           {doc.pdfStatus === "queued" && <p className="muted small" role="status">Making a preview of the Word file… its text meanwhile:</p>}
+          {doc.pdfStatus === "failed" && isWord(doc) && <p className="muted small">No preview of this Word file could be made, so this is its text. Download the Word file to see it as it looks.</p>}
           <pre className="extracted">{doc.extractedText ?? doc.errorMessage ?? "No text has been read from this file yet."}</pre>
         </>
       )}

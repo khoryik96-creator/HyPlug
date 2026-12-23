@@ -12,6 +12,8 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/htmlstyles"
 )
 
 var bannerIDRe = regexp.MustCompile(`^ebn_[0-9a-hjkmnp-tv-z]{26}$`)
@@ -34,7 +36,7 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 		"ul", "ol", "li", "blockquote", "h1", "h2", "h3", "h4", "hr", "font", "sub", "sup",
 		"table", "thead", "tbody", "tr", "td", "th")
 	p.AllowAttrs("href").OnElements("a")
-	p.AllowURLSchemes("http", "https", "mailto")
+	p.AllowURLSchemes("http", "https", "mailto", "tel")
 	p.RequireParseableURLs(true)
 	p.AddTargetBlankToFullyQualifiedLinks(true)
 	p.AllowAttrs("data-banner-id").Matching(bannerIDRe).OnElements("img")
@@ -53,17 +55,23 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	p.AllowAttrs("color", "face", "size").OnElements("font")
 	p.AllowAttrs("align").OnElements("p", "div", "td", "th")
 	p.AllowStyles("color", "background-color", "font-family", "font-size", "font-weight", "font-style",
-		"text-decoration", "text-align", "margin-left", "padding-left", "line-height").Globally()
+		"text-align", "margin-left", "padding-left", "line-height").Globally()
+	htmlstyles.Allow(p, []string{"text-decoration"})
 	p.AllowStyles("width", "max-width", "height").OnElements("img")
 	// A table of candidates (the composer's): its lines and spacing.
-	p.AllowStyles("border", "border-collapse", "padding", "vertical-align").OnElements("table", "td", "th")
+	p.AllowStyles("border-collapse", "padding", "vertical-align").OnElements("table", "td", "th")
 	// Each side's line too (1.228.1): Outlook keeps a sent table's lines that way (a cell's
 	// top and left "none", its bottom and right drawn), so a reply or forward had none inside.
-	p.AllowStyles("border-top", "border-right", "border-bottom", "border-left", "border-color", "border-style", "border-width").
-		OnElements("table", "td", "th")
+	p.AllowStyles("border-color", "border-style", "border-width").OnElements("table", "td", "th")
+	htmlstyles.Allow(p, []string{"border", "border-top", "border-right", "border-bottom", "border-left"}, "table", "td", "th")
+	// A signature's lines: one above or below a paragraph, and a rule in its own
+	// colour. The shorthands take a length, a line's style and a colour, nothing else.
+	htmlstyles.Allow(p, []string{"border-top", "border-bottom"}, "p", "div")
+	htmlstyles.Allow(p, []string{"border", "border-top"}, "hr")
 	// A column's width, as resized in the message (1.141.0): a style, and Outlook's attribute.
 	p.AllowStyles("width").OnElements("td", "th")
-	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th")
+	// A picture's too: Outlook on Windows goes by the attribute and draws one without it at full size.
+	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th", "img")
 	// A table's or cell's shading written as the background shorthand (as Outlook gives a
 	// message back, and HyPlug's salary table did before 1.208.2): a plain colour only,
 	// never a picture, a gradient or anything else the shorthand can carry.

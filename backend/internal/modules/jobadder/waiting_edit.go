@@ -1,6 +1,6 @@
 package jobadder
 
-// Editing a waiting record (00342): what Make live writes of it, kept beside
+// Editing a waiting record (00348): what Make live writes of it, kept beside
 // JobAdder's own record (edits), which is never changed. ApplyEdits
 // (domain_edits.go) is the one place that puts them into a record. The
 // companies and contacts it can be put on are in waiting_choices.go.

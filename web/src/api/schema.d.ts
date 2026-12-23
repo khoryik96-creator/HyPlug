@@ -903,7 +903,7 @@ export interface paths {
         put?: never;
         /**
          * Advanced search - filters and a boolean search of their CVs and profiles, newest first
-         * @description Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight.
+         * @description Every filter given must hold. The boolean (SAP AND (BW OR BPC) NOT internship, "project manager", manag*) is looked for in the candidate's CVs (each one read, not formatted ones) and in their profile (title, company, skills, tags, industry, specialization, location); a candidate is found when either matches. Each hit says where, with a snippet of the CV and the words to highlight. With a role, everyone found is ranked for it instead of newest first (1.254.8).
          */
         post: operations["searchCandidates"];
         delete?: never;
@@ -1792,6 +1792,32 @@ export interface paths {
         put?: never;
         /** Accept a suggestion (the company's detail is set) or dismiss it */
         post: operations["decideCompanySuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{companyId}/linkedin-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
+         * @description LinkedIn's number for a company never changes, so once the companion has read it from the company's LinkedIn page it is kept for the whole agency, with that page: Find HR, Job leads and the contacts' LinkedIn checks start from it instead of opening the page. Null when none was read from the page the company has now. For anyone who may do one of these (contacts:create, contacts:update or leads:manage).
+         */
+        get: operations["getCompanyLinkedinNumber"];
+        /**
+         * Keep LinkedIn's number for the company, as the companion just read it from the company's LinkedIn page
+         * @description companyUrl is the page it was read from: refused unless it is the page the company has now (or when that address is itself a number, another one). A number that differs from the one kept replaces it (the newest read of the page itself is right: LinkedIn may have merged two pages), and the audit log says from what to what. For the same people as reading it.
+         */
+        put: operations["keepCompanyLinkedinNumber"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2956,7 +2982,7 @@ export interface paths {
         put?: never;
         /**
          * Make a Word document's PDF copy (for previewing it), if it has none yet, or again after it failed
-         * @description Word CVs uploaded since previews began get one at once; this makes one for older ones. With again (a person asked: "Make the PDF again"), a copy that failed is made again, from a newly signed link. A PDF, or a document whose copy is made or being made, is left as it is.
+         * @description Word CVs uploaded since previews began get one at once; this makes one for older ones. With again (a person asked: "Make the PDF again"), a copy that failed, or one from before copies were compared with their Word file (1.254.10), is made again, from a newly signed link; the one there is served until the new one is saved. A PDF, or a document whose copy is made or being made, is left as it is.
          */
         post: operations["makeDocumentPdf"];
         delete?: never;
@@ -3665,6 +3691,23 @@ export interface paths {
         /** Save your email signature, added to the emails you write in Outlook Mail */
         put: operations["saveEmailSignature"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/email-signature/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a picture of your own for your signature (PNG, JPEG or GIF, up to 1 MB); it is not listed with the company's banners */
+        post: operations["addSignaturePicture"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6059,7 +6102,7 @@ export interface paths {
         };
         /**
          * Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads
-         * @description Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+         * @description Yours only (each person follows their own, as many as they like); with when each one's ads were last pulled.
          */
         get: operations["listLeadFollows"];
         put?: never;
@@ -6104,7 +6147,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way) */
+        /** Says a followed company's LinkedIn job ads were pulled now */
         post: operations["leadFollowPulled"];
         delete?: never;
         options?: never;
@@ -9292,6 +9335,8 @@ export interface components {
             boolean?: string;
             /** @description Part of where they are, when a place was asked for. */
             location?: string;
+            /** @description The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.8). */
+            role?: string;
         };
         AssistantAction: {
             kind: components["schemas"]["AssistantActionKind"];
@@ -10305,6 +10350,10 @@ export interface components {
             q?: string;
             /** @description Search by meaning: a role or what the person did ("talent acquisition", "headhunter for finance roles", "someone who hired engineers"). Those found are the best matches by meaning that pass the other filters, best first (at most 100; sort and paging do not apply), each with why. */
             meaning?: string;
+            /** @description The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole. */
+            role?: string;
+            /** @description With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.8). */
+            findRole?: boolean;
             /** @description Only the candidates in this folder (yours, or shared with you). */
             folderId?: string;
             /** @description AND, OR, NOT (or -word), ( ), "phrases", word*; words side by side must all appear. */
@@ -10342,7 +10391,7 @@ export interface components {
             limit: number;
             cursor?: components["schemas"]["CandidateId"];
             sort?: components["schemas"]["CandidateSort"];
-            /** @description With a sort other than newest, the nextOffset of the previous page. */
+            /** @description With a sort other than newest, or a role, the nextOffset of the previous page. */
             offset?: number;
             /** @description Return current and expected salaries (only for roles that may see them). Ask only when they are shown: each page with salaries is counted in the log of who was shown a salary. Without it (false unless given) both are null; expectedSalaryMax and sorting by salary still work, and such a page is counted too, with every candidate on it (being found, or the order, tells about their salaries). An export always has them, for roles that may see them. */
             includeSalary?: boolean;
@@ -10365,6 +10414,40 @@ export interface components {
             cvSnippet: string | null;
             /** @description With a search by meaning, why they were found. */
             why?: components["schemas"]["MeaningWhy"] | null;
+            /** @description With a role, how they stand to it; with a search by meaning for a role with a level, only when their level or job function put them lower. */
+            fit?: components["schemas"]["CandidateRoleFit"] | null;
+        };
+        /** @description How a candidate stands to the role a search is for (1.254.8), by the rule a job's possible candidates use. */
+        CandidateRoleFit: {
+            /**
+             * @description Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words.
+             * @enum {string}
+             */
+            held?: "now" | "similar" | "past" | "mentioned";
+            /** @description The title that is the role (not when only mentioned). */
+            title?: string;
+            /** @description When it was theirs: now, until 2019, or earlier (no dates). */
+            when?: string;
+            /** @description Three or more levels away, or in another job function: listed after everyone else, never among the best. */
+            apart: boolean;
+            /** @description How their title now differs from the role, when it does: "Far more senior and another job function". */
+            mismatch?: string;
+        };
+        /** @description How a search with a role was ranked (1.254.8). */
+        CandidateRanking: {
+            /** @description The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for. */
+            role: string;
+            /** @description How many of those found are for the role: listed first, best first. */
+            fits: number;
+            /** @description How many were put apart for their level or job function: listed after them. */
+            apart: number;
+            /** @description More matched than are ranked at once: these are the newest of them. */
+            more: boolean;
+            /**
+             * @description Whether meaning helped order them: reading, ask again in a moment for a closer order; unavailable, no meaning model on this server.
+             * @enum {string}
+             */
+            meaning: "ready" | "reading" | "unavailable";
         };
         /**
          * @description Use nextCursor for any sort. nextOffset remains available for older clients and as a fallback. name is A to Z (accents ignored), notice shortest first; unknown notice periods and salaries come last. updated_desc is the most recently updated first (the Updated column), updated_asc the longest untouched first. Salary sorts use monthly equivalents, ringgit first and each other currency together, and only for roles that may see salaries.
@@ -10372,7 +10455,7 @@ export interface components {
          */
         CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc" | "updated_desc" | "updated_asc";
         CandidateSearchPage: {
-            /** @description With a sort other than newest, pass as offset for the next page. */
+            /** @description With a sort other than newest, or a role, pass as offset for the next page. */
             nextOffset?: number | null;
             items: components["schemas"]["CandidateSearchHit"][];
             nextCursor: components["schemas"]["CandidateId"] | null;
@@ -10380,6 +10463,8 @@ export interface components {
             terms: string[];
             /** @description With a search by meaning, how it went and how it was read. */
             meaning?: components["schemas"]["MeaningOutcome"] | null;
+            /** @description With a role (given, or worked out), how those found were ranked for it; null otherwise. */
+            ranking?: components["schemas"]["CandidateRanking"] | null;
         };
         CandidatePage: {
             /** @description With a sort other than newest, pass as offset for the next page. */
@@ -11139,6 +11224,32 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        CompanyLinkedinNumber: {
+            /** @description The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case. */
+            companyUrl: string;
+            /** @description LinkedIn's number for the company. */
+            linkedinCompanyId: string;
+            /** @description The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first. */
+            linkedinCompanyName: string | null;
+            /**
+             * Format: date-time
+             * @description When it was last read from the page.
+             */
+            readAt: string;
+            /** @description Read over 180 days ago: read it again first; if that fails, this one is still good to use. */
+            due: boolean;
+        };
+        CompanyLinkedinNumberOrNone: {
+            kept: components["schemas"]["CompanyLinkedinNumber"] | null;
+        };
+        CompanyLinkedinNumberRead: {
+            /** @description The company page the companion read it from. */
+            companyUrl: string;
+            /** @description LinkedIn's number for the company. */
+            linkedinCompanyId: string;
+            /** @description The company's name as LinkedIn shows it. */
+            linkedinCompanyName?: string;
+        };
         CompanyCreate: {
             name: string;
             /** @description Defaults to client. */
@@ -11887,6 +11998,7 @@ export interface components {
             profileUrl: string;
         };
         ContactLinkedinChecksStarted: {
+            companyId: components["schemas"]["CompanyId"];
             /** @description The company's LinkedIn page, https://www.linkedin.com/company/.../ */
             companyUrl: string;
             /** @description The company's name in HyPlug: a role linked to no LinkedIn page may match it by name. */
@@ -12706,6 +12818,11 @@ export interface components {
             /** @description The PDF (base64); null when it failed. */
             pdfBase64: string | null;
             error: string | null;
+            /**
+             * @description True when a PDF was made but leaves part of the document out or hidden, so none is to be shown, also not one made before; false when it is right, or could not be made at all (a PDF made before stays). Left out by a worker from before 1.254.10, which did not compare the PDF with the document.
+             * @default false
+             */
+            refused: boolean;
         };
         DocumentTextExtractedJob: {
             documentId: components["schemas"]["DocumentId"];
@@ -13306,6 +13423,7 @@ export interface components {
             updatedAt: string | null;
         };
         EmailSignatureInput: {
+            /** @description As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters. */
             bodyHtml: string;
             version: number;
         };
@@ -15623,7 +15741,7 @@ export interface components {
         JobLeadId: string;
         LeadFollow: {
             companyId: components["schemas"]["CompanyId"];
-            /** @description LinkedIn's number for the company (its jobs search's f_C), once read; null before. */
+            /** @description LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does). */
             linkedinCompanyId: string | null;
             /** Format: date-time */
             lastPulledAt: string | null;
@@ -15634,7 +15752,7 @@ export interface components {
             items: components["schemas"]["LeadFollow"][];
         };
         LeadFollowPulled: {
-            /** @description LinkedIn's number for the company, as read for this pull (kept for the next). */
+            /** @description Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number. */
             linkedinCompanyId?: string;
         };
         LeadPeopleAsk: {
@@ -22904,6 +23022,61 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    getCompanyLinkedinNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK (kept is null when none was read yet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLinkedinNumberOrNone"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    keepCompanyLinkedinNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyLinkedinNumberRead"];
+            };
+        };
+        responses: {
+            /** @description Kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLinkedinNumber"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getCompanyBenefits: {
         parameters: {
             query?: never;
@@ -24961,7 +25134,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Make a copy that failed again. */
+                    /** @description Make again a copy that failed, or one never compared with its Word file. */
                     again?: boolean;
                 };
             };
@@ -26856,6 +27029,38 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    addSignaturePicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailBanner"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
         };
     };
     listEmailBanners: {

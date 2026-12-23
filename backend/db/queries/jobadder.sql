@@ -127,7 +127,7 @@ VALUES (app_current_tenant(), @entity, @jobadder_id, @record, @record_sha256, sq
 RETURNING id;
 
 -- edited_record, scored_as: worked out again from the record now kept, when
--- it is edited (the edits themselves stay: 00342).
+-- it is edited (the edits themselves stay: 00348).
 -- name: UpdateJobadderRecord :exec
 UPDATE jobadder_record SET record = @record, record_sha256 = @record_sha256, target_id = sqlc.narg(target_id),
   target_version = sqlc.narg(target_version), matched_by = sqlc.narg(matched_by), left_out = sqlc.narg(left_out),

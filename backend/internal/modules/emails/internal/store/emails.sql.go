@@ -194,7 +194,7 @@ func (q *Queries) ClearMailboxStates(ctx context.Context) error {
 }
 
 const deleteBanner = `-- name: DeleteBanner :execrows
-UPDATE email_banner SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
+UPDATE email_banner SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL AND NOT personal
 `
 
 func (q *Queries) DeleteBanner(ctx context.Context, id string) (int64, error) {
@@ -462,7 +462,7 @@ func (q *Queries) ForgetEmailCandidateApplications(ctx context.Context, ids []st
 }
 
 const getBanners = `-- name: GetBanners :many
-SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at FROM email_banner WHERE id = ANY($1::text[])
+SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal FROM email_banner WHERE id = ANY($1::text[])
 `
 
 // Banners an email shows, deleted ones too (they were in it when it was sent).
@@ -485,6 +485,7 @@ func (q *Queries) GetBanners(ctx context.Context, ids []string) ([]EmailBanner, 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.Personal,
 		); err != nil {
 			return nil, err
 		}
@@ -636,9 +637,9 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 }
 
 const insertBanner = `-- name: InsertBanner :one
-INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, created_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4, app_current_user())
-RETURNING id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at
+INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, personal, created_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user())
+RETURNING id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal
 `
 
 type InsertBannerParams struct {
@@ -646,6 +647,7 @@ type InsertBannerParams struct {
 	ContentType string
 	SizeBytes   int32
 	StorageKey  string
+	Personal    bool
 }
 
 func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) (EmailBanner, error) {
@@ -654,6 +656,7 @@ func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) (Ema
 		arg.ContentType,
 		arg.SizeBytes,
 		arg.StorageKey,
+		arg.Personal,
 	)
 	var i EmailBanner
 	err := row.Scan(
@@ -666,6 +669,7 @@ func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) (Ema
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Personal,
 	)
 	return i, err
 }
@@ -838,9 +842,10 @@ func (q *Queries) InsertWhatsAppTemplate(ctx context.Context, arg InsertWhatsApp
 }
 
 const listBanners = `-- name: ListBanners :many
-SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at FROM email_banner WHERE deleted_at IS NULL ORDER BY created_at, id LIMIT 100
+SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal FROM email_banner WHERE deleted_at IS NULL AND NOT personal ORDER BY created_at, id LIMIT 100
 `
 
+// The company's banners; a picture in a person's own signature is not one.
 func (q *Queries) ListBanners(ctx context.Context) ([]EmailBanner, error) {
 	rows, err := q.db.Query(ctx, listBanners)
 	if err != nil {
@@ -860,6 +865,7 @@ func (q *Queries) ListBanners(ctx context.Context) ([]EmailBanner, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.Personal,
 		); err != nil {
 			return nil, err
 		}

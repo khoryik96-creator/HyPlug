@@ -8,7 +8,7 @@ package jobadder
 // newer extraction in the archive and leaves the HyPlug record alone. One
 // found in HyPlug's Bin is not used and none is made beside it: it stays in
 // the archive with what hangs off it until restored, and a later run brings
-// them in then. One left out of Make live (00342) is not read by a release,
+// them in then. One left out of Make live (00348) is not read by a release,
 // nor made by the name what hangs off it gives: that waits with it (held),
 // and only a release makes live what waits, never an import.
 

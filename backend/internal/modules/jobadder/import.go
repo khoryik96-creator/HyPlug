@@ -68,7 +68,7 @@ type ImportCounts struct {
 	// InBin counts those only in the archive as they, or the company,
 	// contact or job they hang off, are in HyPlug's Bin (until restored).
 	// LeftOut counts those someone left out of Make live that an import
-	// met, and those kept waiting as what they hang off is left out (00342).
+	// met, and those kept waiting as what they hang off is left out (00348).
 	Companies struct {
 		Added, Matched, Unchanged int
 		InBin                     int // one in HyPlug's Bin: not used, none made beside it

@@ -1,6 +1,6 @@
 package jobadder
 
-// What a waiting record's edit form shows and takes (00342), as pure
+// What a waiting record's edit form shows and takes (00348), as pure
 // functions: money taken out of the texts shown (as in the record's
 // fields), the longest value of each field, a placement's own checks (a
 // company's, contact's and job's are their modules': Clients, Jobs), and

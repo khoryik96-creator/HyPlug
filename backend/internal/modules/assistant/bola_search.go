@@ -20,11 +20,13 @@ const (
 	maxSearchBoolean = 1000 // the advanced search's limit
 	maxSearchPlace   = 100
 	maxFolderName    = 100 // a folder's name, as the folders module takes it
+	maxSearchRole    = 100 // a job title
 )
 
 // searchAction is a search offer as kept: its boolean and place cleaned,
-// a name for a new folder of them, and a folder the recruiter named. None
-// without a boolean or a place to search by.
+// the role it is for (those found are ranked for it, 1.254.8; none given: the
+// search reads it from the boolean), a name for a new folder of them, and a
+// folder the recruiter named. None without a boolean or a place to search by.
 func searchAction(p api.AssistantProposal) (api.AssistantAction, bool) {
 	if p.Search == nil {
 		return api.AssistantAction{}, false
@@ -40,6 +42,9 @@ func searchAction(p api.AssistantProposal) (api.AssistantAction, bool) {
 	}
 	if place != "" {
 		s.Location = &place
+	}
+	if role := clipRunes(oneLine(deref(p.Search.Role)), maxSearchRole); role != "" {
+		s.Role = &role
 	}
 	name := clipRunes(oneLine(p.Text), maxFolderName)
 	if name == "" {

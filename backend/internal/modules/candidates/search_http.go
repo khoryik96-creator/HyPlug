@@ -46,9 +46,15 @@ func (h *HTTP) SearchCandidates(ctx context.Context, req api.SearchCandidatesReq
 		if hit.Why != nil {
 			out.Items[i].Why = nullable.NewNullableWithValue(*hit.Why)
 		}
+		if hit.Fit != nil {
+			out.Items[i].Fit = nullable.NewNullableWithValue(*hit.Fit)
+		}
 	}
 	if page.Meaning != nil {
 		out.Meaning = nullable.NewNullableWithValue(*page.Meaning)
+	}
+	if page.Ranking != nil {
+		out.Ranking = nullable.NewNullableWithValue(*page.Ranking)
 	}
 	return out, nil
 }
@@ -76,7 +82,7 @@ func strs[T ~string](in *[]T) []string {
 // FilterOf is an advanced search as the API takes it ("me" as an owner is the user).
 func FilterOf(b api.CandidateSearch, p authz.Principal) SearchFilter {
 	f := SearchFilter{
-		Query: blankNil(b.Q), Boolean: blankNil(b.Boolean), Meaning: blankNil(b.Meaning), Location: blankNil(b.Location),
+		Query: blankNil(b.Q), Boolean: blankNil(b.Boolean), Meaning: blankNil(b.Meaning), Role: blankNil(b.Role), FindRole: b.FindRole != nil && *b.FindRole, Location: blankNil(b.Location),
 		Availability: strs(b.Availability), WorkKinds: strs(b.WorkAuthorization), Nationality: strs(b.Nationality),
 		Residence: strs(b.Residence), Sources: strs(b.Source), Industries: strs(b.Industry), Skills: strs(b.Skills), Tags: strs(b.Tags),
 		Specializations: strs(b.Specialization), Certifications: strs(b.Certifications),

@@ -1,4 +1,4 @@
--- Changing the Waiting list (00342): a waiting record's edits, and leaving
+-- Changing the Waiting list (00348): a waiting record's edits, and leaving
 -- records out of Make live or putting them back. Run inside a tenant-scoped
 -- transaction that holds LockJobadderWaitingChanges, then LockJobadderWaiting
 -- (and has found no run queued or running). A record waits when it is held

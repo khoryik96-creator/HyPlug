@@ -38,6 +38,19 @@ func Prune(ctx context.Context, db Querier, keep time.Duration) (int, error) {
 	}
 }
 
+// Tenants lists the companies with a job of any kind and status in the last
+// KeepFinished (ids only), for upkeep that goes company by company: every
+// company in use, as reading its candidates by meaning (meaning.sweep) alone
+// queues one every few minutes. The job table is the one table of every
+// company's that has no row-level security, for the workers.
+func Tenants(ctx context.Context, db Querier) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT DISTINCT tenant_id FROM job ORDER BY tenant_id`)
+	if err != nil {
+		return nil, fmt.Errorf("listing companies with jobs: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // KindStatus is a company's jobs of one kind.
 type KindStatus struct {
 	Kind                             string
