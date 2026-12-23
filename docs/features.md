@@ -2630,9 +2630,9 @@ name (or press **Find leads**, the briefcase icon, on their page), pick one of
 the CVs they sent (a formatted CV is not offered, one not read yet cannot be
 picked), and optionally a target role, the places (Malaysia, Singapore,
 Indonesia, the Philippines, Brunei, Thailand, Vietnam, **APAC** for the whole
-region, any other country from **+ Add a country**, your starred ones first,
-or a city typed in; 12 places at most, the internet searched for the first 3),
-the sites (JobStreet, LinkedIn Jobs,
+region, any other country from **+ Add a country** (type its name and pick
+it; your starred ones are first), or a city typed in; 12 places at most, the
+internet searched for the first 3), the sites (JobStreet, LinkedIn Jobs,
 Monster/Foundit, Indeed, Glassdoor, Hiredly, JobsDB, MyCareersFuture,
 Kalibrr, company careers pages, other sites), and under **More options**
 notes about the candidate, an industry, how many results (20, 40 or 60) and
