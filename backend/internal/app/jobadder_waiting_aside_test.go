@@ -290,3 +290,48 @@ func TestChangesToTheJobAdderWaitingListAreAllOrNothing(t *testing.T) {
 	assert.Equal(t, 2, leftOutNow())
 	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id = $1 AND action LIKE 'jobadder.%'`, other.ID), "they changed nothing")
 }
+
+// A run being asked for and a change to the list never pass each other: the
+// second waits until the first is kept, and then sees it.
+func TestAChangeToTheJobAdderWaitingListAndARunTakeTurns(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.holdJobAdder(tenant.ID, waitingAccount(), false)
+	require.NoError(t, err)
+	mei := map[string]any{"entity": "contacts", "ids": []string{waitingID(t, tenant.ID, "contacts", "1103")}}
+	// asked is a request made while someone else's change or run (sql) is not kept yet: it waits for that.
+	asked := func(path string, body map[string]any, sql ...string) *response {
+		ctx := context.Background()
+		tx, err := testutil.Current.Admin.Begin(ctx)
+		require.NoError(t, err)
+		defer func() { _ = tx.Rollback(ctx) }()
+		for _, q := range append([]string{`SELECT pg_advisory_xact_lock(hashtextextended('hp.jobadder-waiting:' || $1, 0))`}, sql...) {
+			_, err = tx.Exec(ctx, q, tenant.ID)
+			require.NoError(t, err)
+		}
+		done := make(chan *response, 1)
+		go func() { done <- a.request(http.MethodPost, path, admin, body) }()
+		select {
+		case res := <-done:
+			assert.Fail(t, "it did not wait", "%s: %d %s", path, res.Status, res.Body)
+			return res
+		case <-time.After(400 * time.Millisecond):
+		}
+		require.NoError(t, tx.Commit(ctx))
+		return <-done
+	}
+
+	res := asked(waitingPath+"/leave-out", mei)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	runs := "/v1/jobadder/transfer/runs"
+	run := asked(runs, map[string]any{"action": "release"})
+	require.Equal(t, http.StatusAccepted, run.Status, "%s", run.Body)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.Empty(t, recordTarget(t, tenant.ID, "contacts", "1103"), "left out first: not made live")
+
+	res = asked(waitingPath+"/put-back", mei, `INSERT INTO jobadder_transfer_run (tenant_id, action, started_by) VALUES ($1, 'release', 'usr_x')`)
+	require.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
+	assert.Equal(t, api.ErrorCodeJOBADDERTRANSFERBUSY, res.Error().Error.Code, "a run asked for meanwhile is seen")
+}
