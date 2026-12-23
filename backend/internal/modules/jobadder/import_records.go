@@ -84,6 +84,16 @@ func (r rec) countWaiting(held, leftOut *int) {
 	*held++
 }
 
+// countWaitingWith counts a record kept waiting with the company or job it
+// hangs off: as that is left out (aside), or as it waits for the next Make
+// live itself (put back after one: only an import meets it).
+func (im *importer) countWaitingWith(aside bool, held, with *int) {
+	if aside || im.releasing {
+		held = with
+	}
+	*held++
+}
+
 // outcome is the HyPlug record a JobAdder one is (or why it is not).
 type outcome struct {
 	target    *string
@@ -185,7 +195,7 @@ func (r rec) unchanged() bool {
 // targets are the HyPlug records of some JobAdder ids of an entity, and
 // which are in HyPlug's Bin or hang off one there (only in the archive as
 // such this run, or brought over by an earlier run and binned since):
-// nothing is put on those.
+// nothing is put on those, nor on a job deleted for good since.
 func (im *importer) targets(ctx context.Context, tx pgx.Tx, q *store.Queries, entity string, ids []string) (map[string]string, map[string]bool, error) {
 	found, inBin := map[string]string{}, map[string]bool{}
 	if len(ids) == 0 {
@@ -208,10 +218,16 @@ func (im *importer) targets(ctx context.Context, tx pgx.Tx, q *store.Queries, en
 	if err != nil {
 		return nil, nil, err
 	}
+	var there map[string]bool
+	if entity == "jobs" {
+		if there, err = im.s.deps.Jobs.JobsThere(ctx, tx, made); err != nil {
+			return nil, nil, err
+		}
+	}
 	for jobadderID, id := range found {
-		if binned[id] {
+		if gone := entity == "jobs" && !there[id]; binned[id] || gone {
 			delete(found, jobadderID)
-			inBin[jobadderID] = true
+			inBin[jobadderID] = binned[id]
 		}
 	}
 	return found, inBin, nil

@@ -2,9 +2,10 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
-import { ok, renderWithClient } from "../../test-utils";
+import { failure, ok, renderWithClient } from "../../test-utils";
 import { WaitingList } from "./WaitingList";
-import { ARIF, DANA, dialogsWork, id, type Item, item, type List, list, MEI, NORTHWIND, queries, type Query, serve } from "./waitingFixtures";
+import { ARIF, CONTACT, DANA, dialogsWork, id, type Item, item, type List, list, MEI, NORTHWIND, queries, type Query, serve } from "./waitingFixtures";
+import { waitingKey } from "./waitingQuery";
 
 beforeAll(dialogsWork);
 afterEach(() => {
@@ -21,6 +22,30 @@ describe("the JobAdder Waiting list", () => {
     renderWithClient(<WaitingList running={false} holding />);
     await waitFor(() => { expect(screen.queryByRole("region", { name: "Waiting list" })).toBeNull(); }, { timeout: 5000 });
     expect(get).toHaveBeenCalled();
+  });
+
+  it("keeps the list, and a form open in it, when it cannot be read again", async () => {
+    serve(undefined, () => CONTACT);
+    const { client } = renderWithClient(<WaitingList running={false} holding />);
+    fireEvent.click(await screen.findByRole("button", { name: "Dana Lim" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Edit" }));
+    fireEvent.change(within(dialog).getByLabelText("Position"), { target: { value: "HR Director" } });
+    vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(failure("INTERNAL", "Something went wrong.", {}, 500))) as never);
+    await client.invalidateQueries({ queryKey: waitingKey });
+    expect(await screen.findAllByText("Something went wrong.")).toHaveLength(1); // said once
+    expect(within(dialog).getByLabelText<HTMLInputElement>("Position").value).toBe("HR Director");
+    expect(screen.getByRole("tab", { name: "Contacts 55" })).toBeTruthy();
+  });
+
+  it("says that nothing goes live before Make live only while that is so", async () => {
+    serve();
+    const { rerender } = renderWithClient(<WaitingList running={false} holding />);
+    const waiting = await shown();
+    expect(waiting.textContent).toContain("Nothing goes into HyPlug until you press Make live.");
+    rerender(<WaitingList running={false} holding={false} />);
+    expect(waiting.textContent).not.toContain("Nothing goes into HyPlug until");
+    expect(waiting.textContent).toContain("what is new in a later upload goes live by itself, unless its company or job waits here.");
   });
 
   it("lists the contacts with their bucket and why, and each kind with its count", async () => {

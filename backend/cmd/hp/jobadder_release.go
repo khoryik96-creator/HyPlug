@@ -84,7 +84,7 @@ func printJobAdderReleased(w io.Writer, dry, triage bool, r jobadder.Released) {
 		_, _ = fmt.Fprintf(w, "                  (archive only: restore it from the Bin and run the import again to bring them in)\n")
 	}
 	printJobAdderLeftOut(w, "by someone on the Waiting list", r.LeftOut)
-	printJobAdderLeftOut(w, "waiting with the company or job left out", [4]int{co.LeftOut, ct.LeftOut, j.LeftOut, pl.LeftOut})
+	printJobAdderLeftOut(w, "waiting with the company or job left out", [4]int{0, ct.LeftOutWith, j.LeftOutWith, pl.LeftOutWith})
 	if pl.FeesUnread > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d with a salary or fee HyPlug cannot hold as written (kept in the archive, not counted)\n", pl.FeesUnread)
 	}

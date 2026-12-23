@@ -12,9 +12,11 @@ export interface Picked {
  * input (for Field). `queryKey` identifies the search in the cache. With
  * `add`, the last choice adds a record by what is typed (`add.label(text)`).
  * `browse`: a few are listed before anything is typed (`search("")`), for a
- * short list nobody knows by heart (a company's contacts).
+ * short list nobody knows by heart (a company's contacts). Enter while they are
+ * listed chooses the only one, and never submits the form around with nothing
+ * chosen. `onTyped` is told what is typed and not chosen from yet.
  */
-export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, browse = false, ...aria }: {
+export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, browse = false, onTyped, ...aria }: {
   id?: string;
   value: Picked | null;
   onChange: (picked: Picked | null) => void;
@@ -24,6 +26,7 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
   noMatch: string;
   add?: { label: (text: string) => string; onAdd: (text: string) => void } | undefined;
   browse?: boolean;
+  onTyped?: (text: string) => void;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }) {
@@ -36,6 +39,8 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
     enabled: value === null && listed,
   });
 
+  const choose = (r: Picked) => { setQ(""); onChange({ id: r.id, name: r.name }); };
+
   if (value) {
     return (
       <div className="row">
@@ -46,11 +51,17 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
   }
   return (
     <div>
-      <input id={id} {...aria} placeholder={placeholder} value={q} onChange={(e) => { setQ(e.target.value); }} />
+      <input id={id} {...aria} placeholder={placeholder} value={q} onChange={(e) => { setQ(e.target.value); onTyped?.(e.target.value); }}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !listed) return;
+          e.preventDefault();
+          const only = results.data?.length === 1 && !add && !e.nativeEvent.isComposing ? results.data[0] : undefined;
+          if (only) choose(only);
+        }} />
       {listed && (
         <div className="picker-results">
           {results.data?.map((r) => (
-            <button key={r.id} type="button" className="link" onClick={() => { setQ(""); onChange({ id: r.id, name: r.name }); }}>
+            <button key={r.id} type="button" className="link" onClick={() => { choose(r); }}>
               {r.name}{r.detail ? <span className="muted"> · {r.detail}</span> : null}
             </button>
           ))}

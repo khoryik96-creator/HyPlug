@@ -32,6 +32,12 @@ export const ofView = (key: readonly unknown[] | undefined, view: View) => key?.
 /** How many wait of each kind and bucket: they come with every page, and this is the Contacts tab's first, read once for all. */
 export const useWaitingCounts = () => useQuery(waitingQuery("contacts", "waiting", "", "", 0));
 
+/** How many of those waiting stay in the archive at a Make live as their company or job is left out (asked for once one is). */
+export const useWaitingStaying = (enabled: boolean) => useQuery({
+  queryKey: [...waitingKey, "staying"], staleTime: 30_000, enabled,
+  queryFn: async () => unwrap(await api.GET("/v1/jobadder/transfer/waiting/staying")),
+});
+
 export const recordKey = (id: string) => [...waitingKey, "record", id] as const;
 
 /** The Waiting list read again after a change. One refused: the page too, as a run may have started, or a Make live ended. */

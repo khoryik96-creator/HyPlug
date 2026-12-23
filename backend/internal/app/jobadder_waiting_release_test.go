@@ -67,7 +67,8 @@ func TestWhatWasLeftOutOfMakeLiveGoesLiveOncePutBack(t *testing.T) {
 	assert.Equal(t, "0|0|0|0|0", liveFromJobAdder(t, tenant.ID))
 	assert.Equal(t, [4]int{1, 1, 0, 0}, dry.LeftOut)
 	assert.Equal(t, [5]int{1, 0, 1, 1, 1}, [5]int{dry.Counts.Companies.Added, dry.Counts.Contacts.Added, dry.Counts.Jobs.Added, dry.Counts.Placements.Added, dry.Counts.Invoices.Updated})
-	assert.Equal(t, [3]int{1, 1, 1}, [3]int{dry.Counts.Contacts.LeftOut, dry.Counts.Jobs.LeftOut, dry.Counts.Placements.LeftOut}, "waiting with their company")
+	assert.Equal(t, [3]int{1, 1, 1}, [3]int{dry.Counts.Contacts.LeftOutWith, dry.Counts.Jobs.LeftOutWith, dry.Counts.Placements.LeftOutWith}, "waiting with their company")
+	assert.Equal(t, [3]int{}, [3]int{dry.Counts.Contacts.LeftOut, dry.Counts.Jobs.LeftOut, dry.Counts.Placements.LeftOut}, "a release reads none left out itself")
 	run := a.request(http.MethodPost, "/v1/jobadder/transfer/runs", admin, map[string]any{"action": "release"})
 	require.Equal(t, http.StatusAccepted, run.Status, "%s", run.Body)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
@@ -76,22 +77,30 @@ func TestWhatWasLeftOutOfMakeLiveGoesLiveOncePutBack(t *testing.T) {
 	assert.Equal(t, "Lorry Driver, none", adminText(t, `SELECT title || ', ' || coalesce(contact_id, 'none') FROM job_order WHERE id = $1`, driver))
 
 	// A newer export makes nothing live of what waits, put back or not.
-	counts, err := a.importJobAdder(tenant.ID, twoClients("https://new.northwind.example"), false)
+	newer := twoClients("https://new.northwind.example")
+	newer.List("contacts", "/contacts", "/contacts?Limit=100&Offset=100", []string{"1103"}, []string{ // new, at the company left out
+		`{"contactId":1103,"firstName":"Mei","lastName":"Tan","company":{"companyId":1001}}`})
+	counts, err := a.importJobAdder(tenant.ID, newer, false)
 	require.NoError(t, err)
 	assert.False(t, counts.Holding, "Make live ended the hold")
 	assert.Equal(t, "1|0|1|1|1", liveFromJobAdder(t, tenant.ID))
-	assert.Equal(t, [2]int{1, 1}, [2]int{counts.Companies.LeftOut, counts.Contacts.LeftOut})
+	assert.Equal(t, [2]int{1, 1}, [2]int{counts.Companies.LeftOut, counts.Contacts.LeftOut}, "left out themselves: Northwind, Arif")
+	assert.Equal(t, [2]int{1, 1}, [2]int{counts.Contacts.Held, counts.Contacts.LeftOutWith}, "Dana waits still, and Mei with her company, which is left out")
 	a.putBack(admin, northwind)
 	a.putBack(admin, arif)
-	_, err = a.importJobAdder(tenant.ID, twoClients("https://newest.northwind.example"), false)
+	newest := twoClients("https://newest.northwind.example")
+	newest.List("contacts", "/contacts", "/contacts?Limit=100&Offset=100", []string{"1104"}, []string{ // new, at a company put back that waits
+		`{"contactId":1104,"firstName":"Farah","lastName":"Aziz","company":{"companyId":1001}}`})
+	counts, err = a.importJobAdder(tenant.ID, newest, false)
 	require.NoError(t, err)
 	assert.Equal(t, "1|0|1|1|1", liveFromJobAdder(t, tenant.ID), "only a Make live does")
+	assert.Equal(t, [2]int{3, 0}, [2]int{counts.Contacts.Held, counts.Contacts.LeftOutWith}, "nothing is left out any more: they wait")
 	l, _ := a.waiting(admin, url.Values{"entity": {"contacts"}})
-	assert.Equal(t, api.JobadderWaitingCounts{Companies: 1, Contacts: 2, Jobs: 1, Placements: 1}, l.Counts)
+	assert.Equal(t, api.JobadderWaitingCounts{Companies: 1, Contacts: 4, Jobs: 1, Placements: 1}, l.Counts)
 
 	// Made live again (the command): the company, with all that waited for it, and the job given its contact.
 	released := a.releaseJobAdder(tenant.ID, false)
-	assert.Equal(t, "2|2|2|2|2", liveFromJobAdder(t, tenant.ID))
+	assert.Equal(t, "2|4|2|2|2", liveFromJobAdder(t, tenant.ID))
 	assert.Equal(t, 1, released.Counts.Jobs.Relinked)
 	assert.Equal(t, recordTarget(t, tenant.ID, "contacts", "1102"), adminText(t, `SELECT coalesce(contact_id, 'none') FROM job_order WHERE id = $1`, driver))
 	assert.Equal(t, recordTarget(t, tenant.ID, "companies", "1001")+" "+recordTarget(t, tenant.ID, "contacts", "1101"),
@@ -213,8 +222,8 @@ func TestEveryReaderOfAJobAdderRecordReadsItAsEdited(t *testing.T) {
 	files, err := filepath.Glob("../../db/queries/jobadder*.sql")
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
-	allowed := map[string]bool{"GetJobadderWaiting": true, "JobadderHeldRecords": true, // sent; the release's
-		"JobadderCompanyNamesSetAside": true, "JobadderWithCompanies": true} // beside its edited name, the one its contacts and jobs give
+	allowed := map[string]bool{"GetJobadderWaiting": true, "JobadderHeldRecords": true, "JobadderEditsNaming": true, // sent; the release's; to put a moved edit in
+		"JobadderCompanyNamesSetAside": true, "JobadderStayingWith": true} // beside its edited name, the one its contacts and jobs give
 	comments, edited := regexp.MustCompile(`--[^\n]*`), regexp.MustCompile(`coalesce\((\w+\.)?edited_record, (\w+\.)?record\)`)
 	alone, read := regexp.MustCompile(`(^|[^\w@])(\w+\.)?record\b`), 0
 	for _, f := range files {
@@ -244,10 +253,10 @@ func TestTheWaitingEditsMigrationWritesNoRecordAgain(t *testing.T) {
 	ctx := t.Context()
 	admin := testutil.Current.Admin
 	_, err := admin.Exec(ctx, `CREATE SCHEMA waiting_edits_upgrade;
-		CREATE TABLE waiting_edits_upgrade.jobadder_record (id text PRIMARY KEY, entity text NOT NULL, record text NOT NULL, target_id text, left_out text);
-		INSERT INTO waiting_edits_upgrade.jobadder_record SELECT 'jar_' || lpad(n::text, 5, '0'), 'contacts', '{"contactId":' || n || ',"firstName":"Dana","lastName":"Lim"}', NULL,
+		CREATE TABLE waiting_edits_upgrade.jobadder_record (id text PRIMARY KEY, tenant_id text NOT NULL DEFAULT 'ten_x', entity text NOT NULL, record text NOT NULL, target_id text, left_out text);
+		INSERT INTO waiting_edits_upgrade.jobadder_record (id, entity, record, target_id, left_out) SELECT 'jar_' || lpad(n::text, 5, '0'), 'contacts', '{"contactId":' || n || ',"firstName":"Dana","lastName":"Lim"}', NULL,
 			CASE n % 3 WHEN 0 THEN 'held' WHEN 1 THEN 'triaged' ELSE 'no_company' END FROM generate_series(1, 300) n;
-		INSERT INTO waiting_edits_upgrade.jobadder_record VALUES ('jar_live', 'companies', '{"companyId":1001,"name":"Northwind Trading"}', 'comp_x', NULL)`)
+		INSERT INTO waiting_edits_upgrade.jobadder_record (id, entity, record, target_id, left_out) VALUES ('jar_live', 'companies', '{"companyId":1001,"name":"Northwind Trading"}', 'comp_x', NULL)`)
 	require.NoError(t, err)
 	u, err := url.Parse(testutil.Current.AdminURL)
 	require.NoError(t, err)

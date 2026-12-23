@@ -7679,6 +7679,13 @@ class JobadderWaitingBuckets(BaseModel):
     unsorted: int
 
 
+class JobadderWaitingStaying(BaseModel):
+    contacts: int
+    jobs: int
+    placements: int
+    buckets: JobadderWaitingBuckets
+
+
 class JobadderWaitingStays(StrEnum):
     in_bin = "in_bin"
     no_company = "no_company"

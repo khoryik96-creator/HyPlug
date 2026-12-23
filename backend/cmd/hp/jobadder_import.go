@@ -111,7 +111,8 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 			co.InBin, ct.InBin, j.InBin, pl.InBin, inv.InBin)
 		_, _ = fmt.Fprintf(w, "                  (archive only: restore it from the Bin and run the import again to bring them in)\n")
 	}
-	printJobAdderLeftOut(w, "left out of Make live, or waiting for what is", [4]int{co.LeftOut, ct.LeftOut, j.LeftOut, pl.LeftOut})
+	printJobAdderLeftOut(w, "by someone on the Waiting list", [4]int{co.LeftOut, ct.LeftOut, j.LeftOut, pl.LeftOut})
+	printJobAdderLeftOut(w, "waiting with the company or job left out", [4]int{0, ct.LeftOutWith, j.LeftOutWith, pl.LeftOutWith})
 	if pl.FeesUnread > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d with a salary or fee HyPlug cannot hold as written (kept in the archive, not counted)\n", pl.FeesUnread)
 	}

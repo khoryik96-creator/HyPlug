@@ -64,6 +64,15 @@ func (h *HTTP) CheckJobadderLeaveOut(ctx context.Context, req api.CheckJobadderL
 		Invoices: w.Invoices, JobsWithoutContact: w.JobsWithoutContact}, nil
 }
 
+// GetJobadderWaitingStaying handles GET /v1/jobadder/transfer/waiting/staying.
+func (h *HTTP) GetJobadderWaitingStaying(ctx context.Context, _ api.GetJobadderWaitingStayingRequestObject) (api.GetJobadderWaitingStayingResponseObject, error) {
+	n, err := h.svc.StayingWithLeftOut(ctx, authz.MustFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetJobadderWaitingStaying200JSONResponse{Contacts: n.Contacts, Jobs: n.Jobs, Placements: n.Placements, Buckets: waitingBuckets(n.Buckets)}, nil
+}
+
 // LeaveOutJobadderWaiting handles POST /v1/jobadder/transfer/waiting/leave-out.
 func (h *HTTP) LeaveOutJobadderWaiting(ctx context.Context, req api.LeaveOutJobadderWaitingRequestObject) (api.LeaveOutJobadderWaitingResponseObject, error) {
 	n, change, err := h.svc.LeaveOut(ctx, authz.MustFromContext(ctx), chosenFromAPI(*req.Body))

@@ -106,6 +106,7 @@ type atCompany struct {
 	id    string
 	inBin bool // in HyPlug's Bin (found there now, or found or made by an earlier run and binned since): nothing is put on it
 	waits bool // left out of Make live, or waiting itself: what hangs off it waits too
+	aside bool // it waits as it is left out
 }
 
 // companyOf is the HyPlug company of a reference: the one its record was,
@@ -125,7 +126,7 @@ func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	}
 	var err error
 	if ref.InHyPlug() {
-		at, err = im.companyChosen(ctx, tx, ref.ID)
+		at, err = im.companyLive(ctx, tx, ref.ID)
 	} else {
 		at, err = im.companyGiven(ctx, tx, q, ref)
 	}
@@ -140,14 +141,15 @@ func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	return at, nil
 }
 
-// companyChosen is a company in HyPlug someone put a waiting record on.
-func (im *importer) companyChosen(ctx context.Context, tx pgx.Tx, id string) (atCompany, error) {
+// companyLive is a company in HyPlug: one JobAdder's was made live as, or
+// one someone put a waiting record on.
+func (im *importer) companyLive(ctx context.Context, tx pgx.Tx, id string) (atCompany, error) {
 	binned, err := im.s.deps.Bin.InBin(ctx, tx, []string{id})
 	if err != nil || binned[id] {
 		return atCompany{inBin: binned[id]}, err
 	}
 	there, err := im.s.deps.Clients.CompaniesNamed(ctx, tx, []string{id})
-	if err != nil || len(there) == 0 { // merged or deleted since
+	if err != nil || len(there) == 0 { // deleted for good since (one merged is the one kept: MoveCompany)
 		return atCompany{}, err
 	}
 	return atCompany{id: id}, nil
@@ -163,15 +165,11 @@ func (im *importer) companyGiven(ctx context.Context, tx pgx.Tx, q *store.Querie
 	var old *store.JobadderRecordsNamedRow
 	if len(rows) > 0 {
 		old = &rows[0]
-		if t := old.TargetID; t != nil {
-			binned, err := im.s.deps.Bin.InBin(ctx, tx, []string{*t})
-			if err != nil || binned[*t] {
-				return atCompany{inBin: binned[*t]}, err
-			}
-			return atCompany{id: *t}, nil
+		if old.TargetID != nil {
+			return im.companyLive(ctx, tx, *old.TargetID)
 		}
 		if ptr(old.LeftOut) == Held {
-			return atCompany{waits: true}, nil
+			return atCompany{waits: true, aside: old.SetAside}, nil
 		}
 		if own := ReadCompany([]byte(old.Record)); own.Name != nil { // found in the Bin before: as it is there now
 			c = own
@@ -179,7 +177,7 @@ func (im *importer) companyGiven(ctx context.Context, tx pgx.Tx, q *store.Querie
 	} else if ref.Name != nil {
 		aside, err := q.JobadderCompanyNamesSetAside(ctx, []string{*ref.Name})
 		if err != nil || len(aside) > 0 {
-			return atCompany{waits: len(aside) > 0}, err
+			return atCompany{waits: len(aside) > 0, aside: len(aside) > 0}, err
 		}
 	}
 	if c.Name == nil {
@@ -259,7 +257,7 @@ func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) e
 			switch {
 			case at.waits: // their company is left out: they wait with it
 				out.leftOut = Held
-				c.LeftOut++
+				im.countWaitingWith(at.aside, &c.Held, &c.LeftOutWith)
 			case at.inBin || by == InBin: // they or their company in HyPlug's Bin: until restored
 				out.leftOut = InBin
 				c.InBin++

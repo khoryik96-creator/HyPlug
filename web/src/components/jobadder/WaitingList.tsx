@@ -22,7 +22,8 @@ export function WaitingList({ running, holding }: { running: boolean; holding: b
     if (wasRunning.current && !running) void client.invalidateQueries({ queryKey: waitingKey });
     wasRunning.current = running;
   }, [running, client]);
-  if (first.error) return <section className="panel" aria-label="Waiting list"><h3>Waiting list</h3><ErrorMessage error={first.error} /></section>;
+  // A reading that failed once something was read leaves the list as it is: a form open in it is never lost.
+  if (first.error && !first.data) return <section className="panel" aria-label="Waiting list"><h3>Waiting list</h3><ErrorMessage error={first.error} /></section>;
   if (first.isPending && holding) return <section className="panel" aria-label="Waiting list" aria-busy="true"><h3>Waiting list</h3><p className="muted">Loading…</p></section>;
   if (!first.data) return null;
   const { counts, leftOut } = first.data;
@@ -33,13 +34,16 @@ export function WaitingList({ running, holding }: { running: boolean; holding: b
       <p className="muted small">
         {holding ? "What Make live would bring into HyPlug." : "What is still waiting in the archive after an earlier Make live."}
         {" "}Open a row to correct its details, or leave out what you do not want: it stays in the archive and can be put back.
-        {" "}A row that says it stays in the archive is not brought in, whatever you tick. Nothing goes into HyPlug until you press Make live.
+        {" "}A row that says it stays in the archive is not brought in, whatever you tick.
+        {" "}{holding ? "Nothing goes into HyPlug until you press Make live."
+          : "What waits here goes into HyPlug only when you press Make live; what is new in a later upload goes live by itself, unless its company or job waits here."}
       </p>
+      <ErrorMessage error={first.error} />
       {running && <p className="muted small" role="note">{RUN_GOING}</p>}
       <SectionTabs name="jobadder-waiting" label="What is waiting" active={tab} onChange={setTab}
         sections={ENTITIES.map((e) => ({
           id: e, label: ENTITY_LABEL[e], count: counts[e],
-          content: <WaitingKind entity={e} waiting={counts[e]} leftOut={leftOut[e]} running={running} />,
+          content: <WaitingKind entity={e} waiting={counts[e]} leftOut={leftOut[e]} running={running} saidAbove={first.error} />,
         }))} />
     </section>
   );

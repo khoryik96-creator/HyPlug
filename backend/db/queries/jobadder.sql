@@ -127,9 +127,12 @@ VALUES (app_current_tenant(), @entity, @jobadder_id, @record, @record_sha256, sq
 RETURNING id;
 
 -- edited_record, scored_as: worked out again from the record now kept, when
--- it is edited (the edits themselves stay: 00348).
+-- it is edited (the edits themselves stay: 00348). A company or contact in
+-- HyPlug stays the one it is: merged into another since this run read it,
+-- it is that one's (MoveJobadderTarget).
 -- name: UpdateJobadderRecord :exec
-UPDATE jobadder_record SET record = @record, record_sha256 = @record_sha256, target_id = sqlc.narg(target_id),
+UPDATE jobadder_record SET record = @record, record_sha256 = @record_sha256,
+  target_id = CASE WHEN entity IN ('companies', 'contacts') THEN coalesce(target_id, sqlc.narg(target_id)) ELSE sqlc.narg(target_id) END,
   target_version = sqlc.narg(target_version), matched_by = sqlc.narg(matched_by), left_out = sqlc.narg(left_out),
   edited_record = sqlc.narg(edited_record), scored_as = sqlc.narg(scored_as), import_id = @import_id, imported_at = now()
 WHERE id = @id;

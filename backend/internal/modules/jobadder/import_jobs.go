@@ -14,7 +14,6 @@ package jobadder
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -98,7 +97,7 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 			return err
 		}
 		if at.waits { // its company is left out: it waits with it (made by an earlier run: left as it is)
-			c.LeftOut++
+			im.countWaitingWith(at.aside, &c.Held, &c.LeftOutWith)
 			if id == "" {
 				if _, err := im.keep(ctx, q, "jobs", r, outcome{leftOut: Held}); err != nil {
 					return err
@@ -212,9 +211,13 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 	if err != nil {
 		return err
 	}
-	waiting, err := q.JobadderStillWaiting(ctx, store.JobadderStillWaitingParams{Entity: "jobs", JobadderIds: jobIDs})
+	still, err := q.JobadderStillWaiting(ctx, store.JobadderStillWaitingParams{Entity: "jobs", JobadderIds: jobIDs})
 	if err != nil {
 		return err
+	}
+	waiting := make(map[string]bool, len(still)) // whether its job is left out itself, by JobAdder id
+	for _, j := range still {
+		waiting[j.JobadderID] = j.SetAside
 	}
 	rows, err := q.JobadderPeopleIDs(ctx, personIDs)
 	if err != nil {
@@ -247,13 +250,14 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 		}
 		out := outcome{}
 		jobID := jobs[p.Job.ID]
+		aside, jobWaits := waiting[p.Job.ID]
 		switch {
 		case jobID == "" && old != nil: // its job left as it was: so is it
 			out.target = old
 			c.Unchanged++
-		case slices.Contains(waiting, p.Job.ID): // its job is left out, or waits: it waits with it
+		case jobWaits: // its job is left out, or waits: it waits with it
 			out.leftOut = Held
-			c.LeftOut++
+			im.countWaitingWith(aside, &c.Held, &c.LeftOutWith)
 		case jobInBin[p.Job.ID]:
 			out.leftOut = InBin
 			c.InBin++

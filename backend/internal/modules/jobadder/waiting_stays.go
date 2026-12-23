@@ -45,11 +45,7 @@ func (s *Service) markStays(ctx context.Context, tx pgx.Tx, q *store.Queries, a 
 	h := &ahead{around: a, company: map[string]InPlace{}, contact: map[string]InPlace{}, refNames: map[string]Ref{}, aside: map[string]bool{}}
 	live := a.hyplugIDs()
 	for _, rows := range []map[string]store.JobadderRecordsNamedRow{a.companies, a.contacts, a.jobs} {
-		for _, r := range rows {
-			if r.TargetID != nil {
-				live = append(live, *r.TargetID)
-			}
-		}
+		live = append(live, targetsOf(rows)...)
 	}
 	var err error
 	if h.binned, err = s.deps.Bin.InBin(ctx, tx, live); err != nil {
@@ -151,21 +147,19 @@ func (h *ahead) companyStays(ref Ref) (id, stays string) {
 	if ref.ID == "" {
 		return "", NoCompany
 	}
-	if ref.InHyPlug() {
-		switch _, there := h.chosen[ref.ID]; {
-		case h.binned[ref.ID]:
+	r, given := h.companies[ref.ID]
+	if ref.InHyPlug() || r.TargetID != nil { // chosen there, or live
+		id = ref.ID
+		if r.TargetID != nil {
+			id = *r.TargetID
+		}
+		switch _, there := h.inHyPlug[id]; {
+		case h.binned[id]:
 			return "", InBin
-		case !there: // merged or deleted since
+		case !there: // deleted for good since
 			return "", NoCompany
 		}
-		return ref.ID, ""
-	}
-	r, given := h.companies[ref.ID]
-	if r.TargetID != nil {
-		if h.binned[*r.TargetID] {
-			return "", InBin
-		}
-		return *r.TargetID, ""
+		return id, ""
 	}
 	if r.SetAside || !given && h.aside[ptr(h.refNames[ref.ID].Name)] {
 		return "", CompanyLeftOut
@@ -244,7 +238,7 @@ func (h *ahead) contactStays(id string) string {
 // contact in HyPlug's Bin, else no company.
 func (h *ahead) jobStays(id string) string {
 	r, ok := h.jobs[id]
-	if !ok {
+	if !ok || r.TargetID != nil && !h.liveJobs[*r.TargetID] { // or made live, and deleted for good since
 		return NoJob
 	}
 	if stays, done := h.already(r); done {

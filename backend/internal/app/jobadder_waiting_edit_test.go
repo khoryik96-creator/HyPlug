@@ -369,6 +369,25 @@ func TestJobAdderContactsAreSortedAsEdited(t *testing.T) {
 	assert.Equal(t, "unsorted", bucket(a.edit(admin, arif, nil, "email")), "sorted by the address put back since")
 	a.scoreJobAdderContacts(tenant.ID, false)
 	assert.Equal(t, "check", bucket(a.opened(admin, arif)))
+
+	// Those that stay with the companies left out are counted in their buckets, as the list says of each.
+	assert.Equal(t, api.JobadderWaitingStaying{}, a.staying(admin), "none, with only a contact left out")
+	both := a.leaveOut(admin, map[string]any{"entity": "companies", "match": map[string]any{"matched": 2}})
+	want := api.JobadderWaitingStaying{Jobs: 1, Placements: 1}
+	for _, after := range []string{"0", "50"} {
+		l, _ = a.waiting(admin, url.Values{"entity": {"contacts"}, "after": {after}})
+		for _, it := range l.Items {
+			if it.Stays.IsNull() {
+				continue
+			}
+			want.Contacts++
+			*map[api.JobadderContactBucket]*int{"keep": &want.Buckets.Keep, "check": &want.Buckets.Check, "moved": &want.Buckets.Moved, "dead": &want.Buckets.Dead}[it.Bucket.MustGet()]++
+		}
+	}
+	assert.Equal(t, api.JobadderWaitingBuckets{Keep: 1, Check: 1, Dead: 52}, want.Buckets)
+	assert.Equal(t, want, a.staying(admin))
+	a.putBack(admin, map[string]any{"change": both.Change.MustGet()})
+
 	_, err = a.modules.Jobadder.Release(context.Background(), jobadder.ReleaseOptions{Tenant: tenant.ID, Buckets: []string{"check"}})
 	require.NoError(t, err)
 	assert.NotEmpty(t, recordTarget(t, tenant.ID, "contacts", "1102"))
@@ -429,8 +448,13 @@ func TestAJobAdderJobKeepsItsContactAtTheCompanyChosenForIt(t *testing.T) {
 	require.NoError(t, err)
 	job, dana, bluewater := waitingID(t, tenant.ID, "jobs", "1401"), waitingID(t, tenant.ID, "contacts", "1101"), waitingID(t, tenant.ID, "companies", "1002")
 
+	// The form sends the contact it shows with another company, changed or not: refused, not dropped without a word.
+	elsewhere := map[string]string{"contact": "does not work at that company"}
+	assert.Equal(t, elsewhere, wrong(t, a.tryEdit(admin, job, setTo("company", bluewater, "contact", dana))))
+	assert.Equal(t, elsewhere, wrong(t, a.tryEdit(admin, job, setTo("company", bluewater), "contact")))
+
 	a.edit(admin, dana, setTo("company", bluewater))
-	r := a.edit(admin, job, setTo("company", bluewater))
+	r := a.edit(admin, job, setTo("company", bluewater, "contact", dana))
 	assert.Equal(t, dana, formField(t, r, "contact").Value.MustGet(), "who works there as edited")
 	assert.False(t, formField(t, r, "contact").Changed)
 }

@@ -204,8 +204,10 @@ type JobIn struct {
 // Jobs makes an imported job (id "") or brings it up to date, if no one has
 // changed it since (version: as the import left it), in the caller's
 // transaction (the jobs module). Nothing is queued. CheckJob is the job
-// form's own checks (as Clients').
+// form's own checks (as Clients'), JobsThere which of some are in HyPlug
+// still (also in the Bin).
 type Jobs interface {
+	JobsThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 	ImportJob(ctx context.Context, tx pgx.Tx, id string, version int, in JobIn) (newID string, newVersion int, changed bool, err error)
 	CheckJob(in JobIn) (JobIn, apperr.FieldErrors)
 }

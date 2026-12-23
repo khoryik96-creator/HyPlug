@@ -29,8 +29,8 @@ const SEARCH_HINT: Record<Entity, string> = {
 /** What the last change did, with its Undo (a leave-out's own id). */
 interface Said { text: string; undo: string | null }
 
-/** `waiting` and `leftOut`: how many of the kind there are of each. */
-export function WaitingKind({ entity, waiting, leftOut, running }: { entity: Entity; waiting: number; leftOut: number; running: boolean }) {
+/** `waiting` and `leftOut`: how many of the kind there are of each. `saidAbove`: an error the list shows above its tabs, not said again here (the contacts' first page is the counts' own reading). */
+export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { entity: Entity; waiting: number; leftOut: number; running: boolean; saidAbove: Error | null }) {
   const client = useQueryClient();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
@@ -117,7 +117,7 @@ export function WaitingKind({ entity, waiting, leftOut, running }: { entity: Ent
         <button type="submit">Search</button>
       </form>
       {said && <DoneLine said={said} busy={put.isPending || running} onUndo={(change) => { putBack({ change }); }} />}
-      <ErrorMessage error={list.error ?? (open ? null : put.error)} />
+      <ErrorMessage error={(list.error === saidAbove ? null : list.error) ?? (open ? null : put.error)} />
       <SelectionBar selection={ticks} matched={l?.matched ?? 0} view={view} busy={put.isPending || running || loading}
         onAct={() => {
           if (view === "left_out") putBack({ entity, ...chosen() });

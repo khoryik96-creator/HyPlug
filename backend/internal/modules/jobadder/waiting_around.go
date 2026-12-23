@@ -21,7 +21,8 @@ import (
 type around struct {
 	companies, contacts, jobs map[string]store.JobadderRecordsNamedRow
 	people                    map[string]store.JobadderPeopleNamedRow
-	chosen                    map[string]Named // the companies in HyPlug someone put them on, by HyPlug id (none: gone, or in the Bin)
+	inHyPlug                  map[string]Named // the companies in HyPlug they are put on (live, or chosen), by HyPlug id (none: gone, or in the Bin)
+	liveJobs                  map[string]bool  // the jobs made live that are in HyPlug still, by HyPlug id
 }
 
 // lookAround gives a page's records the names they leave out, why any would
@@ -31,12 +32,15 @@ func (s *Service) lookAround(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 	if err != nil {
 		return err
 	}
-	companies, err := s.deps.Clients.CompaniesNamed(ctx, tx, a.hyplugIDs())
+	companies, err := s.deps.Clients.CompaniesNamed(ctx, tx, append(a.hyplugIDs(), targetsOf(a.companies)...))
 	if err != nil {
 		return err
 	}
 	for _, c := range companies {
-		a.chosen[c.ID] = c
+		a.inHyPlug[c.ID] = c
+	}
+	if a.liveJobs, err = s.deps.Jobs.JobsThere(ctx, tx, targetsOf(a.jobs)); err != nil {
+		return err
 	}
 	if err := s.markStays(ctx, tx, q, a, items); err != nil {
 		return err
@@ -63,6 +67,17 @@ func (s *Service) nameWho(ctx context.Context, tx pgx.Tx, items []Waiting) error
 	return err
 }
 
+// targetsOf are the HyPlug records some archive records are.
+func targetsOf(rows map[string]store.JobadderRecordsNamedRow) []string {
+	var ids []string
+	for _, r := range rows {
+		if r.TargetID != nil {
+			ids = append(ids, *r.TargetID)
+		}
+	}
+	return ids
+}
+
 // hyplugIDs are the companies and contacts in HyPlug someone put the
 // records on.
 func (a *around) hyplugIDs() []string {
@@ -86,7 +101,7 @@ func (a *around) hyplugIDs() []string {
 // companyName is a company's name as Make live has it: as its own record
 // gives it (edited), or as it is in HyPlug (nil: neither is known).
 func (a *around) companyName(ref Ref) *string {
-	if c, ok := a.chosen[ref.ID]; ok {
+	if c, ok := a.inHyPlug[ref.ID]; ok {
 		return &c.Name
 	}
 	return ReadCompany([]byte(a.companies[ref.ID].Record)).Name
@@ -132,7 +147,7 @@ func readAround(ctx context.Context, q *store.Queries, items []Waiting) (*around
 		}
 		return out, err
 	}
-	a := &around{people: map[string]store.JobadderPeopleNamedRow{}, chosen: map[string]Named{}}
+	a := &around{people: map[string]store.JobadderPeopleNamedRow{}, inHyPlug: map[string]Named{}}
 	var err error
 	if a.jobs, err = read("jobs", jobs); err != nil {
 		return nil, err

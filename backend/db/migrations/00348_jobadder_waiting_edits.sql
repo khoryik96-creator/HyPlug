@@ -18,6 +18,8 @@
 -- edit_version: how often it was edited (also when put back as it was).
 -- scored_as: with an edit that a contact's score reads (name, email,
 --   company), the checksum of what is to be scored, in record_sha256's place.
+-- jobadder_record_edited_idx: the edited ones, few of many (a company or
+--   contact merged in HyPlug: those someone put on it follow it).
 --
 -- Safe on a full table: the columns are added at once (no rewrite), and no
 -- record is written again: none is edited yet, so their keys stand.
@@ -40,6 +42,7 @@ ALTER TABLE jobadder_record
   ADD CONSTRAINT jobadder_record_set_aside_change_check CHECK (set_aside_change ~ '^jlo_[0-9a-hjkmnp-tv-z]{26}$'),
   ADD CONSTRAINT jobadder_record_edits_check CHECK ((edits IS NULL) = (edited_record IS NULL)),
   ADD CONSTRAINT jobadder_record_scored_as_check CHECK (scored_as ~ '^[0-9a-f]{64}$');
+CREATE INDEX jobadder_record_edited_idx ON jobadder_record (tenant_id) WHERE edits IS NOT NULL;
 
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION app_jobadder_record_keys() RETURNS trigger
@@ -135,6 +138,7 @@ $$;
 
 CREATE OR REPLACE TRIGGER jobadder_record_keys BEFORE INSERT OR UPDATE OF entity, record ON jobadder_record
   FOR EACH ROW EXECUTE FUNCTION app_jobadder_record_keys();
+DROP INDEX IF EXISTS jobadder_record_edited_idx;
 ALTER TABLE jobadder_record
   DROP COLUMN IF EXISTS scored_as,
   DROP COLUMN IF EXISTS edited_at,

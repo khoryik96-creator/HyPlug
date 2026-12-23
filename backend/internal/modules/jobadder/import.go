@@ -67,8 +67,9 @@ type ImportCounts struct {
 	// duplicate rules' exact keys, else made), jobs, placements and invoices.
 	// InBin counts those only in the archive as they, or the company,
 	// contact or job they hang off, are in HyPlug's Bin (until restored).
-	// LeftOut counts those someone left out of Make live that an import
-	// met, and those kept waiting as what they hang off is left out (00348).
+	// LeftOut counts those someone left out of Make live that an import met
+	// (a release does not read them), and LeftOutWith those kept waiting as
+	// the company or job they hang off is left out (00348).
 	Companies struct {
 		Added, Matched, Unchanged int
 		InBin                     int // one in HyPlug's Bin: not used, none made beside it
@@ -81,7 +82,7 @@ type ImportCounts struct {
 		InBin                     int // they or their company in HyPlug's Bin: kept in the archive only
 		Held                      int // held in the archive (-archive-only)
 		Triaged                   int // kept in the archive by triage (1.226.0): a bucket not released
-		LeftOut                   int
+		LeftOut, LeftOutWith      int
 	}
 	Jobs struct {
 		Added, Updated, Unchanged int
@@ -90,7 +91,7 @@ type ImportCounts struct {
 		InBin                     int // their company or contact in HyPlug's Bin: kept in the archive only (one made before: left as it is)
 		Held                      int // held in the archive (-archive-only); one live already: left as it is, its newer extraction for a run after the release
 		Relinked                  int // given their contact, kept back by triage or left out before and made live by this release (1.226.1)
-		LeftOut                   int
+		LeftOut, LeftOutWith      int
 	}
 	Placements struct {
 		Added, Updated, Unchanged int
@@ -98,7 +99,7 @@ type ImportCounts struct {
 		InBin                     int // their job's company or contact in HyPlug's Bin: kept in the archive only
 		FeesUnread                int // a salary or fee given that HyPlug cannot hold as written: none recorded for it
 		Held                      int // held in the archive (-archive-only); one live already: left as it is
-		LeftOut                   int
+		LeftOut, LeftOutWith      int
 	}
 	Invoices struct {
 		Added, Updated, Unchanged int
@@ -356,13 +357,13 @@ func countsSummary(c ImportCounts) map[string]any {
 			"inBin": c.Companies.InBin, "held": c.Companies.Held, "leftOut": c.Companies.LeftOut},
 		"contacts": map[string]int{"added": c.Contacts.Added, "matched": c.Contacts.Matched, "unchanged": c.Contacts.Unchanged,
 			"noCompany": c.Contacts.NoCompany, "inBin": c.Contacts.InBin, "held": c.Contacts.Held, "triaged": c.Contacts.Triaged,
-			"leftOut": c.Contacts.LeftOut},
+			"leftOut": c.Contacts.LeftOut, "leftOutWith": c.Contacts.LeftOutWith},
 		"jobs": map[string]int{"added": c.Jobs.Added, "updated": c.Jobs.Updated, "unchanged": c.Jobs.Unchanged, "kept": c.Jobs.Kept,
 			"noCompany": c.Jobs.NoCompany, "inBin": c.Jobs.InBin, "held": c.Jobs.Held, "relinked": c.Jobs.Relinked,
-			"leftOut": c.Jobs.LeftOut},
+			"leftOut": c.Jobs.LeftOut, "leftOutWith": c.Jobs.LeftOutWith},
 		"placements": map[string]int{"added": c.Placements.Added, "updated": c.Placements.Updated, "unchanged": c.Placements.Unchanged,
 			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "inBin": c.Placements.InBin, "feesUnread": c.Placements.FeesUnread,
-			"held": c.Placements.Held, "leftOut": c.Placements.LeftOut},
+			"held": c.Placements.Held, "leftOut": c.Placements.LeftOut, "leftOutWith": c.Placements.LeftOutWith},
 		"invoices": map[string]int{"added": c.Invoices.Added, "updated": c.Invoices.Updated, "unchanged": c.Invoices.Unchanged,
 			"noJob": c.Invoices.NoJob, "inBin": c.Invoices.InBin, "held": c.Invoices.Held},
 	}

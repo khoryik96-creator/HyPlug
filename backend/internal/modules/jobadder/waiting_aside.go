@@ -225,18 +225,51 @@ func gone(n int, leftOut bool) error {
 func withThem(ctx context.Context, q *store.Queries, entity string, ids []string) (WithThem, error) {
 	w := WithThem{Count: len(ids)}
 	switch entity {
-	case "companies":
-		n, err := q.JobadderWithCompanies(ctx, ids)
+	case "companies", "jobs":
+		chosen := store.JobadderStayingWithParams{CompanyIds: ids}
+		if entity == "jobs" {
+			chosen = store.JobadderStayingWithParams{JobIds: ids}
+		}
+		n, err := q.JobadderStayingWith(ctx, chosen)
 		w.Contacts, w.Jobs, w.Placements, w.Invoices = int(n.Contacts), int(n.Jobs), int(n.Placements), int(n.Invoices)
 		return w, err
 	case "contacts":
 		n, err := q.JobadderJobsNaming(ctx, ids)
 		w.JobsWithoutContact = int(n)
 		return w, err
-	case "jobs":
-		n, err := q.JobadderWithJobs(ctx, ids)
-		w.Placements, w.Invoices = int(n.Placements), int(n.Invoices)
-		return w, err
 	}
 	return w, nil
+}
+
+// Staying is what waits but would stay in the archive at a Make live, as the
+// company or job it hangs off is left out (CompanyLeftOut, JobLeftOut).
+type Staying struct {
+	Contacts, Jobs, Placements int
+	Buckets                    map[string]int // of the contacts (Unsorted: not sorted as they are now)
+}
+
+// StayingWithLeftOut counts what stays with the companies and jobs left out.
+func (s *Service) StayingWithLeftOut(ctx context.Context, p authz.Principal) (Staying, error) {
+	out := Staying{Buckets: map[string]int{}}
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		aside, err := q.JobadderLeftOutWithOthers(ctx)
+		if err != nil || len(aside) == 0 {
+			return err
+		}
+		var with store.JobadderStayingWithParams
+		for _, r := range aside {
+			if r.Entity == "companies" {
+				with.CompanyIds = append(with.CompanyIds, r.ID)
+			} else {
+				with.JobIds = append(with.JobIds, r.ID)
+			}
+		}
+		n, err := q.JobadderStayingWith(ctx, with)
+		out.Contacts, out.Jobs, out.Placements = int(n.Contacts), int(n.Jobs), int(n.Placements)
+		out.Buckets = map[string]int{BucketKeep: int(n.Keep), BucketCheck: int(n.CheckFirst), BucketMoved: int(n.Moved), BucketDead: int(n.Dead),
+			Unsorted: int(n.Contacts - n.Keep - n.CheckFirst - n.Moved - n.Dead)}
+		return err
+	})
+	return out, err
 }

@@ -167,6 +167,15 @@ func TestJobAdderWaitingListSaysWhatStaysWithWhatIsLeftOut(t *testing.T) {
 	want["jobs 704"], want["placements 805"] = "", "" // without their contact, who is in the Bin
 	said := a.waitingStays(admin, "companies", "contacts", "jobs", "placements")
 	assert.Equal(t, want, said)
+	withThem := map[string]int{} // of each kind, those that stay with what is left out
+	for key, stays := range said {
+		if stays == jobadder.CompanyLeftOut || stays == jobadder.JobLeftOut {
+			entity, _, _ := strings.Cut(key, " ")
+			withThem[entity]++
+		}
+	}
+	assert.Equal(t, api.JobadderWaitingStaying{Contacts: withThem["contacts"], Jobs: withThem["jobs"], Placements: withThem["placements"],
+		Buckets: api.JobadderWaitingBuckets{Unsorted: withThem["contacts"]}}, a.staying(admin), "counted as each says")
 
 	a.releaseJobAdder(tenant.ID, false)
 	for key, stays := range said {
@@ -180,6 +189,16 @@ func TestJobAdderWaitingListSaysWhatStaysWithWhatIsLeftOut(t *testing.T) {
 	l, _ := a.waiting(admin, url.Values{"entity": {"companies"}})
 	assert.Equal(t, api.JobadderWaitingCounts{Companies: 1, Contacts: 1, Jobs: 1}, l.LeftOut, "and what was left out still is")
 	assert.Equal(t, api.JobadderWaitingCounts{Contacts: 3, Jobs: 2, Placements: 4}, l.Counts, "with what waits for it")
+}
+
+// staying is what stays with the companies and jobs left out.
+func (a *testApp) staying(token string) api.JobadderWaitingStaying {
+	a.t.Helper()
+	res := a.request(http.MethodGet, waitingPath+"/staying", token, nil)
+	require.Equal(a.t, http.StatusOK, res.Status, "%s", res.Body)
+	var s api.JobadderWaitingStaying
+	res.JSON(&s)
+	return s
 }
 
 func first[T, U any](v T, _ U) T { return v }

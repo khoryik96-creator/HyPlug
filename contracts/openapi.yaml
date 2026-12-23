@@ -9261,6 +9261,20 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/staying:
+    get:
+      operationId: getJobadderWaitingStaying
+      tags: ["jobadder"]
+      summary: "How many waiting records would stay in the archive at a Make live as their company or job is left out"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingStaying'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/jobadder/transfer/waiting/leave-out/check:
     post:
       operationId: checkJobadderLeaveOut
@@ -22921,6 +22935,15 @@ components:
         moved: {type: integer}
         dead: {type: integer}
         unsorted: {type: integer}
+    JobadderWaitingStaying:
+      type: object
+      description: "Counted among those waiting: they go live with a Make live once their company or job is put back."
+      required: [contacts, jobs, placements, buckets]
+      properties:
+        contacts: {type: integer}
+        jobs: {type: integer}
+        placements: {type: integer}
+        buckets: {$ref: '#/components/schemas/JobadderWaitingBuckets'}
     JobadderWaitingStays:
       type: string
       enum: [in_bin, no_company, no_job, no_start_date, company_left_out, job_left_out]

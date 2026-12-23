@@ -5703,6 +5703,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobadder/transfer/waiting/staying": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many waiting records would stay in the archive at a Make live as their company or job is left out */
+        get: operations["getJobadderWaitingStaying"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobadder/transfer/waiting/leave-out/check": {
         parameters: {
             query?: never;
@@ -15136,6 +15153,13 @@ export interface components {
             moved: number;
             dead: number;
             unsorted: number;
+        };
+        /** @description Counted among those waiting: they go live with a Make live once their company or job is put back. */
+        JobadderWaitingStaying: {
+            contacts: number;
+            jobs: number;
+            placements: number;
+            buckets: components["schemas"]["JobadderWaitingBuckets"];
         };
         /**
          * @description Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date; a contact, job or placement whose company was left out, or a placement whose job was (these two go on waiting: they go live at the next Make live once it is put back).
@@ -30718,6 +30742,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJobadderWaitingStaying: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderWaitingStaying"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };

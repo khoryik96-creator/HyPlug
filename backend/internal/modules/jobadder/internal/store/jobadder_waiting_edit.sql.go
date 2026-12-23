@@ -77,6 +77,48 @@ func (q *Queries) JobadderCompanyNamesSetAside(ctx context.Context, names []stri
 	return items, nil
 }
 
+const jobadderEditsNaming = `-- name: JobadderEditsNaming :many
+SELECT r.id, r.entity, r.record AS sent, r.record_sha256, r.edits FROM jobadder_record r
+WHERE r.edits IS NOT NULL AND strpos(r.edits, '"' || $1::text || '"') > 0
+FOR UPDATE
+`
+
+type JobadderEditsNamingRow struct {
+	ID           string
+	Entity       string
+	Sent         string
+	RecordSha256 string
+	Edits        *string
+}
+
+// And the records someone put on it by an edit, which name it by its HyPlug
+// id: read here, their edits written by MoveJobadderEdit.
+func (q *Queries) JobadderEditsNaming(ctx context.Context, hyplugID string) ([]JobadderEditsNamingRow, error) {
+	rows, err := q.db.Query(ctx, jobadderEditsNaming, hyplugID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderEditsNamingRow
+	for rows.Next() {
+		var i JobadderEditsNamingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Entity,
+			&i.Sent,
+			&i.RecordSha256,
+			&i.Edits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderIDsOfCompany = `-- name: JobadderIDsOfCompany :many
 SELECT jobadder_id FROM jobadder_record WHERE entity = 'companies' AND target_id = $1::text
 `
@@ -119,6 +161,36 @@ func (q *Queries) JobadderJobsNaming(ctx context.Context, ids []string) (int32, 
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const jobadderLeftOutWithOthers = `-- name: JobadderLeftOutWithOthers :many
+SELECT id, entity FROM jobadder_record WHERE entity IN ('companies', 'jobs') AND set_aside_at IS NOT NULL
+`
+
+type JobadderLeftOutWithOthersRow struct {
+	ID     string
+	Entity string
+}
+
+// The companies and jobs left out now: what waits with them stays.
+func (q *Queries) JobadderLeftOutWithOthers(ctx context.Context) ([]JobadderLeftOutWithOthersRow, error) {
+	rows, err := q.db.Query(ctx, jobadderLeftOutWithOthers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderLeftOutWithOthersRow
+	for rows.Next() {
+		var i JobadderLeftOutWithOthersRow
+		if err := rows.Scan(&i.ID, &i.Entity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const jobadderRecordChosen = `-- name: JobadderRecordChosen :one
@@ -166,8 +238,96 @@ func (q *Queries) JobadderRecordKept(ctx context.Context, id string) (bool, erro
 	return column_1, err
 }
 
+const jobadderStayingWith = `-- name: JobadderStayingWith :one
+WITH waiting AS MATERIALIZED (
+  SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
+  WHERE r.entity <> 'companies' AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+    AND r.set_aside_at IS NULL
+), chosen AS MATERIALIZED (
+  SELECT jobadder_id, list_name FROM jobadder_record WHERE entity = 'companies' AND id = ANY($1::text[])
+), names AS MATERIALIZED (
+  SELECT c.list_name AS name FROM chosen c
+  UNION
+  SELECT app_normalize_text(CASE WHEN pg_input_is_valid(r.record, 'json') THEN r.record::json ->> 'name' END) FROM jobadder_record r
+  WHERE r.entity = 'companies' AND r.id = ANY($1::text[]) AND r.edited_record IS NOT NULL
+), unknown AS MATERIALIZED (
+  SELECT w.id, w.company_ref FROM waiting w
+  WHERE EXISTS (SELECT 1 FROM names)
+    AND w.entity <> 'placements' AND w.company_ref IS NOT NULL AND w.company_ref NOT LIKE 'comp\_%'
+    AND (w.company_ref IN (SELECT c.jobadder_id FROM jobadder_record c WHERE c.entity = 'companies')) IS NOT TRUE
+), named AS MATERIALIZED (
+  SELECT DISTINCT n.company_ref AS jobadder_id FROM (
+    SELECT DISTINCT u.company_ref, CASE WHEN pg_input_is_valid(t.said, 'json') THEN t.said::json -> 'company' ->> 'name' END AS name
+    FROM unknown u JOIN jobadder_record r ON r.id = u.id,
+         LATERAL (SELECT coalesce(r.edited_record, r.record) || '' AS said OFFSET 0) t
+  ) n WHERE (app_normalize_text(n.name) IN (SELECT m.name FROM names m WHERE m.name <> '')) IS TRUE
+), gone AS MATERIALIZED (
+  SELECT jobadder_id FROM chosen UNION SELECT jobadder_id FROM named
+), people AS MATERIALIZED (
+  SELECT w.id FROM waiting w WHERE w.entity = 'contacts' AND (w.company_ref IN (SELECT jobadder_id FROM gone)) IS TRUE
+), buckets AS MATERIALIZED (
+  SELECT h.bucket, count(*)::int AS n FROM people w
+  JOIN jobadder_record r ON r.id = w.id
+  JOIN jobadder_contact_health h ON h.record_id = w.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256)
+  GROUP BY h.bucket
+), stay AS MATERIALIZED (
+  SELECT w.jobadder_id FROM waiting w WHERE w.entity = 'jobs' AND (w.company_ref IN (SELECT jobadder_id FROM gone)) IS TRUE
+), jobless AS MATERIALIZED (
+  SELECT jobadder_id FROM stay
+  UNION
+  SELECT jobadder_id FROM jobadder_record WHERE entity = 'jobs' AND id = ANY($2::text[])
+)
+SELECT (SELECT count(*) FROM people)::int AS contacts,
+       coalesce((SELECT b.n FROM buckets b WHERE b.bucket = 'keep'), 0)::int AS keep,
+       coalesce((SELECT b.n FROM buckets b WHERE b.bucket = 'check'), 0)::int AS check_first,
+       coalesce((SELECT b.n FROM buckets b WHERE b.bucket = 'moved'), 0)::int AS moved,
+       coalesce((SELECT b.n FROM buckets b WHERE b.bucket = 'dead'), 0)::int AS dead,
+       (SELECT count(*) FROM stay)::int AS jobs,
+       (SELECT count(*) FROM waiting w WHERE w.entity = 'placements' AND (w.job_ref IN (SELECT jobadder_id FROM jobless)) IS TRUE)::int AS placements,
+       (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM jobless)) IS TRUE)::int AS invoices
+`
+
+type JobadderStayingWithParams struct {
+	CompanyIds []string
+	JobIds     []string
+}
+
+type JobadderStayingWithRow struct {
+	Contacts   int32
+	Keep       int32
+	CheckFirst int32
+	Moved      int32
+	Dead       int32
+	Jobs       int32
+	Placements int32
+	Invoices   int32
+}
+
+// What stays in the archive with these companies and jobs (company_ids,
+// job_ids) when they are left out: the companies' waiting contacts (also by
+// bucket, as sorted now) and jobs (also those of a company JobAdder gives no
+// record of, with a name of one of these, as edited or as JobAdder sent it:
+// never made by its name), the waiting placements of all those jobs, and
+// their invoices. Each such record is read once (said) and as json, not
+// jsonb: 10,000 of them take a fraction of a second.
+func (q *Queries) JobadderStayingWith(ctx context.Context, arg JobadderStayingWithParams) (JobadderStayingWithRow, error) {
+	row := q.db.QueryRow(ctx, jobadderStayingWith, arg.CompanyIds, arg.JobIds)
+	var i JobadderStayingWithRow
+	err := row.Scan(
+		&i.Contacts,
+		&i.Keep,
+		&i.CheckFirst,
+		&i.Moved,
+		&i.Dead,
+		&i.Jobs,
+		&i.Placements,
+		&i.Invoices,
+	)
+	return i, err
+}
+
 const jobadderStillWaiting = `-- name: JobadderStillWaiting :many
-SELECT jobadder_id FROM jobadder_record
+SELECT jobadder_id, (set_aside_at IS NOT NULL)::boolean AS set_aside FROM jobadder_record
 WHERE entity = $1 AND jobadder_id = ANY($2::text[]) AND left_out = 'held'
 `
 
@@ -176,21 +336,27 @@ type JobadderStillWaitingParams struct {
 	JobadderIds []string
 }
 
+type JobadderStillWaitingRow struct {
+	JobadderID string
+	SetAside   bool
+}
+
 // Of these JobAdder ids of a kind, those still waiting (left out, or
 // waiting with something left out): what hangs off one waits with it.
-func (q *Queries) JobadderStillWaiting(ctx context.Context, arg JobadderStillWaitingParams) ([]string, error) {
+// set_aside: left out itself.
+func (q *Queries) JobadderStillWaiting(ctx context.Context, arg JobadderStillWaitingParams) ([]JobadderStillWaitingRow, error) {
 	rows, err := q.db.Query(ctx, jobadderStillWaiting, arg.Entity, arg.JobadderIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []JobadderStillWaitingRow
 	for rows.Next() {
-		var jobadder_id string
-		if err := rows.Scan(&jobadder_id); err != nil {
+		var i JobadderStillWaitingRow
+		if err := rows.Scan(&i.JobadderID, &i.SetAside); err != nil {
 			return nil, err
 		}
-		items = append(items, jobadder_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -230,86 +396,6 @@ func (q *Queries) JobadderWaitingOf(ctx context.Context, arg JobadderWaitingOfPa
 		return nil, err
 	}
 	return items, nil
-}
-
-const jobadderWithCompanies = `-- name: JobadderWithCompanies :one
-WITH waiting AS MATERIALIZED (
-  SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
-  WHERE r.entity <> 'companies' AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
-    AND r.set_aside_at IS NULL
-), chosen AS MATERIALIZED (
-  SELECT jobadder_id, list_name FROM jobadder_record WHERE entity = 'companies' AND id = ANY($1::text[])
-), names AS MATERIALIZED (
-  SELECT c.list_name AS name FROM chosen c
-  UNION
-  SELECT app_normalize_text(CASE WHEN pg_input_is_valid(r.record, 'json') THEN r.record::json ->> 'name' END) FROM jobadder_record r
-  WHERE r.entity = 'companies' AND r.id = ANY($1::text[]) AND r.edited_record IS NOT NULL
-), unknown AS MATERIALIZED (
-  SELECT w.id, w.company_ref FROM waiting w
-  WHERE w.entity <> 'placements' AND w.company_ref IS NOT NULL AND w.company_ref NOT LIKE 'comp\_%'
-    AND (w.company_ref IN (SELECT c.jobadder_id FROM jobadder_record c WHERE c.entity = 'companies')) IS NOT TRUE
-), named AS MATERIALIZED (
-  SELECT DISTINCT n.company_ref AS jobadder_id FROM (
-    SELECT DISTINCT u.company_ref, CASE WHEN pg_input_is_valid(t.said, 'json') THEN t.said::json -> 'company' ->> 'name' END AS name
-    FROM unknown u JOIN jobadder_record r ON r.id = u.id,
-         LATERAL (SELECT coalesce(r.edited_record, r.record) || '' AS said OFFSET 0) t
-  ) n WHERE (app_normalize_text(n.name) IN (SELECT m.name FROM names m WHERE m.name <> '')) IS TRUE
-), gone AS MATERIALIZED (
-  SELECT jobadder_id FROM chosen UNION SELECT jobadder_id FROM named
-), stay AS MATERIALIZED (
-  SELECT w.jobadder_id FROM waiting w WHERE w.entity = 'jobs' AND (w.company_ref IN (SELECT jobadder_id FROM gone)) IS TRUE
-)
-SELECT (SELECT count(*) FROM waiting w WHERE w.entity = 'contacts' AND (w.company_ref IN (SELECT jobadder_id FROM gone)) IS TRUE)::int AS contacts,
-       (SELECT count(*) FROM stay)::int AS jobs,
-       (SELECT count(*) FROM waiting w WHERE w.entity = 'placements' AND (w.job_ref IN (SELECT jobadder_id FROM stay)) IS TRUE)::int AS placements,
-       (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM stay)) IS TRUE)::int AS invoices
-`
-
-type JobadderWithCompaniesRow struct {
-	Contacts   int32
-	Jobs       int32
-	Placements int32
-	Invoices   int32
-}
-
-// What stays in the archive with these companies when they are left out:
-// their waiting contacts and jobs (also those of a company JobAdder gives no
-// record of, with a name of one of these, as edited or as JobAdder sent it:
-// never made by its name), the waiting placements of those jobs, and those
-// jobs' invoices. Each such record is read once (said) and as json, not
-// jsonb: 10,000 of them take a fraction of a second.
-func (q *Queries) JobadderWithCompanies(ctx context.Context, ids []string) (JobadderWithCompaniesRow, error) {
-	row := q.db.QueryRow(ctx, jobadderWithCompanies, ids)
-	var i JobadderWithCompaniesRow
-	err := row.Scan(
-		&i.Contacts,
-		&i.Jobs,
-		&i.Placements,
-		&i.Invoices,
-	)
-	return i, err
-}
-
-const jobadderWithJobs = `-- name: JobadderWithJobs :one
-WITH chosen AS MATERIALIZED (
-  SELECT jobadder_id FROM jobadder_record WHERE entity = 'jobs' AND id = ANY($1::text[])
-)
-SELECT (SELECT count(*) FROM jobadder_record r WHERE r.entity = 'placements' AND r.left_out = 'held' AND (r.job_ref IN (SELECT jobadder_id FROM chosen)) IS TRUE
-          AND r.set_aside_at IS NULL)::int AS placements,
-       (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM chosen)) IS TRUE)::int AS invoices
-`
-
-type JobadderWithJobsRow struct {
-	Placements int32
-	Invoices   int32
-}
-
-// What stays with these jobs: their waiting placements and their invoices.
-func (q *Queries) JobadderWithJobs(ctx context.Context, ids []string) (JobadderWithJobsRow, error) {
-	row := q.db.QueryRow(ctx, jobadderWithJobs, ids)
-	var i JobadderWithJobsRow
-	err := row.Scan(&i.Placements, &i.Invoices)
-	return i, err
 }
 
 const lockJobadderWaiting = `-- name: LockJobadderWaiting :one
@@ -401,6 +487,45 @@ func (q *Queries) MatchJobadderWaiting(ctx context.Context, arg MatchJobadderWai
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveJobadderEdit = `-- name: MoveJobadderEdit :exec
+UPDATE jobadder_record SET edits = $1::text, edited_record = $2::text, scored_as = $3 WHERE id = $4
+`
+
+type MoveJobadderEditParams struct {
+	Edits        string
+	EditedRecord string
+	ScoredAs     *string
+	ID           string
+}
+
+func (q *Queries) MoveJobadderEdit(ctx context.Context, arg MoveJobadderEditParams) error {
+	_, err := q.db.Exec(ctx, moveJobadderEdit,
+		arg.Edits,
+		arg.EditedRecord,
+		arg.ScoredAs,
+		arg.ID,
+	)
+	return err
+}
+
+const moveJobadderTarget = `-- name: MoveJobadderTarget :exec
+UPDATE jobadder_record SET target_id = $1::text WHERE entity = $2 AND target_id = $3::text
+`
+
+type MoveJobadderTargetParams struct {
+	ToID   string
+	Entity string
+	FromID string
+}
+
+// A company or contact merged into another in HyPlug (in the merge's
+// transaction, as the system): the JobAdder records it was are the one
+// kept's.
+func (q *Queries) MoveJobadderTarget(ctx context.Context, arg MoveJobadderTargetParams) error {
+	_, err := q.db.Exec(ctx, moveJobadderTarget, arg.ToID, arg.Entity, arg.FromID)
+	return err
 }
 
 const newJobadderLeaveOutID = `-- name: NewJobadderLeaveOutID :one

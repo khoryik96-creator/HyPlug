@@ -51,12 +51,16 @@ export const CONTACT = record({ version: 2, editable: [
   field("mobile", "+60 12-555 1101"), field("phone", null),
 ], editedBy: "Farah Aziz", editedAt: "2026-12-22T04:00:00Z" });
 
+/** Nothing stays with what is left out. */
+export const STAYING: Schemas["JobadderWaitingStaying"] = { contacts: 0, jobs: 0, placements: 0, buckets: { keep: 0, check: 0, moved: 0, dead: 0, unsorted: 0 } };
+
 /** Answers each kind's list by its query, a record's details, and what a contact or job can be put on. */
 export function serve(answer: (q: Query) => List = (q) => (q.entity === "companies" ? list([NORTHWIND]) : list([DANA, ARIF])),
   one: (recordId: string) => WaitingRecord = () => record(), choices: (q: Record<string, string>) => Schemas["JobadderWaitingChoice"][] = () => []) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params: { query?: Query; path?: { recordId: string } } }) => {
     if (path === "/v1/jobadder/transfer/waiting/{recordId}") return Promise.resolve(ok(one(init.params.path?.recordId ?? "")));
     if (path === "/v1/jobadder/transfer/waiting/choices") return Promise.resolve(ok({ items: choices(init.params.query as unknown as Record<string, string>) }));
+    if (path === "/v1/jobadder/transfer/waiting/staying") return Promise.resolve(ok(STAYING));
     if (path === "/v1/candidates/phone-reading") return Promise.resolve(ok({ e164: null, nextDoor: false }));
     return Promise.resolve(ok(answer(init.params.query ?? { entity: "contacts" })));
   }) as never);

@@ -12,8 +12,8 @@ import { fieldErrors, FormInvalid } from "../forms";
 import { SaveError } from "../SaveError";
 import { SearchPicker } from "../SearchPicker";
 import {
-  type Box, differs, editOf, FIELD_LABEL, type FieldIn, type FieldName, type Form, inWordsOf, isDay, isPicked, openForm, optionsOf, sentBox,
-  type WaitingRecord, withCompany,
+  type Box, differs, editOf, FIELD_LABEL, type FieldIn, type FieldName, type Form, inWordsOf, isDay, isPicked, NO_CONTACT, openForm, optionsOf, sentBox,
+  unchosen, type WaitingRecord, withCompany,
 } from "./waitingForm";
 import { ONE, reread, RUN_GOING, waitingKey } from "./waitingQuery";
 
@@ -45,6 +45,8 @@ export function WaitingEdit({ record, running, onDirty, onSaved, onCancel, onReo
 
   const save = useMutation({
     mutationFn: async (what: "typed" | "all back") => {
+      const missing = what === "typed" ? unchosen(fields, form) : {};
+      if (Object.keys(missing).length) throw new FormInvalid(missing);
       const changed = fields.filter((f) => f.changed).map((f) => f.field);
       const body = what === "all back" ? { version, reset: changed } : editOf(fields, await withPhones(fields, form), version);
       if (!body) return null; // nothing changed (a phone typed without its "+", say)
@@ -73,7 +75,7 @@ export function WaitingEdit({ record, running, onDirty, onSaved, onCancel, onReo
     && [...(edit.set ?? []).map((s) => s.field), ...(edit.reset ?? [])].some((f) => SCORED.includes(f));
   return (
     <form ref={top} className="form-grid jobadder-waiting-edit" aria-label={`Edit ${ONE[entity]}`}
-      onSubmit={(e) => { e.preventDefault(); if (dirty) save.mutate("typed"); else onCancel(); }}>
+      onSubmit={(e) => { e.preventDefault(); if (dirty || Object.keys(unchosen(fields, form)).length) save.mutate("typed"); else onCancel(); }}>
       <p className="full muted small">What Make live writes into HyPlug. JobAdder’s own record is kept as it is, and a newer export keeps what you change here.</p>
       {fields.map((f) => {
         const b = form[f.field];
@@ -121,15 +123,22 @@ function ChoicePicker({ field, box, company, onChange, ...aria }: {
   id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string;
 }) {
   const kind = field === "contact" ? "contacts" : "companies";
-  if (kind === "contacts" && !box.pick && !company) return <span {...aria} className="muted small">Choose a company first.</span>;
+  const none = kind === "contacts" && box.open && !box.pick && (
+    <button type="button" className="link small" onClick={() => { onChange({ text: "", pick: NO_CONTACT, back: false }); }}>No contact</button>
+  );
+  if (kind === "contacts" && !box.pick && !company) return <><span {...aria} className="muted small">Choose a company first.</span> {none}</>;
   return (
-    <SearchPicker {...aria} value={box.pick} onChange={(pick) => { onChange({ text: "", pick, back: false }); }}
-      queryKey={[...waitingKey, "choices", kind, kind === "contacts" ? company : ""]} browse={kind === "contacts"}
-      placeholder={kind === "contacts" ? "Contacts of the company chosen" : "Search companies waiting or in HyPlug"}
-      noMatch={kind === "contacts" ? "No contact of this company found." : "No company matches."}
-      search={async (q) => unwrap(await api.GET("/v1/jobadder/transfer/waiting/choices", {
-        params: { query: { kind, ...(kind === "contacts" ? { company } : {}), ...(q ? { q } : {}) } },
-      })).items.map((c) => ({ id: c.id, name: c.name, detail: [c.detail, WHERE[c.where]].filter(Boolean).join(" · ") }))} />
+    <>
+      <SearchPicker {...aria} value={box.pick} onChange={(pick) => { onChange({ text: "", pick, back: false, open: !pick }); }}
+        onTyped={(text) => { onChange({ ...box, text }); }}
+        queryKey={[...waitingKey, "choices", kind, kind === "contacts" ? company : ""]} browse={kind === "contacts"}
+        placeholder={kind === "contacts" ? "Contacts of the company chosen" : "Search companies waiting or in HyPlug"}
+        noMatch={kind === "contacts" ? "No contact of this company found." : "No company matches."}
+        search={async (q) => unwrap(await api.GET("/v1/jobadder/transfer/waiting/choices", {
+          params: { query: { kind, ...(kind === "contacts" ? { company } : {}), ...(q ? { q } : {}) } },
+        })).items.map((c) => ({ id: c.id, name: c.name, detail: [c.detail, WHERE[c.where]].filter(Boolean).join(" · ") }))} />
+      {none}
+    </>
   );
 }
 

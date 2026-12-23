@@ -28,8 +28,10 @@ export function optionsOf(entity: Entity, field: FieldName): [string, string][] 
 export const isPicked = (field: FieldName) => field === "company" || field === "contact";
 export const isDay = (field: FieldName) => field === "startDate" || field === "endDate";
 
-/** A field as the form holds it. back: put back to JobAdder's (sent as a reset, not as a value). */
-export interface Box { text: string; pick: Picked | null; back: boolean }
+/** A field as the form holds it. back: put back to JobAdder's (sent as a reset, not as a value). A company or contact not chosen yet: `open` once Change was pressed, `text` what is typed to find one. */
+export interface Box { text: string; pick: Picked | null; back: boolean; open?: boolean }
+/** No contact, chosen as such. */
+export const NO_CONTACT: Picked = { id: "", name: "No contact" };
 export type Form = Partial<Record<FieldName, Box>>;
 
 const box = (field: FieldName, value: string | null, shown: string | null, back = false): Box => (isPicked(field)
@@ -39,12 +41,13 @@ const box = (field: FieldName, value: string | null, shown: string | null, back 
 export const nowBox = (f: FieldIn) => box(f.field, f.value, f.shown);
 /** What JobAdder sent. */
 export const sentBox = (f: FieldIn) => box(f.field, f.sent, f.sentShown, true);
-const same = (a: Box, b: Box) => a.text === b.text && a.pick?.id === b.pick?.id && a.pick?.name === b.pick?.name;
+const pickOf = (b: Box) => (b.pick === NO_CONTACT ? null : b.pick);
+const same = (field: FieldName, a: Box, b: Box) => (isPicked(field) ? pickOf(a)?.id === pickOf(b)?.id && pickOf(a)?.name === pickOf(b)?.name : a.text === b.text);
 
 export const openForm = (fields: FieldIn[]): Form => Object.fromEntries(fields.map((f) => [f.field, nowBox(f)]));
 
 /** Whether a field, as it is in the form, is other than JobAdder's: what it sent is then shown under it. */
-export const differs = (f: FieldIn, b: Box) => (f.changed && !b.back) || !same(b, sentBox(f));
+export const differs = (f: FieldIn, b: Box) => (f.changed && !b.back) || !same(f.field, b, sentBox(f));
 
 /** A value in words, as the field shows it ("": none). */
 export function inWordsOf(entity: Entity, field: FieldName, value: string | null, shown: string | null): string {
@@ -60,10 +63,22 @@ export function withCompany(fields: FieldIn[], form: Form, company: Box): Form {
   const [c, contact] = [fields.find((f) => f.field === "company"), fields.find((f) => f.field === "contact")];
   if (!c || !contact) return { ...form, company };
   const empty: Box = { text: "", pick: null, back: false };
-  return { ...form, company, contact: same(company, nowBox(c)) || !nowBox(c).pick ? nowBox(contact) : same(company, sentBox(c)) ? sentBox(contact) : empty };
+  const is = (b: Box) => same("company", company, b);
+  return { ...form, company, contact: is(nowBox(c)) || !nowBox(c).pick ? nowBox(contact) : is(sentBox(c)) ? sentBox(contact) : empty };
 }
 
-/** What a save sends: only what changed (null: nothing did). A blank is none; a field left alone is never sent, however it was written. */
+/** A company or contact still being chosen: Change was pressed, or a search typed, and nothing chosen. A save then would empty the field, or leave out what was meant. */
+export function unchosen(fields: FieldIn[], form: Form): Partial<Record<FieldName, string>> {
+  const wrong = (["company", "contact"] as const).flatMap((k) => {
+    const b = form[k];
+    if (!b || b.pick || !(b.open || b.text.trim()) || !fields.some((f) => f.field === k)) return [];
+    return [[k, k === "company" ? "Choose a company from the list." : b.open ? "Choose a contact from the list, or No contact." : "Choose a contact from the list, or empty the search."]];
+  });
+  return Object.fromEntries(wrong) as Partial<Record<FieldName, string>>;
+}
+
+/** What a save sends: only what changed (null: nothing did). A blank is none; a field left alone is never sent, however it was written.
+ * With another company, a job's contact shown is sent as well, changed or not: the server then says when they do not work there, rather than going on without them. */
 export function editOf(fields: FieldIn[], form: Form, version: number): Schemas["JobadderWaitingEdit"] | null {
   const set: NonNullable<Schemas["JobadderWaitingEdit"]["set"]> = [];
   const reset: FieldName[] = [];
@@ -71,7 +86,13 @@ export function editOf(fields: FieldIn[], form: Form, version: number): Schemas[
     const b = form[f.field];
     if (!b) continue;
     if (b.back && f.changed) reset.push(f.field);
-    else if (!f.locked && !same(b, nowBox(f))) set.push({ field: f.field, value: (isPicked(f.field) ? b.pick?.id : b.text.trim()) || null });
+    else if (!f.locked && !same(f.field, b, nowBox(f))) set.push({ field: f.field, value: (isPicked(f.field) ? b.pick?.id : b.text.trim()) || null });
+  }
+  const sends = (field: FieldName) => reset.includes(field) || set.some((s) => s.field === field);
+  const contact = form.contact && pickOf(form.contact);
+  if (contact && sends("company") && !sends("contact")) {
+    if (contact.id) set.push({ field: "contact", value: contact.id });
+    else reset.push("contact"); // JobAdder names one it gave no record of
   }
   return set.length || reset.length ? { version, ...(set.length ? { set } : {}), ...(reset.length ? { reset } : {}) } : null;
 }

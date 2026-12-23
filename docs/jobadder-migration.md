@@ -502,7 +502,13 @@ What stays with something left out is itself not left out: the release leaves it
 the next Make live after that is put back, and a job made live without its
 contact is then given them (unless the job was changed in HyPlug since).
 Make live ends the hold all the same, but an import never makes live what still
-waits: only a release does. A company or contact live already is not waiting, so
+waits: only a release does. What is new in an import after that goes live by
+itself, and the page says so before the first Make live.
+`GET .../waiting/staying` counts what stays with the companies and jobs left out
+(contacts by bucket), for Make it live to say; when that is all that waits, the
+page offers no Make live. A run's summary counts those left out themselves
+(`leftOut`, read by an import only) apart from those that stay with them
+(`leftOutWith`). A company or contact live already is not waiting, so
 it cannot be left out.
 
 **Edited** (`PATCH .../waiting/{recordId}`, with the version read; a stale one is
@@ -520,6 +526,12 @@ the record matches a company or contact in HyPlug (`inHyplug`), Make live uses
 that one as it is, and the edit only helps decide which one matches. Editing a
 contact's name, email or company makes them not sorted again; Sort contacts
 skips those left out.
+
+A company or contact merged in HyPlug (`follow.go`, `MoveCompany` and
+`MoveContact`, in the merge's transaction) takes along the JobAdder records that
+were the duplicate (`target_id`) and the edits that name it, so what waits is put
+on the one kept. One deleted for good is not counted on: the list says
+`no_company` or `no_job`, as the release does.
 
 A newer export brings the record up to date, its edits stay (each changed field
 wins, the others are new) and it stays left out. `hp jobadder-clear` removes both

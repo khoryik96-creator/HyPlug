@@ -1180,7 +1180,8 @@ func (q *Queries) UpdateJobadderPerson(ctx context.Context, arg UpdateJobadderPe
 }
 
 const updateJobadderRecord = `-- name: UpdateJobadderRecord :exec
-UPDATE jobadder_record SET record = $1, record_sha256 = $2, target_id = $3,
+UPDATE jobadder_record SET record = $1, record_sha256 = $2,
+  target_id = CASE WHEN entity IN ('companies', 'contacts') THEN coalesce(target_id, $3) ELSE $3 END,
   target_version = $4, matched_by = $5, left_out = $6,
   edited_record = $7, scored_as = $8, import_id = $9, imported_at = now()
 WHERE id = $10
@@ -1200,7 +1201,9 @@ type UpdateJobadderRecordParams struct {
 }
 
 // edited_record, scored_as: worked out again from the record now kept, when
-// it is edited (the edits themselves stay: 00348).
+// it is edited (the edits themselves stay: 00348). A company or contact in
+// HyPlug stays the one it is: merged into another since this run read it,
+// it is that one's (MoveJobadderTarget).
 func (q *Queries) UpdateJobadderRecord(ctx context.Context, arg UpdateJobadderRecordParams) error {
 	_, err := q.db.Exec(ctx, updateJobadderRecord,
 		arg.Record,

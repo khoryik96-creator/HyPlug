@@ -232,6 +232,18 @@ func (j jobadderJobs) ImportJob(ctx context.Context, tx pgx.Tx, id string, versi
 		Status: in.Status, SourceStatus: in.SourceStatus, Location: in.Location, Description: in.Description, CreatedAt: in.CreatedAt})
 }
 
+func (j jobadderJobs) JobsThere(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	found, err := j.j.Briefs(ctx, tx, ids)
+	for id := range found {
+		out[id] = true
+	}
+	return out, err
+}
+
 // CheckJob is the job form's checks.
 func (jobadderJobs) CheckJob(in jobadder.JobIn) (jobadder.JobIn, apperr.FieldErrors) {
 	d, errs := jobs.Normalize(jobs.Details{Title: in.Title, Status: in.Status, Location: in.Location, Description: in.Description})

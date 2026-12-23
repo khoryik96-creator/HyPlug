@@ -31,8 +31,7 @@ func (h *HTTP) ListJobadderWaiting(ctx context.Context, req api.ListJobadderWait
 	}
 	out := api.ListJobadderWaiting200JSONResponse{Items: make([]api.JobadderWaitingItem, len(page.Items)), Matched: page.Matched, Next: orNull(page.Next),
 		Counts: waitingCounts(page.Counts), LeftOut: waitingCounts(page.LeftOut),
-		Buckets: api.JobadderWaitingBuckets{Keep: page.Buckets[BucketKeep], Check: page.Buckets[BucketCheck], Moved: page.Buckets[BucketMoved],
-			Dead: page.Buckets[BucketDead], Unsorted: page.Buckets[Unsorted]}}
+		Buckets: waitingBuckets(page.Buckets)}
 	for i, w := range page.Items {
 		out.Items[i] = waitingToAPI(w)
 	}
@@ -60,6 +59,10 @@ func (h *HTTP) GetJobadderWaiting(ctx context.Context, req api.GetJobadderWaitin
 
 func waitingCounts(n map[string]int) api.JobadderWaitingCounts {
 	return api.JobadderWaitingCounts{Companies: n["companies"], Contacts: n["contacts"], Jobs: n["jobs"], Placements: n["placements"]}
+}
+
+func waitingBuckets(n map[string]int) api.JobadderWaitingBuckets {
+	return api.JobadderWaitingBuckets{Keep: n[BucketKeep], Check: n[BucketCheck], Moved: n[BucketMoved], Dead: n[BucketDead], Unsorted: n[Unsorted]}
 }
 
 func waitingToAPI(w Waiting) api.JobadderWaitingItem {
