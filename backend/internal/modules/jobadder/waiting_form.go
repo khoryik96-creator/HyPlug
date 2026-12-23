@@ -2,7 +2,7 @@ package jobadder
 
 // A waiting record opened (1.254.0): its every field as JobAdder sent it
 // (pay and fees left out), and the form of what Make live writes of it,
-// each with what JobAdder sent (00341).
+// each with what JobAdder sent (00342).
 
 import (
 	"context"

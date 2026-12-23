@@ -1200,7 +1200,7 @@ type UpdateJobadderRecordParams struct {
 }
 
 // edited_record, scored_as: worked out again from the record now kept, when
-// it is edited (the edits themselves stay: 00341).
+// it is edited (the edits themselves stay: 00342).
 func (q *Queries) UpdateJobadderRecord(ctx context.Context, arg UpdateJobadderRecordParams) error {
 	_, err := q.db.Exec(ctx, updateJobadderRecord,
 		arg.Record,

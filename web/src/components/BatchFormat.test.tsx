@@ -1,19 +1,21 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { BatchFormat } from "./BatchFormat";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.removeItem("hiringplug.studio.summary"); });
+// How they were formatted is kept for the person (cvFormatChoices.test.tsx).
+beforeEach(() => { vi.spyOn(api, "PUT").mockResolvedValue(ok({})); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const people = [{ candidateId: "cand_1", name: "Siti Aminah" }, { candidateId: "cand_2", name: "Wei Ming" }, { candidateId: "cand_3", name: "Nur Huda" }];
 const run = (candidateId: string) => ({ id: `scv_${candidateId}`, candidateId, sourceDocumentId: "doc_1", status: "queued", blind: true, correctLanguage: true,
   alignment: "left", documentId: null, fileName: null, error: null, warning: null, payStatementsRemoved: 0, createdAt: "2026-11-23T00:00:00Z" });
 
-/** Each candidate's documents: those named have a formatted CV already. */
+/** Each candidate's documents: those named have a formatted CV already. Nothing is kept yet of how the person formats CVs. */
 function documents(formatted: string[] = []) {
-  return vi.spyOn(api, "GET").mockImplementation(((_path: string, init: { params: { path: { candidateId: string } } }) => Promise.resolve(ok({
+  return vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params: { path: { candidateId: string } } }) => Promise.resolve(ok(path === "/v1/me/preferences" ? {} : {
     items: formatted.includes(init.params.path.candidateId)
       ? [{ id: `doc_f_${init.params.path.candidateId}`, source: "formatted", fileName: "CV (formatted).docx", contentType: "application/pdf" }] : [],
   }))) as never);
@@ -35,7 +37,7 @@ describe("BatchFormat", () => {
     expect(screen.getByText("Siti Aminah, Wei Ming, Nur Huda")).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/Blind CVs/));
     fireEvent.click(screen.getByLabelText(/instead of he or she/));
-    fireEvent.change(screen.getByLabelText("Summary length"), { target: { value: "short" } });
+    fireEvent.change(await screen.findByLabelText("Summary length"), { target: { value: "short" } });
     fireEvent.click(await ready("Format 3 CVs"));
     await screen.findByRole("heading", { name: "2 CVs are being formatted" });
     expect(post.mock.calls[0]?.[0]).toBe("/v1/studio-cvs/batch");
@@ -58,7 +60,7 @@ describe("BatchFormat", () => {
     const reads = documents();
     reads.mockClear(); // the first form's reads
     renderWithClient(<BatchFormat people={many} onClose={vi.fn()} />);
-    expect(reads, "more than 20 cannot be sent: nobody's files are read").not.toHaveBeenCalled();
+    expect((reads.mock.calls as unknown[][]).map((c) => c[0]), "more than 20 cannot be sent: nobody's files are read").toEqual(["/v1/me/preferences"]);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Format 21 CVs" }).disabled).toBe(true);
     expect(screen.getByText("At most 20 at a time.")).toBeTruthy();
   });

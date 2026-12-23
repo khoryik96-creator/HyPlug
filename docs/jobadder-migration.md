@@ -476,7 +476,7 @@ another size (packed by another MigratorX) starts afresh.
 
 ### Changing the Waiting list before Make live
 
-`waiting_aside.go`, `waiting_edit.go` and migration 00341: a record waiting can
+`waiting_aside.go`, `waiting_edit.go` and migration 00342: a record waiting can
 be left out of Make live, and what Make live writes of it can be edited. Both
 stay beside JobAdder's own record in `jobadder_record`, which is never changed.
 

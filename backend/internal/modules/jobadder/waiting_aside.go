@@ -1,6 +1,6 @@
 package jobadder
 
-// Leaving waiting records out of Make live, and putting them back (00341):
+// Leaving waiting records out of Make live, and putting them back (00342):
 // set_aside_at beside why it waits, which stays, so put back it is as it
 // was. What hangs off one left out (a company's contacts, jobs and
 // placements, a job's placements) is not left out with it: it goes on

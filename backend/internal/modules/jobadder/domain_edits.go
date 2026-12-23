@@ -1,6 +1,6 @@
 package jobadder
 
-// What someone changed of a waiting record (00341), as pure
+// What someone changed of a waiting record (00342), as pure
 // functions: which fields Make live writes for each kind, what a record
 // gives for each, and ApplyEdits, the one place that puts the changes into
 // a record. The import and the release read a record's rec.read (ApplyEdits
@@ -96,7 +96,7 @@ var hyplugRef = regexp.MustCompile(`^(comp|cont)_[0-9a-hjkmnp-tv-z]{26}$`)
 func (r Ref) InHyPlug() bool { return hyplugRef.MatchString(r.ID) }
 
 // ApplyEdits is the record with its edits put in, so that every reader
-// (ReadCompany, ReadContact, ReadJob, ReadPlacement, the keys of 00341)
+// (ReadCompany, ReadContact, ReadJob, ReadPlacement, the keys of 00342)
 // reads them: every other place a field is read from goes, so that one
 // emptied does not come back from another. Without edits, the record itself.
 func ApplyEdits(entity string, record []byte, e Edits) ([]byte, error) {

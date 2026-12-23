@@ -2985,6 +2985,7 @@ type UserPreference struct {
 	GuideDismissed    bool
 	FavouritesVersion int32
 	WhatsNewSeen      *string
+	CvFormat          []byte
 }
 
 type UserTwoStep struct {

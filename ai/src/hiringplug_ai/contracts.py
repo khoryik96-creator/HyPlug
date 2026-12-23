@@ -5765,6 +5765,12 @@ class MyPhone(BaseModel):
     ]
 
 
+class CvFormatSummaryLength(StrEnum):
+    short = "short"
+    normal = "normal"
+    detailed = "detailed"
+
+
 class IndustryItem1(RootModel[str]):
     root: Annotated[str, Field(max_length=64, min_length=1)]
 
@@ -14324,6 +14330,18 @@ class UserList(BaseModel):
     items: list[UserSummary]
 
 
+class CvFormatChoices(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    alignment: StudioCvAlignment
+    summary: Annotated[
+        bool, Field(description="The AI writes the About Him / Her summary (false: the CV's own is kept).")
+    ]
+    summaryLength: CvFormatSummaryLength
+    summaryFocus: StudioCvSummaryFocus
+
+
 class Favourites(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -16354,6 +16372,7 @@ class Preferences(BaseModel):
             pattern="^[0-9]{1,4}\\.[0-9]{1,5}\\.[0-9]{1,6}$",
         ),
     ] = None
+    cvFormat: CvFormatChoices | None = None
 
 
 class Session(BaseModel):

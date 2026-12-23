@@ -1,7 +1,7 @@
 package jobadder
 
 // The company of a waiting contact or job, and a job's contact, chosen from
-// those waiting in the archive or in HyPlug (00341): the choices, and what
+// those waiting in the archive or in HyPlug (00342): the choices, and what
 // an edit keeps of one: its JobAdder id when it is of the archive, so that
 // Make live puts the record on what that becomes, else its HyPlug id.
 

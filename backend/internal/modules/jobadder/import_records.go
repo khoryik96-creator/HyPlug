@@ -5,7 +5,7 @@ package jobadder
 // them, else its item in a listing of another's: a company's jobs), kept as
 // extracted in jobadder_record (pay fields apart) with the HyPlug record it
 // is. A record unchanged since the last run is left as it is. What someone
-// changed of one on the Waiting list (00341) stays through every run: a
+// changed of one on the Waiting list (00342) stays through every run: a
 // newer record is kept as JobAdder sent it, and read with the changes in it.
 
 import (
@@ -70,7 +70,7 @@ func newRec(entity string, r rec, old *store.JobadderRecordsByJobadderIDsRow) (r
 }
 
 // waitsStill reports a record an import leaves waiting: only a release makes
-// live what waits (00341: one put back after Make live waits for the next).
+// live what waits (00342: one put back after Make live waits for the next).
 func (r rec) waitsStill(im *importer) bool {
 	return !im.releasing && r.old != nil && ptr(r.old.LeftOut) == Held
 }

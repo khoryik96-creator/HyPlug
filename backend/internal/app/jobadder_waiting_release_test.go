@@ -237,7 +237,7 @@ func TestEveryReaderOfAJobAdderRecordReadsItAsEdited(t *testing.T) {
 	assert.Greater(t, read, 5, "the readers are found")
 }
 
-// The columns of 00341 are added to a table full of records without writing
+// The columns of 00342 are added to a table full of records without writing
 // one of them again, and an edit is what the record's keys are read from.
 func TestTheWaitingEditsMigrationWritesNoRecordAgain(t *testing.T) {
 	t.Parallel()

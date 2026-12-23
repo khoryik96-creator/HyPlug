@@ -24,6 +24,11 @@ number is not the top one here.
 - Settings › JobAdder import, Waiting list: leave out what you do not want before Make live: one row, those you tick, or all that match a search. A company's contacts, jobs and placements stay out with it; HyPlug says how many first. Nothing is deleted: Undo, or Put back under Left out.
 - Open a row and press Edit to correct what comes in: a name, email or phone, the company of a contact or job, a placement's missing start date. What JobAdder sent stays shown under it, and a newer upload keeps your changes.
 
+## 1.254.3
+
+- Format a CV remembers how you like it: once you choose left or justified paragraphs and how the AI summary is written, HyPlug stops asking. The next CV says "As last time", with Change beside it, on any computer and for several CVs at once.
+- The direction and tone box stays, as it is about one candidate. Blind, spelling and which CV are still asked each time. The first CV you format after this update asks once more, then it is kept.
+
 ## 1.254.2
 
 - Bola reads a client's benefits in full: single and married amounts, each grade's own figures, dental and optical in their own row, from pasted text, tables in PDF and Word files, scans and pictures. A long write-up (up to 60,000 characters) is read in parts.

@@ -6,7 +6,7 @@ package jobadder
 // Waiting list, finding what HyPlug has by the same duplicate rules and
 // making nothing. A change to those rules is a change here:
 // TestJobAdderWaitingListSaysWhatStaysAsTheReleaseLeavesIt compares them.
-// What hangs off something left out of Make live (00341) the release leaves
+// What hangs off something left out of Make live (00342) the release leaves
 // waiting (held), and the list says CompanyLeftOut or JobLeftOut.
 //
 // One thing it cannot know is which contacts' buckets will be ticked: a job
