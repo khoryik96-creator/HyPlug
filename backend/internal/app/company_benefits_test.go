@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -115,8 +116,22 @@ func TestCompanyBenefits(t *testing.T) {
 		assert.Equal(t, http.StatusConflict, res.Status)
 	})
 
+	t.Run("a dozen allowances by grade fit under one item", func(t *testing.T) { // at most 1,000 characters before 1.254.1
+		long := map[string]any{"version": 1, "grades": []string{"Executive", "Manager"}, "preOffer": []map[string]any{}, "benefits": []map[string]any{{
+			"key": "special", "label": "Special benefits", "value": strings.Repeat("v", 4000), "remarks": strings.Repeat("r", 8000),
+			"byGrade": []map[string]any{{"grade": "Executive", "value": strings.Repeat("e", 4000)}},
+		}}}
+		res := a.request(http.MethodPut, path, recruiter, long)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		item := long["benefits"].([]map[string]any)[0]
+		long["version"], item["value"] = 2, strings.Repeat("v", 4001)
+		assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPut, path, recruiter, long).Status)
+		body["version"] = 2
+		require.Equal(t, http.StatusOK, a.request(http.MethodPut, path, recruiter, body).Status)
+	})
+
 	t.Run("each item once, named", func(t *testing.T) {
-		bad := map[string]any{"version": 1, "preOffer": []map[string]any{}, "benefits": []map[string]any{
+		bad := map[string]any{"version": 3, "preOffer": []map[string]any{}, "benefits": []map[string]any{
 			{"key": "a", "label": "A", "value": nil, "remarks": nil}, {"key": "a", "label": " ", "value": nil, "remarks": nil},
 		}}
 		res := a.request(http.MethodPut, path, recruiter, bad)

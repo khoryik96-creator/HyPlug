@@ -81,9 +81,10 @@ func TestBolaReadsAClientsBenefitsForTheRecruiterWhoAsked(t *testing.T) {
 			{Key: "medical", Value: nullable.NewNullableWithValue("RM 2,000 a year"), Remarks: nullable.NewNullableWithValue("Family included")},
 			{Key: "not_in_the_template", Value: nullable.NewNullableWithValue("dropped by Go too")},
 		},
-		PreOffer:  []api.CompanyPreOfferFound{{Key: "background_check", Applies: nullable.NewNullableWithValue(yes)}},
-		NotPlaced: []string{"Company laptop"},
-		Model:     nullable.NewNullableWithValue("fake-model"), InputTokens: 900, OutputTokens: 100,
+		PreOffer:   []api.CompanyPreOfferFound{{Key: "background_check", Applies: nullable.NewNullableWithValue(yes)}},
+		NotPlaced:  []string{"Company laptop"},
+		CheckThese: &[]string{"RM 500 in \u201cDental RM 500 a year\u201d", "  "},
+		Model:      nullable.NewNullableWithValue("fake-model"), InputTokens: 900, OutputTokens: 100,
 	})
 
 	path := "/v1/companies/" + company.Id + "/benefits/readings/" + reading.Id
@@ -97,6 +98,7 @@ func TestBolaReadsAClientsBenefitsForTheRecruiterWhoAsked(t *testing.T) {
 	require.Len(t, got.Benefits, 2, "only the template's items")
 	assert.Equal(t, "RM 2,000 a year", got.Benefits[1].Value.MustGet())
 	assert.Equal(t, []string{"Company laptop"}, got.NotPlaced)
+	assert.Equal(t, []string{"RM 500 in \u201cDental RM 500 a year\u201d"}, got.CheckThese, "what the reader's own check found, for the recruiter")
 
 	var benefits api.CompanyBenefits
 	a.request(http.MethodGet, "/v1/companies/"+company.Id+"/benefits", recruiter, nil).JSON(&benefits)
@@ -153,6 +155,7 @@ func TestBolaReadsAClientsBenefitsForTheRecruiterWhoAsked(t *testing.T) {
 		var failed api.CompanyBenefitsReading
 		a.request(http.MethodGet, "/v1/companies/"+company.Id+"/benefits/readings/"+r.Id, recruiter, nil).JSON(&failed)
 		assert.Equal(t, api.CompanyBenefitsReadingStatusFailed, failed.Status)
+		assert.Equal(t, []string{}, failed.CheckThese, "nothing to check: a list, never null")
 		assert.Equal(t, "There is no text in this file that Bola can read.", failed.Error.MustGet())
 
 		res = a.readBenefits(recruiter, company.Id, "", "song.mp3", []byte("ID3 not a document"))

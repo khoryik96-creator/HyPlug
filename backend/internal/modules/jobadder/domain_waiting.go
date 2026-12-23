@@ -86,10 +86,11 @@ func ReadWaiting(entity, jobadderID string, record []byte) Waiting {
 	return w
 }
 
-// statusWords are HyPlug's words for a job's or placement's status: what
-// someone chose, else JobAdder's own is shown.
+// statusWords are HyPlug's words for a job's or placement's status, as its
+// own screens say them (web/src/labels.ts JOB_STATUS and PLACEMENT_STATUS):
+// what someone chose, else JobAdder's own is shown.
 var statusWords = map[string]string{"open": "Open", "on_hold": "On hold", "filled": "Filled", "closed": "Closed",
-	"active": "Active", "cancelled": "Cancelled"}
+	"active": "Placed", "cancelled": "Did not start"}
 
 // orID is a name, else "JobAdder <id>" (as an archive person's).
 func orID(name *string, jobadderID string) string {

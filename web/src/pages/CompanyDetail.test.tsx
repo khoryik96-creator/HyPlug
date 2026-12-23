@@ -64,7 +64,7 @@ describe("company pages", () => {
     await screen.findByRole("tab", { name: "Details", selected: true });
     act(() => {
       offerFill({ id: "brd_1", companyId: company.id, status: "done", source: "text", fileName: null, error: null, items: 5, found: 1,
-        createdAt: "2026-12-21T00:00:00Z", grades: [], notPlaced: [], benefits: [{ key: "annual_leave", value: "18 days" }], preOffer: [] });
+        createdAt: "2026-12-21T00:00:00Z", grades: [], notPlaced: [], checkThese: [], benefits: [{ key: "annual_leave", value: "18 days" }], preOffer: [] });
     });
     expect(await screen.findByRole("tab", { name: "Terms & benefits", selected: true })).toBeTruthy();
     expect(await screen.findByRole("form", { name: "Benefits form" })).toBeTruthy();

@@ -26,7 +26,8 @@ from typing import Any
 from .columns import page_text
 from .limits import DocumentRejectedError, Limits
 from .links import ordered, page_links
-from .ocr import OcrEngine, OcrPages
+from .ocr import TOOK_TOO_LONG, OcrEngine, OcrPages
+from .pdf_grid import grid_page_text
 from .result import Extraction
 from .text import clean_text, letter_count, looks_unextractable
 
@@ -42,7 +43,9 @@ class _Page:
     ocr_reason: str  # "" = use the text layer as-is
 
 
-def extract_pdf(data: bytes, limits: Limits, ocr: OcrEngine | None) -> Extraction:
+def extract_pdf(data: bytes, limits: Limits, ocr: OcrEngine | None, *, grid: bool = False) -> Extraction:
+    """The PDF's text. grid: its ruled tables read as rows of cells (pdf_grid.py), for a table of
+    values such as benefits by grade, never a CV's layout."""
     import pdfplumber  # noqa: PLC0415
 
     with pdfplumber.open(io.BytesIO(data)) as pdf:
@@ -53,13 +56,15 @@ def extract_pdf(data: bytes, limits: Limits, ocr: OcrEngine | None) -> Extractio
         pages = []
         urls: list[str] = []
         for page in pdf.pages:
-            text = page_text(page)
+            text = grid_page_text(page, page_text) if grid else page_text(page)
             pages.append(_Page(text=text, ocr_reason=page_ocr_reason(page, text)))
             urls += page_links(page)
-    return dataclasses.replace(_read(pages, data, limits, ocr), links=ordered(urls))
+    return dataclasses.replace(_read(pages, data, limits, ocr, grid=grid), links=ordered(urls))
 
 
-def _read(pages: list[_Page], data: bytes, limits: Limits, ocr: OcrEngine | None) -> Extraction:
+def _read(
+    pages: list[_Page], data: bytes, limits: Limits, ocr: OcrEngine | None, *, grid: bool = False
+) -> Extraction:
     # A renderable PDF that exposes no text at all: try OCR on every page.
     if pages and not any(p.text.strip() for p in pages):
         for p in pages:
@@ -73,7 +78,11 @@ def _read(pages: list[_Page], data: bytes, limits: Limits, ocr: OcrEngine | None
     if ocr is None or not ocr.available():
         return _without_ocr(pages, routed, extractor)
 
-    result = ocr.read_pdf_pages(data, routed, limits)
+    result = (
+        ocr.read_pdf_pages(data, routed, limits, grid=True)
+        if grid
+        else ocr.read_pdf_pages(data, routed, limits)
+    )
     text = clean_text(merge_pages(pages, result.texts))
     unread = unread_pages(pages, result, routed)
     extractor = f"{extractor}+{ocr.name}"
@@ -83,7 +92,9 @@ def _read(pages: list[_Page], data: bytes, limits: Limits, ocr: OcrEngine | None
             None,
             len(pages),
             extractor,
-            error="OCR could not read this document. It may be blank, too low-quality or rotated; "
+            error=TOOK_TOO_LONG
+            if result.slow
+            else "OCR could not read this document. It may be blank, too low-quality or rotated; "
             "try a clearer copy or a text-based PDF or Word file.",
         )
     warnings = []
