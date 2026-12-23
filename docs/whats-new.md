@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.260.0
+
+- When you write an email, Line spacing sets 1.0 to 3.0 for a paragraph or the whole message and adds or removes the space before and after it, as in Outlook.
+- Insert table puts in a table with the rows and columns you choose. Click in any table to add or delete rows and columns, colour cells and lines, or delete the table.
+
 ## 1.259.0
 
 - Every row of your Today list has Done, also in Bola's Needs you now. It takes the row off your own list only, with Undo: an offer still waits for your approval, a candidate stays where they are. It is back only for something new, such as an interview moved or another candidate waiting 7 days.
