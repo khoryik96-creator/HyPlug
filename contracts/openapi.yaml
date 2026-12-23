@@ -7538,7 +7538,7 @@ paths:
     get:
       operationId: getMyPreferences
       tags: [identity]
-      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen
+      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs
       x-permission: authenticated
       responses:
         '200':
@@ -21055,6 +21055,23 @@ components:
           description: >
             The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
 
+        cvFormat: {$ref: '#/components/schemas/CvFormatChoices'}
+    CvFormatChoices:
+      type: object
+      additionalProperties: false
+      required: [alignment, summary, summaryLength, summaryFocus]
+      description: >
+        How you last formatted a CV (or several) CV Studio's way: the start for your next one, on any computer. Left out until you format one. What is about one candidate (blind, the summary's direction) is not kept.
+
+      properties:
+        alignment: {$ref: '#/components/schemas/StudioCvAlignment'}
+        summary: {type: boolean, description: "The AI writes the About Him / Her summary (false: the CV's own is kept)."}
+        summaryLength: {$ref: '#/components/schemas/CvFormatSummaryLength'}
+        summaryFocus: {$ref: '#/components/schemas/StudioCvSummaryFocus'}
+    CvFormatSummaryLength:
+      type: string
+      description: The summary's length when the AI writes one (StudioCvSummary without none); kept while it is off, for when it is on again.
+      enum: [short, normal, detailed]
     Favourites:
       type: object
       additionalProperties: false

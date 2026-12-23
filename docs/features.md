@@ -755,9 +755,23 @@ rather than as the CV's own paragraph): its length (short 4-5 points,
 normal 6-7, detailed 8-10), what it brings out (CV Studio's General,
 Technology, Leadership or Commercial) and your own direction and tone in a
 sentence or two ("confident and concise, lead with the S/4HANA migration").
-Whether, the length and the focus are remembered in the browser for the next
-CV; the direction is about one candidate, so it starts empty each time. The summary still sticks to the
-CV and never mentions pay; a direction about the candidate's pay ("expected
+**Asked once, then remembered ✅ (1.254.3)**: the paragraphs' alignment, whether
+there is an AI summary, its length and its focus are kept for the person once
+they format a CV (`cvFormat` in `/v1/me/preferences`, on any computer; never
+another person's), for one CV and several at once alike. From then on one line
+stands in place of the boxes, "As last time: justified paragraphs, detailed
+summary, technology focus. **Change**"; Change opens the boxes, and what is
+chosen then is kept from the next CV on. The direction is about one candidate,
+so its box stays in sight (while there is an AI summary) and starts empty each
+time; blind, "the candidate", spelling and the CV are asked each time too.
+Someone with nothing kept yet starts from what the browser remembered before
+1.254.3. The settings are read again each time the form opens, so another tab's or
+computer's last choice is the one it says. When they are slow (over a second)
+or cannot be read, what was read earlier is used, or else the boxes are shown,
+and that stays as it is: a CV is always formatted as the screen says, and only
+what someone chose in the form is kept (or, with nothing kept yet, the boxes as
+they stood): a line or a box nobody touched never replaces what was kept. The summary still sticks to the CV and never mentions
+pay; a direction about the candidate's pay ("expected
 salary", "current package") is refused, since pay is never sent to the AI
 (work that only sounds like pay, "compensation and benefits design", is fine). **From their profile** is
 the template way below. Either way the file is named after the agency as CV
@@ -952,7 +966,7 @@ pipeline (or rows on the candidate list) and press **Format CVs** in the bar
 that appears (on the pipeline the bar's actions are icons with a tip on hover:
 email the client, email each candidate, client link, format CVs): up to 20 at a time, with the same options as one CV (blind,
 "the candidate", spelling, alignment, the AI summary with its length, focus
-and direction). Each candidate's newest CV they sent (PDF or Word; their CV
+and direction; alignment and summary as last time, once kept). Each candidate's newest CV they sent (PDF or Word; their CV
 before other files) is formatted CV Studio's way, exactly as if started on
 their own page, in the background; each new formatted CV appears on the
 candidate's page when ready. Anyone who cannot be formatted now is listed
@@ -2024,7 +2038,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
   company already has is named and blocks saving.
-- **When LinkedIn cannot do it, by hand** ✅ (1.254.3): wherever LinkedIn
+- **When LinkedIn cannot do it, by hand** ✅ (1.254.4): wherever LinkedIn
   helps to add someone or something (Add company and its quick form on a job
   or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
   one calm message says what happened, that nothing typed is lost, and offers
@@ -4469,7 +4483,7 @@ recruiter may see), and shows them instead, with **Import anyway** (a LinkedIn
 PDF rarely has an email to join them by). At a sign-in or check page, on
 another profile, or when LinkedIn shows no Save to PDF, it stops and says so,
 and how to save the PDF by hand.
-**By hand, when LinkedIn cannot give the PDF (1.254.3):** the message then
+**By hand, when LinkedIn cannot give the PDF (1.254.4):** the message then
 (also when LinkedIn is slow, or there is no companion and a link is pasted)
 offers **Add them by hand** to those who may add candidates
 (`candidates:create`; others are told who can allow it): a short form with the

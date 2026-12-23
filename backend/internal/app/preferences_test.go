@@ -214,3 +214,78 @@ func TestEachPersonKeepsTheNewestWhatsNewTheySaw(t *testing.T) {
 		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed'`, tenant.ID, tenant.Users[api.RoleRecruiter].ID).Scan(&entries))
 	assert.Equal(t, 3, entries, "1.190.0, 1.190.10 and hiding the checklist: nothing changed, nothing audited")
 }
+
+func TestEachPersonKeepsHowTheyFormatCvs(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	me, other := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleSourcer].Token
+	prefs := func(token string) api.Preferences {
+		var p api.Preferences
+		res := a.request(http.MethodGet, "/v1/me/preferences", token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&p)
+		return p
+	}
+	choices := func(change map[string]any) map[string]any {
+		out := map[string]any{"alignment": "justify", "summary": true, "summaryLength": "detailed", "summaryFocus": "technology"}
+		for k, v := range change {
+			if out[k] = v; v == nil {
+				delete(out, k)
+			}
+		}
+		return map[string]any{"cvFormat": out}
+	}
+	save := func(token string, body map[string]any) {
+		res := a.request(http.MethodPut, "/v1/me/preferences", token, body)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	assert.Nil(t, prefs(me).CvFormat, "asked until a CV is formatted")
+
+	save(me, choices(nil))
+	kept := api.CvFormatChoices{Alignment: "justify", Summary: true, SummaryLength: "detailed", SummaryFocus: "technology"}
+	require.NotNil(t, prefs(me).CvFormat)
+	assert.Equal(t, kept, *prefs(me).CvFormat)
+	assert.Nil(t, prefs(other).CvFormat, "someone else's choices are theirs alone")
+	save(other, choices(map[string]any{"alignment": "left", "summary": false, "summaryLength": "short", "summaryFocus": "general"}))
+	assert.Equal(t, api.CvFormatChoices{Alignment: "left", Summary: false, SummaryLength: "short", SummaryFocus: "general"}, *prefs(other).CvFormat,
+		"off, with the length it had for when it is on again")
+	assert.Equal(t, kept, *prefs(me).CvFormat)
+
+	// Another setting saved keeps them, and saving them keeps the others.
+	save(me, map[string]any{"candidateColumns": []string{"status"}})
+	assert.Equal(t, kept, *prefs(me).CvFormat, "left out: kept")
+	save(me, choices(map[string]any{"summaryFocus": "leadership"}))
+	assert.Equal(t, api.StudioCvSummaryFocus("leadership"), prefs(me).CvFormat.SummaryFocus)
+	assert.Equal(t, []api.CandidateColumn{"status"}, prefs(me).CandidateColumns.MustGet())
+
+	for name, bad := range map[string]map[string]any{
+		"an alignment CV Studio has not": {"alignment": "right"},
+		"centred":                        {"alignment": "center"},
+		"no length":                      {"summaryLength": "none"},
+		"another length":                 {"summaryLength": "very long"},
+		"another focus":                  {"summaryFocus": "sales"},
+		"on or off only":                 {"summary": "yes"},
+		"a part left out":                {"alignment": nil},
+		"the direction is not kept":      {"summaryDirection": "Confident"},
+	} {
+		assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPut, "/v1/me/preferences", me, choices(bad)).Status, name)
+	}
+	assert.Equal(t, api.StudioCvAlignment("justify"), prefs(me).CvFormat.Alignment, "a refused save changes nothing")
+
+	// The same choices again are no change, so not audited.
+	save(me, choices(map[string]any{"summaryFocus": "leadership"}))
+	rows, err := testutil.Current.Admin.Query(context.Background(), `SELECT changes->'cvFormat'->>'summaryFocus' FROM audit_log
+		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed' AND changes ? 'cvFormat' ORDER BY created_at, id`,
+		tenant.ID, tenant.Users[api.RoleRecruiter].ID)
+	require.NoError(t, err)
+	audited, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"technology", "leadership"}, audited)
+
+	// A choice since retired: asked again, never a CV formatted with something that is gone.
+	_, err = testutil.Current.Admin.Exec(context.Background(), `UPDATE user_preference SET cv_format = jsonb_set(cv_format, '{summaryLength}', '"endless"')
+		WHERE tenant_id = $1 AND user_id = $2`, tenant.ID, tenant.Users[api.RoleRecruiter].ID)
+	require.NoError(t, err)
+	assert.Nil(t, prefs(me).CvFormat)
+}
