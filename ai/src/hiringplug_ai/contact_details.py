@@ -64,14 +64,34 @@ _MONTH_DAY = r"(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])?"  # 201903, 20190315
 _DAY_MONTH = r"(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])"  # 15032019
 
 
+_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+_MONTH_NAME = re.compile(
+    r"(?<![a-z])(?:(jan|feb|mac|mar|apr|may|mei|jun|jul|aug|ogo|sep|oct|okt|nov|dec|dis)"
+    r"(?:uary|ruary|uari|ruari|ch|il|e|y|ai|ust|t|tember|ober|ember|s)?\.?)(?![a-z])",
+    re.I,
+)
+_MALAY = {"mac": "mar", "mei": "may", "ogo": "aug", "okt": "oct", "dis": "dec"}
+
+
+def _months_as_numbers(text: str) -> str:
+    """ "01/Sep 2015 to 31 Mac 2018" as "01/ 9  2015 to 31  3  2018"."""
+
+    def number(m: re.Match[str]) -> str:
+        name = m.group(1).lower()
+        return f" {_MONTHS.index(_MALAY.get(name, name)) + 1} "
+
+    return _MONTH_NAME.sub(number, text)
+
+
 def _digits(text: str) -> str:
     return re.sub(r"\D", "", text)
 
 
 def is_dates(text: str) -> bool:
     """Whether the digits of a text are dates and nothing else, whatever stands
-    between them: "2015 - 2019", "04-2021 to 06-2024", "15/03/2019", "201901"."""
-    groups = re.findall(r"\d+", text)
+    between them: "2015 - 2019", "04-2021 to 06-2024", "15/03/2019", "201901",
+    "01 Sep 2015 to 31 Mac 2018", "01.09.15 - 30.06.18"."""
+    groups = re.findall(r"\d+", _months_as_numbers(text))
     if not groups or text.strip().startswith("+"):
         return False
 
@@ -84,11 +104,14 @@ def is_dates(text: str) -> bool:
     def reads(i: int) -> bool:
         if i == len(groups):
             return True
-        one = bool(re.fullmatch(_YEAR + _MONTH_DAY, groups[i]) or re.fullmatch(_DAY_MONTH + _YEAR, groups[i]))
+        one = any(
+            re.fullmatch(shape, groups[i])
+            for shape in (_YEAR + _MONTH_DAY, _DAY_MONTH + _YEAR, r"(?:0[1-9]|1[0-2])" + _YEAR)
+        )
         ways = (
             (is_("y", i) or one, 1),
             (is_("ym", i, i + 1) or is_("my", i, i + 1) or is_("ms", i, i + 1), 2),  # 03/2019, 03/19
-            (is_("ymd", i, i + 1, i + 2) or is_("dmy", i, i + 1, i + 2) or is_("mdy", i, i + 1, i + 2), 3),
+            (any(is_(shape, i, i + 1, i + 2) for shape in ("ymd", "dmy", "mdy", "dms", "mds")), 3),
         )
         return any(fits and reads(i + n) for fits, n in ways)
 
@@ -116,13 +139,22 @@ def _ends_in_years(text: str) -> bool:
     return bool(re.search(rf"{_YEAR}\s*\)?\s*(?:-|to)\s*\(?\s*{_YEAR}\)?\s*$", text, re.I))
 
 
+def _words_within(text: str) -> bool:
+    """ "Mar 2019 to Jun 2021 (2 years)": words between its figures, so they
+    are not one number. CV Studio writes the dash of a number as "to"."""
+    within = re.search(r"\d.*\d", text, re.S)
+    return within is not None and any(
+        word.lower() not in ("to", "ext", "x", "o") for word in re.findall(r"[^\W\d_]+", within[0])
+    )
+
+
 def number_of(text: str) -> tuple[str, bool] | None:
     """A written number as (its digits without the country and the 0 of home,
     whether home writes a 0 in front); None when the text is not a phone
     number's writing: a date, too short or long, no such country."""
     text = folded(text)[0].strip()
     digits = _digits(text)
-    if is_dates(text) or not digits.strip("0"):
+    if is_dates(text) or not digits.strip("0") or _words_within(text):
         return None
     if re.match(r"\(?\s?\+", text) or (digits.startswith("00") and len(digits) >= 11):
         if _ends_in_years(text):
@@ -160,23 +192,35 @@ _PLUS = re.compile(
     r"(?<![\w+])\(?\+\s?\(?\d{1,3}\)?(?:(?:[ \t\n().\-/·•_]|\bto\b){0,4}\d){6,13}(?![\w%]|[.,]\d)",
     re.I,
 )
-# Malaysia's numbers as people write them there, with a mark between the parts:
-# 012-345 6789, 03-7890 1234. Never two years ("03-2019 2021").
+# Malaysia's numbers as people write them there: 012-345 6789, 0123456789,
+# 03-7890 1234, never two years ("03-2019 2021"). Then mobiles of the
+# Philippines (0917 123 4567) and Indonesia (0812-3456-7890).
 _HOME = re.compile(
     rf"(?<![\w.+\-])\(?(?:01\d\)?[ .\-]{{1,3}}\d{{3,4}}[ .\-]{{0,3}}\d{{4}}"
     rf"|0[3-9]\)?[ \-]{{1,3}}\d{{4}}[ \-]{{0,3}}(?!{_YEAR})\d{{4}}"
-    r"|0[4-9]\)?[ \-]{1,3}\d{3}[ \-]{1,3}\d{4}|08\d\)?[ \-]{1,3}\d{3}[ \-]{0,3}\d{3})(?![\w%]|[\-.,/]\d)"
+    r"|0[4-9]\)?[ \-]{1,3}\d{3}[ \-]{1,3}\d{4}|08\d\)?[ \-]{1,3}\d{3}[ \-]{0,3}\d{3}"
+    r"|01\d{8,9}|09\d{2}[ \-]\d{3}[ \-]\d{4}|09\d{9}|08\d{2}[ \-]\d{3,4}[ \-]\d{3,5}|08\d{8,11})"
+    r"(?![\w%]|[\-.,/]\d)"
+)
+# What else is numbered so: "AWB no 016-12345675", "Part no 03-7890-1234".
+_NUMBERED = re.compile(
+    r"\b(?:cert(?:ificate)?|id|licen[cs]e|serial|s/n|part|awb|tag|doc(?:ument)?|drawing|project|po|p/o|invoice|"
+    r"ref(?:erence)?\s*no|order|policy|acc(?:oun)?t|a/c|acc|patent|tracking|model|passport|member(?:ship)?|"
+    r"reg(?:istration)?|student|matric|lot|batch|ticket|case|item|sku)\b\.?\s*(?:no\b\.?|number\b|id\b|#)?\s*[:#]?\s*$",
+    re.I,
 )
 
 _AT = r"(?:\s?@\s?|\s?[(\[{]\s?at\s?[)\]}]\s?)"
 _DOT = r"(?:\.|\s?[(\[{]\s?dot\s?[)\]}]\s?)"
 _EMAIL = re.compile(r"(?<![\w.+%\-])[\w.%+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}(?![\w])", re.I)
-# With "(at)", or with spaces round the "@": then only what cannot be "Engineer @ Booking.com".
+# With "(at)", or with spaces round the "@": then only at a mail service, or after "Email:",
+# as "Node.js @ Booking.com" is work (the candidate's own is known, and found either way).
 _NAME = r"[\w.%+\-]+"
 _HOST = r"[a-z0-9\-]+"
 _SPELT = re.compile(
     rf"(?<![\w.+%\-]){_NAME}\s?[(\[{{]\s?at\s?[)\]}}]\s?{_HOST}(?:{_DOT}{_HOST})*?{_DOT}[a-z]{{2,}}(?!\w)"
-    rf"|(?<![\w.+%\-])(?=[\w%+\-]*[._\d]){_NAME}\s?@\s?{_HOST}(?:\.{_HOST})*\.\s?[a-z]{{2,}}(?!\w)"
+    rf"|(?<![\w.+%\-]){_NAME}\s?@\s?(?:g|hot|y|rocket|proton)?(?:mail|yahoo|outlook|live|icloud|qq|163|126|me|msn)"
+    r"\.\s?[a-z]{2,}(?:\.[a-z]{2})?(?!\w)"
     rf"|(?<=mail)(?:\s*(?:address|id))?\s*:\s*{_NAME}\s?@\s?{_HOST}(?:\s?\.\s?{_HOST})*\s?\.\s?[a-z]{{2,}}(?!\w)",
     re.I,
 )
@@ -207,6 +251,18 @@ _CHAT = re.compile(
     re.I,
 )
 
+
+# "WeChat ID: sunnyday", "Telegram: @sunnyday": said to be a name, whatever it is, with nothing after it.
+_SAYS_NAME = re.compile(
+    r"(?:\w[\w \t]*?|[^\x00-\x7f]+)\s*(?:(?:\bid|\bhandle|号)\s*:\s*@?|:\s*@)(?=[\w.\-]+$)", re.I
+)
+_NOTHING_MORE = re.compile(r"\s*(?:$|[|,;/)\n•·])")
+# Words that follow "LinkedIn" or "WeChat" and name nobody.
+_WORD = re.compile(
+    r"accounts?|advertising|available|business|campaigns?|channels?|click|content|enquiries|groups|handle|"
+    r"integration|learning|manager|marketing|messages?|messenger|official|payment|pages|posts|premium|"
+    r"profiles?|recruiter|recruitment|request|stories|support|tables|url|website"
+)
 
 _NOT_CHAT = re.compile(r"linked|instagram|ig\b", re.I)  # a page's: theirs only when made of their name
 _WORTH_A_LOOK = re.compile(r"\d{3}|@|\bat\b|/|:|chat|gram|skype|line|\d\D\d", re.I)
@@ -251,8 +307,12 @@ class Known:
                 bare = "+" + bare if "+" in part and not bare.startswith("+") else bare
                 if re.fullmatch(r"[+()\d \t.\-]{8,24}", bare) and (number := number_of(bare)):
                     phones.add(number)
+            pages |= {m.group("who").lower().strip("/@") for m in _SOCIAL.finditer(line)}
+            # "Email | LinkedIn Profile" names nobody: only what is set out as a name, or looks like one.
             pages |= {
-                m.group("who").lower().strip("/@") for m in [*_SOCIAL.finditer(line), *_CHAT.finditer(line)]
+                m.group("who").lower().strip("/@")
+                for m in _CHAT.finditer(line)
+                if ":" in m.group(0) or _made_up(m.group("who"))
             }
         emails |= {
             re.sub(r"\s", "", m.group(0)).lower()
@@ -261,12 +321,13 @@ class Known:
             )
         }
         handles |= _handles(text)
+        pages |= {m.group("who").lower().strip("/@") for m in _CHAT.finditer(text) if _says_name(m)}
         return cls(
             frozenset(phones),
             frozenset(emails),
             frozenset(handles),
             frozenset(names),
-            frozenset(p for p in pages if p),
+            frozenset(p for p in pages if p and not _WORD.fullmatch(p)),
         )
 
     def _of_theirs(self) -> Iterator[tuple[re.Pattern[str], str]]:
@@ -299,9 +360,18 @@ class Known:
         """Whether a page or a messenger name is the candidate's: it stood
         among their details, or it is made of their name ("danalim", "dana_88")."""
         page = re.sub(r"^/?in/", "", page.lower()).strip("/@.")
-        inside = [n for n in self.names if n in page]
-        whole = any(len(n) > 3 and re.search(rf"(?<![a-z]){n}(?![a-z])", page) for n in inside)
-        return page in self.pages or len(inside) > 1 or whole
+        if page in self.pages:
+            return True
+        if _WORD.fullmatch(page) or not (inside := [n for n in self.names if n in page]):
+            return False
+        # Their name's parts one after another, and hardly a letter more ("danalimkl"):
+        # not "marketing" for Mark Ting, nor "channel" for Chan Mei Han.
+        one = "|".join(sorted(map(re.escape, inside), key=len, reverse=True))
+        for m in re.finditer(rf"(?:{one})(?:[._\-\d]*(?:{one}))+", page):
+            parts = re.findall(one, m.group(0))
+            if len(set(parts)) > 1 and len(re.findall(r"[a-z]", page)) - sum(map(len, parts)) <= 4:
+                return True
+        return any(len(n) > 3 and re.search(rf"(?<![a-z]){n}(?![a-z])", page) for n in inside)
 
     def spans(self, text: str) -> list[Span]:
         """Where the text shows a way to reach them, or anyone, in order, none within another."""
@@ -326,7 +396,13 @@ class Known:
         for pattern, kind in ((_SOCIAL, "profile link"), (_AT_NAME, "messenger name")):
             yield from ((*m.span(), kind) for m in pattern.finditer(plain) if self._theirs(m.group("who")))
         for m in _CHAT.finditer(plain):
-            if self._theirs(m.group("who")) or (_made_up(m.group("who")) and not _NOT_CHAT.match(m.group(0))):
+            other = (
+                _made_up(m.group("who"))
+                and not _NOT_CHAT.match(m.group(0))
+                # "sunny_day" ends what is said; "Telegram: bot_api, SQL" is work.
+                and (re.search(r"\d", m.group("who")) or re.match(r"\s*(?:$|[|\n])", plain[m.end() :]))
+            )
+            if other or _says_name(m) or self._theirs(m.group("who")):
                 yield *m.span(), "messenger name"
         for pattern, kind in self._of_theirs():
             yield from ((*m.span(), kind) for m in pattern.finditer(plain))
@@ -344,7 +420,8 @@ def _written(plain: str) -> Iterator[tuple[int, int, tuple[str, bool]]]:
                 break
             said = re.sub(r"(?:\bto\b|\D)*\d+\D*$", "", said) if re.search(r"\d\D+\d", said) else ""
     for m in _HOME.finditer(plain):
-        if number := number_of(m.group(0)):
+        numbered = _NUMBERED.search(plain[max(0, m.start() - 40) : m.start()])
+        if not numbered and (number := number_of(m.group(0))):
             yield *m.span(), number
 
 
@@ -355,19 +432,39 @@ def _labelled(m: re.Match[str]) -> tuple[str, bool] | None:
     if number is None:
         return None
     sure = "+" in said or _digits(said).startswith("0") or len(_digits(said)) >= 10
-    if not (sure or m.group("colon") or m.group("one")):
-        return None  # "HP 5406 5412 switches"
-    counted = re.match(
-        r"\s+(?!or\b|and\b|e-?mail)[a-z]{3,}", m.string[m.end() :]
-    )  # "Mobile: 5000-6000 users"
-    return None if counted and not sure else number
+    if sure:
+        return number
+    if not (m.group("colon") or m.group("one")) or _from_to(said):
+        return None  # "HP 5406 5412 switches", "calls by phone: 3000-4000 a month"
+    counted = re.match(r"\s+(?!or\b|and\b|e-?mail)[a-z]{3,}", m.string[m.end() :])
+    return None if counted else number  # "Mobile: 5000-6010 users"
+
+
+def _from_to(said: str) -> bool:
+    """ "3000-4000", "1200 to 1500": round figures, one up to another."""
+    two = re.fullmatch(r"\(?(\d{3,5})\s*(?:-|to)\s*(\d{3,5})", said.strip(), re.I)
+    if two is None:
+        return False
+    low, high = int(two[1]), int(two[2])
+    return low < high and low % 50 == high % 50 == 0
+
+
+def _says_name(m: re.Match[str]) -> bool:
+    """Whether a messenger's text itself says that a name follows: "WeChat ID: sunnyday"."""
+    said = m.group(0)
+    return bool(
+        _SAYS_NAME.match(said)
+        and not _NOT_CHAT.match(said)
+        and not _WORD.fullmatch(m.group("who").lower().strip("@"))
+        and _NOTHING_MORE.match(m.string, m.end())
+    )
 
 
 def _made_up(who: str) -> bool:
     """A messenger name by its look: "danalim88", "dana_lim", 60123456789."""
     who = who.strip(".-")
     if re.fullmatch(r"[\d.\-]+", who):
-        return len(_digits(who)) >= 7 and not is_dates(who)
+        return len(_digits(who)) >= 7 and not is_dates(who) and not _from_to(who)
     return bool(
         re.fullmatch(r"@?[a-z._\-]*[a-z]{3}[a-z._\-]*\d{1,8}|@?wxid_\w+|@?[a-z]+\d*_[a-z\d]+", who, re.I)
     )

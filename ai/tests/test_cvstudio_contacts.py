@@ -189,6 +189,17 @@ DATES = [
     "2019-03 - 2021-06",
     "Jul 2021 to Present (serving notice)",
     "Mac 2019 to Kini",
+    "Mar 2019 to Jun 2021 (2+1 years contract)",
+    "01/Sep 2015 to 30/Jun 2018",  # CV Studio's writing of 01/09/2015 - 30/06/2018
+    "Sep 2015 to 30 Jun 2018",
+    "05 January 2015 to 20 December 2018",
+    "Jan 2017 to 31 Mac 2019",
+    "Apr 2019 to 31 Disember 2021",
+    "1 Mei 2019 to 31 Ogos 2021",
+    "01.09.15 - 30.06.18",
+    "1/9/15 - 30/6/18",
+    "01 Sep 15 - 30 Jun 18",
+    "042019 - 062021",
 ]
 
 
@@ -199,6 +210,67 @@ def test_a_job_with_real_dates_is_kept_wherever_it_was(dates: str) -> None:
     cv["work_experiences"][0] |= {"date_range": dates, "roles": []}
     out = contacts.swept(cv, f"DANA LIM\ndana.lim@example.com\n{dates} | Contoh Logistik | Malaysia")
     assert out["work_experiences"][0]["date_range"] == dates
+
+
+@pytest.mark.parametrize("dates", [*DATES, "15 - 18", "2-3 days", "3-4 semesters"])
+def test_a_school_keeps_its_place_whatever_its_dates(dates: str) -> None:
+    cv = answer(email="dana.lim@example.com")
+    school = {"date_range": dates, "institution": "Universiti Contoh", "qualification": "BSc"}
+    cv["education"] = [school]
+    source = f"DANA LIM\ndana.lim@example.com\n\nEDUCATION\n{dates}\nUniversiti Contoh"
+    assert contacts.swept(cv, source)["education"] == [school]
+
+
+@pytest.mark.parametrize(
+    ("superiors", "digits"),
+    [
+        (("En. Ahmad 0198765432", "Ms Tan 0123334444"), ("8765", "3334")),
+        (("Jose Santos 0998-765-4321", "Ahmad 0917 123 4567"), ("4321", "4567")),
+        (("Ahmad 0812-3456-7890", "Budi 081398765432"), ("7890", "9876")),
+        (("Tan Mei Ling 9876 5432", "Arun 98765 43210"), ("5432", "3210")),
+        (("En. Ahmad 019-876 5432", "Ms Tan (0123334444)"), ("5432", "3334")),
+    ],
+)
+def test_a_superiors_number_beside_a_job_is_not_shown(
+    superiors: tuple[str, str], digits: tuple[str, str]
+) -> None:
+    """ "Period | Company | Position | Superior & Contact No.": an application form's table."""
+    rows = [
+        ("Sep 2021 - Jul 2026", "Contoh Logistik Sdn Bhd", "Senior Engineer"),
+        ("Jan 2018 - Aug 2021", "Northwind Trading Sdn Bhd (201801012345)", "Test Analyst"),
+    ]
+    table = [
+        line
+        for (when, company, role), who in zip(rows, superiors, strict=True)
+        for line in (f"{when} | {company} | {role} | {who}", "\u2022 Built the routing of parcels in Java.")
+    ]
+    source = "\n".join(
+        [
+            "DANA LIM",
+            "012-345 6789 | dana.lim@example.com",
+            "",
+            "EMPLOYMENT HISTORY",
+            "Period | Company | Position | Superior & Contact No.",
+            *table,
+        ]
+    )
+    parsed = answer(phone="012-345 6789", email="dana.lim@example.com")
+    parsed["work_experiences"] = [
+        {
+            "date_range": when.replace(" - ", " to "),
+            "company": company,
+            "roles": [{"title": role, "bullets": [{"text": "Built the routing of parcels in Java."}]}],
+        }
+        for when, company, role in rows
+    ]
+    cv = cvstudio.after_parse(parsed, source, correct_language=False)["data"]
+    docx = cvstudio.render(cv, alignment="left", bullet_levels=[])
+    text = cvstudio.word_text(docx)
+    assert "Senior Engineer" in text
+    assert "Test Analyst" in text
+    assert "201801012345" in text  # the company's registration, not a phone
+    assert not any(part in text for part in digits)
+    assert "Ahmad" not in text
 
 
 @pytest.mark.parametrize(
@@ -229,6 +301,18 @@ def test_years_are_never_the_candidates_phone() -> None:
     cv = cvstudio.after_parse(parsed, source, correct_language=False)["data"]
     assert [job["date_range"] for job in cv["work_experiences"]] == ["2021 to 2026", "2018 to 2021"]
     assert cv["candidate"]["phone"] == ""
+
+
+def test_an_amount_is_never_the_candidates_phone() -> None:
+    amount = "Managed a budget of RM 50 000 000 for the plant."
+    source = "DANA LIM\ndana.lim@example.com\n\n" + JOBS + f"\n\u2022 {amount}"
+    parsed = answer()
+    parsed["work_experiences"][1]["roles"][0]["bullets"].append(amount)
+    cv = cvstudio.after_parse(parsed, source, correct_language=False)["data"]
+    assert cv["candidate"]["phone"] == ""
+    assert amount in str(cv["work_experiences"])
+    cv = cvstudio.after_parse(answer(), "DANA LIM\n012-345 6789\n\n" + JOBS, correct_language=False)["data"]
+    assert cv["candidate"]["phone"] == "012-345 6789"  # one the AI missed is kept
 
 
 DANA = {
@@ -265,7 +349,16 @@ DANA = {
         "Mobile: 5000-6000 users",
         "Handled in/out-bound calls, WeChat mini program and Skype: daily calls",
         "Assembly line A320-200, Skype for Business 2015, Telegram bots",
-        "Engineer @ Booking.com",
+        "Engineer @ Booking.com, Node.js @ Contoh.io platform, Senior_Dev @ Booking.com",
+        "Telegram: bot_api, aiogram, SQL. WeChat: mini_program payments built.",
+        "Handled enquiries by phone: 3000-4000 a month, email: 200.",
+        "Average calls by phone: 3000 - 5000",
+        "Units sold, mobile: 3500-4000, fixed: 1200",
+        "Marine engines, HP: 3000-5000.",
+        "WeChat: 1000-1500 enquiries daily",
+        "WeChat 1200-1500 chats a day, Telegram 2000-2500",
+        "Optimised the LinkedIn profile of the CEO and grew it to 12,000 followers.",
+        "AWB no 016-12345675 and part no. 03-7890-1234 followed up.",
         "IP 192.168.100.200:8080, ISBN 978-3-16-148410-0, account 5123 4567 8901",
     ],
 )
@@ -295,6 +388,8 @@ def test_what_a_cv_says_of_the_work_stays(text: str) -> None:
         "H/P: 016 222 3344",  # another number of theirs, or a referee's
         "M: 012-999 8888 | T: 9123 4567",
         "电话: 013-345 6789",
+        "Emergency contact: father 0198765432 or 0123334444",
+        "Referee: Ms Tan 0917 123 4567 / 0812-3456-7890",
     ],
 )
 def test_every_way_of_writing_a_detail_is_found(text: str) -> None:
@@ -302,6 +397,37 @@ def test_every_way_of_writing_a_detail_is_found(text: str) -> None:
     left = contacts.out_of(text, known)
     assert known.spans(left) == []
     assert not any(part in left for part in ("6789", "3344", "8888", "4567", "example", "dana", "\uff19"))
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "WeChat ID: sunnyday",
+        "Telegram: @sunnyday",
+        "Line ID: sunny.day",
+        "\u5fae\u4fe1\u53f7: sunnyday",
+    ],
+)
+def test_a_name_said_to_be_a_messengers_is_taken_out_whatever_it_is(said: str) -> None:
+    assert contacts.out_of(f"{said} | Own transport", Known.of(DANA)) == "Own transport"
+    assert contacts.out_of(said, Known.of(DANA)) == ""
+
+
+@pytest.mark.parametrize(
+    ("name", "header", "work"),
+    [
+        ("Dana Lim", "dana.lim@example.com | LinkedIn Profile", "Optimised the LinkedIn profile of the CEO."),
+        (
+            "Dana Lim",
+            "Answered Instagram messages at care@example.com",
+            "Answered Instagram messages hourly.",
+        ),
+        ("Mark Ting", "", "Led the Instagram marketing of three brands."),
+        ("Chan Mei Han", "", "Grew the Telegram channel to 50,000 readers; opened a WeChat channel."),
+    ],
+)
+def test_a_plain_word_is_nobodys_page(name: str, header: str, work: str) -> None:
+    assert contacts.out_of(work, Known.of({"name": name}, source=header)) == work
 
 
 @pytest.mark.parametrize(

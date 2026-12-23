@@ -125,6 +125,7 @@ def after_parse(
         )
     )
     if isinstance(checked.get("data"), dict):
+        contacts.no_phone_made_up(checked["data"], given=parsed, source=source)
         checked["data"] = contacts.swept(shape.shaped(checked["data"], source), source)
     return checked
 
