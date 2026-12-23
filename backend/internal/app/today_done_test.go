@@ -27,7 +27,7 @@ func (a *testApp) pressDone(token string, it api.TodayItem) {
 	require.Equal(a.t, http.StatusOK, res.Status, "%s: %s", it.Kind, res.Body)
 }
 
-func (a *testApp) putBack(token, key string) {
+func (a *testApp) undoDone(token, key string) {
 	a.t.Helper()
 	res := a.request(http.MethodDelete, "/v1/today/marks?key="+key, token, nil)
 	require.Equal(a.t, http.StatusNoContent, res.Status, "%s", res.Body)

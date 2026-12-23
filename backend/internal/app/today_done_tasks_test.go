@@ -60,7 +60,7 @@ func TestTodayPutBackOpensATaskThatWasPutOff(t *testing.T) {
 		archive := a.todayArchive(rec, "")
 		require.Equal(t, 1, archive.Total, why)
 		assert.True(t, archive.Items[0].CanPutBack, why)
-		a.putBack(rec, key)
+		a.undoDone(rec, key)
 		assert.Zero(t, a.todayArchive(rec, "").Total, why)
 		assert.Equal(t, []api.TodayKind{api.TodayKindTask}, todayKinds(a.today(rec, "")), why)
 		assert.Equal(t, 1, todayCount(t, `SELECT count(*) FROM recruiter_task WHERE id = $1 AND done_at IS NULL`, task.Id), why)
@@ -84,7 +84,7 @@ func TestTodayPutBackOpensATaskThatWasPutOff(t *testing.T) {
 	changed := len(a.auditLog(owner, "?action=task.updated").Items)
 	require.Equal(t, http.StatusOK, a.markToday(rec, key, "later", "tomorrow").Status)
 	assert.Empty(t, a.today(rec, "").Items)
-	a.putBack(rec, key)
+	a.undoDone(rec, key)
 	assert.Len(t, a.today(rec, "").Items, 1)
 	assert.Len(t, a.auditLog(owner, "?action=task.updated").Items, changed)
 }

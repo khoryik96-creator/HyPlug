@@ -87,8 +87,8 @@ func TestTodayPutBackReturnsTheRow(t *testing.T) {
 	for _, it := range a.todayArchive(rec, "").Items {
 		assert.True(t, it.CanPutBack, it.Kind)
 	}
-	a.putBack(rec, mention.Key)
-	a.putBack(rec, call.Key)
+	a.undoDone(rec, mention.Key)
+	a.undoDone(rec, call.Key)
 	kinds := todayKinds(a.today(rec, ""))
 	assert.Contains(t, kinds, api.TodayKindMention)
 	assert.Contains(t, kinds, api.TodayKindTask)
@@ -110,7 +110,7 @@ func TestTodayPutBackReturnsTheRow(t *testing.T) {
 	task := finishedItem(t, today.Done, api.TodayKindTask)
 	assert.Equal(t, "Call back", task.Label)
 	assert.True(t, task.CanPutBack)
-	a.putBack(rec, call.Key)
+	a.undoDone(rec, call.Key)
 	assert.Contains(t, todayKinds(a.today(rec, "")), api.TodayKindTask)
 	a.pressDone(rec, call)
 	assert.Equal(t, 2, a.today(rec, "").DoneToday, "listed once, though the list and the task both say so")
@@ -122,7 +122,7 @@ func TestTodayPutBackReturnsTheRow(t *testing.T) {
 	a.pressDone(rec, quiet)
 	todaySQL(t, `UPDATE application SET stage_changed_at = now() - interval '7 days 1 minute' WHERE id = $1`, s.app("Mira"))
 	a.pressDone(rec, todayItem(t, a.today(rec, ""), api.TodayKindNoFeedback))
-	a.putBack(rec, quiet.Key)
+	a.undoDone(rec, quiet.Key)
 	assert.Contains(t, todayKinds(a.today(rec, "")), api.TodayKindNoFeedback)
 	first := finishedItem(t, a.todayArchive(rec, "").Items, api.TodayKindNoFeedback)
 	assert.False(t, first.CanPutBack, "its row is on the list")
