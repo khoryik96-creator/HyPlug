@@ -68,14 +68,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: a search for "business analyst" puts business analysts first, not newest first, and heads and C-level apart below. Measured on made-up candidates, tests, review, PR, merge when green.
 
-### LinkedIn fails while adding a company, contact or candidate: fill it in by hand (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/linkedin-by-hand
-- Touches: web/src/components CompanyForm, CompanyLinkedinFind, CompanyLinkedinFill, LinkedinPageFinder, LeadCompanyChoice, ContactFromLinkedin, LinkedInImport, CvImports, CandidateForm (opened with a LinkedIn link)
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: a LinkedIn search or read that fails or takes long says so kindly and offers to fill the form in by hand, what was typed kept. Tests, screenshots, review, PR, merge when green.
-
 ### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/waiting-list-edit (its web half first on claude/waiting-list-edit-web)

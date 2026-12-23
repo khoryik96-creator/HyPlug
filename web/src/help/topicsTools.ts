@@ -19,7 +19,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         heading: "Companies",
         needs: ["companies:read"],
         points: [
-          "Companies › Add company. Typing its name suggests it; \"Fill in from website\" reads its website for the details.",
+          "Companies › Add company. Find on LinkedIn fills it in with the LinkedIn companion; when LinkedIn is slow or finds nothing, Fill it in by hand takes you to the first empty box. \"Fill in from website\" on its page reads its website for the details.",
           "A company's page has its contacts, jobs, terms of business (fee rates by salary), benefits and documents.",
           "Each company has an owner: whoever added it, shown under Companies on its page and changeable there by anyone who may edit it (or Nobody).",
           "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates, No owner or Former teammates (someone who has left keeps what they owned until it is given to someone else). It works with every other filter and the export.",
@@ -29,7 +29,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         heading: "Contacts",
         needs: ["contacts:read"],
         points: [
-          "Contacts › Add contact, or add one from the company's page. Their LinkedIn link fills in their name and title.",
+          "Contacts › Add contact, or add one from the company's page. Their LinkedIn link fills in their name and title; when LinkedIn cannot show them, Fill it in by hand: nothing you typed is lost.",
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
           "Each contact has an owner too, whoever added them, changeable on their page; Owner in the Contacts search bar filters by one or more owners.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",

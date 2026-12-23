@@ -59,7 +59,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["intake:create"],
         points: [
           "On a LinkedIn profile choose More › Save to PDF, then import the PDF like a CV.",
-          "Or install the LinkedIn companion (Settings › LinkedIn companion) to add the profile you are looking at in one click.",
+          "Or install the LinkedIn companion (Settings › LinkedIn companion) to add the profile you are looking at in one click, or paste a profile's link on Import and press Get PDF. If LinkedIn is slow or does not give it, Add them by hand opens a short form with their link in it; drop their CV on their page later.",
         ],
       },
       {
