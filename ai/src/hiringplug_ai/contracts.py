@@ -4758,7 +4758,7 @@ class DocumentPdfRenderedJob(BaseModel):
     refused: Annotated[
         bool,
         Field(
-            description="True when a PDF was made but leaves part of the document out or hidden, so none is to be shown, also not one made before; false when it is right, or could not be made at all (a PDF made before stays). Left out by a worker from before 1.254.7, which did not compare the PDF with the document."
+            description="True when a PDF was made but leaves part of the document out or hidden, so none is to be shown, also not one made before; false when it is right, or could not be made at all (a PDF made before stays). Left out by a worker from before 1.254.10, which did not compare the PDF with the document."
         ),
     ] = False
 
