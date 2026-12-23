@@ -1083,6 +1083,13 @@ class AssistantSearch(BaseModel):
     location: Annotated[
         str | None, Field(description="Part of where they are, when a place was asked for.", max_length=100)
     ] = None
+    role: Annotated[
+        str | None,
+        Field(
+            description='The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.8).',
+            max_length=100,
+        ),
+    ] = None
 
 
 class AssistantAction(BaseModel):
@@ -2225,6 +2232,76 @@ class WorkAuthorizationKind(StrEnum):
 class MatchedInEnum(StrEnum):
     cv = "cv"
     profile = "profile"
+
+
+class Held(StrEnum):
+    now = "now"
+    similar = "similar"
+    past = "past"
+    mentioned = "mentioned"
+
+
+class CandidateRoleFit(BaseModel):
+    held: Annotated[
+        Held | None,
+        Field(
+            description="Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words."
+        ),
+    ] = None
+    title: Annotated[
+        str | None, Field(description="The title that is the role (not when only mentioned).", max_length=200)
+    ] = None
+    when: Annotated[
+        str | None,
+        Field(description="When it was theirs: now, until 2019, or earlier (no dates).", max_length=40),
+    ] = None
+    apart: Annotated[
+        bool,
+        Field(
+            description="Three or more levels away, or in another job function: listed after everyone else, never among the best."
+        ),
+    ]
+    mismatch: Annotated[
+        str | None,
+        Field(
+            description='How their title now differs from the role, when it does: "Far more senior and another job function".',
+            max_length=100,
+        ),
+    ] = None
+
+
+class Meaning(StrEnum):
+    ready = "ready"
+    reading = "reading"
+    unavailable = "unavailable"
+
+
+class CandidateRanking(BaseModel):
+    role: Annotated[
+        str,
+        Field(
+            description="The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for.",
+            max_length=100,
+        ),
+    ]
+    fits: Annotated[
+        int, Field(description="How many of those found are for the role: listed first, best first.", ge=0)
+    ]
+    apart: Annotated[
+        int,
+        Field(
+            description="How many were put apart for their level or job function: listed after them.", ge=0
+        ),
+    ]
+    more: Annotated[
+        bool, Field(description="More matched than are ranked at once: these are the newest of them.")
+    ]
+    meaning: Annotated[
+        Meaning,
+        Field(
+            description="Whether meaning helped order them: reading, ask again in a moment for a closer order; unavailable, no meaning model on this server."
+        ),
+    ]
 
 
 class CandidateSort(StrEnum):
@@ -12895,6 +12972,19 @@ class CandidateSearch(BaseModel):
             max_length=500,
         ),
     ] = None
+    role: Annotated[
+        str | None,
+        Field(
+            description='The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job\'s possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.',
+            max_length=100,
+        ),
+    ] = None
+    findRole: Annotated[
+        bool | None,
+        Field(
+            description="With no role given, work it out from the boolean's own job title where it plainly has one (\"business analyst*\" AND sql); none: newest first, as without it (Bola's search, 1.254.8)."
+        ),
+    ] = None
     folderId: Annotated[
         str | None,
         Field(
@@ -12967,7 +13057,7 @@ class CandidateSearch(BaseModel):
     offset: Annotated[
         int | None,
         Field(
-            description="With a sort other than newest, the nextOffset of the previous page.",
+            description="With a sort other than newest, or a role, the nextOffset of the previous page.",
             ge=0,
             le=1000000,
         ),
@@ -12994,6 +13084,12 @@ class CandidateSearchHit(BaseModel):
     why: Annotated[MeaningWhy | None, Field(description="With a search by meaning, why they were found.")] = (
         None
     )
+    fit: Annotated[
+        CandidateRoleFit | None,
+        Field(
+            description="With a role, how they stand to it; with a search by meaning for a role with a level, only when their level or job function put them lower."
+        ),
+    ] = None
 
 
 class ScreeningCallInput(BaseModel):
@@ -15749,7 +15845,8 @@ class CandidateExport(BaseModel):
 
 class CandidateSearchPage(BaseModel):
     nextOffset: Annotated[
-        int | None, Field(description="With a sort other than newest, pass as offset for the next page.")
+        int | None,
+        Field(description="With a sort other than newest, or a role, pass as offset for the next page."),
     ] = None
     items: list[CandidateSearchHit]
     nextCursor: Annotated[CandidateId | None, Field(...)]
@@ -15759,6 +15856,12 @@ class CandidateSearchPage(BaseModel):
     ]
     meaning: Annotated[
         MeaningOutcome | None, Field(description="With a search by meaning, how it went and how it was read.")
+    ] = None
+    ranking: Annotated[
+        CandidateRanking | None,
+        Field(
+            description="With a role (given, or worked out), how those found were ranked for it; null otherwise."
+        ),
     ] = None
 
 

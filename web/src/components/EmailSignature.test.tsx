@@ -1,6 +1,6 @@
 // The email signature: pasted or added pictures are uploaded and saved by
 // their id, with their links, and it says when it is saved (1.254.6).
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
@@ -71,6 +71,33 @@ describe("the email signature", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove link" }));
     expect(box.querySelector("a")).toBeNull();
     expect(box.querySelector("img")).toBeTruthy();
+  });
+
+  it("keeps the words typed while it is being saved, and saves them next", async () => {
+    let version = 0;
+    const saves: (() => void)[] = [];
+    const sent: { bodyHtml: string; version: number }[] = [];
+    vi.spyOn(api, "PUT").mockImplementation((_path: string, { body }: { body: { bodyHtml: string; version: number } }) => new Promise((done) => {
+      sent.push(body);
+      saves.push(() => { version += 1; done({ data: signature(body.bodyHtml, version), response: new Response() }); });
+    }));
+    renderWithClient(<EmailSignature />);
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    const type = (words: string) => { box.append(words); fireEvent.input(box); };
+    const save = () => screen.getByRole("button", { name: "Save signature" });
+    const ended = async (nth: number) => { await waitFor(() => { expect(saves).toHaveLength(nth); }); await act(async () => { saves[nth - 1]?.(); await Promise.resolve(); }); };
+    type("Dana Lim");
+    fireEvent.click(save());
+    type(", Northwind Trading");
+    await ended(1);
+    await waitFor(() => { expect(save()).toHaveProperty("disabled", false); }); // what was typed is still to be saved
+    expect(screen.getByRole("textbox", { name: "Message" }).textContent).toBe("Dana Lim, Northwind Trading");
+    expect(screen.queryByText(/^Saved\./)).toBeNull();
+    fireEvent.click(save());
+    await ended(2);
+    await screen.findByText(/^Saved\./);
+    expect(sent).toEqual([{ bodyHtml: "Dana Lim", version: 0 }, { bodyHtml: "Dana Lim, Northwind Trading", version: 1 }]);
+    expect(screen.getByRole("textbox", { name: "Message" }).textContent).toBe("Dana Lim, Northwind Trading");
   });
 
   it("says why a picture was not added, and the rest can still be saved", async () => {

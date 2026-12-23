@@ -5,7 +5,7 @@ import { api, type Schemas } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { unfilledFields } from "./OutlookComposeTools";
 import { OutlookDraftEditor } from "./OutlookDraftEditor";
-import { atStart, ownPart, withSignature, withTemplate } from "./outlookSignature";
+import { atStart, ownPart, withOwnPart, withSignature, withTemplate } from "./outlookSignature";
 
 beforeAll(() => {
   if (typeof HTMLDialogElement.prototype.showModal !== "function") {
@@ -259,6 +259,12 @@ describe("signature and template placement", () => {
     expect(twice).toContain("Old");
     const signed = withSignature(withTemplate("<p><br></p><hr><blockquote>Old</blockquote>", "etp_a", "<p>Hi</p><hr><p>Below</p>"), signature);
     expect(signed.indexOf("Nadia"), "the signature below the template").toBeGreaterThan(signed.indexOf("Below"));
+  });
+
+  it("does not take a rule in the signature for the start of the quoted message", () => {
+    const signed = `<p>Dear Samuel,</p><div data-signature="true">Dana Lim<hr>Northwind Trading</div><p>P.S. See you at 3.</p><hr><blockquote>Old</blockquote>`;
+    expect(ownPart(signed)).toBe("<p>Dear Samuel,</p><p>P.S. See you at 3.</p>");
+    expect(withOwnPart(signed, "<p>Hello Samuel,</p>")).toBe(`<p>Hello Samuel,</p><div data-signature="true">Dana Lim<hr>Northwind Trading</div><hr><blockquote>Old</blockquote>`);
   });
 
   it("names the fields still in brackets, in the subject or the message", () => {

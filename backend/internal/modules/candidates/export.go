@@ -49,8 +49,11 @@ func (s *Service) Export(ctx context.Context, p authz.Principal, f SearchFilter,
 		}
 		var cursor *string
 		limit := exportPage
-		if f.Meaning != nil { // the best matches the page shows, best first
+		switch {
+		case f.Meaning != nil: // the best matches the page shows, best first
 			limit = MeaningShown
+		case f.Role != nil || f.FindRole: // best for the role first, all ranked at once
+			limit = sheet.MaxRows + 1
 		}
 		for {
 			page, err := s.searchTx(ctx, tx, p, f, cursor, limit)

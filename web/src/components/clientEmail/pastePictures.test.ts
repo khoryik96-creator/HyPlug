@@ -49,6 +49,27 @@ describe("a signature pasted with its pictures", () => {
     expect(box(got?.html).textContent).toBe("Dana");
   });
 
+  it("takes the logo when the dot beside it that says the email was read is copied along too", () => {
+    const logo = '<img width=480 height=120 src="file:///C:/image001.png" alt="Northwind banner">';
+    const dot = '<img width=1 height=1 src="https://track.example/o.gif">';
+    const small = "ffd8ffe000104a464946000102";
+    const both = `{\\rtf1 {\\pict\\jpegblip ${small}}{\\pict\\pngblip ${hex}}}`;
+    const taken = (html: string, rtf: string) => { const got = pastedPictures(clip(html, { rtf })); return [got?.pictures.map((p) => [p.name, p.blob.type]), got?.lost]; };
+    const banner = [[["Northwind banner", "image/png"]], 0];
+    expect(taken(`<p>${dot}Dana Lim</p>${logo}`, both)).toEqual(banner); // the dot's own picture, not the logo's, is left out
+    expect(taken(`<p>${dot}Dana Lim</p>${logo}`, `{\\rtf1 {\\pict\\pngblip ${hex}}}`)).toEqual(banner);
+    expect(taken(`<p>${dot}Dana Lim</p>${logo}${logo}`, `{\\rtf1 {\\pict\\pngblip ${hex}}}`)).toEqual([[], 2]);
+  });
+
+  it("takes a line drawn with a picture, and says nothing of a spacer it cannot have", () => {
+    const line = '<img width=480 height=2 src="file:///C:/image002.png" alt="Line">', logo = '<img width=200 height=50 src="file:///C:/image001.png" alt="Logo">';
+    const pict = `{\\pict\\pngblip ${hex}}`;
+    const taken = (html: string, more: { rtf?: string; files?: File[] }) => { const got = pastedPictures(clip(`<p>Dana Lim</p>${html}`, more)); return [got?.pictures.map((p) => [p.name, p.width, p.height]), got?.lost]; };
+    expect(taken(line, { rtf: `{\\rtf1 ${pict}}` })).toEqual([[["Line", 480, 2]], 0]);
+    expect(taken(logo + line, { rtf: `{\\rtf1 ${pict}${pict}}` })).toEqual([[["Logo", 200, 50], ["Line", 480, 2]], 0]);
+    expect(taken(logo + line, { files: [file()] })).toEqual([[["Logo", 200, 50]], 0]); // the logo's is not taken for the line's
+  });
+
   it("takes a picture on its own, with the link it was copied with", () => {
     const got = pastedPictures(clip('<a href="https://northwind.example"><img src="https://northwind.example/b.png" width="300"></a>', { files: [file()] }));
     expect(got?.pictures).toEqual([expect.objectContaining({ name: "Picture", width: 300 })]);
@@ -63,6 +84,30 @@ describe("a signature pasted with its pictures", () => {
     expect(got?.pictures).toEqual([expect.objectContaining({ width: 120 })]);
     expect(box(got?.html).querySelector(`img[data-banner-id="${id}"]`)).toBeTruthy();
     expect(got?.html).not.toContain("base64");
+  });
+
+  it("reads a picture as Word writes it, its digits right after the group before them", async () => {
+    const jpeg = "ffd8ffe000104a46494600010100000100010000ffd9";
+    const word = (kind: string, digits: string, tag: string) => `{\\*\\shppict{\\pict{\\*\\picprop\\shplid1025{\\sp{\\sn shapeType}{\\sv 75}}{\\sp{\\sn fFlipH}{\\sv 0}}}`
+      + `\\picscalex100\\picscaley100\\piccropl0\\piccropr0\\picw12700\\pich3175\\picwgoal7200\\pichgoal1800${kind}\\bliptag${tag}{\\*\\blipuid 461df80c8e8e3ef2e6ec90a6ea3e8ebf}${digits}}}`
+      + `{\\nonshppict{\\pict\\picscalex100\\picw12700\\pich3175\\wmetafile8\\bliptag${tag}{\\*\\blipuid 461df80c8e8e3ef2e6ec90a6ea3e8ebf}010009000003}}`;
+    const got = rtfPictures(`{\\rtf1\\ansi\\pard ${word("\\pngblip", hex, "1176364044")}\\par ${word("\\jpegblip", jpeg, "-1789211234")} Dana Lim}`);
+    expect(got.map((b) => [b.type, b.size])).toEqual([["image/png", hex.length / 2], ["image/jpeg", jpeg.length / 2]]);
+    const bytes = await new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => { resolve(r.result as ArrayBuffer); }; r.readAsArrayBuffer(got[0] as Blob); });
+    expect(Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("")).toBe(hex);
+  });
+
+  it("knows how large a picture was shown: by its style first, its height, and no wider than its max-width", () => {
+    const as = (attributes: string) => { const p = pastedPictures(clip(`<p style="font-size:12pt">Dana <img src="data:image/png;base64,${PNG}" ${attributes}></p>`))?.pictures[0]; return [p?.width, p?.height, p?.most]; };
+    expect(as('height="24"')).toEqual([undefined, 24, undefined]);
+    expect(as('style="height:18pt"')).toEqual([undefined, 24, undefined]);
+    expect(as('width="96" height="96" style="height: 24px; width: auto"')).toEqual([undefined, 24, undefined]);
+    expect(as('style="height:1.5em"')).toEqual([undefined, 24, undefined]); // of the 12 pt words it stands in
+    expect(as('style="width:5.5em"')).toEqual([88, undefined, undefined]);
+    expect(as('width="600" style="width:300px"')[0]).toBe(300);
+    expect(as('width="300" style="width:100%;max-width:120px;height:auto"')).toEqual([120, undefined, 120]);
+    expect(as('style="max-width:24px"')).toEqual([undefined, undefined, 24]);
+    expect(as('width="100%"')).toEqual([undefined, undefined, undefined]);
   });
 
   it("reads only PNG and JPEG pictures of an RTF clipboard", () => {
