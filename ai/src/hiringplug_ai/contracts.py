@@ -4755,6 +4755,12 @@ class DocumentPdfRenderedJob(BaseModel):
         str | None, Field(description="The PDF (base64); null when it failed.", max_length=28000000)
     ]
     error: Annotated[str | None, Field(max_length=1000)]
+    refused: Annotated[
+        bool,
+        Field(
+            description="True when a PDF was made but leaves part of the document out or hidden, so none is to be shown, also not one made before; false when it is right, or could not be made at all (a PDF made before stays). Left out by a worker from before 1.254.10, which did not compare the PDF with the document."
+        ),
+    ] = False
 
 
 class Warning(RootModel[str]):
