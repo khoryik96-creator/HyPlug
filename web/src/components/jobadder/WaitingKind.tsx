@@ -7,8 +7,8 @@ import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } 
 
 import { ApiError, type Schemas } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
-import { useUnderBars } from "../LeadFindHR";
 import { useTabHidden } from "../tabHidden";
+import { useUnderBars } from "../useUnderBars";
 import { BUCKET, BUCKETS } from "./buckets";
 import { LeaveOutDialog } from "./LeaveOutDialog";
 import type { Item } from "./WaitingBucket";
