@@ -8,7 +8,7 @@
 .leaks-status.cleaned { background: #e7f6ec; color: #17733a; }
 .leaks-what { min-width: 0; overflow-wrap: anywhere; }
 .leaks-file { color: var(--muted); }
-.leaks-sent { color: #b91c1c; }
+.leaks-sent li:not(.muted) { color: #b91c1c; }
 .leaks-foot { gap: 1rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
 .leaks-foot:empty { display: none; }
 @media (max-width: 760px) {

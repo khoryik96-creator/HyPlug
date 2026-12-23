@@ -40,7 +40,7 @@ describe("formatted CVs that showed contact details", () => {
     expect(within(first).getByText("To do by hand")).toBeTruthy();
     expect(within(first).getByText("Showed their phone, email and LinkedIn")).toBeTruthy();
     expect(within(first).getByText("Client link to Northwind Trading Sdn Bhd, 3 Dec 2026: opened 4 Dec 2026")).toBeTruthy();
-    expect(within(first).getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened")).toBeTruthy();
+    expect(within(first).getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened yet")).toBeTruthy();
     expect(within(first).getByText("Emailed to hr@example.com, 6 Dec 2026")).toBeTruthy();
     expect(within(second).getByText("Not sent to a client from HyPlug")).toBeTruthy();
     expect(within(second).queryByRole("button"), "nothing to mark while it is being cleaned").toBeNull();
@@ -53,10 +53,13 @@ describe("formatted CVs that showed contact details", () => {
   });
 
   it("shows five, all when asked, and takes one or all that need nothing off the list", async () => {
-    const { post } = shown([leak(1, { status: "by_hand" }), ...[2, 3, 4, 5, 6, 7].map((n) => leak(n))]);
+    const { post } = shown([leak(1, { status: "by_hand" }), ...[2, 3, 4, 5, 6].map((n) => leak(n)),
+      leak(7, { sent: [{ how: "link", at: "2026-12-05T02:00:00Z", to: "Bluewater Logistics", openedAt: null }] }),
+      leak(8, { sent: [{ how: "email", at: "2026-12-05T02:00:00Z", to: "Northwind Trading Sdn Bhd", openedAt: null }] })]);
     expect(await screen.findAllByRole("listitem")).toHaveLength(5);
-    fireEvent.click(screen.getByRole("button", { name: "Show all 7" }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(7);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 8" }));
+    expect(document.querySelectorAll(".leaks-row")).toHaveLength(8);
+    expect(screen.getByText("Client link to Bluewater Logistics, 5 Dec 2026: not opened, and it now shows the clean CV")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Done with Agency CV 1.docx" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/formatted-cvs/contact-leaks/done", { body: { documentIds: ["doc_1"] } }); });
     fireEvent.click(await screen.findByRole("button", { name: "Clear the 6 cleaned that no client had" }));
