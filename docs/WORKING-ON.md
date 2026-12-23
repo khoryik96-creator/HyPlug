@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Email signature: banners, logos and their links are saved (1.254.6)
+### Email signature: banners pasted from desktop Outlook and Word keep their look (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/signature-banner
+- Branch: claude/signature-look (1.254.6, claude/signature-banner, is merged)
 - Touches: web/src/components/EmailSignature.tsx, web/src/components/clientEmail (RichEditor, pasting, pictures), emails module (signature.go, files.go, html.go), migration 00342
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
-- State: PR 242 open, in review (urgent, owner's request); merges after PR 241
-- Next: fix the review's findings, merge when green, server update.
+- State: 1.254.6 merged; the review's findings are being fixed
+- Next: review, merge when green, server update.
 
 ### The preview and PDF of a formatted CV edited in the Word editor (next free patch)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -36,13 +36,13 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (urgent, owner's request)
 - Next: finish the fix and the copies already made, review, merge when green, server update.
 
-### Contact details in formatted CVs (1.254.5 fix, then 1.254.6 cleans the CVs already made)
+### Contact details in formatted CVs already made: listed and cleaned (next free patch; 1.254.5 stopped new ones)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-contact-leak (then claude/cv-contact-cleanup)
+- Branch: claude/cv-contact-cleanup
 - Touches: ai/src/hiringplug_ai/cvstudio*.py, jobs/format_studio.py, jobs/render_studio.py; then cvformats module and its screens
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress (urgent, owner's request)
-- Next: review, checks, merge, server update; then the clean-up of formatted CVs made before it.
+- Next: review, checks, merge, server update.
 
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"

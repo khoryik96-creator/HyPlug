@@ -3223,7 +3223,7 @@ paths:
     get:
       operationId: getCompanyLinkedinNumber
       tags: [companies]
-      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.7)
+      summary: LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
       description: >
         LinkedIn's number for a company never changes, so once the companion has read it from the company's LinkedIn page it is kept for the whole agency, with that page: Find HR, Job leads and the contacts' LinkedIn checks start from it instead of opening the page. Null when none was read from the page the company has now. For anyone who may do one of these (contacts:create, contacts:update or leads:manage).
 
@@ -6556,6 +6556,32 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/email-signature/pictures:
+    post:
+      operationId: addSignaturePicture
+      tags: [emails]
+      summary: Upload a picture of your own for your signature (PNG, JPEG or GIF, up to 1 MB); it is not listed with the company's banners
+      x-permission: emails:send
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                name: {type: string, maxLength: 100}
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailBanner'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
   /v1/email-banners:
     get:
       operationId: listEmailBanners
@@ -17170,7 +17196,7 @@ components:
       properties:
         companyUrl: {type: string, description: "The page it was read from, the company's LinkedIn page now: https://www.linkedin.com/company/<name>/, in lower case."}
         linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company."}
-        linkedinCompanyName: {type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.7): a page that uses the name too reads the company's page again first."}
+        linkedinCompanyName: {type: string, nullable: true, description: "The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first."}
         readAt: {type: string, format: date-time, description: When it was last read from the page.}
         due: {type: boolean, description: "Read over 180 days ago: read it again first; if that fails, this one is still good to use."}
     CompanyLinkedinNumberOrNone:
@@ -20490,7 +20516,10 @@ components:
       additionalProperties: false
       required: [bodyHtml, version]
       properties:
-        bodyHtml: {type: string, maxLength: 20000}
+        bodyHtml:
+          type: string
+          maxLength: 500000
+          description: "As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters."
         version: {type: integer}
     EmailBanner:
       type: object
@@ -23292,7 +23321,7 @@ components:
       required: [companyId, linkedinCompanyId, lastPulledAt, createdAt]
       properties:
         companyId: {$ref: '#/components/schemas/CompanyId'}
-        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.7; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)."}
+        linkedinCompanyId: {type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)."}
         lastPulledAt: {type: string, format: date-time, nullable: true}
         createdAt: {type: string, format: date-time}
     LeadFollowList:
@@ -23304,7 +23333,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.7 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number."}
+        linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number."}
     LeadPeopleAsk:
       type: object
       additionalProperties: false

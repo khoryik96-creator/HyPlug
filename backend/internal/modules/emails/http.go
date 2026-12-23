@@ -162,11 +162,11 @@ func (h *HTTP) ListEmailBanners(ctx context.Context, _ api.ListEmailBannersReque
 
 // AddEmailBanner handles POST /v1/email-banners.
 func (h *HTTP) AddEmailBanner(ctx context.Context, req api.AddEmailBannerRequestObject) (api.AddEmailBannerResponseObject, error) {
-	form, err := readForm(req.Body, maxBannerBytes, "A banner can be at most 1 MB.")
+	form, err := readForm(req.Body, maxBannerBytes, bannerTooLarge)
 	if err != nil {
 		return nil, err
 	}
-	row, err := h.svc.AddBanner(ctx, authz.MustFromContext(ctx), form.name, form.fileName, form.data)
+	row, err := h.svc.AddBanner(ctx, authz.MustFromContext(ctx), form.name, form.fileName, form.data, false)
 	if err != nil {
 		return nil, err
 	}

@@ -799,6 +799,13 @@ gets Liberation Sans or Serif, not the much wider DejaVu that cut off a job in
 a Garamond CV's text box. Word's
 bullets and Font Awesome contact icons are drawn, not left blank, and Chinese,
 Japanese, Korean, Indian, Arabic and Thai text too (deploy/fonts/README.md).
+No formatted CV, blind or not, shows how to reach the candidate (1.254.5):
+phone numbers, email addresses, LinkedIn profiles and messenger names (WeChat,
+Telegram, Skype and so on), however they are written, are swept from what the
+AI and the rules made, also when an edited or earlier one is laid out again,
+and the finished Word file is read once more; one that still shows any is not
+saved. Dates, amounts, certificate and model numbers, a company's own pages and
+links to work (GitHub, a portfolio) stay.
 
 **Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
 one) docks on the left and the candidate's screening, update and reference
@@ -2926,7 +2933,11 @@ the ad you are viewing, and AI-suggested titles.
   candidate, a contact or a client, from their page, a job or Outlook)
   starts with your own signature below an empty line, as Outlook adds it; a
   template or the AI's version keeps it below, and **Insert signature** under
-  More formatting puts it back if deleted (1.140.3). In Outlook, the first
+  More formatting puts it back if deleted (1.140.3). The signature (Settings ›
+  Your account) is pasted from Outlook or Word as it looks there, with its
+  pictures and the links on them, or written with **Add a picture**; each
+  picture is shrunk to fit an email and kept as the person's own, and a click
+  on it sets its link and width (1.254.6). In Outlook, the first
   candidate under Candidate details & CVs fills the fields (no separate
   candidate picker).
   **Banners** are images uploaded once (PNG,

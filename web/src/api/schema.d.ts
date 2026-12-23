@@ -1808,7 +1808,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.7)
+         * LinkedIn's number for the company, if one was read from the LinkedIn page it has now (1.254.9)
          * @description LinkedIn's number for a company never changes, so once the companion has read it from the company's LinkedIn page it is kept for the whole agency, with that page: Find HR, Job leads and the contacts' LinkedIn checks start from it instead of opening the page. Null when none was read from the page the company has now. For anyone who may do one of these (contacts:create, contacts:update or leads:manage).
          */
         get: operations["getCompanyLinkedinNumber"];
@@ -3691,6 +3691,23 @@ export interface paths {
         /** Save your email signature, added to the emails you write in Outlook Mail */
         put: operations["saveEmailSignature"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/email-signature/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a picture of your own for your signature (PNG, JPEG or GIF, up to 1 MB); it is not listed with the company's banners */
+        post: operations["addSignaturePicture"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11095,7 +11112,7 @@ export interface components {
             companyUrl: string;
             /** @description LinkedIn's number for the company. */
             linkedinCompanyId: string;
-            /** @description The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.7): a page that uses the name too reads the company's page again first. */
+            /** @description The company's name as LinkedIn showed it; null when it was not noted (numbers from before 1.254.9): a page that uses the name too reads the company's page again first. */
             linkedinCompanyName: string | null;
             /**
              * Format: date-time
@@ -13284,6 +13301,7 @@ export interface components {
             updatedAt: string | null;
         };
         EmailSignatureInput: {
+            /** @description As the editor has it. What a message may not hold (Outlook's and Word's hidden markup) is taken out first; what is left may be up to 40,000 characters. */
             bodyHtml: string;
             version: number;
         };
@@ -15484,7 +15502,7 @@ export interface components {
         JobLeadId: string;
         LeadFollow: {
             companyId: components["schemas"]["CompanyId"];
-            /** @description LinkedIn's number for the company as this person's pulls sent it before 1.254.7; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does). */
+            /** @description LinkedIn's number for the company as this person's pulls sent it before 1.254.9; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does). */
             linkedinCompanyId: string | null;
             /** Format: date-time */
             lastPulledAt: string | null;
@@ -15495,7 +15513,7 @@ export interface components {
             items: components["schemas"]["LeadFollow"][];
         };
         LeadFollowPulled: {
-            /** @description Sent by pages from before 1.254.7 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number. */
+            /** @description Sent by pages from before 1.254.9 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number. */
             linkedinCompanyId?: string;
         };
         LeadPeopleAsk: {
@@ -26772,6 +26790,38 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    addSignaturePicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailBanner"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
         };
     };
     listEmailBanners: {
