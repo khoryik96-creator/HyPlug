@@ -148,7 +148,7 @@ def _format(
 def _check_file(docx: bytes, cv: dict[str, object], text: str, identity: dict[str, object] | None) -> None:
     """The file itself, as the client would open it, never only the data: no
     way round the agency in any CV, nothing of who they are in a blind one."""
-    reached = cvstudio.contacts_left(docx, cv, text)
+    reached = cvstudio.contacts_left(docx, cv, text, identity)
     if reached:
         shown = " and ".join(reached)
         raise _FailedError(f"This CV would still show the candidate's {shown}, so it was not saved.")

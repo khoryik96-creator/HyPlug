@@ -36,18 +36,20 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
     if problem is not None:
         result.error = problem[:2000]
     else:
+        who = _identity(payload)
         try:
             docx = cvstudio.render(
                 payload.cv,
                 alignment=payload.alignment.value,
                 bullet_levels=[level.model_dump() for level in payload.bulletLevels],
+                identity=who,
             )
         except Exception:
             log.exception("cv studio renderer failed")
             result.error = "the Word file could not be made"
         else:
-            left = _identity_left(docx, payload)
-            reached = cvstudio.contacts_left(docx, payload.cv)
+            left = cvstudio.identity_left(docx, who) if who else []
+            reached = cvstudio.contacts_left(docx, payload.cv, identity=who)
             if reached:
                 shown = " and ".join(reached)
                 result.error = f"this CV would show the candidate's {shown}: take it out and save again"
@@ -62,10 +64,9 @@ def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no 
     return [FollowUp(queue=RESULT_QUEUE, kind=JobKind.cv_studio_rendered, payload=result)]
 
 
-def _identity_left(docx: bytes, payload: CvRenderStudioJob) -> list[str]:
-    """What of a blind CV's candidate the file still shows (CV Studio's sweep);
-    nothing to look for in one that is not blind."""
+def _identity(payload: CvRenderStudioJob) -> dict[str, str]:
+    """Who a blind CV's candidate is, for the sweeps to look for; empty for a CV that is not blind."""
     if payload.identity is None:
-        return []
-    who = {k: v.strip() for k, v in payload.identity.model_dump().items() if isinstance(v, str) and v.strip()}
-    return cvstudio.identity_left(docx, who) if who else []
+        return {}
+    who = payload.identity.model_dump().items()
+    return {k: v.strip() for k, v in who if isinstance(v, str) and v.strip()}
