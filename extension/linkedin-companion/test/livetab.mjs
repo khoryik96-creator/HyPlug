@@ -6,18 +6,20 @@ import {JSDOM, read} from './bundle.mjs';
 
 /**
  * A browser whose opened tabs are pages. html(url): the page LinkedIn shows; draw(window, n): what LinkedIn has drawn by
- * the tab's n-th read (from 0), run just before it. calls.read: how many reads each tab had. The rest as browser().
+ * the tab's n-th read (from 0), run just before it. ready(window): a new page made ready, over what is below (the drill
+ * draws its pages as a browser would, drill/stage.mjs). calls.read: how many reads each tab had. The rest as browser().
  */
-export function liveBrowser({html, draw = () => undefined, ...options}) {
+export function liveBrowser({html, draw = () => undefined, ready = () => undefined, ...options}) {
   const b = browser({fast: true, ...options});
   const windows = new Map(), reads = new Map();
   const open = tab => {
     const {window} = new JSDOM(html(tab.url), {url: tab.url, runScripts: 'outside-only'});
     window.Element.prototype.getClientRects = function () { return this.closest('[data-undrawn]') ? [] : [{}]; };
-    Object.defineProperty(window.HTMLElement.prototype, 'innerText', {get() { return this.textContent; }});
+    Object.defineProperty(window.HTMLElement.prototype, 'innerText', {configurable: true, get() { return this.textContent; }});
     // The tab's own copy of the companion's storage (linkedinfind.js load), read as it is when asked.
     window.chrome = {storage: {local: {get: async keys => window.JSON.parse(JSON.stringify(Object.fromEntries([keys].flat().map(k => [k, b.store.local[k]]))))},
       onChanged: {addListener() {}}}};
+    ready(window);
     windows.set(tab.id, window);
     return window;
   };
