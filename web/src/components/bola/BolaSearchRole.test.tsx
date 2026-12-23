@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
@@ -30,14 +31,14 @@ function posts(search: (body: Body) => unknown) {
 }
 const bodies = (post: ReturnType<typeof posts>, path: string) => post.mock.calls.filter((c) => c[0] === path).map((c) => (c[1] as { body: Body }).body);
 
+const permissions: Permission[] = ["candidates:read", "folders:use"];
 function show(spec: { boolean: string; role?: string } = { boolean, role: "business analyst" }) {
   vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
-  const permissions: Permission[] = ["candidates:read", "folders:use"];
-  renderWithClient(<BolaSearch spec={spec} name="Business analysts" permissions={permissions} onSaved={() => undefined} />);
+  renderWithClient(<BolaSearch turn="asa_1 0" spec={spec} name="Business analysts" permissions={permissions} onSaved={() => undefined} />);
   return screen.getByLabelText("Who Bola found");
 }
 
-describe("Bola's search for a role (1.254.3)", () => {
+describe("Bola's search for a role (1.254.4)", () => {
   it("lists the top 10 of those it fits, and folds the far more senior and other roles into one line, each with why", async () => {
     const post = posts(() => ({ items: [...fits, HEAD, NURSE], nextCursor: null, terms: [], ranking: ranking() }));
     const card = show();
@@ -100,5 +101,22 @@ describe("Bola's search for a role (1.254.3)", () => {
     expect(bodies(post, "/v1/candidates/search")).toEqual([{ limit: 51, skillsMatch: "all", findRole: true, boolean: "business analyst*" }]);
     expect(within(card).getByRole("link", { name: "Open in search" }).getAttribute("href")).toBe("#/candidates?boolean=business+analyst*&role=business+analyst");
     expect(within(card).queryByRole("button", { name: /another role/ })).toBeNull();
+  });
+
+  it("asked the same again, searches again: each answer keeps its own list", async () => {
+    let found = fits.slice(0, 1);
+    const post = posts(() => ({ items: found, nextCursor: null, terms: [], ranking: ranking({ fits: found.length, apart: 0 }) }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
+    const spec = { boolean, role: "business analyst" };
+    const card = (turn: string) => <BolaSearch key={turn} turn={turn} spec={spec} name="Business analysts" permissions={permissions} onSaved={() => undefined} />;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const chat = (...turns: string[]) => <QueryClientProvider client={client}>{turns.map(card)}</QueryClientProvider>;
+    const { rerender } = render(chat("asa_1"));
+    expect(await screen.findByText("Found 1 for business analyst:")).toBeTruthy();
+    found = fits.slice(0, 2); // a colleague adds one
+    rerender(chat("asa_1", "asa_2"));
+    expect(await screen.findByText("Found 2 for business analyst:")).toBeTruthy();
+    expect(screen.getByText("Found 1 for business analyst:")).toBeTruthy();
+    expect(bodies(post, "/v1/candidates/search")).toHaveLength(2);
   });
 });

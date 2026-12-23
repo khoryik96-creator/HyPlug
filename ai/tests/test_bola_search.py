@@ -50,6 +50,10 @@ def test_the_role_asked_for_is_kept_with_its_level_and_none_for_a_skill() -> Non
     assert [o.search.role for o in offers if o.search] == ["business analyst", "Head of Finance"]
     assert [o.folder for o in offers] == [None, "Q1 Finance"]
     _, offers = bola_actions.split(
+        'DO search | accountant OR "finance manager" | | Finance people | | accountant or finance manager'
+    )
+    assert [o.search.role for o in offers if o.search] == ["accountant or finance manager"]
+    _, offers = bola_actions.split(
         "DO search | snowflake AND dbt | | Snowflake, dbt | |\nDO search | snowflake | | Snowflake | | none"
     )
     assert [(o.search.boolean, o.search.role) for o in offers if o.search] == [
@@ -104,6 +108,9 @@ def test_bola_is_told_how_to_write_a_search_and_never_to_list_or_save_itself() -
     assert "no filter for years of experience" in system
     assert "the role they are wanted for" in system
     assert "never a higher or lower one" in system
+    # Two jobs at once are both the role, and a short form is written in full.
+    assert "two of them joined by or when two jobs were asked for" in system
+    assert "an HR exec an HR executive" in system
     assert "never name, count or list the\ncandidates yourself" in system
     assert "DO search" not in assistant_ask.system_for(chat("find data engineers", [PAGE])), (
         "beside a page: no cards"

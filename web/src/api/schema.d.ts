@@ -9217,7 +9217,7 @@ export interface components {
             boolean?: string;
             /** @description Part of where they are, when a place was asked for. */
             location?: string;
-            /** @description The role asked for, when one was ("business analyst"; none for "people who know Snowflake"): those found are ranked for it (1.254.3). */
+            /** @description The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.3). */
             role?: string;
         };
         AssistantAction: {
@@ -10232,7 +10232,7 @@ export interface components {
             q?: string;
             /** @description Search by meaning: a role or what the person did ("talent acquisition", "headhunter for finance roles", "someone who hired engineers"). Those found are the best matches by meaning that pass the other filters, best first (at most 100; sort and paging do not apply), each with why. */
             meaning?: string;
-            /** @description The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). No sort applies; page with offset. Ignored with meaning. */
+            /** @description The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole. */
             role?: string;
             /** @description With no role given, work it out from the boolean's own job title where it plainly has one ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.3). */
             findRole?: boolean;
@@ -10317,7 +10317,7 @@ export interface components {
         };
         /** @description How a search with a role was ranked (1.254.3). */
         CandidateRanking: {
-            /** @description The role given, or worked out from the boolean. */
+            /** @description The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for. */
             role: string;
             /** @description How many of those found are for the role: listed first, best first. */
             fits: number;

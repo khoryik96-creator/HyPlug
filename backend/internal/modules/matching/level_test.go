@@ -145,7 +145,7 @@ func indexOf(ids []string, id string) int {
 }
 
 // Where someone sits says nothing of their level: "Business Analyst, CEO's
-// Office" is an analyst (1.254.3).
+// Office" is an analyst (1.254.4).
 func TestWhoseOfficeSaysNoLevel(t *testing.T) {
 	for title, want := range map[string]int{
 		"Business Analyst, CEO's Office":              LevelExecutive,

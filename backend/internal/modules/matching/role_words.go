@@ -1,120 +1,131 @@
 package matching
 
-// Reading a role as recruiters write it (1.254.3): "Business Analysts",
-// "Head of Finance", "Pengurus Kewangan", "CFO", and the job title a boolean
-// search plainly has in it. Whether a title is the role is decided on its
-// words, whatever their order, in English or the common Malay forms; how
-// near another title comes is the meaning module's to say.
+// Reading a role as recruiters write it (1.254.4): "Business Analysts",
+// "Head of Finance", "Pengurus Kewangan", "CFO", "accountants or finance
+// managers", and the job title a boolean search plainly has in it. Whether a
+// title is the role is decided on its words, whatever their order, in English
+// or the common Malay forms (title_forms.go); how near another title comes is
+// the meaning module's to say.
 
 import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
-
-// samePhrases and sameWords write one thing one way.
-var samePhrases = strings.NewReplacer(
-	" chief financial officer ", " chief finance ", " chief technology officer ", " chief it ", " chief information officer ", " chief it ",
-	" chief operating officer ", " chief operation ", " chief human resources officer ", " chief hr ", " chief marketing officer ", " chief marketing ",
-	" ketua pegawai eksekutif ", " chief executive ", " pengarah urusan ", " managing director ", " fi co ", " fico ",
-	" human resources ", " hr ", " human resource ", " hr ", " sumber manusia ", " hr ",
-	" information technology ", " it ", " teknologi maklumat ", " it ", " talent acquisition ", " recruitment ", " undang undang ", " legal ",
-	" vice president ", " vp ",
-)
-
-var sameWords = map[string]string{
-	"cfo": "chief finance", "cto": "chief it", "cio": "chief it", "coo": "chief operation", "chro": "chief hr", "cmo": "chief marketing",
-	"ceo": "chief executive", "md": "managing director", "gm": "general manager",
-	"sr": "senior", "snr": "senior", "jr": "junior", "mgr": "manager", "asst": "assistant", "exec": "executive", "dept": "department",
-	"financial": "finance", "accounting": "accounts", "technology": "it", "ict": "it", "recruiting": "recruitment",
-	"purchasing": "procurement", "developer": "engineer", "programmer": "engineer", "lawyer": "counsel",
-	"pengurus": "manager", "kewangan": "finance", "kanan": "senior", "akaun": "accounts", "akauntan": "accountant", "jurutera": "engineer",
-	"perisian": "software", "penganalisis": "analyst", "perniagaan": "business", "eksekutif": "executive", "pegawai": "officer",
-	"jualan": "sales", "pemasaran": "marketing", "juruaudit": "auditor", "perunding": "consultant", "pengarah": "director",
-	"ketua": "head", "penolong": "assistant", "timbalan": "deputy", "operasi": "operation", "perolehan": "procurement",
-	"sistem": "system", "projek": "project", "mekanikal": "mechanical", "elektrik": "electrical", "awam": "civil",
-}
 
 var (
-	// littleWords say nothing of the job; rankWords only how senior.
-	littleWords = setOf("of the and for a an in at to cum")
-	rankWords   = setOf("senior junior principal lead intern trainee graduate deputy")
-	// anyJob are the job words a title has beside what it is about: a "Sales
-	// Executive" and a "Sales Representative" do one job, a "Sales Engineer" another.
-	anyJob = setOf(`executive officer assistant specialist coordinator associate administrator representative manager head director
-		supervisor controller chief president vp leader general managing group regional country department founder`)
-	// jobNouns end a job title that says what the job is by itself.
-	jobNouns = setOf(`analyst engineer accountant auditor consultant architect scientist designer recruiter counsel nurse technician tester
-		planner buyer secretary clerk owner master partner strategist adviser advisor broker underwriter actuary economist surveyor
-		draughtsman draftsman pharmacist doctor teacher lecturer tutor trainer chef cook driver writer editor copywriter paralegal
-		receptionist bookkeeper cashier mechanic electrician operator supervisor researcher chemist biologist headhunter solicitor
-		merchandiser storekeeper dispatcher paramedic dietitian physiotherapist radiographer statistician`)
-	// leaders are the titles written as "Head of Finance".
-	leaders = setOf("head director vp chief")
-	// topJobs are titles said in letters.
-	topJobs = setOf("ceo cfo cto cio coo chro cmo md gm")
-	// written are words recruiters write in capitals.
-	written = setOf("ceo cfo cto cio coo chro cmo md gm vp avp hr it sap fico erp sql qa bi ui ux pa abap mm sd aws seo")
 	// cutPlurals are the plurals a job title keeps, as a search without the AI
 	// cuts them: account* executive* is an accounts executive, whom an account
 	// executive (sales) is not.
 	cutPlurals = map[string]string{"account*": "accounts", "sale*": "sales", "operation*": "operations", "resource*": "resources"}
-	// notARole are words an answer without a role starts with.
+	// notARole are the words an answer without a role starts with ("any
+	// candidate"); a job title may start with them too ("staff nurse").
 	notARole = setOf("none any anyone anybody somebody someone person people candidate candidates staff talent talents those profiles n na")
 
-	roleEnds = regexp.MustCompile(`(?i)\s+(?:for|with|who|whose|that|in|at|from|based|having|knowing)\s.*$|\s+[-–—/|]\s.*$|[(|;:].*$`)
-	keepS    = regexp.MustCompile(`(?:ss|us|is|ics|sales|accounts)$`)
+	roleEnds   = regexp.MustCompile(`(?i)\s+(?:for|with|who|whose|that|in|at|from|based|having|knowing)\s.*$|\s+[-–—/|]\s.*$|[(|;:].*$`)
+	roleStarts = regexp.MustCompile(`(?i)^(?:(?:an?|the|any|some|good|strong|experienced)\s+)+`)
+	keepS      = regexp.MustCompile(`(?:ss|us|is|ics|sales|accounts)$`)
+	betweens   = regexp.MustCompile(`(?i)\s*[,/&]\s*(?:or\s+|and\s+)?|\s+(?:or|and)\s+`)
 )
 
-// single is a word without its plural ("analysts" is "analyst"; "sales" and "accounts" stay).
-func single(w string) string {
-	if len(w) > 3 && strings.HasSuffix(w, "s") && !keepS.MatchString(w) {
-		return w[:len(w)-1]
-	}
-	return w
-}
+// orJob joins the jobs a search is for: "accountant or finance manager".
+const orJob = " or "
 
-// titleWords are a title's words, each thing written one way.
-func titleWords(title string) []string {
-	t := normalTitle(title)
-	for range 2 { // phrases that share a space
-		t = samePhrases.Replace(t)
-	}
-	var out []string
-	for _, w := range strings.Fields(t) {
-		w = single(w)
-		if same, ok := sameWords[w]; ok {
-			w = same
+const (
+	mostJobs = 3   // jobs one search is ranked for
+	longest  = 100 // characters of a role (the contract's)
+)
+
+// joined are the jobs asked for as one role, as many as it has room for.
+func joined(jobs []string) string {
+	role := jobs[0]
+	for _, j := range jobs[1:] {
+		if utf8.RuneCountInString(role+orJob+j) > longest {
+			break
 		}
-		out = append(out, strings.Fields(w)...)
+		role += orJob + j
 	}
-	return out
+	return role
 }
 
 // CleanRole is a role as asked for, made a job title: without what follows it
-// ("business analysts with SQL"), in the singular; "" when it is none
+// ("business analysts with SQL"), in the singular; each of them when several
+// jobs are named ("accountants and finance managers"); "" when it is none
 // ("people who know Snowflake", "none").
 func CleanRole(text string) string {
+	jobs := jobsIn(text)
+	if len(jobs) > 1 {
+		return joined(jobs)
+	}
+	return cleanJob(jobs[0])
+}
+
+func cleanJob(text string) string {
 	t := strings.Trim(strings.Join(strings.Fields(strings.ReplaceAll(text, "*", "")), " "), `"'“”‘’.,-– `)
-	t = strings.TrimSpace(roleEnds.ReplaceAllString(t, ""))
+	t = strings.TrimSpace(roleStarts.ReplaceAllString(roleEnds.ReplaceAllString(t, ""), ""))
 	if left, _, found := strings.Cut(t, ","); found && len(strings.Fields(left)) > 1 { // never "Head, Finance"
 		t = left
 	}
 	words := strings.Fields(t)
-	if len(words) == 0 || notARole[strings.NewReplacer("/", "", ".", "").Replace(strings.ToLower(words[0]))] {
+	if len(words) == 0 || noJob(t) {
 		return ""
 	}
 	words[len(words)-1] = singleJob(words[len(words)-1])
 	return strings.Join(words, " ")
 }
 
-// inOneWord is a word as titleWords writes it (developer is engineer).
-func inOneWord(w string) string {
-	if same, ok := sameWords[w]; ok {
-		return same
-	}
-	return w
+// noJob says whether a text is an answer without a role: it starts as one
+// does and is no job title ("any candidate", never "talent acquisition").
+func noJob(text string) bool {
+	first := titleWords(strings.NewReplacer("/", "", ".", "").Replace(text))
+	return (len(first) == 0 || notARole[first[0]]) && !isTitle(bare(text))
 }
+
+// jobsIn are the jobs a role names: two in "accountants and finance
+// managers" and in "data engineers or scientists", one in "sales and
+// marketing manager".
+func jobsIn(text string) []string {
+	pieces := betweens.Split(strings.TrimSpace(text), -1)
+	if len(pieces) == 1 {
+		return []string{text}
+	}
+	either := strings.Contains(strings.ToLower(text), orJob)
+	var jobs []string
+	for _, p := range pieces {
+		job := cleanJob(p)
+		words := strings.Fields(job)
+		if len(words) == 0 {
+			return []string{text}
+		}
+		if w := inOneWord(strings.ToLower(words[0])); len(jobs) > 0 && len(words) == 1 && (ofWhat[w] || anyJob[w]) { // SAP FICO consultant or analyst
+			words = append(subjectOf(jobs[len(jobs)-1]), words...)
+		} else if either && !isTitle(bare(job)) { // sales or marketing executive
+			end := strings.Fields(cleanJob(pieces[len(pieces)-1]))
+			words = append(words, end[max(0, len(end)-1):]...)
+		}
+		job = strings.Join(words, " ")
+		if !isTitle(bare(job)) {
+			return []string{text}
+		}
+		if !slices.ContainsFunc(jobs, func(j string) bool { return sameJob(j, job) }) && len(jobs) < mostJobs {
+			jobs = append(jobs, job)
+		}
+	}
+	return jobs
+}
+
+// subjectOf is what a job is about: SAP FICO of an SAP FICO consultant, finance of a head of finance.
+func subjectOf(job string) []string {
+	words := strings.Fields(job)
+	if i := slices.Index(words, "of"); i >= 0 {
+		return slices.Clone(words[i+1:])
+	}
+	return slices.Clone(words[:len(words)-1])
+}
+
+// sameJob says whether two titles are the same words ("BA", "business analyst").
+func sameJob(a, b string) bool { return slices.Equal(titleWords(a), titleWords(b)) }
 
 // bare is an alternative of a boolean as words: "analysts*" is analyst
 // ("human resources" stays).
@@ -133,26 +144,17 @@ func bare(alt string) []string {
 	return words
 }
 
-// singleJob is a job word without its plural; any other word as it is.
-func singleJob(w string) string {
-	many := strings.ToLower(w)
-	if one := single(many); jobNouns[inOneWord(one)] || anyJob[one] || topJobs[one] {
-		return w[:len(w)-(len(many)-len(one))]
-	}
-	return w
-}
-
 // isTitle says whether words are plainly a job title by themselves.
 func isTitle(words []string) bool {
 	n := len(words)
 	if n == 0 {
 		return false
 	}
-	last := inOneWord(words[n-1])
+	last := words[n-1]
 	switch {
 	case n == 1:
-		return jobNouns[last] || topJobs[words[0]]
-	case jobNouns[last] || anyJob[last] || topJobs[words[n-1]]:
+		return jobNouns[inOneWord(last)] || inOneWord(last) == "supervisor" || topJobs[last] || shortJobs[last]
+	case namesJob(last):
 		return true
 	}
 	return leaders[words[0]] || strings.HasPrefix(strings.Join(words, " "), "vice president")
@@ -172,10 +174,41 @@ func inWords(words []string) string {
 
 const mostBefore = 3 // words before a job word taken as part of the title
 
-// RoleIn is the role a boolean's own words plainly name, "" for none
-// (snowflake AND dbt): parts is what must appear, each with its alternatives
-// (boolsearch's Parts).
-func RoleIn(parts [][]string) string {
+// RoleFor is the role a search is ranked for ("" for none): the one given,
+// tidied, or when that is no job title, or none was given, the one its
+// boolean's own words plainly name. A title three or more levels from it
+// that the boolean asks for as well is a job asked for too ("accountant" OR
+// "finance manager"): measured against the first alone, its holders would
+// all be put apart.
+func RoleFor(given string, parts [][]string) string {
+	role := CleanRole(given)
+	asked := role != ""
+	if !asked {
+		if role = roleIn(parts); role == "" {
+			return ""
+		}
+	}
+	jobs := jobsIn(role)
+	for _, t := range OtherNames(role, parts) {
+		read := readTitle(t, "")
+		far := !slices.ContainsFunc(jobs, func(j string) bool {
+			job := readTitle(j, "")
+			if asked { // another job function is another name for the role given (NewRole)
+				job.families = nil
+			}
+			return !job.farFrom(read)
+		})
+		if far && len(jobs) < mostJobs {
+			jobs = append(jobs, inWords(strings.Fields(t)))
+		}
+	}
+	return joined(jobs)
+}
+
+// roleIn is the first job title a boolean's own words plainly name, "" for
+// none (snowflake AND dbt): parts is what must appear, each with its
+// alternatives (boolsearch's Parts).
+func roleIn(parts [][]string) string {
 	var before []string // the words right before, side by side
 	rank := ""
 	for _, alts := range parts {
@@ -198,7 +231,7 @@ func RoleIn(parts [][]string) string {
 					return inWords(append([]string{first[0], "of"}, next...))
 				}
 			}
-			if (jobNouns[job] || anyJob[job]) && len(before) > 0 {
+			if endsJob(first[0]) && len(before) > 0 {
 				return senior(append(slices.Clone(before), first...))
 			}
 		}
@@ -217,17 +250,21 @@ func RoleIn(parts [][]string) string {
 	return ""
 }
 
-// OtherNames are the boolean's other names for a role: its alternatives that
-// are titles too ("finance director" beside "head of finance"), and the role
-// with the boolean's other job words ("SAP FICO analyst" for a consultant).
+// OtherNames are the other names a role has in its boolean: its alternatives
+// that are titles too ("finance director" beside "head of finance"), and the
+// role with the boolean's other job words ("SAP FICO analyst" for a
+// consultant).
 func OtherNames(role string, parts [][]string) []string {
+	jobs := jobsIn(role)
 	var out []string
 	add := func(words []string) {
-		if t := strings.Join(words, " "); t != "" && !strings.EqualFold(t, role) && !slices.Contains(out, t) {
+		t := strings.Join(words, " ")
+		same := func(o string) bool { return sameJob(o, t) }
+		if t != "" && !slices.ContainsFunc(jobs, same) && !slices.ContainsFunc(out, same) {
 			out = append(out, t)
 		}
 	}
-	mine := bare(role)
+	mine := bare(jobs[0])
 	for _, alts := range parts {
 		swaps := false // the role's own job word is one of them
 		for _, alt := range alts {

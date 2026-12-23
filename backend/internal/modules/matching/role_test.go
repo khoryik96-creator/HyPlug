@@ -53,10 +53,10 @@ func TestATitleIsTheRoleOnItsWords(t *testing.T) {
 	} {
 		r := NewRole(role, nil)
 		for _, title := range titles.is {
-			assert.True(t, r.is(title), "%s is a %s", title, role)
+			assert.True(t, r.stands(title, "").is, "%s is a %s", title, role)
 		}
 		for _, title := range titles.not {
-			assert.False(t, r.is(title), "%q is no %s", title, role)
+			assert.False(t, r.stands(title, "").is, "%q is no %s", title, role)
 		}
 	}
 }
@@ -181,6 +181,14 @@ func TestASearchByMeaningForALevelLowersTheFarMoreSenior(t *testing.T) {
 		{"business analyst", "Sales Executive", 1, ""},
 		{"recruiter", "Chief Executive Officer", 1, ""}, // no level said
 		{"business analyst", "", 1, ""},
+		// As people type them: in the plural, in short, two at once.
+		{"business analysts", "Chief Executive Officer", levelFarAway, "Far more senior"},
+		{"finance managers", "Accounts Intern", levelFarAway, "Far more junior"},
+		{"sales execs", "Sales Director", levelFarAway, "Far more senior"},
+		{"software engineers", "Software Engineer", 1, ""},
+		{"business analysts or project managers", "Business Analyst", 1, ""},
+		{"business analysts or project managers", "Project Manager", 1, ""},
+		{"business analysts or project managers", "Chief Executive Officer", levelThreeAway, "More senior"},
 	} {
 		factor, why := LowerForLevel(c.role, c.title, "")
 		assert.InDelta(t, c.factor, factor, 1e-9, "%s for %s", c.title, c.role)

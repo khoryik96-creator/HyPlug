@@ -18,7 +18,7 @@ import (
 // Levels, low to high.
 const (
 	LevelIntern        = 0 // intern, trainee
-	LevelExecutive     = 1 // executive, associate, analyst, officer, junior, assistant
+	LevelExecutive     = 1 // executive, associate, analyst, officer, junior, assistant, staff (nurse)
 	LevelSenior        = 2 // senior
 	LevelLead          = 3 // lead, supervisor, principal, assistant manager
 	LevelManager       = 4 // manager, controller (a financial controller is a senior manager)
@@ -29,19 +29,20 @@ const (
 
 // levelWords are the words that say how senior, by level. The longest are
 // read first, each once ("assistant manager" is 3, not 1 and 4), and a title
-// takes the highest it names.
+// takes the highest it names. Short forms (exec, asst, mgr) are spelled out
+// before (title_forms.go).
 var levelWords = map[int]string{
 	LevelIntern: "intern|internship|trainee|graduate trainee|management trainee|apprentice|industrial training|student|" +
 		"pelatih|pelajar|latihan industri|praktikal",
-	LevelExecutive: "executive|associate|analyst|officer|junior|jr|assistant|asst|clerk|admin|administrator|coordinator|" +
-		"specialist|consultant|engineer|developer|programmer|accountant|auditor|representative|technician|scientist|designer|tester|" +
+	LevelExecutive: "executive|associate|analyst|officer|junior|assistant|clerk|admin|administrator|coordinator|" +
+		"specialist|consultant|engineer|developer|programmer|accountant|auditor|representative|technician|scientist|designer|tester|staff|" +
 		"executive assistant|personal assistant|account executive|sales executive|" +
 		"eksekutif|pegawai|penolong|pembantu|kerani|jurutera|akauntan|juruaudit|penganalisis|perunding|juruteknik",
-	LevelSenior: "senior|sr|kanan|senior executive|senior analyst|senior engineer|senior consultant|senior accountant|eksekutif kanan|pegawai kanan|" +
+	LevelSenior: "senior|kanan|senior executive|senior analyst|senior engineer|senior consultant|senior accountant|eksekutif kanan|pegawai kanan|" +
 		"counsel|lawyer",
-	LevelLead: "lead|team lead|tech lead|principal|supervisor|team leader|section head|assistant manager|asst manager|deputy manager|" +
+	LevelLead: "lead|team lead|tech lead|principal|supervisor|team leader|section head|assistant manager|deputy manager|" +
 		"assistant vice president|avp|chief accountant|chief engineer|penyelia|penolong pengurus|timbalan pengurus|ketua unit",
-	LevelManager:       "manager|mgr|controller|pengurus|ketua bahagian",
+	LevelManager:       "manager|controller|pengurus|ketua bahagian",
 	LevelSeniorManager: "senior manager|associate director|senior controller|financial controller|finance controller|group controller|regional manager|pengurus kanan",
 	LevelDirector: "head|head of|director|general manager|gm|country manager|senior director|pengarah|ketua jabatan|pengurus besar|" +
 		"timbalan pengarah|general counsel",
@@ -141,11 +142,13 @@ func phrasesOf(levels map[int]string, families map[string]string) []phrase {
 	return out
 }
 
-// normalTitle is a title in lower case, words only, with spaces around.
+// normalTitle is a title in lower case, words only, with spaces around, its
+// short forms spelled out and its job words in the singular: "Sr. BA" is a
+// senior business analyst, "Sales Execs" a sales executive.
 func normalTitle(title string) string {
 	t := whoseOffice.ReplaceAllString(forWhom.ReplaceAllString(" "+strings.TrimSpace(title), ""), " ")
 	t = strings.ReplaceAll(strings.ToLower(t), "co-founder", "co founder")
-	return " " + strings.Join(strings.Fields(nonWord.ReplaceAllString(t, " ")), " ") + " "
+	return " " + strings.Join(spelledOut(strings.Fields(nonWord.ReplaceAllString(t, " "))), " ") + " "
 }
 
 // findAll marks each phrase found once, longest first, and returns them.

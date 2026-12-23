@@ -95,7 +95,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     const kept = readSort();
     return Object.values(SORTABLE).some((s) => (s.asc === kept || s.desc === kept) && (!s.salary || canSeeSalary)) ? kept : "newest";
   });
-  // A search for a role (Bola's Open in search, 1.254.3) lists the best for it first; choosing an order puts the role aside.
+  // A search for a role (Bola's Open in search, 1.254.4) lists the best for it first; choosing an order puts the role aside.
   const role = meaningText ? "" : effective.role.trim();
   const sortList = (v: CandidateSort) => { setSortBy(v); keepSort(v); if (role) apply({ ...adv, role: "" }); };
   // A search by meaning is best match first: no order applies (the kept one is back with the words).
@@ -139,6 +139,8 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     refetchInterval: (query) => readingInterval(query.state.data?.pages[0]?.meaning?.status === "reading", query.state.dataUpdateCount),
   });
   const meaning = meaningText ? found.data?.pages[0]?.meaning : undefined;
+  // The role the list was ranked for: none when the one in the address is no job title.
+  const bestFor = role && found.data ? (found.data.pages[0]?.ranking?.role ?? "") : role;
   const tooLong = useReadingTooLong(meaning?.status === "reading", meaningText);
   const shownList = advanced ? found : list;
   const allHits: Hit[] = advanced
@@ -161,7 +163,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const clearAll = () => { apply(EMPTY); setOwners([]); };
   const filtersOn = chips.length; // on the Filters button
   // Searching by meaning or for a role: why each candidate is where they are, in a column of its own beside the name.
-  const matchCol = meaningText !== "" || role !== "";
+  const matchCol = meaningText !== "" || bestFor !== "";
   const width = cols.columns.length + (folders.hasFolders ? 2 : 1) + (matchCol ? 1 : 0);
   const tableRef = useRef<HTMLTableElement>(null);
   const widths = useColumnWidths("candidates", ["name", ...(matchCol ? ["match"] : []), ...cols.columns, ...(folders.hasFolders ? ["folders"] : [])], tableRef);
@@ -221,7 +223,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       <div className="list-meta">
         <span role="status">
           {shownList.data && meaning?.status !== "reading" && (hits.length === 0 ? (folder && !q.trim() && !advanced && owners.length === 0 ? "Nothing in this folder yet: choose candidates under All candidates, then Add to folder (or drag them onto it)." : meaningText ? "No one matches by meaning." : "No candidates match.")
-            : `${String(hits.length)}${shownList.hasNextPage ? "+" : ""} candidate${hits.length === 1 ? "" : "s"}${meaningText ? ", best match first" : role ? `, best for ${role} first` : ""}`)}
+            : `${String(hits.length)}${shownList.hasNextPage ? "+" : ""} candidate${hits.length === 1 ? "" : "s"}${meaningText ? ", best match first" : bestFor ? `, best for ${bestFor} first` : ""}`)}
           {offerMeaning && (
             <> · <button type="button" className="link small" onClick={() => { setByMeaning(true); }}>Search “{plainQ.trim()}” by meaning</button>: titles that differ, CVs without the words</>
           )}

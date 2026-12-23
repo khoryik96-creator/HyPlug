@@ -14517,7 +14517,7 @@ components:
       properties:
         boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT, ( ), \"phrases\", word*: the titles, skills and tools asked for."}
         location: {type: string, maxLength: 100, description: "Part of where they are, when a place was asked for."}
-        role: {type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.3)."}
+        role: {type: string, maxLength: 100, description: "The role asked for, when one was (\"business analyst\", \"accountant or finance manager\"; none for \"people who know Snowflake\"): those found are ranked for it (1.254.3)."}
     AssistantAction:
       type: object
       additionalProperties: false
@@ -16059,7 +16059,7 @@ components:
           type: string
           maxLength: 100
           description: >-
-            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). No sort applies; page with offset. Ignored with meaning.
+            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.
         findRole:
           type: boolean
           description: >-
@@ -16149,7 +16149,7 @@ components:
       description: How a search with a role was ranked (1.254.3).
       required: [role, fits, apart, more, meaning]
       properties:
-        role: {type: string, maxLength: 100, description: "The role given, or worked out from the boolean."}
+        role: {type: string, maxLength: 100, description: "The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for."}
         fits: {type: integer, minimum: 0, description: "How many of those found are for the role: listed first, best first."}
         apart: {type: integer, minimum: 0, description: "How many were put apart for their level or job function: listed after them."}
         more: {type: boolean, description: "More matched than are ranked at once: these are the newest of them."}

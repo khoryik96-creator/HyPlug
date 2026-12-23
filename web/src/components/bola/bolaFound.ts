@@ -2,7 +2,7 @@
 // asked ("find data engineers with Snowflake") runs as the recruiter through
 // the Candidates page's own search, so only those they may see are found; the
 // top ones show under the answer, with Open in search and Save to folder.
-// Since 1.254.3 those found are ranked for the role asked for (roleFit.ts).
+// Since 1.254.4 those found are ranked for the role asked for (roleFit.ts).
 // Nothing leaves HyPlug: no export, download or file.
 import { useEffect } from "react";
 
@@ -171,13 +171,13 @@ const FILLER = new Set(["a", "an", "the", "for", "of", "in", "at", "with", "and"
 /**
  * Without the AI (switched off): "search data engineer snowflake" or "find data
  * engineers with Snowflake" as a plain search of those words, each to be found
- * (a plural also as its singular); null for anything else.
+ * (a plural also as its singular, "BAs" as BA); null for anything else.
  */
 export function plainSearch(said: string): BolaSearchSpec | null {
   const m = /^\s*(?:please\s+)?(?:search|find|look)\s+(?:for\s+)?(.+?)[.!?]*\s*$/i.exec(said);
   if (!m?.[1] || said.trim().startsWith("/")) return null;
   const words = m[1].split(/[\s,;]+/).map((w) => w.replace(/[^\p{L}\p{N}+#.-]/gu, "")).filter((w) => w && !FILLER.has(w.toLowerCase()) && !/^\d+\+?$/.test(w))
-    .map((w) => (/^[a-z]{4,}s$/i.test(w) && !/(ss|us|is|ics)$/i.test(w) ? `${w.slice(0, -1).toLowerCase()}*` : w.toLowerCase()));
+    .map((w) => (/^[A-Z]{2,5}s$/.test(w) ? w.slice(0, -1).toLowerCase() : /^[a-z]{4,}s$/i.test(w) && !/(ss|us|is|ics)$/i.test(w) ? `${w.slice(0, -1).toLowerCase()}*` : w.toLowerCase()));
   return words.length > 0 ? { boolean: words.join(" ").slice(0, 1000) } : null;
 }
 

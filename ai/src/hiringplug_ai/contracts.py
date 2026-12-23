@@ -1086,7 +1086,7 @@ class AssistantSearch(BaseModel):
     role: Annotated[
         str | None,
         Field(
-            description='The role asked for, when one was ("business analyst"; none for "people who know Snowflake"): those found are ranked for it (1.254.3).',
+            description='The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.3).',
             max_length=100,
         ),
     ] = None
@@ -2277,7 +2277,13 @@ class Meaning(StrEnum):
 
 
 class CandidateRanking(BaseModel):
-    role: Annotated[str, Field(description="The role given, or worked out from the boolean.", max_length=100)]
+    role: Annotated[
+        str,
+        Field(
+            description="The role given, tidied, or worked out from the boolean; each job joined by or when more than one is asked for.",
+            max_length=100,
+        ),
+    ]
     fits: Annotated[
         int, Field(description="How many of those found are for the role: listed first, best first.", ge=0)
     ]
@@ -12913,7 +12919,7 @@ class CandidateSearch(BaseModel):
     role: Annotated[
         str | None,
         Field(
-            description='The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search finds is ranked for it as a job\'s possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). No sort applies; page with offset. Ignored with meaning.',
+            description='The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search finds is ranked for it as a job\'s possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole.',
             max_length=100,
         ),
     ] = None

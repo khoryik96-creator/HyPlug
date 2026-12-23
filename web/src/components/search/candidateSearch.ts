@@ -8,7 +8,7 @@ type Kind = Schemas["WorkAuthorizationKind"];
 
 export type SearchState = {
   boolean: string;
-  role: string; // the role it is for: those found ranked for it, best first (1.254.3)
+  role: string; // the role it is for: those found ranked for it, best first (1.254.4)
   availability: Availability[];
   workAuthorization: Kind[];
   nationality: string[];

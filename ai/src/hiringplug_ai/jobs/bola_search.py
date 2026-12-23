@@ -1,7 +1,7 @@
 """Bola searches and shortlists (1.250.0): "find data engineers with Snowflake"
 or "shortlist finance controllers into my Q1 Finance folder" is turned into a
 search of the recruiter's own candidates, the advanced search's boolean and
-place, and the role it is for (1.254.3: HyPlug ranks those found for it, as a
+place, and the role it is for (1.254.4: HyPlug ranks those found for it, as a
 job's possible candidates), written as an offer line after the answer; "add
 Arif Rahman to that folder too" into an offer to put that candidate in a
 folder.
@@ -22,7 +22,7 @@ from . import bola_boolean
 MAX_BOOLEAN = 1000  # the advanced search's limits
 MAX_PLACE = 100
 MAX_FOLDER = 100  # a folder's name
-MAX_ROLE = 100  # a job title
+MAX_ROLE = 100  # a job title, or two ("accountant or finance manager")
 
 OFFERS = """When the recruiter asks you to find, search for, look for or shortlist people by what they are
 (a job title, skills, tools, a qualification, a place) rather than for one of their open jobs, offer a
@@ -30,13 +30,15 @@ search of HyPlug's own candidates: write one line after your answer, exactly lik
 DO search | ("data engineer" OR "data engineering") AND dbt | | Data engineers - dbt | | data engineer
 DO search | "SAP FICO" AND (consultant OR analyst) | Penang | SAP FICO - Penang | | SAP FICO consultant
 DO search | "head of finance" OR "finance director" | | Heads of finance | Q1 Finance | Head of Finance
+DO search | accountant OR "finance manager" | | Accountants, finance managers | | accountant or finance manager
 DO search | snowflake AND dbt | | Snowflake and dbt | |
 Its parts: a boolean search of their CVs and profiles (AND, OR, NOT, parentheses, "exact phrases", word* for
 any ending) with the titles said (and the usual other names a recruiter accepts for them) and the skills and
 tools said, never a requirement that was not said; the city or state when one was said, else empty; a short
 name for a new folder of them; the folder they named to put them in ("my Q1 Finance folder" is Q1 Finance),
-else empty; the role they are wanted for, as one job title in the singular with the level when one was said
-("business analyst", "senior business analyst", "Head of Finance"), and empty when no job title was said
+else empty; the role they are wanted for, as a job title in the singular, written in full (a BA is a business
+analyst, an HR exec an HR executive), with the level when one was said ("senior business analyst", "Head of
+Finance"), two of them joined by or when two jobs were asked for, and empty when no job title was said
 ("people who know Snowflake"). HyPlug puts those who hold that role now first and those far more senior or
 junior apart, so write the role as it was asked for, never a higher or lower one. HyPlug's search has
 no filter for years of experience: leave years out and say so in a few words. HyPlug runs the search as
@@ -60,7 +62,7 @@ NO_ROLE = re.compile(r"^(?:none|no role|not said|empty|n/?a|any|-+)\.?$", re.IGN
 
 
 def clean_role(text: str) -> str:
-    """The role a search is for, a job title; "" for none ("none", "-")."""
+    """The role a search is for, one job title or more joined by or; "" for none ("none", "-")."""
     role = " ".join(text.replace('"', " ").split())[:MAX_ROLE].strip()
     return "" if NO_ROLE.match(role) else role
 

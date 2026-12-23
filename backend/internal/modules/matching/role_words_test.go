@@ -45,8 +45,19 @@ func TestTheRoleABooleanPlainlyNames(t *testing.T) {
 		`NOT "business analyst"`:                                "",
 		`manager`:                                               "",
 		`"project management" AND pmp`:                          "",
+		`sale* exec*`:                                           "sales exec",
+		`ba`:                                                    "BA",
+		`marketing intern*`:                                     "marketing intern",
+		`"talent acquisition specialist"`:                       "talent acquisition specialist",
+		// Two jobs far apart are both asked for; another name for one is not a second job.
+		`accountant OR "finance manager"`:                 "accountant or finance manager",
+		`business analyst* or project manager*`:           "business analyst or project manager",
+		`"sales manager" OR "supply chain manager"`:       "sales manager or supply chain manager",
+		`accountant OR auditor OR "finance manager"`:      "accountant or finance manager",
+		`"head of finance" OR "finance director" OR cfo`:  "head of finance",
+		`"business analyst" OR "senior business analyst"`: "business analyst",
 	} {
-		assert.Equal(t, want, RoleIn(partsOf(t, boolean)), boolean)
+		assert.Equal(t, want, RoleFor("", partsOf(t, boolean)), boolean)
 	}
 }
 
@@ -68,7 +79,51 @@ func TestARoleAsAskedForIsMadeAJobTitle(t *testing.T) {
 		"N/A":                                  "",
 		"people who know Snowflake":            "",
 		"-":                                    "",
+		"any candidate":                        "",
+		"staff":                                "",
+		// Job titles that start as an answer without a role may.
+		"talent acquisition specialists": "talent acquisition specialist",
+		"Talent Acquisition Manager":     "Talent Acquisition Manager",
+		"talent acquisition":             "talent acquisition",
+		"staff nurses":                   "staff nurse",
+		"Staff Accountant":               "Staff Accountant",
+		"people operations manager":      "people operations manager",
+		"any business analyst":           "business analyst",
+		// More than one job.
+		"accountants and finance managers":     "accountant or finance manager",
+		"business analysts or project manager": "business analyst or project manager",
+		"Business Analyst / Project Manager":   "Business Analyst or Project Manager",
+		"SAP FICO consultants or analysts":     "SAP FICO consultant or SAP FICO analyst",
+		"sales or marketing executives":        "sales executive or marketing executive",
+		"BA or business analyst":               "BA",
+		// One.
+		"sales and marketing manager":       "sales and marketing manager",
+		"Head of Sales and Marketing":       "Head of Sales and Marketing",
+		"HR & Admin Executive":              "HR & Admin Executive",
+		"business analysts in KL or Penang": "business analyst",
+		"business analysts with SQL or dbt": "business analyst",
+		"SAP FI/CO Consultant":              "SAP FI/CO Consultant",
 	} {
 		assert.Equal(t, want, CleanRole(in), in)
+	}
+}
+
+// The role Bola wrote stands, a boolean's title far from it is asked for
+// too, and one that is no job title leaves it to the boolean.
+func TestTheRoleASearchIsRankedFor(t *testing.T) {
+	for _, c := range []struct{ given, boolean, want string }{
+		{"business analyst", `"business analyst" OR "business analysis"`, "business analyst"},
+		{"accountant", `accountant OR "finance manager"`, "accountant or finance manager"},
+		{"accountant or finance manager", `accountant OR "finance manager"`, "accountant or finance manager"},
+		{"SAP FICO consultant", `"SAP FICO" AND (consultant OR manager)`, "SAP FICO consultant or SAP FICO manager"},
+		{"business analyst", `"business analyst" OR "operations analyst"`, "business analyst"}, // another name for it
+		{"talent acquisition specialist", `"talent acquisition"`, "talent acquisition specialist"},
+		{"candidates", `"staff nurse"`, "staff nurse"},
+		{"people who know Snowflake", `snowflake`, ""},
+		{"", `snowflake`, ""},
+		{"", `accountant OR "human resources and general administration manager" OR "regional customer relationship management director"`,
+			"accountant or human resources and general administration manager"}, // as many as a role has room for
+	} {
+		assert.Equal(t, c.want, RoleFor(c.given, partsOf(t, c.boolean)), "%s: %s", c.given, c.boolean)
 	}
 }

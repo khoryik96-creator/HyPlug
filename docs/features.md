@@ -314,11 +314,11 @@ for accounts executive (accounting), executive level first, whatever their
 titles say") and, while the company's CVs are still being read, how far it
 has got. When a word search finds few, it offers to search the same words
 by meaning. **Export** of a search by meaning exports its best 100, in order.
-A role with a level in its name ("business analyst", "finance director") also
-puts anyone whose title now is three or more levels away lower (1.254.3), and
-the Match column says why ("Far more senior: listed lower"); "recruiter" says
+A role with a level in its name ("business analyst", "finance director"; in
+the plural or a short form too) also puts anyone whose title now is three or
+more levels away lower (1.254.4), and the Match column says why ("Far more senior: listed lower"); "recruiter" says
 none, so finds them at any level.
-**Bola's Open in search** (1.254.3) brings the role along, shown as **Best for:
+**Bola's Open in search** (1.254.4) brings the role along, shown as **Best for:
 business analyst**, a chip that comes off like the others: the list is best for
 the role first, with how each stands to it in the Match column ("Role now",
 "Past role · Was Business Analyst until 2019", "Words only"), those far from
@@ -367,7 +367,7 @@ read as for a new job) or paste it, and/or write a boolean; the same filters
 as the advanced search narrow who may be considered. With a JD, those found
 (up to 300) are ordered by how many words their CVs share with it; with a
 boolean alone, by how they fit the job title it plainly names (as Bola's
-search ranks them, 1.254.3), else the newest first. The first
+search ranks them, 1.254.4), else the newest first. The first
 10, 15 or 20 are sent to the AI by reference (C1, C2...) with their profile
 and CV, without names, contact details or salary, and none who withdrew
 consent. The AI reads what the job needs as CV Studio's Job Fit does
@@ -1474,7 +1474,7 @@ saved to last, and later questions are told what was saved where. The search's
 words never go to the audit or logs. Without the AI, "search data engineer
 snowflake" runs the same card as a plain search of those words. Nothing is
 exported, downloaded or made a file; the chat lists at most 10.
-**Those found are ranked for the role asked for** (1.254.3), by the rule a
+**Those found are ranked for the role asked for** (1.254.4), by the rule a
 job's Possible candidates use, not newest first: Bola says which role the
 search is for ("business analyst", "Head of Finance"; none for "people who
 know Snowflake"); if it leaves it out, or the AI is off, the role is read from
@@ -1495,6 +1495,18 @@ The role's words are read by meaning in a moment; without the meaning model,
 or while it is busy (at most a second and a half), the list is ordered by
 title, level and job function alone, and does not move afterwards. A "VP" at a
 bank, a middle grade there, counts as a manager.
+**Titles are read as recruiters write them**: short forms in full ("Sr. BA",
+"HR Exec", "TA Mgr", "HRBP"), plurals and the common Malay words as one title,
+the same for a search, a job's Possible candidates and a search by meaning.
+Those with several meanings (AM, SM, SA, RM) are left as they are. A title is
+the role when it says the same thing with the same kind of job word: a
+production supervisor is not a production manager, and a sales team's back
+office (sales admin, coordinator, support, assistant) does not sell. Asked for
+a senior one, those a level below come after them. **Up to three jobs** may be
+asked for at once ("accountants and finance managers", "business analyst or
+project manager"): each person is measured against the nearest of them, and
+those who do one of them now come in turn, so each job is at the top. When the
+role Bola gives is no job title, the search's own words are read instead.
 
 Bola **knows what's new** (1.235.0): a chat question that asks what is new
 ("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's

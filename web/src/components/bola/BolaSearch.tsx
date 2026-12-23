@@ -1,5 +1,5 @@
 // Who Bola's search found (1.250.0), run as the recruiter through the
-// Candidates page's own search, best for the role asked for first (1.254.3):
+// Candidates page's own search, best for the role asked for first (1.254.4):
 // "Found 23 for business analyst; top 10:", each a name opening their record,
 // their title and company and why; those far more senior or junior, or in
 // another role, folded in one line below; Open in search to refine it there;
@@ -17,7 +17,9 @@ import "./bolaShortlist.css";
 
 type Hit = Schemas["CandidateSearchHit"];
 
-export function BolaSearch({ spec, name, named, done, folderId, permissions, onSaved }: {
+export function BolaSearch({ turn, spec, name, named, done, folderId, permissions, onSaved }: {
+  /** The answer it is in: asked again, the same words are searched again. */
+  turn: string;
   spec: BolaSearchSpec; name: string;
   /** A folder of theirs the recruiter named ("my Q1 Finance folder"). */
   named?: string | null;
@@ -28,10 +30,10 @@ export function BolaSearch({ spec, name, named, done, folderId, permissions, onS
 }) {
   const mayRead = permissions.includes("candidates:read");
   const found = useQuery({
-    queryKey: [...candidatesKey, "bola-search", spec.boolean ?? "", spec.location ?? "", spec.role ?? ""],
+    queryKey: [...candidatesKey, "bola-search", turn, spec.boolean ?? "", spec.location ?? "", spec.role ?? ""],
     enabled: mayRead,
     queryFn: () => runSearch(searchBody(spec)),
-    // The list stays as it was read: it never moves while the recruiter reads or presses it.
+    // An answer's list stays as it was read: it never moves while the recruiter reads or presses it.
     staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -55,7 +57,7 @@ export function BolaSearch({ spec, name, named, done, folderId, permissions, onS
         <a href={searchHref(open)} onClick={go} title={`Opens the Candidates page searching ${what}`}>Open in search</a>
       </p>
       {hits.length > 0 && <Hits hits={hits} />}
-      {ranking && ranking.apart > 0 && <Apart spec={open} ranking={ranking} loaded={apart} shown={nobodyFits} />}
+      {ranking && ranking.apart > 0 && <Apart turn={turn} spec={open} ranking={ranking} loaded={apart} shown={nobodyFits} />}
       {said ? <SavedLine said={said} folderId={folderId ?? saved?.folderId} />
         : hits.length === 0 ? null
           : permissions.includes("folders:use")
@@ -88,12 +90,12 @@ function Hits({ hits, label }: { hits: Hit[]; label?: string }) {
  * Those found but far from the role: said in one line, listed when pressed
  * (or at once, when nobody fits), each with why; never saved to a folder.
  */
-function Apart({ spec, ranking, loaded, shown }: { spec: BolaSearchSpec; ranking: Schemas["CandidateRanking"]; loaded: Hit[]; shown: boolean }) {
+function Apart({ turn, spec, ranking, loaded, shown }: { turn: string; spec: BolaSearchSpec; ranking: Schemas["CandidateRanking"]; loaded: Hit[]; shown: boolean }) {
   const [open, setOpen] = useState(shown);
   const some = Math.min(SHOWN, ranking.apart);
   const missing = loaded.length < some; // more fits came with the search than it brings at once
   const rest = useQuery({
-    queryKey: [...candidatesKey, "bola-search", spec.boolean ?? "", spec.location ?? "", spec.role ?? "", "apart", ranking.fits],
+    queryKey: [...candidatesKey, "bola-search", turn, spec.boolean ?? "", spec.location ?? "", spec.role ?? "", "apart", ranking.fits],
     enabled: open && missing,
     queryFn: async () => unwrap(await api.POST("/v1/candidates/search", { body: { ...searchBody(spec), offset: ranking.fits, limit: SHOWN } })).items,
     staleTime: Infinity, refetchOnWindowFocus: false,

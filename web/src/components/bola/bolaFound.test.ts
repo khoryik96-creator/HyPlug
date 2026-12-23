@@ -92,6 +92,7 @@ describe("Bola's search, as the app runs it", () => {
   it("without the AI, reads a plain search phrase as its words", () => {
     expect(plainSearch("search data engineer snowflake")).toEqual({ boolean: "data engineer snowflake" });
     expect(plainSearch("Find data engineers with Snowflake.")).toEqual({ boolean: "data engineer* snowflake" });
+    expect(plainSearch("search BAs and CFOs")).toEqual({ boolean: "ba cfo" }); // letters that say a job, in the plural
     expect(plainSearch("search for SAP FICO consultants in Penang with 5+ years")).toEqual({ boolean: "sap fico consultant* penang" });
     expect(plainSearch("look for business analysts")).toEqual({ boolean: "business analyst*" });
     expect(plainSearch("what is new?")).toBeNull();

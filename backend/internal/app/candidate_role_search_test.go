@@ -39,7 +39,7 @@ func rankingOf(t *testing.T, page api.CandidateSearchPage) api.CandidateRanking 
 	return r
 }
 
-// "Find business analysts" (1.254.3; the owner still saw heads and C-level
+// "Find business analysts" (1.254.4; the owner still saw heads and C-level
 // people recommended): everyone found is ranked as a job's possible
 // candidates are, not newest first. Those whose title now is the role come
 // first, then those who held it before, then those whose CV only says it;
@@ -163,6 +163,72 @@ func TestARoleLeftOutIsReadFromTheBoolean(t *testing.T) {
 	assert.Equal(t, []string{"Chief-Financial-Officer-(Snowflake)", "Finance-Analyst-(Snowflake)"}, names(page))
 }
 
+// Titles are read as recruiters write them: short forms ("Sr. BA", "sales
+// exec"), supervisors before their managers, a sales team's back office not
+// among those who sell, a job title that starts with a word an answer
+// without a role does ("talent acquisition"), and a role that is no job
+// title at all left to the boolean's own.
+func TestASearchReadsTitlesAsRecruitersWriteThem(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	for _, title := range []string{
+		"Sr. BA", "Jr BA", "Production Supervisor", "Production Manager", "Eksekutif Jualan", "Sales Exec", "Sales Coordinator", "Head of Sales",
+		"Talent Acquisition Specialist", "Chief People Officer",
+	} { // oldest first
+		a.createCandidate(token, map[string]any{"firstName": strings.ReplaceAll(title, " ", "-"), "currentTitle": title, "tags": []string{"roadshow"}})
+	}
+	for _, c := range []struct {
+		role  string
+		now   []string // those whose job it is, best first
+		apart []string // some of those far from it
+	}{
+		{"business analysts", []string{"Jr-BA", "Sr.-BA"}, []string{"Head-of-Sales", "Production-Manager"}},
+		{"production supervisor", []string{"Production-Supervisor"}, []string{"Head-of-Sales"}},
+		{"sales exec", []string{"Sales-Exec", "Eksekutif-Jualan"}, []string{"Head-of-Sales", "Production-Manager"}},
+		{"talent acquisition specialist", []string{"Talent-Acquisition-Specialist"}, []string{"Chief-People-Officer"}},
+	} {
+		page := a.roleSearch(token, map[string]any{"boolean": "roadshow", "role": c.role})
+		r := rankingOf(t, page)
+		var now []string
+		for i, name := range names(page) {
+			if *page.Items[i].Fit.MustGet().Held == api.CandidateRoleFitHeldNow {
+				now = append(now, name)
+			}
+		}
+		assert.Equal(t, c.now, now, c.role)
+		assert.Equal(t, c.now, names(page)[:len(c.now)], "%s: before everyone else", c.role)
+		assert.Subset(t, names(page)[r.Fits:], c.apart, c.role)
+	}
+
+	page := a.roleSearch(token, map[string]any{"boolean": `"sales exec" OR "sales coordinator"`, "role": "any candidates"})
+	assert.Equal(t, "sales exec", rankingOf(t, page).Role, "the role given is no job title: read from the boolean")
+}
+
+// Two jobs asked for in one search: no one who does either is far from the
+// role, and those who do them come in turn, so both are at the top.
+func TestTwoJobsInOneSearchAreBothAtTheTop(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	for _, title := range []string{"Accountant", "Chief Executive Officer", "Finance Manager", "Accounting Intern", "Finance Mgr", "Finance Manager"} { // oldest first
+		a.createCandidate(token, map[string]any{"firstName": strings.ReplaceAll(title, " ", "-"), "currentTitle": title, "tags": []string{"accountant", "finance manager"}})
+	}
+	for _, body := range []map[string]any{
+		{"boolean": `accountant OR "finance manager"`, "role": "accountants and finance managers"},
+		{"boolean": `accountant OR "finance manager"`, "role": "accountant"}, // one of them left out by the AI
+		{"boolean": `accountant OR "finance manager"`, "findRole": true},     // both
+	} {
+		page := a.roleSearch(token, body)
+		r := rankingOf(t, page)
+		assert.Equal(t, "accountant or finance manager", r.Role)
+		assert.Equal(t, []string{"Accountant", "Finance-Manager", "Finance-Mgr", "Finance-Manager"}, names(page)[:4])
+		assert.Equal(t, []string{"Chief-Executive-Officer"}, names(page)[r.Fits:], "%v", body)
+	}
+}
+
 // When everyone found is far from the role, they are still given: none fits,
 // all apart, with why.
 func TestEveryoneApartIsStillGiven(t *testing.T) {
@@ -244,6 +310,9 @@ func TestASearchByMeaningForALevelPutsTheFarMoreSeniorLower(t *testing.T) {
 	assert.True(t, page.Items[0].Fit.IsNull() || !page.Items[0].Fit.IsSpecified())
 	assert.Equal(t, "Far more senior", *page.Items[1].Fit.MustGet().Mismatch)
 	assert.False(t, page.Items[1].Fit.MustGet().Apart, "lower, not apart")
+
+	page = search("business analysts", api.MeaningUnderstood{Role: str("business analysts")})
+	assert.Equal(t, "Far more senior", *page.Items[1].Fit.MustGet().Mismatch, "typed in the plural too")
 }
 
 // The AI candidate search reads only the first few of those its boolean

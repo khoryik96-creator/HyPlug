@@ -1,6 +1,6 @@
 package app
 
-// A search's people ranked for the role it names (1.254.3): the candidates
+// A search's people ranked for the role it names (1.254.4): the candidates
 // module's search finds them, the matching module ranks them by the rule a
 // job's possible candidates use.
 
@@ -18,10 +18,7 @@ import (
 type candidatesRoles struct{ matching *matching.Module }
 
 func (candidatesRoles) RoleOf(role string, parts [][]string) string {
-	if role != "" {
-		return matching.CleanRole(role)
-	}
-	return matching.RoleIn(parts)
+	return matching.RoleFor(role, parts)
 }
 
 func (a candidatesRoles) Rank(ctx context.Context, tx pgx.Tx, p authz.Principal, role string, parts [][]string, people []candidates.RolePerson) ([]candidates.RoleFit, api.CandidateRankingMeaning, error) {

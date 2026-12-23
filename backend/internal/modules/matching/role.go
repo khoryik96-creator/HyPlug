@@ -1,16 +1,15 @@
 package matching
 
-// Everyone a search found, ranked for the role it names (1.254.3): Bola's
+// Everyone a search found, ranked for the role it names (1.254.4): Bola's
 // "find business analysts" and the Candidates page's "For" a role. The rule
 // is a job's possible candidates' own: the guard on their title now
 // (level.go), how near meaning finds them, and how fresh the profile is.
 // First come those whose title now is the role, then those who held it
 // before, then those whose CV only says the words; a chief executive who
 // mentions business analysts is put apart, after everyone the role fits.
-// Pure: the candidates module's search gives the people (internal/app).
+// How a title stands to the role is role_title.go's. Pure: the candidates module's search gives the people (internal/app).
 
 import (
-	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,9 +32,11 @@ type RolePerson struct {
 	InProfile          bool // the search's words are in their profile, not only their CV
 }
 
-// RoleMeaning is how near meaning finds someone to the role.
+// RoleMeaning is how near meaning finds someone to the role: the nearest of
+// the jobs asked for (Job, by its place among them).
 type RoleMeaning struct {
 	Score float64
+	Job   int
 	// Now is the title they have now when it is a strong match (the role under another name).
 	Now string
 }
@@ -49,6 +50,9 @@ type RolePlace struct {
 	Apart    bool   // three or more levels away, or another job function: after everyone else
 	Mismatch string // how they differ from the role ("" when they do not)
 
+	job                       int  // which of the jobs asked for they are nearest
+	another                   bool // their title is another job's about the same thing
+	below                     bool // their title is the role a level below
 	guard, fresh, closer, own float64
 }
 
@@ -71,128 +75,27 @@ func (pl RolePlace) Fit() api.CandidateRoleFit {
 // a past holder less each year since; once it has, someone it did not find
 // near counts for notNear.
 const (
-	holdsNow, doesItNow, heldBefore = 2.0, 1.5, 1.0
+	holdsNow, doesItNow, heldBefore = 2.7, 1.5, 1.0
 	unread, notNear                 = 0.5, 0.2
 	oneLevelAway                    = 0.05 // a level up or down: after those at the level
+	oneLevelBelow                   = 0.7  // the role, but a level below the one asked for: after those at it or above
 	inProfile                       = 0.03
 	sameFunction                    = 0.15      // their title now names the role's job function
+	itsOwnWords                     = 0.2       // their title now is the role word for word, in English or Malay
 	yearGone, yearGoneMost          = 0.05, 0.4 // a year since they held it
 )
 
-// Role is a role a search is for.
-type Role struct {
-	Name  string
-	names []roleName
-	read  reading
-	grade bool // a grade banks have too: asked for a VP, a bank's is one
-}
-
-// roleName is one name for the role, as its title words.
-type roleName struct {
-	about   []string // what it is about, and its own job word: business analyst
-	all     []string // every word, for a name that is only job words (executive assistant)
-	any     bool     // its job word is any job's (executive, manager): the level tells
-	leads   bool     // general management: CEO, managing director
-	level   int
-	leveled bool
-}
-
-// NewRole reads a role and its other names (OtherNames).
-func NewRole(name string, others []string) Role {
-	r := Role{Name: name, read: readTitle(name, "")}
-	for _, p := range findAll(name, levelPhrases) {
-		if _, ok := bankGrades[p.words]; ok {
-			r.grade = true
-		}
-	}
-	for _, n := range append([]string{name}, others...) {
-		t := roleName{all: titleWords(n)}
-		t.level, t.leveled = TitleLevel(n)
-		for _, w := range t.all {
-			switch {
-			case littleWords[w] || rankWords[w]:
-			case anyJob[w]:
-				t.any = true
-			default:
-				t.about = append(t.about, w)
-			}
-		}
-		t.leads = len(t.about) == 0 && TitleFamilies(n)[famGeneral]
-		if len(t.all) > 0 {
-			r.names = append(r.names, t)
-		}
-	}
-	if len(r.read.families) > 0 { // a job function any of its names has is no other one
-		for _, n := range others {
-			maps.Copy(r.read.families, TitleFamilies(n))
-		}
-	}
-	return r
-}
-
-// is says whether a title is the role, by any of its names.
-func (r Role) is(title string) bool {
-	words := setOf(strings.Join(titleWords(title), " "))
-	if len(words) == 0 {
-		return false
-	}
-	level, leveled := TitleLevel(title)
-	for _, n := range r.names {
-		if n.is(title, words, level, leveled) {
-			return true
-		}
-	}
-	return false
-}
-
-func (n roleName) is(title string, words map[string]bool, level int, leveled bool) bool {
-	near := n.leveled && leveled && max(n.level-level, level-n.level) <= 1
-	switch {
-	case n.leads: // never the chief of one part of it: chief operating officer
-		return near && TitleFamilies(title)[famGeneral] && (words["executive"] || !words["chief"])
-	case len(n.about) == 0:
-		return hasAll(words, n.all)
-	case !hasAll(words, n.about):
-		return false
-	case !n.any:
-		return true
-	}
-	// "Sales Executive": any job word at about its level, but no other job's own ("Sales Engineer").
-	for w := range words {
-		if jobNouns[w] {
-			return false
-		}
-	}
-	return near
-}
-
-func hasAll(words map[string]bool, wanted []string) bool {
-	for _, w := range wanted {
-		if !words[w] {
-			return false
-		}
-	}
-	return true
-}
-
 // Place says how each person stands to the role: in the order given.
 func (r Role) Place(people []RolePerson, now time.Time) []RolePlace {
-	type seen struct {
-		read reading
-		is   bool
-	}
-	titles := map[string]seen{} // many share a title
-	look := func(title, company string) seen {
-		if r.grade {
-			company = ""
-		}
+	titles := map[string]standing{} // many share a title
+	look := func(title, company string) standing {
 		key := title + "\x00"
 		if aBank.MatchString(company) {
 			key += "bank"
 		}
 		s, ok := titles[key]
 		if !ok {
-			s = seen{read: readTitle(title, company), is: r.is(title)}
+			s = r.stands(title, company)
 			titles[key] = s
 		}
 		return s
@@ -202,19 +105,13 @@ func (r Role) Place(people []RolePerson, now time.Time) []RolePlace {
 		pl := RolePlace{ID: p.ID, Held: api.CandidateRoleFitHeldMentioned, guard: 1, fresh: Freshness(p.UpdatedAt, now)}
 		if t := strings.TrimSpace(p.Title); t != "" {
 			s := look(t, p.Company)
-			pl.guard, pl.Mismatch = r.read.guard(s.read)
+			pl.guard, pl.Mismatch, pl.own, pl.job, pl.another, pl.below = s.factor, s.mismatch, s.own, s.job, s.another, s.below
 			if s.is {
 				pl.Held, pl.Title, pl.When = api.CandidateRoleFitHeldNow, t, "now"
 			}
-			if gap := s.read.level - r.read.level; r.read.levelled && s.read.levelled && (gap == 1 || gap == -1) {
-				pl.own -= oneLevelAway
-			}
-			if shareFunction(r.read.families, s.read.families) {
-				pl.own += sameFunction
-			}
 		}
 		if pl.Held == api.CandidateRoleFitHeldMentioned {
-			pl.heldBefore(p.Held, now, func(t string) bool { return look(t, "").is && !r.read.farFrom(look(t, "").read) })
+			pl.heldBefore(p.Held, now, func(t string) bool { s := look(t, ""); return s.is && !farDown(s.factor) })
 		}
 		if p.InProfile {
 			pl.own += inProfile
@@ -249,7 +146,8 @@ func (pl *RolePlace) heldBefore(held []HeldTitle, now time.Time, is func(string)
 	}
 }
 
-// score is what a place counts for, by meaning once the role is read.
+// score is what a place counts for, by meaning once the role is read. Someone
+// whose title is the role is never less near than one unread.
 func (pl RolePlace) score(near map[string]RoleMeaning) float64 {
 	base, by := 0.0, unread+pl.closer // by meaning
 	if near != nil {
@@ -260,7 +158,10 @@ func (pl RolePlace) score(near map[string]RoleMeaning) float64 {
 	}
 	switch pl.Held {
 	case api.CandidateRoleFitHeldNow:
-		base = holdsNow
+		base, by = holdsNow, max(by, unread)
+		if pl.below {
+			base -= oneLevelBelow
+		}
 	case api.CandidateRoleFitHeldSimilar:
 		base = doesItNow
 	case api.CandidateRoleFitHeldPast:
@@ -272,12 +173,14 @@ func (pl RolePlace) score(near map[string]RoleMeaning) float64 {
 
 // OrderPlaces puts places in order, best first, everyone the role fits
 // before those apart; near is how near meaning finds each (nil: not read
-// yet, or no meaning model). Who is apart never depends on it.
+// yet, or no meaning model). Who is apart never depends on it. When more
+// than one job was asked for, those doing them now come in turn, the best of
+// each first, so none of the jobs is missing from the top.
 func OrderPlaces(places []RolePlace, near map[string]RoleMeaning) {
 	scores := make(map[string]float64, len(places))
 	for i, pl := range places {
-		if m := near[pl.ID]; m.Now != "" && pl.Held != api.CandidateRoleFitHeldNow {
-			places[i].Held, places[i].Title, places[i].When = api.CandidateRoleFitHeldSimilar, m.Now, "now"
+		if m := near[pl.ID]; m.Now != "" && !pl.another && pl.Held != api.CandidateRoleFitHeldNow {
+			places[i].Held, places[i].Title, places[i].When, places[i].job = api.CandidateRoleFitHeldSimilar, m.Now, "now", m.Job
 		}
 		scores[pl.ID] = places[i].score(near)
 	}
@@ -288,18 +191,57 @@ func OrderPlaces(places []RolePlace, near map[string]RoleMeaning) {
 		}
 		return scores[a.ID] > scores[b.ID]
 	})
+	inTurn(places)
+}
+
+// inTurn lists those who do one of the jobs now, the first of each job, then
+// the second of each, before everyone else.
+func inTurn(places []RolePlace) {
+	turn := make(map[string]int, len(places))
+	seen := map[int]int{}
+	for _, pl := range places {
+		if pl.Apart || pl.Held != api.CandidateRoleFitHeldNow && pl.Held != api.CandidateRoleFitHeldSimilar {
+			turn[pl.ID] = len(places)
+			continue
+		}
+		turn[pl.ID] = seen[pl.job]
+		seen[pl.job]++
+	}
+	if len(seen) < 2 {
+		return
+	}
+	sort.SliceStable(places, func(i, j int) bool {
+		a, b := places[i], places[j]
+		if a.Apart != b.Apart {
+			return b.Apart
+		}
+		switch now := api.CandidateRoleFitHeldNow; {
+		case turn[a.ID] != turn[b.ID]:
+			return turn[a.ID] < turn[b.ID]
+		case turn[a.ID] == len(places):
+			return false
+		case (a.Held == now) != (b.Held == now):
+			return a.Held == now
+		}
+		return a.job < b.job
+	})
 }
 
 // LowerForLevel is what a match by meaning for a role typed in a search by
-// meaning counts for beside the others ("business analyst"; 1.254.3): less
+// meaning counts for beside the others ("business analyst"; 1.254.4): less
 // for someone whose title now is three or more levels from it, and why; 1
 // and "" for everyone when the role says no level ("recruiter"). Which job
 // function they are in is that search's own to weigh.
 func LowerForLevel(role, title, company string) (factor float64, differs string) {
-	want := readTitle(role, "")
-	want.families = nil
-	if factor, differs = want.guard(readTitle(title, company)); !farDown(factor) {
+	want := NewRole(role, nil)
+	if len(want.jobs) == 0 || strings.TrimSpace(title) == "" {
 		return 1, ""
 	}
-	return factor, differs
+	for i := range want.jobs {
+		want.jobs[i].read.families = nil
+	}
+	if s := want.stands(title, company); farDown(s.factor) {
+		return s.factor, s.mismatch
+	}
+	return 1, ""
 }

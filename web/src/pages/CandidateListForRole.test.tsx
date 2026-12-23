@@ -43,7 +43,7 @@ function app() {
 }
 const people = () => [...document.querySelectorAll("td.name-cell")].map((td) => FOUND.find((h) => td.textContent.includes(h.candidate.fullName))?.candidate.fullName);
 
-describe("a search for a role on the Candidates page (Bola's Open in search, 1.254.3)", () => {
+describe("a search for a role on the Candidates page (Bola's Open in search, 1.254.4)", () => {
   it("lists the same people best for the role first, with how each stands to it in the Match column", async () => {
     window.location.hash = "#/candidates?boolean=business+analyst*&role=business+analyst";
     localStorage.setItem("hiringplug.candidates.sort", "name");
@@ -78,6 +78,15 @@ describe("a search for a role on the Candidates page (Bola's Open in search, 1.2
     await waitFor(() => { expect(searches().at(-1)).toEqual({ limit: 25, skillsMatch: "all", boolean: "business analyst*" }); });
     await waitFor(() => { expect(screen.queryByRole("columnheader", { name: "Match" })).toBeNull(); });
     expect(screen.queryByText(/best for/)).toBeNull();
+  });
+
+  it("a role in the address that is no job title ranks nobody, and does not claim to", async () => {
+    window.location.hash = "#/candidates?boolean=snowflake&role=people";
+    app();
+    vi.mocked(api.POST).mockImplementation((() => Promise.resolve(ok({ items: FOUND.map((h) => ({ ...h, fit: null })), nextCursor: null, terms: [], ranking: null }))) as never);
+    expect(await screen.findByText("4 candidates")).toBeTruthy();
+    expect(screen.queryByText(/best for/)).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Match" })).toBeNull();
   });
 
   it("choosing an order puts the role aside", async () => {

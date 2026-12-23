@@ -1,4 +1,4 @@
-// A search for a role (1.254.3): Bola's "find business analysts", and the
+// A search for a role (1.254.4): Bola's "find business analysts", and the
 // same search opened on the Candidates page. The server ranks everyone found
 // for the role as a job's possible candidates are, and puts apart those far
 // more senior or junior, or in another job function. Here: running it, and

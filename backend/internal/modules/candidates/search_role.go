@@ -1,6 +1,6 @@
 package candidates
 
-// A search for a role (1.254.3): Bola's "find business analysts", and the
+// A search for a role (1.254.4): Bola's "find business analysts", and the
 // same search opened on the Candidates page. Everyone it finds is ranked
 // for the role, not only the newest: the matching module ranks them by the
 // rule a job's possible candidates use (wired by internal/app), those far
