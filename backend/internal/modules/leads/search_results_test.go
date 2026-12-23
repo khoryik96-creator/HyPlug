@@ -1,6 +1,7 @@
 package leads_test
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -17,6 +18,9 @@ func TestGuessRoleCompanyReadsTheUsualTitles(t *testing.T) {
 		{"Data Engineer at Maybank", "", "Data Engineer", "Maybank"},
 		{"", "Axiata is hiring a Data Engineer in Kuala Lumpur", "Data Engineer", "Axiata"},
 		{"Senior Data Engineer - Maybank - LinkedIn", "", "Senior Data Engineer", "Maybank"},
+		{"Northwind Trading hiring Site Engineer in Doha, Qatar | LinkedIn", "", "Site Engineer", "Northwind Trading"},
+		{"Site Engineer Job in Jeddah at Contoh Logistik - Jobstreet", "", "Site Engineer", "Contoh Logistik"},
+		{"Engineer in Training at Contoh Logistik", "", "Engineer in Training", "Contoh Logistik"},
 		{"Grab | Data Engineer", "", "Data Engineer", "Grab"},
 		{"Finance Manager jobs", "Company: Maju Logistik. Apply now", "Finance Manager", "Maju Logistik"},
 		{"Mutiara Logistik Bhd hiring Finance Manager in Port Klang | LinkedIn", "", "Finance Manager", "Mutiara Logistik Bhd"},
@@ -129,4 +133,42 @@ func TestKeepWebHitsOffersEachCompanysJobOnce(t *testing.T) {
 		"Mutiara Logistik Bhd / Senior Finance Manager": "https://my.jobstreet.com/job/81234568",
 	}, urls, "another job of the same company stays")
 	assert.Len(t, got, 3)
+}
+
+func TestAnAdOnAJobSiteIsWhereItsTitleOrItsSiteSays(t *testing.T) {
+	keep := func(region string, hits ...leads.WebHit) []leads.WebFound {
+		for i := range hits {
+			hits[i].Query = `site:jobstreet.com/job/ "Engineer" ` + region + ` job`
+		}
+		return leads.KeepWebHits(hits, []string{"jobstreet"}, []string{"Engineer"}, []string{region}, leads.SearchScorer("Engineer", region, searchNow), searchNow)
+	}
+	abroad := leads.WebHit{Title: "Electrical Engineer Job in Saudi Arabia at Northwind Trading - Jobstreet", URL: "https://ph.jobstreet.com/job/90000001"}
+	got := keep("Saudi Arabia", abroad,
+		leads.WebHit{Title: "Site Engineer Job in Petaling Jaya, Selangor - Jobstreet", URL: "https://my.jobstreet.com/job/90000002"},
+		leads.WebHit{Title: "Process Engineer - Maju Foods - Jobstreet", URL: "https://my.jobstreet.com/job/90000003"})
+	require.Len(t, got, 1, "an ad in Malaysia, or on JobStreet Malaysia with no place named, is not in Saudi Arabia")
+	assert.Equal(t, "Electrical Engineer", got[0].Title)
+	assert.Equal(t, "Northwind Trading", got[0].Company)
+	assert.Equal(t, "Saudi Arabia", got[0].Location)
+	assert.Contains(t, got[0].Why, "In Saudi Arabia")
+
+	got = keep("Malaysia", abroad,
+		leads.WebHit{Title: "Process Engineer - Maju Foods - Jobstreet", URL: "https://my.jobstreet.com/job/90000003"},
+		leads.WebHit{Title: "Design Engineer - Contoh Logistik - Jobstreet", URL: "https://www.jobstreet.com/job/90000004"})
+	assert.Len(t, got, 2, "an ad naming no place is where its search asked, as before; one abroad is not")
+}
+
+func TestAnAdIsWhereItsOwnSearchAsked(t *testing.T) {
+	regions := []string{"Niger", "Guinea", "Nigeria", "Papua New Guinea"}
+	var hits []leads.WebHit
+	for i, r := range regions {
+		hits = append(hits, leads.WebHit{Title: "Mining Engineer - Company " + r + " - Jobstreet", URL: "https://www.jobstreet.com/job/9000001" + strconv.Itoa(i),
+			Query: `site:jobstreet.com/job/ "Mining Engineer" ` + r + ` job`})
+	}
+	where := map[string]string{}
+	leads.KeepWebHits(hits, []string{"jobstreet"}, []string{"Mining Engineer"}, regions, func(ad leads.FinderAd) (int, []string, bool) {
+		where[ad.Company] = ad.Location
+		return 0, nil, true
+	}, searchNow)
+	assert.Equal(t, map[string]string{"Company Niger": "Niger", "Company Guinea": "Guinea", "Company Nigeria": "Nigeria", "Company Papua New Guinea": "Papua New Guinea"}, where)
 }

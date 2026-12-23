@@ -107,3 +107,12 @@ Key Responsibilities
 Requirements
 - ACCA, CPA or CIMA qualified`, d.Description)
 }
+
+func TestAJobDescriptionsLocationNamesAnyCountry(t *testing.T) {
+	for location, code := range map[string]string{
+		"Riyadh, Saudi Arabia": "SA", "Jeddah": "SA", "Dubai, UAE": "AE", "Doha, Qatar": "QA", "Kuwait City": "KW", "Istanbul, Türkiye": "TR",
+		"Johannesburg, South Africa": "ZA", "Osaka": "JP", "Atlanta, Georgia": "US", "Shah Alam": "MY", "Head office": "",
+	} {
+		assert.Equal(t, code, ReadJD("Job Title: Site Engineer\nLocation: "+location+"\n\nBuild things.", jdToday).Country, location)
+	}
+}

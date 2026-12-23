@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from .choice import Choice, first, ordered
+from .countries import nationality_named
 from .layout import Line, heading_key
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
@@ -289,6 +290,13 @@ DEMONYMS = {
 NATIONALITY_RE = re.compile(
     r"\b(?:nationality|citizenship|warganegara(?:an)?)\s*[:：]?\s*([A-Za-z][A-Za-z ]{2,30})", re.I
 )
+# The same field, for every nationality (countries.py), and all that is in it. Without a colon its label
+# starts the line and a nationality is all it has: not "Citizenship Georgia programme", nor a sentence.
+_NATIONALITY_FIELD = re.compile(
+    r"(?:\b(?:nationality|citizenship|warganegara(?:an)?)\s*(?P<colon>[:：])"
+    r"|^(?:nationality|citizenship|warganegara(?:an)?)\b)\s*([^\W\d_][^|•·,;/\t]{1,40}?)(?=[|•·,;/\t]|\s{3}|$)",
+    re.I,
+)
 # Singapore's name and then a residence there, and nothing more in the field
 # ("Singapore PR", "Singapore (PR)", "Singapore [P.R.]", "Singapore Permanent
 # Resident holder"): someone who lives there, not its citizen. Not a people's
@@ -309,18 +317,26 @@ def nationality_choices(lines: list[Line]) -> list[Choice]:
     holder only lives in ("Citizenship: Singapore PR"): only what the CV
     states, never one guessed from a name or anything else."""
     out: list[Choice] = []
+
+    def state(code: str, m: re.Match[str], n: int) -> None:
+        said = m.group(0).strip(" \t|•·,;/")
+        clues = {"citizenship": float(said.lower().startswith("citizen")), "at": float(m.start() > 0)}
+        out.append(Choice(code, said, n, 0, clues))
+
     for n, line in enumerate(lines):
+        demonym = None
         if m := NATIONALITY_RE.search(line.text):
             word = m.group(1).strip().lower()
-            for demonym, code in sorted(DEMONYMS.items(), key=lambda kv: -len(kv[0])):
-                if word.startswith(demonym):
-                    after = m.start(1) + len(demonym)
-                    if demonym == "singapore" and _RESIDENT_THERE.match(line.text, after):
-                        break  # a permanent resident there
-                    label = m.group(0).split()[0].lower().rstrip(":：")
-                    clues = {"citizenship": float(label.startswith("citizen")), "at": float(m.start() > 0)}
-                    out.append(Choice(code, line.text[m.start() : m.end()].strip(), n, 0, clues))
-                    break
+            demonym = next((d for d in sorted(DEMONYMS, key=len, reverse=True) if word.startswith(d)), None)
+            there = demonym == "singapore" and _RESIDENT_THERE.match(line.text, m.start(1) + len(demonym))
+            if demonym and not there:  # there: a permanent resident of Singapore
+                state(DEMONYMS[demonym], m, n)
+        if (
+            not demonym
+            and (m := _NATIONALITY_FIELD.search(line.text))
+            and (code := nationality_named(m.group(2), whole=not m.group("colon")))
+        ):
+            state(code, m, n)
     return out
 
 

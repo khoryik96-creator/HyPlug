@@ -79,6 +79,28 @@ describe("lead finder", () => {
     });
   });
 
+  it("adds any other country from the full list as a chip that can be taken off", async () => {
+    reads([]);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", results: [] })));
+    renderWithClient(<LeadFinder permissions={FINDER} candidateId={aina.id} />);
+    await waitFor(() => { expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "CV" }).value).toBe("doc_read"); });
+    const add = screen.getByRole<HTMLSelectElement>("combobox", { name: "Add a country" });
+    const pick = (code: string) => { fireEvent.change(add, { target: { value: code } }); };
+    pick("SA"); pick("HK"); pick("KW"); pick("SG"); pick("SA");
+    expect(add.value, "ready for another").toBe("");
+    expect(screen.getByRole("button", { name: "Singapore" }).getAttribute("aria-pressed"), "one with a button is ticked there").toBe("true");
+    expect(screen.getByText(/The internet is searched for the first 3 \(Malaysia, Saudi Arabia, Hong Kong\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Take off Hong Kong" }));
+    expect(screen.queryByRole("button", { name: "Take off Hong Kong" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Malaysia" }));
+    fireEvent.click(screen.getByRole("button", { name: "Find leads" }));
+    await waitFor(() => { expect(sentBody(post)).toMatchObject({ countries: ["Saudi Arabia", "Kuwait", "Singapore"] }); });
+    expect(screen.queryByText(/The internet is searched for the first/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Other countries or cities"), { target: { value: "a1, a2, a3, a4, a5, a6, a7, a8, a9" } });
+    expect(add.disabled, "12 places at most").toBe(true);
+    expect(within(add).getByRole("option", { name: "12 places at most" })).toBeTruthy();
+  });
+
   it("asks for a candidate before it can look", async () => {
     reads([]);
     renderWithClient(<LeadFinder permissions={FINDER} candidateId="" />);

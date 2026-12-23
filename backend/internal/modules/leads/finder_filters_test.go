@@ -23,10 +23,40 @@ func TestAJobCountsWhereItIsOrWhenRemoteOpenToTheRegion(t *testing.T) {
 	assert.Equal(t, "APAC", leads.Placed(at("Sydney"), []string{"APAC"}))
 	assert.Equal(t, "Poland", leads.Placed(at("Warsaw"), []string{"Poland"}))
 	assert.Equal(t, "Japan", leads.Placed(at("Tokyo, Japan"), []string{"Japan"}), "a country typed in, by its name")
-	assert.Empty(t, leads.Placed(at("Osaka"), []string{"Japan"}))
+	assert.Equal(t, "Japan", leads.Placed(at("Osaka"), []string{"Japan"}), "or by its main cities")
 	assert.Equal(t, "Malaysia", leads.Placed(leads.FinderAd{Title: "HR Business Partner, Penang"}, my), "a place named in the title")
 	assert.Equal(t, "Malaysia", leads.Placed(leads.FinderAd{URL: "https://careers.example.com.my/jobs/1"}, my), "the ad's host")
 	assert.True(t, leads.HasAPAC([]string{"Malaysia", "asia pacific"}))
+}
+
+func TestAnAdInAnyCountryIsPlacedByItsNamesAndMainCities(t *testing.T) {
+	t.Parallel()
+	for place, asked := range map[string]string{
+		"Riyadh": "Saudi Arabia", "Jeddah": "Saudi Arabia", "Dammam, KSA": "Saudi Arabia", "Al Kharj, SA": "Saudi Arabia",
+		"Dubai": "United Arab Emirates", "Abu Dhabi, UAE": "United Arab Emirates", "Doha": "Qatar", "Kuwait City": "Kuwait",
+		"Muscat": "Oman", "Cairo": "Egypt", "Istanbul, Türkiye": "Turkey", "Sydney NSW": "Australia", "Bengaluru": "India",
+		"London": "United Kingdom", "Leeds, England": "UK", "Austin, Texas": "United States", "Medan": "Indonesia",
+	} {
+		assert.Equal(t, asked, leads.Placed(at(place), []string{asked}), place)
+		assert.Empty(t, leads.Placed(at(place), []string{"Malaysia"}), place)
+		assert.Empty(t, leads.Placed(at("Kuala Lumpur"), []string{asked}), asked)
+	}
+	assert.Empty(t, leads.Placed(at("Dubai"), []string{"Saudi Arabia"}), "the country next door")
+	assert.Empty(t, leads.Placed(at("Bucharest, Romania"), []string{"Oman"}), `"oman" is in "Romania"`)
+	assert.Empty(t, leads.Placed(at("Lagos, Nigeria"), []string{"Niger"}))
+	assert.Empty(t, leads.Placed(at("Newark, New Jersey"), []string{"Jersey"}))
+	assert.Empty(t, leads.Placed(at("Indianapolis, IN"), []string{"India"}))
+	assert.Empty(t, leads.Placed(at("Fresno, CA"), []string{"Canada"}), "a US state's code")
+	assert.Empty(t, leads.Placed(leads.FinderAd{Title: "Manager, IT", Location: "Penang"}, []string{"Italy"}))
+	assert.Empty(t, leads.Placed(leads.FinderAd{Location: "Berlin", Text: "Our Riyadh office will support you."}, []string{"Saudi Arabia"}),
+		"a place in the ad's text is not where the job is")
+	assert.Equal(t, "Saudi Arabia", leads.Placed(leads.FinderAd{Title: "Site Engineer (Saudi Arabia)", Location: "Makati"}, []string{"Saudi Arabia"}))
+	assert.Equal(t, "Saudi Arabia", leads.Placed(leads.FinderAd{URL: "https://sa.linkedin.com/jobs/view/1"}, []string{"Saudi Arabia"}), "the country's LinkedIn")
+	assert.Equal(t, "United Kingdom", leads.Placed(leads.FinderAd{URL: "https://careers.example.co.uk/jobs/1"}, []string{"United Kingdom"}))
+	assert.Empty(t, leads.Placed(leads.FinderAd{URL: "https://jobs.lever.co/maju/1"}, []string{"Colombia"}), ".co is anyone's")
+	assert.Equal(t, "remote", leads.Placed(leads.FinderAd{Location: "Remote", Text: "Open to people based in Saudi Arabia."}, []string{"Saudi Arabia"}))
+	assert.Equal(t, "remote", leads.Placed(at("Remote (APAC)"), []string{"Japan"}))
+	assert.Empty(t, leads.Placed(at("Remote (APAC)"), []string{"Saudi Arabia"}))
 }
 
 func TestAPACIsTheRegionNotAnywhere(t *testing.T) {

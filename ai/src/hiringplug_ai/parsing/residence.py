@@ -9,7 +9,8 @@ from __future__ import annotations
 import re
 
 from .choice import Choice, first
-from .contacts import DEMONYMS, NATIONALITY_RE
+from .contacts import DEMONYMS, NATIONALITY_RE, referee_lines
+from .countries import country_named
 from .layout import Line
 from .vocab import WANTS
 
@@ -153,15 +154,24 @@ _NOT_A_CITIZEN = re.compile(
 )
 
 
-def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[str, str] | None:
+def home_country(
+    lines: list[Line],
+    residence: tuple[str, str] | None,
+    location: tuple[str, str] | None,
+    phone: tuple[str, str] | None,
+) -> tuple[str, str] | None:
     """The country a CV that does not state a nationality is all about: where
     the person lives, when every country the CV names, place by place and in
     its phone numbers, is that one, named on two lines or more (lived,
     studied and worked in India: Indian). Someone who has lived or worked in
-    another country, or whose CV says little, is not guessed."""
+    another country, or whose CV says little, is not guessed; nor is one whose
+    address and phone do not say it too: "City: Jeddah", "Country: Saudi
+    Arabia" is where many people live who are not Saudi."""
     if not residence or any(NATIONALITY_RE.search(x.text) or _NOT_A_CITIZEN.search(x.text) for x in lines):
         return None  # a nationality or a status written, though HyPlug cannot read it
     code, named = residence[0], []
+    if all(c.value != code for c in residence_choices(lines, location, phone, fields=False)):
+        return None
     for line in lines:
         found = _countries_in(line.text)
         if found - {code}:
@@ -176,21 +186,81 @@ def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[
     return None
 
 
+# The country a CV gives in a field of its own: "Country of residence: Kuwait",
+# "City: Jeddah | Country: Saudi Arabia".
+_COUNTRY_FIELD = re.compile(
+    r"(?i)(?:^|[|•·,;\t]\s*|\s{3,})(?:(?P<lives>(?:current\s+)?country\s+of\s+(?:current\s+)?residen(?:ce|cy)|"
+    r"(?:current|resident|residing|residence)\s+country)|country)\s*(?:[:：|\t]\s*)+([^\W\d_][^|•·,;/(\t]*)"
+)
+_PARTICULAR = re.compile(
+    r"(?i)^\W*(?:full\s+name|name|e-?mail|phone|mobile|address|city|town|state|post(?:al\s+)?code|nationality|"
+    r"citizenship|date\s+of\s+birth|dob|gender|sex|age|marital)\b"
+)
+
+
+def _country_fields(lines: list[Line]) -> tuple[list[Choice], list[Choice]]:
+    """The countries in such fields: where someone says they live, and a plain
+    "Country", counted in the header or beside other particulars (an address
+    in parts), never a job's, a project's or a referee's."""
+    lives: list[Choice] = []
+    plain: list[Choice] = []
+    referees = referee_lines(lines)
+    for n, line in enumerate(lines):
+        if n in referees or line.section in ("experience", "education"):
+            continue
+        for m in _COUNTRY_FIELD.finditer(line.text):
+            said = m.group(2).strip(" .")
+            if not (code := country_named(said)):
+                continue
+            if m.group("lives"):
+                lives.append(Choice(code, said, n, 0, {"labelled": 1.0}))
+            elif (not line.section and n < 12) or any(
+                _PARTICULAR.match(x.text) for x in lines[max(n - 2, 0) : n + 3] if x is not line
+            ):
+                plain.append(Choice(code, said, n, 1, {"labelled": 1.0}))
+    return lives, plain
+
+
+def address_country(address: str) -> tuple[str, str] | None:
+    """The country an address ends in, when that is plainly one ("Kampala,
+    Uganda"): any country, but Georgia, a US state too ("Atlanta, Georgia")."""
+    last = address.rsplit(",", 1)[-1].strip(" .")
+    code = country_named(last)
+    return (code, last) if code and code != "GE" else None
+
+
+def _lives_at(location: tuple[str, str]) -> tuple[str, str] | None:
+    """The country of the location read: the one its quote names, else the
+    one it adds to it ("Tampines": "Tampines, Singapore"). The country the
+    address ends in wins over a place in a street's name ("12 Penang Road,
+    Muscat, Oman"), not over another part ("Singapore, Malaysia")."""
+    found = _place(location[1]) or _abroad(location[1]) or _added(location)
+    last = address_country(location[1])
+    if found and last and found[0] != last[0]:
+        parts = [p.strip(" .").lower() for p in location[1].split(",")]
+        return found if found[1].lower() in parts else last
+    return found or last
+
+
 def residence_choices(
-    lines: list[Line], location: tuple[str, str] | None, phone: tuple[str, str] | None
+    lines: list[Line],
+    location: tuple[str, str] | None,
+    phone: tuple[str, str] | None,
+    fields: bool = True,
 ) -> list[Choice]:
-    """In order: the place in the address or location read; places on the
-    header's address-like lines; the phone number's country code (or a
-    Malaysian mobile's shape)."""
-    out: list[Choice] = []
-    # The place's quote, else the country the location adds to it ("Tampines": "Tampines,
-    # Singapore"), quoted as the CV has it.
-    if location and (found := _place(location[1]) or _abroad(location[1]) or _added(location)):
+    """In order: where the CV says someone lives ("Country of residence:");
+    the place in the address or location read; places on the header's
+    address-like lines; a "Country:" among their particulars; the phone
+    number's country code (or a Malaysian mobile's shape). Without fields,
+    only the address, the header's places and the phone."""
+    out, plain = _country_fields(lines) if fields else ([], [])
+    if location and (found := _lives_at(location)):
         at = next((n for n, x in enumerate(lines) if location[1] in x.text), 0)
         out.append(Choice(*found, at, 0, {"from_location": 1.0}))
     for n, line in enumerate(lines[:12]):  # the CV's header, where people put their address
         if _address_like(line.text) and (found := _place(line.text)):
             out.append(Choice(*found, n, 1, {"labelled": float(bool(_LIVES.search(line.text)))}))
+    out.extend(plain)
     if phone:
         number = phone[0].strip()  # as read: "(016)4282034" for a CV's "(+016)4282034"
         compact = number.replace(" ", "").replace("-", "")

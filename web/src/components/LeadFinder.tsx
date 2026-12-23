@@ -11,10 +11,11 @@ import { api, ApiError, type Permission, type Schemas, unwrap } from "../api/cli
 import { candidateKey, candidatesKey } from "../api/keys";
 import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
+import { CountryOptions, useFavourites } from "./favourites";
 import { LeadFinderOptions, NO_OPTIONS, type Options } from "./LeadFinderOptions";
 import { LeadFinderResults, leadRunsKey } from "./LeadFinderResults";
 import { LeadFinderTitles } from "./LeadFinderTitles";
-import { countriesOf, DEFAULT_PORTALS, FINDER_COUNTRIES } from "./leadFinderLabels";
+import { countriesOf, DEFAULT_PORTALS, FINDER_COUNTRIES, INTERNET_PLACES, MAX_PLACES, placeName } from "./leadFinderLabels";
 import { localDay } from "./LeadRow";
 import { SearchPicker } from "./SearchPicker";
 import "./lead-finder.css";
@@ -36,6 +37,7 @@ export function cvProblem(d: Schemas["Document"]): string {
 /** candidateId: the candidate to start with ("" for none), from the address. Render it with key={candidateId}. */
 export function LeadFinder({ permissions, candidateId }: { permissions: Permission[]; candidateId: string }) {
   const queryClient = useQueryClient();
+  const favs = useFavourites();
   const [picked, setPicked] = useState<Picked | null>(null);
   const start = useQuery({
     queryKey: candidateKey(candidateId),
@@ -114,8 +116,18 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
             <button key={c} type="button" className={chosen.includes(c) ? "chip on" : "chip"} aria-pressed={chosen.includes(c)}
               onClick={() => { setChosen(toggle(chosen, c)); }}>{c}</button>
           ))}
+          {chosen.filter((c) => !FINDER_COUNTRIES.includes(c)).map((c) => (
+            <button key={c} type="button" className="chip on" aria-label={`Take off ${c}`} title="Take off" onClick={() => { setChosen(toggle(chosen, c)); }}>{c} ×</button>
+          ))}
+          <select aria-label="Add a country" className="finder-add-country" value="" disabled={countries.length >= MAX_PLACES}
+            onChange={(e) => { const c = placeName(e.target.value); setChosen(chosen.includes(c) ? chosen : [...chosen, c]); }}>
+            <option value="">{countries.length >= MAX_PLACES ? `${String(MAX_PLACES)} places at most` : "+ Add a country…"}</option>
+            <CountryOptions fav={favs.of("country")} />
+          </select>
           <input aria-label="Other countries or cities" className="finder-more-places" value={typed} placeholder="Other places, comma separated"
             onChange={(e) => { setTyped(e.target.value); }} />
+          {countries.length > INTERNET_PLACES && <p className="muted small finder-first-places">The internet is searched for the first {INTERNET_PLACES} ({countries.slice(0, INTERNET_PLACES).join(", ")}); your
+            company's own leads count in all of them.</p>}
         </fieldset>
         <LeadFinderOptions value={options} onChange={setOptions} />
         <div className="row finder-go">

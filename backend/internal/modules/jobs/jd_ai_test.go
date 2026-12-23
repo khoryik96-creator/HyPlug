@@ -53,6 +53,10 @@ func TestTheAIsReadingIsUsedWhereTheDescriptionSaysIt(t *testing.T) {
 	assert.Equal(t, "Senior Production Planner", d.Title)
 	assert.Equal(t, "Maju Foods Berhad", d.CompanyName, "the description has it (case aside)")
 	assert.Equal(t, "MY", d.Country)
+	for said, code := range map[string]string{"SA": "SA", "UK": "GB", "Saudi Arabia": "SA", "XX": ""} {
+		abroad := WithAI("Site Engineer", JDDetails{}, api.JdAiDetails{Country: nullable.NewNullableWithValue(said)})
+		assert.Equal(t, code, abroad.Country, "the AI's %s: only a country's code is kept", said)
+	}
 	assert.Equal(t, "full_time", d.WorkType)
 	assert.Equal(t, "onsite", d.WorkArrangement)
 	assert.Equal(t, rules.SalaryText, d.SalaryText, "pay stays the rules': the AI never sees it")
