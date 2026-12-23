@@ -24,6 +24,16 @@ number is not the top one here.
 - On a screening call or an update call, a Job description tab now sits beside the CV. The jobs the candidate is on come first; search for any other by title or company. Switching keeps your notes and your place in the CV.
 - On a phone or in a narrow window, a call's notes are under the CV again, not squeezed beside it.
 
+## 1.254.8
+
+- Ask Bola for business analysts and those whose job it is now come first. Heads, directors and C-level stay out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first. Open in search shows the same people in the same order.
+- Short forms and Malay titles count (BA, HRBP, sales exec, Eksekutif Jualan), and you can ask for two jobs at once: "accountants or finance managers". A search by meaning for "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.
+
+## 1.254.7
+
+- A signature pasted from Outlook or Word now looks as it did there: fonts, sizes, colours, coloured lines, and the logo, icons and banner at their own size, each with its own link. If you added yours today and something came out plain, paste it once more and save.
+- When a picture cannot come along with the paste, HyPlug says so: right-click it where you copied it, choose Copy image, and paste it on its own, or use Add a picture. Words you type while the signature is being saved now stay.
+
 ## 1.254.6
 
 - Your email signature saves again, with its banner, logo and icons: paste it from Outlook or Word as it is, or use Add a picture (Settings › Your account › Email signature). Links on a pasted picture are kept.

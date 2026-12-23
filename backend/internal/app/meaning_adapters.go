@@ -123,6 +123,10 @@ func (a matchingMeaning) ForJob(ctx context.Context, tx pgx.Tx, p authz.Principa
 		hits[i] = meaning.CVHit{CandidateID: w.CandidateID, Rank: w.Rank, Snippet: w.Snippet}
 	}
 	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: title, Body: text, Exclude: exclude, Words: hits, Limit: limit})
+	return foundByMeaning(res), err
+}
+
+func foundByMeaning(res meaning.Result) matching.MeaningFound {
 	found := matching.MeaningFound{Outcome: res.Outcome, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{}}
 	for i, r := range res.Found {
 		found.Matches[i] = matching.MeaningMatch{CandidateID: r.CandidateID, Score: r.Score, Why: r.Why}
@@ -130,7 +134,7 @@ func (a matchingMeaning) ForJob(ctx context.Context, tx pgx.Tx, p authz.Principa
 	for _, id := range res.NotMatched {
 		found.NotMatched[id] = true
 	}
-	return found, err
+	return found
 }
 
 // ForJobAmong reads only these candidates for a job: a new profile against the open jobs (1.252.0).
@@ -139,12 +143,12 @@ func (a matchingMeaning) ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Pri
 		title, _, _ = strings.Cut(strings.TrimSpace(text), "\n")
 	}
 	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: title, Body: text, Within: among, Limit: len(among)})
-	found := matching.MeaningFound{Outcome: res.Outcome, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{}}
-	for i, r := range res.Found {
-		found.Matches[i] = matching.MeaningMatch{CandidateID: r.CandidateID, Score: r.Score, Why: r.Why}
-	}
-	for _, id := range res.NotMatched {
-		found.NotMatched[id] = true
-	}
-	return found, err
+	return foundByMeaning(res), err
+}
+
+// ForRole reads only these candidates for a role a search is for, read as
+// the same words typed in a search by meaning are (1.254.8).
+func (a matchingMeaning) ForRole(ctx context.Context, tx pgx.Tx, p authz.Principal, role string, among []string) (matching.MeaningFound, error) {
+	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Body: role, Within: among, Limit: len(among)})
+	return foundByMeaning(res), err
 }

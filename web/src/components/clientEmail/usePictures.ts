@@ -7,7 +7,7 @@ import { type RefObject, useRef, useState } from "react";
 import { insertHtml, plainToHtml } from "./richText";
 import { pasteInto } from "./pasteHtml";
 import { pastedPictures } from "./pastePictures";
-import { isPicture, readyPicture } from "./pictures";
+import { type Fit, isPicture, readyPicture } from "./pictures";
 
 /** Uploads a picture and gives its id back. */
 export type OnPicture = (file: File) => Promise<string>;
@@ -22,61 +22,75 @@ type Editor = {
   /** Runs a change as one step to undo, and reports it. */
   change: (make: () => void) => void;
   /** The message as it is now, reported without a step of its own (a picture's upload is done). */
-  settledChange: () => void;
+  settled: () => void;
 };
 
-export function usePictures(onPicture: OnPicture | undefined, { box, back, change, settledChange }: Editor) {
+/** A picture put in: shown from `url`, saved by `id` once uploaded; `failed`: it could not be added. */
+type Picture = { url: string; name: string; width: number | undefined; id?: string; failed?: boolean };
+
+export function usePictures(onPicture: OnPicture | undefined, { box, back, change, settled }: Editor) {
   const [problem, setProblem] = useState("");
-  const done = useRef(new Map<string, { id: string; name: string } | null>()); // by placeholder; null: it could not be added
+  const known = useRef(new Map<string, Picture>()); // by placeholder, kept: a step undone to holds the placeholder still
   const own = useRef(false); // something dragged from the message itself
 
-  /** Every placeholder whose picture is uploaded becomes it, one that failed goes (in a step undone to, too). */
+  /**
+   * Every placeholder in the message (in a step undone to, too) with all that
+   * is known of its picture by now: shown, as wide as it is, and once it is
+   * uploaded the picture itself; one that failed goes. Whether that changed any.
+   */
   const settle = () => {
     let any = false;
     box.current?.querySelectorAll<HTMLImageElement>("img[data-adding]").forEach((img) => {
-      const now = done.current.get(img.dataset.adding ?? "");
-      if (now === undefined) return;
-      any = true;
-      if (now === null) { img.remove(); return; }
-      img.removeAttribute("data-adding");
-      img.dataset.bannerId = now.id;
-      img.alt = now.name;
+      const now = known.current.get(img.dataset.adding ?? "");
+      if (!now) return;
+      const before = img.outerHTML;
+      if (now.failed) { img.remove(); any = true; return; }
+      if (img.getAttribute("src") !== now.url) img.setAttribute("src", now.url);
+      img.style.maxWidth = "100%";
+      if (now.width) img.setAttribute("width", String(now.width));
+      if (now.id) {
+        img.removeAttribute("data-adding");
+        img.dataset.bannerId = now.id;
+        img.alt = now.name;
+      }
+      any ||= img.outerHTML !== before;
     });
     return any;
   };
 
-  const upload = (key: string, blob: Blob, name: string, width: number | undefined) => {
-    const show = (set: (img: HTMLImageElement) => void) => { box.current?.querySelectorAll<HTMLImageElement>(`img[data-adding="${key}"]`).forEach(set); };
-    const url = URL.createObjectURL(blob);
-    show((img) => { img.src = url; img.style.maxWidth = "100%"; if (width) img.setAttribute("width", String(width)); });
-    void (async () => {
-      try {
-        if (!onPicture) return;
-        const ready = await readyPicture(blob, name, width);
-        show((img) => { img.setAttribute("width", String(ready.width)); });
-        done.current.set(key, { id: await onPicture(ready.file), name: ready.file.name.replace(/\.[^.]*$/, "") });
-      } catch (err) {
-        done.current.set(key, null);
-        setProblem(`A picture was not added. ${err instanceof Error ? err.message : "Try again."}`);
-      }
-      if (settle()) settledChange();
-    })();
+  const upload = async (key: string, blob: Blob, fit: Fit) => {
+    const picture = known.current.get(key);
+    if (!onPicture || !picture) return;
+    try {
+      const ready = await readyPicture(blob, picture.name, picture.width, fit);
+      picture.width = ready.width;
+      if (settle()) settled();
+      picture.id = await onPicture(ready.file);
+      picture.name = ready.file.name.replace(/\.[^.]*$/, "");
+    } catch (err) {
+      picture.failed = true;
+      setProblem(`A picture was not added. ${err instanceof Error ? err.message : "Try again."}`);
+    }
+    if (settle()) settled();
   };
 
   /** Puts in what a paste or a drop holds. */
   const take = (data: DataTransfer) => {
     setProblem("");
     const got = pastedPictures(data);
+    got?.pictures.forEach((p) => { known.current.set(p.key, { url: URL.createObjectURL(p.blob), name: p.name, width: p.width }); });
     change(() => {
       const el = box.current;
       if (!el) return;
       if (!got) insertHtml(el, plainToHtml(data.getData("text/plain")));
       else if (got.html) pasteInto(el, got.html);
+      settle(); // shown, and as wide as it is, in the step Undo comes back to
     });
-    got?.pictures.forEach((p) => { upload(p.key, p.blob, p.name, p.width); });
+    got?.pictures.forEach((p) => { void upload(p.key, p.blob, p); });
     if (got && got.lost > 0) {
-      setProblem(`${got.lost === 1 ? "A picture" : `${String(got.lost)} pictures`} could not be copied along with the text. `
-        + "In Outlook or Word, right-click the picture, choose Copy and paste it here on its own, or save it and use Add a picture.");
+      setProblem(got.lost === 1
+        ? "A picture could not be copied along with the text. Where you copied it from, right-click the picture, choose Copy image (or Copy) and paste it here on its own, or use Add a picture."
+        : `${String(got.lost)} pictures could not be copied along with the text. Where you copied them from, right-click each one, choose Copy image (or Copy) and paste it here on its own, or use Add a picture.`);
     }
   };
 

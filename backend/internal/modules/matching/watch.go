@@ -230,7 +230,7 @@ const StrongFit = 70
 
 // farOff: the level and function guard pushed them well down (three or
 // more levels from the job, or another job function), not just a step or two.
-func farOff(it Suggestion) bool { return it.Mismatch != nil && it.pushed < levelTwoAway }
+func farOff(it Suggestion) bool { return it.Mismatch != nil && farDown(it.pushed) }
 
 // Alertable is who of a job's possible candidates is worth telling the
 // owner about: checked by the AI as a strong fit (70 or more), or, not
