@@ -32,6 +32,8 @@ describe("audit log sentences", () => {
     expect(said("today.marked", { mark: "done" })).toBe("Marked a row of the Today list done");
     expect(said("today.marked", { mark: "later", until: "2026-12-14T00:00:00Z" })).toBe("Put off a row of the Today list");
     expect(said("today.marked", { mark: "stop" })).toBe("Stopped a chaser on the Today list");
+    expect(said("today.marked", { mark: "not_a_fit" })).toBe("Marked a row of the Today list not a fit");
+    expect(said("today.marked", { mark: "sent" })).toBe("Marked a lead's follow-up on the Today list sent");
     expect(said("today.unmarked", { mark: "done" })).toBe("Undid a mark on the Today list");
   });
 

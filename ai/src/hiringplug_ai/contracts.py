@@ -12449,6 +12449,18 @@ class TodayItem(BaseModel):
         AwareDatetime, Field(description="When it happened or is due (an interview: when it starts).")
     ]
     due: Annotated[date_aliased | None, Field(description="A task's day, or the day an offer lapses.")] = None
+    fact: Annotated[
+        AwareDatetime,
+        Field(
+            description="What the row is about, as a time, to send back with Done: only something newer brings it back (someone else reaching 7 days at Submitted, new emails to approve, approval asked for again...), or for an interview another time.\n"
+        ),
+    ]
+    doneSays: Annotated[
+        str | None,
+        Field(
+            description='What to say after Done when the work itself is still to do ("Off your list. The offer to Dana Lim still waits for your approval.").'
+        ),
+    ] = None
     action: TodayAction
     choices: list[TodayChoice]
     refs: TodayRefs
@@ -12463,23 +12475,62 @@ class TodayCounts(BaseModel):
     tasks: Annotated[int, Field(ge=0)]
 
 
-class TodayList(BaseModel):
-    items: Annotated[list[TodayItem], Field(max_length=30)]
-    total: Annotated[
-        int,
-        Field(description="How many rows there are (in the filter asked for); at most 30 are listed.", ge=0),
+class TodayHow(StrEnum):
+    done = "done"
+    sent = "sent"
+    not_a_fit = "not_a_fit"
+
+
+class TodayFinished(BaseModel):
+    key: TodayKey
+    kind: TodayKind
+    label: Annotated[str, Field(description="Its tag, as on the list.")]
+    title: list[TodayText]
+    how: TodayHow
+    doneAt: AwareDatetime
+    day: Annotated[date_aliased, Field(description="The agency's day it was finished.")]
+    href: Annotated[
+        str | None,
+        Field(description="Where its record opens in the app; left out when there is nothing to open."),
+    ] = None
+    gone: Annotated[
+        bool,
+        Field(
+            description='Its record was deleted, or you may no longer see it: the title says so without a name ("A candidate no longer in HyPlug"). A task about such a record too, as its own words can name them.'
+        ),
     ]
-    counts: TodayCounts
-    doneToday: Annotated[int, Field(description="Rows you marked done today (agency time).", ge=0)]
-    totalToday: Annotated[int, Field(description="Done today plus the rows still on the list.", ge=0)]
-    putOff: Annotated[int, Field(description="Rows you put off today until tomorrow or later.", ge=0)]
-    asOf: AwareDatetime
+    canPutBack: Annotated[
+        bool,
+        Field(
+            description="Undo would bring it back to the list (DELETE /v1/today/marks with its key): the row was marked done and what it is about still stands, or the task can be opened again."
+        ),
+    ]
+
+
+class TodayDay(BaseModel):
+    day: date_aliased
+    count: Annotated[int, Field(ge=1)]
+
+
+class TodayArchive(BaseModel):
+    items: Annotated[list[TodayFinished], Field(max_length=100)]
+    days: Annotated[
+        list[TodayDay],
+        Field(
+            description="Every day with something finished in the last 30, newest first, with how many (all pages')."
+        ),
+    ]
+    total: Annotated[int, Field(ge=0)]
+    keptDays: Annotated[int, Field(description="How many days a finished thing is kept (30).")]
+    today: Annotated[date_aliased, Field(description="The agency's day now.")]
+    nextCursor: Annotated[str | None, Field(description="The next page; null on the last.")]
 
 
 class Mark(StrEnum):
     done = "done"
     later = "later"
     stop = "stop"
+    not_a_fit = "not_a_fit"
 
 
 class Later(StrEnum):
@@ -12494,6 +12545,19 @@ class TodayMarkCreate(BaseModel):
     )
     key: TodayKey
     mark: Mark
+    fact: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="done: the row's fact as you saw it, so something that happened since you looked still brings it back (left out: as it is now)."
+        ),
+    ] = None
+    version: Annotated[
+        int | None,
+        Field(
+            description="not_a_fit: refs.applicationVersion; done on a lead's follow-up: refs.leadVersion.",
+            ge=1,
+        ),
+    ] = None
     later: Annotated[
         Later | None,
         Field(
@@ -12502,9 +12566,17 @@ class TodayMarkCreate(BaseModel):
     ] = None
 
 
+class Mark1(StrEnum):
+    done = "done"
+    later = "later"
+    stop = "stop"
+    sent = "sent"
+    not_a_fit = "not_a_fit"
+
+
 class TodayMark(BaseModel):
     key: TodayKey
-    mark: Mark
+    mark: Annotated[Mark1, Field(description="sent: a lead's follow-up recorded as sent.")]
     until: Annotated[AwareDatetime | None, Field(description="later: hidden until then.")] = None
 
 
@@ -16045,6 +16117,32 @@ class PublicClientShortlist(BaseModel):
     status: ClientShortlistStatus
     expiresAt: AwareDatetime
     candidates: list[PublicShortlistCandidate]
+
+
+class TodayList(BaseModel):
+    items: Annotated[list[TodayItem], Field(max_length=30)]
+    total: Annotated[
+        int,
+        Field(description="How many rows there are (in the filter asked for); at most 30 are listed.", ge=0),
+    ]
+    counts: TodayCounts
+    done: Annotated[
+        list[TodayFinished],
+        Field(
+            description="What you finished today (agency time), newest first, as in the Archive; the newest 50. Empty when only some kinds are asked for.",
+            max_length=50,
+        ),
+    ]
+    doneToday: Annotated[
+        int,
+        Field(
+            description="How many things you finished today (agency time): marked done, sent or not a fit, and tasks ticked off anywhere.",
+            ge=0,
+        ),
+    ]
+    totalToday: Annotated[int, Field(description="Done today plus the rows still on the list.", ge=0)]
+    putOff: Annotated[int, Field(description="Rows you put off today until tomorrow or later.", ge=0)]
+    asOf: AwareDatetime
 
 
 class AiProviders(BaseModel):

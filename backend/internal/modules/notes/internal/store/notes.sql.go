@@ -857,6 +857,55 @@ func (q *Queries) NoteSavedUnder(ctx context.Context, saveKey string) (Note, err
 	return i, err
 }
 
+const notesTagging = `-- name: NotesTagging :many
+SELECT n.id, n.subject_type, n.subject_id, coalesce(m.tagged_by_name, CASE WHEN m.note_id IS NOT NULL THEN n.author_name END, '')::text AS tagged_by_name,
+  coalesce(m.tagged_by, CASE WHEN m.note_id IS NOT NULL THEN n.author_id END, '')::text AS tagged_by
+FROM note n LEFT JOIN note_mention m ON m.note_id = n.id AND m.user_id = $1
+WHERE n.id = ANY($2::text[])
+`
+
+type NotesTaggingParams struct {
+	UserID string
+	Ids    []string
+}
+
+type NotesTaggingRow struct {
+	ID           string
+	SubjectType  string
+	SubjectID    string
+	TaggedByName string
+	TaggedBy     string
+}
+
+// What some notes are on now (a merged record's notes are on the one kept),
+// and who tagged the user in each (none: no longer tagged), as the user may
+// see them: the Today list's Archive (1.259.0).
+func (q *Queries) NotesTagging(ctx context.Context, arg NotesTaggingParams) ([]NotesTaggingRow, error) {
+	rows, err := q.db.Query(ctx, notesTagging, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NotesTaggingRow
+	for rows.Next() {
+		var i NotesTaggingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.TaggedByName,
+			&i.TaggedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const outcomeExamples = `-- name: OutcomeExamples :many
 SELECT id, subject_type, subject_id, outcome::text AS outcome, body, created_at FROM note
 WHERE outcome IS NOT NULL AND NOT sensitive AND kind IN ('screening', 'call', 'update_call', 'bd_call')

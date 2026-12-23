@@ -93,6 +93,17 @@ FROM candidate_field_source s WHERE s.candidate_id = @candidate_id AND s.field =
 -- name: RestoreFieldSources :exec
 INSERT INTO candidate_field_source SELECT (jsonb_populate_record(NULL::candidate_field_source, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x;
 
+-- Which candidate each of these duplicates was merged into, and that one
+-- since, and so on, while the merge is kept (30 days): the Today list's
+-- Archive opens the one kept. Each step deeper, the deepest is the one kept.
+-- name: KeptOf :many
+WITH RECURSIVE kept AS (
+  SELECT m.duplicate_id, m.kept_id, 1 AS step FROM candidate_merge m WHERE m.duplicate_id = ANY(@ids::text[])
+  UNION
+  SELECT k.duplicate_id, m.kept_id, k.step + 1 FROM candidate_merge m JOIN kept k ON m.duplicate_id = k.kept_id WHERE k.step < 20
+)
+SELECT DISTINCT ON (duplicate_id) duplicate_id::text AS duplicate_id, kept_id::text AS kept_id FROM kept ORDER BY duplicate_id, step DESC;
+
 -- The duplicates merged into a candidate, and into those, and so on, still
 -- kept hidden for an undo: they go with the candidate when the candidate is
 -- deleted for good (the Bin), so nothing of the person stays behind.

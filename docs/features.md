@@ -1681,9 +1681,9 @@ a job with possible candidates nobody has looked at, the ball gets a red dot
 and a small note under it says what ("2 follow-ups due · possible candidates
 for 1 job"), with **Show** to open the chat; the note goes by itself after 15
 seconds, or with ✕. The chat ends with **Needs you now**: those rows (at most
-five, the rest on Today), each opening where it is done, with **Done** (Sent
-for a lead) and **Tomorrow** (In 2 days for a lead), the same marks as on
-Today. It is read from the Today list itself (its rows of those kinds alone,
+five, the rest on Today), each opening where it is done, with **Done** on
+every one and **Tomorrow** (In 2 days for a lead), the same marks as on
+Today, and Undo (1.259.0). It is read from the Today list itself (its rows of those kinds alone,
 so a long list never pushes them out of its 30), so the two always agree, and
 needs no AI; a nudge counts as seen once the chat was open with it or ✕ was
 pressed (kept in that browser), and new rows nudge again, as does a follow-up
@@ -4789,14 +4789,68 @@ note tags you (written by someone else, or you tagging yourself as a
 reminder), an applicant applied to your job, you interview on or arranged
 the interview, you sent the link, the task or reminder is yours.
 
-Each row says why it is there, has one main action and offers some of
-**Done** (hidden for good; a task row ticks the task off, and undoing it
-opens it again, as does opening the task again on its own page), **Later** (later today, tomorrow at 8am, the default, or
-next Monday at 8am; the row comes back then), **Stop** (a chaser only) and
-**Not a fit** (a new applicant). Marks are each person's own
+Each row says why it is there, has one main action, and **Done** in the same
+place on every row (1.259.0; seven kinds had none before). Some also offer
+**Later** (later today, tomorrow at 8am, the default, or next Monday at 8am;
+the row comes back then), **Stop** (a chaser only) and **Not a fit** (a new
+applicant: it closes the application). Marks are each person's own
 (`today_mark`, row-level security on the user) and in the audit log by the
 row's key only. The list also counts done today, how many today in all and
 put off until tomorrow. No salary, fee or note text is ever in a row.
+
+**Done** (1.259.0) takes the row off your own list and puts it in your
+Archive. It never approves an offer or emails, closes an application,
+records feedback or moves anyone: the line after pressing says so ("Off your
+list. The offer to Dana Lim still waits for your approval.") with **Undo**,
+and nothing is asked first. Two rows are finished by it: a task is ticked
+off, and a lead's follow-up counts as sent (the lead's own Sent: the next one
+is set). The same facts never bring a done row back; something new does:
+
+| Row | It is back when |
+|---|---|
+| No feedback (a job's candidates at Submitted) | someone else reaches 7 days there |
+| Interview, Your feedback, No feedback (an interview) | the interview is at another time |
+| To approve (an offer) | its approval is asked for again (a changed offer is a draft first) |
+| To approve (emails) | more emails of that automation and job come up for your OK |
+| Client quiet | the client opens the link again and has been quiet for 3 days since |
+| Client answered | the client answers again (another question, another answer) |
+| You were mentioned | you are tagged in the note again |
+| A task | it is opened again (Undo, its own page) |
+| Follow up (a lead) | its next follow-up is due |
+| Possible match | Bola finds someone else for the job |
+| Offer ends, New applicant | never: an offer sent cannot be changed, and one applies once |
+
+What counts is what the list showed you: something that came up since you
+opened the page still brings the row back. Rows marked done before 1.259.0
+come back for what is newer than when they were marked (an offer about to
+lapse stays off, an interview is back when it is moved).
+
+A row leaves at once and the next one comes up in its place, so for a moment
+after a press (a little over half a second) no row's buttons work: a double
+click, or Enter held down, marks the one row. So too in Bola's Needs you now
+and for Put back.
+
+**Archive** (1.259.0; `#/today/archive`, beside the filters, `GET
+/v1/today/archive`): what you finished in the last 30 days, by day (Today,
+Yesterday, Fri 18 Dec) with how many, each with its tag, what it was, when, a
+link to its record and **Put back** where that returns the row (what it was
+about still stands). Only your own, whatever your role. In it are the rows
+you marked done, applicants you marked Not a fit, the lead follow-ups you
+sent (from here or on the lead) and your tasks ticked off anywhere, each
+once; Later and Stop are not done things. **Done today** beside the list
+shows today's the same way, and its count is what is listed. HyPlug keeps no
+name or word of theirs, only ids and how many (`today_done`): the lines are
+made from the records when shown, as you may see them then, so a renamed
+record has its new name, a merged candidate opens the one kept, and one
+deleted (or no longer yours to see) says "A candidate no longer in HyPlug".
+A task's own words can name who it is about (an automation's "30-day
+check-in: call Dana Lim", a reminder with its note's words), so once they are
+gone or hidden it says "A task about a record no longer in HyPlug" instead.
+
+After 30 days an item is deleted from the Archive (the worker's hourly
+upkeep, for every company) and never shown when older. Only there: the row
+does not come back to Today, and a task keeps its own record on the candidate
+or job. Rows marked done in the 30 days before 1.259.0 are in it too.
 
 On the dashboard it comes first (the number tiles above it went in
 1.197.1), five rows high with the rest scrolling inside it: **Today** with its count, the

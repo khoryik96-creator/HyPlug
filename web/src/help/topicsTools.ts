@@ -194,9 +194,9 @@ export const TOOL_TOPICS: HelpTopic[] = [
         points: [
           "The Today list (five rows at a time: scroll inside it for the rest) and your open jobs with how many are at each stage.",
           "Today: your own agenda and work, best first, in one list: offers about to lapse on your jobs or that you sent, the client's answers on your shortlist links, new applicants on your jobs, your interviews, offers and emails waiting for your approval, a client or candidates gone quiet, notes that tag you, your tasks and the follow-ups of the leads you follow up. A teammate's work is on their list, not yours. Filter it by Candidates, Clients, Approvals or Tasks.",
-          "Each row has one main button (Call copies their number, Tell and Send chaser open the email with a message drafted, the others open the record) and Done, Later (later today, tomorrow or next week), Stop (no more chasers for it) or Not a fit. Nothing is sent until you send it from the email.",
-          "Drag a block by its handle to put it where you want it; \"Reset order\" puts them back.",
-          "Click a number in the open jobs to open that job at that stage.",
+          "Each row has one main button (Call copies their number, Tell and Send chaser open the email with a message drafted, the others open the record) and may have Later (later today, tomorrow or next week), Stop (no more chasers for it) or Not a fit. Nothing is sent until you send it from the email.",
+          "Done is on every row: it takes the row off your own list only (an offer still waits for your approval, a candidate stays where they are) but ticks a task off and counts a lead's follow-up as sent. The row is back only if something new happens to it. Done today lists what you did, and Archive, beside the filters, the last 30 days by day; Put back returns a row.",
+          "Drag a block by its handle to put it where you want it; \"Reset order\" puts them back. Click a number in the open jobs to open that job at that stage.",
           "Click a number in Your activity (candidate and client calls, client meetings, internal interviews, CVs sent, interviews, placements) to see what is behind it, right under it: who, which job, when and how. Click it again to close.",
         ],
       },
