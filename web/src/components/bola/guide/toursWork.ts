@@ -1,0 +1,182 @@
+// Bola's tutorials on jobs, clients, the calendar and the rest (1.266.0); tours.ts says how they are written.
+import type { WrittenTour } from "./guideTypes";
+
+/** The lists besides Candidates that make a file of what they show. */
+const exported = (["jobs", "companies", "contacts"] as const).map((list): WrittenTour => ({
+  id: `export-${list}`, title: `Export ${list} to Excel`, on: `#/${list}`, needs: [`${list}:export`],
+  words: [["export", "excel", "csv", "spreadsheet", "eksport", "download"], [list, list === "companies" ? "company" : list.slice(0, -1)]], not: ["import", "candidate", "candidates", "cv", "report", "reports"],
+  steps: [{ at: { role: "fold", name: `Export ${list}` }, say: `Export makes an Excel or CSV file of the ${list} the list shows. Filter it first for fewer.` }],
+}));
+
+const merged = (["companies", "contacts"] as const).map((list): WrittenTour => ({
+  id: `merge-${list}`, title: `Merge duplicate ${list}`, on: `#/${list}`, needs: [`${list}:merge`],
+  words: [["merge", "duplicate", "duplicates", "combine", "gabung"], [list, list === "companies" ? "company" : "contact"]], not: ["candidate", "candidates", "undo", "unmerge"],
+  steps: [{ at: { role: "link", name: "Possible duplicates" }, say: `Possible duplicates lists ${list} that look the same, side by side, to merge or keep apart.` }],
+}));
+
+export const WORK_TOURS: readonly WrittenTour[] = [
+  ...exported, ...merged,
+  {
+    id: "email-new", title: "Write an email in Outlook Mail", on: "#/outlook", needs: ["emails:send"],
+    words: [["email", "mail", "emel", "outlook", "message"], ["send", "write", "compose", "new", "reply", "client", "outlook"]], not: ["cv", "profile", "shortlist", "signature", "template", "templates", "connect", "candidate", "calon", "whatsapp", "linkedin"],
+    steps: [
+      { at: { role: "button", name: "New mail" }, maybe: true, say: "New mail starts an email. Pick a message first to reply to it instead." },
+      { at: { role: "link", name: "Email connection", near: ".shell-page main" }, maybe: true, say: "Your mailbox is not connected yet. Connect it here first." },
+      { say: "To email a candidate, open them and press the envelope: the email is then kept with their record." }],
+  },
+  {
+    id: "add-to-job", title: "Put a candidate on a job", on: "job", needs: ["pipeline:update"],
+    words: [["add", "put", "shortlist", "submit", "attach", "tag", "tambah"], ["candidate", "candidates", "someone", "calon", "person"], ["job", "jobs", "pipeline", "role", "vacancy", "kerja"]], not: ["client", "reject"],
+    steps: [
+      { at: { role: "box", name: "Add a candidate" }, say: "Type their name here and pick them: they start at the first stage." },
+      { at: { role: "fold", name: "Possible candidates" }, maybe: true, say: "Possible candidates lists people you already know who could fit." }],
+  },
+  {
+    id: "move-candidate", title: "Move or reject a candidate on a job", on: "job", needs: ["pipeline:update"],
+    words: [["move", "reject", "rejecting", "withdraw", "progress", "pindah", "take off", "take out", "remove"], ["stage", "stages", "pipeline", "job", "jobs", "someone", "candidate", "candidates", "calon"]], not: ["folder", "duplicate", "tag", "skill", "photo", "note", "rename", "template", "setting", "settings", "add a stage", "new stage", "categories"],
+    steps: [
+      { at: { role: "button", name: "Board" }, maybe: true, say: "Steps shows one stage at a time. Board shows them all, and you can drag a card to another stage." },
+      { at: { role: "list", name: "Move *" }, say: "Or choose the stage here. Rejected, Withdrawn and Take off this job are at its end. A reason is optional.", missing: "Nobody is on this job yet. Add a candidate first, then each one has a Move to list here." }],
+  },
+  {
+    id: "add-job", title: "Add a job", on: "#/jobs", needs: ["jobs:create"],
+    words: [["add", "create", "new", "post", "open", "make", "upload", "tambah"], ["job", "jobs", "vacancy", "job order", "requisition", "role", "jd", "kerja", "jawatan"]], not: ["candidate", "candidates", "linkedin", "jobstreet", "careers", "ad", "ads", "advert", "lead", "folder", "user", "access"],
+    steps: [
+      { at: { role: "button", name: "Add job" }, press: true, say: "Add job opens the form. You can also drop the client's JD on this page, and I read it for you." },
+      { at: { role: "box", name: ["Job title *", "Job title"] }, say: "The job title and the company are all it needs. The rest can wait." },
+      { at: { role: "button", name: "Add job", near: ".shell-page form" }, say: "Press Add job when it is right." }],
+  },
+  {
+    id: "job-ad", title: "Write a job ad", on: "job", needs: ["jobs:update"],
+    words: [["ad", "ads", "advert", "advertise", "advertisement", "careers page", "linkedin", "jobstreet"], ["job", "write", "make", "create", "post", "new", "add", "publish"]], not: ["lead", "leads", "find", "message", "companion", "profile", "candidate", "cv"],
+    steps: [
+      { at: { role: "tab", name: "Job ads" }, press: true, say: "The ads of a job are under Job ads." },
+      { at: { role: "fold", name: "New ad" }, maybe: true, say: "New ad writes one, for LinkedIn, JobStreet or your careers page." },
+      { at: { role: "button", name: "New ad" }, maybe: true, say: "New ad writes one, for LinkedIn, JobStreet or your careers page." }],
+  },
+  {
+    id: "client-link", title: "Send a client a shortlist link", on: "job", needs: ["shortlists:share"],
+    words: [["link", "shortlist", "share"], ["client", "clients", "shortlist", "customer"]], not: ["linkedin"],
+    steps: [
+      { at: { role: "tab", name: "Client links" }, press: true, say: "Client links are pages your client opens to see the shortlist and answer." },
+      { at: { role: "button", name: "New link*" }, maybe: true, say: "This makes one. Choose who is on it, and whether their names are hidden." }],
+  },
+  {
+    id: "add-company", title: "Add a company", on: "#/companies", needs: ["companies:create"],
+    words: [["add", "create", "new", "make", "tambah"], ["company", "companies", "client", "clients", "prospect", "syarikat"]], not: ["contact", "candidate", "job", "note", "link", "benefit", "benefits", "category", "categories"],
+    steps: [
+      { at: { role: "button", name: "Add company" }, press: true, say: "Add company opens the form." },
+      { at: { role: "box", name: ["Name *", "Name"] }, say: "Its name is all it needs. With the website, HyPlug can tell it from another of the same name." },
+      { at: { role: "button", name: "Add company", near: ".shell-page form" }, say: "Then press Add company." }],
+  },
+  {
+    id: "add-contact", title: "Add a contact", on: "#/contacts", needs: ["contacts:create"],
+    words: [["add", "create", "new", "make", "tambah"], ["contact", "contacts", "hiring manager", "hr person"]], not: ["note", "job", "folder", "role", "roles"],
+    steps: [
+      { at: { role: "button", name: "Add contact" }, press: true, say: "Add contact opens the form." },
+      { at: { role: "box", name: "First name" }, say: "Their name and company are all it needs. A phone number makes WhatsApp work too." },
+      { at: { role: "button", name: "Add contact", near: ".shell-page form" }, say: "Then press Add contact." }],
+  },
+  {
+    id: "columns", title: "Choose the columns, and sort a list", on: "#/contacts", needs: ["contacts:read"],
+    words: [["column", "columns", "sort", "sorting"], ["contact", "contacts", "company", "companies", "column", "columns", "list", "sort", "hide", "show", "role", "status", "category"]], not: ["candidate", "candidates", "job", "email table"],
+    steps: [
+      { at: { role: "button", name: "Columns" }, say: "Columns: tick what you want to see. The Companies list has it too." },
+      { at: { role: "button", name: "Role" }, maybe: true, say: "Press a heading to sort by it, again for Z to A, and once more for newest first." }],
+  },
+  {
+    id: "appointment", title: "Open the calendar and add an appointment", on: "#/calendar", needs: ["calendars:use"],
+    words: [["calendar", "kalendar", "appointment", "appointments", "meeting", "event", "book"], ["open", "add", "create", "new", "make", "book", "use", "schedule", "set", "calendar", "go", "tambah"]], not: ["booking hours", "feed", "subscribe", "connect", "bookings", "sync"],
+    steps: [
+      { at: { role: "button", name: ["Month", "Week"] }, maybe: true, say: "See it by month, week or day here." },
+      { at: { role: "button", name: "New appointment" }, press: true, say: "New appointment adds one. Pressing a time in the calendar does too." },
+      { at: { role: "box", name: "Title" }, say: "Give it a title, then who comes, the day and the time. Teams, Meet or Zoom adds a link by itself." },
+      { at: { role: "button", name: ["Save", "Send"], near: "[role='dialog']" }, say: "Then press this. With people invited, it sends them the invite." }],
+  },
+  {
+    id: "find-ads", title: "Find companies that are hiring", on: "#/leads", needs: ["leads:read"],
+    words: [["lead", "leads", "hiring companies", "new ads", "job leads"], ["find", "get", "new", "add", "search", "use", "work", "save", "leads"]],
+    steps: [
+      { at: { role: "button", name: "Find new ads" }, maybe: true, say: "Find new ads reads LinkedIn and JobStreet for companies hiring now." },
+      { at: { role: "button", name: "+ Save a lead" }, maybe: true, say: "Or save one you found yourself." }],
+  },
+  {
+    id: "edit-company", title: "Edit a company", on: "company", needs: ["companies:update"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["company", "companies", "client", "syarikat", "company details"]], not: ["contact", "benefit", "benefits", "category", "categories", "template", "status", "owner", "my", "our", "email", "job", "terms"],
+    steps: [
+      { at: { role: "button", name: "Edit company" }, press: true, say: "Edit company opens its details." },
+      { at: { role: "button", name: "Save", near: ".shell-page form" }, say: "Change what you need, then press Save." }],
+  },
+  {
+    id: "company-category", title: "Mark a company as a signed client", on: "company", needs: ["companies.category:update"],
+    words: [["signed", "prospect", "prospective", "vip", "category", "status"], ["company", "companies", "client", "clients"]], not: ["candidate", "contact", "job", "template", "categories", "add a category", "new category", "column", "columns", "sort"],
+    steps: [{ at: { role: "button", name: "Signed client" }, say: "Press what they are to you: Signed client, Prospective client and so on. The circle around its initials takes that colour." }],
+  },
+  {
+    id: "benefits", title: "Fill in a client's benefits", on: "company", needs: ["companies:update"],
+    words: [["benefit", "benefits", "leave", "medical", "terms"], ["company", "client", "add", "fill", "edit", "change", "update", "enter", "put"]], not: ["template", "candidate", "salary"],
+    steps: [
+      { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What the client pays for is under Terms & benefits." },
+      { at: { role: "button", name: ["Fill in", "Edit"] }, maybe: true, say: "Fill it in here yourself." },
+      { say: "Or paste the client's benefits to me, or drop their file on me: I read them in, and you check and save." }],
+  },
+  {
+    id: "find-hr", title: "Find the HR people of a company", on: "company", needs: ["companies:read", "companion:use"],
+    words: [["hr", "hiring manager", "decision maker"], ["find", "search", "get", "look for", "contact", "contacts", "who"]], not: ["add", "create"],
+    steps: [{ at: { role: "tab", name: "Find HR" }, press: true, say: "Find HR looks for this company's HR people on LinkedIn." },
+      { say: "Start it here, with the LinkedIn companion on. The people it finds can be saved as contacts." }],
+  },
+  {
+    id: "edit-contact", title: "Edit a contact", on: "contact", needs: ["contacts:update"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["contact", "contacts", "contact's", "hiring manager"]], not: ["candidate", "column", "columns", "roles", "my"],
+    steps: [
+      { at: { role: "button", name: "Edit contact" }, press: true, say: "Edit contact opens their details." },
+      { at: { role: "box", name: ["First name *", "First name"] }, say: "Change what you need: name, job title, email, phones, role." },
+      { at: { role: "button", name: "Save", near: ".shell-page form" }, say: "Then press Save." }],
+  },
+  {
+    id: "contact-call", title: "Log a call with a contact", on: "contact", needs: ["notes:create"],
+    words: [["bd call", "business development call", "client call", "client meeting", "call", "meeting"], ["contact", "client", "bd", "hr"]], not: ["candidate", "template", "target", "calendar", "report"],
+    steps: [
+      { at: { role: "link", name: "Business development call" }, say: "A first call with them: the questions to ask are on the page." },
+      { at: { role: "link", name: "Update call" }, say: "A catch-up call." },
+      { at: { role: "link", name: "Client meeting" }, say: "Or a meeting. Each is kept under their Activity." }],
+  },
+  {
+    id: "edit-job", title: "Edit a job", on: "job", needs: ["jobs:update"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["job", "jobs", "job details", "job order", "role", "vacancy", "jd", "kerja"]], not: ["candidate", "status", "stage", "stages", "ad", "ads", "lead", "permission", "permissions", "contact", "access", "my", "title of"],
+    steps: [
+      { at: { role: "button", name: "Edit job" }, press: true, say: "Edit job opens its details." },
+      { at: { role: "button", name: "Save", near: ".shell-page form" }, say: "Change what you need, then press Save." }],
+  },
+  {
+    id: "job-status", title: "Close a job, or put it on hold", on: "job", needs: ["jobs:update"],
+    words: [["close", "closed", "hold", "reopen", "status", "cancel", "tutup"], ["job", "jobs", "vacancy", "job order", "role", "kerja"]], not: ["candidate", "lead", "leads"],
+    steps: [{ at: { role: "list", name: "Job status" }, say: "Choose its status here: on hold, filled or closed. A closed job leaves the open ones, and can be opened again." }],
+  },
+  {
+    id: "invoice", title: "Send an invoice", on: "#/placements", needs: ["placements:read"],
+    words: [["invoice", "invoices", "bill"], ["send", "create", "make", "add", "issue", "new", "client", "download"]], not: ["template", "number", "sst", "bank", "logo", "setting", "settings", "details"],
+    steps: [{ at: { role: "box", name: "Search placements" }, say: "An invoice goes out by itself on the start date. To send it sooner, find the placement here and press Invoice, then Send invoice now." }],
+  },
+  {
+    id: "claim", title: "Send in a claim", on: "#/claims", needs: ["claims:create"],
+    words: [["claim", "claims", "expense", "expenses", "receipt", "receipts", "tuntutan"]], not: ["storage", "approve", "approval", "setting", "settings"],
+    steps: [{ at: { role: "box", name: "Drop receipts here" }, say: "Drop your receipts here, or press to pick them. Each becomes a draft claim with its date and total read in; check it, then submit." }],
+  },
+  {
+    id: "invite", title: "Invite someone to your team", on: "#/team", needs: ["identity.team:manage"],
+    words: [["invite", "add", "new", "create", "jemput"], ["user", "users", "team member", "colleague", "teammate", "recruiter", "staff", "to the team", "to my team", "someone to"]], not: ["candidate", "contact", "job", "folder", "note", "client", "company"],
+    steps: [
+      { at: { role: "box", name: "Email", near: ".settings-body form" }, say: "Their work email and name go here." },
+      { at: { role: "list", name: "Role", near: ".settings-body form" }, say: "Their role decides what they can see and do." },
+      { at: { role: "button", name: "Invite" }, say: "Then press Invite. They get an email to choose a password." }],
+  },
+  {
+    id: "sign-out", title: "Sign out", words: [["sign out", "log out", "logout", "signout", "log keluar"]],
+    steps: [
+      { at: { role: "button", name: "Menu", near: ".topbar-tools" }, press: true, maybe: "phone", say: "On a phone, it is in this menu." },
+      { at: { role: "fold", name: "Your account", near: ".profile-menu" }, press: true, say: "Your name opens your own menu." },
+      { at: { role: "button", name: "Sign out", near: ".profile-menu" }, say: "Sign out is at the end of it." }],
+  },
+];

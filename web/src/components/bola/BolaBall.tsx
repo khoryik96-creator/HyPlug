@@ -13,15 +13,16 @@ import type { DropProps } from "./useBolaDrop";
  * while one is above it (dropOver). A dot on it says something new needs the
  * recruiter (nudging, 1.233.0).
  */
-export function BolaBall({ open, thinking, nudging = false, onToggle, ballRef, at = null, onPress, dragged = () => false, drop, dropOver = false, dropReady = false }: {
+export function BolaBall({ open, thinking, nudging = false, onToggle, ballRef, at = null, onPress, dragged = () => false, drop, dropOver = false, dropReady = false, away = false }: {
   open: boolean; thinking: boolean; nudging?: boolean; onToggle: () => void; ballRef: RefObject<HTMLButtonElement | null>;
   at?: Vec | null; onPress?: (e: ReactPointerEvent<HTMLButtonElement>) => void; dragged?: (now: number) => boolean;
   drop?: DropProps; dropOver?: boolean; dropReady?: boolean;
+  /** Out showing how to do something (1.266.0): its place is kept, empty. */ away?: boolean;
 }) {
   const lastTap = useRef(0);
   const tapToggled = useRef(-1e9); // when a double tap last toggled it
   const cls = ["bola-ball", open ? "open" : "", thinking ? "thinking" : "", at ? "floating" : "",
-    dropReady ? "drop-ready" : "", dropOver ? "drop-over" : ""].filter(Boolean).join(" ");
+    dropReady ? "drop-ready" : "", dropOver ? "drop-over" : "", away ? "away" : ""].filter(Boolean).join(" ");
   const tip = open ? "Bola: double-click to make it a ball again" : "Bola: double-click to chat, drag to throw, or drop a candidate, CV or job on it";
   return (
     <button ref={ballRef} type="button" className={cls} aria-label="Bola" aria-expanded={open} aria-controls="bola-chat"

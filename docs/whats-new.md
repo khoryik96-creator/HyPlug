@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.266.0
+
+- Ask Bola "how do I blind a CV?", "how do I send an email?" or "where is the audit log?" and it shows you: the ball flies over the page, sparkles behind it, to each button in turn. Say "show me around" for a tour.
+- Bola opens pages, tabs and forms for you, but never presses Send, Save, Delete or Format: those stay yours. It works without the AI, and Escape stops it.
+
 ## 1.265.0
 
 - Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A, a third time for newest first). Both are remembered.

@@ -1512,6 +1512,31 @@ passes the words to the AI as an ordinary question
 (or says so when no AI is set up); words that ask about many records ("open
 jobs at Northwind", "show me all open jobs") go to the AI too. On a phone the
 chat folds down to its bar so the record shows.
+Bola **shows how** (1.266.0): "how do I blind a CV?", "where is the audit log?",
+"open the calendar", "show me around" (typed or spoken) are read in the browser
+(`web/src/components/bola/guide/guideAsk.ts`), without the AI. The ball leaves
+its place and flies over the page, sparkles behind it, to each thing in turn;
+the rest of the page dims, a few words stand beside it with Next, Back and Stop
+(Escape), and the page underneath keeps working: pressing what is shown goes on
+too. Bola opens pages, tabs, menus and forms by itself; **what sends, saves,
+formats or deletes it only points at** (a test holds the tutorials to it).
+Two kinds: **written tutorials** (`toursCandidates.ts`: search, blind, format,
+upload and download a CV, its paragraphs' alignment, editing, status, salary,
+tags, notes, reminders, calls, emails, interviews, placements, folders, export,
+duplicates; `toursWork.ts`: jobs and their status, pipeline, ads, client links,
+companies and their category, benefits and HR people, contacts, columns, the
+calendar, claims, invoices, inviting a teammate, leads, signing out), and **the way to any page or part of
+Settings** (`places.ts`), read from the app's own menus and Settings' search
+index, so a new page is known at once (`pageSays.ts` needs its one sentence; a
+test fails without it). Things are found as a screen reader finds them, by role
+and name, and a test fails when a name a tutorial uses is no longer in the app.
+A tutorial on a candidate or a job uses the one open, else waits for the person
+to open one. Someone whose role cannot do it gets no tutorial; the question goes
+to the AI as before. The steps stay in the chat (*Show me again*, *Not this? Ask
+Bola*), and an AI answer to a how-to question has a *Show me* button for its
+Help topic's page. Advice ("how do I convince a candidate…") is never taken for
+a tutorial. With reduced motion set there is no flight and no sparkle, only the
+light and the words. A page that must stay (a call being recorded) asks first.
 Bola **reads a candidate** (1.220.0): "is Dana Lim a fit for the DevOps
 Engineer job?", "what are Candidate 2's gaps?", or "is this candidate any
 good?" with their page (or their screening call) open. The candidates a

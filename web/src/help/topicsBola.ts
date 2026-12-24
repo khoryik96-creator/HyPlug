@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -36,7 +36,7 @@ const BOLA: HelpTopic = {
       points: [
         "Ask about your work (who needs a call today, where a job stands), about a candidate by name or the one you have open, or about the job, company or contact on your screen. Bola reads only the records you may see.",
         "Say open and a name to go to a candidate, job, company or contact. Type /find and a name, email or phone to search HyPlug without the AI.",
-        "Ask how to do something in HyPlug, or what something on the screen is (\"how do I add my email signature?\", \"what is the badge beside the name?\"): Bola answers from this Help.",
+        "Ask how to do something in HyPlug (\"how do I blind a CV?\", \"where is the audit log?\") and Bola shows you: see Bola shows you how. Ask what something on the screen is (\"what is the badge beside the name?\") and Bola answers from this Help.",
         "The microphone (for those who may dictate) asks a question aloud. The speaker in the chat's header reads answers aloud.",
       ],
     },
@@ -45,7 +45,7 @@ const BOLA: HelpTopic = {
       points: [
         "Bola may offer Add note, Set reminder or Move for a candidate, and \"remind me…\" gets a Remind me card. Nothing happens until you press the card.",
         "Every reminder Bola sets also goes on your calendar (and in Outlook when it is connected), if your role has the calendar: for 30 minutes at the time you said, else all day without making you look busy. If it could not go there, the card says so: press Add to calendar. A reminder about a candidate leaves the calendar when its note is deleted.",
-        "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings or click anything for you, and it never sends anything or rejects anyone.",
+        "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings, and it never sends anything or rejects anyone. Showing you how, it opens pages, tabs and forms, and nothing else.",
         "Chat messages are kept 30 days, then deleted. Only you see your chat.",
       ],
     },
@@ -88,6 +88,17 @@ const BOLA: HelpTopic = {
         "Save to folder saves them to a new folder (Bola suggests a name; change it if you like) or one of your folders, shared ones included: choose the top 10, the top 20 or all found, up to 50, and press Save. Nothing is saved until you do. Those in the folder already are skipped and counted; Open folder shows it.",
         "\"Shortlist finance controllers into my Q1 Finance folder\" chooses that folder for you. Afterwards, \"add Arif Rahman to that folder too\" offers Add to folder for him, into the folder you saved to last in the chat.",
         "Without the AI, type search and the words (\"search data engineer snowflake\"): HyPlug searches your candidates for those words. Bola never exports or makes a file of them.",
+      ],
+    },
+    {
+      heading: "Bola shows you how",
+      points: [
+        "Ask \"how do I…\", \"where is…\" or \"open the calendar\", typed or spoken. The ball flies over the page, sparkles behind it, to each button in turn and says what it is. It works without the AI.",
+        "Bola opens pages, tabs and forms by itself. Send, Save, Delete and Format it only points at: those are yours to press. Next goes on, or just press what it shows; Stop or Escape ends it.",
+        "Step by step, for candidates: search, blind a CV, line up a CV's paragraphs, format, upload and download a CV, edit, status, salary, tags, notes, reminders, screening calls, reference checks, email, WhatsApp, interviews, placements, folders, duplicates and export.",
+        "For the rest: add, edit, close and advertise a job, move or reject on a job, client links, companies and their benefits, contacts, HR people, the calendar, claims, inviting a teammate and leads. It shows the way to every page and every part of Settings too.",
+        "For something on a candidate or a job, it uses the one you have open, or waits for you to open one. Say \"show me around\" for a walk along the top bar.",
+        "The steps stay in the chat: Show me again, or Not this? Ask Bola for an answer in words. Under an answer to a how-to question, Show me takes you there.",
       ],
     },
   ],
