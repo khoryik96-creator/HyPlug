@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Notes without Kind; a call's Summary, Salary details and Full call as tabs; coloured circles for contacts and companies (next free minor at merge)
+- Who: Claude (account B), session "brave-thompson"
+- Branch: claude/notes-tabs-avatars
+- Touches: web/src/components/NoteForm.tsx, Timeline.tsx, TimelineParts.tsx, a new call-tabs component beside them, activity.css; ScreeningCalls leaves Notes and activity (kept on the screening call page); candidates contract (a call's full call id on ScreeningCallSummary) and candidates/screening.go; the contacts and companies lists (a coloured circle with initials, as candidates have)
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's ask: "remove kind dropdown", "move full call to under screening call note ... mini tab ... summary ... salary details", "a circle ... for contacts ... hr or hiring manager ... same for companies")
+- Next: build, tests, screenshots, review, merge when green.
+
 ### Bola: a double click on the chat folds it to its small bar (provisional 1.261.15, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-double-click
