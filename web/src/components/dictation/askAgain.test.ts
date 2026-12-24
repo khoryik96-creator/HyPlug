@@ -81,6 +81,17 @@ describe("a request sent through a moment's trouble", () => {
     expect(asked, "nothing paid for that nobody reads").toEqual([0, 2000]);
     expect(await why).toEqual(noNetwork());
   });
+
+  it("is given up at once when nobody waits for it by the time it fails", async () => {
+    let givenUp = false;
+    let over: number | null = null;
+    const slow = () => new Promise<string>((_, no) => { setTimeout(() => { no(noNetwork()); }, 1000); });
+    void throughTrouble(slow, () => givenUp, START_MS).catch(() => { over = now(); });
+    await go(500);
+    givenUp = true; // "Stop waiting", the request still on its way
+    await go(60_000);
+    expect(over, "no pause before it").toBe(1000);
+  });
 });
 
 describe("something asked for until it is done", () => {
