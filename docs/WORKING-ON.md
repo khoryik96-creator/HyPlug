@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Save pressed while a call is recorded ends the recording and saves the call (provisional 1.261.12, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/save-ends-recording (on top of claude/small-fixes-24dec)
+- Touches: web/src/components/useCallSave.ts, CallSaveTop.tsx, dictation/CallTranscript.tsx and RecordCall.tsx, the call forms, help and docs on recorded calls
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's ask: "while call is recording clicking save, shud help me to auto end the call recording and save it")
+- Next: build, review, fixes, then with today's other small patches.
+
 ### A client already here is found on LinkedIn by name from its Details form (1.261.8, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/company-linkedin-search

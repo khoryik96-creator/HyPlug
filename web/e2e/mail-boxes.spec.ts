@@ -11,7 +11,8 @@ if (!token) throw new Error("HP_E2E_TOKENS_FILE needs the demo owner's token");
 const userId = (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()) as { sub: string }).sub;
 
 const folder = (id: string, name: string, kind: string | null) => ({ id, name, kind, parentId: null, unread: 0, total: 40 });
-const FOLDERS = [folder("in", "Inbox", "inbox"), folder("ar", "Archive", "archive"), folder("cl", "Northwind Trading Sdn Bhd, Shah Alam", null), folder("js", "Job alerts", null)];
+const FOLDERS = [folder("in", "Inbox", "inbox"), folder("ar", "Archive", "archive"), folder("cl", "Northwind Trading Sdn Bhd, Shah Alam", null),
+  ...["Job alerts", "Clients", "Interviews", "Offers sent", "Payroll", "Suppliers", "Visas", "CVs to read"].map((name) => folder(name, name, null))];
 const MESSAGE = { id: "omg_1", folderId: "in", conversation: "c", subject: "Two candidates", sender: "farah.aziz@example.test", senderName: "Farah Aziz", participants: [],
   receivedAt: "2026-12-24T01:40:00Z", isRead: true, isDraft: false, hasAttachments: true, webUrl: null, flagged: false };
 // Names this long put a file's buttons under it, at the panel's left.
@@ -72,3 +73,18 @@ for (const [width, height] of [[1060, 900], [1361, 640]] as const) {
     await expectWhole(dock.getByRole("menu", { name: "Move to folder" }), dock);
   });
 }
+
+test("a Move to list with more folders than there is room for is whole each time it opens, down to its last folder", async ({ page }) => {
+  await page.setViewportSize({ width: 1361, height: 560 });
+  const dock = await openDockedMail(page);
+  const button = dock.getByLabel("Move to", { exact: true }), list = dock.getByRole("menu", { name: "Move to folder" });
+  await button.click();
+  await expectWhole(list, dock);
+  await page.keyboard.press("Escape");
+  await dock.evaluate((el) => { el.scrollTop = 20; }); // a little more room under the button than it had
+  await button.click();
+  await expectWhole(list, dock);
+  await list.hover();
+  await page.mouse.wheel(0, 1000);
+  await expect(list.getByRole("menuitem").last()).toBeInViewport({ ratio: 1 });
+});

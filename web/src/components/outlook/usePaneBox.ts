@@ -12,29 +12,35 @@ const GAP = 4, EDGE = 8;
 const TOP = 64;
 const px = (n: number) => `${String(n)}px`;
 
-/** From the button's left edge, or up to its right edge when there is no room for that; then moved into the pane. */
+/** From the button's left edge, or up to its right edge when there is no room for that; then moved into the pane. Gives the button's place. */
 function place(button: Element, box: HTMLElement) {
-  const by = button.getBoundingClientRect(), { width, height } = box.getBoundingClientRect();
+  const by = button.getBoundingClientRect(), scrolledTo = box.scrollTop;
+  const below = window.innerHeight - EDGE - by.bottom - GAP, above = by.top - GAP - TOP;
+  box.style.maxHeight = ""; // measured whole, not as high as the room it had the last time
+  const { height } = box.getBoundingClientRect(), up = height > below && above > below, room = up ? above : below;
+  Object.assign(box.style, {
+    maxHeight: height > room ? px(room) : "",
+    top: up ? "auto" : px(by.bottom + GAP), bottom: up ? px(window.innerHeight - by.top + GAP) : "auto",
+  });
+  const { width } = box.getBoundingClientRect(); // now, with the scroll bar it may have got
   // What scrolls with the button, then the whole mail pane (for a box wider than that), then the window.
   const around = [button.closest(".outlook-reading, .outlook-messages"), button.closest(".outlook-workspace"), document.documentElement]
     .flatMap((el) => (el ? [el.getBoundingClientRect()] : []));
   let x = by.left + width + EDGE <= (around[0]?.right ?? 0) ? by.left : by.right - width;
   for (const { left, right } of around) x = Math.max(left + EDGE, Math.min(x, right - EDGE - width));
-  const below = window.innerHeight - EDGE - by.bottom - GAP, above = by.top - GAP - TOP;
-  const up = height > below && above > below, room = up ? above : below;
-  Object.assign(box.style, {
-    left: px(x), maxHeight: height > room - 1 ? px(room) : "", // only when it does not fit: a box with more to say is measured again
-    top: up ? "auto" : px(by.bottom + GAP), bottom: up ? px(window.innerHeight - by.top + GAP) : "auto",
-  });
+  box.style.left = px(x);
+  box.scrollTop = scrolledTo; // measuring it whole scrolled it back
+  return by;
 }
 
 /** root holds the button, first, and its box, last (a details, or an element of its own). */
 export function usePaneBox<T extends HTMLElement>() {
   const root = useRef<T>(null);
+  const stood = useRef<DOMRect>(null); // the button, when the box was last placed
   const [open, setOpen] = useState(false);
   useLayoutEffect(() => { // each time it is drawn: what it says changes as an import goes on
     const button = root.current?.firstElementChild, box = root.current?.lastElementChild;
-    if (open && button && box instanceof HTMLElement) place(button, box);
+    if (open && button && box instanceof HTMLElement) stood.current = place(button, box);
   });
   useEffect(() => {
     const button = root.current?.firstElementChild;
@@ -48,9 +54,11 @@ export function usePaneBox<T extends HTMLElement>() {
       close();
       button.focus();
     };
-    // Scrolling the pane would leave it behind; the page beside the pane may scroll.
-    const { left, top } = button.getBoundingClientRect();
-    const scrolled = () => { const now = button.getBoundingClientRect(); if (now.left !== left || now.top !== top) close(); };
+    // Scrolling the pane would leave it behind; the box itself and the page beside the pane may scroll.
+    const scrolled = (e: Event) => {
+      const was = stood.current, now = button.getBoundingClientRect();
+      if (!root.current?.contains(e.target as Node) && (now.left !== was?.left || now.top !== was.top)) close();
+    };
     // A press in the message is not heard here (a frame of its own): the keys go to it, the page only loses them.
     let later: ReturnType<typeof setTimeout> | undefined;
     const intoMessage = () => { later = setTimeout(() => { if (document.activeElement instanceof HTMLIFrameElement) close(); }, 0); };
