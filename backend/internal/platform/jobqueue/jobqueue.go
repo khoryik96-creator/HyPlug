@@ -220,6 +220,7 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 	err = w.handle(ctx, job)
 	log := logx.From(ctx)
 	var later laterError
+	_, outside := w.Outside[job.Kind]
 	switch {
 	case errors.As(err, &later):
 		if err := w.later(ctx, job, later.at); err != nil {
@@ -230,6 +231,15 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 		log.Info("job done", "duration_ms", time.Since(start).Milliseconds())
 	case errors.Is(err, errLeaseLost):
 		log.Warn("job outlived its lease; its work was rolled back and another worker owns it")
+	case ctx.Err() != nil && !outside:
+		// Cut short because this worker stops (an update), so rolled back: it
+		// waits again as it was, first thing for the next worker, where a failure
+		// would count a try and wait ten seconds. Not ours any more: its commit
+		// got through after all. Never an Outside kind: its work may be done.
+		if err := w.later(ctx, job, time.Now()); err != nil && !errors.Is(err, errLeaseLost) {
+			return true, fmt.Errorf("giving back job %s: %w", job.ID, err)
+		}
+		log.Info("job given back: this worker stops")
 	default:
 		status, failErr := w.fail(ctx, job, err)
 		if failErr != nil {
