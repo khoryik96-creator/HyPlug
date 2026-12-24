@@ -31,16 +31,16 @@ How to write an entry (newest at the top, one per task):
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
-- Touches: ai/src/hiringplug_ai/worker.py and jobs/dictation_*.py, dictations module and contract, web/src/components/dictation, the call pages' Sort, deploy (speech and AI worker settings)
+- Touches: ai/src/hiringplug_ai/worker.py and jobs/dictation_*.py, dictations module and contract, web/src/components/dictation, the call pages' Sort, deploy (speech and AI worker settings), deploy/fonts/fetch_fonts.py (waits when GitHub answers 429; branch claude/fonts-wait-when-asked, joins this one)
 - Started: 23 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (the owner put it first): the first version's three parts (AI worker's lane, server, page) are built and green on the branch, being joined
-- Next: join main, a test with 20 calls at once by people who did not build it, fixes, PR (its migration, now 00353, is renumbered above main's highest at the join). That version: nobody's notes wait behind a colleague's, and the page asks again by itself. Then the reader in a container of its own; then the notes at End within seconds; then BM and Chinese, and names. Words no worse than 1.261.0 is the hard limit.
+- State: in progress (the owner put it first): the first version is built, joined with 1.264.0 and green (1.266.0, migration 00356); four testers who did not build it are trying to break it with 20 calls at once
+- Next: their findings fixed, main joined again, PR, merge, server after hours. That version: nobody's notes wait behind a colleague's, and the page asks again by itself. Then the reader in a container of its own; then the notes at End within seconds; then BM and Chinese, and names. Words no worse than 1.261.0 is the hard limit.
 
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
+- Branch: claude/linkedin-lasting
 - Touches: extension/linkedin-companion (all its LinkedIn readers, a drill of made-up redesigns in its tests); remembering LinkedIn's number for a company (companies module, Find HR, Job leads, contact checks)
 - Started: 23 Dec 2026    Last update: 24 Dec 2026
-- State: built; what the first blind testers found is being fixed, new unseen pages are being drawn for the last test
-- Next: run the unseen pages, review, fixes, PR after the self-healing one.
+- State: built on top of 1.264.0; what the first blind testers found is being fixed
+- Next: the 178 unseen made-up pages, review, fixes, PR after the calls (next free minor, companion 1.27.0).
 
