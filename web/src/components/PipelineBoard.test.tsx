@@ -68,7 +68,7 @@ describe("pipeline board", () => {
     expect(sentBody(post)).toEqual({ version: 3, stage: "interview", step: "interview" }); // the stage (column) chosen
   });
 
-  it("rejects without a reason: it is optional (1.264.0, the owner's ask)", async () => {
+  it("rejects without a reason: it is optional (1.265.0, the owner's ask)", async () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ ...siti, stage: "rejected", version: 4 }));
     await showBoard();
     choose("Siti Aisyah");

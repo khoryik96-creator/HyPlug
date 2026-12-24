@@ -59,7 +59,7 @@ func TestPipelineAddAndMove(t *testing.T) {
 	res = a.move(token, app, map[string]any{"stage": "offer"})
 	assert.Equal(t, http.StatusConflict, res.Status, "two people moving the same card: the second is told")
 
-	// No reason needed to reject (1.264.0: the owner's ask); one can be given later, or at once.
+	// No reason needed to reject (1.265.0: the owner's ask); one can be given later, or at once.
 	res = a.move(token, moved, map[string]any{"stage": "rejected"})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	var noReason api.Application

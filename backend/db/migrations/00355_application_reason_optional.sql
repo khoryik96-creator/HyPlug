@@ -1,7 +1,7 @@
 -- Rejected or withdrawn without a reason (the owner: "hard to input reason for
 -- every candidate when they get rejected, so make it optional"): a reason and
 -- its note stay only for a closed application, as before, but a closed one may
--- have none. 00353 is left for the recorded calls' change named before this.
+-- have none. (00353 and 00354 are taken by the recorded calls and the LinkedIn companion.)
 
 -- +goose Up
 ALTER TABLE application DROP CONSTRAINT application_reason_when_closed;

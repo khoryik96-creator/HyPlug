@@ -7656,7 +7656,7 @@ export interface paths {
         put?: never;
         /**
          * Move an application to another stage
-         * @description Moving to rejected or withdrawn may give a `reason` (optional since 1.264.0) and a note. `version` must be the version you loaded, so two people moving the same card cannot overwrite each other.
+         * @description Moving to rejected or withdrawn may give a `reason` (optional since 1.265.0) and a note. `version` must be the version you loaded, so two people moving the same card cannot overwrite each other.
          */
         post: operations["moveApplication"];
         delete?: never;

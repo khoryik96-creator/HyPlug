@@ -1988,7 +1988,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   the same lost-update protection as candidates. A company with a country shows
   its code after its name, `Contoh Berhad [MY]`, in the list, on its page and
   in company pickers.
-- **Columns and sorting in the Companies and Contacts lists** ✅ (1.264.0, the
+- **Columns and sorting in the Companies and Contacts lists** ✅ (1.265.0, the
   owner's ask): *Columns* beside Possible duplicates ticks which columns are
   shown after the name (kept in the browser, as their order is; *Back to the
   default* shows them all again). A sortable column's heading sorts the whole
@@ -3394,7 +3394,7 @@ the ad you are viewing, and AI-suggested titles.
   arrive with inbox sync (4.3).
 - **Pipeline** ✅: a candidate on a job is an *application* moving through
   stages: applied → screening → submitted (to the client or hiring manager) →
-  interview → offer → placed, or rejected / withdrawn, with a reason if you like (optional since 1.264.0; not
+  interview → offer → placed, or rejected / withdrawn, with a reason if you like (optional since 1.265.0; not
   qualified, salary, client said no, took another offer, ...) and a note. Each
   job's pipeline has two views (a switch, remembered in the browser):
   **Steps**, the stages as a funnel (each flags how many have waited 7+ days;

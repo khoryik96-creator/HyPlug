@@ -80,7 +80,7 @@ func CheckNewStage(stage string) apperr.FieldErrors {
 // CheckMove applies the pipeline rules to moving an application from its
 // current stage. It returns the normalized move, whether anything changes,
 // and an error if the move is not allowed:
-//   - rejected and withdrawn may have a reason (since 1.264.0 none is needed: the owner found choosing one for
+//   - rejected and withdrawn may have a reason (since 1.265.0 none is needed: the owner found choosing one for
 //     every rejection too much); other stages take none;
 //   - a closed application is reopened to an open stage before it can be placed;
 //   - a placed candidate can only go back to offer (a correction) or be withdrawn.

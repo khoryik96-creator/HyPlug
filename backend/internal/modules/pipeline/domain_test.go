@@ -51,7 +51,7 @@ func TestClosingMayHaveAReasonAndOpeningTakesNone(t *testing.T) {
 		require.Len(t, fields, 1)
 		return fields[0].Field
 	}
-	// No reason needed to reject or withdraw (1.264.0); a note alone is kept too.
+	// No reason needed to reject or withdraw (1.265.0); a note alone is kept too.
 	m, changed, err := CheckMove(Application{Stage: Screening}, Move{To: Rejected})
 	require.NoError(t, err)
 	assert.True(t, changed)

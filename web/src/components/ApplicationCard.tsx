@@ -51,7 +51,7 @@ export function MoveMenu({ app, onMove, busy, columns }: {
         aria-label={`${STAGE[closing]}: why?`}
         onSubmit={(e) => {
           e.preventDefault();
-          // A reason is optional (1.264.0: the owner found choosing one for every rejection too much).
+          // A reason is optional (1.265.0: the owner found choosing one for every rejection too much).
           onMove({ app, stage: closing, ...(reason ? { reason } : {}), reasonNote: note });
         }}
       >
