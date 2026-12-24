@@ -4718,7 +4718,7 @@ paths:
       tags: ["dictations"]
       summary: Sort a call's notes (what was said, in any order) into its sections with the AI
       description: >
-        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or the provider fails, a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
+        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or it gives no answer that can be used (none at all, or its numbers mixed up twice), a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
 
       x-permission: dictations:create
       requestBody:
@@ -29650,7 +29650,7 @@ x-jobs:
     payload: DictationSortJob
     priority: high
     description: |
-      Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker). Rough (the AI off, its limit used, or the provider failing): each sentence goes, as said, to the section nearest in meaning (the meaning model on this server), the rest to other; no AI provider is asked.
+      Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker). Rough (the AI off, its limit used, or no answer that can be used): each sentence goes, as said, to the section nearest in meaning (the meaning model on this server), the rest to other; no AI provider is asked.
   dictation.sorted:
     module: dictations
     queue: core
