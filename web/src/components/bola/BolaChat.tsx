@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { assistantKey } from "../../api/keys";
@@ -160,7 +160,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
 
   const busy = ask.isPending || find.isPending || open.isPending;
   const canShow = (words: string) => showAsk(words, window.location.hash, permissions);
-  const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null || canShow(text) !== null || (!enabled && plainSearch(text) !== null);
+  const showable = useMemo(() => !enabled && showAsk(text, "#/", permissions) !== null, [enabled, text, permissions]);
+  const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null || showable || (!enabled && plainSearch(text) !== null);
   const drop = useBolaDrop(take ?? { onRecord: () => undefined, onRefused: () => undefined });
   const fromDrop = useDroppedAsk(dropped, { known: !!status.data, enabled, busy, done: onDropDone,
     ask: (q, asked, settled) => { voice.hush(); ask.mutate(q, { onSuccess: (a) => { asked(a.id); }, onSettled: settled }); } });

@@ -19,8 +19,10 @@ const TOOLS = [
 const ALSO: Record<string, string> = {
   dashboard: "home|home page|main page|start page", jobs: "job|job list|job orders|kerja", candidates: "candidate|candidate list|calon",
   companies: "company|clients|client list|syarikat", contacts: "contact|contact list", placements: "placement", leads: "job leads|lead",
-  reports: "report|laporan", import: "imports|import cvs", claims: "claim|expenses|expense claims",
+  reports: "report|laporan", import: "imports|import cvs", claims: "claim|expenses|expense claims|my claims",
   outlook: "mail|email|emails|my email|inbox|mailbox|outlook mail|emel", calendar: "calendars|kalendar|diary|full calendar",
+  access: "roles|permissions|permission|role permissions|user permissions", bin: "trash|recycle bin|restore|deleted|deleted records|undelete",
+  backups: "back up|back ups", "cv-templates": "cv logo|logo|cv look|cv layout", companion: "companion|extension|linkedin extension", "settings-lists": "dropdowns|categories",
   help: "bantuan|help page|guide|guides", settings: "tetapan|setting", account: "account|my account|profile settings",
 };
 
@@ -29,8 +31,10 @@ export function places(permissions: readonly Permission[]): Place[] {
   const may = (href: string, section: string) => resolve(href, permissions).route.section === section;
   const main = menu("main", permissions).flatMap((r) => (r.menu ? [{ section: r.section, label: r.menu.label, href: r.menu.href, words: "" }] : []));
   const groups = groupSettings(menu("settings", permissions));
-  const settings = groups.flatMap((g) => g.pages.flatMap((r) => (r.menu ? [{ section: r.section, label: r.menu.label, href: r.menu.href, words: "", group: g.label }] : [])));
-  const parts = settingsSearchEntries(groups, permissions).flatMap((e) => {
+  const entries = settingsSearchEntries(groups, permissions);
+  const settings = groups.flatMap((g) => g.pages.flatMap((r) => (r.menu ? [{ section: r.section, label: r.menu.label, href: r.menu.href, group: g.label,
+    words: `${entries.find((e) => e.href === r.menu?.href)?.words ?? ""} ${(ALSO[r.section] ?? "").replaceAll("|", " ")}` }] : [])));
+  const parts = entries.flatMap((e) => {
     const page = settings.find((s) => e.href.startsWith(`${s.href}#`));
     return page ? [{ ...page, label: e.label, href: e.href, words: e.words, heading: e.label }] : [];
   });
@@ -56,7 +60,7 @@ export function wayTo(place: Place, hash: string, permissions: readonly Permissi
     ];
     if (!place.group) return door;
     return [...door,
-      { at: { role: "fold", name: place.group, near: ".settings-nav" }, press: true, say: `It is under ${place.group}.` },
+      { at: { role: "fold", name: place.group, near: ".settings-nav" }, press: true, maybe: true, say: `It is under ${place.group}.` },
       { at: { role: "link", name: pageName(place, permissions), near: ".settings-nav" }, press: true, opens: page, say: `Then ${pageName(place, permissions)}.` }];
   }
   if (TOOLS.some((t) => t.section === place.section)) {
@@ -87,27 +91,40 @@ const bare = (t: string) => plain(t).replace(/^(?:(?:the|my|our|your|a|an|to)\s+
 
 /** The place with exactly this name (or another name for it); a page before a part of one. */
 export function placeNamed(words: string, permissions: readonly Permission[]): Place | null {
-  const want = bare(words);
+  const one = (t: string) => t.replace(/s$/, ""); // "where is backup" is Backups
+  const want = one(bare(words));
   if (!want) return null;
   const all = places(permissions);
-  if (want === "settings" || want === "setting" || want === "tetapan") return all.find((p) => p.section === "account" && !p.heading) ?? null;
-  const named = all.find((p) => !p.heading && (bare(p.label) === want || (ALSO[p.section] ?? "").split("|").includes(want)));
+  if (want === "setting" || want === "tetapan") return all.find((p) => p.section === "account" && !p.heading) ?? null;
+  const named = all.find((p) => !p.heading && [p.label, ...(ALSO[p.section] ?? "").split("|")].some((n) => one(bare(n)) === want));
   // A part of Settings of one word ("Claude", "Uploads") may as well be a person or a company: left to the records.
-  return named ?? (want.includes(" ") ? all.find((p) => p.heading && bare(p.label) === want) : undefined) ?? null;
+  return named ?? (want.includes(" ") ? all.find((p) => p.heading && one(bare(p.label)) === want) : undefined) ?? null;
 }
 
-const FILLER = /\b(?:how|do|does|can|could|would|will|to|i|we|you|my|our|your|the|a|an|is|are|there|way|want|need|know|please|hyplug|bola|set|up|setup|see|get|turn|on|off|use|make|put|new|it|this|here|where|what|show|me|for|of|in|go|open|find|change|edit|add|update|own|cara|macam|mana|nak|saya|di|kat)\b/g;
+const FILLER = /\b(?:how|do|does|can|could|would|will|to|i|we|you|my|our|your|the|a|an|is|are|there|way|want|need|know|please|hyplug|bola|set|up|setup|see|get|turn|on|off|use|make|put|new|it|this|here|where|what|show|me|for|of|in|go|open|find|change|edit|add|update|own|cara|macam|mana|nak|saya|di|kat|from|with|on|by|and|or|be|have|all|create|send|manage|start|install|check|view|who|which|when|does|into|about)\b/g;
+// Words so many parts of Settings have that alone they say nothing of which one is meant ("edit a company" is not Company categories).
+const COMMON = new Set("candidate candidates company companies contact contacts client clients job jobs role roles cv cvs file files list lists page pages user users person people records field fields".split(" "));
+// Said alone, any of several: "edit a template", "upload".
+const VAGUE = new Set("template templates upload uploads email emails call calls message messages setting settings name names status date time new".split(" "));
 
-/** The place a how-to question is about, by the search Settings itself has: every word must be there, one of them in its name. */
+/** The place a how-to question is about, by the search Settings itself has: every word that says which must be there, one of them in its name. */
 export function placeAbout(question: string, permissions: readonly Permission[]): Place | null {
-  const words = plain(question).replace(FILLER, " ").replace(/\s+/g, " ").trim();
-  if (words.length < 4) return null;
+  const every = plain(question).replace(FILLER, " ").split(" ").filter(Boolean);
+  const named = placeNamed(every.join(" "), permissions);
+  if (named?.group) return named;
+  const telling = every.filter((w) => !COMMON.has(w));
+  if (telling.join(" ").length < 4 || telling.every((w) => VAGUE.has(w))) return null;
   const all = places(permissions).filter((p) => p.group);
+  return theOne(all, every.join(" "), true) ?? theOne(all, telling.join(" "), false);
+}
+
+/** The best match, when one of the words is in its name; byName false: only in the other names people use for a page ("restore a deleted candidate" is the Bin). */
+function theOne(all: Place[], words: string, byName: boolean): Place | null {
   const found = searchSettings(all.map((p) => ({ label: p.label, href: p.href, group: p.group ?? "", words: p.words })), words)[0];
   const place = found && all.find((p) => p.href === found.href);
   if (!place) return null;
-  const label = plain(place.label).split(" ");
-  return words.split(" ").some((w) => w.length > 3 && label.some((l) => l.startsWith(w) || w.startsWith(l) && l.length > 3)) ? place : null;
+  const label = plain(`${byName ? place.label : ""} ${place.heading ? "" : (ALSO[place.section] ?? "").replaceAll("|", " ")}`).split(" ");
+  return words.split(" ").some((w) => w.length > 3 && !COMMON.has(w) && label.some((l) => l.startsWith(w) || w.startsWith(l) && l.length > 3)) ? place : null;
 }
 
 /** A walk along the top bar: every page this person has, one after another. */

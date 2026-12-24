@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { Permission } from "../../../api/client";
+import { ROUTES } from "../../../routes";
 import { fromHere, showAsk, showPlace, tourFor } from "./guideAsk";
 import { TOURS } from "./tours";
 
-const ALL = [...new Set(TOURS.flatMap((t) => t.needs ?? []))].concat(["pipeline:read", "reports:read", "settings:manage", "auditlog:read", "identity.team:manage",
-  "cvformats:create", "claims:create", "placements:read", "assistant:use"] as Permission[]);
+const ALL = [...new Set(ROUTES.flatMap((r) => [r.permission, r.orPermission]).concat(TOURS.flatMap((t) => t.needs ?? [])))].filter((p): p is Permission => Boolean(p));
 const id = (q: string, hash = "#/") => showAsk(q, hash, ALL)?.id;
 
 describe("what a question asks to be shown", () => {
@@ -26,6 +26,13 @@ describe("what a question asks to be shown", () => {
     ["where is the audit log?", "place #/settings/audit-log"], ["where's reports", "place #/reports"], ["open settings", "place #/account"],
     ["take me to the calendar", "place #/calendar"], ["buka kalendar", "place #/calendar"], ["open companies", "place #/companies"],
     ["how do I find email templates", "place #/email-templates"], ["show me around", "around"], ["how do I use this ATS?", "around"], ["how to navigate the ats", "around"],
+    // Near each other: what is asked for is told from what it is about.
+    ["how to edit a company", "edit-company"], ["how to edit contact", "edit-contact"], ["how to edit job", "edit-job"], ["how do I close a job", "job-status"],
+    ["how do I email the client a cv", "email-client"], ["how do I download the formatted cv", "download-cv"], ["how to edit cv template", "place #/cv-templates"],
+    ["how do I make a claim", "claim"], ["how do I add a new team member", "invite"], ["how to schedule interview", "interview"], ["how do I post a job on linkedin", "job-ad"],
+    ["how do I remove a candidate from a job", "move-candidate"], ["how to delete a candidate", "delete-candidate"], ["how do I change pipeline stages", "place #/settings/stages"],
+    ["how do I log a bd call", "contact-call"], ["how do I find the hr of a company", "find-hr"], ["how do I export jobs", "export-jobs"], ["how do I sign out", "sign-out"], ["how to add a placement", "placement"], ["how do I send an invoice", "invoice"],
+    ["where is backup", "place #/backups"], ["how do I merge two companies", "merge-companies"], ["how do I restore a deleted candidate", "place #/bin"], ["how do I change the logo on the cv", "place #/cv-templates"],
   ])("%s", (q, want) => { expect(id(q)).toBe(want); });
 
   it.each(["open Dana Lim", "open Claude", "where is Claude", "show me candidates in Penang", "who needs a call today?", "find data engineers in KL", "how do I approach a candidate who rejected our offer?",

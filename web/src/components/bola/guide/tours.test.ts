@@ -24,7 +24,7 @@ const written = (name: string) => {
 // Put together on the screen: a word and a field's name, or a list's ("Change" + "current salary", "Export" + "candidates").
 const PUT_TOGETHER: Record<string, string[]> = {
   "Change current salary": ["`${", "current salary"], "Add current salary": ["`${", "current salary"], "Change expected salary": ["expected salary"], "Add expected salary": ["expected salary"],
-  "Meaning": ["Meaning"], "Export candidates": ["Export ${", '"candidates"'], "≈ Meaning": ["≈"],
+  "Meaning": ["Meaning"], "Export candidates": ["Export ${", '"candidates"'], "≈ Meaning": ["≈"], "Export jobs": ["Export ${"], "Export companies": ["Export ${"], "Export contacts": ["Export ${"],
 };
 
 describe("Bola's tutorials", () => {

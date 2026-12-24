@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { Permission } from "../../../api/client";
 import { asksHowTo } from "../../../help/howToAsks";
@@ -38,10 +38,8 @@ export function BolaShowMe({ question, permissions, onShow }: { question?: strin
     });
     return () => { gone = true; };
   }, [howTo, question]);
-  if (!howTo || !question) return null;
-  const find = () => showAsk(question, window.location.hash, permissions)
-    ?? links.map((href) => showPlace(href, window.location.hash, permissions)).find((t) => t !== null) ?? null;
-  const tour = find();
-  if (!tour) return null;
-  return <button type="button" className="small-button bola-show-me" onClick={() => { const now = find(); if (now) onShow(now); }}>Show me: {tour.title}</button>;
+  const find = (from: string) => (howTo && question ? showAsk(question, from, permissions) ?? links.map((href) => showPlace(href, from, permissions)).find((t) => t !== null) ?? null : null);
+  const title = useMemo(() => find("#/")?.title, [question, links, permissions]); // eslint-disable-line react-hooks/exhaustive-deps -- find is these three; once for each answer, not while another is being written
+  if (!title) return null;
+  return <button type="button" className="small-button bola-show-me" onClick={() => { const now = find(window.location.hash); if (now) onShow(now); }}>Show me: {title}</button>;
 }

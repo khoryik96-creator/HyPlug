@@ -13,7 +13,10 @@ const OPEN = /^(?:open(?:\s+up)?|go\s+to|goto|take\s+me\s+to|bring\s+up|pull\s+u
 const WHERE = /^(?:(?:show\s+me\s+)?where(?:'?s|\s+is|\s+are|\s+can\s+i\s+(?:find|see)|\s+do\s+i\s+(?:find|go\s+for|see))?|how\s+(?:do|can)\s+(?:i|we)\s+(?:open|get\s+to|go\s+to|find|navigate\s+to|reach)|how\s+to\s+(?:open|get\s+to|go\s+to|find|navigate(?:\s+to)?)|(?:kat|di)\s+mana)\s+/i;
 const AROUND = /^(?:(?:show|walk|take)\s+me\s+(?:around|round)|(?:give\s+me\s+)?(?:a|the)?\s*(?:tour|look\s+around)|how\s+(?:do|can)\s+i\s+use\s+(?:hyplug|this(?:\s+(?:app|ats|system))?|the\s+(?:app|ats|system))|how\s+to\s+(?:use|navigate)(?:\s+(?:hyplug|this|the))?(?:\s+(?:app|ats|system))?|how\s+does\s+(?:hyplug|this|the\s+ats)\s+work)\b(?:\s+(?:hyplug|the\s+(?:app|ats|system)|please|of\s+(?:hyplug|the\s+ats|the\s+app)))*[.!?\s]*$/i;
 // "How do I persuade a candidate…": advice about people, for the AI, not a button to press.
-const ADVICE = /\b(?:approach|convince|persuade|negotiate|deal with|handle|explain to|respond to|motivate|close a|build rapport|phrase|politely|professionally|nicely|say to|tell (?:him|her|them|the|a|my)|best way|improve|better)\b/i;
+const ADVICE = /\b(?:approach|convince|persuade|negotiate|deal with|handle|explain to|respond to|motivate|close (?:a|the|this) (?:deal|candidate|client|sale)|build rapport|phrase|politely|professionally|nicely|say to|tell (?:him|her|them|the|a|my)|best way|improve|better)\b/i;
+
+/** "How do I …" itself: its "do" is not something done. */
+const OPENER = /\bhow\s+(?:do|does|can|could|should|would|to)\b(?:\s+(?:i|we|you)\b)?/gi;
 
 const plain = (t: string) => ` ${t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 const has = (said: string, word: string) => said.includes(plain(word));
@@ -21,7 +24,7 @@ const has = (said: string, word: string) => said.includes(plain(word));
 /** The tutorial a question asks for: every group of its words is there; the one with most of them, then as listed. */
 export function tourFor(question: string, permissions: readonly Permission[], tours: readonly WrittenTour[] = TOURS): WrittenTour | null {
   if (ADVICE.test(question)) return null;
-  const said = plain(question);
+  const said = plain(question.replace(OPENER, " "));
   let best: { tour: WrittenTour; score: number } | null = null;
   for (const tour of tours) {
     if (tour.needs?.some((p) => !permissions.includes(p)) || tour.not?.some((w) => has(said, w))) continue;
@@ -53,7 +56,7 @@ export function fromHere(tour: WrittenTour, hash: string, permissions: readonly 
   const kind = on as RecordKind;
   if (onRecord(kind, hash)) return { id, title, steps };
   const pick: Step = { at: { role: "record", name: LIST[kind].first }, pick: kind,
-    say: `Open the ${LIST[kind].many} you want, and I'll carry on from there. Or press Next and I'll open this one.`,
+    say: `Open the ${LIST[kind].many} you want, and I'll carry on from there. Or press Open this one.`,
     missing: `There is no ${LIST[kind].many} here yet. Add one first, then ask me again.` };
   return { id, title, steps: [...to(LIST[kind].href), pick, ...steps] };
 }
