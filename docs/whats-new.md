@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.15
+
+- Double-click Bola's chat to fold it to its small bar at the bottom: on its top, or on any empty place in it. One click on the bar opens it again, with what you were typing still there. A double-click on a word still picks the word, so you can copy it.
+
 ## 1.261.10
 
 - Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.
