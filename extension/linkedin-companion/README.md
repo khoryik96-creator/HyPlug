@@ -119,6 +119,37 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.26.0: reads heal themselves better when LinkedIn changes a page.** Some
+places are now found by small recipes, not one selector ("the paragraph saying
+Industry, then the first paragraph of the part after it": `findrecipe.js`,
+`linkedinplaces.js`): a company's About page (its name, facts and overview), its
+People page's heading, a profile's Experience heading, and each Find HR card's
+first line, profile link, name, title and place. Each recipe is tried in order,
+and what it finds must be the right kind of thing (`findcheck.js`: a name is one
+line of words, never a whole card; "Overview" is never a company's name), so a
+generic last recipe can still read a page LinkedIn redrew (once the page gave it
+the same 3 times running, so never a part LinkedIn drew before the one looked
+for), and HyPlug is told the read was rescued. HyPlug can serve fixes for single
+places, as selectors or recipes (its answer's `heal` block: checked here, never
+run as code, and never for what is pressed, scrolled, typed in or sent, which
+stays the companion's own: `PINNED`). A place tries HyPlug's trial fix, then its
+applied one, then the companion's own, and a find that is not the right kind is
+passed over for the next. A read that failed, or gave something wrong, with a
+fix is read again in the same tab without any (`pagefallback.js`: company,
+people and profile reads, job searches and job ads; the fix is then left out for
+24 hours). A trial fix that fails 3 reads in a row is dropped for 6 hours. What
+a read gave is checked too (`readchecks.js`): a read that relied on a fix or a
+generic recipe and does not look right gives nothing and counts as failed; one
+that used only the companion's own is kept, counted as doubted. To a HyPlug with
+healing, the companion tells rescued and doubted reads, up to 4 page samples
+(with which node each place found; never of a page read with a fix that is only
+being tried: the next fix is checked on them), and how each fix did (a page that
+did not need one says nothing of it: LinkedIn often changes a page for some
+people first); to an older one, exactly what it told before. A page sample now
+names no company (`/company/*`), marks what is not drawn (`hidden`), and keeps
+the About page's labels only for a HyPlug that takes them (`samplewords.json`
+`words2`).
+
 **1.25.4: Connect + note never takes the right person for the last one.** The
 worker took a tab's title for the last person's until it changed again after
 the address did. It often never does: LinkedIn may set the title first, a
@@ -165,16 +196,17 @@ and Connect refused for ever, F5 or not. Now:
 **1.25.3: Find HR and Job leads read LinkedIn's newer company pages.** Those
 pages have no h1: the company's name is an h2 in the top card (`componentkey`
 "pages.topCard.<number>"), and one section around it holds the whole page.
-`readHRCompany` and `readCompanyJobsID` waited for an h1 they would never see,
-so Find HR said "LinkedIn did not finish loading" on a page that had loaded.
-They now take that heading when there is no h1 (never one in the side column)
-and the top card alone as the header, so the number still comes only from the
-company's own links. When every such link is for the company with its related
-pages, the one its top card is numbered as is the company; that number is
-never used on its own, as LinkedIn does not say what it numbers. A People page
-with its members card drawn and no name where the reader looks is `changed`: it
-is said as a page LinkedIn changed, after `DEADLINES.noNumber`, not as one
-that did not load (`test/hrcompany.test.mjs`, `test/worker.test.mjs`).
+`readHRCompany` waited for an h1 it would never see, so Find HR said "LinkedIn
+did not finish loading" on a page that had loaded. It now takes that heading
+when there is no h1 (never one in the side column; in 1.26.0 a place read by
+recipe, `company.heading`) and the top card alone as the header, so the number
+still comes only from the company's own links. When every such link is for the
+company with its related pages, the one its top card is numbered as is the
+company; that number is never used on its own, as LinkedIn does not say what it
+numbers. A People page with its members card drawn and no name where the reader
+looks is `changed`: it is said as a page LinkedIn changed, after
+`DEADLINES.noNumber`, not as one that did not load (`test/hrcompany.test.mjs`,
+`test/worker.test.mjs`).
 
 **1.25.2: a company's details are read from LinkedIn's newer About page.**
 That page names the company in its top card's heading, not a page heading, and
@@ -667,6 +699,12 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 - `linkedinfind.js`: where things are on LinkedIn's pages, the readers' one table, and the places a page's reads looked for;
   `pagesample.js`: a failed page's private sample (1.207.0);
   `pagelocations.js`: HyPlug's page locations, off switches and read counts (1.21.0; see Kept working when LinkedIn changes).
+- 1.26.0, healing: `linkedinwords.js` (LinkedIn's own words), `linkedinplaces.js` (what each place is, the
+  companion's own recipes, the places each read owns), `findcheck.js` (whether a find is the right kind of
+  thing), `findrecipe.js` (recipes: checked and run, read-only), `heal.js` (the table from HyPlug's fixes),
+  `readchecks.js` (whether a read's value looks right), `pagefallback.js` (a read again without fixes),
+  `readtab.js` (a read in a background tab, moved out of `worker.js`), `companyreads.js` (a companies
+  search and a company's About page read in a tab, moved out of `worker.js`).
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; Dock; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
   `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the
@@ -681,7 +719,11 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   `test/jobsearch.test.mjs`: Find on LinkedIn bound to its tab, and
   `test/paneljob.test.mjs`: Save this job ad, `test/pagelocations.test.mjs`:
   the page locations, read counts, redraws and off switches,
-  `test/pagesample.test.mjs`: a failed page's private sample, and
+  `test/pagesample.test.mjs`: a failed page's private sample,
+  `test/findrecipe.test.mjs`, `test/healing.test.mjs`, `test/readchecks.test.mjs`: recipes, healing and
+  read checks, `test/healingtab.test.mjs`: healing with the worker reading a real page (`test/livetab.mjs`;
+  1.26.0), `test/healshared.test.mjs`: what the server and the companion must agree on for healing (the server's
+  own test files), and
   `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
 

@@ -241,3 +241,25 @@ test("LinkedIn's own copy (blob:) is read by the page and sent as it is; a downl
   assert.equal(cv.dataset.state, 'failed');
   assert.match(cv.textContent, /did not hand over the file/);
 });
+
+// ---- 1.26.0: on every LinkedIn page, but never a read's place, and never moved by a fix.
+test("on a company's About page the messages script looks for its files without counting them as the read's places", () => {
+  const dom = new JSDOM('<main><section><h1>Contoh Logistik</h1></section></main>', {url: LI + '/company/contoh-logistik/about/', runScripts: 'outside-only'});
+  dom.window.chrome = {runtime: {id: 'companion', sendMessage: () => undefined}};
+  dom.window.eval(source);
+  const F = dom.window.HyplugFind;
+  assert.deepEqual([...F.used()].filter(k => k.startsWith('messages.')), [], 'a failed About read\'s sample never names the messages places');
+  F.own('access.captcha');
+  assert.deepEqual([...F.used()], ['access.captcha'], 'what a read looks for still is');
+});
+
+test('a fix served for a messages place is never used: the Download button found is the companion\'s own', async () => {
+  const sent = [];
+  const w = conversation(m => { sent.push(m); return Promise.resolve({status: 'created'}); });
+  const fix = 'cfx_01jf8z3k4m5n6p7q8r9s0t1v2w';
+  w.HyplugFind.use(w.HyplugFind.DEFAULTS, {served: {'messages.link': {fix, tier: 'fixed', value: {selectors: ['a[href*="/in/"]']}},
+    'messages.fileButton': {fix, tier: 'fixed', value: {selectors: ['p']}}}});
+  assert.deepEqual([...w.HyplugFind.list('messages.link')], plain(w.HyplugFind.DEFAULTS['messages.link']));
+  assert.deepEqual([...w.HyplugFind.list('messages.fileButton')], plain(w.HyplugFind.DEFAULTS['messages.fileButton']));
+  assert.deepEqual(plain(w.HyplugFind.served()), {});
+});

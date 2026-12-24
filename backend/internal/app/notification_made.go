@@ -85,3 +85,16 @@ func (a notificationSources) PublishedAds(ctx context.Context, tx pgx.Tx, userID
 	}
 	return out, nil
 }
+
+// LinkedInFixes: what became of the fixes HyPlug made of LinkedIn's pages by itself.
+func (a notificationSources) LinkedInFixes(ctx context.Context, tx pgx.Tx, since time.Time) ([]notifications.LinkedInFix, error) {
+	events, err := a.m.Companion.FixEvents(ctx, tx, since)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notifications.LinkedInFix, len(events))
+	for i, e := range events {
+		out[i] = notifications.LinkedInFix{ID: e.ID, Read: e.Read, Outcome: e.Outcome, Note: e.Note, At: e.At}
+	}
+	return out, nil
+}

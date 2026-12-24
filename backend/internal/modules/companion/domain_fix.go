@@ -1,11 +1,11 @@
 package companion
 
-// A suggested fix (1.207.0): new selectors for the places a failed page's
-// sample shows are gone, from the agency's AI, checked against the sample by
-// the AI worker and again here, applied only by an owner or admin. Applied,
-// each place's selectors are put over the server's file for the agency and
-// served with a version above it, so every companion uses them within the
-// hour (it takes a newer table over its own).
+// A fix (1.207.0; healing 1.264.0): new selectors or find recipes for the
+// places a read no longer finds, made by the AI worker from the read's page
+// samples and checked on each, checked again here by the companion's own
+// rules. Applied (by an owner or admin, or by HyPlug after a trial that
+// worked), each place's value is served to the agency's companions over the
+// server's file, as long as it is the file's value it was made for.
 
 import (
 	"maps"
@@ -19,6 +19,8 @@ const FixFeature = "linkedin_fix"
 // overrideBump is how far above the server's file the page locations are
 // served while the agency has a fix applied: above any companion's own table
 // (a companion is updated from its HyPlug, so never far ahead of its file).
+// From 1.26.0 a companion reads the fixes themselves (heal), and takes a
+// version above 1000 as made from them (linkedinfind.js FILE_MAX).
 const overrideBump = 1000
 
 // The statuses of a fix (CompanionFixStatus).
@@ -27,150 +29,200 @@ const (
 	FixReady      = "ready"
 	FixNone       = "no_fix"
 	FixFailed     = "failed"
+	FixTrial      = "trial"
 	FixApplied    = "applied"
+	FixRolledBack = "rolled_back"
 	FixDismissed  = "dismissed"
 	FixUndone     = "undone"
 )
 
-// Why there is no fix, in plain words.
+// Who asked for a fix (CompanionFixOrigin).
 const (
-	// The page shows "No safe fix found — copy the page sample for a developer." above each reason.
-	ReasonNothingMissing = "Every place this read looks for is still on the page: LinkedIn changed something a new selector " +
-		"cannot fix, and the reader's code needs changing."
-	ReasonNoSafeFix = "None of the AI's selectors found the right things in the page sample."
-	ReasonNoPlaces  = "This read looked for no place a fix can change."
-	ReasonGaveUp    = "The AI could not suggest a fix. Try again."
-	ReasonReplaced  = "Replaced by a newer fix of the same places."
+	OriginOwner = "owner"
+	OriginAuto  = "auto"
 )
 
-// optionalPlaces are places that are absent on most pages by design (a
-// captcha, what is not the profile's, an empty Experience, a last page with
-// no Next): finding none there is no sign LinkedIn changed anything.
-var optionalPlaces = map[string]bool{
-	"access.captcha": true, "job.notHeader": true, "company.notResults": true, "pdf.elsewhere": true,
-	"experience.emptyAnchor": true, "experience.legacy": true, "experience.legacyCard": true, "experience.legacyCaption": true,
-	"job.verified": true, "hr.popover": true, "search.next": true, "jobs.nextButton": true, "job.descriptionAnywhere": true,
-}
+// Why there is no fix, or why one stopped, in plain words.
+const (
+	// The page shows "No safe fix found — copy the page sample for a developer." above each reason.
+	ReasonNothingMissing = "Every place this read looks for is still on the page: LinkedIn changed something a fix " +
+		"cannot follow, and the reader's code needs changing."
+	ReasonNoSafeFix = "No fix found the right things on every page it was checked on."
+	ReasonNoPlaces  = "This read looked for no place a fix can change."
+	ReasonDeveloper = "LinkedIn changed this page in a way only a developer can fix."
+	ReasonCompanion = "An older LinkedIn companion reads this page another way, and no fix can change that: update the companion."
+	ReasonNoAI      = "Needs the AI, or a page where this read worked: neither was there to make a fix from."
+	ReasonGaveUp    = "The AI could not suggest a fix. Try again."
+	ReasonReplaced  = "Replaced by a newer fix of the same places."
+	ReasonStopped   = "It stopped working: the companion's own reading worked better."
+	ReasonPinned    = "A HyPlug update no longer lets a fix change this place: the companion finds it its own way again."
+	ReasonUpdated   = "A HyPlug update changed this place itself."
+	ReasonPaused    = "It was the second one in a week: HyPlug tries no more fixes of this read for 7 days, a developer should look."
+)
 
-// readPlaces are the places each read looks for, by their names' start: used
-// when a sample does not say (a companion before 1.23.0).
-var readPlaces = map[string][]string{
-	"profile":        {"profile."},
-	"experience":     {"experience."},
-	"profile_pdf":    {"pdf."},
-	"company_about":  {"company.header", "company.primary"},
-	"company_people": {"company.", "hr."},
-	"company_search": {"company."},
-	"people_search":  {"hr.", "search.pageList", "search.pageButton"},
-	"recruiter":      {"search.", "recruiter.", "profile."},
-	"job_search":     {"jobs."},
-	"job_ad":         {"job."},
-}
-
-// Place is a page location with its selectors.
-type Place struct {
-	Key       string
-	Selectors []string
-}
-
-// FixPlaces are the places a fix may change for a read: those its sample
-// says it looked for (else those of its kind of read), known to the table,
-// not absent by design, in the table's order of keys; 60 at most.
-func FixPlaces(table PageLocations, read string, looked []string) []Place {
-	want := map[string]bool{}
-	for _, k := range looked {
-		want[k] = true
-	}
-	if len(want) == 0 {
-		for _, k := range slices.Sorted(maps.Keys(table.Find)) {
-			for _, prefix := range readPlaces[read] {
-				if strings.HasPrefix(k, prefix) {
-					want[k] = true
-				}
-			}
-		}
-	}
-	var out []Place
-	for _, k := range slices.Sorted(maps.Keys(want)) {
-		list, ok := table.Find[k]
-		if !ok || optionalPlaces[k] || len(out) >= maxSampleKeys {
-			continue
-		}
-		out = append(out, Place{Key: k, Selectors: slices.Clone(list)})
-	}
-	return out
-}
-
-// Proposal is a place's new selectors as the AI worker checked them.
+// Proposal is a place's new value as the AI worker checked it.
 type Proposal struct {
 	Key                     string
-	Selectors               []string
+	Value                   PlaceValue
+	Confidence              string // high or medium
+	Source                  string // ai or seed
 	FoundBefore, FoundAfter int
+	Results                 []FixResult
+}
+
+// FixResult is how a place's new value did on one page sample.
+type FixResult struct {
+	Sample string `json:"sample"`
+	Kind   string `json:"kind"`
+	Passed bool   `json:"passed"`
+	Found  int    `json:"found"`
+	Check  string `json:"check,omitempty"` // the check it did not pass, in plain words
 }
 
 // FixChange is one place a fix changes, with how many elements of the sample
-// its selectors find before and after (kept as the fix's changes).
+// it was asked for it finds before and after (kept as the fix's changes).
 type FixChange struct {
-	Key         string   `json:"key"`
-	Before      []string `json:"before"`
-	After       []string `json:"after"`
-	FoundBefore int      `json:"foundBefore"`
-	FoundAfter  int      `json:"foundAfter"`
+	Key           string      `json:"key"`
+	Before        []string    `json:"before"`
+	After         []string    `json:"after"`
+	RecipesBefore []Recipe    `json:"recipesBefore,omitempty"`
+	RecipesAfter  []Recipe    `json:"recipesAfter,omitempty"`
+	Confidence    string      `json:"confidence,omitempty"`
+	Source        string      `json:"source,omitempty"`
+	FoundBefore   int         `json:"foundBefore"`
+	FoundAfter    int         `json:"foundAfter"`
+	Results       []FixResult `json:"results,omitempty"`
 }
 
+// Value is what the change gives the place.
+func (c FixChange) Value() PlaceValue {
+	return PlaceValue{Selectors: c.After, Recipes: c.RecipesAfter}
+}
+
+// The most text a result's check may have, and samples a fix is checked on.
+const (
+	maxFixCheck   = 200
+	maxFixSamples = 8
+)
+
 // FixChanges are the proposals a fix may keep: for a place it was asked
-// about, 1 to 12 selectors a companion takes (duplicates dropped), finding
-// something in the sample, and not the selectors it has; one per place.
-func FixChanges(places []Place, proposals []Proposal) []FixChange {
-	byKey := map[string]Place{}
-	for _, p := range places {
-		byKey[p.Key] = p
-	}
+// about, a value the companion takes (never one of a place that chooses what
+// it clicks; twice the same selector dropped), finding something, and not the
+// value it has; one per place. Results are kept for the samples sent only.
+func FixChanges(file PageLocations, places []string, inUse func(key string) PlaceValue, sent []string, proposals []Proposal) []FixChange {
 	var out []FixChange
 	seen := map[string]bool{}
 	for _, pr := range proposals {
-		place, ok := byKey[pr.Key]
-		if !ok || seen[pr.Key] || pr.FoundAfter <= 0 {
+		if !slices.Contains(places, pr.Key) || seen[pr.Key] || pr.FoundAfter <= 0 {
 			continue
 		}
-		if slices.ContainsFunc(pr.Selectors, func(s string) bool { return checkSelector(s) != nil }) {
-			continue // one the companion would refuse: none of them
-		}
-		var after []string
-		for _, s := range pr.Selectors {
-			if !slices.Contains(after, s) {
-				after = append(after, s)
+		v := PlaceValue{Recipes: pr.Value.Recipes}
+		for _, s := range pr.Value.Selectors {
+			if !slices.Contains(v.Selectors, s) {
+				v.Selectors = append(v.Selectors, s)
 			}
 		}
-		if len(after) == 0 || len(after) > maxList || slices.Equal(after, place.Selectors) {
-			continue
+		now := inUse(pr.Key)
+		if file.CheckValue(pr.Key, v) != "" || v.Same(now) {
+			continue // one the companion would refuse, or nothing new
 		}
 		seen[pr.Key] = true
-		out = append(out, FixChange{Key: pr.Key, Before: slices.Clone(place.Selectors), After: after,
-			FoundBefore: max(pr.FoundBefore, 0), FoundAfter: pr.FoundAfter})
+		c := FixChange{Key: pr.Key, Before: append([]string{}, now.Selectors...), After: append([]string{}, v.Selectors...),
+			RecipesBefore: now.Recipes, RecipesAfter: v.Recipes, Confidence: ConfidenceMedium,
+			FoundBefore: max(pr.FoundBefore, 0), FoundAfter: pr.FoundAfter}
+		if pr.Confidence == ConfidenceHigh {
+			c.Confidence = ConfidenceHigh
+		}
+		if pr.Source == "seed" || pr.Source == "ai" {
+			c.Source = pr.Source
+		}
+		for _, r := range pr.Results {
+			if slices.Contains(sent, r.Sample) && len(c.Results) < maxFixSamples {
+				r.Check = clip(strings.ToValidUTF8(r.Check, ""), maxFixCheck)
+				c.Results = append(c.Results, r)
+			}
+		}
+		out = append(out, c)
 	}
 	return out
 }
 
-// Served is the page locations the agency's companions are given: the
-// server's file with the applied fixes' places over it, and a version above
-// the file's while any is applied (the file as it is otherwise). An applied
-// place the file no longer has, or selectors it would refuse, are left out.
-func Served(file PageLocations, overrides map[string][]string) PageLocations {
+// Override is a place an applied fix changed for the agency.
+type Override struct {
+	Key, FixID string
+	Value      PlaceValue
+	Base       *PlaceValue // the file's value it was made for (nil: applied before 1.264.0, the file's as it is)
+}
+
+// Usable reports whether an applied fix's place is still served: the file has
+// the place and it may be fixed, its value is one the companion takes, and
+// the file still has the value it was made for.
+func (f PageLocations) Usable(o Override) bool {
+	return f.CheckValue(o.Key, o.Value) == "" && (o.Base == nil || o.Base.Same(f.Base(o.Key)))
+}
+
+// InUse is the value a place has for the agency: its applied fix's, else the file's.
+func (f PageLocations) InUse(overrides []Override, key string) PlaceValue {
+	for _, o := range overrides {
+		if o.Key == key && f.Usable(o) {
+			return o.Value
+		}
+	}
+	return f.Base(key)
+}
+
+// Served is the page locations every companion is given (older ones read
+// nothing else): the server's file with the applied fixes' selectors over
+// it, and a version above the file's while any is applied (the file as it is
+// otherwise). What the places are, their recipes and the reads stay here.
+func Served(file PageLocations, overrides []Override) PageLocations {
 	out := PageLocations{Version: file.Version, Find: maps.Clone(file.Find)}
 	changed := false
-	for key, list := range overrides {
-		if _, ok := file.Find[key]; !ok || len(list) == 0 || len(list) > maxList {
+	for _, o := range overrides {
+		if _, ok := file.Find[o.Key]; !ok || len(o.Value.Selectors) == 0 || !file.Usable(o) {
 			continue
 		}
-		if slices.ContainsFunc(list, func(s string) bool { return checkSelector(s) != nil }) {
-			continue
-		}
-		out.Find[key] = slices.Clone(list)
+		out.Find[o.Key] = slices.Clone(o.Value.Selectors)
 		changed = true
 	}
 	if changed {
 		out.Version = min(file.Version+overrideBump, maxVersion)
+	}
+	return out
+}
+
+// ServedFix is one place a fix changes, as a companion from 1.26.0 takes it.
+type ServedFix struct {
+	Key   string     `json:"key"`
+	Fix   string     `json:"fix"`
+	Base  PlaceValue `json:"base"`
+	Value PlaceValue `json:"value"`
+}
+
+// The most fixed places served at once: applied, and of the one being tried.
+const (
+	maxServedFixes = 100
+	maxTrialFixes  = 20
+)
+
+// ServedFixes are the applied fixes' places, in order of their names.
+func ServedFixes(file PageLocations, overrides []Override) []ServedFix {
+	out := []ServedFix{}
+	for _, o := range slices.SortedFunc(slices.Values(overrides), func(a, b Override) int { return strings.Compare(a.Key, b.Key) }) {
+		if file.Usable(o) && len(out) < maxServedFixes {
+			out = append(out, ServedFix{Key: o.Key, Fix: o.FixID, Base: file.Base(o.Key), Value: o.Value})
+		}
+	}
+	return out
+}
+
+// TrialFixes are the places of a fix being tried.
+func TrialFixes(file PageLocations, fixID string, changes []FixChange) []ServedFix {
+	out := []ServedFix{}
+	for _, c := range changes {
+		if file.CheckValue(c.Key, c.Value()) == "" && len(out) < maxTrialFixes {
+			out = append(out, ServedFix{Key: c.Key, Fix: fixID, Base: file.Base(c.Key), Value: c.Value()})
+		}
 	}
 	return out
 }

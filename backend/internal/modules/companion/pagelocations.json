@@ -350,5 +350,146 @@
       ".msg-thread__link-to-profile",
       "h2"
     ]
+  },
+  "places": {
+    "access.captcha": {"kind": "any", "cls": "pin", "mode": "all", "optional": true},
+    "search.primary": {"kind": "region", "cls": "owner", "mode": "first"},
+    "search.card.standard": {"kind": "card", "cls": "auto", "mode": "all", "most": 50},
+    "search.card.lite": {"kind": "card", "cls": "auto", "mode": "all", "most": 50, "optional": true},
+    "search.card.recruiter": {"kind": "card", "cls": "auto", "mode": "all", "most": 50, "optional": true},
+    "search.cardName": {"kind": "name", "cls": "auto", "mode": "first", "scope": "search.card.standard", "expect": {"words": [1,10]}},
+    "search.pageList": {"kind": "region", "cls": "pin", "mode": "all", "most": 6},
+    "search.next": {"kind": "control", "cls": "pin", "mode": "all"},
+    "search.pagination": {"kind": "region", "cls": "pin", "mode": "all", "most": 6},
+    "search.pageButton": {"kind": "control", "cls": "pin", "mode": "all", "optional": true},
+    "recruiter.keywords": {"kind": "field", "cls": "pin", "mode": "all", "optional": true},
+    "profile.topCard": {"kind": "region", "cls": "auto", "mode": "first"},
+    "profile.publicLink": {"kind": "control", "cls": "auto", "mode": "all", "scope": "profile.topCard", "optional": true},
+    "profile.name": {"kind": "name", "cls": "auto", "mode": "first", "expect": {"words": [1,10], "named": true}},
+    "job.panel": {"kind": "region", "cls": "auto", "mode": "all", "most": 6},
+    "job.title": {"kind": "name", "cls": "auto", "mode": "all", "scope": "job.panel", "expect": {"words": [1,16], "not": ["about the job"]}},
+    "job.company": {"kind": "name", "cls": "auto", "mode": "all", "scope": "job.panel"},
+    "job.location": {"kind": "line", "cls": "auto", "mode": "all", "scope": "job.panel"},
+    "job.description": {"kind": "region", "cls": "auto", "mode": "all", "scope": "job.panel", "most": 6},
+    "job.descriptionAnywhere": {"kind": "region", "cls": "auto", "mode": "all", "most": 6, "optional": true},
+    "job.posted": {"kind": "any", "cls": "auto", "mode": "first", "scope": "job.panel", "optional": true},
+    "job.postedAgo": {"kind": "line", "cls": "auto", "mode": "all", "optional": true},
+    "job.workspace": {"kind": "region", "cls": "auto", "mode": "first"},
+    "job.about": {"kind": "region", "cls": "owner", "mode": "all", "most": 6},
+    "job.verified": {"kind": "any", "cls": "auto", "mode": "all", "optional": true},
+    "job.notHeader": {"kind": "any", "cls": "owner", "mode": "all", "optional": true},
+    "jobs.list": {"kind": "region", "cls": "auto", "mode": "all", "most": 6},
+    "jobs.scroller": {"kind": "region", "cls": "pin", "mode": "all", "most": 6},
+    "jobs.pagination": {"kind": "region", "cls": "pin", "mode": "all", "most": 6},
+    "jobs.nextButton": {"kind": "control", "cls": "pin", "mode": "all"},
+    "jobs.activePage": {"kind": "control", "cls": "pin", "mode": "all", "optional": true},
+    "jobs.modernCard": {"kind": "card", "cls": "auto", "mode": "all", "scope": "jobs.list", "most": 50},
+    "jobs.modernCardFor": {"kind": "card", "cls": "owner", "mode": "all", "optional": true},
+    "jobs.card": {"kind": "card", "cls": "auto", "mode": "all", "scope": "jobs.list", "most": 50},
+    "jobs.cardTitle": {"kind": "name", "cls": "auto", "mode": "all", "scope": "jobs.card", "expect": {"words": [1,16], "not": ["about the job"]}},
+    "jobs.cardCompany": {"kind": "name", "cls": "auto", "mode": "all", "scope": "jobs.card"},
+    "jobs.cardLocation": {"kind": "line", "cls": "auto", "mode": "all", "scope": "jobs.card"},
+    "jobs.header": {"kind": "region", "cls": "auto", "mode": "first", "optional": true},
+    "jobs.locationField": {"kind": "field", "cls": "pin", "mode": "all"},
+    "company.header": {"kind": "region", "cls": "owner", "mode": "all", "optional": true},
+    "company.primary": {"kind": "region", "cls": "owner", "mode": "first"},
+    "company.card": {"kind": "card", "cls": "auto", "mode": "all", "most": 50},
+    "company.cardNested": {"kind": "card", "cls": "auto", "mode": "all", "most": 50, "optional": true},
+    "company.cardName": {"kind": "name", "cls": "auto", "mode": "first", "scope": "company.card", "expect": {"chars": [1,100]}},
+    "company.cardSubtitle": {"kind": "line", "cls": "auto", "mode": "first", "scope": "company.card"},
+    "company.notResults": {"kind": "any", "cls": "owner", "mode": "all", "optional": true},
+    "hr.toolbar": {"kind": "region", "cls": "pin", "mode": "first"},
+    "hr.popover": {"kind": "any", "cls": "pin", "mode": "all", "optional": true},
+    "hr.locationField": {"kind": "field", "cls": "pin", "mode": "all", "optional": true},
+    "hr.card": {"kind": "card", "cls": "owner", "mode": "all", "most": 50},
+    "hr.cardNested": {"kind": "card", "cls": "owner", "mode": "all", "most": 50, "optional": true},
+    "hr.cardName": {"kind": "name", "cls": "owner", "mode": "first", "scope": "hr.card", "expect": {"words": [1,10]}},
+    "hr.cardTitle": {"kind": "line", "cls": "auto", "mode": "first", "scope": "hr.card"},
+    "hr.cardPlace": {"kind": "line", "cls": "auto", "mode": "first", "scope": "hr.card"},
+    "experience.section": {"kind": "region", "cls": "pin", "mode": "first"},
+    "experience.details": {"kind": "region", "cls": "auto", "mode": "all", "most": 6},
+    "experience.detailsTop": {"kind": "any", "cls": "auto", "mode": "all"},
+    "experience.emptyAnchor": {"kind": "any", "cls": "auto", "mode": "all", "optional": true},
+    "experience.legacy": {"kind": "region", "cls": "auto", "mode": "first", "optional": true},
+    "experience.card": {"kind": "any", "cls": "auto", "mode": "all", "scope": "experience.details"},
+    "experience.legacyCard": {"kind": "any", "cls": "auto", "mode": "all", "optional": true},
+    "experience.caption": {"kind": "line", "cls": "auto", "mode": "all", "scope": "experience.card"},
+    "experience.roleDates": {"kind": "line", "cls": "auto", "mode": "all", "scope": "experience.card"},
+    "experience.legacyCaption": {"kind": "line", "cls": "auto", "mode": "all", "scope": "experience.legacyCard", "optional": true},
+    "pdf.clickable": {"kind": "any", "cls": "pin", "mode": "all"},
+    "pdf.elsewhere": {"kind": "any", "cls": "pin", "mode": "all", "optional": true},
+    "pdf.menuItem": {"kind": "control", "cls": "pin", "mode": "all"},
+    "messages.link": {"kind": "control", "cls": "pin", "mode": "list"},
+    "messages.fileButton": {"kind": "control", "cls": "pin", "mode": "list"},
+    "messages.card": {"kind": "card", "cls": "pin", "mode": "list"},
+    "messages.fileName": {"kind": "name", "cls": "pin", "mode": "list", "scope": "messages.card"},
+    "messages.bubble": {"kind": "region", "cls": "pin", "mode": "list"},
+    "messages.thread": {"kind": "region", "cls": "pin", "mode": "list"},
+    "messages.bubbleTitle": {"kind": "name", "cls": "pin", "mode": "list", "scope": "messages.bubble"},
+    "messages.title": {"kind": "name", "cls": "pin", "mode": "list", "scope": "messages.thread"},
+    "company.heading": {"kind": "any", "cls": "owner", "mode": "first", "expect": {"chars": [1,100]}},
+    "about.name": {"kind": "name", "cls": "auto", "mode": "first", "fallbackFrom": 2, "expect": {"chars": [1,100], "not": ["overview", "about"], "aside": false}},
+    "about.facts": {"kind": "line", "cls": "auto", "mode": "pairs", "fallbackFrom": 2, "expect": {"labels": {"set": ["industry", "industries", "company size", "website", "headquarters"], "min": 1}, "aside": false}},
+    "about.overview": {"kind": "any", "cls": "auto", "mode": "first", "fallbackFrom": 2, "optional": true, "expect": {"aside": false}},
+    "experience.heading": {"kind": "line", "cls": "auto", "mode": "first", "fallbackFrom": 1},
+    "hr.person.first": {"kind": "line", "cls": "owner", "mode": "first", "scope": "hr.card"},
+    "hr.person.link": {"kind": "any", "cls": "owner", "mode": "first", "scope": "hr.card", "expect": {"link": "in", "itself": true}},
+    "hr.person.name": {"kind": "name", "cls": "owner", "mode": "first", "scope": "hr.card", "expect": {"words": [1,10], "named": true, "line": true, "not": ["connect", "message", "follow"]}},
+    "hr.person.title": {"kind": "line", "cls": "auto", "mode": "first", "scope": "hr.card", "expect": {"line": true}},
+    "hr.person.place": {"kind": "line", "cls": "auto", "mode": "first", "scope": "hr.card", "optional": true, "expect": {"line": true}}
+  },
+  "recipes": {
+    "about.name": [
+      {"v": 1, "from": "main", "steps": [{"find": "h1"}, {"keep": "visible"}]},
+      {"v": 1, "from": "main", "steps": [{"find": "[componentkey^=\"pages.topCard\"] h2"}, {"keep": "visible"}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}]},
+      {"v": 1, "from": "main", "steps": [{"find": "h1, h2, [role=\"heading\"]"}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}, {"named": true}, {"nth": 0}]}
+    ],
+    "about.facts": [
+      {"v": 1, "from": "main", "steps": [{"find": "dl > dt"}], "value": [{"next": "dd"}, {"keep": "visible"}]},
+      {"v": 1, "from": "main", "steps": [{"find": "p"}, {"text": ["industry", "industries", "company size", "website", "headquarters"]}, {"keep": "visible"}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}], "value": [{"part": 3}, {"next": "*"}, {"find": "p"}, {"keep": "visible"}, {"nth": 0}]},
+      {"v": 1, "from": "main", "steps": [{"find": "dt, p, span, h3, [role=\"term\"]"}, {"text": ["industry", "industries", "company size", "website", "headquarters"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}], "value": [{"part": 4}, {"next": "dd, [role=\"definition\"], p, a, span"}, {"keep": "visible"}, {"nth": 0}]},
+      {"v": 1, "from": "main", "steps": [{"find": "div[aria-label], li[aria-label], dd[aria-label]"}, {"label": ["industry", "industries", "company size", "website", "headquarters"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}], "value": [{"find": "dd, p, span, a"}, {"keep": "visible"}, {"nth": 0}]}
+    ],
+    "about.overview": [
+      {"v": 1, "from": "main", "steps": [{"find": "section > h2"}, {"text": ["overview"]}, {"up": "section", "max": 1}, {"find": "p"}, {"nth": 0}]},
+      {"v": 1, "from": "main", "steps": [{"find": "h2"}, {"text": ["overview"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"part": 3}, {"next": "*"}, {"find": "p"}, {"keep": "visible"}, {"nth": 0}]},
+      {"v": 1, "from": "main", "steps": [{"find": "h2, h3, [role=\"heading\"]"}, {"text": ["overview"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"part": 4}, {"next": "*"}, {"find": "p, span"}, {"keep": "visible"}, {"nth": 0}]}
+    ],
+    "company.heading": [
+      {"v": 1, "from": "document", "steps": [{"find": "[componentkey^=\"pages.topCard\"]"}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}, {"nth": 0}, {"find": "h1, h2"}, {"keep": "visible"}]},
+      {"v": 1, "from": "document", "steps": [{"find": "main h1, h1"}, {"keep": "visible"}]}
+    ],
+    "experience.heading": [
+      {"v": 1, "from": "document", "steps": [{"find": "main h2, h2"}, {"keep": "visible"}, {"text": ["experience"]}]},
+      {"v": 1, "from": "document", "steps": [{"find": "h2, h3, [role=\"heading\"]"}, {"keep": "visible"}, {"text": ["experience"]}]}
+    ],
+    "hr.person.first": [
+      {"v": 1, "from": "scope", "steps": [{"find": "p"}, {"keep": "visible"}, {"nth": 0}]}
+    ],
+    "hr.person.link": [
+      {"v": 1, "from": "scope", "steps": [{"find": "p"}, {"keep": "visible"}, {"nth": 0}, {"find": "a[href*=\"/in/\"]"}, {"nth": 0}]},
+      {"v": 1, "from": "scope", "steps": [{"find": "p"}, {"keep": "visible"}, {"nth": 0}, {"up": "a[href*=\"/in/\"]", "max": 12}]}
+    ],
+    "hr.person.name": [
+      {"v": 1, "from": "scope", "steps": [{"find": "p"}, {"keep": "visible"}, {"nth": 0}, {"find": "[role=\"link\"]"}, {"keep": "visible"}, {"nth": 0}]}
+    ],
+    "hr.person.title": [
+      {"v": 1, "from": "scope", "steps": [{"find": "p"}, {"keep": "visible"}, {"nth": 1}]}
+    ],
+    "hr.person.place": [
+      {"v": 1, "from": "scope", "steps": [{"find": "p"}, {"keep": "visible"}, {"nth": 2}]}
+    ]
+  },
+  "reads": {
+    "profile": ["profile.topCard", "profile.publicLink", "profile.name"],
+    "experience": ["experience.details", "experience.detailsTop", "experience.emptyAnchor", "experience.legacy", "experience.card", "experience.legacyCard", "experience.caption", "experience.roleDates", "experience.legacyCaption", "experience.heading"],
+    "profile_pdf": ["pdf.clickable", "pdf.elsewhere", "pdf.menuItem"],
+    "company_people": ["company.heading", "company.header"],
+    "company_about": ["about.name", "about.facts", "about.overview"],
+    "company_search": ["company.primary", "company.card", "company.cardNested", "company.cardName", "company.cardSubtitle", "company.notResults"],
+    "people_search": ["search.primary", "hr.card", "hr.cardNested", "hr.cardName", "hr.cardTitle", "hr.cardPlace", "hr.person.first", "hr.person.link", "hr.person.name", "hr.person.title", "hr.person.place", "hr.toolbar", "search.pageList"],
+    "recruiter": ["search.card.standard", "search.card.lite", "search.card.recruiter", "search.cardName", "profile.topCard", "profile.publicLink", "profile.name"],
+    "job_search": ["jobs.list", "jobs.modernCard", "jobs.modernCardFor", "jobs.card", "jobs.cardTitle", "jobs.cardCompany", "jobs.cardLocation", "jobs.header"],
+    "job_ad": ["job.panel", "job.title", "job.company", "job.location", "job.description", "job.descriptionAnywhere", "job.posted", "job.postedAgo", "job.workspace", "job.about", "job.verified", "job.notHeader"]
   }
 }

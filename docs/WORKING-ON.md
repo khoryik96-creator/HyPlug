@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Contacts and companies: choose the columns shown, sort by a column (next free minor at merge)
+### Contacts and companies: choose the columns shown, sort by a column; a rejection's reason optional (provisional 1.265.0)
 - Who: Claude (account B), session "brave-thompson"
 - Branch: claude/list-columns-sort
-- Touches: contacts and companies contracts (a sort and offset on their lists), db/queries/contacts.sql and companies.sql (their ORDER BY), contacts and companies modules' list; web/src/components/ContactTable.tsx, pages/CompanyList.tsx, a shared column chooser beside them (no migration: the columns shown are kept in the browser, as their order already is)
+- Touches: contacts and companies contracts (a sort and offset on their lists), db/queries/contacts.sql and companies.sql (their ORDER BY), contacts and companies modules' list; web/src/components/ContactTable.tsx, pages/CompanyList.tsx, listColumns.tsx beside them (the columns shown are kept in the browser); pipeline: CheckMove takes no reason as well, ApplicationCard's close forms, **migration 00355** (application_reason_when_closed relaxed; 00353 is the recorded calls', 00354 and 1.264.0 the companion's pull request 262)
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "for companies and contacts, can i also choose what to see/hide ... and i also want sorting features"). Notes without Kind, the call tabs and the coloured circles are merged (1.263.0).
-- Next: build, tests, screenshots, review, merge when green.
+- State: built, screenshots taken, CI green (owner's asks: "choose what to see/hide ... sorting features"; "rejecting candidate needs a reason ... make it optional")
+- Next: merge right after pull request 262 (00354) is on main, so the migrations reach a server in order; then remove this entry.
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
@@ -42,12 +42,4 @@ How to write an entry (newest at the top, one per task):
 - Started: 23 Dec 2026    Last update: 24 Dec 2026
 - State: built; what the first blind testers found is being fixed, new unseen pages are being drawn for the last test
 - Next: run the unseen pages, review, fixes, PR after the self-healing one.
-
-### LinkedIn companion heals itself smarter (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/companion-self-heal
-- Touches: extension/linkedin-companion (linkedinfind.js, pagesample.js, pagelocations.js, readers), companion module (fixes, samples, page locations), ai companion_fix job, Settings › LinkedIn companion
-- Started: 22 Dec 2026    Last update: 24 Dec 2026
-- State: pull request 262 (1.264.0, companion 1.26.0, migration 00354), green; a last look and a rehearsal of the update are running
-- Next: what the last look finds, merge, server update tonight (24 Dec); then the companion's version goes to the Chrome Web Store by itself.
 

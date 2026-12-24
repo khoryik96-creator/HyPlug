@@ -24,6 +24,11 @@ number is not the top one here.
 - When many calls end at the same time, nobody's notes wait behind a colleague's any more: the AI starts on each call at once, and so it does on its summary, on Bola's answers and on the emails it writes for you.
 - If HyPlug updates while your call is being sorted, or while a note or email you said aloud is being tidied, it now finishes by itself and you stay signed in. Longer notes can be saved too: a screening call's may hold 30,000 characters (10,000 before).
 
+## 1.264.0
+
+- When LinkedIn changes a page and the companion can no longer read it, HyPlug finds a fix by itself, tries it with your team's companions and keeps it only if reads work again. Owners and admins are told in the bell, can press Undo, and choose how far it goes in Settings › LinkedIn companion.
+- Update the companion to 1.26.0 to get this. It also checks what it read first, so a company is never saved as "Overview", and reads company pages and Find HR's results even when LinkedIn redraws them. A fix changes only where it looks, never what it clicks or sends.
+
 ## 1.263.0
 
 - Notes have no Kind to choose any more. A candidate's call opens with small tabs: Summary, Salary details and Full call (the whole call now sits under its call, not in a row of its own), and the Screening calls box above the notes is gone.

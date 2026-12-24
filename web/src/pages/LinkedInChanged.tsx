@@ -1,38 +1,63 @@
 // "LinkedIn changed <read>" (1.207.0), for owners and admins in Settings ›
 // LinkedIn companion and on Problems: a read that failed sent a private page
 // sample (no names, no numbers). "Copy page sample" copies it as HTML for a
-// developer; "Suggest a fix" asks the agency's AI for new selectors, which
-// HyPlug checks against the sample before showing them ("Find HR result
-// cards: 0 found → 10 found in the sample"). Apply puts them over the
-// server's page locations for every companion of the agency; Undo takes them
-// back. When no selector can fix it, it says so. The newest failure comes first,
-// marked Latest; those of companions older than the newest one in use are folded
-// below, as updating those companions comes before copying or fixing them, but
-// never one with a fix in force or to decide on: it works on every companion (1.254.1).
+// developer; "Suggest a fix" has HyPlug find a new way to read the page,
+// checked on every page kept of that read before it is shown ("Find HR
+// result cards: 0 found → 10 found"). Apply gives it to every companion of
+// the agency; Undo takes it back. Since 1.264.0 HyPlug also looks for a fix by
+// itself and tries a sure one (SelfHealSetting.tsx): the trial is shown with
+// its reads, to keep now or stop, and what became of it. When nothing can fix
+// it, it says so. The newest failure comes first, marked Latest; those of
+// companions older than the newest one in use are folded below, as updating
+// those companions comes before copying or fixing them, but never one with a fix
+// in force, being tried or to decide on: it works on every companion (1.254.1).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { companionAtLeast } from "../companion";
+import { AiError } from "../components/AiError";
 import { copyText } from "../components/CopyButton";
 import { formatWhen, timeAgo } from "../labels";
-import { companionActionsKey, companionActionsQuery, placeName, readName, sampleHtml } from "./companionReads";
+import { companionActionsKey, companionActionsQuery, readName, sampleHtml } from "./companionReads";
+import { Changes, FixEvidence } from "./FixEvidence";
 import "./linkedin-changed.css";
 
 type Fix = Schemas["CompanionFix"];
 type Read = Schemas["CompanionReadCount"];
 
-/** A fix still to show: being suggested, to decide on, with nothing to apply, or applied (to undo). */
-const SHOWN = new Set<Fix["status"]>(["suggesting", "ready", "no_fix", "failed", "applied"]);
+/** A fix still to show: being suggested or tried, to decide on, with nothing to apply, or applied (to undo). */
+const SHOWN = new Set<Fix["status"]>(["suggesting", "ready", "trial", "no_fix", "failed", "applied"]);
+/** One HyPlug took back by itself (it has a reason) is said for a week, not one a newer fix replaced. */
+const SAID_FOR = 7 * 86_400_000;
+
+function shown(f: Fix): boolean {
+  if (SHOWN.has(f.status)) return true;
+  const takenBack = f.status === "rolled_back" || (f.status === "undone" && Boolean(f.reason) && !f.reason?.startsWith("Replaced"));
+  return takenBack && Boolean(f.decidedAt) && Date.now() - new Date(f.decidedAt ?? "").getTime() < SAID_FOR;
+}
+
+/** At least one time in 5: some people see a change first; one slow page among many is not one. */
+const often = (failed: number, worked: number) => failed > 0 && failed * 5 >= worked + failed;
+/** A read LinkedIn's change broke, with a sample kept: in the last 7 days, or today and yesterday (a week of good reads does not hide it). */
+const broken = (r: Read) => Boolean(r.sampleAt) && (often(r.failed, r.worked) || often(r.recentFailed, r.recentWorked));
 
 const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.";
+/** Only an older companion trips over the page (the server's ReasonCompanion): nothing for a developer. */
+const forTheCompanion = (f: Fix) => f.reason?.startsWith("An older LinkedIn companion") ?? false;
+const whyNone = (f: Fix) => (f.status === "failed" ? "The AI could not suggest a fix." : forTheCompanion(f) ? "Update the LinkedIn companion." : NO_SAFE_FIX);
+
+/** How often it failed: in the week, or since yesterday when only that says something is wrong. */
+const failedOften = (r: Read) => (often(r.failed, r.worked) || !often(r.recentFailed, r.recentWorked)
+  ? `${String(r.failed)} of the last ${String(r.worked + r.failed)} reads failed`
+  : `${String(r.recentFailed)} of the ${String(r.recentWorked + r.recentFailed)} reads since yesterday failed`);
 
 interface Changed { read: string; version: string; count?: Read; fixes: Fix[] }
 
 /** When it last failed, or a fix for it was last asked for. */
 const lastSeen = (c: Changed) => Date.parse(c.count?.lastFailedAt ?? c.count?.sampleAt ?? c.fixes[0]?.askedAt ?? "") || 0;
 
-/** Each read and companion version that failed with a sample kept, or has a fix to show: the latest failure first, each with its newest fix first. */
+/** Each read and companion version LinkedIn's change broke, or with a fix to show: the latest failure first, each with its newest fix first. */
 export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
   const byKey = new Map<string, Changed>();
   const of = (read: string, version: string) => {
@@ -41,8 +66,8 @@ export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
     if (!c) { c = { read, version, fixes: [] }; byKey.set(key, c); }
     return c;
   };
-  for (const r of data.reads) if (r.sampleAt && r.failed > 0) of(r.read, r.companionVersion).count = r;
-  for (const f of data.fixes) if (SHOWN.has(f.status)) of(f.read, f.companionVersion).fixes.push(f);
+  for (const r of data.reads) if (broken(r)) of(r.read, r.companionVersion).count = r;
+  for (const f of data.fixes) if (shown(f)) of(f.read, f.companionVersion).fixes.push(f);
   for (const c of byKey.values()) {
     c.count ??= data.reads.find((r) => r.read === c.read && r.companionVersion === c.version);
     c.fixes.sort((a, b) => b.askedAt.localeCompare(a.askedAt));
@@ -50,8 +75,9 @@ export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
   return [...byKey.values()].sort((a, b) => lastSeen(b) - lastSeen(a));
 }
 
-/** A fix in force, being suggested or waiting for Apply: never folded away, whatever companion it was made on. */
-const fixOpen = (c: Changed) => c.fixes.some((f) => f.status === "suggesting" || f.status === "ready" || f.status === "applied");
+/** A fix in force, being tried, suggested or waiting for Apply: never folded away, whatever companion it was made on. */
+const OPEN = new Set<Fix["status"]>(["suggesting", "ready", "trial", "applied"]);
+const fixOpen = (c: Changed) => c.fixes.some((f) => OPEN.has(f.status));
 
 /** The newer of two companion versions. */
 const newer = (a: string, b: string) => (companionAtLeast(b, a) ? b : a);
@@ -68,13 +94,13 @@ export function LinkedInChanged({ latest = __COMPANION_VERSION__ }: { latest?: s
   const old = changed.filter((c) => !companionAtLeast(c.version, inUse) && !fixOpen(c));
   const current = changed.filter((c) => !old.includes(c));
   const newestFailure = current.find((c) => (c.count?.failed ?? 0) > 0);
-  const failedOnNewest = reads.some((r) => r.failed > 0 && companionAtLeast(r.companionVersion, inUse));
+  const failedOnNewest = reads.filter((r) => r.failed > 0 && companionAtLeast(r.companionVersion, inUse));
   return (
     <section className="panel linkedin-changed" aria-labelledby="linkedin-changed">
       <h3 id="linkedin-changed">LinkedIn changed a page</h3>
       <p className="muted small">
         A read that failed sent a private sample of the page: no names, no numbers, only LinkedIn&apos;s own words and the page&apos;s
-        shape. The AI can suggest new places to look, checked against the sample before you see them.
+        shape. HyPlug finds a new way to read it and checks it on every page kept before you see it.
       </p>
       {!companionAtLeast(inUse, latest) && (
         <p className="small">
@@ -84,9 +110,11 @@ export function LinkedInChanged({ latest = __COMPANION_VERSION__ }: { latest?: s
       )}
       {!current.some((c) => companionAtLeast(c.version, inUse)) && (
         <p className="small">
-          {failedOnNewest
-            ? `Reads failed on companion ${inUse} too, the newest in use, with no page sample kept to copy.`
-            : `Nothing has failed on companion ${inUse}, the newest in use, in the last 7 days.`}
+          {failedOnNewest.length === 0
+            ? `Nothing has failed on companion ${inUse}, the newest in use, in the last 7 days.`
+            : failedOnNewest.every((r) => r.sampleAt)
+              ? `On companion ${inUse}, the newest in use, a read fails only now and then.`
+              : `Reads failed on companion ${inUse} too, the newest in use, with no page sample kept to copy.`}
         </p>
       )}
       {current.map((c) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} newest={c === newestFailure} />)}
@@ -120,7 +148,7 @@ function ChangedRead({ changed, newest = false }: { changed: Changed; newest?: b
       setSaid(e instanceof Error ? e.message : "The page sample could not be loaded.");
     }
   };
-  const busy = fixes.some((f) => f.status === "suggesting" || f.status === "ready") || suggest.isPending;
+  const busy = fixes.some((f) => f.status === "suggesting" || f.status === "ready" || f.status === "trial") || suggest.isPending;
   const hasSample = Boolean(count?.sampleAt);
   return (
     <article className="linkedin-changed-read" aria-label={`LinkedIn changed ${readName(read)}`}>
@@ -129,7 +157,7 @@ function ChangedRead({ changed, newest = false }: { changed: Changed; newest?: b
       </h4>
       {count && (
         <p className="small">
-          {count.failed} of the last {count.worked + count.failed} reads failed
+          {failedOften(count)}
           {count.lastFailedAt && <>, the last on {formatWhen(count.lastFailedAt)}</>}
           {count.sampleAt && <>; page sample kept <span title={formatWhen(count.sampleAt)}>{timeAgo(count.sampleAt)}</span></>}.
         </p>
@@ -147,74 +175,80 @@ function ChangedRead({ changed, newest = false }: { changed: Changed; newest?: b
   );
 }
 
+/** "10:20" today, else with the day. */
+const since = (iso: string) => new Date(iso).toDateString() === new Date().toDateString()
+  ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : formatWhen(iso);
+
+/** "14 reads worked, 1 failed" with the fix, of the read it is for. */
+function readsWith(fix: Fix): string {
+  const r = fix.trial?.reads.find((x) => x.read === fix.read);
+  if (!r || r.worked + r.failed + r.fellBack === 0) return "no reads yet";
+  const bad = r.failed + r.fellBack;
+  return `${String(r.worked)} ${r.worked === 1 ? "read" : "reads"} worked, ${String(bad)} failed`;
+}
+
+type Decision = Schemas["CompanionFixDecision"]["decision"];
+
 function FixView({ fix }: { fix: Fix }) {
   const queryClient = useQueryClient();
   const decide = useMutation({
-    mutationFn: async (decision: Schemas["CompanionFixDecision"]["decision"]) =>
+    mutationFn: async (decision: Decision) =>
       unwrap(await api.POST("/v1/companion/fixes/{fixId}/decision", { params: { path: { fixId: fix.id } }, body: { decision } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: companionActionsKey }),
   });
-  const buttons = (...which: { decision: Schemas["CompanionFixDecision"]["decision"]; label: string }[]) => (
-    <p className="linkedin-changed-buttons">
-      {which.map((b) => (
-        <button key={b.decision} type="button" className={b.decision === "apply" ? "primary" : undefined} disabled={decide.isPending} onClick={() => { decide.mutate(b.decision); }}>{b.label}</button>
-      ))}
-    </p>
+  const button = (decision: Decision, label: string) => (
+    <button key={decision} type="button" className={decision === "apply" ? "primary" : undefined} disabled={decide.isPending}
+      onClick={() => { decide.mutate(decision); }}>{label}</button>
   );
-  const error = decide.isError && <p className="error" role="alert">{decide.error.message}</p>;
+  const mine = fix.origin === "auto" && <> <span className="badge linkedin-fix-auto">Found by HyPlug</span></>;
+  const box = (tone: string, ...children: ReactNode[]) => (
+    <div className={`linkedin-fix ${tone}`}>
+      {children.map((c, i) => <Fragment key={i}>{c}</Fragment>)}
+      {decide.isError && <p className="error" role="alert">{decide.error.message}</p>}
+    </div>
+  );
   switch (fix.status) {
     case "suggesting":
-      return <p className="muted" role="status">The AI is looking for a fix, checked against the page sample…</p>;
+      return <p className="muted" role="status">Looking for a fix, checked on every page kept of this read…{mine}</p>;
     case "ready":
-      return (
-        <div className="linkedin-fix">
-          <p><strong>Suggested fix</strong>, checked against the page sample:</p>
-          <Changes changes={fix.changes} />
-          {buttons({ decision: "apply", label: "Apply" }, { decision: "dismiss", label: "Dismiss" })}
-          {error}
-        </div>
-      );
+      return box("ready",
+        <p><strong>Suggested fix</strong>{mine}</p>,
+        <FixEvidence fix={fix} />,
+        fix.note && <p className="linkedin-fix-note">{fix.note}</p>,
+        <Changes changes={fix.changes} />,
+        <p className="linkedin-changed-buttons">{button("apply", "Apply")}{button("dismiss", "Dismiss")}</p>);
+    case "trial":
+      return box("trial",
+        <p>
+          <strong>Being tried{fix.trial && <> since <span title={formatWhen(fix.trial.startedAt)}>{since(fix.trial.startedAt)}</span></>}</strong> · {readsWith(fix)}{mine}
+        </p>,
+        <p className="small muted">Kept by itself once the read has worked with it for an hour, taken back if it does not.</p>,
+        <FixEvidence fix={fix} />,
+        <Changes changes={fix.changes} />,
+        <p className="linkedin-changed-buttons">{button("apply", "Keep it now")}{button("undo", "Stop")}</p>);
     case "applied":
-      return (
-        <div className="linkedin-fix applied">
-          <p>
-            <strong>Fix applied</strong>{fix.decidedAt && <> on {formatWhen(fix.decidedAt)}</>}: every companion of the agency uses it within the
-            hour. If a read still fails, undo it.
-          </p>
-          <Changes changes={fix.changes} />
-          {buttons({ decision: "undo", label: "Undo" })}
-          {error}
-        </div>
-      );
+      return box("applied",
+        <p>
+          <strong>{fix.origin === "auto" && fix.trial ? "Fix kept" : "Fix applied"}</strong>{fix.decidedAt && <> on {formatWhen(fix.decidedAt)}</>}: every companion of the agency uses it within the
+          hour. If a read still fails, undo it.{mine}
+        </p>,
+        <FixEvidence fix={fix} />,
+        <Changes changes={fix.changes} />,
+        <p className="linkedin-changed-buttons">{button("undo", "Undo")}</p>);
+    case "rolled_back":
+    case "undone":
+      return box("none",
+        <p>
+          <strong>{fix.status === "undone" ? "Fix taken back" : `Fix stopped (${readsWith(fix)})`}</strong>{fix.decidedAt && <> on {formatWhen(fix.decidedAt)}</>}: the
+          companion reads the page as before.{mine}
+        </p>,
+        fix.reason && <p className="small muted">{fix.reason}</p>);
     case "no_fix":
     case "failed":
     case "dismissed":
-    case "undone":
-      return (
-        <div className="linkedin-fix none">
-          <p className="warning"><strong>{fix.status === "failed" ? "The AI could not suggest a fix." : NO_SAFE_FIX}</strong></p>
-          {fix.reason && <p className="small muted">{fix.reason}</p>}
-          {buttons({ decision: "dismiss", label: "Dismiss" })}
-          {error}
-        </div>
-      );
+      return box("none",
+        <p className="warning"><strong>{whyNone(fix)}</strong></p>,
+        fix.reason && <p className="small muted"><AiError text={fix.reason} /></p>,
+        <p className="linkedin-changed-buttons">{button("dismiss", "Dismiss")}</p>);
   }
-}
-
-/** "Find HR result cards: 0 found → 10 found in the sample", with the selectors folded for a developer. */
-function Changes({ changes }: { changes: Schemas["CompanionFixChange"][] }) {
-  return (
-    <ul className="linkedin-fix-changes">
-      {changes.map((c) => (
-        <li key={c.key}>
-          {placeName(c.key)}: {c.foundBefore} found → <strong>{c.foundAfter} found</strong> in the sample
-          <details className="small">
-            <summary>Where it looks</summary>
-            <p className="muted">Now: {c.before.map((s) => <code key={s}>{s}</code>)}</p>
-            <p>Suggested: {c.after.map((s) => <code key={s}>{s}</code>)}</p>
-          </details>
-        </li>
-      ))}
-    </ul>
-  );
 }
