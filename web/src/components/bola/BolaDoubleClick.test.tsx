@@ -22,24 +22,30 @@ async function openChat() {
   return { chat, said, body: chat.querySelector(".bola-chat-body") as HTMLElement, box: within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola"), folded: () => chat.classList.contains("min") };
 }
 
-/** Two quick clicks as a browser sends them; the second may land on something else than the first. */
-function twice(first: Element, second: Element = first, at = { clientX: 5, clientY: 5 }) {
-  [first, second].forEach((el, i) => { fireEvent.mouseDown(el, { ...at, detail: i + 1 }); fireEvent.mouseUp(el, { ...at, detail: i + 1 }); fireEvent.click(el, { ...at, detail: i + 1 }); });
-  fireEvent.doubleClick(second, { ...at, detail: 2 });
+type At = { clientX: number; clientY: number };
+/** Two quick clicks as a browser sends them; the second may land on something else than the first, and let go elsewhere than it went down. */
+function twice(first: Element, second: Element = first, at: At = { clientX: 5, clientY: 5 }, letGo: At = at) {
+  [first, second].forEach((el, i) => {
+    const up = i ? letGo : at;
+    fireEvent.mouseDown(el, { ...at, detail: i + 1 }); fireEvent.mouseUp(el, { ...up, detail: i + 1 }); fireEvent.click(el, { ...up, detail: i + 1 });
+  });
+  fireEvent.doubleClick(second, { ...letGo, detail: 2 });
 }
 
-/** The word a browser picks for a double click, and where it stands on the screen. */
-function picks(text: Element, box = { left: 40, right: 70, top: 100, bottom: 118 }) {
-  const range = document.createRange();
-  range.selectNodeContents(text);
-  range.getClientRects = () => [box] as unknown as DOMRectList;
+/** The words a browser picks for a double click, also for one beside them. */
+function picks(text: Node) {
   const picked = window.getSelection() as Selection;
-  picked.removeAllRanges(); picked.addRange(range);
+  picked.selectAllChildren(text);
   return picked;
 }
 
-beforeEach(() => { localStorage.removeItem("hyplug.bola.side"); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); window.getSelection()?.removeAllRanges(); });
+// jsdom draws nothing: the answer stands on two lines, the second one short.
+const LINES = [{ left: 40, right: 170, top: 100, bottom: 116 }, { left: 40, right: 90, top: 121, bottom: 137 }];
+beforeEach(() => {
+  localStorage.removeItem("hyplug.bola.side");
+  Range.prototype.getClientRects = function rects(this: Range) { return (this.toString() === ANSWER ? LINES : []) as unknown as DOMRectList; };
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); window.getSelection()?.removeAllRanges(); Reflect.deleteProperty(Range.prototype, "getClientRects"); });
 
 describe("a double click on Bola's open chat (1.261.15)", () => {
   it("folds it to its small bar: on its top, on an empty place among the messages and under the question box", async () => {
@@ -57,23 +63,52 @@ describe("a double click on Bola's open chat (1.261.15)", () => {
     expect(box.value, "what was being typed is still there").toBe("find Dana");
   });
 
-  it("picks a word where it stands on one, to copy it; on the empty place beside the words it folds", async () => {
+  it("picks a word on an answer's words, to copy it; on the empty place beside them it folds", async () => {
     const { said, folded } = await openChat();
     const picked = picks(said);
-    twice(said, said, { clientX: 55, clientY: 110 });
-    expect(folded()).toBe(false);
-    expect(picked.toString(), "still picked").toBe(ANSWER);
-    twice(said, said, { clientX: 300, clientY: 110 }); // the browser picks the nearest word here too
+    for (const [where, clientX, clientY] of [["on a word", 55, 110], ["on the end of a line's last letter", 171, 110], ["between two lines", 55, 118], ["on the short line", 85, 130]] as const) {
+      twice(said, said, { clientX, clientY });
+      expect(folded(), where).toBe(false);
+      expect(picked.toString(), `${where}: still picked`).toBe(ANSWER);
+    }
+    const cleared = vi.spyOn(picked, "removeAllRanges");
+    twice(said, said, { clientX: 140, clientY: 130 }); // beside the short line; the browser picks the nearest word here too
     expect(folded()).toBe(true);
-    expect(picked.toString(), "nothing stays picked").toBe("");
+    expect(cleared, "nothing stays picked").toHaveBeenCalledOnce();
   });
 
-  it("leaves buttons and the question box what they are", async () => {
-    const { chat, box, folded } = await openChat();
+  it("stays open while words are picked by drawing over them, wherever the mouse lets go", async () => {
+    const { said, body, folded } = await openChat();
+    const picked = picks(said);
+    twice(said, said, { clientX: 173, clientY: 110 }, { clientX: 178, clientY: 110 }); // from the line's last word just past its end
+    expect(folded()).toBe(false);
+    twice(body, body, { clientX: 260, clientY: 110 }, { clientX: 20, clientY: 150 }); // from beside the words, over them
+    expect(folded()).toBe(false);
+    expect(picked.toString()).toBe(ANSWER);
+  });
+
+  it("keeps the words picked on the page behind", async () => {
+    const { chat, folded } = await openChat();
+    const page = document.body.appendChild(document.createElement("p"));
+    page.textContent = "Notice period: two months";
+    const cleared = vi.spyOn(picks(page), "removeAllRanges");
+    twice(within(chat).getByText("Bola"));
+    expect(folded()).toBe(true);
+    expect(cleared).not.toHaveBeenCalled();
+    page.remove();
+  });
+
+  it("leaves buttons, links, fields and the question box what they are", async () => {
+    const { chat, body, box, folded } = await openChat();
     twice(within(chat).getByRole("button", { name: "Move to the bottom left" }));
     twice(box);
     twice(chat.querySelector(".bola-pill") as Element);
-    expect(folded()).toBe(false);
+    for (const tag of ["a", "label", "input", "select", "summary"]) { // as in a search's results or a benefits list
+      const own = body.appendChild(document.createElement(tag));
+      twice(own);
+      expect(folded(), tag).toBe(false);
+      own.remove();
+    }
   });
 
   it("stays open when the first of the two clicks was for something else", async () => {
@@ -84,5 +119,15 @@ describe("a double click on Bola's open chat (1.261.15)", () => {
     expect(folded()).toBe(true);
     twice(within(chat).getByText("Bola")); // the small bar: the first click opens the chat, the second lands on it
     expect(folded(), "a double click on the bar opens it, and it stays open").toBe(false);
+  });
+
+  it("stays open when a double tap on the ball opened it again, the tap's double click landing on the chat", async () => {
+    const { body, folded } = await openChat();
+    twice(body);
+    expect(folded()).toBe(true);
+    fireEvent.doubleClick(screen.getByRole("button", { name: /^Bola/ }));
+    expect(folded()).toBe(false);
+    fireEvent.doubleClick(body, { clientX: 5, clientY: 5, detail: 2 });
+    expect(folded()).toBe(false);
   });
 });
