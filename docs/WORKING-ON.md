@@ -52,11 +52,3 @@ How to write an entry (newest at the top, one per task):
 - State: built, joined with main 1.260.1, green; paused until the recorded calls leave room
 - Next: three reviews, fixes, PR.
 
-### JobAdder: bring in everyone in one press (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bring-in-all
-- Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
-- Started: 23 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's request): built, reviewed, fixed, green
-- Next: joins main after today's small patches, PR, merge, tonight's server update; provisional 1.262.0 and migration 00352.
-
