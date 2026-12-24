@@ -5938,7 +5938,7 @@ lets the owner cancel pending delivery, and opens the reviewed draft for edits
 or rescheduling. Outlook changes after scheduling require a fresh review.
 
 
-## Notes without Kind, a call's parts as tabs, coloured circles for contacts and companies (24 Dec 2026)
+## Notes without Kind, a call's parts as tabs, coloured circles for contacts and companies
 
 At the owner's ask ("kind dropdown not necessary"; "move full call to under
 screening call note, create like a mini tab ... summary, and salary details";
