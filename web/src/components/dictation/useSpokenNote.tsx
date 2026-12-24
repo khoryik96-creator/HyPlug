@@ -9,13 +9,13 @@ import { api, ApiError, unwrap } from "../../api/client";
 import { CheckIcon } from "../ActionIcons";
 import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
 import { useHoldPage } from "../keptPages";
+import { askUntil, START_MS, throughTrouble } from "./askAgain";
 
 const ASK_EVERY_MS = 1000;
 /** How long to wait for the notes: a long text (a recorded call) takes the AI minutes, as long as a call's notes. */
 export function tidyWaitMs(words: string): number {
   return words.length > 20000 ? 6 * 60 * 1000 : AI_WAIT_MS;
 }
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let lastRun = 0;
 
 type Step =
@@ -76,26 +76,25 @@ export function useSpokenNote(value: string, onValue: (v: string) => void): {
     void (async () => {
       let why: string | null = null;
       try {
-        const started = unwrap(await api.POST("/v1/dictations/sorts", { body: { text: words, sections: [], kind: "note" } }));
-        const until = Date.now() + tidyWaitMs(words);
-        for (;;) {
-          if (stopped()) return;
-          if (Date.now() > until) { why = "The AI took too long: kept as you said it."; break; }
-          await wait(ASK_EVERY_MS);
-          if (stopped()) return;
-          const s = unwrap(await api.GET("/v1/dictations/sorts/{sortId}", { params: { path: { sortId: started.id } } }));
-          if (stopped()) return; // Keep as said while it was asked
-          if (s.status === "failed") { why = `The AI could not tidy it (${s.error ?? "no reason given"}): kept as you said it.`; break; }
-          if (s.status !== "done") continue;
-          const notes = (s.other ?? "").trim();
-          if (!notes) { why = "The AI wrote nothing: kept as you said it."; break; }
+        const started = await throughTrouble(async () => unwrap(await api.POST("/v1/dictations/sorts",
+          { body: { text: words, sections: [], kind: "note" } })), stopped, START_MS);
+        const ask = async () => unwrap(await api.GET("/v1/dictations/sorts/{sortId}", { params: { path: { sortId: started.id } } }));
+        const written = await askUntil(ask, (s) => (s.status === "done" || s.status === "failed" ? s : undefined),
+          { every: ASK_EVERY_MS, giveUpMs: tidyWaitMs(words), gone: stopped });
+        if (written === "gone") return;
+        if (written === "late") why = "The AI took too long: kept as you said it.";
+        else if (written.got.status === "failed") why = `The AI could not tidy it (${written.got.error ?? "no reason given"}): kept as you said it.`;
+        else {
+          const notes = (written.got.other ?? "").trim();
           const now = latest.current;
-          const tidied = placeNotes(said, now, from, to, notes);
-          if (tidied === null) { why = "The words said were changed meanwhile: kept as they are."; break; }
-          run.current = 0;
-          onValue(tidied);
-          setStep({ kind: "tidied", spoken: now, tidied });
-          return;
+          const tidied = notes ? placeNotes(said, now, from, to, notes) : null;
+          if (tidied !== null) {
+            run.current = 0;
+            onValue(tidied);
+            setStep({ kind: "tidied", spoken: now, tidied });
+            return;
+          }
+          why = notes ? "The words said were changed meanwhile: kept as they are." : "The AI wrote nothing: kept as you said it.";
         }
       } catch (e) {
         // The AI off (or its limit used): the words stay as said, quietly.

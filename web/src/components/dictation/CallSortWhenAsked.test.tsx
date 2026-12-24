@@ -83,6 +83,22 @@ describe("a call written in first, sorted when asked", () => {
     expect(sentBody(sortAsked, 1)).toMatchObject({ text: said, kind: "call" });
   }, 20000);
 
+  it("gives up on an AI that does not answer in 6 minutes: the call can be sorted again", async () => {
+    browser();
+    const { sortAsked } = server(["Notice is one month."], false, () => "sorting");
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe("Notice is one month."); }, { timeout: 8000 });
+    fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(358_000); });
+    expect(screen.getByText(/Sorting into the boxes…/)).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByRole("alert").textContent).toBe("The AI is not answering: the full call is below; sort it again, or fill the boxes from it.");
+    expect(screen.getByRole("button", { name: /Sort the call again/ })).toBeTruthy();
+    expect(sortAsked).toHaveBeenCalledTimes(1);
+  }, 20000);
+
   it("may be saved without sorting once the call notes are emptied, not once the call's words are back", async () => {
     browser();
     server(["Notice is one month."], false);

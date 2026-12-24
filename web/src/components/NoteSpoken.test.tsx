@@ -1,12 +1,13 @@
 // A note said aloud on any record (a contact here): written by the AI as
 // short notes, Undo putting back the words as said; a call recorded into a
 // note of kind Call.
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { AI_WAIT_MS } from "./aiEmail/AiEmailHelp";
+import { away } from "./dictation/callFakes";
 import { placeNotes, putNotes, tidyWaitMs } from "./dictation/useSpokenNote";
 import { Timeline } from "./Timeline";
 
@@ -37,6 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   if (devices) Object.defineProperty(navigator, "mediaDevices", devices);
@@ -74,6 +76,7 @@ const asked = (id: string) => (api.GET as unknown as { mock: { calls: unknown[][
   .some(([path, o]) => path === "/v1/dictations/sorts/{sortId}" && (o as { params: { path: { sortId: string } } }).params.path.sortId === id);
 
 const note = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" });
+const go = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 async function speak() {
   fireEvent.click(await screen.findByRole("button", { name: "Speak the note" }));
@@ -180,6 +183,68 @@ describe("a note said aloud", () => {
     await waitFor(() => { expect(note().value).toBe(""); });
     fireEvent.change(note(), { target: { value: "Next note" } });
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("is written when HyPlug is away for 20 seconds meanwhile (an update), asked of the AI once", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let writing = true;
+    const post = server({ sort: () => Promise.resolve(done(NOTES, writing ? "sorting" : "done")) });
+    let down = false;
+    away(() => down);
+    renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
+    await speak();
+    await waitFor(() => { expect(asked("dso_1")).toBe(true); }, { timeout: 5000 });
+    down = true;
+    await go(10_000);
+    writing = false; // written while HyPlug is away
+    await go(10_000);
+    expect(screen.getByText(/Tidying what you said/), "the screen goes on as before").toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    down = false;
+    await go(1500); // asked every second
+    expect(screen.getByText("Tidied by AI")).toBeTruthy();
+    expect(note().value).toBe(NOTES);
+    expect(sortsAsked(post)).toBe(1);
+  });
+
+  it("is written when HyPlug is away for 40 seconds as it is sent to the AI; not sent after Keep as said", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const post = server();
+    let down = true;
+    away((path) => down && path === "/v1/dictations/sorts");
+    renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
+    await speak();
+    await waitFor(() => { expect(sortsAsked(post)).toBeGreaterThan(0); }, { timeout: 5000 });
+    await go(40_000);
+    expect(screen.getByText(/Tidying what you said/), "the screen goes on as before").toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    down = false;
+    await go(10_000); // tried every 15 seconds by now
+    expect(note().value).toBe(NOTES);
+
+    down = true;
+    const before = sortsAsked(post);
+    await speak();
+    await waitFor(() => { expect(sortsAsked(post)).toBe(before + 1); }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: "Keep as said" }));
+    down = false;
+    await go(10_000);
+    expect(sortsAsked(post), "nobody would read it, and it would be paid for").toBe(before + 1);
+    expect(note().value).toBe(`${NOTES} ${SAID}`);
+  });
+
+  it("stays as said when the AI does not answer in its time, saying so", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const post = server({ sort: () => Promise.resolve(done("", "sorting")) });
+    renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
+    await speak();
+    await waitFor(() => { expect(asked("dso_1")).toBe(true); }, { timeout: 5000 });
+    await go(AI_WAIT_MS - 5000);
+    expect(screen.getByText(/Tidying what you said/)).toBeTruthy();
+    await go(6000);
+    expect(screen.getByRole("alert").textContent).toContain("The AI took too long: kept as you said it.");
+    expect(note().value).toBe(SAID);
+    expect(sortsAsked(post)).toBe(1);
   });
 
   it("waits as long as for a call's notes when a recorded call is written", () => {

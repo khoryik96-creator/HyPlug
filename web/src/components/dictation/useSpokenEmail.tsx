@@ -15,13 +15,13 @@ import { maskNumbers, maskText, type Held, type Names, unmask, unmaskSubject } f
 import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
 import { useHoldPage } from "../keptPages";
 import { escapeHtml } from "../clientEmail/richText";
+import { askUntil, START_MS, throughTrouble } from "./askAgain";
 import { DictateButton } from "./Dictate";
 import { hasSignature, hasSpoken, markSpoken, nothingWritten, putTidied, sentences, unmarkSpoken } from "./spokenEmail";
 
 /** How long to wait for the tidied email before keeping the words as said: as long as the AI email help waits. */
 export const TIDY_WAIT_MS = AI_WAIT_MS;
 const ASK_EVERY_MS = 1500;
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Step =
   | { kind: "tidying"; id: string }
@@ -106,10 +106,11 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
 
   const tidy = async (text: string, id: string, whole: boolean) => {
     const opts = latest.current;
+    const gone = () => current.current !== id; // kept as said meanwhile, or the window closed
     try {
       // The sender's name is held back too: nothing goes before it is known (or cannot be).
       const signedIn = (me.data ?? (me.isError ? undefined : (await me.refetch()).data)) as Who;
-      if (current.current !== id) return;
+      if (gone()) return;
       const names: Names = { ...opts.names, me: opts.names.me ?? signedIn?.user?.name };
       const held: Held = new Map();
       const mask = (s: string) => maskNumbers(maskText(s, held, names, { spoken: true }), held);
@@ -117,32 +118,27 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
       const body: Schemas["AssistantEmailRequest"] = { mode: "improve", style, recipient: opts.recipient, draft: mask(sentences(text)) };
       if (opts.subject.trim()) body.subject = mask(opts.subject);
       if (opts.applicationId) body.applicationId = opts.applicationId;
-      const started = unwrap(await api.POST("/v1/assistant/email-drafts", { body }));
-      const until = Date.now() + TIDY_WAIT_MS;
-      for (;;) {
-        if (current.current !== id) return; // kept as said meanwhile
-        if (Date.now() > until) { keepAsSaid(id, "The AI took too long: kept as you said it."); return; }
-        await wait(ASK_EVERY_MS);
-        if (current.current !== id) return;
-        const d = unwrap(await api.GET("/v1/assistant/email-drafts/{draftId}", { params: { path: { draftId: started.id } } }));
-        if (d.status === "failed") { keepAsSaid(id, `The AI could not tidy it (${d.error ?? "no reason given"}): kept as you said it.`); return; }
-        if (d.status === "done" && !d.body) { keepAsSaid(id, "The AI wrote nothing: kept as you said it."); return; }
-        if (d.status === "done" && d.body) {
-          const now = latest.current;
-          if (!hasSpoken(now.html, id)) { keepAsSaid(id, null); return; } // the words were taken out
-          const spoken = unmarkSpoken(now.html, id);
-          const tidied = putTidied(now.html, id, unmask(d.body, held, names), whole);
-          current.current = null;
-          now.replace(tidied);
-          let subject: { was: string; set: string } | null = null;
-          if (whole && !now.subject.trim() && d.subject && now.setSubject) {
-            subject = { was: now.subject, set: unmaskSubject(d.subject, held, names) };
-            now.setSubject(subject.set);
-          }
-          setStep({ kind: "tidied", spoken, tidied, subject });
-          return;
-        }
+      const started = await throughTrouble(async () => unwrap(await api.POST("/v1/assistant/email-drafts", { body })), gone, START_MS);
+      const ask = async () => unwrap(await api.GET("/v1/assistant/email-drafts/{draftId}", { params: { path: { draftId: started.id } } }));
+      const written = await askUntil(ask, (d) => (d.status === "done" || d.status === "failed" ? d : undefined),
+        { every: ASK_EVERY_MS, giveUpMs: TIDY_WAIT_MS, gone });
+      if (written === "gone") return;
+      if (written === "late") { keepAsSaid(id, "The AI took too long: kept as you said it."); return; }
+      const d = written.got;
+      if (d.status === "failed") { keepAsSaid(id, `The AI could not tidy it (${d.error ?? "no reason given"}): kept as you said it.`); return; }
+      if (!d.body) { keepAsSaid(id, "The AI wrote nothing: kept as you said it."); return; }
+      const now = latest.current;
+      if (!hasSpoken(now.html, id)) { keepAsSaid(id, null); return; } // the words were taken out
+      const spoken = unmarkSpoken(now.html, id);
+      const tidied = putTidied(now.html, id, unmask(d.body, held, names), whole);
+      current.current = null;
+      now.replace(tidied);
+      let subject: { was: string; set: string } | null = null;
+      if (whole && !now.subject.trim() && d.subject && now.setSubject) {
+        subject = { was: now.subject, set: unmaskSubject(d.subject, held, names) };
+        now.setSubject(subject.set);
       }
+      setStep({ kind: "tidied", spoken, tidied, subject });
     } catch (e) {
       keepAsSaid(id, `The AI could not tidy it (${e instanceof Error ? e.message : "it failed"}): kept as you said it.`);
     }

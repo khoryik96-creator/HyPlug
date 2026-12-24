@@ -1,13 +1,14 @@
 // A recorded call goes on through an update of HyPlug: each part's recording
 // is kept in the browser until its words are in, sent again through a
 // restart (for a few minutes) and once more at End, and counted as lost only
-// when the server says it can never be read, or after all that.
+// when the server says it can never be read, or after all that. Sorting it
+// goes on through one too, and is asked of the AI once.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
-import { browser, fakeCallBrowser, Screen, server } from "./callFakes";
+import { away, browser, fakeCallBrowser, Screen, server } from "./callFakes";
 import { PART_MS } from "./useCallRecording";
 import { PASSING_MS, uploadPiece } from "./useDictation";
 
@@ -38,11 +39,12 @@ function uploadsByPart(down: (part: number) => Promise<Response> | null) {
   }) as typeof fetch);
 }
 
-async function record() {
-  renderWithClient(<Screen />);
+async function record(onSorted?: () => void) {
+  renderWithClient(<Screen onSorted={onSorted} />);
   fireEvent.click(screen.getByRole("button", { name: "Record call" }));
   await screen.findByRole("button", { name: "End" });
 }
+const go = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 describe("a recorded call through an update", () => {
   it("sends a part again while the server restarts (half a minute of bad gateways), and writes it in", async () => {
@@ -57,6 +59,21 @@ describe("a recorded call through an update", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(45_000); });
     await waitFor(() => { expect(box().value).toContain("So what made you look?"); });
     expect(screen.queryByText(/could not be written/)).toBeNull();
+  }, 20000);
+
+  it("tries a part every 2 seconds at first: its words are in as soon as the server is back", async () => {
+    browser();
+    server(["So what made you look?"], false);
+    let down = true;
+    uploadsByPart(() => (down ? badGateway() : null));
+    await record();
+    await go(PART_MS + 500); // sent, and refused
+    const first = uploads();
+    await go(8000);
+    expect(uploads() - first, "every 2 seconds").toBe(4);
+    down = false;
+    await go(3000); // a try 2 seconds after the last, then its words asked for
+    expect(box().value).toBe("So what made you look?");
   }, 20000);
 
   it("keeps a part the server could not take for minutes, and sends it again at End", async () => {
@@ -131,6 +148,55 @@ describe("a recorded call through an update", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     await waitFor(() => { expect(kept()).toBe("Part two."); }, { timeout: 8000 });
     expect(uploads()).toBeGreaterThan(tries);
+  }, 20000);
+
+  it("fills the boxes when the app is away for 20 seconds in the middle of a sort, asked of the AI once", async () => {
+    browser();
+    let sorting = true;
+    const { sortAsked } = server(["No growth since the merger."], false, () => (sorting ? "sorting" : "done"));
+    let down = false;
+    away(() => down);
+    const onSorted = vi.fn();
+    await record(onSorted);
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe("No growth since the merger."); }, { timeout: 8000 });
+    fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }));
+    await go(3000);
+    down = true;
+    await go(10_000);
+    sorting = false; // the AI's answer comes in meanwhile
+    await go(10_000);
+    expect(screen.getByText(/Sorting into the boxes…/), "the screen goes on as before").toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onSorted).not.toHaveBeenCalled();
+    down = false;
+    await go(1500); // asked every second
+    expect(onSorted).toHaveBeenCalledTimes(1);
+    expect(onSorted).toHaveBeenCalledWith({ sections: [{ key: "rfl", text: "No growth since the merger." }], other: "", rough: false });
+    expect(sortAsked).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/call sorted into the boxes/)).toBeTruthy();
+  }, 20000);
+
+  it("sorts the call when the app is away for 40 seconds as Sort is pressed", async () => {
+    browser();
+    const { sortAsked } = server(["No growth since the merger."], false);
+    let down = false;
+    away(() => down);
+    const onSorted = vi.fn();
+    await record(onSorted);
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe("No growth since the merger."); }, { timeout: 8000 });
+    down = true;
+    fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }));
+    await go(40_000);
+    expect(screen.getByText(/Sorting into the boxes…/), "the screen goes on as before").toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const tries = sortAsked.mock.calls.length;
+    down = false;
+    await go(10_000); // tried every 15 seconds by now
+    expect(onSorted).toHaveBeenCalledTimes(1);
+    expect(sortAsked, "sent once more, then not again").toHaveBeenCalledTimes(tries + 1);
+    expect(screen.queryByRole("alert")).toBeNull();
   }, 20000);
 
   it("asks the server to keep only a call's parts: a dictation or a question to Bola is never read again", async () => {
