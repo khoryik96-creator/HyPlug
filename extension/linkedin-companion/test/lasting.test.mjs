@@ -1,25 +1,10 @@
 // The second way of reading LinkedIn's pages (lasting*.js, 1.27.0), part by part: made-up pages written for each rule,
 // with no class, id or data attribute to go by. Whole pages, redrawn: drill/drill.test.mjs.
 import assert from 'node:assert/strict';
-import {readdirSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {read as source} from './bundle.mjs';
-import {jsdomTab} from './drill/stage.mjs';
-import {css, lookClasses} from './drill/tree.mjs';
-
-const FILES = ['linkedinwords.js', ...readdirSync(new URL('..', import.meta.url)).filter(f => /^lasting.*\.js$/.test(f)).sort()];
-const L = 'https://www.linkedin.com', classes = lookClasses(1);
-/** A page with this body, and the second way in it: ask(read, args), and look(expression) run beside it (L: its parts). */
-async function on(url, title, body) {
-  const tab = jsdomTab({url: L + url, classes, steps: [`<!doctype html><html><head><title>${title}</title><style>${css(classes)}</style></head><body>${body}</body></html>`]});
-  await tab.eval(FILES.map(source).join('\n;\n'));
-  return {ask: (read, args) => tab.run((r, a) => { const {lines, ...got} = globalThis.HyplugLasting.read(r, a); return got; }, read, args),
-    look: expression => tab.run(new Function(`const L = globalThis.HyplugLasting, page = L.look(); return ${expression};`))};
-}
-const people = ids => `/search/results/people/?currentCompany=${encodeURIComponent(JSON.stringify(ids))}`;
-const row = (...lines) => `<div>${lines.map(l => `<div>${l}</div>`).join('')}</div>`;
-const a = (href, words, more = '') => `<a href="${href}"${more}>${words}</a>`;
+import {FILES, L, a, classes, on, people, row} from './lastingtab.mjs';
 
 test('LinkedIn\'s addresses: who, which company, which job, which numbers; nothing else is one', async () => {
   const {look} = await on('/feed/', '', '');
@@ -59,7 +44,7 @@ test('a company\'s number: its own links alone, all of them agreeing', async () 
   assert.equal(await number(a(people(['1001']), '201-500 employees'), other(['3003'])), '1001', 'a related page\'s number is not its own');
   assert.match(await number('201-500 employees', other(['3003'])), /no link of its own/, 'and never stands in for it');
   assert.match(await number(a(people(['1001', '3003']), '201-500 employees')), /group/);
-  assert.equal(await number(a(people(['1001', '3003']), '201-500 employees') + a('/jobs/search/?f_C=1001', 'See all jobs')), '1001', 'among a group\'s, said alone elsewhere');
+  assert.match(await number(a(people(['1001', '3003']), '201-500 employees') + a('/jobs/search/?f_C=1001', 'See all jobs')), /nothing says/, 'a group\'s, and one of them in a link that says nothing of whose it is');
   assert.match(await number(a(people(['1001']), '201-500 employees') + a(people(['3003']), '4 connections work here')), /different numbers/);
 });
 

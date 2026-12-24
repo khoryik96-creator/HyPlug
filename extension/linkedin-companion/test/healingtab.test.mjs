@@ -108,12 +108,10 @@ test('a good fix is not held against a page still drawing: only the poll that re
 
 const COLUMN = `<div class="k3v9x1"><div><h2>Bluewater Logistics</h2></div><div>${row('Industry', '<p>Maritime Transportation</p>')}</div></div>`;
 
-test('with the top card gone, another company\'s column first on the page is never read as the company asked for: failed, nothing given', async () => {
+test('with the top card gone and another company\'s column first on the page, the company asked for is read (lasting.js), never the other', async () => {
   const renamed = TOP.replace('pages.topCard', 'org.headerCard');
   const c = companion({html: () => about(renamed).replace('<main>', `<main>${COLUMN}`)});
-  assert.match(String((await c.read()).error), /could not read for sure/);
-  await settle(20);
-  assert.deepEqual(c.told.at(-1).reads, [{read: 'company_about', worked: 0, failed: 1}]);
+  assert.deepEqual(values(await c.read()), READ);
   // Only its own name to find: read, rescued.
   const alone = companion({html: () => about(renamed)});
   assert.deepEqual(values(await alone.read()), READ);

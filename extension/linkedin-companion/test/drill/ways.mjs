@@ -6,8 +6,7 @@
 //   own is kept). What the worker does to a value afterwards (companyreads.js, worker.js, jobsearch.js) is done here
 //   too. live.mjs reads the same pages through the real worker, to hold this to it.
 // - second: the second, independent way. SECOND says how it is asked; null until it is built.
-// - both: what the companion does (secondway.js): today's way, the second where today's gives nothing, and an answer of
-//   today's held against the second's (weigh).
+// - both: what the companion does: secondway.js itself, run on the drill's page in place of a tab.
 //
 // way(tab, page) → {value, doubted?, rescued?, by?} or {refused: why}, with polls and (profile_pdf) pressed.
 import vm from 'node:vm';
@@ -54,7 +53,7 @@ export const ASK = {
 };
 const REDRAWS = 2;
 const pressed = tab => call(tab, function pressedSoFar() { return globalThis.__drill.pressed; });
-const same = () => { let before = '', n = 0; return v => { const now = JSON.stringify(v); n = now === before ? n + 1 : 1; before = now; return n >= SAME; }; };
+const same = () => { let before = '', n = 0; return v => { const now = JSON.stringify(v); n = now === before ? n + 1 : 1; before = now; return n >= (v.open ? 2 * SAME : SAME); }; };
 
 /** Puts files into the page and polls (n) until answer(value, n) gives an outcome, drawing the page's next step before each poll. */
 async function polled(tab, page, files, polls, one) {
@@ -86,7 +85,7 @@ export async function today(tab, page, also = []) {
     if (ask.answers && !ask.answers(v)) return {done: {refused: 'unclear'}};
     const why = checks.hyplugReadChecks.right(ask.kind || page.read, v);
     if (why && (took.rescued || took.served)) return {done: {refused: why}};
-    return {done: {value: ask.finish ? ask.finish(v) : v, ...(why ? {doubted: why} : {}), ...(took.rescued ? {rescued: true} : {})}};
+    return {done: {value: ask.finish ? ask.finish(v) : v, raw: v, ...(why ? {doubted: why} : {}), ...(took.rescued ? {rescued: true} : {})}};
   });
   return page.read === 'profile_pdf' ? withPresses(tab, got) : got;
 }
@@ -99,7 +98,7 @@ export async function second(tab, page) {
   // Pressed, not read: today's steps, held to the profile's own top part as the second way knows it (pdf.js).
   if (page.read === 'profile_pdf') return today(tab, page, SECOND.files);
   const ask = ASK[page.read], settled = same();
-  return polled(tab, page, bundle(...SECOND.files), SAME + 1, async n => {
+  return polled(tab, page, bundle(...SECOND.files), 2 * SAME + 1, async n => {
     const v = await SECOND.poll(tab, page, n);
     if (v?.refused) return {why: v.refused};
     if (!v || v.loading || !settled(v)) return {why: v?.why || 'still loading'};
@@ -108,32 +107,29 @@ export async function second(tab, page) {
 }
 
 /**
- * What the worker does (secondway.js): today's answer held against the second way's, on the page as it was then and,
- * where they differ, on the page whole; where today's gives none, the second's. open(): a tab with the page as it was, whole.
+ * What the companion does: secondway.js itself, its looks into a tab taken in this one. Today's answer goes through
+ * settle(); where today's gives none, a rescuer looks at the page as it was left.
  */
-export async function both(tab, page, open) {
+export async function both(tab, page) {
   if (page.read === 'profile_pdf') return today(tab, page, SECOND.files);
-  const first = await today(tab, page), whole = page.steps.length > 1 ? {...page, steps: page.steps.slice(-1)} : page;
-  if (first.value) { // one look at the page as today's reader answered on it: the same, or not sure, is today's answer
-    await tab.eval(bundle(...SECOND.files));
-    const glance = await SECOND.poll(tab, page);
-    const agree = glance?.refused ? !first.doubted : !!glance && !glance.loading && checks.hyplugSecondWay.weigh(page.read, first.value, glance, page.asked).by === 'today';
-    if (agree) return {...first, value: checks.hyplugSecondWay.weigh(page.read, first.value, null).value};
+  const ask = ASK[page.read], kind = ask.kind || page.read, spec = {read: page.read, args: page.asked}, ways = checks.hyplugSecondWay;
+  const first = await today(tab, page), out = v => (ask.finish ? ask.finish(v) : v);
+  // The page goes on being drawn as the worker waits between two looks.
+  const rest = first.value ? page.steps.slice(first.polls) : [];
+  const next = async () => { if (rest.length) { await tab.draw(rest.shift()); await tab.run(stage, NOW); } };
+  checks.chrome = {scripting: {executeScript: async ({func, args = [], files}) => (files ? [await tab.eval(bundle(...files))] : [{result: await tab.run(func, ...args)}])}};
+  checks.pause = next;
+  if (!first.value) {
+    const second = ways.rescuer(kind, spec, 0);
+    for (let n = 0; n < 2 * ways.SAME + 2; n++) { const value = await second.look(tab, null); if (value) return {value: out(value), rescued: true, by: 'second', polls: first.polls}; }
+    return first;
   }
-  const again = await open(whole);
-  try {
-    const wrong = value => checks.hyplugSecondWay.wrong(ASK[page.read].kind || page.read, value, page.asked);
-    if (!first.value) { const got = await second(again, whole); return got.value && !wrong(got.value) ? got : first; }
-    // The page as it is by then, read once more by today's reader, as settle() does.
-    let now = first;
-    if (page.steps.length > 1) { const later = await open(whole); try { now = await today(later, whole); } finally { await later.close(); } }
-    const mine = now.value ? now : first;
-    const other = await second(again, whole), ask = ASK[page.read];
-    if (!other.value) return other.partial ? {refused: other.refused} : {...mine, value: checks.hyplugSecondWay.weigh(page.read, mine.value, null).value};
-    const {by, value} = checks.hyplugSecondWay.weigh(page.read, mine.value, other.value, page.asked);
-    if (by === 'today') return mine;
-    if (by === 'neither') return {refused: 'the two ways do not agree'};
-    return wrong(value) ? mine : {value: ask.finish ? ask.finish(value) : value, rescued: true, by: 'second'};
-  } finally { await again.close(); }
+  const again = async () => { const v = await ask.poll(tab, page.asked, 20); return !v || v.loading || v.failed || v.blocked ? null : v; };
+  const got = await ways.settle(tab, kind, spec, first.raw, again);
+  if (got.by === 'neither') return {refused: 'the two ways do not agree', polls: first.polls};
+  if (got.value.unread && !got.value.roles.length) return {refused: 'a role held now is there, and was not read for sure', polls: first.polls};
+  if (got.by === 'second') return {value: out(got.value), rescued: true, by: 'second', polls: first.polls};
+  const why = checks.hyplugReadChecks.right(kind, got.value) || (got.differs ? 'the second way differs' : '');
+  return {value: out(got.value), polls: first.polls, ...(first.rescued ? {rescued: true} : {}), ...(why ? {doubted: why} : {})};
 }
 export const WAYS = {today: (tab, page) => today(tab, page), second, both};

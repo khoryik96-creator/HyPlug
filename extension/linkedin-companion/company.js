@@ -17,6 +17,7 @@
   // recipes and their checks are put in with this (worker.js). Without them (an older copy in the tab) the code reads.
   const recipes = () => !!globalThis.HyplugRecipe && !!globalThis.HyplugPlaces && !!globalThis.HyplugFind.first;
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
+  const suggested = (scope, items) => globalThis.HyplugWords?.suggested?.(scope, items) || (() => false); // linkedinwords.js
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
 
@@ -68,8 +69,9 @@
   // (the first line under each heading; "Company size" has a second line
   // with members on LinkedIn, which is left out).
   function facts(root) {
-    const out = {};
+    const out = {}, offered = suggested(root, [...root.querySelectorAll('dl, p')].filter(n => n.tagName === 'DL' || aboutLabels.has(text(n).toLowerCase())));
     for (const list of root.querySelectorAll('dl')) {
+      if (offered(list)) continue; // another company's, LinkedIn suggests it
       let label = '';
       for (const el of list.children) {
         if (el.tagName === 'DT') label = text(el).toLowerCase();
@@ -81,7 +83,7 @@
     // size", "51-200 employees", never the members link after it). Only in the page's own column, never the side one.
     for (const label of root.querySelectorAll('p')) {
       const key = text(label).toLowerCase();
-      if (!aboutLabels.has(key) || key in out || !visible(label) || label.closest(aside)) continue;
+      if (!aboutLabels.has(key) || key in out || !visible(label) || label.closest(aside) || offered(label)) continue;
       let part = label;
       for (let up = 0; up < 3 && part.parentElement && part.parentElement !== root && !part.nextElementSibling; up++) part = part.parentElement;
       const value = [...(part.nextElementSibling?.querySelectorAll('p') || [])].find(visible);
@@ -110,9 +112,9 @@
   // Of two such lists (another company's facts in a column of their own), those nearest near: the company's name, or its overview.
   function aboutFacts(main, near) {
     if (!recipes()) return facts(main);
-    const out = {};
-    for (const {label, value} of globalThis.HyplugFind.pairs(main, 'about.facts', near)) {
-      if (aboutLabels.has(label) && !(label in out) && text(value)) out[label] = text(value);
+    const out = {}, pairs = globalThis.HyplugFind.pairs(main, 'about.facts', near), offered = suggested(main, pairs.map(p => p.value));
+    for (const {label, value} of pairs) {
+      if (aboutLabels.has(label) && !offered(value) && !(label in out) && text(value)) out[label] = text(value);
     }
     return out;
   }
@@ -166,7 +168,8 @@
     const scope = primary || main;
     // Any list counts only inside the results region (the side rail is outside it), as the people search reads.
     const selector = css('company.card') + (primary ? ', ' + css('company.cardNested') : '');
-    const cards = scope ? [...scope.querySelectorAll(selector)].filter(n => visible(n) && !n.parentElement?.closest(selector)) : [];
+    const found = scope ? [...scope.querySelectorAll(selector)].filter(n => visible(n) && !n.parentElement?.closest(selector)) : [];
+    const offered = found.length ? suggested(scope, found) : null, cards = found.filter(n => !offered(n)); // under "People also viewed" (1.27.0): no result
     const problem = issue(!cards.length);
     if (problem) return {blocked: problem};
     const keywords = new URLSearchParams(location.search).get('keywords');

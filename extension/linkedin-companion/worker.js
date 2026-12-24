@@ -275,12 +275,13 @@ async function profile(op, args) {
   if (op.cancelled) throw safeError('The check was stopped. Nothing more was saved.');
   op.second = {read: 'experience', args: {url: args.url, left: ''}, empty: v => !v.roles?.length};
   op.nothing = v => !v?.roles?.length; // none found with one of HyPlug's fixes: the companion's own way looks too (readtab.js)
-  const {roles} = await withTab(op, args.url + '/details/experience/', async tabId => {
+  const {roles, unread} = await withTab(op, args.url + '/details/experience/', async tabId => {
     const found = await currentRoles(tabId, args.url, '', op);
     // The Experience page can draw its roles after the page loads: wait a little for them.
     return found.length || ++op.rolePolls > 12 ? {roles: found} : {loading: true};
   });
-  return {url: args.url, name, roles: shownRoles(roles)};
+  // unread: a role they hold now is there, and neither way could read it for sure (1.27.0): never told as none.
+  return {url: args.url, name, roles: shownRoles(roles), ...(unread && !roles.length ? {roles_unread: true} : {})};
 }
 
 // One page of a people search at a company (Find HR): the people whose title

@@ -3,7 +3,8 @@
 // h(tag, attributes, ...kids) makes an element; a string is text. In the attributes:
 // - look: how it is drawn, whatever its classes are: 'none' (not drawn), 'vh' (there for screen readers only, one
 //   pixel: a browser still says it has a box and still gives its words), 'invisible' (visibility: hidden), 'flex',
-//   'inline', 'bold'. It becomes a class of the page's own style sheet, never a word a reader could go by.
+//   'inline', 'bold', 'over' (floats over the page wherever one scrolls, as the chat does), 'grey' (a bar where words
+//   are still to come). It becomes a class of the page's own style sheet, never a word a reader could go by.
 // - m: what the element means, for the redesigns and the drill alone (never drawn): name, card, fact, side, core,
 //   list, late, press, menu... (redesigns.mjs says what each does).
 //
@@ -38,6 +39,7 @@ export const HOLDS = new Set(['div', 'section', 'main', 'aside', 'article', 'li'
 export const LOOKS = {
   none: 'display:none', invisible: 'visibility:hidden', flex: 'display:flex', inline: 'display:inline', bold: 'font-weight:700',
   vh: 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap',
+  over: 'position:fixed;right:20px;bottom:0', grey: 'background-color:#ddd;height:12px;width:200px',
 };
 /** The class each look has on this page: its own on every page. */
 export const lookClasses = salt => Object.fromEntries(Object.keys(LOOKS).map((l, i) => [l, `k${(salt * 7919 + i * 104729 + 40487).toString(36)}`]));

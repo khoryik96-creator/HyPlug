@@ -85,7 +85,7 @@ export function drawn(window, classes) {
     const s = {display: rendered(el) ? display(el) : display(el) === 'none' ? 'none' : display(el), visibility: visibility(el), opacity: '1',
       fontWeight: inherited(el, n => (look(n) === 'bold' || /^(?:B|STRONG|H[1-6])$/.test(n.tagName) ? '700' : ''), '400'),
       fontStyle: inherited(el, n => (/^(?:EM|I)$/.test(n.tagName) ? 'italic' : ''), 'normal'),
-      position: vh ? 'absolute' : 'static', width: vh ? '1px' : 'auto', height: vh ? '1px' : 'auto', overflow: vh ? 'hidden' : 'visible',
+      position: vh ? 'absolute' : l === 'over' ? 'fixed' : 'static', backgroundColor: l === 'grey' ? 'rgb(221, 221, 221)' : 'rgba(0, 0, 0, 0)', width: vh ? '1px' : 'auto', height: vh ? '1px' : 'auto', overflow: vh ? 'hidden' : 'visible',
       clip: vh ? 'rect(0px, 0px, 0px, 0px)' : 'auto', clipPath: 'none', whiteSpace: vh ? 'nowrap' : 'normal', textTransform: 'none'};
     s.getPropertyValue = name => s[name.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] ?? '';
     return s;
@@ -139,6 +139,7 @@ export function drawn(window, classes) {
 export function jsdomTab(page) {
   const {window} = new JSDOM(page.steps[0], {url: page.url, runScripts: 'outside-only', pretendToBeVisual: false});
   drawn(window, page.classes);
+  window.performance.getEntriesByType = () => [{name: page.loaded || page.url}]; // where the page was loaded, before a click moved its address
   const run = async (func, ...args) => {
     window.__args = window.JSON.parse(JSON.stringify(args));
     const v = window.eval(`JSON.stringify((${func.toString()})(...globalThis.__args))`);
@@ -159,6 +160,7 @@ export async function chromiumTab(browser, page) {
   await context.route('**/*', route => (route.request().url() === page.url
     ? route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: page.steps[0]}) : route.abort()));
   const tab = await context.newPage();
+  if (page.loaded) await tab.addInitScript(name => { performance.getEntriesByType = () => [{name}]; }, page.loaded);
   await tab.goto(page.url, {waitUntil: 'commit'});
   await tab.waitForLoadState('domcontentloaded');
   return {

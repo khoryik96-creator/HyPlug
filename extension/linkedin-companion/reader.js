@@ -299,7 +299,8 @@
     if (!panel) {
       const modern = readModernJob(url,companyOnly);
       if (modern) return modern;
-      const notice = issue(); if (notice) throw Error(notice);
+      // An ad drawn another way may say "unusual activity" in its own words: with an "About the job" it is no notice.
+      const notice = issue(![...document.querySelectorAll('h1, h2, h3, h4, p, span, div')].some(n => /^about the job$/i.test(text(n)) && visible(n))); if (notice) throw Error(notice);
       loading('This job layout has not loaded or is not recognized.');
     }
     const first = selector => [...panel.querySelectorAll(selector)].find(visible);
@@ -874,7 +875,8 @@
     const scope = primary || document.querySelector('main');
     if (!scope) return {loading:true};
     const selector = css('hr.card') + (primary ? ', ' + css('hr.cardNested') : '');
-    const cards = [...scope.querySelectorAll(selector)].filter(visible);
+    const found = [...scope.querySelectorAll(selector)].filter(visible), offered = globalThis.HyplugWords?.suggested?.(scope, found);
+    const cards = offered ? found.filter(card => !offered(card)) : found; // under "People also viewed" (1.27.0): no result
     const people = [], seen = new Set(), gave = [];
     for (const card of cards) {
       const paragraphs = [...card.querySelectorAll('p')].filter(visible);

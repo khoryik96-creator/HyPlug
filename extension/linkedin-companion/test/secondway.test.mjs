@@ -74,6 +74,51 @@ test('the two ways name two companies: neither is taken, and it says so', async 
   assert.deepEqual([later.result.company_id, later.reads.company_people.rescued], ['1001', undefined]);
 });
 
+const P = 'https://www.linkedin.com/in/', person = (slug, name, title = 'HR Manager') => ({url: P + slug, name, title, location: 'Klang'});
+const list = (...x) => ({people: x, signature: 's', hasNext: false, empty: false});
+test('a list today\'s reader gives goes out as it is, whatever the second way adds, leaves out or calls otherwise; HyPlug hears that they differ', async () => {
+  const dana = person('dana-lim', 'Dana Lim'), arif = person('arif-rahman', 'Arif Rahman', 'HR Executive'), cara = person('cara-tan', 'Cara Tan');
+  for (const other of [list(dana), list(dana, arif, cara), list(dana, {...arif, title: 'Penang'}), {...list(), empty: true}, {...list(dana, arif), hasNext: true}]) {
+    const r = await asked(people, () => list(dana, arif), {value: other, lines: 30});
+    assert.deepEqual(r.result.people.map(p => [p.name, p.title]), [['Dana Lim', 'HR Manager'], ['Arif Rahman', 'HR Executive']], JSON.stringify(other));
+    assert.deepEqual([r.looks, r.reads.people_search.worked, r.reads.people_search.rescued, r.reads.people_search.doubted], [1, 1, undefined, 1]);
+  }
+  const alike = await asked(people, () => list(dana, arif), {value: list({...dana, name: 'DANA LIM'}, arif), lines: 30});
+  assert.equal(alike.reads.people_search.doubted, undefined, 'the same but for how it is written');
+});
+
+test('a list whose rest is grey bars yet: today\'s reader reads it again, and what it then gives goes out', async () => {
+  const dana = person('dana-lim', 'Dana Lim'), arif = person('arif-rahman', 'Arif Rahman');
+  const r = await asked(people, n => (n < 4 ? list(dana) : list(dana, arif)), (tab, a, n) => (n < 4 ? {loading: true, partial: true} : {value: list(dana, arif), lines: 30}));
+  assert.deepEqual(r.result.people.map(p => p.name), ['Dana Lim', 'Arif Rahman']);
+});
+
+test('a name today\'s reader gives twice over while the page fills: the second way is waited for a little longer', async () => {
+  const twice = person('dana-lim', 'Dana Lim Dana Lim'), dana = person('dana-lim', 'Dana Lim');
+  const late = await asked(people, () => list(twice), (tab, a, n) => (n < 4 ? {refused: 'its results do not say who they are for sure'} : {value: list(dana), lines: 30}));
+  assert.deepEqual(late.result.people.map(p => p.name), ['Dana Lim']);
+});
+
+test('a person\'s name: another than today\'s reader gives, of one the address has nothing of, and neither is taken', async () => {
+  const {differ} = browser({fast: true}).context.hyplugSecondWay, me = {url: `${P}dana-lim`};
+  assert.equal(differ('profile', {name: 'Farah Aziz'}, {name: 'Dana Lim'}, me), 'whose');
+  assert.equal(differ('profile', {name: 'Dana Lim'}, {name: 'Farah Aziz'}, me), 'words', 'today\'s has the address\'s words');
+  assert.equal(differ('profile', {name: 'Dana Lim'}, {name: 'dana  lim'}, me), '');
+  assert.equal(differ('company_people', {company_id: '1001', company_name: NAME}, {company_id: '3003', company_name: NAME}, {}), 'whose');
+  assert.equal(differ('employment', {joined: '2019-05', left: '', current: true}, {joined: '2018-01', left: '', current: true}, {}), 'words', 'a date is no one\'s identity');
+  const contact = {action: 'profile', args: {operation_id: op, url: `${P}dana-lim`}};
+  const r = await asked(contact, () => ({name: 'Farah Aziz'}), {value: {name: 'Dana Lim', text: 'x'}, lines: 30});
+  assert.match(r.error, /gave different answers, so neither was taken/);
+});
+
+test('a role held now that neither way reads for sure: never told as none', async () => {
+  const contact = {action: 'profile', args: {operation_id: op, url: `${P}dana-lim`}};
+  const page = (tab, args) => (args.length === 1 ? {name: 'Dana Lim'} : []);
+  const read = second => { const b = browser({fast: true, sample, second, page}); return settle(20).then(() => b.send(contact)).then(plain); };
+  assert.deepEqual((await read({refused: 'a role\'s company is not settled', current: true})).result, {url: `${P}dana-lim`, name: 'Dana Lim', roles: [], roles_unread: true});
+  assert.deepEqual((await read({refused: 'no Experience on the page'})).result, {url: `${P}dana-lim`, name: 'Dana Lim', roles: []});
+});
+
 test('today\'s answer with something around it, or not right, gives way to the second\'s', async () => {
   const twice = await asked(number, () => ({company_id: '1001', company_name: `${NAME} ${NAME}`}), said('1001'));
   assert.equal(twice.result.company_name, NAME);

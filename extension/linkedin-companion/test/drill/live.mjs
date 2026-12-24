@@ -24,7 +24,10 @@ export const ACTIONS = {
 export async function throughWorker(page) {
   const action = ACTIONS[page.read];
   if (!action) throw Error(`The worker is not asked for ${page.read} in one message.`);
-  const put = window => { drawn(window, page.classes); window.eval(`(${stage.toString()})(${NOW})`); };
+  const put = window => {
+    window.performance.getEntriesByType = () => [{name: page.loaded || page.url}]; // as stage.mjs
+    drawn(window, page.classes); window.eval(`(${stage.toString()})(${NOW})`);
+  };
   const draw = (window, n) => {
     if (!n || n >= page.steps.length) return;
     const next = new window.DOMParser().parseFromString(page.steps[n], 'text/html');

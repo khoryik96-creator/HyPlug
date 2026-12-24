@@ -88,12 +88,26 @@ export const REDESIGNS = {
   'title says LinkedIn': {group: 'title', does: page => ({...page, title: 'LinkedIn'})},
   'hidden text first': {group: 'hidden', does: page => ({...page, tree: map(page.tree, n => (n.m.core ? {...n, kids: [unseen(page.model), ...n.kids]} : n))})},
   'in a web component': {group: 'shadow', does: tree(n => (n.m.core ? {...n, kids: [h('div', {m: {shadow: true}}, n.kids)]} : n))},
+  // A conversation with someone, floating over the page or drawn after it: a name, a headline and a message, as a result has.
+  'a chat open': {group: 'chat', does: withChat('over')},
+  'a chat in the page': {group: 'chat', does: withChat('')},
+  'pay on the cards': {group: 'pay', reads: ['job_search'], does: tree(n => (n.m.card ? {...n, kids: [...n.kids, h('p', null, 'MYR 8,000/month - MYR 12,000/month'), h('p', null, 'Full-time')]} : n))},
+  // Its lists half filled for longer than an answer has to stay the same, grey bars where the rest will be.
+  'grey bars while it fills': {group: 'steps', reads: ['people_search', 'company_search'], does: page => ({...page, before: Array(4).fill(barred(page.tree))})},
   'filled in later': {group: 'steps', does: page => ({...page, before: [skeleton(page.tree), half(page.tree), half(page.tree)]})},
 };
 const refact = (n, style) => (n.m.facts ? facts(style, n.m.facts.entries, n.m.facts.members, n.m.facts.ids) : n);
 
+/** A conversation open on the page. */
+function withChat(look) {
+  return page => ({...page, tree: {...page.tree, kids: [...page.tree.kids, h('div', {look}, h('div', null, 'Messaging'), h('div', null, h('a', {href: `${ORIGIN}/in/bea-lim-chat`}, 'Bea Lim')), h('div', null, 'HR Lead at Contoh Logistik'),
+    h('p', null, 'Hi, are you still looking for the HR Manager?'), h('div', {role: 'textbox', contenteditable: 'true', 'aria-label': 'Write a message…'}), h('button', {type: 'button'}, 'Send'))]}});
+}
+
 /** The page before anything of its own is drawn: grey bars. */
 const skeleton = page => map(page, n => (n.m.core ? {...n, kids: [h('div', {'aria-busy': 'true'}, [1, 2, 3].map(() => h('div', null, h('div', {'aria-hidden': 'true'}))))]} : n));
+/** Half of each list drawn, and a grey bar for each of what is to come. */
+const barred = page => map(page, n => (n.m.list && n.kids.length > 1 ? {...n, kids: [...n.kids.slice(0, Math.ceil(n.kids.length / 2)), ...[1, 2].map(() => h('div', null, h('div', {look: 'grey'})))]} : n));
 /** The page half drawn: the first half of each list, and nothing that comes late (counts, long text). */
 const half = page => map(page, n => {
   if (n.m.late) return null;
@@ -110,7 +124,7 @@ export function redraw(page, names) {
 }
 // What changes a card, a name or the facts goes before tags, attributes and wrappers; the steps are cut last.
 const LAST = ['data gone', 'headings plain', 'headings by role', 'heading levels moved', 'lists as divs', 'lists by the other name', 'buttons as divs', 'landmarks gone', 'classes hashed', 'classes gone', 'links tracked', 'links relative',
-  'a wrapper more', 'three wrappers more', 'in a web component', 'filled in later'];
+  'a wrapper more', 'three wrappers more', 'in a web component', 'filled in later', 'grey bars while it fills'];
 const ORDER = [...NAMES.filter(n => !LAST.includes(n)), ...LAST];
 
 /** Whether a redesign changes this page at all (a facts table changes nothing where there are no facts). */

@@ -24,11 +24,14 @@
  *   drawn, see-through, one pixel large, for screen readers alone), nor is
  *   anything in a dialog.
  *   Each element is a block {el, up, from, to, linkFrom, linkTo}: the lines
- *   and links it holds. Which lines stand together is asked of the blocks.
+ *   and links it holds (over: drawn over the page, wherever one scrolls; tint:
+ *   it has a colour of its own). Which lines stand together is asked of the
+ *   blocks.
  * - address(href): what a LinkedIn address is of: {kind: person, company,
  *   school, showcase, job, talent, people (a people search), jobs (a job
  *   search)}, with its id, the page of it, or the companies' numbers.
  * - titled(): the page's own title, without the count and "| LinkedIn".
+ * - place(line), PAY, HELD: whether a line is a place, pay, or how a job is held.
  * - OWN, SUGGESTS, MUTUAL: LinkedIn's own lines, never a name, title or
  *   place; the heads of what LinkedIn suggests; a line about connections.
  * - agrees(name, slug): whether an address has the name's words.
@@ -74,10 +77,11 @@
     /^status is \w+$/i, /^(?:online|offline|reachable|active (?:now|recently)|\w+ ago)$/i, /^linkedin(?: member| premium)?$/i,
     /^(?:premium|verified)\W+(?:member|profile|job|page|account)?$/i, /^\W*(?:verified (?:job|page|profile)|is verified)\W*$/i, /^open to(?: work)?$/i, /^\W*#?(?:open ?to ?work|hiring)$/i,
     /^\(?(?:he|she|they|ze|xe)\s*\/\s*\w+(?:\s*\/\s*\w+)?\)?$/i,
-    /^[\d,.]+[kmb]?\+?\s*(?:followers?|connections?|results?|applicants?|employees?|members?|mutual\b.*)$/i, /^\W*[\d,.]*\W*$/,
+    /^[\d,.]+[kmb]?\+?\s*(?:followers?|connections?|results?|applicants?|employees?|members?|mutual\b.*)$/i, /^(?!\W*[-\u2013\u2014]{2})\W*[\d,.]*\W*$/, // but "--" is a headline left empty
     /^(?:view|see|open|visit|show)\b.*\b(?:profile|page|details|more|all)\b.*$/i, /^(?:show|see|load) (?:more|less|all)(?: .*)?$/i, /^…?\s*(?:see )?more$/i,
-    /^(?:next|previous|back|page \d+|page)$/i, /^(?:current|past|summary|skills|education|provides services|talks about)\s*:/i, /^be an early applicant$/i, /^actively (?:recruiting|hiring|reviewing.*)$/i,
-    /^(?:invite|message|follow|connect with) .+/i, /^loading\b.*$/i,
+    /^(?:next|previous|back|page \d+|page)$/i, /^be an early applicant$/i, /^actively (?:recruiting|hiring|reviewing.*)$/i,
+    /^invite .+ to (?:connect|follow)$/i, /^loading(?:\W*|\s+(?:more|results?|jobs|people|profiles?|content|the page)\b.*)$/i,
+    /^recently (?:hired|joined|promoted|posted|active)\b.*$/i, /^(?:started|starting) (?:a |an )?(?:new )?(?:position|job|role)\b.*$/i, /^(?:joined|posted|reposted|hired|active) .*\bago$/i, /^new (?:to|in) (?:the |this )?(?:company|role|position)$/i,
   ];
   const own = text => { const t = compact(text); return !t || OWN.some(r => r.test(t)); };
   /** A line about who the reader knows: its links are to other people, never what a card is about. */
@@ -87,10 +91,30 @@
     /\balso (?:viewed|follow(?:ed)?|use|used|like|liked|searched|search|considered|applied)\b/i, /\b(?:you|they|members)(?: may| might| could| would|['’]d)(?: also)? /i, /\bmay be interested\b/i,
     /\b(?:affiliated|similar|related|recommended|suggested|sponsored|promoted|featured|trending) (?:\w+ )?(?:pages?|jobs?|companies|people|profiles?|searches|members|posts|content|results|employers|roles|for you)\b/i,
     /\b(?:suggested|recommended|picked|selected|chosen|just|more|jobs|people|pages|companies|profiles) for you\b/i, /^(?:more|other|explore|discover|browse|try|find|meet) (?:\w+ ){0,3}(?:people|pages|profiles?|jobs|companies|members|recruiters|named)\b/i,
-    /\bbased on (?:your|this|the)\b/i, /\bin your network\b/i, /^(?:people|others|members) (?:like|near|named|from|at|in) /i, /^(?:suggestions?|recommendations?|suggested|recommended|similar|related)$/i, /\bpeople to follow\b/i, /\bgrow your network\b/i,
+    /\bbased on (?:your|this|the)\b/i, /\bin your network\b/i, /^(?:people|others|members) (?:like|near|named|from|at(?! a glance)|in) /i, /^(?:suggestions?|recommendations?|suggested|recommended|similar|related)$/i, /^(?:recent|recents|recent(?:ly)? (?:searches|searched|viewed)|try searching for|jump back in)$/i, /\bpeople to follow\b/i, /\bgrow your network\b/i,
   ];
   const suggests = text => { const t = compact(text); return !!t && t.split(' ').length <= 10 && SUGGESTS.some(r => r.test(t)); };
   const NOTHING = /^\W*(?:no (?:matching )?(?:results?|jobs|people|companies|members|candidates)(?: (?:were )?found)?|0 results|we (?:couldn|didn)['’]t find .*|couldn['’]t find .*|no exact matches.*)\W*$/i;
+
+  // ---- What kind of thing a line says
+
+  /** Pay ("RM 6K/month - RM 8K/month"), how a job is held ("Full-time"): neither whose it is nor where. */
+  const PAY = /(?:^|[\s(])(?:rm|myr|sgd|usd|aud|hkd|idr|rp|php|thb|vnd|inr|gbp|eur|s?\$|a\$|us\$|hk\$|[€£¥₱₹฿])\s?\d|\d[\d,.]*\s?k?\s*(?:\/|\bper |\ba )\s*(?:yr|year|mo|month|hr|hour|wk|week|day|annum)\b/i;
+  const HELD = /^(?:on-?site|remote|hybrid|full[- ]?time|part[- ]?time|contract|temporary|permanent|internship|freelance|apprenticeship|volunteer|(?:entry|mid-senior|senior|associate|executive|director)(?: level)?)$/i;
+  let countries;
+  const country = v => {
+    if (!countries) {
+      countries = new Set(['uk', 'usa', 'uae', 'u.s.', 'viet nam']);
+      try { const n = new Intl.DisplayNames(['en'], {type: 'region'}); for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const c = String.fromCharCode(a, b), t = n.of(c); if (t && t !== c) countries.add(lower(t)); } } catch { /* this browser has no such list */ }
+    }
+    return countries.has(lower(v));
+  };
+  /** Whether a line is a place for sure: a country at its end, an area, or where the work is done after it ("Klang, Selangor (Hybrid)"). */
+  function place(text) {
+    const t = compact(text), plain = compact(t.replace(/\((?:on-?site|remote|hybrid)\)$/i, ''));
+    if (!plain || t.split(' ').length > 12 || /[?!:|@]|\bat\b/i.test(t)) return false;
+    return plain !== t || country(plain.split(/\s*,\s*/).pop()) || /^greater \p{L}+/iu.test(plain) || /\b(?:metropolitan|metro|bay) (?:area|region)$/i.test(plain);
+  }
 
   // ---- The page as a person has it
 
@@ -134,7 +158,7 @@
       const control = el.tagName === 'BUTTON' || PRESSED.has(r) || el.tagName === 'SUMMARY';
       const heading = r === 'heading' || /^H[1-6]$/.test(el.tagName);
       if (!inside || control || heading) flush();
-      const block = {el, up, from: lines.length, to: 0, linkFrom: links.length, linkTo: 0};
+      const block = {el, up, from: lines.length, to: 0, linkFrom: links.length, linkTo: 0, over: s.position === 'fixed', tint: !!s.backgroundImage && s.backgroundImage !== 'none' || !!s.backgroundColor && !/^(?:transparent|rgba\(.*,\s*0\))$/.test(s.backgroundColor)};
       blocks.push(block);
       const next = {...state, block, heading: state.heading || heading, visible: s.visibility === 'visible' || !s.visibility, bold: s.fontWeight === 'bold' || Number(s.fontWeight) >= 600};
       const label = attr(el, 'aria-label') || (/^(?:IMG|svg|SVG)$/.test(el.tagName) ? attr(el, 'alt') : '');
@@ -259,6 +283,6 @@
   }
   const refuse = (why, disagree = false) => ({refused: why, ...(disagree ? {disagree: true} : {})});
 
-  globalThis.HyplugLasting = {read, reads, look, address, titled, tokens, agrees, touches, named, bare, own, suggests, MUTUAL, NOTHING, compact, lower, decoded, slugWords,
+  globalThis.HyplugLasting = {read, reads, look, address, titled, tokens, agrees, touches, named, bare, own, suggests, place, PAY, HELD, MUTUAL, NOTHING, compact, lower, decoded, slugWords,
     largest, smallest, common, inBlock, linesOf, linksOf, mutualLinks, refuse};
 })();

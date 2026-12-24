@@ -7,8 +7,9 @@
  *   was ("Jan 2020 - Present · 7 yrs"). Its own part is the largest block with
  *   that one line of dates; before the dates stand its title and its company
  *   ("Northwind Trading · Full-time"), or, under one company with several
- *   roles, its title alone: then the company and the time there in all stand
- *   first in the block around them.
+ *   roles, its title alone: then the company and the time there in all (and
+ *   where) stand first in the block around them. Drawn in another order: the
+ *   line that is the link to its company's page, and the one line before it.
  * - Whose role: the one company page linked in that part, when its address,
  *   its logo's name or the link's own words agree with the company's name; no
  *   link at all is a company typed in. Anything else is not settled.
@@ -22,22 +23,23 @@
   const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   const FULL = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'sept'];
   const TYPE = /^(?:full-time|part-time|self-employed|freelance|contract(?: \S+)?|internship|apprenticeship|seasonal|temporary|casual|permanent(?: \S+)?)$/i;
-  const LASTED = /(?:^|·\s*)(?:(\d{1,2})\s*yrs?)?\s*(?:(\d{1,2})\s*mos?)?(?:less than a year)?$/i;
-  const RANGE = /^((?:[A-Za-z]+\.? )?(?:19|20)\d{2})\s*(?:[-–—]|to|until)\s*(present|now|(?:[A-Za-z]+\.? )?(?:19|20)\d{2})(?:\s*[·•|,(]\s*(.*?)\)?)?$/i;
+  const LASTED = /(?:^|·\s*)(?:(\d{1,2})\s*(?:yrs?|years?))?\s*(?:(\d{1,2})\s*(?:mos?|months?))?(?:less than a year)?$/i;
+  const DAY = '(?:[A-Za-z]+\\.? |(?:0?[1-9]|1[0-2])\\/)?(?:19|20)\\d{2}';
+  const RANGE = new RegExp(`^(${DAY})\\s*(?:[-–—]|to|until)\\s*(present|now|${DAY})(?:\\s*[·•|,(]\\s*(.*?)\\)?)?$`, 'i'), SINCE = new RegExp(`^since (${DAY})(?:\\s*[·•|,(]\\s*(.*?)\\)?)?$`, 'i');
   const OVER = /^(?:education|volunteer(?:ing)?(?: experience)?|licenses(?: & certifications)?|skills|projects|courses|honors & awards|languages|publications|organizations|recommendations)$/i;
 
   /** "Jan 2020", "2017": {value: "2020-01", year, month (0: not said), order}. */
   function date(text) {
-    const m = /^(?:([A-Za-z]+)\.? )?((?:19|20)\d{2})$/.exec(compact(text));
+    const m = /^(?:([A-Za-z]+)\.? |(\d{1,2})\/)?((?:19|20)\d{2})$/.exec(compact(text));
     if (!m) return null;
-    const word = lower(m[1] || ''), month = !word ? 0 : FULL.includes(word) || MONTHS.includes(word) ? MONTHS.indexOf(word.slice(0, 3)) + 1 : -1;
-    return month < 0 ? null : {value: m[2] + (month ? `-${String(month).padStart(2, '0')}` : ''), year: Number(m[2]), month, order: Number(m[2]) * 12 + (month || 1)};
+    const word = lower(m[1] || ''), month = m[2] ? Number(m[2]) : !word ? 0 : FULL.includes(word) || MONTHS.includes(word) ? MONTHS.indexOf(word.slice(0, 3)) + 1 : -1;
+    return month < 0 ? null : {value: m[3] + (month ? `-${String(month).padStart(2, '0')}` : ''), year: Number(m[3]), month, order: Number(m[3]) * 12 + (month || 1)};
   }
   function range(text) {
-    const m = RANGE.exec(compact(text));
+    const since = SINCE.exec(compact(text)), m = since ? [since[0], since[1], 'present', since[2]] : RANGE.exec(compact(text));
     if (!m) return null;
     const start = date(m[1]), current = /^(?:present|now)$/i.test(m[2]), end = current ? null : date(m[2]);
-    return start && (current || end && end.year * 12 + (end.month || 12) >= start.order) ? {start, end, current, lasted: /\d+\s*(?:yrs?|mos?)\b|less than/i.test(m[3] || '')} : null;
+    return start && (current || end && end.year * 12 + (end.month || 12) >= start.order) ? {start, end, current, lasted: /\d+\s*(?:yrs?|mos?|years?|months?)\b|less than/i.test(m[3] || '')} : null;
   }
   const months = text => { const m = LASTED.exec(compact(text)); return m && (m[1] || m[2]) ? Number(m[1] || 0) * 12 + Number(m[2] || 0) : 0; };
 
@@ -45,8 +47,11 @@
   function experience(page, asked) {
     const here = L.address(location.href), want = L.address(asked);
     if (!want || here?.key !== want.key || here.page !== 'details/experience') return refuse('the address is another page', true);
-    const head = page.lines.find(l => /^experience$/i.test(l.text) && !l.control && !L.within(l.up, L.site(page)));
+    const head = page.lines.find(l => /^[^\p{L}\p{N}]*experience$/iu.test(l.text) && !l.control && !L.within(l.up, L.site(page)));
     if (!head) return refuse('no Experience on the page');
+    // The page still of the person before: its title names someone whom its links, or its way back, say is not this one.
+    const named = lower(L.titled().split(/\s*\|\s*/).filter(t => !/^experience$/i.test(t)).at(-1)), other = page.links.filter(k => k.to?.kind === 'person' && k.to.key !== want.key);
+    if (named && !L.touches(named, want.id) && other.some(k => /^(?:details\/|overlay\/)/.test(k.to.page) || L.agrees(named, k.to.id))) return refuse('the page names another person', true);
     const kinds = page.links.filter(k => ['company', 'school', 'showcase', 'person'].includes(k.to?.kind));
     const suggested = L.heads(page, kinds).filter(h => h.no && h.line.i > head.i);
     const end = Math.min(...suggested.map(h => h.line.i), ...page.lines.filter(l => l.i > head.i && OVER.test(l.text) && (l.heading || l.bold) && !l.links.length).map(l => l.i), page.lines.length);
@@ -60,9 +65,14 @@
     if (units.some(u => u.dates?.lasted)) for (const u of units) if (u.dates && !u.dates.lasted) u.dates = null; // dates in someone's own words
     const all = units.filter(u => u.dates);
     if (!all.length) return refuse('no role with its dates');
+    // A role they hold now is there, though not settled: said, so nobody is told they hold none.
+    const unsettled = why => ({...refuse(why), ...(all.some(u => u.dates.current) ? {current: true} : {})});
     const inside = b => units.filter(u => L.inBlock(b, u.i)), dated = b => inside(b).filter(u => u.dates);
-    const before = b => { const list = inside(b), at = list.findIndex(u => u.dates); return list.slice(0, at).filter(u => !own(u.text) && !TYPE.test(u.text) && !L.MUTUAL.test(u.text)); };
-    const companies = b => L.linksOf(page, b).filter(k => ['company', 'school', 'showcase'].includes(k.to?.kind) && k.block.from > head.i && k.block.from < end);
+    const before = b => { const list = inside(b), at = list.findIndex(u => u.dates); return said(list.slice(0, at)); };
+    // Of these, what says a title, a company or a time: not where the company is, right after the time there in all.
+    const said = list => list.filter(u => !own(u.text) && !TYPE.test(u.text) && !L.MUTUAL.test(u.text)).filter((u, i, l) => !(i > 1 && months(l[i - 1].text) && where(u.text)));
+    const where = t => L.place(t) || /^[\p{Lu}][\p{L}'’. -]*(?:, [\p{Lu}][\p{L}'’. -]*){1,3}$/u.test(t) && t.split(' ').length <= 6;
+    const companies = b => L.linksOf(page, b).filter(k => ['company', 'school', 'showcase'].includes(k.to?.kind) && k.block.from > head.i && k.block.from < end && !L.mentioned(page, k)); // one in someone's own words is not theirs
     /** The company of a part of the page that names it: its page (null: typed in), or undefined when that is not settled. */
     const whose = (b, name, unit) => {
       const links = companies(b);
@@ -71,28 +81,37 @@
       const agree = L.agrees(name, links[0].to.id) || links.some(k => k.labels.some(t => lower(L.named(t)) === lower(name)) || unit.links.includes(k));
       return agree ? links[0].to : undefined;
     };
+    /** A role whose company's line is its link, with one line before it but for dates and times: {title, to, name}, or null. */
+    const linked = b => {
+      const links = companies(b), list = said(inside(b)).filter(u => !u.dates && !months(u.text));
+      if (!links.length || new Set(links.map(k => k.to.key)).size > 1) return null;
+      const at = list.findIndex(u => u.links.some(k => links.includes(k))), name = at < 0 ? '' : nameIn(list[at].text);
+      return at === 1 && !list[0].links.length && L.agrees(name, links[0].to.id) ? {title: list[0], to: links[0].to, name} : null;
+    };
     const nameIn = text => compact(text.split(/\s+·\s+/)[0]);
     const hidden = b => L.linesOf(page, b).some(l => /\b(?:show|see|view) (?:all|more)\b.*\d|\bmore (?:positions|roles|experiences)\b/i.test(l.text));
     const entries = [], groups = new Map();
     for (const r of all) {
       const part = L.largest(r.line.up, b => dated(b).length === 1);
-      if (!part) return refuse('a role\'s own part is not settled');
+      if (!part) return unsettled('a role\'s own part is not settled');
+      const drawn = linked(part);
       const words = before(part), role = title => ({title: title.text, start: r.dates.start, end: r.dates.end, current: r.dates.current});
+      if (drawn) { entries.push({to: drawn.to, name: drawn.name, roles: [role(drawn.title)], hidden: hidden(part)}); continue; }
       const time = words.findIndex(u => months(u.text));
       if (time < 0 && words.length === 2) {
         const name = nameIn(words[1].text), to = whose(part, name, words[1]);
-        if (to === undefined) return refuse('a role\'s company is not settled');
+        if (to === undefined) return unsettled('a role\'s company is not settled');
         entries.push({to, name, roles: [role(words[0])], hidden: hidden(part)});
         continue;
       }
       // One of several roles at a company: the company and the time there in all stand first around them.
       const single = time === 1 && words.length === 3;
-      if (!single && !(time < 0 && words.length === 1)) return refuse('a role\'s title and company are not settled');
+      if (!single && !(time < 0 && words.length === 1)) return unsettled('a role\'s title and company are not settled');
       const around = L.smallest(part, b => { const w = before(b); return w.length === 3 && !!months(w[1].text) && !months(w[0].text); });
-      if (!around) return refuse('a role\'s company is not settled');
+      if (!around) return unsettled('a role\'s company is not settled');
       const [name, time0] = before(around), known = groups.get(around);
       const to = known ? known.to : whose(around, compact(name.text), name);
-      if (to === undefined) return refuse('a role\'s company is not settled');
+      if (to === undefined) return unsettled('a role\'s company is not settled');
       const entry = known || {to, name: compact(name.text), roles: [], hidden: hidden(around), inAll: months(time0.text)};
       if (!known) { groups.set(around, entry); entries.push(entry); }
       entry.roles.push(role(words.at(-1)));
@@ -105,7 +124,7 @@
     }
     return {entries, more: page.lines.some(l => l.i > head.i && l.i <= end + 3 && /^(?:show|load|see) (?:more|all)(?: (?:results|experiences?|\d+).*)?$/i.test(l.text))};
   }
-  const drawing = {loading: true, partial: true, why: 'a company\'s time in all is longer than the roles shown'};
+  const drawing = {loading: true, partial: true, current: true, why: 'a company\'s time in all is longer than the roles shown'};
 
   L.reads.experience = (args, page) => {
     const got = experience(page, args.url);

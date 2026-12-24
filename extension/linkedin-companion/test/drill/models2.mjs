@@ -1,14 +1,14 @@
 // The drill's people and jobs (1.27.0): Find HR's people search, a person's profile, Experience and PDF, LinkedIn
-// Recruiter's results, a job search and a job ad, as models.mjs describes a model. Every name is made up.
+// Recruiter's results, a job search and a job ad, as models.mjs describes a model; models3.mjs has more of them. Every name is made up.
 import {ABOUT, BLUEWATER, CONTOH, NORTHWIND, NOW, ORIGIN, OVERVIEW, PRESENT, co, person} from './models.mjs';
 
-const P = (slug, name, title, place, more = {}) => ({slug, name, title, place, degree: '2nd', mutual: [], ...more});
+export const P = (slug, name, title, place, more = {}) => ({slug, name, title, place, degree: '2nd', mutual: [], ...more});
 /** The people LinkedIn suggests beside a page: links and words as a result's. */
 const suggested = [{head: 'People also viewed', people: [P('cara-tan', 'Cara Tan', 'Recruiter at Contoh Logistik', 'Penang'), P('farah-aziz', 'Farah Aziz', 'HR Director at Present', 'Kuala Lumpur')]}];
 
 const KEYWORDS = 'talent acquisition,recruiter,human resources,hr';
 const matches = title => KEYWORDS.split(',').some(k => new RegExp(`(?:^|[^a-z0-9])${k}(?:$|[^a-z0-9])`, 'i').test(title));
-const people = (id, tells, company, list, more = {}) => ({read: 'people_search', id, tells, company, people: list, page: 1, pages: 3, side: [],
+export const people = (id, tells, company, list, more = {}) => ({read: 'people_search', id, tells, company, people: list, page: 1, pages: 3, side: [],
   url: `${ORIGIN}/search/results/people/?currentCompany=${encodeURIComponent(JSON.stringify([company.number]))}&geoUrn=${encodeURIComponent('["106808692"]')}&keywords=hr&origin=FACETED_SEARCH${more.page > 1 ? `&page=${more.page}` : ''}`,
   title: '"hr" | Search | LinkedIn', asked: {company: company.name, country: 'Malaysia', keywords: KEYWORDS, pinned: {company_id: company.number, geo_id: '106808692'}},
   truth: {people: list.filter((p, i) => p.slug && matches(p.title) && list.findIndex(x => x.slug === p.slug) === i).map(p => ({url: person(p.slug), name: p.name, title: p.title, location: p.place})),
@@ -43,9 +43,9 @@ export const RECRUITER = [
 ];
 
 /** Experience: an entry is one company (page, or name alone) with its roles, newest first. to '': Present. */
-const R = (title, from, to, tenure, more = {}) => ({title, from, to, tenure, type: 'Full-time', place: 'Selangor, Malaysia', text: '', ...more});
-const E = (company, ...roles) => ({company, roles, logo: true});
-const HISTORY = {
+export const R = (title, from, to, tenure, more = {}) => ({title, from, to, tenure, type: 'Full-time', place: 'Selangor, Malaysia', text: '', ...more});
+export const E = (company, ...roles) => ({company, roles, logo: true});
+export const HISTORY = {
   one: {name: 'Dana Lim', slug: 'dana-lim', headline: 'HR Manager at Northwind Trading', entries: [E(NORTHWIND, R('HR Manager', 'Jan 2020', '', '7 yrs', {text: 'Looks after 300 people in two warehouses.'})),
     E(CONTOH, R('HR Executive', 'Mar 2016', 'Dec 2019', '3 yrs 10 mos'))]},
   two: {name: 'Arif Rahman Bin Yusof Aziz', slug: 'arif-rahman-bin-yusof', headline: 'Finance Manager, and adviser to Present', entries: [E(BLUEWATER, R('Finance Manager', 'Aug 2022', '', '4 yrs 5 mos')),
@@ -56,9 +56,9 @@ const HISTORY = {
   typed: {name: 'Farah', slug: 'farah', headline: 'Payroll', entries: [E({name: 'Northwind Trading'}, R('Payroll Officer', 'Sep 2021', '', '5 yrs 4 mos')), E(OVERVIEW, R('Interviewer', 'Jan 2019', 'Aug 2021', '2 yrs 8 mos'))]},
   plain: {name: 'Aina Yusof Binti Arif Rahman', slug: 'aina-yusof', headline: 'Designer at About', entries: [{...E(ABOUT, R('Designer', 'Oct 2025', '', '1 yr 3 mos')), logo: false}, {...E(PRESENT, R('Stage Hand', 'Jan 2024', 'Sep 2025', '1 yr 9 mos')), logo: false}]},
 };
-const month = v => { const m = /^(?:([A-Z][a-z]{2}) )?(\d{4})$/.exec(v); return !m ? '' : m[2] + (m[1] ? `-${String('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3 + 1).padStart(2, '0')}` : ''); };
+export const month = v => { const m = /^(?:([A-Z][a-z]{2}) )?(\d{4})$/.exec(v); return !m ? '' : m[2] + (m[1] ? `-${String('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3 + 1).padStart(2, '0')}` : ''); };
 const current = e => e.roles.filter(r => !r.to).sort((a, b) => (month(a.from) < month(b.from) ? -1 : 1))[0];
-const page = who => ({...who, person: who, side: who === HISTORY.typed ? [] : suggested, below: who === HISTORY.typed ? suggested : [], url: `${person(who.slug)}/details/experience/`, title: `${who.name} | LinkedIn`});
+export const page = who => ({...who, person: who, side: who === HISTORY.typed ? [] : suggested, below: who === HISTORY.typed ? suggested : [], url: `${person(who.slug)}/details/experience/`, title: `${who.name} | LinkedIn`});
 
 export const EXPERIENCE = Object.entries(HISTORY).map(([id, who]) => ({read: 'experience', id, ...page(who),
   tells: {one: 'one job now', two: 'two jobs now', group: 'two roles at one company', left: 'no job now', typed: 'the job now typed in, with no company page; people suggested in the main column', plain: 'companies named About and Present, no logos'}[id],
@@ -76,7 +76,7 @@ export const EMPLOYMENT = [
   works('two', CONTOH, {absent: true}, 'never worked there'),
 ];
 
-const top = (id, tells, who, place, more = {}) => ({id, tells, ...who, person: who, place, mutual: ['Bea Lim', 'Farah Aziz'], side: suggested,
+export const top = (id, tells, who, place, more = {}) => ({id, tells, ...who, person: who, place, mutual: ['Bea Lim', 'Farah Aziz'], side: suggested,
   about: 'I like clear rosters and good tea. Before this I ran a night shift.', url: `${person(who.slug)}/`, title: `${who.name} | LinkedIn`, asked: {url: person(who.slug)}, truth: {name: who.name}, ...more});
 const TOPS = [
   top('plain', 'the name, a headline that names a company, mutual connections', HISTORY.one, 'Shah Alam, Selangor, Malaysia'),
@@ -92,9 +92,9 @@ export const PROFILE_PDF = [...TOPS.filter(t => ['plain', 'group', 'single'].inc
 
 const day = days => { const d = new Date(NOW); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const AGO = {'2 days ago': 2, '1 week ago': 7, '2 weeks ago': 14, 'Reposted 3 days ago': 3, '5 hours ago': 0, '1 month ago': 30};
-const J = (id, title, company, place, ago, more = {}) => ({id, title, company, place, ago, ...more});
-const jobURL = id => `${ORIGIN}/jobs/view/${id}`;
-const row = j => ({url: jobURL(j.id), role: j.title, company: j.company.name, company_url: co(j.company.slug), location: j.place, date_posted_estimate: day(AGO[j.ago])});
+export const J = (id, title, company, place, ago, more = {}) => ({id, title, company, place, ago, ...more});
+export const jobURL = id => `${ORIGIN}/jobs/view/${id}`;
+const row = j => ({url: jobURL(j.id), role: j.title, company: j.company.name, company_url: j.company.slug ? co(j.company.slug) : '', location: j.place, date_posted_estimate: day(AGO[j.ago])});
 
 const SIMILAR = [J('4100000001', 'Payroll Lead', ABOUT, 'Johor Bahru, Johor, Malaysia', '1 month ago'), J('4100000002', 'HR Manager', PRESENT, 'Kuala Lumpur, Malaysia', '5 hours ago')];
 const jobs = (id, tells, list, more = {}) => ({read: 'job_search', id, tells, jobs: list, page: 1, pages: 4, similar: SIMILAR, shown: list[0],
@@ -109,7 +109,7 @@ export const JOB_SEARCH = [
   jobs('none', 'no job found; similar ones suggested', [], {empty: 'No matching jobs found', page: 1, pages: 1}),
 ];
 
-const ad = (id, tells, job, lines, more = {}) => ({read: 'job_ad', id, tells, job, lines, similar: SIMILAR, hirer: {slug: 'cara-tan', name: 'Cara Tan', title: 'Recruiter'}, applicants: '40 applicants',
+export const ad = (id, tells, job, lines, more = {}) => ({read: 'job_ad', id, tells, job, lines, similar: SIMILAR, hirer: {slug: 'cara-tan', name: 'Cara Tan', title: 'Recruiter'}, applicants: '40 applicants',
   url: `${jobURL(job.id)}/`, title: `${job.title} | ${job.company.name} | LinkedIn`, asked: {url: jobURL(job.id)}, truth: {...row(job), description: lines, closed: false,
     foreign: ['Payroll Lead', 'Meet the hiring team', '49K followers', 'Similar jobs', 'Set alert']}, ...more});
 const AD = ['Lead the month-end close for two warehouses.', 'You report to the Finance Director.', 'ACCA or CPA', 'Three years with a Malaysian company'];

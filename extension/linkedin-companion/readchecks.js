@@ -12,7 +12,7 @@
  *   fixes or a generic recipe and is not right counts as failed and gives
  *   nothing; one that used only the companion's own is kept, counted as
  *   doubted, with a page sample, so HyPlug hears of it.
- * - Reads checked: company_about, people_search, profile, company_search,
+ * - Reads checked: company_people, company_about, people_search, profile, company_search,
  *   job_ad, job_search, experience. Any other read is taken as right.
  */
 (() => {
@@ -49,10 +49,19 @@
   const WEBSITE = /^https?:\/\/\S+$|^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i;
   const DATE = /^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/;
   const list = v => (Array.isArray(v) ? v : []);
+  // A name LinkedIn wrote twice, once for the eye and once for a screen reader ("Dana Lim Dana Lim"), or with the words it
+  // tells a screen reader ("View Dana Lim's profile"). Two words at least: "Farah Farah" may be her name.
+  const twice = v => {
+    const w = words(v).map(x => x.toLowerCase()), half = w.length / 2;
+    return half >= 2 && w.slice(0, half).join(' ') === w.slice(half).join(' ') || /\bview .{1,120}['\u2019]s? (?:profile|page)\b/i.test(String(v ?? ''));
+  };
+  const TWICE = 'a name written twice';
   const notAbout = title => (!words(title).length ? 'a job with no title' : lower(title) === 'about the job' ? 'a job titled "About the job"' : '');
 
   const CHECKS = {
+    company_people: v => (twice(v?.company_name) ? TWICE : ''),
     company_about(v, asked, unsure) {
+      if (twice(v?.name)) return TWICE;
       if (!aName(v?.name, 16)) return 'the company name is not a name';
       if (unsure.includes('about.name') && asked?.company && v.titled !== true && !names(v.name, asked.company)) return 'the company name is not the one asked for';
       if (v.size && !/\d.*employees?/i.test(v.size)) return 'the company size is not a number of employees';
@@ -64,6 +73,7 @@
       if (v?.partial === true) return 'more people on the page than were read';
       // One odd name among many is that person's own way of writing it; more of them is the wrong thing read.
       if (people.filter(p => !p || !personal(p.name) || URLISH.test(p.name)).length > Math.floor(people.length / 5)) return 'a name is not a name';
+      if (people.some(p => twice(p?.name))) return TWICE;
       for (const p of people) {
         if (!p) continue;
         if (p.title && lower(p.title) === lower(p.name)) return 'a title is the name';
@@ -72,17 +82,18 @@
       }
       return '';
     },
-    profile: v => (aName(v?.name, 10) && personal(v.name) ? '' : 'the name is not a name'),
+    profile: v => (twice(v?.name) ? TWICE : /\b(?:he|she|they)\s*\/\s*\w+\)?\s*$/i.test(String(v?.name ?? '')) ? 'the name has their pronouns' : aName(v?.name, 10) && personal(v.name) ? '' : 'the name is not a name'),
     company_search(v) {
       for (const c of list(v?.companies)) {
         if (!words(c?.name).length) return 'a company with no name';
+        if (twice(c.name)) return TWICE;
         if (c.subtitle && lower(c.subtitle) === lower(c.name)) return "a company's line is its name";
       }
       return '';
     },
-    job_ad: v => notAbout(v?.role ?? v?.title),
+    job_ad: v => (twice(v?.role ?? v?.title) || twice(v?.company) ? TWICE : notAbout(v?.role ?? v?.title)),
     job_search(v) {
-      for (const j of list(v?.jobs)) { const why = notAbout(j?.role ?? j?.title); if (why) return why; }
+      for (const j of list(v?.jobs)) { const why = twice(j?.role ?? j?.title) || twice(j?.company) ? TWICE : notAbout(j?.role ?? j?.title); if (why) return why; }
       return '';
     },
     experience(v) {

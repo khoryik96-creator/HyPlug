@@ -67,12 +67,12 @@ const recruiter = m => frame(m, [lazy(h('h2', null, '128 results'), items(m.peop
 
 const menuItem = (words, press) => h('div', {role: 'menuitem', componentkey: key(words), tabindex: '0', m: {press}}, icon(), p(h('span', null, words)));
 const top = (m, tail) => h('section', {componentkey: 'com.linkedin.ProfileTopCard'}, div(picture(m.name)), div(p(h('span', {look: 'bold', m: {name: m.name}}, m.name)), m.pronouns ? p(m.pronouns) : null, icon('Verified'), p('· 2nd'), p(m.headline), p(h('span', null, m.place), ' · ', h('a', {href: `${person(m.slug)}/overlay/contact-info/`}, 'Contact info')),
-  h('a', {href: `${ORIGIN}/search/results/people/?facetNetwork=%5B%22F%22%5D`}, p(mutualWords(m.mutual)))), button('Connect'), button('Message'), tail);
+  h('a', {href: `${ORIGIN}/search/results/people/?facetNetwork=%5B%22F%22%5D`}, p(mutualWords(m.mutual)))), m.alone ? null : [button('Connect'), button('Message')], tail);
 function entry(e) {
   const link = (...kids) => (e.company.slug ? h('a', {href: co(e.company.slug)}, ...kids) : div(...kids));
   const logo = h('figure', null, h('img', {alt: e.logo ? `${e.company.name} logo` : '', src: 'data:,'}));
   const box = (...kids) => h('div', {componentkey: `entity-collection-item-${key(e.company.name + e.roles[0].title)}`}, ...kids);
-  if (e.roles.length > 1) return box(link(logo), link(p(e.company.name), p('Full-time · 7 yrs 8 mos')), h('ul', {m: {list: true}}, e.roles.map(r => h('li', null, link(p(r.title), p(rangeWords(r)), p(r.place)), r.text ? p(r.text) : null))));
+  if (e.roles.length > 1) return box(link(logo), link(p(e.company.name), p(e.inAll || 'Full-time · 7 yrs 8 mos'), e.place ? p(e.place) : null), h('ul', {m: {list: true}}, e.roles.map(r => h('li', null, link(p(r.title), p(rangeWords(r)), p(r.place)), r.text ? p(r.text) : null))));
   const r = e.roles[0];
   return box(link(logo), link(p(r.title), p(`${e.company.name} · ${r.type}`), p(rangeWords(r)), p(r.place)), r.text ? p(r.text) : null);
 }
@@ -89,10 +89,10 @@ const jobCard = j => h('div', {role: 'button', tabindex: '0', componentkey: `job
   j.viewed ? p('Viewed') : null, j.promoted ? p('Promoted') : null, p(j.ago), p('Easy Apply')));
 function adPanel(m, j, lines, beside) {
   const title = beside ? h('a', {href: `${ORIGIN}/jobs/view/${j.id}/`, m: {title: true}}, named('span', j.title), verified(j)) : named('span', j.title);
-  return [div(div(picture(), p(h('a', {href: `${co(j.company.slug)}life/`}, j.company.name))), div(p(title)), metadata(j, m), m.closed ? p('No longer accepting applications') : [button('Easy Apply'), button('Save')]),
+  return [div(div(picture(), p(j.company.slug ? h('a', {href: `${co(j.company.slug)}life/`}, j.company.name) : j.company.name)), div(p(title)), metadata(j, m), m.closed ? p('No longer accepting applications') : [button('Easy Apply'), button('Save')]),
     m.hirer ? h('section', {m: {part: 'Meet the hiring team'}}, h('h2', {m: {head: true}}, 'Meet the hiring team'), h('a', {href: person(m.hirer.slug)}, p(m.hirer.name)), p(m.hirer.title)) : null,
     lines ? h('div', {componentkey: `JobDetails_AboutTheJob_${j.id}`, m: {late: true}}, h('h2', null, 'About the job'), p(lines[0]), p(lines[1]), h('ul', null, lines.slice(2).map(l => h('li', null, l)))) : null,
-    h('section', {m: {part: 'About the company'}}, h('h2', {m: {head: true}}, 'About the company'), h('a', {href: co(j.company.slug)}, p(j.company.name)), p('49K followers'), button('Follow')), similar(m)];
+    h('section', {m: {part: 'About the company'}}, h('h2', {m: {head: true}}, 'About the company'), j.company.slug ? h('a', {href: co(j.company.slug)}, p(j.company.name)) : p(j.company.name), p('49K followers'), button('Follow')), similar(m)];
 }
 const job_ad = m => h('body', null, bar(cls), h('main', {id: 'workspace', m: {core: true}}, lazy(adPanel(m, m.job, m.lines, m.beside)), div(p('Set alert for similar jobs'))), chat(cls));
 const pageButtons = m => { const nav = pages(m); return nav ? nav.kids.filter(k => k.tag !== 'button' || k.look !== 'invisible') : null; };

@@ -70,7 +70,7 @@ const recruiterCard = p => { const url = `${ORIGIN}/talent/profile/${p.slug}`; r
 const recruiter = m => frame(m, [h('h1', null, '128 results'), h('ol', {m: {list: true}}, m.people.map(recruiterCard)), pagination(m)]);
 
 const top = (m, tail) => h('section', {class: 'artdeco-card pv-top-card'}, div('pv-top-card__photo', h('img', {alt: m.name, src: 'data:,'})), named('h1', m.name, {class: 'text-heading-xlarge'}), m.pronouns ? h('span', {class: 'text-body-small'}, m.pronouns) : null, h('span', null, shown('• 2nd'), h('span', {look: 'vh'}, DEGREE['2nd'])),
-  div('text-body-medium', m.headline), div('text-body-small', h('span', null, m.place), h('a', {href: `${person(m.slug)}/overlay/contact-info/`}, 'Contact info')), h('a', {href: `${ORIGIN}/search/results/people/?facetNetwork=%5B%22F%22%5D`}, mutualWords(m.mutual)), button('Connect'), button('Message'), tail);
+  div('text-body-medium', m.headline), div('text-body-small', h('span', null, m.place), h('a', {href: `${person(m.slug)}/overlay/contact-info/`}, 'Contact info')), h('a', {href: `${ORIGIN}/search/results/people/?facetNetwork=%5B%22F%22%5D`}, mutualWords(m.mutual)), m.alone ? null : [button('Connect'), button('Message')], tail);
 const item = (words, press) => div('artdeco-dropdown__item', h('div', {role: 'button', 'aria-label': words, m: {press}}, icon(), h('span', null, words)));
 const roleLine = r => [h('span', {class: 'pvs-entity__caption-wrapper'}, rangeWords(r)), h('span', {class: 't-14'}, shown(r.place))];
 function entry(e) {
@@ -78,7 +78,7 @@ function entry(e) {
   const logo = e.logo ? h('img', {alt: `${e.company.name} logo`, src: 'data:,'}) : icon();
   const li = kids => h('li', {class: 'pvs-list__paged-list-item artdeco-list__item'}, kids);
   if (e.roles.length > 1) {
-    return li([link(logo), link([div('t-bold', shown(e.company.name)), h('span', {class: 't-14'}, shown('Full-time · 7 yrs 8 mos'))]), h('ul', {m: {list: true}}, e.roles.map(r => h('li', null, link([div('t-bold', shown(r.title)), roleLine(r)]), r.text ? h('p', null, r.text) : null)))]);
+    return li([link(logo), link([div('t-bold', shown(e.company.name)), h('span', {class: 't-14'}, shown(e.inAll || 'Full-time · 7 yrs 8 mos')), e.place ? h('span', {class: 't-14'}, shown(e.place)) : null]), h('ul', {m: {list: true}}, e.roles.map(r => h('li', null, link([div('t-bold', shown(r.title)), roleLine(r)]), r.text ? h('p', null, r.text) : null)))]);
   }
   const r = e.roles[0];
   return li([link(logo), div('', div('t-bold', shown(r.title)), h('span', {class: 't-14'}, shown(`${e.company.name} · ${r.type}`)), roleLine(r)), r.text ? h('p', null, r.text) : null]);
@@ -95,13 +95,13 @@ const jobCard = j => { const url = `${ORIGIN}/jobs/view/${j.id}/`; return h('li'
   h('ul', null, j.viewed ? h('li', null, 'Viewed') : null, j.promoted ? h('li', null, 'Promoted') : null, h('li', null, h('time', null, j.ago)), h('li', null, 'Easy Apply')))); };
 const similar = m => h('section', {m: {part: 'Similar jobs'}}, h('h2', {m: {head: true}}, 'Similar jobs'), h('ul', null, m.similar.map(j => h('li', null, h('a', {href: `${ORIGIN}/jobs/view/${j.id}/`}, j.title), div('', j.company.name), div('', j.place), h('time', null, j.ago)))));
 function adPanel(m, j, lines) {
-  return [h('div', {class: 'job-details-jobs-unified-top-card__container--two-pane'}, div('job-details-jobs-unified-top-card__company-name', h('a', {href: `${co(j.company.slug)}life`}, j.company.name)),
+  return [h('div', {class: 'job-details-jobs-unified-top-card__container--two-pane'}, div('job-details-jobs-unified-top-card__company-name', j.company.slug ? h('a', {href: `${co(j.company.slug)}life`}, j.company.name) : h('span', null, j.company.name)),
     div('job-details-jobs-unified-top-card__job-title', h('h1', null, h('a', {href: `${ORIGIN}/jobs/view/${j.id}/?alternateChannel=search`, m: {title: true}}, named('span', j.title)))),
     div('job-details-jobs-unified-top-card__primary-description-container', dots([h('span', {class: 'tvm__text'}, j.place), h('span', {class: 'tvm__text'}, j.ago), h('span', {class: 'tvm__text'}, m.applicants || '40 applicants')], 'span')),
     m.closed ? h('p', null, 'No longer accepting applications') : [button('Easy Apply'), button('Save')]),
   m.hirer ? h('section', {m: {part: 'Meet the hiring team'}}, h('h2', {m: {head: true}}, 'Meet the hiring team'), h('a', {href: person(m.hirer.slug)}, m.hirer.name), h('p', null, m.hirer.title)) : null,
   lines ? h('div', {id: 'job-details', class: 'jobs-description__content', m: {late: true}}, h('h2', null, 'About the job'), h('p', null, lines[0]), h('p', null, lines[1]), h('ul', null, lines.slice(2).map(l => h('li', null, l)))) : null,
-  h('section', {m: {part: 'About the company'}}, h('h2', {m: {head: true}}, 'About the company'), h('a', {href: co(j.company.slug)}, j.company.name), h('p', null, '49K followers'), button('Follow')), similar(m)];
+  h('section', {m: {part: 'About the company'}}, h('h2', {m: {head: true}}, 'About the company'), j.company.slug ? h('a', {href: co(j.company.slug)}, j.company.name) : h('p', null, j.company.name), h('p', null, '49K followers'), button('Follow')), similar(m)];
 }
 const job_ad = m => h('body', null, bar(cls), h('main', {id: 'main', m: {core: true}}, div('jobs-details', adPanel(m, m.job, m.lines)), div('job-alert', h('p', null, 'Set alert for similar jobs'))), chat(cls));
 const job_search = m => h('body', null, bar(cls), h('main', {id: 'main', m: {core: true}}, div('scaffold-layout__list', h('header', null, h('h1', null, 'manager in Malaysia'), h('span', null, m.jobs.length ? '1,204 results' : '0 results')),

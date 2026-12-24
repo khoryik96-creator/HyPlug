@@ -56,7 +56,14 @@ test('a profile, a companies search, job ads and an experience are checked; any 
   assert.equal(right('experience', {roles: [{since: 2021}]}), 'a date is not a date');
   assert.equal(right('profile_pdf', {name: 'Overview'}), '');
   assert.equal(right('company_about', null), '');
-  assert.deepEqual([...READS].sort(), ['company_about', 'company_search', 'experience', 'job_ad', 'job_search', 'people_search', 'profile']);
+  assert.equal(right('profile', {name: 'Dana Lim (She/Her)'}), 'the name has their pronouns');
+  // Written twice, as LinkedIn does for screen readers: two words or more ("Bora Bora" is a name).
+  const twice = 'a name written twice';
+  assert.equal(right('company_people', {company_id: '1001', company_name: 'Northwind Trading Northwind Trading'}), twice);
+  assert.equal(right('company_people', {company_id: '1001', company_name: 'Bora Bora'}), '');
+  assert.equal(right('company_people', {company_id: '1001', company_name: ''}), '');
+  assert.equal(right('people_search', {people: [{url: 'x', name: 'Dana Lim Dana Lim', title: 'HR Manager'}]}), twice);
+  assert.deepEqual([...READS].sort(), ['company_about', 'company_people', 'company_search', 'experience', 'job_ad', 'job_search', 'people_search', 'profile']);
 });
 
 test('a value that cannot be checked is said so, never thrown', () => {

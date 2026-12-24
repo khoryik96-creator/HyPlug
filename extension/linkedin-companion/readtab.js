@@ -98,14 +98,14 @@ async function sampled(op, tabId, kind, sampleKind) {
  * A read that gave a value, checked and counted: the value, or null when it must not be given (it relied on HyPlug's
  * fixes or a generic recipe and does not look right; not counted yet: the caller reads again or counts it failed).
  */
-async function checkedRead(op, tabId, kind, value, took) {
+async function checkedRead(op, tabId, kind, value, took, differs = false) {
   const pages = globalThis.hyplugPageLocations;
   const why = globalThis.hyplugReadChecks.right(kind, value, op?.asked, took.unsure);
   if (why && (took.served || took.rescued)) return null;
-  const sampleKind = why ? 'doubted' : took.rescued ? 'rescued' : 'worked';
+  const doubt = !!why || differs, sampleKind = doubt ? 'doubted' : took.rescued ? 'rescued' : 'worked';
   // HyPlug checks its next fixes on the pages a read worked on: never one read with a fix it is only trying.
-  const sample = !why && pages.trying(took) ? null : await sampled(op, tabId, kind, sampleKind);
-  await pages.note(kind, true, sample, {took, rescued: took.rescued, doubted: !!why});
+  const sample = !doubt && pages.trying(took) ? null : await sampled(op, tabId, kind, sampleKind);
+  await pages.note(kind, true, sample, {took, rescued: took.rescued, doubted: doubt, ...(differs && !why ? {result: 'worked'} : {})});
   return value;
 }
 
@@ -138,14 +138,15 @@ async function secondRead(op, tabId, kind, took) {
 }
 /**
  * The answer today's reader gave, held against the second way's (secondway.js settle), checked and counted: the value
- * to give, null when it must not be given (checkedRead), or {neither: true} when the two say different things.
+ * to give, null when it must not be given (checkedRead), or {neither: true} when the two name different companies, people or ads.
  */
 async function agreedRead(op, tabId, kind, spec, value, took, again) {
   // A fix or a generic recipe gave something not right: the companion's own is tried before the second way (fellBack).
-  if ((took.served || took.rescued) && globalThis.hyplugReadChecks.right(kind, value)) return {value: null};
-  const whose = await globalThis.hyplugSecondWay.settle(tabId, kind, spec, value, again, () => !!op?.cancelled);
+  const why = v => globalThis.hyplugReadChecks.right(kind, v, op?.asked, took.unsure);
+  if ((took.served || took.rescued) && why(value)) return {value: null};
+  const whose = await globalThis.hyplugSecondWay.settle(tabId, kind, spec, value, again, () => !!op?.cancelled, v => !why(v));
   if (whose.by === 'neither') return {neither: true};
-  if (whose.by === 'today') return {value: await checkedRead(op, tabId, kind, whose.value, took)};
+  if (whose.by === 'today') return {value: await checkedRead(op, tabId, kind, whose.value, took, whose.differs)};
   await secondRead(op, tabId, kind, took);
   return {value: whose.value};
 }

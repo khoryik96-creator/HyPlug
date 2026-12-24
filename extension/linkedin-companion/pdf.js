@@ -74,9 +74,10 @@
   let openedAt = 0;
 
   /**
-   * The profile's own top part, by its address, title and words (lastingpeople.js, 1.27.0): {name, blocks, controls}, or
-   * null when it cannot be told. Told, only a More in it is pressed; not told, and LinkedIn's marks for the page's main
-   * part gone too, none is: the site's bar and a post have one each.
+   * The profile's own top part, by its address, title and words (lastingpeople.js, 1.27.0): {name, blocks, controls,
+   * lines, after}, or null when it cannot be told. Told, only a More in it is pressed; not told, and LinkedIn's marks for
+   * the page's main part gone too, none is: the site's bar and a post have one each. Never one under About or Activity
+   * (after): a profile that offers no PDF had its posts' menus opened for it.
    */
   function topPart(url) {
     const L = globalThis.HyplugLasting;
@@ -94,8 +95,13 @@
   /** The More buttons of the profile's own top part: today's places, else what is a button there that says More. */
   function moresOf(top) {
     const found = deepAll(clickable()).filter(el => isMore(el) && top.blocks.some(b => within(el, b.el)));
-    return found.length ? found : top.controls.filter(c => /^more(?: actions)?$/i.test(c.label || c.words) && visible(c.el)).map(c => c.el);
+    if (found.length) return found;
+    // "More actions for Dana Lim", "More options", or a More that is no button to a program.
+    const more = c => { const m = /^more(?: (?:actions|options))?(?: for (.+))?$/i.exec(c.label || c.words); return !!m && (!m[1] || compact(m[1]).toLowerCase() === top.name.toLowerCase()); };
+    const named = top.controls.filter(c => more(c) && visible(c.el)).map(c => c.el);
+    return named.length ? named : top.lines.filter(l => /^more$/i.test(l.text)).map(l => l.up.el).filter(visible);
   }
+  const under = (el, after) => !!after && !(after.compareDocumentPosition(el) & (Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_DISCONNECTED)) && after !== el;
 
   /**
    * One step towards the PDF: {clicked} once "Save to PDF" was clicked;
@@ -115,7 +121,7 @@
     if (item) { press(item.closest(own('pdf.menuItem')) || item); return {clicked: true, name}; }
     // A More opened a moment ago: its menu is given time to draw before the next is tried.
     if (openedAt && Date.now() - openedAt < 2500) return {loading: true, step: 'menu', name};
-    const mores = top?.blocks ? moresOf(top) : landmark || !globalThis.HyplugLasting ? deepAll(clickable()).filter(isMore) : [];
+    const mores = top?.blocks ? moresOf(top) : landmark || !globalThis.HyplugLasting ? deepAll(clickable()).filter(el => isMore(el) && !under(el, top?.after)) : [];
     const outer = mores.filter(el => !mores.some(o => o !== el && o.contains(el)));
     // One already open (opening by itself, or by the recruiter): its menu is still drawing, never clicked shut.
     const open = outer.find(el => el.getAttribute('aria-expanded') === 'true' && !tried.has(el));

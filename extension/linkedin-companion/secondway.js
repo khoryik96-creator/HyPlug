@@ -10,13 +10,16 @@
  *   way's answer is taken once it was the same SAME polls running, on a page
  *   that had stopped growing, and looks right (readchecks.js). HyPlug hears of
  *   it as rescued, with the page's sample, and heals the companion's own.
- * - Today's reader gave an answer: one look at the same page (some hundredths
- *   of a second). The same, or the second way not sure: today's answer, at
- *   once. Otherwise both are read again until they agree or the second way
- *   has said the same SAME times; then weigh() says whose is taken.
- * - weigh(): what LinkedIn drew around the right answer (a name twice, a
- *   hidden line in it, a suggested person among the results) goes. Two
- *   different companies, people, ads or dates: neither is taken.
+ * - Today's reader gave an answer that looks right (readchecks.js): that
+ *   answer goes out as it is, never replaced, added to or shortened. The
+ *   second way takes one look at the same page (some hundredths of a second);
+ *   where the two differ, HyPlug hears of it (doubted). Only whose page it is
+ *   can stop it: another company's number, another person or another ad, said
+ *   by the second way (whose every answer rests on two signs) the same SAME
+ *   times running while today's reader keeps to its own: neither is taken.
+ * - It gave one that does not look right (a name drawn twice): both are
+ *   read again until the second way has said the same SAME times, and weigh()
+ *   mends today's by it, or takes neither.
  */
 (() => {
   const FILES = ['lasting.js', 'lastingcards.js', 'lastingcompany.js', 'lastingpeople.js', 'lastingwork.js', 'lastingjobs.js'];
@@ -32,8 +35,8 @@
       const r = got?.result;
       if (r && typeof r === 'object') {
         if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) return {value: r.value, lines: Number(r.lines) || 0};
-        if (r.loading === true) return {loading: true, partial: r.partial === true};
-        if (typeof r.refused === 'string') return {refused: r.refused.slice(0, 200), disagree: r.disagree === true};
+        if (r.loading === true) return {loading: true, partial: r.partial === true, current: r.current === true};
+        if (typeof r.refused === 'string') return {refused: r.refused.slice(0, 200), disagree: r.disagree === true, current: r.current === true};
       }
     } catch { /* LinkedIn redrew the page, or the tab is gone */ }
     return {refused: 'not asked'};
@@ -47,7 +50,7 @@
       const now = JSON.stringify(got.value), grown = before && Math.abs(got.lines - before.lines) > Math.max(3, before.lines * 0.05);
       same = before && before.now === now && !grown ? same + 1 : 1;
       before = {now, lines: got.lines};
-      return same >= SAME;
+      return same >= (got.value.open ? 2 * SAME : SAME); // open: nothing on the page says its list is whole
     };
   }
 
@@ -71,7 +74,7 @@
       /** Today's reader ended with nothing before the second way had its looks: they are taken now. */
       async after(tabId, today) {
         if (!spec || spec.not?.(today)) return null;
-        for (; looks < SAME + 1; await pause(500)) { const value = await once(tabId); if (value) return value; if (last?.disagree) return null; }
+        for (; looks < (last?.value?.open ? 2 * SAME : SAME + 1); await pause(500)) { const value = await once(tabId); if (value) return value; if (last?.disagree) return null; }
         return null;
       },
     };
@@ -163,30 +166,81 @@
     try { return WEIGH[read](first, other, args); } catch { return TODAY(first); }
   }
 
+  /** Whether two names have nothing in common, though both are there. */
+  const apart = (a, b) => !!compact(a) && !!compact(b) && !share(a, b) && lower(a).replace(/[^\p{L}\p{N}]+/gu, '') !== lower(b).replace(/[^\p{L}\p{N}]+/gu, '');
+  /** Two lists of one page: whether one has what the other has not (unread: what the second way saw and did not settle), or calls it otherwise. */
+  function listed(a, b, key, words) {
+    if (!!a.empty !== !!b.empty) return 'words';
+    const had = new Map((a[key] || []).map(x => [x.url, x])), has = new Map((b[key] || []).map(x => [x.url, x])), unsure = new Set(b.unread || []);
+    if ([...had.keys()].some(u => !has.has(u) && !unsure.has(u)) || [...has.keys()].some(u => !had.has(u))) return 'words';
+    return [...has].some(([u, y]) => words.some(w => apart(had.get(u)[w], y[w]))) ? 'words' : '';
+  }
+  // How two answers for one page differ: '' (not, or only in how something is written), 'words', or 'whose': another
+  // company, person or ad than today's reader says.
+  const DIFFER = {
+    company_people: (a, b) => (a.company_id !== b.company_id ? 'whose' : apart(a.company_name, b.company_name) ? 'words' : ''),
+    profile: (a, b, args) => (!apart(a.name, b.name) ? '' : inAddress(a.name, args.url) ? 'words' : 'whose'),
+    company_about(a, b, args) {
+      if (apart(a.name, b.name)) return inAddress(b.name, args.url) && !inAddress(a.name, args.url) ? 'whose' : 'words';
+      return ['industry', 'size', 'headquarters'].some(k => apart(a[k], b[k]) || a[k] && !b[k] && !(b.unsure || []).includes(k)) ? 'words' : '';
+    },
+    company_search: (a, b) => listed(a, b, 'companies', ['name']),
+    people_search: (a, b) => (b.hasNext && !a.hasNext ? 'words' : listed(a, b, 'people', ['name', 'title', 'location'])),
+    job_search: (a, b) => listed(a, b, 'jobs', ['role', 'company', 'location']),
+    // The ad's title and company as the page's own title gives them: another title is another ad.
+    job_ad: (a, b) => (a.url !== b.url || apart(a.role, b.role) ? 'whose' : apart(a.company, b.company) || apart(a.location, b.location) ? 'words' : ''),
+    experience(a, b) {
+      const key = r => `${r.company_url}|${r.since}`, title = new Map(b.roles.map(r => [key(r), r.title]));
+      return a.roles.map(key).sort().join() !== [...title.keys()].sort().join() || a.roles.some(r => apart(r.title, title.get(key(r)))) ? 'words' : '';
+    },
+    employment: (a, b) => (!!a.absent === !!b.absent && (a.absent || sameDay(a.joined, b.joined) && sameDay(a.left, b.left) && a.current === b.current) ? '' : 'words'),
+  };
+  /** How today's answer and the second way's differ ({by: 'today', differs}, or whose: by whom is not settled). */
+  function differ(read, first, other, args = {}) {
+    if (!other || !DIFFER[read]) return '';
+    try { return DIFFER[read](first, other, args); } catch { return ''; }
+  }
+  /** Whether a read of today's gave nothing where it may just have found nothing: no role held now, dates it calls unclear. */
+  const nothingIn = (read, v) => read === 'experience' && !v.roles?.length || read === 'employment' && !v.absent && v.current === null;
+
+  /** A name of one word drawn twice ("Contoh Contoh"): no check of today's can tell it from a name, the second way's "Contoh" does. */
+  const doubled = (a, b) => ['name', 'company_name'].some(k => b?.[k] && lower(a?.[k]) === `${lower(b[k])} ${lower(b[k])}`);
   /**
-   * Today's reader gave value: whose answer is taken, {by, value}. again(): today's reader once more, its value or null.
-   * wrong(value): why today's does not look right, '' when it does (readchecks.js).
+   * Today's reader gave value: whose answer is taken: {by: 'today', value, differs}, {by: 'second', value} or {by: 'neither'}.
+   * again(): today's reader once more, its value or null. right(value): whether today's looks right (readchecks.js).
    */
-  async function settle(tabId, kind, spec, value, again, cancelled = () => false) {
+  async function settle(tabId, kind, spec, value, again, cancelled = () => false, right = v => !globalThis.hyplugReadChecks.right(kind, v)) {
     if (!spec) return TODAY(value);
-    const settled = still(), right = v => globalThis.hyplugReadChecks.right(kind, v);
-    let first = value, partial = 0;
+    const settled = still(), named = v => inAddress(v?.name, spec.args?.url);
+    // No role found by today's reader, one held now seen and not settled by the second way: told as such, never as none.
+    const unread = (v, got) => (spec.read === 'experience' && !v.roles?.length && got.current ? {...v, unread: true} : v);
+    let first = value, last = {};
     for (let n = 0; n < LOOKS && !cancelled(); n++) {
       if (n) {
         await pause(500);
         const now = await again();
         if (now) first = now;
       }
-      const got = await ask(tabId, spec);
-      if (got.partial) { if (++partial === LOOKS) return spec.read === 'employment' ? NEITHER : TODAY(first); settled(null); continue; }
-      if (!got.value) { if (n >= 1 || !right(first)) return once(spec.read, first); settled(null); continue; }
-      const whose = weigh(spec.read, first, got.value, spec.args);
-      if (whose.by === 'today') return whose;
+      const got = await ask(tabId, spec), good = right(first) && !nothingIn(spec.read, first) && !doubled(first, got.value);
+      if (good) {
+        if (got.partial && n < (got.current ? 1 : 2) * SAME) continue; // still being drawn (grey bars; roles folded away look so too): today's reader reads it again
+        // A person's page whose own links name another person than its address, and a name the address has nothing of.
+        if (got.disagree && spec.read === 'profile' && !named(first)) { if (n >= SAME - 1) return NEITHER; continue; }
+        const how = differ(spec.read, first, got.value, spec.args);
+        if (how !== 'whose') return {...TODAY(first), ...(how ? {differs: true} : {})};
+        if (settled(got)) return NEITHER;
+        continue;
+      }
+      if (got.partial) { settled(null); last = got; continue; } // still being drawn, by its own words: read again, today's too
+      // Nothing from the second way: one look more when today's reader just found nothing; when what it gives fails its own
+      // checks, as long as an open list has to stay the same: LinkedIn may still be filling the page.
+      if (!got.value) { if (n >= (right(first) ? 1 : 2 * SAME - 1)) return once(spec.read, unread(first, got)); settled(null); continue; }
       if (!settled(got)) continue;
+      const whose = weigh(spec.read, first, got.value, spec.args);
       return whose.by === 'second' && wrong(kind, whose.value, spec.args) ? TODAY(first) : whose;
     }
-    return TODAY(first);
+    return {...TODAY(unread(first, last)), differs: true};
   }
 
-  globalThis.hyplugSecondWay = {FILES, FAIR, SAME, DISAGREE, ask, still, rescuer, weigh, wrong, settle};
+  globalThis.hyplugSecondWay = {FILES, FAIR, SAME, DISAGREE, ask, still, rescuer, weigh, differ, nothingIn, wrong, settle};
 })();

@@ -10,7 +10,8 @@
  *   it does not know, and drops it silently.
  * - Kept equal to the server's samplewords.json ("words" and "words2"; a test).
  * - Runs in the worker (importScripts), in LinkedIn tabs (put in with the
- *   readers and before pagesample.js) and in tests. Data only.
+ *   readers and before pagesample.js) and in tests. Data only, but for
+ *   suggested(): what LinkedIn suggests in the page's main column (1.27.0).
  */
 (() => {
   const WORDS = new Set([
@@ -57,5 +58,25 @@
     return /^\d+$/.test(core) || WORDS.has(lower) || WORDS2.has(lower) || MONTHS.has(lower) || NAMELIKE.has(lower);
   }
 
-  globalThis.HyplugWords = {WORDS, WORDS2, MONTHS, NAMELIKE, PHRASE, phrase, linkedins};
+  const SUGGESTS = /\balso (?:viewed|follow|followed)\b|\byou (?:may|might) (?:also )?(?:know|like|be interested)\b|\b(?:similar|affiliated|suggested|recommended) (?:pages|people|profiles|companies|jobs)\b|\b(?:pages|people|profiles|companies|jobs) for you\b/i;
+  /**
+   * Whether something in scope is one LinkedIn suggests: a test (el) for the parts under a heading that says so ("People
+   * also viewed") and stands in a block of their own, holding none of what comes before it (1.27.0). For today's
+   * readers, which took such cards in the results' column for results.
+   */
+  function suggested(scope, items) {
+    const parts = [];
+    for (const head of scope.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]')) {
+      const said = String(head.innerText || '').replace(/\s+/g, ' ').trim();
+      if (said.length > 60 || !SUGGESTS.test(said) || items.some(el => el.contains(head))) continue;
+      let part = null; // the largest block around the heading that begins with it
+      for (let up = head.parentElement; up && up !== scope && !items.some(el => up.contains(el) && head.compareDocumentPosition(el) & 2); up = up.parentElement) part = up;
+      if (part) parts.push(part);
+    }
+    // LinkedIn may write the same as the part's own name, for screen readers.
+    for (const part of scope.querySelectorAll('[aria-label]')) if (SUGGESTS.test(part.getAttribute('aria-label')) && !items.some(el => el.contains(part))) parts.push(part);
+    return el => parts.some(part => part.contains(el));
+  }
+
+  globalThis.HyplugWords = {suggested, WORDS, WORDS2, MONTHS, NAMELIKE, PHRASE, phrase, linkedins};
 })();
