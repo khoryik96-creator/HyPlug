@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola shows how: animated tutorials, and a map of every page (next free minor at merge)
-- Who: Claude (account B), session "brave-thompson"
-- Branch: claude/bola-shows-you
-- Touches: web/src/components/bola (Bola.tsx, BolaChat.tsx, BolaBall.tsx, new folder guide/), Bola's Help topic, one new web/e2e spec. No migration, no contract change.
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "bola turn into ball form cursor and navigate with some kind of sparkle trail to the respective buttons as tutorial")
-- Next: tests, Help, What's new, screenshots, review, merge when green. If you rename a button, tab or page heading, guide/tours.test.ts names the tutorial to change with it.
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
