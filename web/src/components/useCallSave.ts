@@ -1,18 +1,21 @@
 // Saving a call (1.253.18), for every call form: the screening call, the calls
-// written up in sections and a reference check from a file. One press saves
-// once: from it until the page is left both Save buttons are off and say what
-// goes on (the call ending, sorted, saved), so a second click or Enter does
-// nothing; a save refused turns them on again, everything typed kept. Every
-// try at saving a call has the same name (saveKey.ts), so the server keeps it
-// once even when its answer is lost or the page is reloaded meanwhile. Saved,
-// the call's page is given up for good (never kept behind, brought back
-// emptied), unless another form on it still holds work, and the person lands
-// at the top of the main profile of its candidate or contact, or stays where
-// they went meanwhile.
+// written up in sections and a reference check from a file. Pressed while the
+// call is recorded, Save ends the recording and the call saves by itself
+// (1.261.12); Enter in a box does nothing then. One press saves once: from it
+// until the page is left both Save buttons are off and say what goes on (the
+// call ending, sorted, saved), so a second click or Enter does nothing; a save
+// refused turns them on again, everything typed kept. Every try at saving a
+// call has the same name (saveKey.ts), so the server keeps it once even when
+// its answer is lost or the page is reloaded meanwhile. Saved, the call's page
+// is given up for good (never kept behind, brought back emptied), unless
+// another form on it still holds work, and the person lands at the top of the
+// main profile of its candidate or contact, or stays where they went
+// meanwhile.
 import { useMutation } from "@tanstack/react-query";
-import { type RefObject, useContext, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, type SyntheticEvent, useContext, useEffect, useRef, useState } from "react";
 
-import { END_FIRST, END_SORT, ENDING, ENDING_SORT, SAVE_PRESSED, SORTING } from "./dictation/CallTranscript";
+import { partsLost } from "./dictation/callRecordingParts";
+import { ENDING, ENDING_SORT, RECORDED, SAVE_PRESSED, SORTING } from "./dictation/CallTranscript";
 import { WORDS_READ, WORDS_SPOKEN } from "./dictation/useDictation";
 import { giveUpPage, PageContext, useHoldPage, usePageHeldFor } from "./keptPages";
 import { atCallPage, callPageSaved, sayCallSaved } from "./savedCalls";
@@ -26,19 +29,24 @@ const WORDS = [WORDS_SPOKEN, WORDS_READ];
 /** Why a call cannot be saved while the mic is on, or its words are read: they would be lost with the page. */
 export const WORDS_FIRST = "Your words are still being written in: stop the mic, then save.";
 
+/** What both Save buttons do while a call is recorded: said beside them. */
+export const ENDS_AND_SAVES = "Ends the recording and saves the call";
+
 /** What both Save buttons say while they are off for a while (null: their own name). */
 export function saveDoing(step: Step | null, busy: string | null): string | null {
   if (step === "saved") return "Saved";
   if (step === "saving") return "Saving…";
   if (busy === SORTING) return "Sorting the call…";
   if (step === null) return null;
-  return isRecorded(busy) ? "End the call first" : isEnding(busy) ? "Ending the call…" : "Saving…";
+  return callGoesOn(busy) ? "Ending the call…" : "Saving…";
 }
 
-const isRecorded = (busy: string | null) => busy === END_FIRST || busy === END_SORT;
-const isEnding = (busy: string | null) => busy === ENDING || busy === ENDING_SORT;
+/** Whether a call's last words are being read. */
+const callIsRead = (busy: string | null) => busy === ENDING || busy === ENDING_SORT;
 /** Whether the call is still recorded, or its last words read: Save then waits for its end. */
-export const callGoesOn = (busy: string | null) => isRecorded(busy) || isEnding(busy);
+export const callGoesOn = (busy: string | null) => busy === RECORDED || callIsRead(busy);
+/** Where Enter sends the form: browsers do that in every one-line box, on a tick and on a list to pick from. */
+const sendsOnEnter = (at: EventTarget) => at instanceof HTMLInputElement || at instanceof HTMLSelectElement;
 
 export type SavedCall = {
   /** The page of the candidate or contact it was with ("#/candidates/cand_…"). */
@@ -47,6 +55,8 @@ export type SavedCall = {
   line: string;
   /** For the address only, when the page tells something of its own (?screeningSalary=kept). */
   query?: string;
+  /** How many parts of its recording could not be written down: said there too, as the page is left at once. */
+  lost?: number | undefined;
 };
 
 /** Two forms on one page (a reference check written up, or from a file), one of them out of sight. */
@@ -81,6 +91,7 @@ export function useCallSave<Sent, Got>({ form, busy = null, draft, send, saved, 
   const [step, setStep] = useState<Step | null>(null);
   const now = useRef<Step | null>(null); // as it is at once: a second press comes before the page is redrawn
   const to = (s: Step | null) => { now.current = s; setStep(s); };
+  const [heldUp, setHeldUp] = useState(false); // the call ended, and could not save by itself (the call notes say why)
   const words = usePageHeldFor(WORDS);
   const letGo = useHoldPage(step === "saving" ? "The call is being saved" : null);
   const [address] = useState(() => key ?? window.location.hash);
@@ -118,7 +129,7 @@ export function useCallSave<Sent, Got>({ form, busy = null, draft, send, saved, 
       try { return await send(d); } catch (e) { throw isUnclear(e) ? new NoAnswer(e) : e; }
     },
     onSuccess: (got, sent) => {
-      const { record, line, query = "" } = saved(got, sent);
+      const { record, line, query = "", lost = 0 } = saved(got, sent);
       refresh();
       callPageSaved(address, place.current, record);
       const onIt = !gone.current && (key === undefined || window.location.hash === key); // else elsewhere by now: left there
@@ -133,14 +144,15 @@ export function useCallSave<Sent, Got>({ form, busy = null, draft, send, saved, 
         window.location.replace(record + query); // in the call's place in the history, so Back does not return to it
         window.scrollTo({ top: 0 }); // the profile opens at its top, where it says the call is saved, not as far down as Save was
       }
-      if (!onIt || !query) sayCallSaved(record, line);
+      if (!onIt || !query) sayCallSaved(record, [line, partsLost(lost)].filter(Boolean).join(" "));
+      else if (lost > 0) sayCallSaved(record, partsLost(lost));
     },
     onError: (e) => {
       if (mayBeSaved(e)) refresh();
       again();
     },
   });
-  const how = step !== null && step !== "saved" && !isRecorded(busy) ? "saving" : save.error ? "refused" : null;
+  const how = step !== null && step !== "saved" ? "saving" : save.error || heldUp ? "refused" : null;
   useEffect(() => { beside?.onSaving(how); }, [how]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
   const start = () => {
     const d = draft();
@@ -148,10 +160,11 @@ export function useCallSave<Sent, Got>({ form, busy = null, draft, send, saved, 
     to("saving");
     save.mutate(d);
   };
-  // Save pressed (either button, Enter, or a form submitted by code): once.
+  // Save pressed (either button, Enter with no call recorded, or a form submitted by code): once.
   const press = () => {
     if (now.current !== null || words) return;
-    if (callGoesOn(busy)) to("ending"); // the call ends first, then it is saved by itself (1.126.0)
+    setHeldUp(false);
+    if (callGoesOn(busy)) to("ending"); // the call ends (CallTranscript's endNow), then it is saved by itself
     else if (busy === null) start();
   };
   // The call ended (and sorted): saved as the form then stands, once it is drawn.
@@ -169,8 +182,15 @@ export function useCallSave<Sent, Got>({ form, busy = null, draft, send, saved, 
     return () => { clearTimeout(t); };
   });
 
+  const recorded = step === null && busy === RECORDED;
   return {
-    error: save.error, press, step,
+    error: save.error, step,
+    /** For the form: Save pressed; and Enter in a one-line box does nothing while a call is recorded, or typing a
+     *  figure would end it (a browser's submit does not say whether a button was pressed). */
+    form: {
+      onSubmit: (e: SyntheticEvent) => { e.preventDefault(); press(); },
+      onKeyDown: (e: KeyboardEvent) => { if (e.key === "Enter" && busy === RECORDED && !e.defaultPrevented && sendsOnEnter(e.target)) e.preventDefault(); },
+    },
     /** Forgets a refused save's error (the form then starts from a newer version). */
     clearError: save.reset,
     /** Save is off: pressed already, or nothing can be saved yet. */
@@ -178,9 +198,13 @@ export function useCallSave<Sent, Got>({ form, busy = null, draft, send, saved, 
     doing: saveDoing(step, busy),
     /** Save was pressed while the call was recorded: it ends first (CallTranscript's endNow). */
     ending: step === "ending" || step === "ended",
+    /** Save was pressed, and the call's last words are being read. */
+    reading: step === "ending" && callIsRead(busy),
     /** CallTranscript's onEndedNow: whether the call can be saved now. */
-    ended: (ready: boolean) => { if (now.current !== "ending") return; if (ready) to("ended"); else again(); },
-    /** Beside Save, what it waits for (null: nothing). */
-    waits: step !== null ? (step === "ending" ? SAVE_PRESSED[busy ?? ""] ?? null : null) : words ? WORDS_FIRST : callGoesOn(busy) ? null : busy,
+    ended: (ready: boolean) => { if (now.current !== "ending") return; if (ready) { to("ended"); return; } setHeldUp(true); again(); },
+    /** Both buttons' tip while they do more than their name says (null: nothing more). */
+    tip: recorded && !words ? ENDS_AND_SAVES : null,
+    /** Beside Save, what it does while a call is recorded, or waits for (null: nothing). */
+    waits: step !== null ? (step === "ending" ? SAVE_PRESSED[busy ?? ""] ?? null : null) : words ? WORDS_FIRST : recorded ? ENDS_AND_SAVES : callGoesOn(busy) ? null : busy,
   };
 }

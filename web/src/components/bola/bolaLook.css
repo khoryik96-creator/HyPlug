@@ -65,7 +65,7 @@
   background: radial-gradient(closest-side, rgba(139, 108, 255, 0.7), transparent), radial-gradient(closest-side at 25% 35%, rgba(255, 122, 217, 0.4), transparent); }
 .bola-chat-ask.bola-aurora::after { width: 240px; height: 120px; left: -50px; top: -45px;
   background: radial-gradient(closest-side, rgba(94, 200, 255, 0.45), transparent), radial-gradient(closest-side at 75% 70%, rgba(255, 179, 92, 0.22), transparent); }
-.bola-chat-head { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem 0.6rem 0.9rem 0.9rem; overflow: hidden; }
+.bola-chat-head { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem 0.6rem 0.9rem 0.9rem; overflow: hidden; user-select: none; }
 .bola-chat-head .icon-action { color: #fff; }
 .bola-chat-head .icon-action:hover, .bola-chat-head .icon-action:focus-visible { background: rgba(255, 255, 255, 0.14); color: #fff; }
 .bola-chat-head .icon-action + .icon-action { margin-left: -0.35rem; } /* 1.223.0: room for the speaker beside the others */
@@ -142,7 +142,7 @@
 .bola-send:hover:not(:disabled) { filter: brightness(1.1); }
 .bola-send:disabled { cursor: default; opacity: 0.4; box-shadow: none; }
 .bola-send[data-tip]::after { left: auto; right: 0; transform: none; top: auto; bottom: calc(100% + 6px); }
-.bola-hint { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0.4rem 0.4rem 0; font-size: 0.7rem; color: rgba(255, 255, 255, 0.55); }
+.bola-hint { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0.4rem 0.4rem 0; font-size: 0.7rem; color: rgba(255, 255, 255, 0.55); user-select: none; }
 .bola-hint kbd { font: inherit; font-weight: 600; color: rgba(255, 255, 255, 0.8); }
 
 /* Minimised (1.214.0): only the top is left, a small bar at the bottom; a click on it opens the chat again. */

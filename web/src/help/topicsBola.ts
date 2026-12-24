@@ -19,7 +19,7 @@ const BOLA: HelpTopic = {
         "Bola is the small round, colourful ball in the top bar, between the search and Outlook. Double-click it (double-tap on a phone, or Enter) to open the chat; double-click again, ✕ (Back to a ball) or Escape makes it a ball again.",
         "Drag the ball out of the top bar and let go to throw it: it rests where it stops and the chat opens on that side. It steps aside from the page's labels and buttons so it never covers them. Drop it on the top bar to put it back.",
         "A red dot on the ball means something on your Today list needs you; a note under it says what, with Show to open the chat.",
-        "In the chat, the arrow moves it to the other side, and Minimise folds it to a small bar at the bottom.",
+        "In the chat, the arrow moves it to the other side. Minimise, or a double-click on the chat's top or an empty place in it, folds it to a small bar at the bottom; one click on the bar opens it again.",
         "There is no switch to turn Bola off for yourself. It shows only for roles that may use the AI assistant: the agency's owner can switch that off for a role in Settings › Roles and access.",
       ],
     },
