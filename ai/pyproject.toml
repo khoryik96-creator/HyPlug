@@ -19,6 +19,8 @@ dependencies = [
   # Search by meaning: a small sentence model run on the CPU (meaning/model.py).
   # No package for Intel Macs: the worker runs there without search by meaning.
   "onnxruntime>=1.20,<2; sys_platform != 'darwin' or platform_machine == 'arm64'",
+  # Runs the fast English speech reader, Parakeet, on onnxruntime (dictation/parakeet.py).
+  "onnx-asr==0.13.0; sys_platform != 'darwin' or platform_machine == 'arm64'",
   "tokenizers>=0.21,<1",
   "numpy>=2,<3",
   "faster-whisper>=1.2,<2",
@@ -80,7 +82,7 @@ mypy_path = "src"
 exclude = ["src/hiringplug_ai/contracts\\.py$"]
 
 [[tool.mypy.overrides]]
-module = ["pytesseract", "pytesseract.*", "pdfplumber", "pdfplumber.*", "pypdfium2", "pypdfium2.*", "docx", "docx.*", "reportlab", "reportlab.*", "lxml", "lxml.*", "faster_whisper", "faster_whisper.*"]
+module = ["pytesseract", "pytesseract.*", "pdfplumber", "pdfplumber.*", "pypdfium2", "pypdfium2.*", "docx", "docx.*", "reportlab", "reportlab.*", "lxml", "lxml.*", "faster_whisper", "faster_whisper.*", "onnx_asr"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

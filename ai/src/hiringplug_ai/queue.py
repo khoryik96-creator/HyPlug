@@ -45,6 +45,8 @@ class FollowUp:
     queue: str
     kind: JobKind
     payload: BaseModel
+    # How many steps less urgent than the job it follows (0: as urgent).
+    later: int = 0
 
 
 class LeaseLostError(RuntimeError):
@@ -61,7 +63,8 @@ def _enqueue_args(job: ClaimedJob, f: FollowUp) -> tuple[Any, ...]:
         f.kind.value,
         json.dumps(f.payload.model_dump(mode="json")),
         job.request_id,
-        job.priority,  # a result is as urgent as the job that made it
+        # A result is as urgent as the job that made it.
+        min(BACKGROUND, job.priority + f.later),
     )
 
 

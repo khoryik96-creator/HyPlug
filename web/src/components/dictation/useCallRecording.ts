@@ -21,14 +21,14 @@ import { useSilenceWatch } from "./callSilence";
 import { CANNOT_MIX, noSoundShared, NOTHING_SHARED, SHARE_CALL, sharedSurface, shareStopped } from "./callShare";
 import { callSoundMissing, openCallSound, savedCallSound } from "./callSound";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
-import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
-import { fresh, type Parts, stopAll } from "./callRecordingParts";
+import { CALL_PIECES, loudness, type Recording, recordPieces } from "./pieces";
+import { fresh, leftToRead, type Parts, stopAll } from "./callRecordingParts";
 import { NotReadYet, readPiece, recorderType, savedLanguage } from "./useDictation";
 
 export type CallRecordingState = "idle" | "starting" | "recording" | "finishing";
 
 /** The longest piece sent to the server (most end sooner, at a pause). */
-export const PART_MS = PIECE_MAX_MS;
+export const PART_MS = CALL_PIECES.max;
 /** The longest call recorded (a whole call is kept in at most 100,000 characters: fast talk is about 1,100 a minute). */
 export const MAX_CALL_MS = 60 * 60 * 1000;
 /** A piece waits behind others while the server is busy: wait longer than for one dictation. */
@@ -36,9 +36,11 @@ const GIVE_UP_MS = 15 * 60 * 1000;
 /**
  * A piece still not read this long after a newer one is (its reading went
  * wrong, or is being tried again) is passed over: the newer words go in, and
- * its words go in when they come.
+ * its words go in when they come. Longer than a second reading may take (a
+ * piece the fast reader was unsure of waits up to a minute for Whisper, then
+ * is read), so the call's words stay in their order.
  */
-export const LATE_MS = 20 * 1000;
+export const LATE_MS = 90 * 1000;
 
 export const NO_SCREEN_SOUND = "No call sound was shared. Press the shortcut again and tick “Share system audio” in Chrome’s share window.";
 
@@ -67,7 +69,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   const [state, setState] = useState<CallRecordingState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [waiting, setWaiting] = useState(0); // pieces sent, not written in yet
+  const [left, setLeft] = useState(0); // how much of the call is sent but not read yet, in seconds
   const [lost, setLost] = useState(0); // pieces the server could not read
   const handlers = useRef({ onText, onDone });
   useEffect(() => { handlers.current = { onText, onDone }; }, [onText, onDone]);
@@ -142,7 +144,6 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     for (const [index, { blob, language, kept }] of [...p.again]) {
       p.again.delete(index);
       p.pending += 1;
-      if (p === parts.current) setWaiting(p.pending);
       void send(blob, index, language, { kept });
     }
   };
@@ -155,17 +156,19 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     try {
       if (blob.size === 0) throw new Error("empty");
       p.texts.set(index, (await readPiece(blob, language, givenUp, GIVE_UP_MS, again?.kept ?? null)) ?? "");
+      p.unread.delete(index);
     } catch (e) {
       if (e instanceof NotReadYet && !again && !givenUp()) {
         p.again.set(index, { blob, language, kept: e.id }); // its recording kept: sent again at End
         if (p.ending) sendAgain(p); // End pressed already: at once
       } else {
         p.texts.set(index, ""); // the rest of the call still comes in
+        p.unread.delete(index);
         if (shown() && blob.size > 0) setLost((n) => n + 1);
       }
     } finally {
       p.pending -= 1;
-      if (shown()) setWaiting(p.pending);
+      if (shown()) setLeft(leftToRead(p));
       if (p === parts.current && flush() && live.current) end(); // as long as a whole call may be
     }
   };
@@ -177,6 +180,8 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     if (!p.ending) return;
     p.abandoned = true;
     p.again.clear(); // not sent again: counted below
+    p.unread.clear();
+    setLeft(0);
     let missed = 0;
     for (const i of [...p.late, ...Array.from({ length: Math.max(0, p.sent - p.next) }, (_, k) => p.next + k)]) {
       if (!p.texts.has(i)) { p.texts.set(i, ""); missed += 1; }
@@ -197,7 +202,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     setError(null);
     setLost(0);
     setSeconds(0);
-    setWaiting(0);
+    setLeft(0);
     setState("starting");
     // Made now, within the click: a sound context made after the share picker
     // may stay suspended (no longer the person's gesture), recording silence.
@@ -285,13 +290,14 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     const language = savedLanguage();
     const type = recorderType();
     const recording = recordPieces(out.stream, {
-      type, bitsPerSecond: 32000, level: loudness(audio, out.stream),
+      type, bitsPerSecond: 32000, level: loudness(audio, out.stream), lengths: CALL_PIECES,
       busy: () => parts.current.pending > 0, // the last piece not read yet: the next one grows
       onStart: () => { parts.current.sent += 1; }, // counted as it starts: End waits for it
-      onPiece: (blob, index) => {
+      onPiece: (blob, index, ms) => {
         if (gone.current || parts.current.abandoned) return;
         parts.current.pending += 1;
-        setWaiting(parts.current.pending);
+        parts.current.unread.set(index, ms);
+        setLeft(leftToRead(parts.current));
         void send(blob, index, language);
       },
       onEnded: () => { if (live.current?.recording === recording) end(); }, // the mixed sound ended: as End
@@ -366,5 +372,5 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   }, []);
   useEffect(() => () => { if (lateTimer.current) clearTimeout(lateTimer.current); }, []);
 
-  return { state, error, seconds, waiting, lost, start, end, stopWaiting, clearError: () => { setError(null); } };
+  return { state, error, seconds, left, lost, start, end, stopWaiting, clearError: () => { setError(null); } };
 }

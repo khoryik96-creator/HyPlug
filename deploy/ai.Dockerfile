@@ -1,6 +1,6 @@
 # The Python AI worker, with Tesseract for OCR, LibreOffice for old Word files
 # and PDFs (with look-alikes of the fonts CVs are written in), Node for CV
-# Studio's Word renderer, and whisper.cpp for dictation.
+# Studio's Word renderer, and whisper.cpp and Parakeet for dictation.
 
 # whisper.cpp, built on the same base by deploy/whisper-cpp.sh (a pinned
 # release, for any x86-64 processor, with OpenBLAS): only what it built is
@@ -64,9 +64,12 @@ WORKDIR /app
 COPY ai/pyproject.toml ai/uv.lock ai/README.md ./
 RUN uv sync --frozen --no-dev --no-install-project
 # Search by meaning's model, pinned and checked (SHA-256), part of the image:
-# the worker never downloads anything while it runs. Fetched with only the two
-# files that name it, so a change to the worker's code does not fetch it again.
+# the worker never downloads anything while it runs. Fetched with only the
+# files that name it and the one that downloads (model_files.py: it tries again
+# when Hugging Face is busy), so a change to the worker's code does not fetch
+# it again.
 ENV HP_AI_MEANING_MODEL_DIR=/app/meaning-model
+COPY ai/src/hiringplug_ai/model_files.py /tmp/fetch/hiringplug_ai/
 COPY ai/src/hiringplug_ai/meaning/fetch.py ai/src/hiringplug_ai/meaning/folder.py /tmp/fetch/hiringplug_ai/meaning/
 RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/meaning/__init__.py \
  && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.meaning.fetch /app/meaning-model \
@@ -76,9 +79,22 @@ RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/meaning/
 # for whisper.cpp, and the speech finder whisper.cpp skips silences with.
 ARG HP_AI_DICTATION_MODEL=turbo
 ENV HP_AI_DICTATION_MODEL=${HP_AI_DICTATION_MODEL} HP_AI_DICTATION_MODEL_DIR=/app/dictation-model
+COPY ai/src/hiringplug_ai/model_files.py /tmp/fetch/hiringplug_ai/
 COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/folder.py /tmp/fetch/hiringplug_ai/dictation/
 RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/dictation/__init__.py \
  && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.dictation.fetch /app/dictation-model \
+ && rm -rf /tmp/fetch
+# The fast English reader (NVIDIA's Parakeet, CC BY 4.0) and, in a folder
+# inside its own, the small one for Malay and Chinese words said in between
+# (Scicom's Tiny Malaysian STT, Apache 2.0), each with its licence beside it,
+# pinned and checked the same way. With a lighter model than turbo it is
+# not fetched: that one reads alone.
+ENV HP_AI_DICTATION_PARAKEET_DIR=/app/parakeet-model
+COPY ai/src/hiringplug_ai/model_files.py /tmp/fetch/hiringplug_ai/
+COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/fetch_parakeet.py \
+  ai/src/hiringplug_ai/dictation/folder.py /tmp/fetch/hiringplug_ai/dictation/
+RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/dictation/__init__.py \
+ && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.dictation.fetch_parakeet /app/parakeet-model \
  && rm -rf /tmp/fetch
 COPY ai/src ./src
 RUN uv sync --frozen --no-dev
