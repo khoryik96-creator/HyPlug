@@ -2469,14 +2469,16 @@ for each of their jobs, with **Score fit** / **Score again**.
   does not change: LinkedIn's addresses, the page's title, the words a person
   sees and which stand together. It steps in about 6 seconds after a page
   loaded that the companion's own readers find nothing on (they gave up after
-  15 to 20), and each of their answers is held against it. It gives an answer
-  only when two signs agree on whose page it is; when the two ways name
-  different companies, ads or dates, nothing is saved and it says so. Such a
+  15 to 20), and gives an answer only when two signs agree on whose page it is.
+  An answer of the companion's own readers goes out unchanged; only when the
+  page clearly names another company, job ad or person is nothing saved, and it
+  says so. A current role it sees but cannot read for sure is told as such, not
+  as no role. Such a
   read shows as **Coped** in Settings › LinkedIn companion, and HyPlug heals
   the companion's own reader meanwhile. No AI, no new permission, nothing
   pressed or opened beyond before. Tried on made-up pages redrawn some 30
   ways (`extension/linkedin-companion/test/drill`). Not read so: job results
-  LinkedIn numbers without a link, and pages not in English.
+  LinkedIn numbers without a link, and most of a page not in English.
 - **LinkedIn reads heal by themselves** ✅ (1.264.0, companion 1.26.0): the
   companion finds places on a page in more than one way (**find recipes**:
   "the paragraph saying Industry, then the first paragraph of the part after

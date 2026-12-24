@@ -133,14 +133,24 @@ or it gives nothing:
   name drawn on the page (or, with a title that says nothing, a name with the
   address's words and a second sign). The page's own links to another company
   or person: it is still the last one's page, and nothing is read.
-- A company's number: its own links only (nearer to its name than to any other
-  company, never under "Pages people also viewed"), all naming the same one.
+- A company's number, which HyPlug keeps for good: its own links only (nearer to
+  its name than to any other company, never under "Pages people also viewed"),
+  all naming the same one, and one of them must speak for the company: "work
+  here" under its name, as many people as the page counts elsewhere, or first in
+  its own members card. A size alone may be the group's it is part of, and a card
+  that names a rival in plain words has such links too: refused without a second.
 - A result is the largest part of the page with one person, company or job;
   its name must agree with its link's or its address's. Suggestions, adverts,
   the site's bar, chat, dialogs, hidden text and mutual connections are never
-  results, nor LinkedIn's own words a name, title or place.
-- Someone's roles are known by their dates; every role must be settled, or
-  none is told. A job ad's title and company are the page title's own.
+  results, nor LinkedIn's own words a name, title or place. Of two lines that
+  could be the headline, company or place, none is guessed. A list still
+  filling (grey bars) is waited for.
+- Someone's roles are known by their dates; every role must be settled, or none
+  is told. One they hold now that could not be settled, or at a company with no
+  page of its own, is told (`roles_unread`), so Add contact never says "no
+  current role" of it.
+- A job ad's title and company are the page title's own, and something on the
+  page must hold its number (the last ad can stay drawn under a new address).
 - Save to PDF: only a More in the profile's own top part is pressed.
 
 `secondway.js` says when it is asked. Today's readers gave nothing for 10
@@ -148,16 +158,17 @@ polls: both are asked from then on, and its answer is taken once it was the
 same 3 polls running on a page that stopped growing (about 6 seconds after the
 page loads; today's readers gave up after 15 to 20). HyPlug is told the read
 was rescued, with the page's sample, and shows it as Coped. Today's readers
-gave an answer: one look, some hundredths of a second, and the same answer is
-given as before. Where the two differ, what LinkedIn drew around the right
-answer goes (a name twice, a hidden line in it, a suggested person); two
-different companies, ads or dates: neither is taken, and it says so. It is
+gave an answer that passes their own checks: it goes out unchanged after one
+look, some hundredths of a second; the second way never replaces it, nor adds to
+or takes from a list. Where the two differ HyPlug only hears of it (doubted).
+One thing stops an answer: the page names another company, job ad or person, by
+two strong signs, 3 looks running; then neither is taken, and it says so. It is
 never asked where LinkedIn's filter bar offers the company without having
 chosen it. It opens, scrolls and presses nothing, so a job search it rescues
 gives the jobs drawn on that page and no next one. What it cannot read: a job
 result with no link of its own (LinkedIn's newer list numbers some by a key
-alone), dates or labels in a language other than English, and a company whose
-every link is for a group of pages.
+alone), dates in a language other than English (the labels of an About page are
+read in Malay too), and a company whose every link is for a group of pages.
 
 **1.26.0: reads heal themselves better when LinkedIn changes a page.** Some
 places are now found by small recipes, not one selector ("the paragraph saying
@@ -771,6 +782,9 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   `task test:web`).
 - `test/lasting.test.mjs`: the second way's rules, `test/secondway.test.mjs`: when the worker asks it, `test/drill/drillfloor.test.mjs`:
   never a wrong answer from the drill's pages, and a share right that may not drop (1.27.0).
+  `test/lastingpages.test.mjs` and `test/lastingrefused.test.mjs` (`lastingtab.mjs`: one page in a tab): the kinds of page
+  two blind testers and our own trials found it wrong on, read right or refused; `test/ownreaders.test.mjs`: the mistakes
+  of today's readers mended with it.
 - `test/drill/`: LinkedIn's redesigns, tried before LinkedIn makes them (1.27.0). Made-up pages for every
   read (`models.mjs`: what a page means, and the traps around it), drawn as LinkedIn's older and newer
   pages (`older.mjs`, `newer.mjs`), redrawn in some 30 ways alone and together (`redesigns.mjs`), read as
