@@ -182,21 +182,20 @@ describe("industries", () => {
     employers: [{ index: 0, name: "Bluewater Logistics", title: "Clerk", current: false }, { index: 1, name: "Northwind Trading Sdn Bhd", title: "Finance Manager", current: true }], ...over });
   const candidate = (over: object = {}) => testCandidate({ version: 4, currentCompany: "Northwind Trading Sdn Bhd", currentTitle: "Finance Manager",
     industrySelections: { catalogueVersion: 1, ids: ["industry_education"], primaryId: "industry_education" }, ...over });
-  const suggested = "Add Financial Services / FSI – Banking as the current industry: suggested from their employer, Northwind Trading Sdn Bhd";
+  const suggested = "Add FSI – Banking as the current industry: suggested from their employer, Northwind Trading Sdn Bhd";
   const timesAsked = () => asked.filter((path) => path === SUGGESTION).length;
 
   it("adds one found by typing its name or another word for it, the first one becoming the current one", async () => {
     const patch = server();
     renderWithClient(<QuickIndustries candidate={testCandidate({ version: 4, industrySelections: { catalogueVersion: 1, ids: [] } })} canEdit />);
     await open("Add an industry");
-    fireEvent.change(screen.getByLabelText("Find industries"), { target: { value: "sap" } });
-    expect(optionsIn("All industries"), "SAP is one of its other words").toEqual(["Information Technology & Services / Tech – ERP/CRM/HCM/Application"]);
+    const found = (value: string) => { fireEvent.change(screen.getByLabelText("Find industries"), { target: { value } }); return screen.getAllByRole("option").map((o) => o.textContent); };
+    expect(found("sap"), "SAP is one of its other words").toEqual(["Tech – ERP/CRM/HCM/Application Information Technology & Services"]);
     for (const value of ["fsi banking", "FSI - Banking", "services/fsi", "FSI – Banking"]) {
-      fireEvent.change(screen.getByLabelText("Find industries"), { target: { value } });
-      expect(optionsIn("All industries"), `${value}: whatever the dash`).toEqual(["Financial Services / FSI – Banking"]);
+      expect(found(value), `${value}: whatever the dash`).toEqual(["FSI – Banking Financial Services"]);
     }
-    fireEvent.change(screen.getByLabelText("Find industries"), { target: { value: "bank" } });
-    fireEvent.click(screen.getByRole("button", { name: "Financial Services / FSI – Banking" }));
+    found("bank");
+    fireEvent.click(screen.getByRole("option", { name: /^FSI – Banking/ }));
     await waitFor(() => {
       expect(sentBody(patch)).toEqual({ version: 4, industrySelections: { catalogueVersion: 1, ids: ["industry_banking"], primaryId: "industry_banking" }, industry: "Financial Services" });
     });
@@ -206,8 +205,8 @@ describe("industries", () => {
   it("makes another one the current one by pressing its name (1.261.6)", async () => {
     const patch = server();
     renderWithClient(<QuickIndustries canEdit candidate={candidate({ industrySelections: { catalogueVersion: 1, ids: ["industry_banking", "industry_education"], primaryId: "industry_education" } })} />);
-    const name = await screen.findByRole("button", { name: "Make Financial Services / FSI – Banking the current industry" });
-    expect(name.title, "said on hover too").toBe("Make Financial Services / FSI – Banking the current industry");
+    const name = await screen.findByRole("button", { name: "Make FSI – Banking the current industry" });
+    expect(name.title, "said on hover too, with the full name").toBe("Financial Services / FSI – Banking: press to make it the current one");
     expect(screen.queryByRole("button", { name: /^Make Education/ }), "the current one is that already").toBeNull();
     expect(screen.getByText("Education").textContent).toContain("Current");
     fireEvent.click(name);
@@ -221,7 +220,7 @@ describe("industries", () => {
     const patch = server({ suggestion: ok(theirs()) });
     const { rerender } = renderWithClient(<QuickIndustries candidate={candidate()} canEdit />);
     const chip = await screen.findByRole("button", { name: suggested });
-    expect([chip.textContent, chip.title]).toEqual(["+ Financial Services / FSI – Banking", suggested]);
+    expect([chip.textContent, chip.title]).toEqual(["+ FSI – Banking", `Financial Services / FSI – Banking. ${suggested}`]);
     fireEvent.click(chip);
     await waitFor(() => {
       expect(sentBody(patch)).toEqual({ version: 4, industry: "Financial Services",
@@ -230,6 +229,34 @@ describe("industries", () => {
     rerender(<QuickIndustries canEdit candidate={candidate({ version: 5, industrySelections: { catalogueVersion: 1, ids: ["industry_banking", "industry_education"], primaryId: "industry_banking" } })} />);
     expect(screen.queryByRole("button", { name: suggested }), "one of theirs now").toBeNull();
     expect(timesAsked(), "not read again after every change: their jobs are the same").toBe(1);
+  });
+
+  it("stays open while several are chosen: each builds on the one before, a second press takes one out", async () => {
+    const patch = server();
+    renderWithClient(<QuickIndustries candidate={testCandidate({ version: 4, industrySelections: { catalogueVersion: 1, ids: [] } })} canEdit />);
+    await open("Add an industry");
+    fireEvent.click(screen.getByRole("option", { name: "Education" }));
+    fireEvent.click(screen.getByRole("option", { name: "Financial Services, closed" }));
+    fireEvent.click(screen.getByRole("option", { name: "FSI – Banking" }));
+    expect(screen.getByRole("option", { name: "FSI – Banking" }).getAttribute("aria-selected"), "marked at once").toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "Education" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalledTimes(3); });
+    const sent = (n: number) => sentBody(patch, n) as { version: number; industry: string; industrySelections: { ids: string[]; primaryId: string } };
+    expect([0, 1, 2].map((n) => [sent(n).version, sent(n).industry, sent(n).industrySelections.ids, sent(n).industrySelections.primaryId])).toEqual([
+      [4, "Education", ["industry_education"], "industry_education"],
+      [5, "Education", ["industry_education", "industry_banking"], "industry_education"],
+      [6, "Financial Services", ["industry_banking"], "industry_banking"],
+    ]);
+    fireEvent.keyDown(screen.getByLabelText("Find industries"), { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("shows what the server has again when a change is refused, and says why", async () => {
+    server().mockResolvedValue(failure("VALIDATION_FAILED", "Some fields are invalid.", { fields: [{ field: "industrySelections", message: "is mandatory" }] }));
+    renderWithClient(<QuickIndustries candidate={candidate()} canEdit />);
+    await open("Remove Education");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Education" })).toBeTruthy();
   });
 
   it("shows no suggestion, and no error, when there is none to trust", async () => {

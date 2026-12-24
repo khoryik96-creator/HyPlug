@@ -42,7 +42,7 @@ it("holds for IT skills and industries too: nothing else in the row is pressed b
   press("Remove Java");
   press("Remove SAP");
   press("Remove Education"); // another row: its own
-  press("Make Financial Services / FSI – Banking the current industry");
+  press("Remove FSI – Banking"); // in its place now
   await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
   await new Promise((done) => setTimeout(done, 30));
   expect(patch.mock.calls.map((call) => Object.keys((call[1] as { body: object }).body))).toEqual([["version", "skills"], ["version", "industrySelections", "industry"]]);

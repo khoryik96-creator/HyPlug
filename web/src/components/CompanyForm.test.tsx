@@ -37,7 +37,7 @@ describe("company form", () => {
       : ok({ items: [], version: 1 }))) as never);
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     expect(await screen.findByLabelText("Website *")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Industries & subindustries *" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Industries *" }).getAttribute("aria-required")).toBe("true");
     expect(screen.getByLabelText("Phone"), "a contact's mandatory phone is not a company's").toBeTruthy();
   });
 
