@@ -24,6 +24,11 @@ number is not the top one here.
 - Owners and admins: Bring in everyone (Import, then The archive) brings everyone left in the JobAdder archive into HyPlug in the background, with their notes and newest four CVs, and no paid AI. Whoever is here already is joined; those who only share an email or phone go on Possible duplicates.
 - Pause, go on or stop it at any time; it goes on by itself after a server update, and those not brought in are listed with why. What to check: do the Archive CV check first, and try 200 people before everyone.
 
+## 1.261.0
+
+- English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.
+- The red bar says how much of the call is still to be read ("About 3 minutes of the call left to read"). You can open other pages of HyPlug meanwhile, or press Save on a call page and it saves once the call is read.
+
 ## 1.260.1
 
 - Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.

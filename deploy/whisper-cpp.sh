@@ -14,6 +14,12 @@
 #   all/    the processor code of every kind: the best this processor has
 #   avx2/   only the processor code no wider than AVX2
 #
+# One line of its source is changed: the speech finder, which skips the
+# silences, takes one thread instead of 4 (it has no option for it). It runs
+# in tiny steps: waiting on each other at every one, 4 threads are no faster
+# alone, and take CPUs from whoever else is being read (two people at once,
+# ai/src/hiringplug_ai/dictation/cpp.py).
+#
 # whisper-cli finds its processor code in the folder it runs in, so running
 # it in all/ or avx2/ chooses it. It is built while the server goes on
 # serving (an update builds it once): with half the CPUs, at most 4
@@ -50,6 +56,14 @@ if [[ "$got" != "$COMMIT" ]]; then
   echo "whisper.cpp $VERSION is commit $got, not the pinned $COMMIT: not built" >&2
   exit 1
 fi
+# The speech finder's threads (above). Not built should a later release write
+# the line another way: look for it, and change this, then.
+finder='        /*.n_thread                = */ 4,'
+if [[ "$(grep -cFx -- "$finder" "$work/src/src/whisper.cpp")" != 1 ]]; then
+  echo "whisper.cpp $VERSION: the speech finder's threads are not where they were: not built" >&2
+  exit 1
+fi
+sed -i.orig 's|^        /\*\.n_thread                = \*/ 4,$|        /*.n_thread                = */ 1,|' "$work/src/src/whisper.cpp"
 
 blas=OFF
 if [[ "$(uname -s)" == "Linux" ]]; then

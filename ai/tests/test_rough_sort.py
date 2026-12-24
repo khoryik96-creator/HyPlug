@@ -117,6 +117,10 @@ def test_a_sentence_naming_a_salary_or_the_notice_is_nudged_towards_that_field()
     assert nudge[2, keys.index("notice_period")] == pytest.approx(CUE)
     assert not nudge[3].any()
     assert not nudge[4].any()
+    # Malay said in an English call, its amounts hidden as any other.
+    malay = cues(["Gaji now ⟨1⟩, lah.", "I minta ⟨2⟩.", "Notis dua bulan."], SCREENING)
+    for k, key in enumerate(("current_salary", "expected_salary", "notice_period")):
+        assert malay[k].tolist() == pytest.approx([CUE if x == key else 0 for x in keys])
     # Near a month's notice by meaning, a little nearer the expected salary: the nudge settles it.
     sentence = np.array([[1, 0]], dtype=np.float32)
     anchor = np.array([[0.46, 0.89], [0.43, 0.9]], dtype=np.float32)

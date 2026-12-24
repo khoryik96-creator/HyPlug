@@ -509,7 +509,7 @@ components:
   schemas:
     ServerChecks:
       type: object
-      required: [version, processes, files, freeBytes, totalBytes, problems]
+      required: [version, processes, files, freeBytes, totalBytes, speech, problems]
       properties:
         version: { type: string, description: "The version of HyPlug the API runs (the VERSION file)." }
         processes:
@@ -524,10 +524,34 @@ components:
           description: "null: the API wrote, read back and removed a file in the files folder. Else why it could not."
         freeBytes: { type: integer, format: int64, nullable: true, description: "Free space on the files' disk (null: unknown)." }
         totalBytes: { type: integer, format: int64, nullable: true }
+        speech:
+          description: How fast recordings (calls, the mic) were read into words in the last hour, every company's; null when it is not known.
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/SpeechSpeed' }]
         problems:
           type: array
           description: What the alert emails (HP_ALERT_EMAIL) report now; empty when all is well.
           items: { type: string }
+    SpeechSpeed:
+      type: object
+      description: Counts and times only, never what was said or whose recording it was.
+      required: [behind, pieces, waiting, wordsAfterSeconds, slowestSeconds, parakeetPieces, parakeetTimesFaster, whisperPieces, whisperTimesFaster, readAgain, englishByWhisper]
+      properties:
+        behind:
+          type: boolean
+          description: >-
+            Recordings are read slower than people speak: one has waited over 90 seconds, or of the last
+            hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute.
+        pieces: { type: integer, description: "Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds)." }
+        waiting: { type: integer, description: "Recordings waiting to be read for over 90 seconds now." }
+        wordsAfterSeconds: { type: number, nullable: true, description: "How long after it was sent a recording's words came back, usually (the middle one); null when none was read." }
+        slowestSeconds: { type: number, nullable: true, description: "The same for the slowest (95 in 100 came back sooner)." }
+        parakeetPieces: { type: integer, description: "Read by the fast English reader (NVIDIA Parakeet) alone." }
+        parakeetTimesFaster: { type: number, nullable: true, description: "Seconds of speech it read per second of work." }
+        whisperPieces: { type: integer, description: "Read by Whisper alone." }
+        whisperTimesFaster: { type: number, nullable: true }
+        readAgain: { type: integer, description: "Read by both: the fast reader was unsure, and Whisper read it again." }
+        englishByWhisper: { type: integer, description: "English among whisperPieces: the fast reader is off, or failed." }
     ServerProcess:
       type: object
       required: [name, instance, state, version, startedAt, seenAt]
