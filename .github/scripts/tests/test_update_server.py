@@ -33,6 +33,7 @@ case " $* " in
   *" inspect -f {{.Config.Image}} c0ffee "*) echo deploy-ai-worker; exit 0 ;;
   *" image inspect -f {{.Id}} deploy-ai-worker "*) echo "${AI_BUILT:-}"; exit 0 ;;
 esac
+case " $* " in *" build "*) echo "build notes left out: ${BUILDX_NO_DEFAULT_ATTESTATIONS:-no}" >>"$CALLS.builds" ;; esac
 case " $* " in *" ${DOCKER_SLOW:-none} "*) sleep 2 ;; esac
 [ -n "${DOCKER_FAILS:-}" ] || exit 0
 case " $* " in *" $DOCKER_FAILS "*) echo "$DOCKER_FAILS failed" >&2; exit 17 ;; esac
@@ -183,6 +184,13 @@ class UpdateToACommit(Server):
                          "left as it was, it keeps reading the call")
         self.assertEqual(self.update(AI_RUNNING="sha256:old"), ROUTINE_STEPS, "Docker says nothing: up as before")
         self.assertEqual(self.update(), ROUTINE_STEPS, "none running: up starts it")
+
+    def test_images_are_built_without_notes_that_give_unchanged_ones_a_new_id(self):
+        # Docker's note of when it built an image is part of the image's id:
+        # with it, an AI worker nobody changed looked new at every update.
+        self.update(AI_RUNNING="sha256:same", AI_BUILT="sha256:same")   # the first one, on fresh base images
+        self.update(AI_RUNNING="sha256:same", AI_BUILT="sha256:same")
+        self.assertEqual(Path(f"{self.calls}.builds").read_text(encoding="utf-8").splitlines(), ["build notes left out: 1"] * 2)
 
     CHANGED = {"AI_RUNNING": "sha256:old", "AI_BUILT": "sha256:new"}
 
