@@ -12,6 +12,8 @@ ai/src/hiringplug_ai/
   jobs/              one module per job kind (extract_text.py, parse_cv.py)
   extraction/        reading documents: sniff, pdf, ocr, image, docx_reader, zipsafety, text, limits
   parsing/           reading profile details out of CV text: layout, dates, contacts, history, skills
+  dictation/         reading speech into words: the readers, their checks, numbers as figures
+  model_files.py     downloads the models' pinned files (setup and the image), trying again when it must
   contracts.py       GENERATED models from contracts/openapi.yaml
 ```
 
@@ -725,6 +727,64 @@ them in the company's AI use (`provider_check`), once per check. Paid
 requests are sent again only on 429/529; provider error texts (which can echo
 part of a key) are replaced by fixed messages. See
 [features.md](features.md#35-ai-assistant-sidebar--off-until-an-ai-provider-is-set-up).
+
+## Reading speech (built: `dictation.transcribe`, `dictation.whisper`)
+
+A piece of speech (the 🎤, a recorded call) is read on this server by the
+fast reader or by Whisper, each on job slots of its own that run ahead of the worker's other
+work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
+[features.md](features.md) (*How it is read*).
+
+1. **`dictation.transcribe`** is every recording's first job. English is read
+   by the fast reader (`dictation/parakeet.py`: NVIDIA's Parakeet TDT 0.6b v2
+   in 8-bit ONNX on the worker's own ONNX Runtime, 3 threads, one recording at
+   a time): silences are left out by the speech finder (`speech.py`, the same
+   Silero model and margins as Whisper's), numbers it wrote in words become
+   figures (`figures.py`: only what is surely one number, none added; "three
+   thousand five" is 3,500), and the answer says how sure it is (`sure_of`:
+   how likely its words were, hardly a word in two seconds of speech, marks
+   instead of words). A small model (Scicom's Tiny Malaysian STT Transducer
+   v6) reads the same speech right after, and `mixed.py` puts its Malay and
+   Chinese words where they were said: a pure rule on the words, times and
+   likelihoods of both (`mixed_words.py`), with the numbers, which the small
+   model is weak with, by rules of their own (`mixed_numbers.py`). The words
+   it goes by are in `malay_words.py`. What the two read together is taken as
+   sure, so Whisper is not asked, unless they made hardly anything of the
+   speech, or the English one nothing at all.
+2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on
+   unread, English the fast reader broke on or made hardly anything of and,
+   only where the small model is missing or failed, English it was unsure of,
+   with the words it heard and until when a second reading may begin
+   (`readAgainBy`, a minute; then its words stand). Those second readings run
+   a step ahead of Malay and Chinese (`FollowUp.later`): they wait a minute at
+   most. The follow-up is queued as the first job completes, so a restart in
+   between loses nothing; one that fails for good keeps the words the fast
+   reader heard (Go: `dictations/jobs.go`, `whisperDead`).
+3. **`dictation.transcribed`** gives Go the words, the reader (`parakeet`,
+   `whisper`, `both`) and the seconds of work, which Settings › System adds up
+   (`dictation_speed()`: counts and times of every company, never whose).
+
+All are pinned by their SHA-256 (`fetch.py`; `fetch_parakeet.py`, the small
+one in `malaysian/` inside Parakeet's folder, each licence beside its model)
+and part of the image, so a server without internet needs nothing else.
+`model_files.py` downloads them as the image is built, several gigabytes when
+the lists or `uv.lock` changed: a busy answer (429, 5xx), a broken connection
+or a timeout is tried again after longer and longer pauses, a file with
+another SHA-256 never.
+
+Before its first use each reads a known clip in a process of its own
+(`check.py`, `parakeet.py`): a processor one goes wrong on is found before
+anyone's words are. A check of the fast readers that did not finish in two
+minutes (a busy server) says nothing about them: Whisper reads meanwhile and
+they are checked again after 1, 5 and then every 30 minutes, with more time
+(`Parakeet.check_again`); one that read wrong or stopped is off until the
+worker restarts. Without the small model Parakeet reads English alone. With
+the fast reader missing, turned off (`HP_AI_DICTATION_PARAKEET=off`), failing
+its check or breaking three times in a row, Whisper reads everything. With
+Whisper not usable, English goes on being read. Whisper's settings and
+whisper.cpp are in features.md; two of its readings run side by side from 7
+CPUs on (`cpp.py`: `readings_at_once`), 3 CPUs each on 8. Log lines hold
+lengths, times and the reader, never words.
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 

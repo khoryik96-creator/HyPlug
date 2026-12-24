@@ -20,7 +20,7 @@ from hiringplug_ai.dictation import check
 from hiringplug_ai.dictation.check import Choice, Probe
 from hiringplug_ai.dictation.engine import SAFE_COMPUTE, SAMPLE_RATE, UNREADABLE, Engine, TooLate
 from hiringplug_ai.jobs import DICTATION_KINDS
-from hiringplug_ai.jobs.dictation_transcribe import KeptAlive
+from hiringplug_ai.jobs.dictation_answer import KeptAlive
 
 DB = {"HP_AI_DATABASE_URL": "postgresql://hp_ai:x@localhost/hiringplug"}
 

@@ -52,8 +52,32 @@ describe("an email said aloud", () => {
     const held = new Map<string, string>();
     expect(maskNumbers("allowance six hundred, basic lapan ribu, bonus 八千五, two months notice", held))
       .toBe("allowance ⟦1⟧, basic ⟦2⟧, bonus ⟦3⟧, two months notice");
-    expect([...held.values()]).toEqual(["six hundred", "lapan ribu", "八千五"]);
+    expect(Object.fromEntries(held)).toEqual({ "⟦1⟧": "six hundred", "⟦2⟧": "lapan ribu", "⟦3⟧": "八千五" });
+    // Said in between in English, and written as said (1.261.0).
+    expect(maskNumbers("三点五k or 八 thousand, 兩千五 before, delapan ribu max; 三个月, 一点, 我们一起去, 万一", new Map()))
+      .toBe("⟦1⟧ or ⟦2⟧, ⟦3⟧ before, ⟦4⟧ max; 三个月, 一点, 我们一起去, 万一");
   });
+
+  it.each([
+    // The server's rule and its own sentences (backend dictations/sort_domain_test.go).
+    ["asking twenty six, now eight five", "asking ⟦1⟧, now ⟦2⟧"],
+    ["basic eight point five, max Fifteen", "basic ⟦1⟧, max ⟦2⟧"],
+    ["between eighteen and twenty", "between ⟦1⟧"],
+    ["gaji dua puluh lima, dulu lapan belas", "gaji ⟦1⟧, dulu ⟦2⟧"],
+    ["lapan perpuluhan lima sebulan", "⟦1⟧ sebulan"],
+    ["call me at zero one two three four five six seven eight", "call me at ⟦1⟧"],
+    ["The basic is eight five and the budget is twelve five", "The basic is ⟦1⟧ and the budget is ⟦2⟧"],
+    ["Gaji lapan lima", "Gaji ⟦1⟧"],
+  ])("keeps an amount without a thousand in its words from the AI too: %s", (said, sent) => {
+    const held = new Map<string, string>();
+    expect(maskNumbers(said, held)).toBe(sent);
+    expect(sent.replace(/⟦\d⟧/g, (key) => held.get(key) ?? key)).toBe(said); // and put back as said
+  });
+
+  it.each(["two months", "two to three years", "one point of contact", "one and a half days", "nine to five", "tiga atau empat bulan", "someone will attend"])(
+    "leaves a small number said in words to read: %s",
+    (said) => { expect(maskNumbers(said, new Map())).toBe(said); },
+  );
 
   it("keeps a number right after a comma or full stop from the AI", () => {
     const held = new Map<string, string>();

@@ -353,6 +353,7 @@ class JobKind(StrEnum):
     dictation_sorted = "dictation.sorted"
     dictation_transcribe = "dictation.transcribe"
     dictation_transcribed = "dictation.transcribed"
+    dictation_whisper = "dictation.whisper"
     document_cv_parsed = "document.cv_parsed"
     document_cv_rechecked = "document.cv_rechecked"
     document_extract_text = "document.extract_text"
@@ -4379,6 +4380,45 @@ class DictationTranscribeJob(BaseModel):
     ] = None
 
 
+class DictationWhisperJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dictationId: DictationId
+    downloadUrl: Annotated[str, Field(description="Short-lived signed URL to download the recording from.")]
+    contentType: str
+    language: DictationLanguage
+    hints: Annotated[str, Field(max_length=600)]
+    maxSeconds: int
+    readBy: Annotated[
+        AwareDatetime | None,
+        Field(description="When the sender stops waiting for the words (as in DictationTranscribeJob)."),
+    ] = None
+    text: Annotated[
+        str | None,
+        Field(
+            description="The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).",
+            max_length=20000,
+        ),
+    ] = None
+    readAgainBy: Annotated[
+        AwareDatetime | None,
+        Field(description="A second reading not begun by then is not made: the words heard (text) stand."),
+    ] = None
+    seconds: Annotated[
+        float | None, Field(description="How long the recording is, once the fast reader opened it.", ge=0.0)
+    ] = None
+    readSeconds: Annotated[
+        float | None, Field(description="How long the fast reader worked on it.", ge=0.0)
+    ] = None
+
+
+class DictationReader(StrEnum):
+    parakeet = "parakeet"
+    whisper = "whisper"
+    both = "both"
+
+
 class DictationTranscribedJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4392,6 +4432,10 @@ class DictationTranscribedJob(BaseModel):
         Field(
             description="Failed for a passing reason (reached after its sender stopped waiting, the speech reader busy or restarting), not because of the recording: it is kept, so it can be read again.\n"
         ),
+    ] = None
+    reader: DictationReader | None = None
+    readSeconds: Annotated[
+        float | None, Field(description="How long reading it took (its turn's wait left out).", ge=0.0)
     ] = None
 
 
@@ -11869,6 +11913,45 @@ class SchedulingRefreshCalendarJob(BaseModel):
     userId: str
 
 
+class SpeechSpeed(BaseModel):
+    behind: Annotated[
+        bool,
+        Field(
+            description="Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute."
+        ),
+    ]
+    pieces: Annotated[
+        int,
+        Field(
+            description="Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds)."
+        ),
+    ]
+    waiting: Annotated[int, Field(description="Recordings waiting to be read for over 90 seconds now.")]
+    wordsAfterSeconds: Annotated[
+        float | None,
+        Field(
+            description="How long after it was sent a recording's words came back, usually (the middle one); null when none was read."
+        ),
+    ]
+    slowestSeconds: Annotated[
+        float | None, Field(description="The same for the slowest (95 in 100 came back sooner).")
+    ]
+    parakeetPieces: Annotated[
+        int, Field(description="Read by the fast English reader (NVIDIA Parakeet) alone.")
+    ]
+    parakeetTimesFaster: Annotated[
+        float | None, Field(description="Seconds of speech it read per second of work.")
+    ]
+    whisperPieces: Annotated[int, Field(description="Read by Whisper alone.")]
+    whisperTimesFaster: Annotated[float | None, Field(...)]
+    readAgain: Annotated[
+        int, Field(description="Read by both: the fast reader was unsure, and Whisper read it again.")
+    ]
+    englishByWhisper: Annotated[
+        int, Field(description="English among whisperPieces: the fast reader is off, or failed.")
+    ]
+
+
 class Name(StrEnum):
     worker = "worker"
     ai_worker = "ai-worker"
@@ -16206,6 +16289,12 @@ class ServerChecks(BaseModel):
     ]
     freeBytes: Annotated[int | None, Field(description="Free space on the files' disk (null: unknown).")]
     totalBytes: Annotated[int | None, Field(...)]
+    speech: Annotated[
+        SpeechSpeed | None,
+        Field(
+            description="How fast recordings (calls, the mic) were read into words in the last hour, every company's; null when it is not known."
+        ),
+    ]
     problems: Annotated[
         list[str],
         Field(description="What the alert emails (HP_ALERT_EMAIL) report now; empty when all is well."),

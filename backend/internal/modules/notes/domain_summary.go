@@ -65,11 +65,12 @@ func SummaryOf(status string, sections []SummarySection, why string, aiOn bool) 
 }
 
 // moneyTalk is a sentence about pay: every number in it is hidden, however
-// small or said in words ("8.5 basic", "2 months bonus", "gaji lapan").
+// small or said in words ("8.5 basic", "2 months bonus", "gaji lapan"; the
+// Chinese words are said in English calls too: 薪水, 加班费, 花红).
 var moneyTalk = regexp.MustCompile(`(?i)\b(?:salary|salaries|gaji|pay|paid|package|earn\w*|income|basic|allowances?|bonus(?:es)?|increments?|` +
 	`ctc|take[- ]home|remuneration|compensation|commissions?|wages?|epf|kwsp|rm|money|cash|duit|wang|elaun|` +
 	`bayaran|fees?|payslips?|overtime|lakhs?|crores?|drawn|drawing|sebulan|setahun|per\s+(?:month|annum|year|week|day|hour)|` +
-	`(?:hourly|daily|day)\s+rate|` + currencies.Said() + `)\b`)
+	`(?:hourly|daily|day)\s+rate|` + currencies.Said() + `)\b|薪|工资|工資|人工|花红|花紅|奖金|獎金|津贴|津貼|佣金|加班费|加班費`)
 
 // sentenceEnd ends a sentence: a full stop, question or exclamation mark and a space.
 var sentenceEnd = regexp.MustCompile(`[.!?]+\s+`)
@@ -83,7 +84,7 @@ const (
 )
 
 // timeUnit follows a count that stays near pay talk ("1 month notice", "5 years").
-var timeUnit = regexp.MustCompile(`(?i)^[\s-]*(?:days?|weeks?|months?|years?|yrs?|hours?|hrs?|minutes?|mins?|hari|minggu|bulan|tahun|jam)\b`)
+var timeUnit = regexp.MustCompile(`(?i)^[\s-]*(?:days?|weeks?|months?|years?|yrs?|hours?|hrs?|minutes?|mins?|hari|minggu|bulan|tahun|jam)\b|^\s*(?:个|個)?(?:天|日|星期|礼拜|禮拜|周|週|月|年|小时|小時)`)
 
 // aYear is a year in figures (stays near pay talk).
 var aYear = regexp.MustCompile(`^(?:19|20)\d\d$`)
@@ -128,7 +129,7 @@ const spokenDigits = 7
 func withoutSpokenContacts(text string) string {
 	text = spokenEmail.ReplaceAllString(text, "[email removed]")
 	return redact.Number.ReplaceAllStringFunc(text, func(n string) string {
-		if n[0] > '9' && !redact.SaysAmount(n) && len(strings.Fields(n)) >= spokenDigits {
+		if redact.SaysDigits(n, spokenDigits) {
 			return "[phone removed]"
 		}
 		return n

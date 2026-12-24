@@ -28,6 +28,7 @@ type Service struct {
 	backups    BackupSetup
 	paidOff    bool // HP_AI_PAID=off
 	server     ServerSetup
+	speech     Speech      // nil: not known
 	checks     checksCache // the slow server checks, kept a little while
 }
 

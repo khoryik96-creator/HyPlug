@@ -20,7 +20,7 @@ from hiringplug_ai.contracts import DictationTranscribedJob, DictationTranscribe
 from hiringplug_ai.dictation import check, fetch, folder
 from hiringplug_ai.dictation.engine import SAMPLE_RATE, Engine, garbled
 from hiringplug_ai.extraction import DEFAULT_LIMITS
-from hiringplug_ai.jobs import DICTATION_KINDS, HANDLERS, Deps, dictation_transcribe
+from hiringplug_ai.jobs import DICTATION_KINDS, HANDLERS, Deps, dictation_answer, dictation_transcribe
 
 SPEECH = check.CLIP
 
@@ -145,7 +145,7 @@ def test_the_job_answers_with_the_text_and_never_without_a_model() -> None:
     (answer,) = dictation_transcribe.run(payload(), off)
     assert isinstance(answer.payload, DictationTranscribedJob)
     assert answer.payload.text is None
-    assert answer.payload.error == dictation_transcribe.NOT_SET_UP
+    assert answer.payload.error == dictation_answer.NOT_SET_UP
     assert answer.payload.temporary is None, "for good: the recording is deleted"
 
 
@@ -170,7 +170,7 @@ def test_a_recording_its_sender_stopped_waiting_for_is_passed_over_unread() -> N
     after = lambda: datetime(2026, 11, 30, 10, 0, 1, tzinfo=UTC)  # noqa: E731
     (answer,) = dictation_transcribe.run(late, deps, now=after)
     assert isinstance(answer.payload, DictationTranscribedJob)
-    assert answer.payload.error == dictation_transcribe.TOO_LATE
+    assert answer.payload.error == dictation_answer.TOO_LATE
     assert answer.payload.temporary is True, "a passing reason: the API keeps the recording to read again"
     assert answer.payload.text is None
     assert fetched == []
@@ -235,8 +235,8 @@ def test_the_dictation_slot_takes_its_jobs_on_a_short_lease() -> None:
 
 
 def test_dictation_has_its_own_slot() -> None:
-    assert JobKind.dictation_transcribe in HANDLERS
-    assert (JobKind.dictation_transcribe,) == DICTATION_KINDS
+    assert {JobKind.dictation_transcribe, JobKind.dictation_whisper} == set(DICTATION_KINDS)
+    assert set(DICTATION_KINDS) <= set(HANDLERS)
 
 
 def test_the_model_is_chosen_by_setting() -> None:

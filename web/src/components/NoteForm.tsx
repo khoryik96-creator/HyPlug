@@ -121,7 +121,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
         </select>
       </Field>
       <div className="full">
-        {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} onStopWaiting={rec.stopWaiting} />}
+        {recording && <RecordingBar state={rec.state} seconds={rec.seconds} left={rec.left} lost={rec.lost} onEnd={rec.end} onStopWaiting={rec.stopWaiting} />}
         <div className="mention-box">
           <Field label="Note" error={errors.body}>
             <DictationTextarea required={!ended.outcome} rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
