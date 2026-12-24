@@ -123,7 +123,11 @@ test("+ Add in a candidate's Details above its row: the box typed in stays where
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto(`/#/candidates/${candidate.id}`);
   const add = page.getByRole("button", { name: "Add an industry" });
-  await add.click();
+  // At the lower edge of the window wherever the page has it, and opened with the keyboard: a click may scroll the page first.
+  await add.focus();
+  const low = await add.boundingBox();
+  await page.setViewportSize({ width: 1440, height: Math.ceil((low?.y ?? 0) + (low?.height ?? 0)) + 60 });
+  await page.keyboard.press("Enter");
   await whole(page);
   const box = page.getByLabel("Find industries"), top = async () => (await box.boundingBox())?.y ?? 0, before = await top();
   expect(before, "it opens upwards here").toBeLessThan((await add.boundingBox())?.y ?? 0);
