@@ -31,7 +31,10 @@ type Subject = Schemas["NoteSubjectType"];
  */
 export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean }) {
   const queryClient = useQueryClient();
-  const [kind, setKind] = useState<Schemas["NoteKind"]>("general");
+  // A call's words came into the note (Record call, or the companion's shortcut): it is kept as a call. Not the
+  // press itself: a recording refused or that heard nothing leaves a note a note (it would count as a call).
+  const [heard, setHeard] = useState(false);
+  const kind: Schemas["NoteKind"] = heard ? "call" : "general";
   const [body, setBody] = useState("");
   const [sensitive, setSensitive] = useState(false);
   const spoken = useSpokenNote(body, setBody);
@@ -44,6 +47,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   const [recorded, setRecorded] = useState(false); // a call recorded into the note, not saved yet
   useHoldPage(recorded && body.trim() ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const rec = useCallRecording((text) => {
+    if (text.trim()) setHeard(true);
     const next = latest.current.trim() ? `${latest.current.trim()} ${text}` : text;
     latest.current = next;
     setBody(next);
@@ -54,10 +58,10 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
     if (!latest.current.slice(callFrom.current).trim()) { setCallSays(NOTHING_HEARD); return; }
     spoken.tidy(latest.current, callFrom.current, latest.current.length);
   }, {
-    // The companion's shortcut records a call here too, as Record call (the note's kind set to Call).
+    // The companion's shortcut records a call here too, as Record call.
     offered: canSpeak && !spoken.tidying && canRecordCall(),
     before: () => {
-      setKind("call"); callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true);
+      callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true);
     },
   });
   const recording = rec.state === "recording" || rec.state === "finishing";
@@ -76,7 +80,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
     },
     onSuccess: (_note, sent) => {
       setBody("");
-      setKind("general"); // the next note is a note again, a call only when recorded
+      setHeard(false); // the next note is a note again, a call only when one is recorded into it
       setSensitive(false);
       setRecorded(false);
       spoken.reset();
@@ -135,7 +139,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
         )}
         {canSpeak && !busy && canRecordCall() && (
           <RecordCallButton starting={rec.state === "starting"} onStart={(withCallSound) => {
-            setKind("call"); callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(withCallSound);
+            callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(withCallSound);
           }} />
         )}
       </div>

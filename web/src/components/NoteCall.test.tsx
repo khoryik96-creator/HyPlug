@@ -137,6 +137,12 @@ describe("a call recorded into a note", () => {
     fireEvent.click(screen.getByRole("button", { name: "End" }));
     expect((await screen.findByRole("alert", {}, { timeout: 8000 })).textContent).toContain(NOTHING_HEARD);
     expect(post).not.toHaveBeenCalledWith("/v1/dictations/sorts", expect.anything());
+    // Nothing heard, nothing recorded: what is typed next is a note, never counted as a call.
+    fireEvent.change(note(), { target: { value: "Left a voicemail." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(post.mock.calls.some((c) => c[0] === "/v1/notes")).toBe(true); });
+    const saved = post.mock.calls.find((c) => c[0] === "/v1/notes")?.[1] as { body: { kind: string } } | undefined;
+    expect(saved?.body.kind).toBe("general");
   }, 20000);
 
   it("says the recording ended when the note is as long as it may be", async () => {
