@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.15
+
+- Double-click Bola's chat to fold it to its small bar at the bottom: on its top, or on any empty place in it. One click on the bar opens it again, with what you were typing still there. A double-click on a word still picks the word, so you can copy it.
+
 ## 1.261.11
 
 - In a call full of figures the AI now and then counted them itself and put amounts in the wrong place, such as a year where the salary belongs. It can no longer count them, and HyPlug checks that the amounts in its notes stand beside the words they were said with.

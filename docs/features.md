@@ -1398,10 +1398,11 @@ does, and while the chat is open the chat stands in for the ball (it is back
 where it rested when the chat closes or folds down). Dropped back on the top
 bar, or coming to rest over it, it goes home. With reduced motion set on the
 computer it does not fly: it rests where it is let go.
-The chat can be **minimised** (1.214.0): it folds into a small bar at the
-bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
-double-click on the ball; an answer that comes in meanwhile shows as "New
-answer" on the bar.
+The chat can be **minimised** (1.214.0), with its button or a double-click on
+its top or any empty place in it (1.261.15; one on a message's words picks a
+word, to copy it): it folds into a small bar at the bottom, as a LinkedIn chat does,
+and opens again with a click on the bar or a double-click on the ball; an
+answer that comes in meanwhile shows as "New answer" on the bar.
 Bola **answers as in a chat** (1.220.3): the answer first, in one to three
 sentences or up to five short points, about 100 words at most (the
 companion's side panel too); more only when asked ("in detail", "explain",
