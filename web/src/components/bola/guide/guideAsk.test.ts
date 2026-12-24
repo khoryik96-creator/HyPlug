@@ -41,6 +41,18 @@ describe("what a question asks to be shown", () => {
     expect(id(q)).toBeUndefined();
   });
 
+  it("shows editing for the record open when nothing is named, else for a candidate", () => {
+    const shown = (q: string, hash: string) => showAsk(q, hash, ALL)?.id;
+    for (const q of ["how to change", "how to do edit", "How do I edit this?", "how can I make changes here", "macam mana nak tukar"]) {
+      expect(shown(q, "#/jobs/jo_1"), q).toBe("edit-job");
+      expect(shown(q, "#/companies/comp_1"), q).toBe("edit-company");
+      expect(shown(q, "#/contacts/cont_1"), q).toBe("edit-contact");
+      expect(shown(q, "#/"), q).toBe("edit-candidate");
+    }
+    expect(shown("how do I change my password", "#/jobs/jo_1")).not.toBe("edit-job"); // something is named
+    expect(showAsk("how to change", "#/jobs/jo_1", ["jobs:read"])).toBeNull();
+  });
+
   it("shows nobody what their role cannot do", () => {
     expect(showAsk("how do I blind a CV", "#/", ["candidates:read"])).toBeNull();
     expect(showAsk("where is the audit log", "#/", ["candidates:read"])).toBeNull();

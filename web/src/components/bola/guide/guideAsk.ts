@@ -61,6 +61,13 @@ export function fromHere(tour: WrittenTour, hash: string, permissions: readonly 
   return { id, title, steps: [...to(LIST[kind].href), pick, ...steps] };
 }
 
+/** "How do I edit?", and no word of what: the record open now, else a candidate. */
+const JUST_EDIT = /^(?:how\s+(?:to|do\s+(?:i|we|you)|can\s+(?:i|we)|does\s+one)|macam\s+mana\s+(?:nak|hendak)|cara)\s+(?:(?:do|make)\s+)?(?:an?\s+|the\s+|some\s+)?(?:edits?|editing|changes?|updates?|correct|tukar)(?:\s+(?:it|this|that|these|things?|something|anything|stuff|details?|the|info(?:rmation)?|a|record|page|profile|here|in|on|my|hyplug))*$/i;
+function editHere(hash: string, permissions: readonly Permission[]): WrittenTour | null {
+  const kind = (Object.keys(LIST) as RecordKind[]).find((k) => onRecord(k, hash)) ?? "candidate";
+  return TOURS.find((t) => t.id === `edit-${kind}` && !t.needs?.some((p) => !permissions.includes(p))) ?? null;
+}
+
 /** What Bola should show for these words, or null: they ask for something else. */
 export function showAsk(text: string, hash: string, permissions: readonly Permission[]): Tour | null {
   if (text.length > 200 || /\n/.test(text.trim())) return null;
@@ -77,7 +84,7 @@ export function showAsk(text: string, hash: string, permissions: readonly Permis
   }
   const shown = /^(?:show|teach|guide|walk)\s+me\s+(?:how|through)\b/i.test(q);
   if (!shown && asksHowTo(text) !== "strong") return null;
-  const tour = tourFor(q, permissions);
+  const tour = JUST_EDIT.test(q) ? editHere(hash, permissions) : tourFor(q, permissions);
   if (tour) return fromHere(tour, hash, permissions);
   const place = ADVICE.test(q) ? null : placeAbout(q, permissions);
   return place ? placeTour(place, hash, permissions) : null;
