@@ -7,7 +7,7 @@ import { pickedWords } from "./linkedin/companyPick";
 import { LinkedinByHand } from "./linkedin/LinkedinByHand";
 import { companionCan } from "./linkedinCompany";
 
-export function CompanyLinkedinFill({ companion, asked, busy, error, filled, industryChosen, update = false, lackSaid = false, onRead, onRetry }: {
+export function CompanyLinkedinFill({ companion, asked, busy, error, filled, industryChosen, update = false, picking = false, lackSaid = false, onRead, onRetry }: {
   companion: CompanionState;
   /** The read running (Stop, slow, gone on by hand). */
   asked: LinkedinAsk;
@@ -19,6 +19,8 @@ export function CompanyLinkedinFill({ companion, asked, busy, error, filled, ind
   industryChosen: boolean;
   /** A company in HyPlug: Update from LinkedIn, on a click (a new one is read by itself). */
   update?: boolean;
+  /** The page being read was picked for a company in HyPlug, and fills only its empty boxes. */
+  picking?: boolean;
   /** What it lacks the companion for is said above already (its search by name is there). */
   lackSaid?: boolean;
   onRead: () => void;
@@ -34,6 +36,7 @@ export function CompanyLinkedinFill({ companion, asked, busy, error, filled, ind
         <>
           {!update && <span className="muted small" aria-live="polite">Reading LinkedIn…</span>}
           <button type="button" className="link small" onClick={asked.stop}>Stop</button>
+          {picking && <span className="muted small" aria-live="polite">Filling in the empty boxes: wait for it before you save.</span>}
         </>
       )}
       {/* What a new company lacks the companion for is said once, above (CompanyLinkedinFind). */}

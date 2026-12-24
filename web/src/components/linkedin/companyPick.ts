@@ -5,7 +5,7 @@
 // the first one filled in.
 import { keysOf } from "../../labels";
 import type { CompanyFormState } from "../companyFormState";
-import { placeIfEmpty } from "../companyPlace";
+import { placeFill, placeIfEmpty } from "../companyPlace";
 import { type LinkedinAbout, sizeFromLinkedin } from "../linkedinCompany";
 
 /** The boxes a company's LinkedIn page says something about, by the words the line under it uses. */
@@ -41,15 +41,18 @@ const plain = (k: Box, s: string) => {
   return k === "website" ? t.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "") : t;
 };
 
-/** The form with its empty boxes filled in from LinkedIn (filled), and the boxes that say something else than LinkedIn does (left). */
+/** The form with its empty boxes filled in from LinkedIn (filled), and the boxes that say something else than LinkedIn does and Update from LinkedIn would replace (left). */
 export function fillEmpty(form: CompanyFormState, a: LinkedinAbout): { form: CompanyFormState; filled: string[]; left: string[] } {
-  const { fill, says } = placeIfEmpty({ city: form.city, country: form.country }, a.headquarters);
+  const at = { city: form.city, country: form.country };
+  const { fill, says } = placeIfEmpty(at, a.headquarters);
+  const updated = placeFill(at, {}, a.headquarters, true) ?? at;
   const read = { size: sizeFromLinkedin(a.size) ?? "", website: a.website, about: a.about, ...says };
   const next = { ...form, ...fill };
   const filled: string[] = [], left: string[] = [];
   for (const k of keysOf(BOXES)) {
     if (k !== "city" && k !== "country" && !form[k].trim()) Object.assign(next, { [k]: read[k] });
     if (next[k] !== form[k]) filled.push(BOXES[k]);
+    else if ((k === "city" || k === "country") && updated[k] === form[k]) continue; // an update keeps it too
     else if (form[k].trim() && read[k].trim() && plain(k, read[k]) !== plain(k, form[k])) left.push(BOXES[k]);
   }
   return { form: next, filled, left };

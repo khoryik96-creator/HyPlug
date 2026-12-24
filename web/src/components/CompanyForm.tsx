@@ -165,6 +165,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   // A company in HyPlug, as it stood before LinkedIn filled anything in, with what was typed since.
   const withoutPicked = () => {
     const was = takeOut(form, laid.current);
+    if (formThen.current) formThen.current = takeOut(formThen.current, laid.current); // emptied here, not typed since
     laid.current = {};
     fromPage.current = {};
     setFromLinkedin(null);
@@ -315,7 +316,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
       {linkedinPage && (
         <CompanyLinkedinFill companion={companion} asked={asked} busy={readLinkedin.isPending} error={readLinkedin.error}
           filled={samePage && fromLinkedin?.left ? null : fromLinkedin /* a page to be changed: nothing to save yet */}
-          update={!isNew} lackSaid={!isNew && searchable} industryChosen={!isNew || !!form.industrySelections?.ids.length}
+          update={!isNew} picking={!samePage && !!readLinkedin.variables?.onlyEmpty} lackSaid={!isNew && searchable} industryChosen={!isNew || !!form.industrySelections?.ids.length}
           onRead={() => { setFromLinkedin(null); readPage(linkedinPage); }}
           onRetry={() => { setFromLinkedin(null); readPage(linkedinPage, readLinkedin.variables?.onlyEmpty); }} />
       )}

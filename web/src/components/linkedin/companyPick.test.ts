@@ -17,6 +17,13 @@ describe("a company in HyPlug whose LinkedIn page is picked", () => {
       .toMatchObject({ filled: [], left: [] });
   });
 
+  it("a city Update from LinkedIn would keep too is not said to be replaced by it", () => {
+    const zurich = { ...about, headquarters: "Zurich, Zurich" };
+    expect(fillEmpty({ ...empty, size: "small", city: "Shah Alam", country: "MY" }, zurich).left, "LinkedIn names no country: Malaysia stays, and its city").toEqual(["size"]);
+    expect(fillEmpty({ ...empty, city: "Klang", country: "MY" }, about).left).toEqual(["city"]);
+    expect(fillEmpty({ ...empty, city: "Klang", country: "MY" }, { ...about, headquarters: "Singapore" }).left).toEqual(["city", "country"]);
+  });
+
   it("taken out again, what stood there comes back, also after an update, and a city typed since keeps its country", () => {
     const picked = fillEmpty(empty, about).form;
     const updated = { ...picked, size: "large" as const };

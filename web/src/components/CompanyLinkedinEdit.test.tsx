@@ -134,6 +134,39 @@ describe("Edit company: Find on LinkedIn", () => {
     expect(values("Website", "Size", "City", "Country", "About")).toEqual(["https://northwind.example.com", "", "", "", ""]);
   });
 
+  it("after an update that was stopped, another page put in the box: the next update fills what was taken out, not what was typed", async () => {
+    let answers = 0;
+    companion({ companyAbout: (args) => (answers++ === 1 ? null : { result: abouts[String(args.company_url)] }) });
+    withPages();
+    edit();
+    pick(await find(), /Northwind Trading/);
+    await waitFor(() => { expect(values("City")).toEqual(["Shah Alam"]); });
+    press("Update from LinkedIn");
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    change("Size", "medium");
+    change("LinkedIn page", bluewater);
+    expect(values("Size", "City", "Country")).toEqual(["medium", "", ""]);
+    fireEvent.click(await screen.findByRole("button", { name: "Update from LinkedIn" }));
+    await waitFor(() => { expect(line()).toContain("Updated from LinkedIn: website, city, country."); });
+    expect(values("Size", "City", "Country")).toEqual(["medium", "Singapore", "SG"]);
+  });
+
+  it("while the page picked is read, says to wait before saving", async () => {
+    const fake = companion({ companyAbout: () => null });
+    withPages();
+    edit();
+    pick(await find(), /Northwind Trading/);
+    const said = "Filling in the empty boxes: wait for it before you save.";
+    expect(await screen.findByText(said)).toBeTruthy();
+    await waitFor(() => { expect(fake.asked.at(-1)?.action).toBe("companyAbout"); });
+    fake.reply(fake.asked.at(-1)?.id ?? "", { result: abouts[northwind] });
+    await waitFor(() => { expect(values("City")).toEqual(["Shah Alam"]); });
+    expect(screen.queryByText(said)).toBeNull();
+    press("Update from LinkedIn");
+    await screen.findByRole("button", { name: "Stop" });
+    expect(screen.queryByText(said), "an update fills more than the empty ones").toBeNull();
+  });
+
   it("a city that stands there gets no country from elsewhere", async () => {
     companion();
     withPages();
