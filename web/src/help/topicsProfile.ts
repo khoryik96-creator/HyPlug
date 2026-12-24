@@ -1,5 +1,5 @@
 // Help on a candidate's card and Details tab, where their industries, skills,
-// tags and source are changed (since 1.260.2 Edit profile does not have them);
+// tags and source are changed (since 1.261.1 Edit profile does not have them);
 // sections of "A candidate's page and CVs" (topicsRecruiting.ts).
 import type { HelpSection } from "./help";
 

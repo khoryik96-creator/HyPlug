@@ -87,7 +87,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
           <dl>
             <dt>Work authorization</dt>
             <dd><WorkAuthorizationPicker candidate={c} canEdit={canUpdate} /></dd>
-            {/* One column. Each is changed right here and saved at once: Edit profile does not have them (1.260.2). */}
+            {/* One column. Each is changed right here and saved at once: Edit profile does not have them (1.261.1). */}
             <dt>Specialization</dt><dd><QuickSpecialization candidate={c} canEdit={canUpdate} /></dd>
             <dt>Industries</dt><dd><QuickIndustries candidate={c} canEdit={canUpdate} /></dd>
             <dt>IT skills</dt><dd><QuickWords candidate={c} canEdit={canUpdate} field="skills" /></dd>

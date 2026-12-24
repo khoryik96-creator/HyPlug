@@ -26,9 +26,13 @@ const status = (over: Partial<Schemas["SystemStatus"]> = {}): Schemas["SystemSta
 const running = (name: "worker" | "ai-worker", version = "1.52.0", instance = `${name}-host/1`): Schemas["ServerProcess"] => ({
   name, instance, state: "running", version, startedAt: "2026-11-26T08:00:00Z", seenAt: new Date().toISOString(),
 });
+const noSpeech: Schemas["SpeechSpeed"] = {
+  behind: false, pieces: 0, waiting: 0, wordsAfterSeconds: null, slowestSeconds: null,
+  parakeetPieces: 0, parakeetTimesFaster: null, whisperPieces: 0, whisperTimesFaster: null, readAgain: 0, englishByWhisper: 0,
+};
 const server = (over: Partial<Schemas["ServerChecks"]> = {}): Schemas["ServerChecks"] => ({
   version: "1.52.0", processes: [running("worker"), running("ai-worker")], files: null,
-  freeBytes: 40 * 1024 ** 3, totalBytes: 100 * 1024 ** 3, problems: [], ...over,
+  freeBytes: 40 * 1024 ** 3, totalBytes: 100 * 1024 ** 3, speech: noSpeech, problems: [], ...over,
 });
 
 describe("System › server checks", () => {
@@ -79,6 +83,37 @@ describe("System › server checks", () => {
     await waitFor(() => {
       expect(post).toHaveBeenCalledWith("/v1/settings/system/processes/forget", { body: { name: "worker", instance: "host-b/20" } });
     });
+  });
+
+  it("says how fast recordings are read, by which reader, and when they fall behind", async () => {
+    const row = async (speech: Schemas["ServerChecks"]["speech"]) => {
+      cleanup();
+      vi.spyOn(api, "GET").mockResolvedValue(ok(status({ heldEveryCompany: true, server: server({ speech }) })));
+      renderWithClient(<System />);
+      const panel = await screen.findByRole("region", { name: "Server checks" });
+      const tr = screen.getByRole("cell", { name: "Speech reading" }).closest("tr");
+      const [, state, detail] = [...(tr?.querySelectorAll("td") ?? [])].map((td) => td.textContent);
+      return { state, detail, all: panel.querySelector("[role=status]")?.textContent };
+    };
+    expect(await row({
+      ...noSpeech, pieces: 214, wordsAfterSeconds: 1.8, slowestSeconds: 14.6, parakeetPieces: 190, parakeetTimesFaster: 17.9,
+      whisperPieces: 12, whisperTimesFaster: 1.6, readAgain: 12,
+    })).toEqual({
+      state: "Keeping up", all: "All is well. HyPlug 1.52.0.",
+      detail: "214 pieces in the last hour, words back after 2 s (slowest 15 s). "
+        + "English read by NVIDIA Parakeet (CC BY 4.0), 18 times faster than speech; 12 pieces read again by Whisper.",
+    });
+    expect(await row(noSpeech), "an hour with no calls is no trouble").toEqual({
+      state: "Keeping up", detail: "No speech in the last hour.", all: "All is well. HyPlug 1.52.0.",
+    });
+    expect(await row({ ...noSpeech, behind: true, pieces: 30, waiting: 4, wordsAfterSeconds: 70, slowestSeconds: 190.4, whisperPieces: 30, whisperTimesFaster: 0.94, englishByWhisper: 30 })).toEqual({
+      state: "Falling behind", all: "Something needs looking at. HyPlug 1.52.0.",
+      detail: "4 pieces waiting over 90 s now. 30 pieces in the last hour, words back after 1 min 10 s (slowest 3 min 10 s). "
+        + "Whisper reads 0.9 times as fast as speech. English is read by Whisper alone: the fast reader is off or failed its check (see the AI worker’s log).",
+    });
+    expect((await row({ ...noSpeech, pieces: 1, wordsAfterSeconds: 9, slowestSeconds: 9, whisperPieces: 1, whisperTimesFaster: 2 })).detail)
+      .toBe("1 piece in the last hour, words back after 9 s. Whisper reads 2 times faster than speech.");
+    expect((await row(null)).detail, "could not be counted").toBe("The server could not tell how fast recordings are read.");
   });
 
   it("is not shown to other companies", async () => {

@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.260.2
+## 1.261.1
 
 - Edit profile on a candidate is short now: name, contact details, work authorization, notice period, current title, company and location. Industries, specialization, source, IT skills, certifications and tags are changed on the Details tab, one press each, saved at once.
 - On Details, + Add beside Tags takes a new tag or one used before, and Source is picked from your list. Press an industry's name to make it the current one; a dashed chip is their employer's industry, one press adds it. What to check: change a tag and the source of one candidate.
+
+## 1.261.0
+
+- English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.
+- The red bar says how much of the call is still to be read ("About 3 minutes of the call left to read"). You can open other pages of HyPlug meanwhile, or press Save on a call page and it saves once the call is read.
 
 ## 1.260.1
 

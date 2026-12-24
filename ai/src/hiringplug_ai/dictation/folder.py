@@ -1,5 +1,5 @@
-"""Which speech model dictation uses, and where its files are. Kept apart
-from engine.py so that reading the settings, and fetching the model, never
+"""Which speech models dictation uses, and where their files are. Kept apart
+from engine.py so that reading the settings, and fetching the models, never
 load the speech engine."""
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from pathlib import Path
 # about 0.5 GB, weaker with accents) and tiny (tests only).
 MODELS = ("turbo", "small", "tiny")
 DEFAULT = "turbo"
+READERS = 2  # recordings read at once (HP_AI_DICTATION_READERS)
 
 
 def model_name(env: dict[str, str] | None = None) -> str:
@@ -43,3 +44,13 @@ def default_folder(env: dict[str, str] | None = None) -> Path:
     if chosen:
         return Path(chosen)
     return Path(__file__).resolve().parents[3] / ".models" / f"whisper-{model_name(env)}"
+
+
+def parakeet_folder(env: dict[str, str] | None = None) -> Path:
+    """HP_AI_DICTATION_PARAKEET_DIR, else ai/.models/parakeet-v2 in a checkout
+    (where `task setup` puts the fast English reader, parakeet.py)."""
+    env = dict(os.environ) if env is None else env
+    chosen = env.get("HP_AI_DICTATION_PARAKEET_DIR", "").strip()
+    if chosen:
+        return Path(chosen)
+    return Path(__file__).resolve().parents[3] / ".models" / "parakeet-v2"

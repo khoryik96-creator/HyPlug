@@ -179,7 +179,7 @@ describe("candidate form", () => {
     expect(spouse.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("has their name, contact and job boxes only: the rest is changed on the Details tab (1.260.2)", async () => {
+  it("has their name, contact and job boxes only: the rest is changed on the Details tab (1.261.1)", async () => {
     const asked: string[] = [];
     vi.spyOn(api, "GET").mockImplementation(((path: string) => {
       asked.push(path);
@@ -197,7 +197,7 @@ describe("candidate form", () => {
     expect(asked, "nothing read that it does not show").not.toContain("/v1/candidates/used-values");
   });
 
-  it("never sends what it does not show, so a tag or an industry changed meanwhile stays (1.260.2)", async () => {
+  it("never sends what it does not show, so a tag or an industry changed meanwhile stays (1.261.1)", async () => {
     const opened = testCandidate({ version: 3, phone: null, tags: ["Relocate"], skills: ["SAP"], source: "jobstreet" });
     // Meanwhile a colleague changed all seven on the Details tab.
     const latest = testCandidate({ version: 9, phone: null, tags: ["Audit"], skills: [], certifications: ["ACCA"], source: "referral", specialization: "Cybersecurity",

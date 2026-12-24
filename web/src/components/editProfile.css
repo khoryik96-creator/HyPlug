@@ -1,4 +1,4 @@
-/* Edit profile's boxes (1.260.2): as many columns as its own width has room for (a phone, or the CV beside it),
+/* Edit profile's boxes (1.261.1): as many columns as its own width has room for (a phone, or the CV beside it),
    each row full to its end. Three of them take what their row has left: LinkedIn, work authorization (a row of
    choices) and its note, there only once one is chosen (.with-note: the box after it). */
 .edit-profile { container-type: inline-size; }

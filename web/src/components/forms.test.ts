@@ -21,7 +21,7 @@ describe("candidate form state", () => {
     expect(body.workAuthorization).toBeNull();
   });
 
-  it("leaves out of Edit profile's body what the Details tab changes, and nothing else (1.260.2)", () => {
+  it("leaves out of Edit profile's body what the Details tab changes, and nothing else (1.261.1)", () => {
     const form = { ...formFromCandidate(testCandidate({ tags: ["Relocate"], skills: ["SAP"], industry: "Education",
       industrySelections: { catalogueVersion: 1, ids: ["industry_education"], primaryId: "industry_education" } })), email: "" };
     const whole = toUpdateBody(form, 3);

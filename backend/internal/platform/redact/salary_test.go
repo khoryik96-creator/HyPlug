@@ -52,6 +52,8 @@ func TestWithoutNumbersHidesEveryNumberAsCallSortingDoes(t *testing.T) {
 func TestWithoutAmountsTakesOutFiguresSaidWithAScale(t *testing.T) {
 	got := WithoutAmounts("Expecting 9 thousand, or 1.2 juta, or 12 lakh; 5 years since 2019, 1 month notice.")
 	assert.Equal(t, "Expecting [amount removed], or [amount removed], or [amount removed]; 5 years since 2019, 1 month notice.", got)
+	got = WithoutAmounts("now 8千, 想要 1万2 or 三点五k, last time 兩千五; 5 years, 三个月 notice, 万一 cannot")
+	assert.Equal(t, "now [amount removed], 想要 [amount removed] or [amount removed], last time [amount removed]; 5 years, 三个月 notice, 万一 cannot", got)
 }
 
 func TestWithoutMoneyTakesOutEveryCurrency(t *testing.T) {

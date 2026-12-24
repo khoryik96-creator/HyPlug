@@ -1,7 +1,8 @@
 // Package dictations is speech to text for notes and emails: a person
 // records what they would type (a screening or reference call's notes, an
-// email), the speech model on the company's own server (Whisper, in the
-// Python AI worker) reads it into text, and they edit it where it lands. The
+// email), a speech model on the company's own server (NVIDIA Parakeet for
+// English, Whisper for the rest, in the Python AI worker) reads it into text,
+// and they edit it where it lands. The
 // recording is deleted as soon as it is read and never goes to an AI
 // provider (a recorded call's part not read in time, keep, is kept to read
 // again: an hour at most, ForgetOld); the text is kept only for its speaker
@@ -15,6 +16,7 @@
 //	domain.go      the rules, as pure functions on plain values (unit tested)
 //	service.go     use cases: one transaction each, rules + storage + audit
 //	jobs.go        the speech model's answer, and a reading given up
+//	speed.go       how fast recordings are read, for the server's checks and alert emails
 //	sort.go        a call's notes sorted into its sections by the AI (sort_domain.go: numbers hidden from it)
 //	http.go        HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store generated SQL (db/queries/dictations.sql); private to this module
@@ -89,7 +91,9 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 }
 
 // DeadJobHandlers say a recording could not be read when the speech model
-// gave up on it (an error on every attempt), and delete the recording.
+// gave up on it (an error on every attempt), and delete the recording; a
+// second reading given up leaves the words of the first.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindDictationTranscribe: m.service.transcribeDead, api.JobKindDictationSort: m.service.sortDead}
+	return jobqueue.Handlers{api.JobKindDictationTranscribe: m.service.transcribeDead, api.JobKindDictationWhisper: m.service.whisperDead,
+		api.JobKindDictationSort: m.service.sortDead}
 }

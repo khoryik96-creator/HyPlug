@@ -52,7 +52,7 @@ const POSITIVE: [string, string | string[]][] = [
   ["how do I add a placement?", "offers-placements"],
   ["how do I create a placement?", "offers-placements"],
   ["how do I make a new job opening?", "jobs-pipeline"],
-  // What a candidate's Details tab changes, not Edit profile (1.260.2).
+  // What a candidate's Details tab changes, not Edit profile (1.261.1).
   ["how do I add a tag to a candidate?", "candidate-page"],
   ["where do I change a candidate's source?", "candidate-page"],
   ["how can I change the industry of a candidate?", "candidate-page"],

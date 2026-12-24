@@ -7,6 +7,7 @@ last test reads the known clip with the real one (deploy/whisper-cpp.sh)."""
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import json
 import logging
@@ -170,6 +171,11 @@ def test_whisper_cpp_leaves_one_cpu_to_the_rest_of_the_server(
 ) -> None:
     # Its threads wait for each other at every step: one held up elsewhere holds up all.
     assert [cpp.reading_threads(n) for n in (1, 2, 3, 4, 8, 16)] == [1, 2, 2, 3, 7, 15]
+    # Two readers (the default): two recordings at once from 7 CPUs, three
+    # threads each or more; fewer CPUs, one after another with all but one.
+    at_once = [(cpp.readings_at_once(n, 2), cpp.reading_threads(n, 2)) for n in (1, 2, 4, 6, 7, 8, 16)]
+    assert at_once == [(1, 1), (1, 2), (1, 3), (1, 5), (2, 3), (2, 3), (2, 7)]
+    assert (cpp.readings_at_once(16, 8), cpp.reading_threads(16, 8)) == (5, 3)
     whisper, fake = built
     fake.set(say="ask what you can do for your country")
     monkeypatch.setattr(os, "process_cpu_count", lambda: 8, raising=False)  # the CPUs this process may use
@@ -277,14 +283,20 @@ def test_the_recording_is_decoded_as_faster_whisper_decodes_it() -> None:
 class Says:
     """A stand-in for whisper.cpp: what it answers, and how it was asked."""
 
-    def __init__(self, answer: str | Exception, clip: str | None = None) -> None:
-        self.answer, self.clip = answer, clip
+    def __init__(self, answer: str | Exception, clip: str | None = None, readers: int = 1) -> None:
+        self.answer, self.clip, self.readers = answer, clip, readers
         self.asked: list[tuple[str, int, str]] = []
-        self.at_once = self.most_at_once = 0
+        self.reading = self.most = 0
+
+    def at_once(self, cpus: int) -> int:
+        return cpp.readings_at_once(cpus, self.readers)
+
+    def threads(self, cpus: int) -> int:
+        return cpp.reading_threads(cpus, self.readers)
 
     def read(self, sound_: np.ndarray, language: str, hints: str, alive: Any = None, **kw: Any) -> str:
-        self.at_once += 1
-        self.most_at_once = max(self.most_at_once, self.at_once)
+        self.reading += 1
+        self.most = max(self.most, self.reading)
         try:
             time.sleep(0.05)
             self.asked.append((language, kw["threads"], kw["code"]))
@@ -294,7 +306,7 @@ class Says:
                 raise answer
             return answer
         finally:
-            self.at_once -= 1
+            self.reading -= 1
 
 
 def never_loads(*_args: Any) -> Any:
@@ -305,12 +317,14 @@ def decoded(data: bytes) -> np.ndarray:
     return sound(check.CLIP_SECONDS if data == check.CLIP.read_bytes() else 3)
 
 
-def test_with_whisper_cpp_chosen_recordings_are_read_by_it_one_at_a_time_all_threads_but_one() -> None:
-
-    says = Says("Notice period one month.")
+@pytest.mark.parametrize(("cpus", "at_once"), [(4, 1), (8, 2)])
+def test_with_whisper_cpp_chosen_recordings_are_read_by_it_with_three_threads_each(
+    cpus: int, at_once: int
+) -> None:
+    says = Says("Notice period one month.", readers=2)
     eng = Engine(
         Path("/m"),
-        threads=8,
+        threads=cpus,
         readers=2,
         load=never_loads,
         decode=decoded,
@@ -329,8 +343,8 @@ def test_with_whisper_cpp_chosen_recordings_are_read_by_it_one_at_a_time_all_thr
     for r in readers:
         r.join()
     assert [g.text for g in got] == ["Notice period one month."] * 3
-    assert says.asked == [("zh", 7, "all")] * 3, "one of the 8 CPUs left to the rest of the server"
-    assert says.most_at_once == 1, "one at a time, each with all the threads but one"
+    assert says.asked == [("zh", 3, "all")] * 3, "one CPU left to the rest of the server"
+    assert says.most == at_once, "8 CPUs read two people at once, 4 one after the other"
     assert not eng.loaded
 
 
@@ -407,7 +421,7 @@ def test_whisper_cpp_reads_the_known_clip_right() -> None:
 def test_the_worker_gives_whisper_cpp_to_the_check_and_to_the_engine(
     built: tuple[Cpp, Fake], tmp_path: Path
 ) -> None:
-    whisper, _ = built
+    whisper = dataclasses.replace(built[0], readers=2)
     (whisper.model.parent / "model.bin").write_bytes(b"faster-whisper's")
     env = {
         "HP_AI_DATABASE_URL": "postgresql://ai@localhost/hp",

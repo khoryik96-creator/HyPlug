@@ -11,7 +11,7 @@ compatibility fallbacks.
 
 Companies, and a candidate added by hand, use the searchable, two-column
 hierarchy. A candidate's selections are changed in place on their Details tab,
-from a dropdown of the same catalogue (1.260.2: Edit profile no longer has
+from a dropdown of the same catalogue (1.261.1: Edit profile no longer has
 them), and can be included as named industries/subindustries in
 selected-candidate emails. Recruiters can select several
 industries/subindustries or an industry alone. One selection is current (on

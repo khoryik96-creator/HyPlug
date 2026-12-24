@@ -95,6 +95,7 @@ def key(
             _file_stamp(cpp.home / "bin" / "whisper-cli"),
             _file_stamp(cpp.model),
             _file_stamp(cpp.vad),
+            cpp.threads(cpus()),
         ]
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
 

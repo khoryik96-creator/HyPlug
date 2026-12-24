@@ -136,7 +136,7 @@ export function toUpdateBody(f: CandidateFormState, version: number): Schemas["C
   };
 }
 
-/** What Edit profile leaves to the Details tab, where each is changed in place and saved at once (1.260.2). */
+/** What Edit profile leaves to the Details tab, where each is changed in place and saved at once (1.261.1). */
 const ON_DETAILS: readonly string[] = ["industry", "industrySelections", "specialization", "source", "tags", "skills", "certifications"];
 
 /** The problems Edit profile shows beside its boxes: any other is listed at the bottom, never left unsaid. */
