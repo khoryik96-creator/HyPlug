@@ -35,6 +35,8 @@ RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wir
 MAX_SOURCE_CHARS = 60_000
 PARSE_TOKENS = 16_000  # a long CV's structure
 BLIND_TOKENS = 16_000
+# A CV's parts as CV Studio names them (contract/cv.schema.json).
+CV_PARTS = ("candidate", "work_experiences", "education", "certifications", "skills", "summary_bullets")
 
 
 class _FailedError(Exception):
@@ -102,7 +104,7 @@ def _format(
         return done.text
 
     def ask(system: str, user: str, max_tokens: int) -> dict[str, object]:
-        value = cvstudio.answer_json(ask_text(system, user, max_tokens))
+        value = cvstudio.answer_json(ask_text(system, user, max_tokens), *CV_PARTS)
         if value is None:
             raise _FailedError("the AI's answer could not be read")
         return value

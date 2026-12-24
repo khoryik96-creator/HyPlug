@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { applicationOffersKey, offersKey } from "../api/keys";
 import { OFFER_STATUS, PAY_PERIOD, formatDay, formatMoney, keysOf } from "../labels";
-import { CheckIcon, CloseIcon, EditIcon, FlagIcon, IconButton, MailCheckIcon, OfferIcon, UndoIcon } from "./ActionIcons";
+import { CheckIcon, CloseIcon, EditIcon, IconButton, OfferIcon, UndoIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { CURRENCIES, fieldErrors } from "./forms";
@@ -13,6 +13,8 @@ import { SaveError } from "./SaveError";
 type Offer = Schemas["Offer"];
 type Step = Schemas["OfferStep"];
 
+/** What a change of its terms takes away. */
+const UNDONE: Partial<Record<Offer["status"], string>> = { pending_approval: "waiting for approval", approved: "approved", sent: "marked as sent" };
 const open = (o: Offer) => o.status !== "declined" && o.status !== "withdrawn";
 
 /** An application's offers (the open one first), or making one. */
@@ -45,7 +47,12 @@ function salaryText(o: Offer): string | null {
   return `${formatMoney(o.salary.amount, o.salary.currency)} a ${PAY_PERIOD[o.salary.period].toLowerCase()}`;
 }
 
-/** One offer: its terms, where it stands, and what the user may do next. */
+/**
+ * One offer: the agency's own record of the figure (HyPlug sends it to
+ * nobody, and nobody has to approve it), and what the user may do. "Sent"
+ * with its answer, and "Waiting for approval" with an approver's decision,
+ * are only on those marked so before 1.261.7, or by an outside program.
+ */
 export function OfferItem({ offer: o, permissions, showCandidate = false }: { offer: Offer; permissions: Permission[]; showCandidate?: boolean }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -78,7 +85,7 @@ export function OfferItem({ offer: o, permissions, showCandidate = false }: { of
     <article className="offer" aria-label={`Offer to ${o.candidateName}`}>
       <div>
         <strong>Offer</strong>{showCandidate && <> to <a href={`#/candidates/${o.candidateId}`}>{o.candidateName}</a> for {o.jobTitle}</>}{" "}
-        <span className={`badge ${o.status}`}>{OFFER_STATUS[o.status]}</span>{" "}
+        {o.status !== "draft" && <><span className={`badge ${o.status}`}>{OFFER_STATUS[o.status]}</span>{" "}</>}
         <span className="muted">
           {salary ?? (o.restrictedFields.includes("salary") ? "" : "no salary yet")}
           {o.startDate && <> · starts {formatDay(o.startDate)}</>}
@@ -94,18 +101,15 @@ export function OfferItem({ offer: o, permissions, showCandidate = false }: { of
       )}
       {o.status === "accepted" && <p>Accepted. Record the placement when the start is confirmed.</p>}
       <div className="row offer-actions">
-        {manage && ["draft", "pending_approval", "approved"].includes(o.status) && (
+        {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && (
           <IconButton label="Edit offer" icon={<EditIcon />} className="icon-outline" disabled={step.isPending || decide.isPending} onClick={() => { setEditing(true); }} />
         )}
-        {manage && o.status === "draft" && !approver && button("Ask for approval", <FlagIcon />, () => { step.mutate("request_approval"); })}
-        {manage && (o.status === "approved" || (o.status === "draft" && approver)) && button("Mark as sent", <MailCheckIcon />, () => { step.mutate("send"); })}
         {manage && o.status === "sent" && (
           <>
             {button("Accepted", <CheckIcon />, () => { step.mutate("accept"); }, "doc-btn good")}
             {button("Declined", <CloseIcon />, () => { step.mutate("decline"); })}
           </>
         )}
-        {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && button("Withdraw", <UndoIcon />, () => { step.mutate("withdraw"); }, "doc-btn danger")}
       </div>
       {approver && o.status === "pending_approval" && o.requestedBy !== me.data?.user.id && (
         <div className="row" role="group" aria-label="Your decision">
@@ -119,8 +123,7 @@ export function OfferItem({ offer: o, permissions, showCandidate = false }: { of
   );
 }
 
-/** Draft an offer, or change its terms. */
-/** Make an offer (the application moves to offer) or change one. onCancel: leaving without saving (default: onDone). */
+/** Make an offer (the application moves to offer), or change or remove one. onCancel: leaving without saving (default: onDone). */
 export function OfferForm({ applicationId, offer, permissions, onDone, onCancel }: { applicationId: string; offer?: Offer; permissions: Permission[]; onDone: () => void; onCancel?: () => void }) {
   const queryClient = useQueryClient();
   const withSalary = permissions.includes("offers.salary:update");
@@ -129,6 +132,12 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
     amount: offer?.salary?.amount ?? "", currency: offer?.salary?.currency ?? "MYR", period: offer?.salary?.period ?? "month",
     startDate: offer?.startDate ?? "", expiresOn: offer?.expiresOn ?? "", terms: offer?.terms ?? "",
   });
+  /** Reads the offers again, then closes: the card shows, and its pencil opens, what is saved now (also a teammate's change). */
+  const readAgain = async () => {
+    await queryClient.invalidateQueries({ queryKey: offersKey });
+    await queryClient.invalidateQueries({ queryKey: ["applications"] }); // a new offer moves the stage to offer
+    onDone();
+  };
   const save = useMutation({
     mutationFn: async () => {
       const amount = form.amount.replace(/[,\s]/g, "");
@@ -150,13 +159,18 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
         },
       }));
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: offersKey });
-      await queryClient.invalidateQueries({ queryKey: ["applications"] }); // the stage moves to offer
-      onDone();
-    },
+    onMutate: () => { remove.reset(); },
+    onSuccess: readAgain,
   });
+  const remove = useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.POST("/v1/offers/{offerId}/steps", { params: { path: { offerId: id } }, body: { version: opened.version, step: "withdraw" } })),
+    onMutate: () => { save.reset(); },
+    onSuccess: readAgain,
+  });
+  const busy = save.isPending || remove.isPending;
   const errors = fieldErrors(save.error);
+  const undone = offer && UNDONE[offer.status];
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => { setForm((f) => ({ ...f, [key]: e.target.value })); };
   return (
     <form className="panel form-grid" aria-label={offer ? "Change offer" : "Make offer"} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -175,13 +189,17 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
       <Field label="Start date"><input type="date" value={form.startDate} onChange={set("startDate")} /></Field>
       <Field label="Answer by"><input type="date" value={form.expiresOn} onChange={set("expiresOn")} /></Field>
       <label className="field full">Other terms<textarea rows={3} value={form.terms} onChange={set("terms")} /></label>
-      {offer && ["pending_approval", "approved"].includes(offer.status) && (
-        <p className="full warning">Changing it sends the offer back to draft: it needs approval again.</p>
-      )}
-      <SaveError error={save.error} shown={["salary.amount"]} onReload={onDone} />
+      {undone && <p className="full warning">Once changed, the offer is no longer {undone}.</p>}
+      <SaveError error={save.error ?? remove.error} shown={["salary.amount"]} onReload={() => { void readAgain(); }} />
       <div className="row full">
-        <button type="submit" disabled={save.isPending}>{offer ? "Save" : "Draft offer"}</button>
+        <button type="submit" disabled={busy}>{offer ? "Save" : "Save offer"}</button>
         <button type="button" className="link" onClick={onCancel ?? onDone}>Cancel</button>
+        {offer && (
+          <button type="button" className="danger-quiet push-right" disabled={busy}
+            onClick={() => { if (window.confirm(`Remove the offer to ${offer.candidateName} for ${offer.jobTitle}? Their stage on the job stays as it is.`)) remove.mutate(offer.id); }}>
+            Remove offer
+          </button>
+        )}
       </div>
     </form>
   );

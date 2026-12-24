@@ -48,15 +48,18 @@ type TermsPatch struct {
 	Terms     apiconv.Change[*string]
 }
 
-// Edit applies a change of terms. A sent or answered offer cannot change
-// (withdraw it and make a new one); one waiting for approval or approved goes
-// back to draft, since what was approved is no longer what will be sent.
+// Edit applies a change of terms. One waiting for approval, approved or
+// marked as sent is a plain figure again (a draft), since what was approved
+// or sent is no longer what it says. An answered or removed offer stays as it
+// was.
 func Edit(o Offer, p TermsPatch) (Offer, string) {
 	switch o.Status {
-	case Sent, Accepted, Declined, Withdrawn:
-		return o, "A sent or finished offer cannot be changed: withdraw it and make a new one."
-	case PendingApproval, Approved:
-		o.Status, o.DecidedBy, o.DecidedAt = Draft, nil, nil
+	case Accepted:
+		return o, "An accepted offer cannot be changed."
+	case Declined, Withdrawn:
+		return o, "This offer was declined or removed: make a new one."
+	case PendingApproval, Approved, Sent:
+		o.Status, o.DecidedBy, o.DecidedAt, o.SentAt = Draft, nil, nil, nil
 	}
 	apiconv.Apply(&o.StartDate, p.StartDate)
 	apiconv.Apply(&o.ExpiresOn, p.ExpiresOn)
@@ -70,8 +73,10 @@ func Edit(o Offer, p TermsPatch) (Offer, string) {
 //   - send: an approved offer, or a draft when the user may approve offers
 //     (sending is then their approval);
 //   - accept, decline: the candidate's answer to a sent offer;
-//   - withdraw: any offer not yet answered.
+//   - withdraw: any offer not yet answered (Remove offer on the page).
 //
+// The page removes, and answers the offers marked as sent before 1.261.7;
+// asking for approval and sending are for outside programs (the API).
 // Asking for approval or sending needs a start date and a salary.
 func Step(o Offer, step, user string, canApprove, hasSalary bool, now time.Time) (Offer, string) {
 	ready := func() string {

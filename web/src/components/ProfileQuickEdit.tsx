@@ -1,14 +1,17 @@
-// A candidate's specialization, industries, IT skills and certifications,
-// changed right in their Details (no Edit profile): a dropdown beside each,
-// saved at once. The person's favourites sit on top of each dropdown.
+// A candidate's specialization, industries, IT skills, certifications, tags
+// and source, changed right in their Details (Edit profile does not have them):
+// a dropdown beside each, saved at once. The person's favourites sit on top.
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import type { Candidate } from "../api/client";
+import { api, type Candidate, unwrap } from "../api/client";
+import { useCalmRemovals } from "./calmRemovals";
 import { ErrorMessage } from "./ErrorMessage";
 import { FavDropdown } from "./FavDropdown";
 import { useFavourites } from "./favourites";
+import { sameBody } from "./forms";
 import { type Category, categoryLabel, IndustrySummary, useIndustries } from "./IndustryPicker";
-import { Chips } from "./LabelInput";
+import { Chips, LabelInput } from "./LabelInput";
 import { useCandidateUpdate } from "./useCandidateUpdate";
 import { useFieldSettings } from "./useFieldSettings";
 
@@ -21,10 +24,12 @@ function useQuickSave(candidate: Candidate) {
     const t = window.setTimeout(() => { setSaved(0); }, 2400);
     return () => { window.clearTimeout(t); };
   }, [saved]);
-  const mutate = (change: Parameters<typeof save.mutate>[0]) => { save.mutate(change, { onSuccess: () => { setSaved(Date.now()); } }); };
+  const mutate = (change: Parameters<typeof save.mutate>[0], then: { saved?: (updated: Candidate) => void; failed?: () => void } = {}) => {
+    save.mutate(change, { onSuccess: (updated) => { setSaved(Date.now()); then.saved?.(updated); }, onError: () => { then.failed?.(); } });
+  };
   const status = <>
     {saved > 0 && <span key={saved} className="quick-saved" role="status">✓ Saved</span>}
-    <ErrorMessage error={save.error} />
+    <ErrorMessage error={save.error} fields />
   </>;
   return { mutate, busy: save.isPending, status };
 }
@@ -51,6 +56,7 @@ export function QuickWords({ candidate, canEdit, field }: { candidate: Candidate
   const fs = useFieldSettings();
   const favs = useFavourites();
   const save = useQuickSave(candidate);
+  const calm = useCalmRemovals();
   const words = candidate[field];
   if (!canEdit) return <Chips labels={words} />;
   const meta = field === "skills"
@@ -59,7 +65,7 @@ export function QuickWords({ candidate, canEdit, field }: { candidate: Candidate
   const has = (w: string) => words.some((x) => x.toLowerCase() === w.toLowerCase());
   const left = fs.options(meta.list).map((o) => o.label).filter((w) => !has(w));
   return (
-    <div className="quick-edit">
+    <div className="quick-edit" onClickCapture={calm}>
       {words.map((w) => (
         <span key={w} className="chip">{w}
           <button type="button" className="chip-x" aria-label={`Remove ${w}`} disabled={save.busy}
@@ -78,12 +84,68 @@ export function QuickWords({ candidate, canEdit, field }: { candidate: Candidate
   );
 }
 
-/** Industries: chips (the current one marked) with ×, and "+ Add" searching the whole catalogue. */
+/** One change of tags: only what is added and taken off, so that a colleague's tags are never touched. */
+type Step = { add: string[]; off: string[] };
+const after = (tags: string[], steps: Step[]) => steps.reduce((now, { add, off }) =>
+  [...now.filter((t) => !off.includes(t)), ...add.filter((t) => !now.some((n) => n.toLowerCase() === t.toLowerCase()))], tags);
+
+/** Tags: chips with ×, and "+ Add" to type a new one or pick one used before. */
+export function QuickTags({ candidate, canEdit }: { candidate: Candidate; canEdit: boolean }) {
+  const save = useQuickSave(candidate);
+  // Changed here, until the candidate shown has it (from that version on): several typed in a row each build on the one before.
+  const [mine, setMine] = useState<{ steps: Step[]; from: number } | null>(null);
+  if (!canEdit) return <Chips labels={candidate.tags} />;
+  const unsaved = mine && candidate.version < mine.from ? mine.steps : [];
+  const shown = after(candidate.tags, unsaved);
+  const change = (to: string[]) => {
+    const steps = [...unsaved, { add: to.filter((t) => !shown.includes(t)), off: shown.filter((t) => !to.includes(t)) }];
+    setMine({ steps, from: Infinity });
+    save.mutate(({ tags }) => { const all = after(tags, steps); return sameBody(all, tags) ? null : { tags: all }; },
+      { saved: ({ version }) => { setMine({ steps, from: version }); }, failed: () => { setMine(null); } });
+  };
+  return <LabelInput value={shown} onChange={change}>{save.status}</LabelInput>;
+}
+
+/** Where they came from: the Settings list, with one no longer in it kept until another is chosen. */
+export function QuickSource({ candidate, canEdit }: { candidate: Candidate; canEdit: boolean }) {
+  const fs = useFieldSettings();
+  const save = useQuickSave(candidate);
+  const current = candidate.source ?? "";
+  const label = current && fs.label("candidate_source", current);
+  if (!canEdit) return <>{label || "—"}</>;
+  return (
+    <div className={`quick-edit${current ? "" : " fav-dropdown-add"}`}>
+      <FavDropdown inline aria-label={`Source: ${label || "not set"}. Change`} text={label || "+ Choose"} noun="sources" disabled={save.busy}
+        clear={fs.mandatory("candidate", "source") ? undefined : "— None"}
+        choices={fs.options("candidate_source", current || null).map((o) => ({ value: o.key, label: o.label }))}
+        onPick={(v) => { if (v !== current) save.mutate({ source: v || null }); }} />
+      {save.status}
+    </div>
+  );
+}
+
+/**
+ * The industry of the candidate's employer, found by HyPlug from their work
+ * history and the company of that name. None found, or not read: undefined,
+ * never an error.
+ */
+function useEmployersIndustry({ id, currentCompany, currentTitle, experience }: Candidate, catalogue: number | undefined, wanted: boolean) {
+  return useQuery({
+    // By what it is read from, not the version: asked again when their jobs change, not after every tag.
+    queryKey: ["industry-suggestion", id, catalogue, currentCompany, currentTitle, experience],
+    enabled: wanted && catalogue !== undefined && (!!currentCompany || experience.length > 0),
+    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/industry-suggestion", { params: { path: { candidateId: id }, query: {} } })),
+  }).data;
+}
+
+/** Industries: chips (the current one marked, another made so by its name) with ×, "+ Add" searching the whole catalogue, and their employer's as a suggestion. */
 export function QuickIndustries({ candidate, canEdit }: { candidate: Candidate; canEdit: boolean }) {
   const industries = useIndustries();
   const favs = useFavourites();
   const save = useQuickSave(candidate);
+  const calm = useCalmRemovals();
   const data = industries.data;
+  const suggestion = useEmployersIndustry(candidate, data?.version, canEdit);
   if (!canEdit || !data) return <IndustrySummary value={candidate.industrySelections} legacy={candidate.industry} />;
   const items = data.items;
   const chosen = candidate.industrySelections?.ids ?? [];
@@ -91,7 +153,7 @@ export function QuickIndustries({ candidate, canEdit }: { candidate: Candidate; 
   const active = items.filter((i) => !i.retired && !items.find((p) => p.id === i.parentId)?.retired);
   // By name as read: each industry, then its subindustries ("Financial Services / FSI – Banking").
   const choices = active.filter((i) => !chosen.includes(i.id))
-    .map((i) => ({ value: i.id, label: categoryLabel(i, items) }))
+    .map((i) => ({ value: i.id, label: categoryLabel(i, items), also: i.aliases.join("|").toLowerCase() }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const rootLabel = (id?: string) => {
     const item = items.find((i) => i.id === id);
@@ -102,15 +164,23 @@ export function QuickIndustries({ candidate, canEdit }: { candidate: Candidate; 
     const p = primaryId && ids.includes(primaryId) ? primaryId : ids[0];
     save.mutate({ industrySelections: { catalogueVersion: data.version, ids, ...(p ? { primaryId: p } : {}) }, industry: rootLabel(p) });
   };
+  // Of this catalogue, and not of a job someone gave them since: the page does not show that yet.
+  const fits = suggestion?.status === "ready" && suggestion.catalogueVersion === data.version && suggestion.candidateVersion <= candidate.version;
+  const theirs = fits ? choices.find((c) => c.value === suggestion.categoryId) : undefined;
+  const employer = fits ? suggestion.employers.find((e) => e.index === suggestion.employerIndex)?.name : undefined;
+  const addTheirs = theirs && `Add ${theirs.label} as the current industry: suggested from their employer${employer ? `, ${employer}` : ""}`;
   return (
-    <div className="quick-edit">
+    <div className="quick-edit" onClickCapture={calm}>
       {chosen.length === 0 && candidate.industry && <span className="muted">{candidate.industry}</span>}
       {chosen.map((id) => {
         const item = items.find((i) => i.id === id);
         const label = item ? categoryLabel(item, items) : "Removed category";
+        const makeCurrent = `Make ${label} the current industry`;
         return (
           <span key={id} className={`chip${id === primary ? " current" : ""}`} title={id === primary ? "Current industry" : undefined}>
-            {label}{id === primary && chosen.length > 1 && <small>Current</small>}
+            {id === primary || !item ? label
+              : <button type="button" className="chip-name" title={makeCurrent} aria-label={makeCurrent} disabled={save.busy} onClick={() => { change(chosen, id); }}>{label}</button>}
+            {id === primary && chosen.length > 1 && <small>Current</small>}
             <button type="button" className="chip-x" aria-label={`Remove ${label}`} disabled={save.busy}
               onClick={() => { change(chosen.filter((x) => x !== id), primary); }}>×</button>
           </span>
@@ -120,6 +190,8 @@ export function QuickIndustries({ candidate, canEdit }: { candidate: Candidate; 
         <FavDropdown inline aria-label="Add an industry" text="+ Add" noun="industries" fav={favs.of("industry")} disabled={save.busy}
           choices={choices} onPick={(v) => { if (v) change([...chosen, v], primary ?? v); }} />
       </span>
+      {theirs && <button type="button" className="chip suggested" title={addTheirs} aria-label={addTheirs} disabled={save.busy}
+        onClick={() => { change([...chosen, theirs.value], theirs.value); }}>+ {theirs.label}</button>}
       {save.status}
     </div>
   );

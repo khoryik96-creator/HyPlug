@@ -75,7 +75,7 @@ def test_the_notes_are_sorted_into_the_sections_asked_for() -> None:
         ("expected_salary", "expects ⟨2⟩k."),
         ("np", "Notice ⟨3⟩ month."),
     ], "only the sections asked for"
-    assert got.other == "Has a cat."
+    assert got.other == "Has a cat.\nx", "what stood under a name of the AI's own is kept"
     assert (got.error, got.model, got.inputTokens, got.outputTokens) == (None, "deepseek-chat", 300, 90)
     system, user = ai.calls[0]
     assert "push factor" in system

@@ -93,6 +93,25 @@ describe("AI provider settings", () => {
     expect(within(card).getByText(/so no key is checked/)).toBeTruthy();
   });
 
+  // DeepSeek renamed its model (1.261.10): the AI worker sends the new name for an older one that is saved.
+  it("starts DeepSeek with the name its model has now, and finds nothing wrong with an older one that is saved", async () => {
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok(state()));
+    renderWithClient(<AiProvider />);
+    const deepSeek = async () => within(await screen.findByRole("region", { name: "DeepSeek" }));
+    expect((await deepSeek()).getByLabelText<HTMLInputElement>("Model").value).toBe("deepseek-flash");
+    cleanup();
+
+    get.mockResolvedValue(ok(state({ active: "deepseek", providers: [
+      { provider: "deepseek", model: "deepseek-v4-flash", keyHint: "…1234", updatedAt: "2026-11-06T00:00:00Z",
+        check: { status: "ok", message: null, checkedAt: "2026-11-06T00:00:00Z" } }] })));
+    renderWithClient(<AiProvider />);
+    const card = await deepSeek();
+    expect(card.getByLabelText<HTMLInputElement>("Model").value, "shown as it was saved").toBe("deepseek-v4-flash");
+    expect(card.getByText("Working")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.querySelector(".warning")).toBeNull();
+  });
+
   // The owner asked whether a key "can be random digits" (1.253.15): no, and it is said at once, in words.
   it("shows why a key that cannot be the provider's was refused, until it is changed", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(state()));
@@ -112,7 +131,7 @@ describe("AI provider settings", () => {
 
   it("says that a key pasted into the Model box goes in the other one, until it is changed", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(state()));
-    const said = "must be a model name, e.g. deepseek-v4-flash: an API key goes in the API key box";
+    const said = "must be a model name, e.g. deepseek-flash: an API key goes in the API key box";
     vi.spyOn(api, "PUT").mockResolvedValue(failure("VALIDATION_FAILED", "Some fields are invalid.", { fields: [{ field: "model", message: said }] }, 400));
     renderWithClient(<AiProvider />);
     const card = await screen.findByRole("region", { name: "DeepSeek" });
@@ -120,14 +139,14 @@ describe("AI provider settings", () => {
     fireEvent.change(within(card).getByLabelText("API key"), { target: { value: "sk-test-0000aaaa1111bbbb" } });
     fireEvent.click(within(card).getByRole("button", { name: "Save" }));
     expect((await within(card).findByRole("alert")).textContent).toContain(`Model: ${said}`);
-    fireEvent.change(within(card).getByLabelText("Model"), { target: { value: "deepseek-v4-flash" } });
+    fireEvent.change(within(card).getByLabelText("Model"), { target: { value: "deepseek-flash" } });
     expect(within(card).queryByRole("alert"), "gone once the model is changed").toBeNull();
   });
 
   it("says why a provider whose key failed its check cannot be chosen, and that it is not used", async () => {
     const failed = state({
       active: "server",
-      providers: [{ provider: "deepseek", model: "deepseek-v4-flash", keyHint: "…1234", updatedAt: "2026-12-22T00:00:00Z", check: { status: "failed",
+      providers: [{ provider: "deepseek", model: "deepseek-flash", keyHint: "…1234", updatedAt: "2026-12-22T00:00:00Z", check: { status: "failed",
         message: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)", checkedAt: "2026-12-22T00:00:00Z" } },
       { provider: "claude", model: "claude-opus-5-5", keyHint: "…5678", updatedAt: "2026-12-22T00:00:00Z", check: { status: "failed",
         message: "the AI provider account has no credit left: top it up, or switch provider", checkedAt: "2026-12-22T00:00:00Z" } },
@@ -152,7 +171,7 @@ describe("AI provider settings", () => {
 
     // The person does what it says: a working key is saved, and DeepSeek is in use.
     vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...failed, active: "deepseek", providers: [
-      { provider: "deepseek", model: "deepseek-v4-flash", keyHint: "…9999", updatedAt: "2026-12-22T01:00:00Z", check: { status: "ok", message: null, checkedAt: "2026-12-22T01:00:00Z" } },
+      { provider: "deepseek", model: "deepseek-flash", keyHint: "…9999", updatedAt: "2026-12-22T01:00:00Z", check: { status: "ok", message: null, checkedAt: "2026-12-22T01:00:00Z" } },
       ...failed.providers.slice(1)] }));
     fireEvent.change(within(card).getByLabelText("API key (saved: …1234)"), { target: { value: "sk-test-9999" } });
     fireEvent.click(within(card).getByRole("button", { name: "Save" }));

@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Application, type Permission, type Schemas, unwrap } from "../api/client";
-import { applicationsKey, candidatesKey } from "../api/keys";
+import { applicationsKey, candidatesKey, offersKey } from "../api/keys";
 import { IconButton, PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { type Picked, SearchPicker } from "./SearchPicker";
@@ -17,6 +17,7 @@ import { CHANNEL, STAGE } from "../labels";
 import { daysInStage, MoveMenu, offerChip, timeInStage, type Upcoming, waitTone, when } from "./ApplicationCard";
 import { FitBadge, type Match } from "./Fit";
 import { Initials } from "./Initials";
+import { localDay } from "./noteDates";
 import { type Column, columnOf, nextColumn } from "./stages/columns";
 import type { MoveRequest } from "./useMoveApplication";
 
@@ -101,10 +102,15 @@ function PickName({ props, a, title, shown }: { props: Shared; a: Application; t
   );
 }
 
+/** The day their offer is to be answered by, while they are still in the running, on a job not filled or closed. */
+const offerDay = (a: Application, upcoming?: Upcoming) =>
+  ["placed", "rejected", "withdrawn"].includes(a.stage) || a.jobStatus === "filled" || a.jobStatus === "closed" ? undefined : upcoming?.offerExpiresOn;
+
 /** What matters about them in their stage: the interview's time, the offer's deadline, how they came. */
 function Info({ a, upcoming, now }: { a: Application; upcoming?: Upcoming; now: number }) {
   if (upcoming?.interviewAt) return <span className="chip cal">{when.format(new Date(upcoming.interviewAt))}</span>;
-  if (upcoming?.offerExpiresOn) return offerChip(upcoming.offerExpiresOn, now);
+  const answerBy = offerDay(a, upcoming);
+  if (answerBy) return offerChip(answerBy, now);
   return a.channel ? <span className="muted small">via {CHANNEL[a.channel]}</span> : null;
 }
 
@@ -204,7 +210,7 @@ export function BoardLine(props: Shared & { a: Application; onDragStart: (a: App
       <span className="line-chips">
         {match && <button type="button" className="link" aria-label={`Fit of ${a.candidateName}: why?`} onClick={() => { props.onShowFit(a); }}>
           <FitBadge match={match} compact /></button>}
-        {(upcoming?.interviewAt || upcoming?.offerExpiresOn) && <Info a={a} upcoming={upcoming} now={now} />}
+        {(upcoming?.interviewAt || offerDay(a, upcoming)) && <Info a={a} upcoming={upcoming} now={now} />}
         <span className={`chip${waitTone(a, days)}`} title={`${timeInStage(a, now)} in ${(here?.label ?? STAGE[a.stage]).toLowerCase()}`}>{days < 1 ? "today" : `${String(days)}d`}</span>
       </span>
       {props.canMove && next && (
@@ -275,7 +281,8 @@ export function AddCandidate({ jobId }: { jobId: string }) {
 
 /**
  * What is coming up for candidates, by application: the next scheduled
- * interview (8 weeks ahead) and a sent offer's last day to answer. Read with
+ * interview (8 weeks ahead) and an open offer's day to answer by, from today
+ * on (offers are not marked as sent or accepted since 1.261.7). Read with
  * the user's own permissions: without one, that part is simply not shown.
  */
 export function useUpcoming(permissions: Permission[], now: number): Map<string, Upcoming> {
@@ -287,9 +294,10 @@ export function useUpcoming(permissions: Permission[], now: number): Map<string,
     enabled: permissions.includes("interviews:read"),
     retry: false,
   });
+  const today = localDay(0, new Date(now));
   const offers = useQuery({
-    queryKey: ["offers", "sent"],
-    queryFn: async () => unwrap(await api.GET("/v1/offers", { params: { query: { status: "sent" } } })).items,
+    queryKey: [...offersKey, "to answer", today],
+    queryFn: async () => unwrap(await api.GET("/v1/offers", { params: { query: { answerFrom: today } } })).items,
     enabled: permissions.includes("offers:read"),
     retry: false,
   });

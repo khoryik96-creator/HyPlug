@@ -14,7 +14,6 @@ out. The page shows the headings and points itself, as text."""
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from typing import TYPE_CHECKING, Any
@@ -27,6 +26,7 @@ from ..contracts import (
     JobKind,
 )
 from ..providers import UNNAMED, ProviderError
+from ..providers.answers import read_object
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -86,14 +86,8 @@ def prompt(payload: CallSummaryWriteJob) -> str:
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The JSON object in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    got = json.loads(m.group(), strict=False)  # a line break written as is inside a string is read too
-    if not isinstance(got, dict):
-        raise ValueError("not a JSON object")  # noqa: TRY004 (read as an unreadable answer, as a ValueError)
-    return got
+    """The JSON object in the AI's answer: the headings, each with its points."""
+    return read_object(text, *(heading.value for heading in HEADINGS))
 
 
 def point(text: str) -> str:
@@ -137,7 +131,7 @@ def run(payload: CallSummaryWriteJob, deps: Deps) -> list[FollowUp]:
             sections = sections_of(answer_of(done.text))
     except ProviderError as exc:
         error = str(exc)
-    except (ValueError, json.JSONDecodeError):
+    except ValueError:
         error = UNREADABLE
     # Counts only: never the call's words, nor the summary's.
     log.info(

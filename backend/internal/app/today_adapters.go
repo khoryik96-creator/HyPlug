@@ -33,7 +33,7 @@ func (a todaySources) LapsingOffers(ctx context.Context, tx pgx.Tx, from, to tim
 	rows, err := a.m.Offers.LapsingBetween(ctx, tx, from, to)
 	out := make([]today.Offer, len(rows))
 	for i, r := range rows {
-		out[i] = today.Offer{ID: r.ID, ApplicationID: r.ApplicationID, Due: r.ExpiresOn, At: r.SentAt, By: r.By}
+		out[i] = today.Offer{ID: r.ID, ApplicationID: r.ApplicationID, Due: r.ExpiresOn, Made: r.MadeAt, At: r.SentAt, By: r.By}
 	}
 	return out, err
 }

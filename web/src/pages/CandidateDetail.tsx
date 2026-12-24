@@ -19,11 +19,10 @@ import { DeleteRecord } from "../components/DeleteRecord";
 import { canFindLeads } from "../components/leadFinderLabels";
 import { Documents } from "../components/Documents";
 import { PrivacyPanel } from "../components/PrivacyPanel";
-import { Chips } from "../components/LabelInput";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
 import { useCallSavedLine } from "../components/savedCalls";
-import { QuickIndustries, QuickSpecialization, QuickWords } from "../components/ProfileQuickEdit";
+import { QuickIndustries, QuickSource, QuickSpecialization, QuickTags, QuickWords } from "../components/ProfileQuickEdit";
 import { History } from "../components/History";
 import { Owner } from "../components/Owner";
 import { TheirJobAdderRecord } from "../components/jobadder/TheirRecord";
@@ -33,7 +32,6 @@ import { SimilarCandidates } from "../components/SimilarCandidates";
 import { StageMoves } from "../components/StageMoves";
 import { CvBeside, useCvBeside } from "../components/CvBeside";
 import { CvFieldSuggestions } from "../components/CvFieldSuggestions";
-import { useFieldSettings } from "../components/useFieldSettings";
 import { useCvReading } from "../components/useCvReading";
 import { AiFillingNote, useAiFilling } from "../components/AiFilling";
 import { candidateShowsSalary } from "../api/salaryShown";
@@ -50,7 +48,6 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
   const callSaved = useCallSavedLine(`#/candidates/${id}`); // a call just saved, back from its page (1.253.18)
   const [writing, setWriting] = useState(false);
   const [besideOn, setBeside] = useCvBeside();
-  const fs = useFieldSettings();
   const queryClient = useQueryClient();
   const candidate = useQuery({
     queryKey: candidateKey(id),
@@ -91,16 +88,13 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
           <dl>
             <dt>Work authorization</dt>
             <dd><WorkAuthorizationPicker candidate={c} canEdit={canUpdate} /></dd>
-            {/* One column: industries and tags under the specialization. */}
-            {/* Changed right here, saved at once (no Edit profile). */}
+            {/* One column. Each is changed right here and saved at once: Edit profile does not have them (1.261.6). */}
             <dt>Specialization</dt><dd><QuickSpecialization candidate={c} canEdit={canUpdate} /></dd>
             <dt>Industries</dt><dd><QuickIndustries candidate={c} canEdit={canUpdate} /></dd>
             <dt>IT skills</dt><dd><QuickWords candidate={c} canEdit={canUpdate} field="skills" /></dd>
             <dt>Certifications</dt><dd><QuickWords candidate={c} canEdit={canUpdate} field="certifications" /></dd>
-            <dt>Tags</dt>
-            <dd><Chips labels={c.tags} /></dd>
-            <dt>Source</dt>
-            <dd>{c.source ? fs.label("candidate_source", c.source) : "—"}</dd>
+            <dt>Tags</dt><dd><QuickTags candidate={c} canEdit={canUpdate} /></dd>
+            <dt>Source</dt><dd><QuickSource candidate={c} canEdit={canUpdate} /></dd>
           </dl>
         </section>
       )}

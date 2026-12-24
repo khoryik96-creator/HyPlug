@@ -49,8 +49,11 @@ func claimCheck(t *testing.T, conn *pgx.Conn, sealed string) claimedJob {
 	claimLock.Lock()
 	defer claimLock.Unlock()
 	ctx := context.Background()
-	_, err := testutil.Current.Admin.Exec(ctx,
-		`UPDATE job SET run_after = now() - interval '1 hour', priority = 1 WHERE queue = 'ai' AND payload->'access'->>'sealedKey' = $1`, sealed)
+	// Only the check goes to the front, as in claimAIJobOfKind: the key's other
+	// jobs stay in their place.
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE job SET run_after = now() - interval '1 hour', priority = 1
+		WHERE id = (SELECT id FROM job WHERE queue = 'ai' AND status = 'pending' AND kind = $1 AND payload->'access'->>'sealedKey' = $2
+			ORDER BY priority, run_after, id LIMIT 1)`, string(api.JobKindAiproviderCheck), sealed)
 	require.NoError(t, err)
 	// Only key checks, and only this one: other tests' AI jobs (left early in
 	// the queue by their own helpers) are put back.

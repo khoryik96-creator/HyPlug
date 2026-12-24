@@ -24,6 +24,14 @@ describe("a job's status", () => {
     expect(sentBody(patch)).toEqual({ version: 3, status: "on_hold" });
   });
 
+  it("has the board below read its candidates again: they carry the job's status", async () => {
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...job, status: "closed", version: 4 }));
+    const { client } = renderWithClient(<JobStatusSelect job={job} canChange />);
+    client.setQueryData(["applications", "job", job.id], []);
+    fireEvent.change(screen.getByLabelText("Job status"), { target: { value: "closed" } });
+    await waitFor(() => { expect(client.getQueryState(["applications", "job", job.id])?.isInvalidated).toBe(true); });
+  });
+
   it("shows the choice while it saves", async () => {
     let answer: (v: never) => void = () => undefined;
     vi.spyOn(api, "PATCH").mockReturnValue(new Promise<never>((r) => { answer = r; }));

@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from hiringplug_ai.dictation.mixed import LATE_SECONDS
+
 CHINESE = re.compile(r"[\u3400-\u9fff]")
 
 
@@ -35,3 +37,10 @@ def said(words: str, likely: float = -0.2, *, start: float = 0.0, every: float =
             ps.append(float(p) if p else likely)
             at += every
     return Said("".join(tokens).strip(), tokens, times, ps)
+
+
+def heard(words: str, likely: float = -0.2) -> Said:
+    """The Malaysian reader's answer, as late as it gives its words."""
+    answer = said(words, likely)
+    answer.timestamps = [at + LATE_SECONDS for at in answer.timestamps]
+    return answer

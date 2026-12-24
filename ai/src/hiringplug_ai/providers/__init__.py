@@ -89,6 +89,14 @@ NO_STREAMING = frozenset({400, 404, 405, 422, 501})
 # not know).
 DEEPSEEK_HOSTS = frozenset({"api.deepseek.com"})
 
+# DeepSeek renamed its fast model: it still takes the older names, but only
+# for now (1.261.10). A company's saved setting and HP_AI_MODEL may have one, so
+# the new name is sent for them, or every AI feature would stop that day.
+DEEPSEEK_RETIRED = dict.fromkeys(
+    ("deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-chat", "deepseek-reasoner"),
+    "deepseek-flash",
+)
+
 
 @dataclass(frozen=True)
 class OpenAICompatible:
@@ -99,7 +107,7 @@ class OpenAICompatible:
     transport: httpx.BaseTransport | None = None  # tests
 
     def body(self, system: str, user: str, max_tokens: int, *, stream: bool) -> dict[str, Any]:
-        """The chat request: thinking off on DeepSeek's own API."""
+        """The chat request: on DeepSeek's own API thinking off, and its model by its name now."""
         body: dict[str, Any] = {
             "model": self.model,
             # No system message when there is none (CV Studio sends some prompts alone).
@@ -113,6 +121,7 @@ class OpenAICompatible:
             body["stream_options"] = {"include_usage": True}
         if (urlsplit(self.base_url).hostname or "").lower() in DEEPSEEK_HOSTS:
             body["thinking"] = {"type": "disabled"}
+            body["model"] = DEEPSEEK_RETIRED.get(self.model, self.model)
         return body
 
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:

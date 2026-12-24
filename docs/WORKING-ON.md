@@ -20,45 +20,69 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### An AI answer with a bracket too many is no longer thrown away; DeepSeek's new model name (1.260.5, patch)
+### Save pressed while a call is recorded ends the recording and saves the call (provisional 1.261.12, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/save-ends-recording (on top of claude/small-fixes-24dec)
+- Touches: web/src/components/useCallSave.ts, CallSaveTop.tsx, dictation/CallTranscript.tsx and RecordCall.tsx, the call forms, help and docs on recorded calls
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's ask: "while call is recording clicking save, shud help me to auto end the call recording and save it")
+- Next: build, review, fixes, then with today's other small patches.
+
+### A client already here is found on LinkedIn by name from its Details form (1.261.8, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/company-linkedin-search
+- Touches: web/src/components/CompanyForm.tsx, CompanyLinkedinFind.tsx, CompanyLinkedinFill.tsx and what they use, the help topic on companies
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's ask: "for existing client created already without linkedin details, can i search their name on linkedin also")
+- Next: build, review, fixes, then with today's other small patches (branch claude/small-fixes-24dec). The industries picker in the same form is being redesigned separately (designs first, the owner picks).
+
+### An offer on a candidate is the figure kept for reference (1.261.7, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/offer-figure-only
+- Touches: web/src/components/Offers.tsx, offers module (changing an offer marked as sent, the Today row for offers that end), today module, help and docs on offers
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's picture: Mark as sent and Withdraw are not needed)
+- Next: build, review, fixes, then with today's other small patches (branch claude/small-fixes-24dec).
+
+### Recorded calls: figures in the notes can no longer be mixed up (1.261.11, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/call-figures (on top of claude/ai-answers-read)
+- Touches: ai/src/hiringplug_ai/jobs/dictation_sort.py (placeholders sent as codes in no order, a check that asks once more), its prompts and tests
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (found by the owner's AI test: in 2 of 24 answers the AI counted the hidden figures itself)
+- Next: build, two reviews, then today's small patches go into one pull request (branch claude/small-fixes-24dec, joined there one by one), one CI run, then the server at once.
+
+### An AI answer with a bracket too many is no longer thrown away; DeepSeek's new model name (1.261.10, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/ai-answers-read
 - Touches: how every AI answer is read in ai/src/hiringplug_ai (one reader for dictation_sort, call_summary, cv_ai, match_score, lead_titles, talent_write_search, companion_fix, cvstudio), DeepSeek's model names (providers, aiproviders module, AI provider page)
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (found by the owner's AI test: 8 of 56 short calls lost their sorted notes)
-- Next: build, review, PR, merge, server at once with the other small patches.
+- State: built, in review (found by the owner's AI test: 8 of 56 short calls lost their sorted notes)
+- Next: fixes, then today's small patches go into one pull request (branch claude/small-fixes-24dec, joined there one by one), one CI run, then the server at once.
 
-### The box under an imported CV is cut off in the docked email pane (1.260.4, patch)
+### The box under an imported CV is cut off in the docked email pane (1.261.9, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/email-import-box
 - Touches: web/src/components/outlook (ImportCvButton.tsx and the pane's other small boxes), web/src/pages/outlook-workspace.css
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's picture)
-- Next: build, review, PR, merge, server at once with the other small patches.
+- State: built, in review (owner's picture)
+- Next: fixes, then today's small patches go into one pull request (branch claude/small-fixes-24dec, joined there one by one), one CI run, then the server at once.
 
-### Shorter Edit profile form (1.260.2, patch)
+### Shorter Edit profile form (1.261.6, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/edit-profile-short
 - Touches: web/src/components/CandidateForm.tsx and its fields, ProfileQuickEdit.tsx (Tags and Source changed on the Details tab), pages/CandidateDetail.tsx
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's request)
-- Next: build, two reviews, PR, merge, server at once.
-
-### Calls and people's own work stay quick while a big import waits or runs (1.260.3, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/queue-behind-import
-- Touches: the job queue's SQL functions and indexes (new migration, provisional 00350), backend/internal/platform/jobqueue, a core worker slot for rank 1, the signed download link's check
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress
-- Next: build, two reviews, PR, merge right after the Edit profile patch, server at once.
+- State: reviewed, last fixes under way (owner's request)
+- Next: joined into claude/small-fixes-24dec with today's other small patches: one pull request, one CI run, then the server at once.
 
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/calls-at-scale (on top of claude/faster-calls)
-- Touches: ai/src/hiringplug_ai/dictation, worker.py's slots, jobs/dictation_*.py, dictations module and contract, web/src/components/dictation, the call pages' Sort, deploy (speech and AI worker settings)
+- Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
+- Touches: ai/src/hiringplug_ai/worker.py and jobs/dictation_*.py, dictations module and contract, web/src/components/dictation, the call pages' Sort, deploy (speech and AI worker settings)
 - Started: 23 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (the owner put it first): measured by nine teams, the design is being attacked and settled
-- Next: build in two versions (first: a reader container of its own, a lane for what people wait for; then sorting during the call, names, BM and Chinese), a test with 20 calls at once, review; words no worse than 1.261.0 is the hard limit.
+- State: in progress (the owner put it first): measured, the design is settled and being read once more by a builder with fresh eyes
+- Next: first version: nobody's notes wait behind a colleague's (a lane of its own in the AI worker, the page asks again by itself; migration 00353), a test with 20 calls at once, review, PR. Then the reader in a container of its own; then the notes at End within seconds; then BM and Chinese, and names. Words no worse than 1.261.0 is the hard limit.
 
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -81,6 +105,6 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/bring-in-all
 - Touches: jobadder module (a run that brings in everybody left in the archive, a new table), contracts/modules/jobadder.yaml, the JobAdder archive list page, docs/jobadder-migration.md
 - Started: 23 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's request): built, reviewed, last fixes under way
-- Next: PR and merge after the two above; provisional 1.262.0 and migration 00352.
+- State: in progress (owner's request): built, reviewed, fixed, green
+- Next: joins main after today's small patches, PR, merge, tonight's server update; provisional 1.262.0 and migration 00352.
 

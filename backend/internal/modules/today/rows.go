@@ -9,7 +9,7 @@ import (
 
 // Inputs is what the list is made from (each part only when the user may
 // see that kind of row). Of it, only User's own work makes rows: an offer
-// that lapses on their job or that they sent, and the emails they must
+// that lapses on their job or that they made, and the emails they must
 // approve (the rest is read for them alone).
 type Inputs struct {
 	User                                     string // whose list it is
@@ -62,6 +62,12 @@ func (in Inputs) ownOffer(o Offer, a Application) bool {
 	return in.User != "" && slices.Contains(o.By, in.User)
 }
 
+// over reports whether there is nothing left to chase: the candidate is
+// placed, rejected or withdrawn, or the job is filled or closed.
+func (in Inputs) over(a Application) bool {
+	return in.Jobs[a.JobID].Ended || slices.Contains([]string{"placed", "rejected", "withdrawn"}, a.Stage)
+}
+
 func appRefs(a Application) Refs {
 	return Refs{CandidateID: a.CandidateID, ApplicationID: a.ID, JobID: a.JobID, CompanyID: a.CompanyID}
 }
@@ -74,11 +80,14 @@ func offerRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		if !ok || !in.ownOffer(o, a) { // someone else's: not the user's to chase
 			continue
 		}
+		if in.over(a) { // nobody marks an offer accepted: the placement says so
+			continue
+		}
 		days := int(o.Due.Sub(today).Hours() / 24)
 		if days < 0 || days > OfferDays {
 			continue
 		}
-		why, at := "No answer yet", now
+		why, at := "Offer made "+Ago(o.Made, now, loc), o.Made
 		if o.At != nil {
 			why, at = "Sent "+Ago(*o.At, now, loc)+", no answer yet", *o.At
 		}

@@ -1,9 +1,5 @@
 .industry-picker h3 { margin-top: .4rem; }
 .industry-picker > .field { width: 100%; margin: .5rem 0; }
-.industry-suggestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; padding: 1rem; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 1rem; }
-.industry-suggestion strong, .industry-suggestion small, .industry-suggestion .muted { display: block; }
-.industry-suggestion small { color: var(--accent); }
-.industry-suggestion .field { flex-basis: 100%; }
 .industry-selections { display: grid; gap: .45rem; margin: .5rem 0; }
 .industry-selected { display: flex; align-items: center; gap: .7rem; padding: .7rem; border: 1px solid var(--line); border-radius: 8px; }
 .industry-selected > span:first-child { flex: 1; overflow-wrap: anywhere; }

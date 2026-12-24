@@ -196,7 +196,7 @@ describe("Add company: Find on LinkedIn", () => {
     expect(sentBody(post)).toMatchObject({ linkedinUrl: "linkedin.com/company/contoh-berhad" });
   });
 
-  it("asks for a newer companion when this one cannot search, and is not offered on an edit", async () => {
+  it("asks for a newer companion when this one cannot search, and is not offered on a company that has its page", async () => {
     companion("1.5.0");
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     expect((await screen.findByRole("note")).textContent).toContain("needs a newer version of the HyPlug LinkedIn companion");

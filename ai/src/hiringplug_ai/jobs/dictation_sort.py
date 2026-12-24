@@ -12,6 +12,8 @@ record, or a call recorded into one (kind note), has no sections: it comes
 back as notes, one point a line, in "other" (a call's with every specific and
 a short answer with what it answers, 1.215.1).
 
+Every line the AI wrote is kept, wherever it wrote it (dictation_sort_answer.py).
+
 With the AI off, its limit used, or failing (1.195.0), a call's notes are
 sorted roughly instead, on this server and free: each sentence, as said, in
 the section nearest in meaning (meaning/rough_sort.py). A note still needs
@@ -19,15 +21,14 @@ the AI, as does any sort when the meaning model is not installed."""
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from typing import TYPE_CHECKING, Any
 
 from ..contracts import DictationNotesKind, DictationSortedJob, DictationSortedText, DictationSortJob, JobKind
 from ..meaning.rough_sort import rough_sort
 from ..providers import ProviderError
 from ..queue import FollowUp
+from .dictation_sort_answer import placed, read
 
 if TYPE_CHECKING:
     from . import Deps
@@ -148,13 +149,8 @@ def budget(payload: DictationSortJob) -> int:
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The JSON object in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    # strict=False: a line break written as is inside a string (notes one point a line) is read too.
-    got: dict[str, Any] = json.loads(m.group(), strict=False)  # it starts with "{": an object
-    return got
+    """The JSON object in the AI's answer, with all it wrote in it."""
+    return read(text)
 
 
 AI_OFF = "Sorting the notes needs the AI, which is off or has used its limit: your notes stay as spoken."
@@ -173,16 +169,10 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
         else:
             done = ai.complete(*instructions(payload), max_tokens=budget(payload))
             model, input_tokens, output_tokens = done.model, done.input_tokens, done.output_tokens
-            got = answer_of(done.text)
-            raw = got.get("sections") or {}
-            keys = {s.key for s in payload.sections}
-            for key, text in raw.items() if isinstance(raw, dict) else []:
-                if key in keys and isinstance(text, str) and text.strip():
-                    sections.append(DictationSortedText(key=key, text=text.strip()[:20000]))
-            other = str(got.get("other") or "").strip()[:20000] or None
+            sections, other = placed(answer_of(done.text), payload.sections)
     except ProviderError as exc:
         error = str(exc)
-    except (ValueError, json.JSONDecodeError):
+    except (ValueError, RecursionError):  # not the JSON asked for, or nested without end
         error = "The AI's answer could not be read: the notes stay as spoken."
     rough = False
     if error is not None and not is_note(payload) and payload.sections:
