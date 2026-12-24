@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.266.0
+
+- When many calls end at the same time, nobody's notes wait behind a colleague's any more: the AI starts on each call at once, and so it does on its summary, on Bola's answers and on the emails it writes for you.
+- If HyPlug updates while your call is being sorted, or while a note or email you said aloud is being tidied, it now finishes by itself and you stay signed in. Longer notes can be saved too: a screening call's may hold 30,000 characters (10,000 before).
+
 ## 1.263.0
 
 - Notes have no Kind to choose any more. A candidate's call opens with small tabs: Summary, Salary details and Full call (the whole call now sits under its call, not in a row of its own), and the Screening calls box above the notes is gone.

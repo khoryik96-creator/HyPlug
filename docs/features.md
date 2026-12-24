@@ -4249,7 +4249,9 @@ sourcers, hiring managers): speak instead of typing.
   is sent again for about three minutes while the server restarts, and once
   more at End if it still was not read (a part the server kept, not read in
   time, is read again from its copy); *could not be written* counts a part
-  only after that, or when the server says it can never be read. The AI
+  only after that, or when the server says it can never be read. What comes
+  after goes on too: a sort, or a note or email said aloud, waits for HyPlug
+  (up to a minute to start) and finishes by itself. The AI
   worker is restarted by an update only when its own code changed: then it is
   stopped on its own first, while HyPlug goes on serving, finishes the parts
   it is reading (a CV being formatted is left and taken up again), and
