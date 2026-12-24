@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
 import { ok, renderWithClient, testCandidate, testFieldSettings } from "../test-utils";
+import { IndustryPicker } from "./IndustryPicker";
 import { LabelInput } from "./LabelInput";
 import { QuickIndustries, QuickWords } from "./ProfileQuickEdit";
 
@@ -42,8 +43,19 @@ it("holds for IT skills and industries too: nothing else in the row is pressed b
   press("Remove Java");
   press("Remove SAP");
   press("Remove Education"); // another row: its own
-  press("Make Financial Services / FSI – Banking the current industry");
+  press("Remove FSI – Banking"); // in its place now
   await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
   await new Promise((done) => setTimeout(done, 30));
   expect(patch.mock.calls.map((call) => Object.keys((call[1] as { body: object }).body))).toEqual([["version", "skills"], ["version", "industrySelections", "industry"]]);
+});
+
+it("holds for the Industries box of a form too", async () => {
+  clock();
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ favourites: {} }));
+  const changed = vi.fn();
+  renderWithClient(<IndustryPicker legacy="" value={{ catalogueVersion: 1, ids: ["industry_education", "industry_banking"], primaryId: "industry_education" }} onChange={changed} />);
+  await waitFor(() => { expect(api.GET).toHaveBeenCalled(); });
+  press("Remove Education");
+  press("Remove FSI – Banking");
+  expect(changed.mock.calls.map((call) => (call[0] as { ids: string[] }).ids)).toEqual([["industry_banking"]]);
 });

@@ -50,7 +50,7 @@ test("selects several candidates in contact, candidate and job emails, preservin
  if(process.env.HP_UI_SCREENSHOT_DIR)await page.getByRole("region",{name:"Salary calculation",exact:true}).screenshot({path:`${process.env.HP_UI_SCREENSHOT_DIR}/settings.png`,style:".topbar {visibility:hidden !important;}"});
  await page.goto(`/#/candidates/${first.id}/screening`);
  await expect(page.getByLabel("Salary notes",{exact:true})).toHaveValue("Original salary discussion — retained");
- await expect(page.getByRole("region",{name:"Industries and subindustries"})).toHaveCount(0);
+ await expect(page.getByRole("combobox",{name:/^Industries/})).toHaveCount(0);
  await page.getByLabel("Salary notes",{exact:true}).fill("Updated discussion: prefers fixed pay");await shot("screening-notes");
  await page.getByRole("button",{name:"Save the call",exact:true}).click();await expect(page).toHaveURL(new RegExp(`#/candidates/${first.id}$`));
  // Saved on the server (a failure below is then the page's copy, not the save: CI once showed the old notes here).

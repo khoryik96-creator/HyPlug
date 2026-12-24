@@ -24,6 +24,16 @@ number is not the top one here.
 - Notes have no Kind to choose any more. A candidate's call opens with small tabs: Summary, Salary details and Full call (the whole call now sits under its call, not in a row of its own), and the Screening calls box above the notes is gone.
 - Contacts show their initials in a circle of their role's colour (HR, Hiring manager), and companies in their category's (Signed client, Prospective client, Unknown), as candidates do by status.
 
+## 1.261.17
+
+- Industries take one line in every form now: press the box and pick from your favourites, or open an industry for its subindustries, or type (banking, f&b, packaging). Names are short, Banking instead of Financial Services / FSI – Banking; rest the mouse on one for the full name.
+- What to check: edit a client. With several industries, press one's name for Make current, × takes it out. + Add on a candidate's Details opens the same list and stays open, so you can pick several; the star keeps one at the top for you.
+
+## 1.261.16
+
+- A job on a candidate's Jobs tab is much shorter: its buttons stand together beside "Move to…", and the offer is one line with its pencil and Record placement.
+- To check: open somebody at Offer and somebody at an interview. Every button is still there and does what it did; forms open under the row they belong to.
+
 ## 1.261.15
 
 - Double-click Bola's chat to fold it to its small bar at the bottom: on its top, or on any empty place in it. One click on the bar opens it again, with what you were typing still there. A double-click on a word still picks the word, so you can copy it.

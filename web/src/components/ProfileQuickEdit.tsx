@@ -2,7 +2,7 @@
 // and source, changed right in their Details (Edit profile does not have them):
 // a dropdown beside each, saved at once. The person's favourites sit on top.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Candidate, unwrap } from "../api/client";
 import { useCalmRemovals } from "./calmRemovals";
@@ -10,7 +10,9 @@ import { ErrorMessage } from "./ErrorMessage";
 import { FavDropdown } from "./FavDropdown";
 import { useFavourites } from "./favourites";
 import { sameBody } from "./forms";
-import { type Category, categoryLabel, IndustrySummary, useIndustries } from "./IndustryPicker";
+import { IndustrySummary, useIndustries } from "./IndustryPicker";
+import { AddIndustry } from "./industries/AddIndustry";
+import { namesOf, spoken } from "./industries/names";
 import { Chips, LabelInput } from "./LabelInput";
 import { useCandidateUpdate } from "./useCandidateUpdate";
 import { useFieldSettings } from "./useFieldSettings";
@@ -138,60 +140,59 @@ function useEmployersIndustry({ id, currentCompany, currentTitle, experience }: 
   }).data;
 }
 
-/** Industries: chips (the current one marked, another made so by its name) with ×, "+ Add" searching the whole catalogue, and their employer's as a suggestion. */
+/** What was chosen here, until the candidate shown has it (from that version on). */
+type Chosen = { ids: string[]; primary: string | undefined; from: number };
+
+/** Industries: chips (the current one marked, another made so by its name) with ×, "+ Add" with the forms' own list, and their employer's as a suggestion. */
 export function QuickIndustries({ candidate, canEdit }: { candidate: Candidate; canEdit: boolean }) {
   const industries = useIndustries();
-  const favs = useFavourites();
   const save = useQuickSave(candidate);
   const calm = useCalmRemovals();
+  const row = useRef<HTMLDivElement>(null);
+  const [mine, setMine] = useState<Chosen | null>(null);
   const data = industries.data;
   const suggestion = useEmployersIndustry(candidate, data?.version, canEdit);
   if (!canEdit || !data) return <IndustrySummary value={candidate.industrySelections} legacy={candidate.industry} />;
-  const items = data.items;
-  const chosen = candidate.industrySelections?.ids ?? [];
-  const primary = candidate.industrySelections?.primaryId;
-  const active = items.filter((i) => !i.retired && !items.find((p) => p.id === i.parentId)?.retired);
-  // By name as read: each industry, then its subindustries ("Financial Services / FSI – Banking").
-  const choices = active.filter((i) => !chosen.includes(i.id))
-    .map((i) => ({ value: i.id, label: categoryLabel(i, items), also: i.aliases.join("|").toLowerCase() }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  const rootLabel = (id?: string) => {
-    const item = items.find((i) => i.id === id);
-    const root: Category | undefined = item?.parentId ? items.find((i) => i.id === item.parentId) : item;
-    return root?.label ?? null;
-  };
+  const names = namesOf(data.items);
+  // Several picked in a row, the list still open: each builds on the one before.
+  const unsaved = mine && candidate.version < mine.from ? mine : null;
+  const chosen = unsaved?.ids ?? candidate.industrySelections?.ids ?? [];
+  const primary = unsaved ? unsaved.primary : candidate.industrySelections?.primaryId;
   const change = (ids: string[], primaryId?: string) => {
     const p = primaryId && ids.includes(primaryId) ? primaryId : ids[0];
-    save.mutate({ industrySelections: { catalogueVersion: data.version, ids, ...(p ? { primaryId: p } : {}) }, industry: rootLabel(p) });
+    setMine({ ids, primary: p, from: Infinity });
+    save.mutate({ industrySelections: { catalogueVersion: data.version, ids, ...(p ? { primaryId: p } : {}) }, industry: (p && names.get(p)?.industry) || null }, {
+      saved: ({ version }) => { setMine((m) => (m?.ids === ids ? { ...m, from: version } : m)); }, // not what was picked since
+      failed: () => { setMine(null); },
+    });
   };
   // Of this catalogue, and not of a job someone gave them since: the page does not show that yet.
   const fits = suggestion?.status === "ready" && suggestion.catalogueVersion === data.version && suggestion.candidateVersion <= candidate.version;
-  const theirs = fits ? choices.find((c) => c.value === suggestion.categoryId) : undefined;
+  const found = fits && suggestion.categoryId ? names.get(suggestion.categoryId) : undefined;
+  const theirs = found?.active && !chosen.includes(found.id) ? found : undefined;
   const employer = fits ? suggestion.employers.find((e) => e.index === suggestion.employerIndex)?.name : undefined;
-  const addTheirs = theirs && `Add ${theirs.label} as the current industry: suggested from their employer${employer ? `, ${employer}` : ""}`;
+  const addTheirs = theirs && `Add ${spoken(theirs)} as the current industry: suggested from their employer${employer ? `, ${employer}` : ""}`;
   return (
-    <div className="quick-edit" onClickCapture={calm}>
+    <div ref={row} className="quick-edit" onClickCapture={calm}>
       {chosen.length === 0 && candidate.industry && <span className="muted">{candidate.industry}</span>}
       {chosen.map((id) => {
-        const item = items.find((i) => i.id === id);
-        const label = item ? categoryLabel(item, items) : "Removed category";
-        const makeCurrent = `Make ${label} the current industry`;
+        const name = names.get(id), current = id === primary;
+        const words = <>{name?.short ?? "Removed category"}{name?.apart && <span className="industry-apart"> {name.apart}</span>}</>;
         return (
-          <span key={id} className={`chip${id === primary ? " current" : ""}`} title={id === primary ? "Current industry" : undefined}>
-            {id === primary || !item ? label
-              : <button type="button" className="chip-name" title={makeCurrent} aria-label={makeCurrent} disabled={save.busy} onClick={() => { change(chosen, id); }}>{label}</button>}
-            {id === primary && chosen.length > 1 && <small>Current</small>}
-            <button type="button" className="chip-x" aria-label={`Remove ${label}`} disabled={save.busy}
+          <span key={id} className={`chip${current ? " current" : ""}`} title={current && name ? `${name.path}: the current industry` : name?.path}>
+            {current || !name ? words
+              : <button type="button" className="chip-name" title={`${name.path}: press to make it the current one`} aria-label={`Make ${spoken(name)} the current industry`} disabled={save.busy}
+                onClick={() => { change(chosen, id); }}>{words}</button>}
+            {name?.retired && <small> Retired</small>}{current && chosen.length > 1 && <small> Current</small>}
+            <button type="button" className="chip-x" aria-label={`Remove ${spoken(name)}`} disabled={save.busy}
               onClick={() => { change(chosen.filter((x) => x !== id), primary); }}>×</button>
           </span>
         );
       })}
-      <span className="fav-dropdown-add">
-        <FavDropdown inline aria-label="Add an industry" text="+ Add" noun="industries" fav={favs.of("industry")} disabled={save.busy}
-          choices={choices} onPick={(v) => { if (v) change([...chosen, v], primary ?? v); }} />
-      </span>
-      {theirs && <button type="button" className="chip suggested" title={addTheirs} aria-label={addTheirs} disabled={save.busy}
-        onClick={() => { change([...chosen, theirs.value], theirs.value); }}>+ {theirs.label}</button>}
+      <AddIndustry names={names} chosen={chosen} row={row}
+        onToggle={(id) => { if (chosen.includes(id)) change(chosen.filter((x) => x !== id), primary); else change([...chosen, id], primary ?? id); }} />
+      {theirs && <button type="button" className="chip suggested" title={`${theirs.path}. ${addTheirs ?? ""}`} aria-label={addTheirs} disabled={save.busy}
+        onClick={() => { change([...chosen, theirs.id], theirs.id); }}>+ {theirs.short}{theirs.apart && <span className="industry-apart"> {theirs.apart}</span>}</button>}
       {save.status}
     </div>
   );
