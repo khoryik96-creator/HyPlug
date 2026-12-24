@@ -25,6 +25,7 @@ import shutil
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -32,6 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 LIST = Path(__file__).with_name("downloads.txt")
+TRIES = 8  # of one download: about three minutes in all
 WEIGHTS = ("Thin", "ExtraLight", "Light", "Regular", "Medium", "SemiBold", "Bold", "ExtraBold", "Black")
 
 
@@ -68,16 +70,29 @@ def read_list(text: str) -> list[Item]:
     return items
 
 
+def worth_another_try(error: Exception) -> bool:
+    """Not when the server says the file is not there: only when it is busy or the connection failed."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in (408, 429) or error.code >= 500
+    return True
+
+
+def seconds_to_wait(error: Exception, attempt: int) -> int:
+    """As long as the server asks for (GitHub answers 429 to hundreds of files at once), else 2, 4, 8... 60."""
+    asked = error.headers.get("Retry-After", "") if isinstance(error, urllib.error.HTTPError) and error.headers else ""
+    return min(int(asked), 120) if asked.isdigit() else min(2 << attempt, 60)
+
+
 def download(url: str, sha256: str) -> bytes:
-    for attempt in range(4):
+    for attempt in range(TRIES):
         try:
             with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (fixed https URLs)
                 data: bytes = response.read()
             break
         except (OSError, http.client.HTTPException) as error:  # a connection cut mid-file too
-            if attempt == 3:
+            if attempt == TRIES - 1 or not worth_another_try(error):
                 raise SystemExit(f"could not download {url}: {error}") from error
-            time.sleep(2 * (attempt + 1))
+            time.sleep(seconds_to_wait(error, attempt))
     got = hashlib.sha256(data).hexdigest()
     if got != sha256:
         raise SystemExit(f"{url} changed: its SHA-256 is {got}, downloads.txt says {sha256}")

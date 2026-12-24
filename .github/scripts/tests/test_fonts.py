@@ -11,6 +11,7 @@ import re
 import sys
 import unittest
 import unittest.mock
+import urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -201,6 +202,26 @@ class Downloads(unittest.TestCase):
                 unittest.mock.patch("time.sleep"):
             self.assertEqual(fetch_fonts.download("https://example.org/x.ttf", digest), data)
         self.assertEqual(len(calls), 2)
+
+    def test_a_server_that_asks_to_slow_down_is_waited_for(self):
+        # GitHub's own words to an image build on 24 Dec 2026, after some of the 445 files.
+        def busy(after):
+            return urllib.error.HTTPError("https://example.org/x.ttf", 429, "Too Many Requests", after, None)
+
+        data = b"font"
+        digest = hashlib.sha256(data).hexdigest()
+        answers = [busy({"Retry-After": "45"}), busy({"Retry-After": "9999"}), busy({}), busy({}), busy({}), io.BytesIO(data)]
+        with unittest.mock.patch("urllib.request.urlopen", side_effect=answers), \
+                unittest.mock.patch("time.sleep") as sleep:
+            self.assertEqual(fetch_fonts.download("https://example.org/x.ttf", digest), data)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [45, 120, 8, 16, 32])
+
+    def test_a_file_that_is_not_there_stops_the_script_at_once(self):
+        gone = urllib.error.HTTPError("https://example.org/x.ttf", 404, "Not Found", {}, None)
+        with unittest.mock.patch("urllib.request.urlopen", side_effect=gone) as asked, \
+                unittest.mock.patch("time.sleep") as sleep, self.assertRaises(SystemExit):
+            fetch_fonts.download("https://example.org/x.ttf", "0" * 64)
+        self.assertEqual((asked.call_count, sleep.call_count), (1, 0))
 
     def test_a_wrong_line_or_style_stops_the_script(self):
         with self.assertRaises(SystemExit):
