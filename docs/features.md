@@ -3564,7 +3564,7 @@ changed. The API keeps every step (request approval, send, accept, decline,
 withdraw) and the webhook events that go with them, for outside programs.
 
 The card of a job on the Jobs tab is one row when there is nothing more to
-tell (1.261.13): the job and client, the fit with **Why 82%?**, the stage,
+tell (1.261.16): the job and client, the fit with **Why 82%?**, the stage,
 **Move to…**, then its buttons, always in one order (email client, score fit,
 make offer, schedule interview). The offer is one line under it: the figure,
 its status, the pencil, its other buttons and **Record placement**, then its

@@ -25,7 +25,7 @@ name; the best match is first, and Enter takes it.
 ## Selection and recognition
 
 Companies, and a candidate added by hand, choose in one box as high as the
-form's other fields (1.261.14): a chip for each selection, and under it the
+form's other fields (1.261.17): a chip for each selection, and under it the
 list, with the person's favourites first and then every industry closed, each
 opening its own subindustries ("Whole industry" first). A candidate's
 selections are changed in place on their Details tab, where **+ Add** opens the
