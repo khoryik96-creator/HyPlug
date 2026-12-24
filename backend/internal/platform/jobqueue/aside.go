@@ -11,9 +11,11 @@ import (
 // OthersWait reports whether a job of queue ranked before rank has been
 // ready to run for at least waited with no slot free to take it, whatever
 // company's it is: a long job of the lowest rank ends its turn then (Later).
+// It asks several times a second, so an index has to answer: attempts >= 0,
+// always so, is what the index of waiting jobs (1.260.3) is made to ask for.
 func OthersWait(ctx context.Context, db Querier, queue string, rank int, waited time.Duration) (bool, error) {
 	var wait bool
-	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job WHERE queue = $1 AND status = 'pending' AND priority < $2
+	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job WHERE queue = $1 AND status = 'pending' AND attempts >= 0 AND priority < $2
 		AND run_after < now() - make_interval(secs => $3))`, queue, rank, waited.Seconds()).Scan(&wait)
 	if err != nil {
 		return false, fmt.Errorf("jobqueue: who waits: %w", err)
