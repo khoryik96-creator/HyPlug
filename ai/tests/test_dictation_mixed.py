@@ -1,44 +1,15 @@
 """The Malay and Chinese words said in an English call (dictation/mixed.py):
-whose words stand where, with stand-in answers of the two readers."""
+whose words stand where, with stand-in answers of the two readers. Numbers
+are in test_dictation_mixed_numbers.py."""
 
 from __future__ import annotations
-
-import re
-from dataclasses import dataclass
 
 import pytest
 
 from hiringplug_ai.dictation.malay_words import maybe, surely
 from hiringplug_ai.dictation.mixed import with_malay_and_chinese
 
-CHINESE = re.compile(r"[\u3400-\u9fff]")
-
-
-@dataclass
-class Said:
-    """A reader's answer: a token a word (or Chinese character)."""
-
-    text: str
-    tokens: list[str]
-    timestamps: list[float]
-    logprobs: list[float]
-
-
-def said(words: str, likely: float = -0.2, *, start: float = 0.0, every: float = 0.4) -> Said:
-    """Words said one after another; "word@2.4" begins then, "word~-0.9" was that likely."""
-    tokens, times, ps = [], [], []
-    at = start
-    for word in words.split():
-        text, _, p = word.partition("~")
-        text, _, when = text.partition("@")
-        at = float(when) if when else at
-        parts = list(text) if CHINESE.search(text) else [text]
-        for n, part in enumerate(parts):
-            tokens.append(part if n or CHINESE.search(part) else f" {part}")
-            times.append(round(at, 2))
-            ps.append(float(p) if p else likely)
-            at += every
-    return Said("".join(tokens).strip(), tokens, times, ps)
+from .two_readers import Said, said
 
 
 def test_the_malay_stretch_is_put_in_and_the_english_around_it_stands() -> None:
@@ -60,50 +31,6 @@ def test_what_only_the_malaysian_reader_heard_is_kept() -> None:
     english = said("okay thanks then@4 bye")
     malaysian = said("okay thanks nanti saya call then@4 bye")
     assert with_malay_and_chinese(english, malaysian) == "okay thanks nanti saya call then bye"
-
-
-@pytest.mark.parametrize(
-    ("english", "malaysian", "want"),
-    [
-        # Beside the Malay: the words are taken, the figure is not.
-        ("so guy need five k now", "so gaji saya 0.5k now", "so gaji saya five k now"),
-        ("my pay is 26,000 a month", "my gaji is 2,600 a month", "my gaji is 26,000 a month"),
-        # In the middle of it: nothing is.
-        ("so guy five k sire now", "so gaji 0.5k saya now", "so guy five k sire now"),
-        ("the cute 26,000 day month", "the cuti 2,600 dia month", "the cute 26,000 day month"),
-        # The same figure, in words and in digits.
-        (
-            "the gutter jaguar twenty six thousand then",
-            "the gaji saya dalam 26,000 then@2.8",
-            "the gaji saya dalam 26,000 then",
-        ),
-        # Lost altogether, or one that cannot be a figure.
-        ("the cute day twelve weeks", "the cuti dia panjang weeks", "the cute day twelve weeks"),
-        ("the cute big day long", "the cuti 45,0 dia long", "the cute big day long"),
-        # Not sure of its own: no reason to keep it.
-        ("the cute day twelve~-0.9 weeks", "the cuti dia panjang weeks", "the cuti dia panjang weeks"),
-        # None heard: the other's is taken.
-        ("my gadget lap and", "my gaji lapan ribu", "my gaji lapan ribu"),
-    ],
-)
-def test_a_figure_the_english_reader_heard_is_never_replaced(english: str, malaysian: str, want: str) -> None:
-    assert with_malay_and_chinese(said(english), said(malaysian)) == want
-
-
-@pytest.mark.parametrize(
-    ("malaysian", "want"),
-    [
-        ("gaji RM10, 00", "gaji RM10,000"),
-        ("gaji RM8, 500", "gaji RM8,500"),
-        ("gaji 45,00", "gaji 45,000"),
-        ("gaji 45,00.", "gaji 45,000."),
-        ("nombor 1, 2, 3", "nombor 1, 2, 3"),
-        ("umur 21, 22", "umur 21, 22"),
-        ("gaji 1,250, 500", "gaji 1,250, 500"),
-    ],
-)
-def test_its_thousands_are_made_whole(malaysian: str, want: str) -> None:
-    assert with_malay_and_chinese(said(""), said(f"saya punya dah {malaysian}")) == f"saya punya dah {want}"
 
 
 def test_a_word_that_is_english_or_a_name_too_counts_only_beside_another() -> None:
@@ -139,10 +66,60 @@ def test_a_piece_mostly_malay_is_the_malaysian_readers_whole() -> None:
     malaysian = said("saya nak berhenti kerja la bye")
     assert with_malay_and_chinese(english, malaysian) == "saya nak berhenti kerja la bye"
     # Far fewer words than the English reader's: it was silent for a while.
-    long = said("sire knack bear hanty and then I will send you my resume by Friday okay")
+    long = said("sire knack bear hanty@1.1 and then I will send you my resume by Friday okay")
     assert with_malay_and_chinese(long, said("saya nak berhenti kerja")) == (
         "saya nak berhenti kerja and then I will send you my resume by Friday okay"
     )
+
+
+@pytest.mark.parametrize(
+    ("english", "malaysian", "want"),
+    [
+        # Between two Malay or Chinese words, and before the first of them.
+        (
+            "okay@0.6 no@2 I don't want six months, I want one month notice then@6",
+            "挺@0.6 好@6.1",
+            "挺 no I don't want six months, I want one month notice 好",
+        ),
+        (
+            "and I remember the restaurant is quite nice ones. I@14 a reference city",
+            "aiya@12 reference@14.8 city 有点 远",
+            "and I remember the restaurant is quite nice ones. aiya I a reference city 有点远",
+        ),
+        # Heard less surely: noise, made into words.
+        ("oh@0.6 na~-0.9@2 fur~-0.9 go@6", "挺@0.6 好@6", "挺好"),
+    ],
+)
+def test_what_was_said_in_english_while_the_other_was_silent_stands(
+    english: str, malaysian: str, want: str
+) -> None:
+    assert with_malay_and_chinese(said(english), said(malaysian)) == want
+
+
+def test_a_not_the_english_reader_was_sure_of_is_never_lost() -> None:
+    malaysian = said("travel ban 还@0.9 有@1.2 wait@1.8 for it")
+    sure = said("travel band hi@0.8 I@1 can't~-0.01@1.3 wait@1.8 for it")
+    assert with_malay_and_chinese(sure, malaysian) == "travel band 还有 can't wait for it"
+    # Unsure of it ("not" for "notis"), or the other has one of its own: it goes.
+    unsure = said("not~-0.2 is sire three months")
+    assert with_malay_and_chinese(unsure, said("notis saya three months")) == "notis saya three months"
+    tak = said("but I cannot~-0.01 go there")
+    assert with_malay_and_chinese(tak, said("but I tak go there")) == "but I tak go there"
+
+
+def test_malay_and_chinese_that_nobody_said_stay_out() -> None:
+    clear = said("now on the counter")
+    assert with_malay_and_chinese(clear, said("now 到~-1.3 counter@1.2")) == "now on the counter"
+    assert with_malay_and_chinese(clear, said("now 到~-0.4 counter@1.2")) == "now 到 the counter"
+    # "Ya ya" is said in English too.
+    assert with_malay_and_chinese(said("yeah, yeah, yeah"), said("ya ya")) == "yeah, yeah, yeah"
+    assert with_malay_and_chinese(said("yeah, yeah, sir can"), said("ya, ya, saya kan")) == "ya, ya, saya kan"
+
+
+def test_an_english_word_the_other_split_in_two_goes_out_with_the_malay() -> None:
+    english = said("Farasada@0.2 except@1.1~-0.4 the offer")
+    malaysian = said("Farah@0.2 sudah@0.6 accept@1.1 the offer")
+    assert with_malay_and_chinese(english, malaysian) == "Farah sudah accept the offer"
 
 
 def test_chinese_is_written_without_spaces_and_stretches_keep_their_order() -> None:
@@ -152,7 +129,7 @@ def test_chinese_is_written_without_spaces_and_stretches_keep_their_order() -> N
 
 
 def test_the_same_word_far_apart_is_not_the_same_place() -> None:
-    english = said("yes yes I took a pinch@6 yes@8")
+    english = said("yes yes I took a@1.3 pinch@6 yes@8")
     malaysian = said("yes yes I tak faham@6 yes@8")
     assert with_malay_and_chinese(english, malaysian) == "yes yes I tak faham yes"
 
