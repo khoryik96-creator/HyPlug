@@ -65,11 +65,22 @@ func newMailSender(c config.SMTP) mail.Sender {
 	return mail.NewSMTP(mail.Config{Addr: c.Addr, Username: c.Username, Password: c.Password, From: c.From, TLS: c.TLS})
 }
 
+// minConnections is how many database connections the API and the Go worker
+// may each open at least. pgx's own number is one per processor (4 at least):
+// on a server of 8, the worker's five slots (each may hold two), its listener
+// and its upkeep had 8 between them, and what someone waited for waited for a
+// connection. PostgreSQL gives these roles 97 of its 100: 32 to these two; 20
+// to the AI worker (two for each of its 8 slots, and 4), 44 with as many
+// speech readers as a server can ask for (HP_AI_DICTATION_READERS=8: a slot
+// each, and as many for Whisper); one of its own to each Outlook send or sync
+// (5 slots); 3 to the backup or a command.
+const minConnections = 16
+
 // NewDeps connects to the database and refuses to continue if it is unsafe or
 // out of date: connected as a role that bypasses tenant isolation, or behind
 // the code's migrations.
 func NewDeps(ctx context.Context, cfg config.Config, logger *slog.Logger) (Deps, func(), error) {
-	pool, err := database.Connect(ctx, cfg.DatabaseURL)
+	pool, err := database.ConnectAtLeast(ctx, cfg.DatabaseURL, minConnections)
 	if err != nil {
 		return Deps{}, nil, err
 	}
@@ -94,7 +105,7 @@ func NewDeps(ctx context.Context, cfg config.Config, logger *slog.Logger) (Deps,
 	if cfg.ClamAVAddr != "" { // every file checked for viruses before it is kept
 		files.ScanWith(virusscan.Scanner{Addr: cfg.ClamAVAddr}.Scan)
 	}
-	// A file link works only while the AI job carrying it waits or runs.
+	// A file link works only while the AI job carrying it runs.
 	files.RequireLiveJob(func(ctx context.Context, key, sig string) (bool, error) {
 		return jobqueue.FileLinkLive(ctx, pool, key, sig)
 	})
@@ -154,6 +165,7 @@ func NewWorker(d Deps, m *Modules) (*jobqueue.Worker, error) {
 		Idle:     2 * time.Second,
 		// Tests run the worker step by step (RunOnce); Run uses this.
 		Concurrency: d.Config.WorkerConcurrency,
+		Urgent:      1,
 	}, nil
 }
 

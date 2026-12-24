@@ -748,7 +748,13 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    Chinese words where they were said: a pure rule on the words, times and
    likelihoods of both (`mixed_words.py`), with the numbers, which the small
    model is weak with, by rules of their own (`mixed_numbers.py`). The words
-   it goes by are in `malay_words.py`. What the two read together is taken as
+   it goes by are in `malay_words.py`, the towns of Malaysia and Singapore in
+   `places.py`: a number the English reader made of a part of a town's name
+   goes with it, one said beside it stays, and so does what the English
+   reader was surer of than the small one of the town (`mixed_places.py`). A rude word
+   (`rude_words.py`) only one of the two heard is not written: the other's
+   words for that moment stand, or "…" where it heard nothing, or "can" for
+   what may have been "can't" (`mixed_rude.py`). What the two read together is taken as
    sure, so Whisper is not asked, unless they made hardly anything of the
    speech, or the English one nothing at all.
 2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on
@@ -1044,7 +1050,7 @@ it again); a 403 (the link expired, or was signed by another server) raises
 are given up at once (`job_give_up`). A 404 or 410 from anything else (a
 wrong `HP_INTERNAL_BASE_URL`), 5xx and network errors are retried. No
 message carries the signed link. A link opens its file only while the job
-carrying it waits or runs (a done, failed or held job's link answers 403).
+carrying it runs (the link of a waiting, done, failed or held job answers 403).
 When an AI job is dead, the database tells the Go
 worker (`background_job.ended`), which ends what it was for: a document's
 reading or PDF copy (see architecture.md, Background jobs). One whose link

@@ -83,6 +83,18 @@ def _in_number(w: Word, inside: bool) -> bool:
     )
 
 
+def amount_in(words: Sequence[Word]) -> bool:
+    """Whether a number is among words with what it counts after it: "two
+    hours", "two weeks' time"."""
+    counted = [v.key.split("'")[0] for v in words[1:]]
+    return any(
+        _in_number(w, inside=False)
+        and key != "and"
+        and (key in ("minute", "minutes") or _COUNTED.match(key) is not None)
+        for w, key in zip(words, counted, strict=False)
+    )
+
+
 def can_be(w: Word, said: Sequence[Word]) -> bool:
     """Whether a figure of the Malaysian reader's can be right: not "45,0" or
     "0.5k", nor "500" where the English one heard a thousand (it writes "lima

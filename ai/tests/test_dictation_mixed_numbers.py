@@ -8,16 +8,9 @@ from __future__ import annotations
 import pytest
 
 from hiringplug_ai.dictation.figures import figures
-from hiringplug_ai.dictation.mixed import LATE_SECONDS, with_malay_and_chinese
+from hiringplug_ai.dictation.mixed import with_malay_and_chinese
 
-from .two_readers import Said, said
-
-
-def heard(words: str, likely: float = -0.2) -> Said:
-    """The Malaysian reader's answer, as late as it gives its words."""
-    answer = said(words, likely)
-    answer.timestamps = [at + LATE_SECONDS for at in answer.timestamps]
-    return answer
+from .two_readers import heard, said
 
 
 @pytest.mark.parametrize(

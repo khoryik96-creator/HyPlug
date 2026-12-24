@@ -54,12 +54,16 @@ func EnqueueLow(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKin
 // (such as documentIds) up to rank, those less urgent only: someone waits
 // for what an import, or the upkeep, queued. One that a worker or someone
 // else holds at that moment is left to them.
+//
+// IS NOT DISTINCT FROM (= here) keeps the company out of the index chosen:
+// the jobs are found by their documents, never by reading all the company has
+// waiting (PostgreSQL may take that for nothing: migration 00351).
 func Raise(ctx context.Context, tx pgx.Tx, kinds []api.JobKind, key string, values []string, rank int) error {
 	if len(values) == 0 {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `UPDATE job SET priority = $4, updated_at = now() WHERE id IN (
-		SELECT id FROM job WHERE tenant_id = app_current_tenant() AND status = 'pending' AND priority > $4
+		SELECT id FROM job WHERE tenant_id IS NOT DISTINCT FROM app_current_tenant() AND status = 'pending' AND priority > $4
 		  AND kind = ANY ($1) AND payload->>$2 = ANY ($3) FOR UPDATE SKIP LOCKED)`, names(kinds), key, values, rank)
 	return err
 }

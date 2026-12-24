@@ -2,10 +2,9 @@
 // download links.
 //
 // Workers never get storage credentials: a job carries a signed URL, which
-// only works for one file until it expires, and only while a job waiting or
-// running carries it (RequireLiveJob): a link copied out of a job's
-// payload, or kept in a log, stops working once that job is done. This
-// store keeps files on the
+// only works for one file until it expires, and only while a running job
+// carries it (RequireLiveJob): a link copied out of a job's payload, or kept
+// in a log, stops working once that job is done. This store keeps files on the
 // local disk (local-first deployment). When moving to the cloud, an S3
 // implementation can return S3 presigned URLs from SignedURL instead, and the
 // workers do not change.
@@ -49,7 +48,7 @@ type Store struct {
 	baseURL string
 	now     func() time.Time
 	open    func(string) (*os.File, error) // os.Open; tests fake a failure
-	// live reports whether a waiting or running job carries the link signed
+	// live reports whether a running job carries the link signed
 	// sig for key (nil: any link with a good signature works until it
 	// expires).
 	live func(ctx context.Context, key, sig string) (bool, error)
@@ -64,8 +63,8 @@ func (s *Store) ScanWith(scan func(data []byte) (found string, err error)) {
 	s.scan = scan
 }
 
-// RequireLiveJob makes a link work only while live says a job waiting or
-// running carries it (jobqueue.FileLinkLive), whatever its expiry says.
+// RequireLiveJob makes a link work only while live says a running job
+// carries it (jobqueue.FileLinkLive), whatever its expiry says.
 func (s *Store) RequireLiveJob(live func(ctx context.Context, key, sig string) (bool, error)) {
 	s.live = live
 }
@@ -236,7 +235,7 @@ func (s *Store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "the file could not be opened", http.StatusInternalServerError) // tried again
 			return
 		}
-		if !live { // its job is done, failed or held: the link is spent
+		if !live { // its job waits, or is done, failed or held
 			http.Error(w, "invalid or expired link", http.StatusForbidden)
 			return
 		}
