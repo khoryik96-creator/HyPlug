@@ -20,14 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Notes without Kind; a call's Summary, Salary details and Full call as tabs; coloured circles for contacts and companies (next free minor at merge)
+### Contacts and companies: choose the columns shown, sort by a column (next free minor at merge)
 - Who: Claude (account B), session "brave-thompson"
-- Branch: claude/notes-tabs-avatars
-- Touches: web/src/components/NoteForm.tsx, Timeline.tsx, TimelineParts.tsx, a new call-tabs component beside them, activity.css; ScreeningCalls leaves Notes and activity (kept on the screening call page); candidates contract (a call's full call id on ScreeningCallSummary) and candidates/screening.go; the contacts and companies lists (a coloured circle with initials, as candidates have)
+- Branch: claude/list-columns-sort
+- Touches: contacts and companies contracts (a sort and offset on their lists), db/queries/contacts.sql and companies.sql (their ORDER BY), contacts and companies modules' list; web/src/components/ContactTable.tsx, pages/CompanyList.tsx, a shared column chooser beside them (no migration: the columns shown are kept in the browser, as their order already is)
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "remove kind dropdown", "move full call to under screening call note ... mini tab ... summary ... salary details", "a circle ... for contacts ... hr or hiring manager ... same for companies")
+- State: in progress (owner's ask: "for companies and contacts, can i also choose what to see/hide ... and i also want sorting features"). Notes without Kind, the call tabs and the coloured circles are merged (1.263.0).
 - Next: build, tests, screenshots, review, merge when green.
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
