@@ -119,6 +119,49 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.25.4: Connect + note never takes the right person for the last one.** The
+worker took a tab's title for the last person's until it changed again after
+the address did. It often never does: LinkedIn may set the title first, a
+section of the profile (Contact info, `/details/…`) opened and closed counted
+as a new address, and a member number (`/in/ACoA…`) becomes the person's own
+address with the title as it was. Then the panel said only "LinkedIn profile"
+and Connect refused for ever, F5 or not. Now:
+
+- `sidepanel.js` keeps, per tab, whose address it is (any section of a profile
+  is that person), when the address changed, and what the title was before
+  (in `storage.session`, so a stopped worker does not forget). A title that
+  came with the address or just before it is the next person's; one from
+  before is named when the address has the name's words, or after 5 seconds if
+  it is not the last person's. Job ads the same.
+- `connect/page.js` (`whose`) goes by the page. The top card's own links to
+  this address (contact info, a section, an invitation, the link around its
+  heading; never a plain link, which may be a mutual connection's) mean go
+  ahead, unless the name on the page is not the one a new title gives, or is
+  the last person's (a card half redrawn: waited for, then refused); one to
+  another person means refuse. With neither, the name must be on the page and
+  agree with the title, and the address's words, a page loaded at this address
+  or the time since the address changed must bear it out; the last person's
+  name at an address without it is refused, however long it stays, and so is
+  the next person of the same name without such a link. A page loaded at this
+  address counts only while the address has not changed since (a page still
+  being received when the next person is clicked is the last one's).
+- The last person is a person: after a search, a post or a job ad there is
+  none, as its title often says the very name clicked there. So someone found
+  by searching their name is not taken for the last person, nor is someone
+  left and come back to at once (Home by mistake, LinkedIn's own invitation).
+- The name is read from a heading on screen (a hidden h1 is none), else from
+  the heading or text in the page that is the name the title gives, also with
+  more behind it ("Dana Lim | PMP"; the note has only the name). It must head
+  the page: after a plain link to a person (a suggestion's or a search
+  result's photo) or below the last person's name it is not the profile's own.
+- The top card stops where other people's cards begin, when LinkedIn draws one
+  section round the page. So the Connect in its strip "Connect if you know
+  each other" is found, named or not. An unnamed Connect whose nearest block
+  links only to other people is never pressed, whatever other buttons it has,
+  nor one named like this person beside a link to somebody else of that name.
+  At a member number, whose page never links to it, the contact info says
+  which address is this person's.
+
 **1.25.3: Find HR and Job leads read LinkedIn's newer company pages.** Those
 pages have no h1: the company's name is an h2 in the top card (`componentkey`
 "pages.topCard.<number>"), and one section around it holds the whole page.
@@ -416,11 +459,10 @@ while a limit is looser than its default.
   at the tab again just before the run, and the page checks its address
   before every press ('moved' if LinkedIn went to another page; after
   Connect, LinkedIn's `/preload/custom-invite/?vanityName=<them>` is still
-  this profile). LinkedIn changes the address before it redraws the page, so
-  before Connect the heading must agree with the name the tab's title gave
-  (or the title must have changed since the address did), and no
-  contact-info or invitation link in the top card may name another profile;
-  otherwise nothing is pressed ('profile-mismatch'). "Add a note" is pressed before any note box is taken
+  this profile). LinkedIn changes the address, the title and the page one
+  after the other, so before Connect the top card must be this person's
+  (1.25.4, above); otherwise nothing is pressed ('profile-mismatch', with what
+  was seen, never a name, under Details). "Add a note" is pressed before any note box is taken
   (LinkedIn keeps a hidden one ready), the box must be really on screen (a
   hit-test), and the note must read back exactly. A chat already open is
   never touched.
@@ -461,7 +503,7 @@ while a limit is looser than its default.
   `connect/templates.js` (saved notes), `connect/panel.js`,
   `connect/panellimits.js`, `connect/panel.css` (the panel's section).
 - Tests: `test/connectpage.test.mjs`, `test/connectsafety.test.mjs` and
-  `test/connectguard.test.mjs` run the page side in Chromium against mock
+  `test/connectguard.test.mjs` and `test/connectwhose.test.mjs` run the page side in Chromium against mock
   LinkedIn pages (Kano's matrix and cases, the stop signs, a tab that moved,
   someone else's Invite, one click per control, another person's top card
   still showing); `test/connectworker.test.mjs`, `test/connectrace.test.mjs`,

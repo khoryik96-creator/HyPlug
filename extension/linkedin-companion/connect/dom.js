@@ -36,6 +36,26 @@
   };
   /** This page's address as the worker keys it. */
   ns.here = () => ns.key(location.href);
+  /** A tab title less its unread count; '' for one that says nobody ("LinkedIn", an address while a page loads). */
+  ns.bareTitle = title => {
+    const t = String(title || '').replace(/^\(\d+\+?\)\s*/, '').replace(/\s+/g, ' ').trim();
+    return /^linkedin$/i.test(t) || /^(https?:\/\/)?(www\.)?linkedin\.com(\/|$)/i.test(t) ? '' : t;
+  };
+  /** The name a tab title gives: "(3) Ana Lim - Talent Lead | LinkedIn" is Ana Lim (a dash inside a name stays). */
+  ns.titleName = title => ns.bareTitle(title).replace(/^(experience|education|skills|contact info)\s+\|\s+(?=.+\|)/i, '')
+    .replace(/\s*\|.*$/, '').replace(/\s+[–-]\s.*$/, '').trim();
+  /** Whom a link names: {slug, section (of their profile), deep (that or an invitation: never a plain mention)}, or null. */
+  ns.linked = a => {
+    try {
+      const href = a.getAttribute('href');
+      if (!href) return null;
+      const u = new URL(href, location.href);
+      const vanity = u.searchParams.get('vanityName');
+      const m = /^\/in\/([^/]+)(\/[^/]{3,})?/.exec(u.pathname);
+      const slug = vanity || (/(^|\.)linkedin\.com$/i.test(u.hostname) && m ? decodeURIComponent(m[1]) : '');
+      return slug ? {slug: slug.toLowerCase(), section: !vanity && !!m[2], deep: !!vanity || !!m[2]} : null;
+    } catch { return null; }
+  };
 
   ns.dom = function dom(profile) {
     const want = typeof profile === 'string' && profile ? ns.key(profile) : '';
@@ -162,14 +182,55 @@
         } catch { /* detached */ }
       }
     };
-    // The person's name: the top card's heading, else the tab title less "(3) " and " | LinkedIn".
-    function profileName() {
-      const h = document.querySelector('main h1') || document.querySelector('h1');
-      let n = h ? String(h.textContent || '').replace(/\s+/g, ' ').trim() : '';
-      if (!n) n = String(document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*[|–-].*$/, '').trim();
-      return n;
+    const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); // b after a, or in it
+    /**
+     * Every place the page says a name as its own, {el, kind}: a heading that is it, or it and what follows a name
+     * ("Dana Lim | PMP", "Dana Lim, PhD"), then plain text that is it, or is the title's words in full (whole). Never
+     * one in a link to somebody (a mutual connection), nor one after a plain link to a person: a profile is headed by
+     * its name, and a suggestion's or a search result's stands beside their photo's link, or after others' cards. (A
+     * photo linked to the profile whose contact info or sections the page links to is the profile's own.)
+     */
+    function* places(who, whole = '', anywhere = false) {
+      const name = norm(who), full = norm(whole), main = document.querySelector('main, [role="main"]');
+      if (!name || !main) return;
+      let cards = null;
+      const firstCard = () => {
+        const links = [...main.querySelectorAll('a[href]')].map(a => ({a, to: ns.linked(a)})).filter(l => l.to);
+        const own = new Set(links.filter(l => l.to.section).map(l => l.to.slug));
+        return links.find(l => !l.to.deep && !own.has(l.to.slug) && onPage(l.a))?.a;
+      };
+      const free = el => {
+        const a = el.closest('a[href]');
+        if (a && !ns.linked(a)?.deep) return false;
+        if (anywhere) return true;
+        cards ??= [firstCard()];
+        return !cards[0] || !follows(cards[0], el);
+      };
+      const is = t => t === name || t === full;
+      const begins = t => t.startsWith(name) && /^(\s*[|,(·]|\s+[–-]\s)/.test(t.slice(name.length));
+      const head = [...main.querySelectorAll('h2, h3, [role="heading"]')].find(el => { const t = norm(el.textContent); return (is(t) || begins(t)) && shown(el) && free(el); });
+      if (head) yield {el: head, kind: 'heading'};
+      const text = [...main.querySelectorAll('p, span, div, strong, a')].find(el => !el.childElementCount && is(norm(el.textContent)) && shown(el) && free(el));
+      if (text) yield {el: text, kind: 'text'};
     }
+    const said = (who, whole) => places(who, whole).next().value || null;
+    /** The page says that name before this element (anywhere, with none): what heads it is still theirs. After their photo's link too: here a name too many only refuses. */
+    const saidBefore = (who, el) => [...places(who, '', true)].some(p => !el || follows(p.el, el));
+    /** On screen and in the page itself: never a hidden or far-off one, a dialog's or the side column's. */
+    const onPage = el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 1 && r.height > 1 && r.right > 0 && visible(el)
+        && !el.closest('aside, .scaffold-layout__aside, nav, [role="banner"], [role="navigation"], [role="dialog"], dialog');
+    };
+    const shown = el => onPage(el) && !!norm(el.textContent);
+    /** What names the person on screen, {el, kind}, or null: an h1; else, where LinkedIn heads a profile otherwise, the name its title gives (as reader.js finds it). */
+    function heading() {
+      const h1 = [...document.querySelectorAll('main h1'), ...document.querySelectorAll('h1')].find(shown);
+      return h1 ? {el: h1, kind: 'h1'} : said(ns.titleName(document.title), ns.bareTitle(document.title).replace(/\s*\|\s*linkedin$/i, ''));
+    }
+    // The person's name: that heading, else the tab title less "(3) " and " | LinkedIn".
+    const profileName = () => String(heading()?.el.textContent || '').replace(/\s+/g, ' ').trim() || ns.titleName(document.title);
     const pressedConnect = () => { connectPressed = true; };
-    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, press, profileName};
+    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, press, said, saidBefore, heading, profileName};
   };
 })();

@@ -80,6 +80,7 @@ async function refresh() {
     showHyPlug(state.hyplug);
     showTab(state.tab);
     shown = state;
+    lookAgain(state.tab);
     globalThis.hyplugPanelImport?.update(state.tab, state.hyplug);
     globalThis.hyplugPanelJob?.update(state.tab, state.hyplug); // Save this job ad (paneljob.js, 1.17.0)
     globalThis.hyplugOwlPanel?.update(state.hyplug); // Owl (panelowl.js, 1.18.0)
@@ -90,6 +91,14 @@ async function refresh() {
 
 let timer = null;
 const soon = () => { clearTimeout(timer); timer = setTimeout(() => { void refresh(); }, 150); };
+
+// A person or ad not named yet (LinkedIn is between two pages): looked at again a few times, as no event may tell.
+let unnamed = {url: '', tries: 0};
+function lookAgain(tab) {
+  if (tab.name || tab.title || !(tab.kind === 'profile' || tab.kind === 'job')) return;
+  if (unnamed.url !== tab.url) unnamed = {url: tab.url, tries: 0};
+  if (unnamed.tries++ < 5) setTimeout(soon, 2000);
+}
 
 $('open-hyplug').addEventListener('click', async () => {
   $('hyplug-status').textContent = '';

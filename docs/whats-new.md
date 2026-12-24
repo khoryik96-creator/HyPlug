@@ -24,6 +24,11 @@ number is not the top one here.
 - English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Malay and Chinese words said in between are written as said, not translated. Calls set to BM or 中 can still take minutes. Check salaries and names in your first few.
 - The red bar says how much of the call is still to be read ("About 3 minutes of the call left to read"). You can open other pages of HyPlug meanwhile, or press Save on a call page and it saves once the call is read.
 
+## 1.260.1
+
+- Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.
+- Update the LinkedIn companion to 1.25.4 for this (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. When it is not sure, it says so: open the profile in a new tab and press Connect there.
+
 ## 1.260.0
 
 - When you write an email, Line spacing sets 1.0 to 3.0 for a paragraph or the whole message and adds or removes the space before and after it, as in Outlook.
