@@ -62,9 +62,9 @@ def with_malay_and_chinese(english: Tokens, malaysian: Tokens) -> str:
     said, odd = as_both_heard(said, other), _not_english(other)
     if not any(odd):
         return text_of(said)
-    # A place is one word of these at most: "I stay in Ang Mo Kio" is English.
-    more = sum(len(place) - 1 for place in places_in([w.key for w in other]))
-    if _shown(other, odd) - more >= max(2, MOSTLY * len(other)):
+    # Places say nothing of the language: "Jurong, Tuas, not Changi" is English.
+    towns = sum(len(place) for place in places_in([w.key for w in other]))
+    if _shown(other, odd) - towns >= max(2, MOSTLY * (len(other) - towns)):
         return text_of(_swapped(said, other, range(len(other)), odd, whole=True))
     words: list[Word] = []
     i = j = 0

@@ -50,6 +50,11 @@ def test_a_gap_is_left_where_the_other_heard_nothing(english: str, malaysian: st
     assert written(english, malaysian) == want
 
 
+def test_a_misheard_cant_does_not_become_can() -> None:
+    assert written("I cunt@0.4 do@0.8 it", "I can@0.4 do@0.8 it") == "I … do it"
+    assert written("I cunt@0.4 do@0.8 it", "I can't@0.4 do@0.8 it") == "I can't do it"
+
+
 def test_what_both_heard_was_said_and_stays() -> None:
     assert written("then he said oh shit, okay", "then he said oh shit okay") == "then he said oh shit, okay"
     assert written("this shitty place", "this shit place") == "this shitty place"

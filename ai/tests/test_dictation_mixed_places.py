@@ -28,12 +28,19 @@ def written(english: str, malaysian: str) -> str:
             "he moved to Pasir@1.2 Ris@2 today@2.4",
             "he moved to Pasir Ris today",
         ),
-        ("our planner in Milan today", "our planner in Nilai today", "our planner in Nilai today"),
+        # Not sure of it: the town, though less likely.
+        ("our planner in Milan~-0.11 now", "our planner in Nilai~-0.41 now", "our planner in Nilai now"),
         ("the Buki Intang office", "the Bukit Bintang office", "the Bukit Bintang office"),
         # Of several words, and spelt the Malaysian reader's own way: no Malay
         # piece, so the English around it stands.
         ("I stayed in Amazon@1.2", "I stay in Ang@1.2 Mo@1.35 Kio@1.45", "I stayed in Ang Mo Kio"),
         ("I stayed in Amazon.@1.2 yes@2", "I stay in Imokio.@1.2 yes@2", "I stayed in Ang Mo Kio. yes"),
+        # Sure of it, but the Malaysian reader hardly less.
+        (
+            "I live in Pataling~-0.03 Jaya~-0.03",
+            "I live in Petaling~-0.18 Jaya~-0.18",
+            "I live in Petaling Jaya",
+        ),
         ("near issue@0.4 night@0.7 yes@1.2", "near Ishun,@0.4 yes@1.2", "near Yishun, yes"),
     ],
 )
@@ -92,6 +99,8 @@ def test_a_number_made_of_a_towns_own_sound_goes(english: str, malaysian: str, w
         ("bus 27 to you@1.2 soon@1.4 lah@2", "bus 27 to Yishun@1.2 lah@2", "bus 27 to Yishun lah"),
         ("my guard 3,000 in Duru now", "my gaji 3,000 in Jurong now", "my gaji 3,000 in Jurong now"),
         ("Nilai@0 1 is open", "Nilai@0 is@0.8 open", "Nilai 1 is open"),
+        # Neither was sure: no number is lost for it.
+        ("at ten~-0.45@0.8 pennies~-0.9@1 now@2", "at Tampines~-0.6@0.8 now@2", "at 10 Tampines now"),
         # An amount is no town.
         ("it takes two@0.8 hours@1 now@1.6", "it takes Tuas@0.8 now@1.6", "it takes two hours now"),
         ("it takes 2@0.8 hours@1 now@1.6", "it takes Tuas@0.8 now@1.6", "it takes 2 hours now"),
@@ -99,6 +108,63 @@ def test_a_number_made_of_a_towns_own_sound_goes(english: str, malaysian: str, w
 )
 def test_a_number_said_beside_a_town_stays(english: str, malaysian: str, want: str) -> None:
     assert written(english, malaysian) == want
+
+
+@pytest.mark.parametrize(
+    ("english", "malaysian", "want"),
+    [
+        # Sure of a number, or likelier than the town.
+        (
+            "a raise of ten~-0.01@1.2 pounds~-0.01@1.4 only@2",
+            "a raise of Tampines~-0.4@1.25 only@2",
+            "a raise of 10 pounds only",
+        ),
+        (
+            "she got ten~-0.1@0.8 points~-0.1@1 more@1.6",
+            "she got Tampines@0.8 more@1.6",
+            "she got 10 points more",
+        ),
+        # An amount, though not sure of it.
+        ("in two@0.8 weeks'@1 time@1.8", "in Tuas~-0.1@0.8 time@1.8", "in two weeks' time"),
+        ("in two@0.8 minutes@1 time@1.8", "in Tuas~-0.1@0.8 time@1.8", "in two minutes time"),
+        # Sure of other words, a name, another town.
+        ("send it to~-0.01@0.8 us~-0.01@1 by@1.6", "send it Tuas~-0.9@0.8 by@1.6", "send it to us by"),
+        ("I met Ishan~-0.01 there", "I met Ishun there", "I met Ishan there"),
+        ("I live near Bedok~-0.02 now", "I live near Batok~-0.9 now", "I live near Bedok now"),
+        # In a piece mostly Malay too, which is the Malaysian reader's whole.
+        (
+            "sire tinggal the Kallang~-0.01 seek a rang",
+            "saya tinggal di Klang~-0.9 sekarang tau",
+            "saya tinggal di Kallang sekarang tau",
+        ),
+    ],
+)
+def test_what_the_english_reader_was_surer_of_is_no_town(english: str, malaysian: str, want: str) -> None:
+    assert written(english, malaysian) == want
+
+
+def test_a_rude_word_never_stands_for_a_town_however_sure() -> None:
+    english = "he moved to ten~-0.01@1.2 penis~-0.01@1.4 lah@2"
+    assert written(english, "he moved to Tampines~-0.4@1.2 lah@2") == "he moved to Tampines lah"
+
+
+@pytest.mark.parametrize(
+    ("english", "malaysian"),
+    [
+        ("Jurong, Tuas, not~-0.1 Changi", "Jurong@0 Tuas@0.4 Changi@1.2"),
+        ("she cannot~-0.1 do Bedok, Hougang, Changi", "she can do Bedok Hougang Changi"),
+        ("Kelvin stays Bishan, works Novena", "Calvin~-0.8 stay Bishan, work Novena"),
+    ],
+)
+def test_towns_do_not_make_an_english_piece_malay(english: str, malaysian: str) -> None:
+    assert written(english, malaysian) == english.replace("~-0.1", "")
+
+
+def test_towns_do_not_make_a_malay_piece_english() -> None:
+    # Two of its four other words are Malay: whole, without what the English reader made of the end.
+    english = "I think you sun@1.7 the pass a race so~-1@2.8 it's~-1@2.9 a~-1@3"
+    malaysian = "I think kat sana@1.7 Pasir@2 Ris@2.3"
+    assert written(english, malaysian) == "I think kat sana Pasir Ris"
 
 
 def test_a_name_that_is_an_english_word_too_counts_only_whole() -> None:

@@ -9,7 +9,6 @@ from __future__ import annotations
 import dataclasses
 import re
 from collections.abc import Iterable, Sequence
-from itertools import pairwise
 
 from .figures import NUMBERS, UNITS, figures
 from .mixed_words import Word, likely, shared
@@ -85,9 +84,14 @@ def _in_number(w: Word, inside: bool) -> bool:
 
 
 def amount_in(words: Sequence[Word]) -> bool:
-    """Whether a number is among words with what it counts after it: "two hours"."""
+    """Whether a number is among words with what it counts after it: "two
+    hours", "two weeks' time"."""
+    counted = [v.key.split("'")[0] for v in words[1:]]
     return any(
-        _in_number(w, inside=False) and v.key != "and" and _COUNTED.match(v.key) for w, v in pairwise(words)
+        _in_number(w, inside=False)
+        and key != "and"
+        and (key in ("minute", "minutes") or _COUNTED.match(key) is not None)
+        for w, key in zip(words, counted, strict=False)
     )
 
 

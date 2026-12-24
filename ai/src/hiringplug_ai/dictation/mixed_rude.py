@@ -21,14 +21,14 @@ def without_rude(words: Sequence[Word], other: Sequence[Word]) -> list[Word]:
     of each rude word it alone heard. Nothing else is touched."""
     out: list[Word] = []
     for w in words:
-        if not _rude(w) or any(_rude(o) and shared(o, w) > -NEAR_SECONDS for o in other):
+        if not is_rude(w) or any(is_rude(o) and shared(o, w) > -NEAR_SECONDS for o in other):
             out.append(w)
         else:
             out += _then(w, words, other) or [dataclasses.replace(w, text=GAP)]
     return out
 
 
-def _rude(w: Word) -> bool:
+def is_rude(w: Word) -> bool:
     return w.key.split("'")[0] in RUDE
 
 
@@ -36,8 +36,10 @@ def _then(rude: Word, words: Sequence[Word], other: Sequence[Word]) -> list[Word
     """The other reader's words for that moment: not those said at another
     word's, nor one that stands beside it already."""
     beside = {w.key for w in words if w is not rude and shared(w, rude) > -NEAR_SECONDS}
-    return [
+    then = [
         o
         for o in other
         if shared(o, rude) > 0 and o.key not in beside and max(words, key=lambda w: shared(w, o)) is rude
     ]
+    # The one that sounds like "can't": "can" would say the opposite.
+    return [] if rude.key == "cunt" and any(o.key == "can" for o in then) else then

@@ -4355,8 +4355,9 @@ sourcers, hiring managers): speak instead of typing.
   mostly Malay or Chinese is taken from it whole. The small model is weak with
   numbers, English and names: a number Parakeet heard is never lost or cut for
   its, nor a name, nor the English said while it wrote nothing. Towns of
-  Malaysia and Singapore are taken from the small model too, and a number
-  Parakeet made of a part of the name goes with it. A rude word only one of
+  Malaysia and Singapore are taken from the small model too, unless Parakeet
+  was clearly surer of what it heard, and a number Parakeet made of a part of
+  the name goes with it. A rude word only one of
   the two heard is not written: the other's words stand there, or "…". On public
   recordings of mixed speech, one Malay word in sixteen and one Mandarin word
   in twelve still became English nobody said, where Parakeet alone turned
