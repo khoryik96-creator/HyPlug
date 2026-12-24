@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Company } from "../api/client";
-import { failure, fakeCompanion, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { failure, fakeCompanion, invalidField, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CompanyForm } from "./CompanyForm";
 import { companyPage, sizeFromLinkedin } from "./linkedinCompany";
 
@@ -39,6 +39,19 @@ describe("company form", () => {
     expect(await screen.findByLabelText("Website *")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Industries *" }).getAttribute("aria-required")).toBe("true");
     expect(screen.getByLabelText("Phone"), "a contact's mandatory phone is not a company's").toBeTruthy();
+  });
+
+  it("says under the field what the save refused about the industries, whichever part of them it was", async () => {
+    withPages();
+    const post = vi.spyOn(api, "POST");
+    renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
+    change("Name", "Northwind Trading Sdn Bhd");
+    for (const [field, message] of [["industry", "is mandatory in your company's settings"], ["industrySelections.ids", "retired categories cannot be newly selected"]] as const) {
+      post.mockResolvedValue(invalidField(field, message));
+      fireEvent.click(screen.getByRole("button", { name: "Add company" }));
+      await waitFor(() => { expect(screen.getByRole("combobox", { name: /^Industries/, description: message }).getAttribute("aria-invalid")).toBe("true"); });
+      expect(screen.queryByText(new RegExp(`${field}:`)), "not in technical words at the bottom").toBeNull();
+    }
   });
 
   it("adds a company with every field and hands it back", async () => {

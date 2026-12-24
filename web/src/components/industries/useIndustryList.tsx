@@ -3,7 +3,7 @@
 // same list under the field of a form (IndustryPicker) and under "+ Add" in a
 // candidate's Details (AddIndustry). The cursor stays in the text box: the
 // arrow keys move through the list, as the mouse does.
-import { type KeyboardEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Star, StarFailed, useFavourites } from "../favourites";
 import { type Names, spoken } from "./names";
@@ -90,6 +90,7 @@ export function useIndustryList({ names, chosen, onToggle, box, input, ...at }: 
 
   /** The keys the open list takes; Tab and the rest go on as ever. */
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return; // an input method's own Enter and arrows
     const step = STEPS[e.key], atEnd = e.currentTarget.selectionStart === e.currentTarget.value.length;
     const take = () => { e.preventDefault(); if (e.key !== "Enter") setKeys(true); };
     if (step !== undefined) {
@@ -114,24 +115,26 @@ export function useIndustryList({ names, chosen, onToggle, box, input, ...at }: 
   /** For all that belongs to the list: Escape closes it, and nothing around it. */
   const onEscape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || !open) return false;
+    if (e.nativeEvent.isComposing) { e.stopPropagation(); return false; }
     e.preventDefault(); e.stopPropagation(); close();
     return true;
   };
 
   const row = (r: Pick) => {
-    const isLit = active?.key === r.key, name = names.get(r.id);
+    const isLit = active?.key === r.key, name = names.get(r.id), heads = r.fold !== undefined;
+    const onClick = (e: MouseEvent) => { if (e.detail < 2) press(r); };
     return (
-      <div key={r.key} className={`industry-row${isLit ? " lit" : ""}${r.on ? " on" : ""}${r.fold === undefined ? "" : " head"}${r.under === undefined ? "" : " under"}`}
+      <div key={r.key} className={`industry-row${isLit ? " lit" : ""}${r.on ? " on" : ""}${heads ? " head" : ""}${r.under === undefined ? "" : " under"}`}
+        onClick={heads ? onClick : undefined /* its whole line opens it, the arrow too */}
         onMouseMove={() => { if (!isLit) { setKeys(false); setOnStar(false); setLit(picks.indexOf(r)); } }}>
-        <div id={`${uid}-${r.key}`} role="option" aria-selected={r.on && r.fold === undefined} className="industry-pick"
-          onClick={(e) => { if (e.detail < 2) press(r); }}>
-          <span className="industry-tick" aria-hidden="true">{r.on ? (r.fold === undefined ? "✓" : "•") : ""}</span>
+        <div id={`${uid}-${r.key}`} role="option" aria-selected={r.on && !heads} className="industry-pick" onClick={heads ? undefined : onClick}>
+          <span className="industry-tick" aria-hidden="true">{r.on ? (heads ? "•" : "✓") : ""}</span>
           <span className="industry-name">{soft(r.text)}</span>
           {r.grey && <span className="industry-grey">{" "}{soft(r.grey)}</span>}
-          {r.fold !== undefined && <span className="visually-hidden">{r.on ? ", has your choice" : ""}, {r.fold ? "open" : "closed"}</span>}
+          {heads && <span className="visually-hidden">{r.on ? ", has your choice" : ""}, {r.fold ? "open" : "closed"}</span>}
         </div>
-        {r.fold === undefined ? <Star fav={fav} value={r.id} label={spoken(name)} inList={{ lit: isLit && onStar, onPress: () => { star(r.id); } }} />
-          : <span className={`industry-turn${r.fold ? " down" : ""}`} aria-hidden="true" />}
+        {heads ? <span className={`industry-turn${r.fold ? " down" : ""}`} aria-hidden="true" />
+          : <Star fav={fav} value={r.id} label={spoken(name)} inList={{ lit: isLit && onStar, onPress: () => { star(r.id); } }} />}
       </div>
     );
   };

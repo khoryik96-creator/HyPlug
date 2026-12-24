@@ -117,8 +117,54 @@ test("over the job form's Add company, whole in a short window; Escape closes on
   await expect(box, "the cursor stayed").toBeFocused();
 });
 
+test("+ Add in a candidate's Details above its row: the box typed in stays where it is, and the row's arrow opens an industry", async ({ page, request }) => {
+  const candidate = await made<Schemas["Candidate"]>(request, "/v1/candidates", { firstName: "Mei", lastName: `Tan ${String(Date.now())}` });
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto(`/#/candidates/${candidate.id}`);
+  const add = page.getByRole("button", { name: "Add an industry" });
+  await add.click();
+  await whole(page);
+  const box = page.getByLabel("Find industries"), top = async () => (await box.boundingBox())?.y ?? 0, before = await top();
+  expect(before, "it opens upwards here").toBeLessThan((await add.boundingBox())?.y ?? 0);
+  for (const typed of ["insur", "insurzzz", ""]) {
+    await box.fill(typed);
+    expect(Math.abs(await top() - before), `“${typed}” typed`).toBeLessThan(1);
+  }
+  await whole(page);
+  await page.keyboard.press("ArrowDown"); // what the keys do is shown now
+  expect(Math.abs(await top() - before)).toBeLessThan(1);
+  const row = page.locator(".industry-row.head").filter({ hasText: "Digital & E-Commerce" });
+  await row.scrollIntoViewIfNeeded();
+  const at = await row.boundingBox();
+  await page.mouse.click((at?.x ?? 0) + (at?.width ?? 0) - 6, (at?.y ?? 0) + 15);
+  await expect(option(page, "Whole industry")).toBeVisible();
+});
+
 test.describe("with a finger", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } });
+  test("a chip with its industry beside it can be read when that needs a second line", async ({ page }) => {
+    await page.route("**/v1/industries*", async (route) => { // an agency with "Others" in every industry
+      const response = await route.fetch(), list = await response.json() as Schemas["IndustryCatalogue"];
+      const others = list.items.filter((i) => !i.parentId).map((i) => ({ ...i, id: `${i.id}_others`, parentId: i.id, label: "Others", aliases: [] }));
+      await route.fulfill({ response, json: { ...list, items: [...list.items, ...others] } });
+    });
+    await signIn(page);
+    await page.goto("/#/companies");
+    await page.getByRole("button", { name: "Add company" }).first().click();
+    const box = page.getByRole("combobox", { name: /^Industries/ });
+    for (const typed of ["others property", "others information"]) { await box.fill(typed); await box.press("Enter"); }
+    const chip = page.locator("button.industry-chip-name");
+    await expect(chip).toHaveText("Others Information Technology & Services");
+    const lines = (part: string) => chip.locator(part).evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...new Set([...range.getClientRects()].map((r) => Math.round(r.top)))];
+    });
+    expect(await lines("span"), "no word is broken").toHaveLength(1);
+    const [first = 0, second = 0] = await lines("small");
+    expect(second - first, "one line under the other").toBeGreaterThan(10);
+  });
   test("+ Add in a candidate's Details opens the same list, without the keyboard", async ({ page, request }) => {
     const candidate = await made<Schemas["Candidate"]>(request, "/v1/candidates", { firstName: "Dana", lastName: `Lim ${String(Date.now())}` });
     await signIn(page);

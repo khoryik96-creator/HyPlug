@@ -60,6 +60,12 @@ describe("finding an industry by what is typed", () => {
     ["f&b", "Food & Beverage"], ["fb", "Food & Beverage"], ["IT", "Information Technology & Services"], ["sap", "ERP/CRM"], ["catering", "Food & Beverage"],
     ["household fmcg", "Household"], ["FMCG - food", "Food & Beverage"], ["cafe", "Café & Bakery"], ["the hotels", "Hotels"],
   ])("%s finds %s first", (typed, found) => { expect(first(typed)).toBe(found); });
+  it("puts the word itself, or more of it, before a longer word that starts the same, whatever the alphabet says", () => {
+    const some = namesOf(catalogue({ Property: ["Property – Hospitality", "Property – Homes"], Health: ["Hospitals/Nursing", "Clinics"], "Information Technology": ["IT Outsourcing"] }));
+    const found = (typed: string) => some.find(typed).map((n) => n.short);
+    expect([found("hospital"), found("hospitals"), found("hospit"), found("it")])
+      .toEqual([["Hospitals/Nursing", "Hospitality"], ["Hospitals/Nursing", "Hospitality"], ["Hospitality", "Hospitals/Nursing"], ["Information Technology", "IT Outsourcing"]]);
+  });
   it("finds an industry's subindustries by the industry's own name, after the industry itself", () => {
     expect(names.find("manufacturing").map((n) => n.short)).toEqual(["Industrial/Manufacturing", "Automotive", "Paper/Package/Printing", "Plastic/Rubber"]);
   });

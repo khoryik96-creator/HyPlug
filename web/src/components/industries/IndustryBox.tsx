@@ -21,7 +21,9 @@ export function IndustryBox({ id, names, choices, required, invalid, describedBy
   const back = () => { if (!coarse()) input.current?.focus(); };
   const remove = (i: string) => { setArmed(false); list.say(`${spoken(names.get(i))} removed`); onToggle(i); };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Backspace" && !list.text && last !== undefined) {
+      if (e.repeat) return; // still held down from clearing the text: that takes no chip out
       if (armed) { remove(last); return; }
       setArmed(true);
       list.say(`Press Backspace again to remove ${spoken(names.get(last))}`);

@@ -21,14 +21,13 @@
 .industry-box.off .link { flex: none; }
 
 /* The industries chosen: soft; the current one filled, when there are several. */
-.industry-chip { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-height: 28px; box-sizing: border-box; border: 1px solid #d9cdfb; border-radius: 999px; background: var(--accent-soft); color: var(--accent-dark); font-size: 13px; font-weight: 600; line-height: 1.25; cursor: default; }
+.industry-chip { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-height: 28px; box-sizing: border-box; border: 1px solid #d9cdfb; border-radius: 14px; background: var(--accent-soft); color: var(--accent-dark); font-size: 13px; font-weight: 600; line-height: 1.25; cursor: default; }
 .industry-chip-name { all: unset; padding: 0.15rem 0.1rem 0.15rem 0.7rem; min-width: 0; overflow-wrap: anywhere; }
-button.industry-chip-name { cursor: pointer; align-self: stretch; display: inline-flex; align-items: center; gap: 0.3rem; }
-button.industry-chip-name > span { min-width: 0; }
-button.industry-chip-name::after { content: ""; flex: none; width: 4px; height: 4px; margin: -3px 0.15rem 0 0.05rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: 0.75; }
+button.industry-chip-name { position: relative; padding-right: 1rem; cursor: pointer; align-self: stretch; }
+button.industry-chip-name::after { content: ""; position: absolute; right: 0.3rem; top: calc(50% - 4px); width: 4px; height: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: 0.75; }
 button.industry-chip-name:hover { text-decoration: underline; text-underline-offset: 2px; }
-.industry-chip small { margin-left: 0.4rem; font-size: 11px; font-weight: 600; line-height: 0; opacity: 0.9; }
-button.industry-chip-name small { margin-left: 0.1rem; }
+.industry-chip small { margin-left: 0.4rem; font-size: 11px; font-weight: 600; line-height: 1.2; opacity: 0.9; }
+button.industry-chip-name small { margin-left: 0.15rem; }
 .industry-chip.current { background: var(--accent); border-color: var(--accent); color: #fff; }
 .industry-chip.armed { border-color: #b91c1c; background: #fde8e6; color: #a8231a; }
 .industry-chip .chip-x { all: unset; box-sizing: border-box; flex: none; width: 20px; height: 20px; margin: 0 0.2rem 0 0.15rem; display: grid; place-items: center; border-radius: 50%; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
@@ -43,6 +42,11 @@ button.industry-chip-name small { margin-left: 0.1rem; }
 .industry-offer { padding: 0.25rem; border-radius: 10px; }
 .industry-offer button { min-height: 34px; padding: 0.3rem 0.7rem; border: 0; border-radius: 7px; background: transparent; color: var(--text); font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
 .industry-offer button:hover:not(:disabled), .industry-offer button:focus-visible { background: var(--accent-soft); outline: none; }
+/* Above its row, with the box to type in on top: as high as it may be, however few rows are found. */
+.industry-menu.steady { display: flex; flex-direction: column; }
+.industry-menu.steady > * { flex: none; }
+.industry-menu.steady > .industry-list { flex: 0 1 100vh; min-height: 0; }
+.industry-menu.steady > .industry-list:empty { flex: none; }
 .industry-list { position: relative; max-height: min(20.8rem, var(--room, 100vh)); overflow: auto; overscroll-behavior: contain; outline: none; scrollbar-width: thin; scrollbar-color: #cfc7e4 transparent; }
 .industry-menu .industry-list > .industry-group { margin: 0.45rem 0.55rem 0.2rem; } /* whatever the page around it does with its paragraphs */
 .industry-menu .industry-list > .industry-group:first-child { margin-top: 0.25rem; }
@@ -52,6 +56,7 @@ button.industry-chip-name small { margin-left: 0.1rem; }
 .industry-name { max-width: calc(100% - 1.3rem); overflow-wrap: anywhere; }
 .industry-row.on .industry-name { color: var(--accent-dark); font-weight: 600; }
 .industry-row.head:has(+ .under) { position: sticky; top: 0; z-index: 1; background: #fff; } /* its name stays in sight while its rows go by */
+.industry-row.head { cursor: pointer; }
 .industry-row.lit { background: var(--accent-soft); }
 .industry-row.head:has(+ .under) .industry-name { font-weight: 600; }
 .industry-row.under .industry-pick { padding-left: 1.55rem; }
@@ -72,7 +77,7 @@ button.industry-chip-name small { margin-left: 0.1rem; }
   .industry-row { min-height: 42px; }
   .industry-list { max-height: min(19.4rem, var(--room, 100vh)); }
   .industry-row .fav-star { opacity: 1; width: 40px; height: 40px; }
-  .industry-chip { min-height: 32px; }
+  .industry-chip { min-height: 32px; border-radius: 16px; }
   .industry-chip .chip-x { width: 28px; height: 30px; margin: 0 0.1rem 0 0; }
   .industry-offer button, .industry-menu .industry-search { min-height: 40px; }
 }

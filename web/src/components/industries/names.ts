@@ -79,14 +79,15 @@ function kin(typed: string, own: string): boolean {
   return n >= 5 && n >= own.length * 0.7;
 }
 
-interface Known { it: Named; short: string; label: string; words: string[]; initials: string[]; others: string[][]; industry: string[] }
+interface Known { it: Named; short: string; first: string | undefined; label: string; words: string[]; initials: string[]; others: string[][]; industry: string[] }
 const knownOf = (it: Named, item: Category): Known => ({
-  it, short: plain(it.short), label: plain(item.label), words: known(`${it.short} ${item.label}`), initials: initials(it.short),
+  it, short: plain(it.short), first: wordsOf(it.short)[0], label: plain(item.label), words: known(`${it.short} ${item.label}`), initials: initials(it.short),
   others: item.aliases.map(known), industry: it.parentId ? known(it.industry) : [],
 });
 /** How well one typed word fits: 0 not at all, higher is better. */
 function fit(k: Known, word: string): number {
-  if (k.short.startsWith(word) || k.initials.includes(word)) return 5;
+  if (k.first === word || k.first === `${word}s` || k.initials.includes(word)) return 5.6; // "hospital": Hospitals before Hospitality
+  if (k.short.startsWith(word)) return 5;
   if (k.words.some((o) => o.startsWith(word))) return 4;
   if (k.others.some((other) => other.some((o) => o.startsWith(word)))) return 3.5;
   if (word.length > 2 && k.label.includes(word)) return 3;

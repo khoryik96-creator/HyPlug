@@ -7,7 +7,7 @@ import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef } fr
 /** Between the field and its list; and what stays free at the window's edges. */
 const GAP = 5, EDGE = 8;
 /** Room enough to choose from: with less below the field, the list goes where there is more. */
-const ENOUGH = 260;
+const ENOUGH = 200;
 /** A line of the field: one more line of chips makes it higher than this. */
 const ONE_LINE = 46;
 
@@ -15,6 +15,8 @@ interface Place {
   up: boolean; left: number; top: number; bottom: number;
   /** The most it may be high: less once the field grew over its top. */
   cap: number;
+  /** How high it stays, above the field with a box to type in on top: that box is not to move while the list gets shorter (0: as high as its rows). */
+  high: number;
   /** The field and the window as they were then: when they change, it is placed again. */
   field: DOMRect; view: ReturnType<typeof seen>;
 }
@@ -57,7 +59,7 @@ function put({ menu, list, anchor, from, asWide }: Parts, was: Place | null): Pl
   const a = anchor.getBoundingClientRect(), view = seen();
   const stayed = was !== null && was.field.top === a.top && was.field.left === a.left && was.field.width === a.width;
   if (asWide) menu.style.width = `${String(a.width)}px`;
-  if (!was) menu.style.removeProperty("--room");
+  if (!was) { menu.style.removeProperty("--room"); menu.style.height = ""; menu.classList.remove("steady"); }
   const rest = list ? menu.offsetHeight - list.offsetHeight : 0;
   const below = view.bottom - EDGE - a.bottom - GAP, above = a.top - GAP - view.top - EDGE;
   const up = was ? was.up : below < Math.min(menu.offsetHeight, ENOUGH) && above > below;
@@ -66,13 +68,16 @@ function put({ menu, list, anchor, from, asWide }: Parts, was: Place | null): Pl
   let cap = was && grown ? was.bottom - was.top - grown : was?.cap ?? Infinity; // its lower edge stays, and so does each row
   if (cap - rest < 90) cap = Infinity; // hardly a row left: it moves after all
   menu.style.setProperty("--room", `${String(Math.max(90, Math.min(up ? above : view.bottom - EDGE - top, cap) - rest))}px`);
+  if (!was && up && list && list !== menu.firstElementChild) menu.classList.add("steady"); // its rows as high as they can be
+  const high = was ? was.high : menu.classList.contains("steady") ? menu.offsetHeight : 0;
+  if (high) menu.style.height = `${String(Math.min(high, above))}px`;
   const left = stayed ? was.left : Math.max(view.left + EDGE, Math.min(from.getBoundingClientRect().left, view.right - EDGE - menu.offsetWidth));
   menu.style.left = `${String(left)}px`;
   menu.style.top = up ? "auto" : `${String(top)}px`;
   menu.style.bottom = up ? `${String(document.documentElement.clientHeight - bottom)}px` : "auto";
   if (list && grown && cap !== Infinity) list.scrollTop += grown;
   const now = menu.getBoundingClientRect();
-  return { up, left, cap, top: now.top, bottom: now.bottom, field: a, view };
+  return { up, left, cap, high, top: now.top, bottom: now.bottom, field: a, view };
 }
 
 /**

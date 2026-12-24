@@ -66,6 +66,29 @@ describe("the Industries field of a form", () => {
     expect(given(), "none left").toEqual([{ catalogueVersion: 1, ids: [] }, ""]);
   });
 
+  it("opens an industry by the arrow at its end too, and a double click counts once", () => {
+    renderWithClient(<Picker start={none} />);
+    openList();
+    const arrow = option("Financial Services, closed").parentElement?.querySelector(".industry-turn");
+    if (!arrow) throw new Error("no arrow");
+    fireEvent.click(arrow, { detail: 1 });
+    expect(option("Financial Services, open")).toBeTruthy();
+    fireEvent.click(arrow, { detail: 2 });
+    expect(option("Financial Services, open"), "still").toBeTruthy();
+    fireEvent.click(option("FSI – Banking"), { detail: 1 });
+    fireEvent.click(option("FSI – Banking"), { detail: 2 });
+    expect(given()[0].ids).toEqual(["industry_banking"]);
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it("offers no favourite that was retired since", async () => {
+    vi.mocked(api.GET).mockResolvedValue(ok({ favourites: { industry: ["industry_erp", "industry_education"] } }));
+    withItems(<Picker start={none} />, testIndustryCatalogue().items.map((i) => (i.id === "industry_erp" ? { ...i, retired: true } : i)));
+    await waitFor(() => { key("Escape"); fireEvent.click(box()); expect(screen.getByText("★ Your favourites")).toBeTruthy(); });
+    expect(options()[0]).toBe("Education whole industry");
+    expect(screen.queryByRole("option", { name: /ERP/ })).toBeNull();
+  });
+
   it("offers the person's favourites first, in their order; a star pressed keeps or removes one and chooses nothing", async () => {
     vi.mocked(api.GET).mockResolvedValue(ok({ favourites: { industry: ["industry_erp", "industry_bank"] } }));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ favourites: {} }));
@@ -102,6 +125,35 @@ describe("the Industries field of a form", () => {
     expect(screen.getByText("Press Backspace again to remove Education")).toBeTruthy();
     key("Backspace");
     expect(given()).toEqual([{ catalogueVersion: 1, ids: [] }, ""]);
+  });
+
+  it("takes nothing out while Backspace is still held down from clearing the text, nor once something else is typed", () => {
+    renderWithClient(<Picker />);
+    box().focus();
+    type("bankk");
+    type("");
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(box(), { key: "Backspace", repeat: true });
+    expect(changed).not.toHaveBeenCalled();
+    key("Backspace"); // marked
+    type("b");
+    type("");
+    key("Backspace"); // marked anew
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("leaves an input method its own Enter and Escape", () => {
+    const heard = vi.fn();
+    renderWithClient(<div onKeyDown={heard}><Picker start={none} /></div>);
+    openList();
+    type("educ");
+    fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+    expect(changed).not.toHaveBeenCalled();
+    heard.mockReset();
+    fireEvent.keyDown(box(), { key: "Escape", isComposing: true });
+    expect(screen.getByRole("listbox")).toBeTruthy();
+    expect(heard, "nor does a dialog around it close").not.toHaveBeenCalled();
+    key("Enter");
+    expect(given()[0].ids).toEqual(["industry_education"]);
   });
 
   it("is moved through with the arrow keys, into an industry and out of it, and to the star", async () => {
