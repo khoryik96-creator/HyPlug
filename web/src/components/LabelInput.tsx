@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useUsedValues } from "./useUsedValues";
 
@@ -11,8 +11,9 @@ const has = (labels: string[], label: string) => labels.some((l) => l.toLowerCas
  * Tags changed in place: chips with a remove button, and "+ Add", which opens
  * a small box. Type one and press Enter or a comma to add it (the box stays
  * for the next; going elsewhere on the page adds it too), or pick one used
- * before, so everyone spells them the same way. Escape closes the box and
- * adds nothing. children: what the row ends with ("Saved").
+ * before (↓ and ↑ go through them), so everyone spells them the same way.
+ * Escape closes the box and adds nothing. children: what the row ends with
+ * ("Saved").
  */
 export function LabelInput({ value, onChange, children }: { value: string[]; onChange: (labels: string[]) => void; children?: ReactNode }) {
   // How far along the row "+ Add" was when pressed: the box stays there while chips push the button on. null: closed.
@@ -35,6 +36,14 @@ export function LabelInput({ value, onChange, children }: { value: string[]; onC
     document.addEventListener("focusin", away); // out of it with Tab
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("focusin", away); };
   });
+  const keys = (e: KeyboardEvent) => {
+    if (!open || e.nativeEvent.isComposing) return; // an input method's own Escape and arrows
+    if (e.key === "Escape") { e.stopPropagation(); close(); button.current?.focus(); }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("input, .fav-pick")];
+    e.preventDefault();
+    stops[stops.findIndex((s) => s === e.target) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+  };
   return (
     <div className="quick-edit label-input">
       {value.map((v) => (
@@ -42,7 +51,7 @@ export function LabelInput({ value, onChange, children }: { value: string[]; onC
           <button type="button" className="chip-x" aria-label={`Remove ${v}`} onClick={() => { onChange(value.filter((x) => x !== v)); }}>×</button>
         </span>
       ))}
-      <div className="fav-dropdown-add" ref={box} onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); close(); button.current?.focus(); } }}>
+      <div className="fav-dropdown-add" ref={box} onKeyDown={keys}>
         <div className="fav-dropdown inline">
           <button ref={button} type="button" className="fav-button" aria-label="Add a tag" aria-haspopup="true" aria-expanded={open}
             onClick={(e) => { if (open) { add([text]); close(); } else setAt(e.currentTarget.offsetLeft); }}>
@@ -54,7 +63,7 @@ export function LabelInput({ value, onChange, children }: { value: string[]; onC
                 value={text} autoFocus
                 onChange={(e) => {
                   const typed = e.target.value.split(","); // what stands before a comma is added, the rest is still being typed
-                  setText(Array.from(typed.pop() ?? "").slice(0, LONGEST).join("")); // not maxLength: that would cut a pasted list short
+                  setText(Array.from(typed.pop()?.trimStart() ?? "").slice(0, LONGEST).join("")); // not maxLength: that would cut a pasted list short
                   add(typed);
                 }}
                 onKeyDown={(e) => {

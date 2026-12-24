@@ -38,7 +38,7 @@ describe("the tag box", () => {
     expect(chips()).toEqual(["Big 4", "Own transport", "Relocate"]);
     type("Audit, relocate, Contr"); // pasted
     expect(chips(), "what stands before a comma, less what is there").toEqual(["Big 4", "Own transport", "Relocate", "Audit"]);
-    expect(box().value.trim(), "the rest is still being typed").toBe("Contr");
+    expect(box().value, "the rest is still being typed").toBe("Contr");
     onChange.mockClear();
     type("BIG 4");
     expect(screen.getByText("BIG 4 is one of theirs already.")).toBeTruthy();
@@ -83,6 +83,26 @@ describe("the tag box", () => {
     expect(chips()).toEqual(["Relocate", "Audit"]);
     expect(screen.queryByLabelText("A new tag, or one used before"), "picked: closed").toBeNull();
     expect(document.activeElement, "the cursor is back where it was").toBe(add());
+  });
+
+  it("goes through what can be picked with the arrow keys, as the browser's own list of suggestions did", async () => {
+    const { onChange } = tags(["Big 4"]);
+    fireEvent.click(add());
+    await screen.findByRole("list", { name: "Used before" });
+    type("a");
+    const press = (key: string, more = {}) => { fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more }); return document.activeElement?.textContent; };
+    expect(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp"].map((key) => press(key)), "and stops at the last")
+      .toEqual(["+ Add “a”", "Relocate", "Audit", "Audit", "Relocate"]);
+    press("ArrowUp");
+    press("ArrowUp");
+    expect(document.activeElement, "back to typing").toBe(box());
+    press("ArrowDown", { isComposing: true });
+    press("Escape", { isComposing: true });
+    expect(document.activeElement, "an input method's own keys are left to it").toBe(box());
+    press("ArrowDown");
+    press("ArrowDown");
+    fireEvent.click(document.activeElement ?? document.body); // Enter on it
+    expect(onChange.mock.calls).toEqual([[["Big 4", "Relocate"]]]);
   });
 
   it("closes on Escape adding nothing, and adds what is typed when going elsewhere on the page", () => {
