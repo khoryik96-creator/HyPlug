@@ -141,7 +141,10 @@ func TestWhatSomeoneWaitsForRunsWhileEveryOtherSlotIsBusy(t *testing.T) {
 			}
 			ran <- job.Rank
 			if job.Rank > jobqueue.RankHigh {
-				<-free
+				select {
+				case <-free:
+				case <-ctx.Done(): // the test failed
+				}
 			}
 			return nil
 		}
