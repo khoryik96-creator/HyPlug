@@ -200,7 +200,8 @@ func TestAnOwnerAppliesTheAIsCheckedFixAndEveryCompanionOfTheAgencyGetsItUntilUn
 	for i, p := range asked.Places {
 		keys[i] = p.Key
 	}
-	assert.Equal(t, []string{"hr.card"}, keys, "the places the read looked for, not those absent by design or that the companion clicks in")
+	assert.Equal(t, []string{"hr.card", "hr.cardName", "hr.cardTitle", "hr.cardPlace"}, keys,
+		"the places the read looked for and those inside them, not those absent by design or that the companion clicks in")
 	assert.Len(t, asked.Nodes, 24)
 	require.NotNil(t, asked.UseAi)
 	assert.True(t, *asked.UseAi)
