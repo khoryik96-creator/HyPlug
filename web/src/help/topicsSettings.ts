@@ -32,7 +32,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
     id: "team-roles",
     title: "Settings, team and roles",
     summary: "Invite your team, choose what each role may see and do, and set up the agency.",
-    words: "settings team invite user users staff role roles access permission permissions admin owner recruiter sourcer viewer salary visible mandatory fields dropdowns bin backup privacy pdpa audit log history who changed teammate colleague",
+    words: "settings team invite user users staff role roles access permission permissions admin owner recruiter sourcer viewer salary visible mandatory fields dropdowns bin backup privacy pdpa audit log history who changed teammate colleague linkedin companion fix trial",
     links: [
       { label: "Team", href: "#/team" },
       { label: "Roles and access", href: "#/access" },
@@ -141,6 +141,16 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "It runs in the background, also after you close the page or HyPlug is updated, and the page shows every owner and admin how far it is. Pause takes a break and Go on carries on; if another owner or admin presses Go on, the new candidates from then on are theirs. Stop ends it: those brought in stay.",
           "When it is done, the bell tells whoever started it, and the page lists who was not brought in and why. Put that right and press Bring in everyone again: only those still in the archive are tried.",
           "Everyone's CVs are read after they come in, which takes longer than bringing them in. Until a CV is read, search finds that person by name and details, not by the words in the CV.",
+        ],
+      },
+      { // last, so the parts before keep their numbers
+        heading: "LinkedIn companion",
+        needs: ["companion.actions:manage"],
+        points: [
+          "Settings › LinkedIn companion shows how its LinkedIn reads went in the last 7 days: Worked and Failed, with how many of those that worked only Coped with a changed page or were Unsure. You can also turn an action, like Connect + note, off for everyone.",
+          "When LinkedIn changes a page: choose Try a fix by itself, Only suggest a fix, or Do nothing until I ask. Tried by itself, a fix is kept only if the read works again, and taken back if not; you are told in the bell either way.",
+          "Each fix shows how it was checked. During a trial press Keep it now or Stop; one that waits for you has Apply and Dismiss; one in use has Undo. HyPlug does not try one you said no to again by itself for a month. A fix only changes where the companion looks, never what it clicks or sends.",
+          "Fixes are tried by companions from version 1.26.0: ask your team to update theirs on the same page.",
         ],
       },
     ],

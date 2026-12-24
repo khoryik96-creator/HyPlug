@@ -40,7 +40,7 @@ describe("what is said when LinkedIn could not do it", () => {
 
   it("says to sign in only when LinkedIn asks for it, and to check it when that may be why", () => {
     // The companion's own words, as its files have them now.
-    const files = ["worker.js", "reader.js", "company.js", "pdf.js"].map((f) => readFileSync(`../extension/linkedin-companion/${f}`, "utf8")).join("\n"); // tests run in web/
+    const files = ["worker.js", "readtab.js", "companyreads.js", "reader.js", "company.js", "pdf.js"].map((f) => readFileSync(`../extension/linkedin-companion/${f}`, "utf8")).join("\n"); // tests run in web/
     const said = (starts: string) => {
       const all = [...new Set([...files.matchAll(/'(LinkedIn [^'\n]+|The LinkedIn tab [^'\n]+)'/g)].map((m) => m[1] ?? "").filter((m) => m.startsWith(starts)))];
       expect(all.length, starts).toBeGreaterThan(0);

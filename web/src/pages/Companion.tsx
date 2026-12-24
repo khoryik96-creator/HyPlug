@@ -125,8 +125,9 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
         </p>
         <p className="muted small" data-testid="companion-sturdy">
           Kept working (from 1.21.0): where things are on LinkedIn&apos;s pages comes from this HyPlug server, so when LinkedIn
-          changes a page, updating the server fixes every companion. Add to HyPlug can also put the person straight onto one of
-          your open jobs: choose it under <strong>Put on a job</strong> before you click.
+          changes a page, updating the server fixes every companion; from 1.26.0 HyPlug also finds a fix by itself, checks it on
+          pages that worked and undoes it if it does not help. Add to HyPlug can also put the person straight onto one of your
+          open jobs: choose it under <strong>Put on a job</strong> before you click.
         </p>
       </section>
       {canManage && <CompanionActions />}

@@ -36,12 +36,16 @@
       of the screen when the recruiter picks it in Chrome's share window. The companion hands it to the HyPlug page,
       which records it as its own <em>Record call</em> does. The companion itself records nothing and sends nothing.</li>
     <li><strong>How its LinkedIn reads went</strong>: counts only (how many worked and how many failed, by kind of
-      page and companion version), and when a read failed, the page's outline (its tag names, ids and classes: no
-      text, names or links), so the agency can see when LinkedIn changed a page.</li>
+      page and companion version), and, when a read failed or only just coped, and now and then when one worked, a
+      <strong>private sample of the page</strong>: its layout and LinkedIn's own words ("Industry", "Follow"). Every
+      name, job title, message, number, email and link is reduced to its shape in the browser, before anything is sent
+      ("Aa·5" for a five-letter word), and checked again by the server. So the agency can see when LinkedIn changed a
+      page, and HyPlug can work out where things are now.</li>
   </ul>
-  <p><strong>Where things are on LinkedIn's pages</strong> (the CSS selectors its readers use) can come from the same
-    HyPlug server, so a LinkedIn change is fixed there for everyone. They are only used to find parts of the page,
-    each checked first, and never run as code.</p>
+  <p><strong>Where things are on LinkedIn's pages</strong> (the CSS selectors its readers use, and short lists of steps
+    from one part of the page to another) can come from the same HyPlug server, so a LinkedIn change is fixed there for
+    everyone. They are only used to find parts of the page to read, each checked first, and never run as code. What the
+    companion presses, types in or sends is never changed this way.</p>
   <p>All of it goes <strong>only to the HyPlug address the recruiter connected</strong> (their agency's own server),
     over the browser's normal connection to that page. Nothing goes to the companion's publisher or to anyone else.
     There are no analytics, no advertising and no tracking, and nothing is sold or shared.</p>
@@ -52,7 +56,7 @@
     invitation it opened the LinkedIn profile's address, the time and what happened (never the note), so no one is invited
     twice and the day's and week's counts are right; <em>Clear history</em> forgets the addresses. None of it leaves the
     browser. It also keeps the HyPlug server's last page locations and which actions the agency turned off, and the read
-    counts (and a failed page's outline) until that server takes them. Removing the companion removes them.</p>
+    counts (with their private page samples) until that server takes them. Removing the companion removes them.</p>
 
   <h2>What it never does</h2>
   <ul>

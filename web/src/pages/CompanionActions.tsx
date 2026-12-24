@@ -12,6 +12,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { formatWhen, timeAgo } from "../labels";
 import { companionActionsKey, companionActionsQuery, readName } from "./companionReads";
 import { LinkedInChanged } from "./LinkedInChanged";
+import { SelfHealSetting } from "./SelfHealSetting";
 
 type Action = Schemas["CompanionAction"];
 
@@ -56,6 +57,7 @@ export function CompanionActions() {
         {set.isError && <p className="error" role="alert">{set.error.message}</p>}
       </section>
       <LinkedInChanged />
+      <SelfHealSetting />
       <Reads reads={data.reads} version={data.pageLocationsVersion} />
     </>
   );
@@ -72,14 +74,15 @@ function Reads({ reads, version }: { reads: Schemas["CompanionReadCount"][]; ver
     <section className="panel" aria-labelledby="companion-reads">
       <h3 id="companion-reads">How its LinkedIn reads went (last 7 days)</h3>
       <p className="muted small">
-        Counts only, from everyone&apos;s companion. A read that keeps failing means LinkedIn changed that page: whoever runs
-        this server fixes the page locations it serves (version {version}), or you apply a fix the AI suggested above, and every
-        companion uses them, with no new companion.
+        Counts only, from everyone&apos;s companion. A read that keeps failing means LinkedIn changed that page: HyPlug fixes it as
+        chosen above, or whoever runs this server fixes the page locations it serves (version {version}), and every companion uses
+        them, with no new companion. Coped: it worked only by the companion&apos;s own second way of looking, so the page has changed.
+        Unsure: it worked, but what was read did not look right.
       </p>
       {reads.length === 0 ? <p className="muted">No reads reported yet.</p> : (
         <div className="table-wrap">
           <table className="companion-reads">
-            <thead><tr><th>Read</th><th>Worked</th><th>Failed</th><th>Companion</th><th>Last failed</th><th><span className="visually-hidden">Page outline</span></th></tr></thead>
+            <thead><tr><th>Read</th><th>Worked</th><th>Coped</th><th>Unsure</th><th>Failed</th><th>Companion</th><th>Last failed</th><th><span className="visually-hidden">Page outline</span></th></tr></thead>
             <tbody>
               {reads.map((r) => {
                 const key = `${r.read}-${r.companionVersion}`;
@@ -88,6 +91,8 @@ function Reads({ reads, version }: { reads: Schemas["CompanionReadCount"][]; ver
                   <tr key={key} className={failing ? "failing" : undefined}>
                     <td>{readName(r.read)}</td>
                     <td>{r.worked}</td>
+                    <td>{r.rescued || "—"}</td>
+                    <td>{r.doubted || "—"}</td>
                     <td>{r.failed}{failing && <span className="companion-failing"> · failing</span>}</td>
                     <td>{r.companionVersion}</td>
                     <td>{r.lastFailedAt ? <span title={formatWhen(r.lastFailedAt)}>{timeAgo(r.lastFailedAt)}</span> : "—"}</td>

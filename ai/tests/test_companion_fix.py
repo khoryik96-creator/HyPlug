@@ -17,6 +17,7 @@ from hiringplug_ai.contracts import (
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import Deps, companion_fix
 from hiringplug_ai.jobs import companion_fix_kinds as kinds
+from hiringplug_ai.jobs.companion_fix_page import Page
 from hiringplug_ai.providers import Completion, ProviderError
 
 FIX = "cfx_01jbz6w0m0k8q9x2r3s4t5v6w7"
@@ -50,10 +51,7 @@ PAGE = [
 ]
 PLACES = [
     {"key": "hr.card", "selectors": ["li.reusable-search__result-container", ".entity-result"]},
-    {
-        "key": "hr.toolbar",
-        "selectors": ['[componentkey="SearchResults_SearchResultsFilterBar"]', '[role="toolbar"]'],
-    },
+    {"key": "search.primary", "selectors": ['main [role="list"]']},
 ]
 
 
@@ -93,19 +91,23 @@ def answered(
     return got, ai
 
 
-def test_a_gone_place_gets_new_selectors_checked_on_the_sample_the_old_kept_after_them() -> None:
+def test_a_gone_place_gets_new_selectors_checked_on_the_sample_the_old_kept_before_them() -> None:
     got, ai = answered(
         {"hr.card": ['[componentkey^="SearchResults_card_"][role="listitem"]', "div.nothing-here"]}
     )
     assert got.outcome == CompanionFixOutcome.proposed
-    assert [p.model_dump() for p in got.proposals] == [
+    assert [p.model_dump(mode="json", exclude_none=True) for p in got.proposals] == [
         {
             "key": "hr.card",
+            # Those in use find nothing here: they stay first, a page still drawn the old way reads as before.
             "selectors": [
-                '[componentkey^="SearchResults_card_"][role="listitem"]',
                 "li.reusable-search__result-container",
                 ".entity-result",
+                '[componentkey^="SearchResults_card_"][role="listitem"]',
             ],
+            "confidence": "medium",
+            "source": "ai",
+            "results": [{"sample": "page", "kind": "failed", "passed": True, "found": 10}],
             "foundBefore": 0,
             "foundAfter": 10,
         }
@@ -113,7 +115,9 @@ def test_a_gone_place_gets_new_selectors_checked_on_the_sample_the_old_kept_afte
     assert (got.inputTokens, got.outputTokens, got.model) == (900, 60, "fake-model")
     _, user = ai.calls[0]
     assert "hr.card" in user
-    assert "hr.toolbar" not in user, "only the place that finds nothing is asked about"
+    asked, _, rest = user.partition("Places still found")
+    assert "search.primary" not in asked, "only the place that finds nothing is asked about"
+    assert "search.primary" in rest, "one still found is somewhere to start from"
     assert 'componentkey="SearchResults_card_0"' in user, "the AI reads the sample"
 
 
@@ -138,7 +142,7 @@ def test_one_unreadable_selector_drops_the_whole_suggestion() -> None:
 
 def test_when_every_place_still_finds_something_the_ai_is_not_asked() -> None:
     places = [
-        {"key": "hr.toolbar", "selectors": ['[role="toolbar"]']},
+        {"key": "search.primary", "selectors": ['[role="list"]']},
         {"key": "hr.card", "selectors": ['[role="listitem"]']},
     ]
     got, ai = answered({}, job(places=places))
@@ -170,7 +174,7 @@ def test_an_ai_that_fails_or_answers_nonsense_is_said() -> None:
 
 
 def test_the_sample_rebuilt_as_a_page_keeps_its_nesting() -> None:
-    soup = companion_fix.soup_of(job().nodes)
+    soup = Page(id="p", kind="failed", nodes=job().nodes).soup
     assert len(soup.select("main > div[role=list] > div[role=listitem]")) == 10
     assert len(soup.select("div.b9rkva p.t1a2b")) == 10, "class names as classes"
     assert len(soup.select('[aria-label*="current companies" i]')) == 1
@@ -273,7 +277,7 @@ def test_a_place_whose_selectors_find_only_something_else_is_gone_and_the_ai_ask
     assert got.outcome == CompanionFixOutcome.no_safe_fix, "not 'nothing missing': it finds cards, not names"
     assert len(ai.calls) == 1
     assert "hr.cardName" in ai.calls[0][1]
-    assert "hr.cardNested" not in ai.calls[0][1].split("The page now:")[0], (
+    assert "hr.cardNested" not in ai.calls[0][1].split("Places still found")[0], (
         "the cards still are what they were"
     )
 
@@ -313,9 +317,16 @@ def test_each_kind_refuses_something_else() -> None:
         ),
         ("two lines in a card", title, ['[role="listitem"] p']),
         ("a line outside the cards", title, ["main > div > p"]),
-        ("a region found ten times", {"key": "hr.toolbar", "selectors": [".gone"]}, ['[role="listitem"]']),
-        ("a list item around a button", {"key": "search.pageButton", "selectors": [".gone"]}, ["li"]),
-        ("a label for a box to type in", {"key": "hr.locationField", "selectors": [".gone"]}, ["label"]),
+        (
+            "a region found ten times",
+            {"key": "search.primary", "selectors": [".gone"]},
+            ['[role="listitem"]'],
+        ),
+        (
+            "a list item around a button",
+            {"key": "profile.publicLink", "selectors": [".gone"]},
+            ["li"],
+        ),
         (
             "a name that is no link to a profile",
             {"key": "hr.cardName", "selectors": ['.x a[href*="/in/"]']},
@@ -331,44 +342,44 @@ def test_each_kind_refuses_something_else() -> None:
             node("label", 1, "Add a location"),
         ]
         page = [{k: v for k, v in n.items() if v is not None} for n in page]
-        got, _ = answered(
-            {place["key"]: sels},
-            job(nodes=page, places=[{"key": "hr.card", "selectors": ['[role="listitem"]']}, place]),
-        )
+        cards = [] if place["key"] == "hr.card" else [{"key": "hr.card", "selectors": ['[role="listitem"]']}]
+        got, _ = answered({place["key"]: sels}, job(nodes=page, places=[*cards, place]))
         assert got.proposals == [], name
         assert got.outcome == CompanionFixOutcome.no_safe_fix, name
 
 
-def test_a_control_and_a_field_of_their_kind_pass() -> None:
+def test_a_control_of_its_kind_passes_and_what_the_companion_clicks_is_never_asked_about() -> None:
     page = [
         node("main", 0),
         node("nav", 1),
         node("button", 2, "2", aria_label="Page 2"),
-        node("input", 1, placeholder="Add a location"),
+        node("a", 1, "Public profile", href="/in/*"),
     ]
-    got, _ = answered(
+    pinned = [
+        {"key": "search.pageButton", "selectors": ["ul button.gone"]},
+        {"key": "hr.locationField", "selectors": ["input.gone"]},
+        {"key": "messages.fileButton", "selectors": ["button.gone"]},
+    ]
+    got, ai = answered(
         {
+            "profile.publicLink": ['nav ~ a[href*="/in/"]'],
             "search.pageButton": ['button[aria-label^="Page "]'],
-            "hr.locationField": ['input[placeholder="Add a location"]'],
         },
-        job(
-            nodes=page,
-            places=[
-                {"key": "search.pageButton", "selectors": ["ul button.gone"]},
-                {"key": "hr.locationField", "selectors": ["input.gone"]},
-            ],
-        ),
+        job(nodes=page, places=[{"key": "profile.publicLink", "selectors": ["a.gone"]}, *pinned]),
     )
-    assert sorted(p.key for p in got.proposals) == ["hr.locationField", "search.pageButton"]
+    assert [p.key for p in got.proposals] == ["profile.publicLink"], "nothing that is pressed is ever changed"
+    assert not any(str(p["key"]) in ai.calls[0][1] for p in pinned), "nor named to the AI"
+    got, ai = answered({}, job(nodes=page, places=pinned))
+    assert (got.outcome, ai.calls) == (CompanionFixOutcome.nothing_missing, [])
 
 
 def test_every_page_location_has_a_kind_and_each_kind_is_explained() -> None:
-    table = json.loads(LOCATIONS.read_text(encoding="utf-8"))["find"]
-    assert sorted(table) == sorted(kinds.KINDS), "a new place needs its kind in companion_fix_kinds.KINDS"
-    for key in table:
+    table = json.loads(LOCATIONS.read_text(encoding="utf-8"))
+    assert sorted({**table["find"], **table["recipes"]}) == sorted(kinds.KINDS)
+    for key in kinds.KINDS:
         assert kinds.kind_of(key) == "any" or kinds.says(key), key
     for key, parents in kinds.PARENTS.items():
-        assert kinds.kind_of(key) in ("name", "line"), key
+        assert kinds.kind_of(key) in ("name", "line") or key == "hr.person.link", key
         assert all(kinds.kind_of(p) == "card" for p in parents), key
 
 

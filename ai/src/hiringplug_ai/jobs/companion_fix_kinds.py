@@ -15,7 +15,9 @@ title, place, "Connect", mutual connections) as the person's name. Now:
 
 A name or line found inside a result card (hr.cardName in hr.card...) must be in one, one per card. A place
 whose old selectors end on a link to a profile or a company (a[href*="/in/"]) keeps finding such links: the
-read takes the address from it.
+read takes the address from it. Since 1.264.0 each place's kind is the one its table gives it
+(companion_fix_table), the companion checks the same as it reads (findcheck.js), and what a place expects
+beside its kind (a name's words, a link, never the side column) is in companion_fix_expect.
 """
 
 from __future__ import annotations
@@ -25,83 +27,9 @@ from collections.abc import Mapping, Sequence
 
 from bs4 import Tag
 
-KINDS: dict[str, str] = {
-    "access.captcha": "any",
-    "search.primary": "region",
-    "search.card.standard": "card",
-    "search.card.lite": "card",
-    "search.card.recruiter": "card",
-    "search.cardName": "name",
-    "search.pageList": "region",
-    "search.next": "control",
-    "search.pagination": "region",
-    "search.pageButton": "control",
-    "recruiter.keywords": "field",
-    "profile.topCard": "region",
-    "profile.publicLink": "control",
-    "profile.name": "name",
-    "job.panel": "region",
-    "job.title": "name",
-    "job.company": "name",
-    "job.location": "line",
-    "job.description": "region",
-    "job.descriptionAnywhere": "region",
-    "job.posted": "any",  # a <time> or a <meta>: no words to check
-    "job.postedAgo": "line",
-    "job.workspace": "region",
-    "job.about": "region",
-    "job.verified": "any",
-    "job.notHeader": "any",
-    "jobs.list": "region",
-    "jobs.scroller": "region",
-    "jobs.pagination": "region",
-    "jobs.nextButton": "control",
-    "jobs.activePage": "control",
-    "jobs.modernCard": "card",
-    "jobs.modernCardFor": "card",
-    "jobs.card": "card",
-    "jobs.cardTitle": "name",
-    "jobs.cardCompany": "name",
-    "jobs.cardLocation": "line",
-    "jobs.header": "region",
-    "jobs.locationField": "field",
-    "company.header": "region",
-    "company.primary": "region",
-    "company.card": "card",
-    "company.cardNested": "card",
-    "company.cardName": "name",
-    "company.cardSubtitle": "line",
-    "company.notResults": "any",
-    "hr.toolbar": "region",
-    "hr.popover": "any",
-    "hr.locationField": "field",
-    "hr.card": "card",
-    "hr.cardNested": "card",
-    "hr.cardName": "name",
-    "hr.cardTitle": "line",
-    "hr.cardPlace": "line",
-    "experience.section": "region",
-    "experience.details": "region",
-    "experience.detailsTop": "any",
-    "experience.emptyAnchor": "any",
-    "experience.legacy": "region",
-    "experience.card": "any",  # a company's card holds its roles' cards
-    "experience.legacyCard": "any",
-    "experience.caption": "line",
-    "experience.roleDates": "line",
-    "experience.legacyCaption": "line",
-    "pdf.clickable": "any",
-    "pdf.elsewhere": "any",
-    "pdf.menuItem": "control",
-    "messages.link": "control",
-    "messages.fileButton": "control",
-    "messages.card": "card",
-    "messages.fileName": "name",
-    "messages.bubble": "region",
-    "messages.thread": "region",
-    "messages.bubbleTitle": "name",
-    "messages.title": "name",
-}
+from . import companion_fix_table as table
+
+KINDS: dict[str, str] = {key: place["kind"] for key, place in table.PLACES.items()}
 
 # What each kind is, as the AI is told it beside each place.
 SAYS: dict[str, str] = {
@@ -115,8 +43,12 @@ SAYS: dict[str, str] = {
 
 # The result cards a name or line is found in, one per card.
 CARDS = ("hr.card", "hr.cardNested")
+IN_A_CARD = (
+    *("hr.cardName", "hr.cardTitle", "hr.cardPlace"),
+    *("hr.person.first", "hr.person.link", "hr.person.name", "hr.person.title", "hr.person.place"),
+)
 PARENTS: dict[str, tuple[str, ...]] = {
-    **dict.fromkeys(("hr.cardName", "hr.cardTitle", "hr.cardPlace"), CARDS),
+    **dict.fromkeys(IN_A_CARD, CARDS),
     **dict.fromkeys(("company.cardName", "company.cardSubtitle"), ("company.card", "company.cardNested")),
     "search.cardName": ("search.card.standard", "search.card.lite", "search.card.recruiter"),
     **dict.fromkeys(
@@ -151,6 +83,7 @@ BLOCKS = {
 BLOCK_ROLES = {"list", "listitem", "dialog"}
 LINES = {"p", "h1", "h2", "h3", "h4", "h5", "h6"}
 MOST_WORDS = {"name": 16, "line": 60}
+NAME_CHARS = 100  # LinkedIn's own limit for a company's name: one of many short words is still a name
 PRESS_TAGS = {"a", "button", "input", "select", "textarea", "summary"}
 PRESS_ROLES = {"button", "link", "menuitem", "tab", "option", "checkbox", "radio", "switch"}
 FIELD_TYPES = {"", "text", "search", "email", "tel", "url"}
@@ -176,16 +109,28 @@ def _words(el: Tag) -> int:
     return len(el.get_text(" ", strip=True).split())
 
 
-def _a_line(el: Tag, most: int) -> bool:
+def _only_words(el: Tag) -> bool:
+    """A list item holding words and nothing else is a line (LinkedIn's town of a job card is one)."""
+    return el.name == "li" and not _role(el) and el.find(True) is None
+
+
+def chars(el: Tag) -> int:
+    """How many characters its words have: a sample's shape ("Aa·5") as many as it says."""
+    said = " ".join(el.get_text(" ").split())
+    return len(table.SHAPE.sub(lambda m: "a" * int(m.group().split("·")[1]), said))
+
+
+def a_line(el: Tag, most: int = MOST_WORDS["line"], most_chars: int = 0) -> bool:
     if (
-        el.name in BLOCKS
+        (el.name in BLOCKS and not _only_words(el))
         or _role(el) in BLOCK_ROLES
         or el.select_one(PRESSABLE)
         or el.select_one(NOT_IN_A_LINE)
     ):
         return False
     lines = sum(1 for d in el.find_all(True) if d.name in LINES) + (el.name in LINES)
-    return lines <= 1 and 1 <= _words(el) <= most
+    n = _words(el)
+    return lines <= 1 and n >= 1 and (n <= most or chars(el) <= most_chars)
 
 
 def _pressable(el: Tag) -> bool:
@@ -204,7 +149,7 @@ def element_fits(key: str, el: Tag) -> bool:
     """Whether one element found for the place is its kind of thing (on its own)."""
     kind = kind_of(key)
     if kind in MOST_WORDS:
-        return _a_line(el, MOST_WORDS[kind])
+        return a_line(el, MOST_WORDS[kind], NAME_CHARS if kind == "name" else 0)
     if kind == "card":
         return len(el.select("[role=listitem]")) < 2  # one holding two results is the list
     if kind == "control":
@@ -257,12 +202,14 @@ def _nearest(el: Tag, among: set[int]) -> int | None:
     return None
 
 
-def fits(key: str, found: Sequence[Tag], old: Sequence[str], cards: Sequence[Tag] = ()) -> bool:
-    """Whether everything a suggestion finds for the place is its kind of thing: each element, and all of them
-    together (no card inside another, a few regions, one name or line in each result card)."""
-    link = link_of(old)
-    if not found or not all(element_fits(key, el) and _same_link(el, link) for el in found):
-        return False
+def same_link(key: str, el: Tag, old: Sequence[str]) -> bool:
+    """Whether the element is the kind of link the place's own selectors all end on, when they all do."""
+    return _same_link(el, link_of(table.FIND.get(key) or old))
+
+
+def together(key: str, found: Sequence[Tag], cards: Sequence[Tag] = ()) -> bool:
+    """Whether what is found is right together: no card inside another, a few regions, one name or line in
+    each result card."""
     kind = kind_of(key)
     ids = {id(el) for el in found}
     if kind in ("card", "region") and any(_nearest(el, ids) is not None for el in found):
@@ -276,9 +223,9 @@ def fits(key: str, found: Sequence[Tag], old: Sequence[str], cards: Sequence[Tag
     return True
 
 
-def some_fit(key: str, found: Sequence[Tag] | None) -> bool:
-    """Whether a place's selectors still find its kind of thing: any element of it (else it is gone)."""
-    return bool(found) and any(element_fits(key, el) for el in found or ())
+def alike(key: str) -> list[str]:
+    """The other places that find the same results as this one, each its own part of them."""
+    return [k for k in next((g for g in PARENTS.values() if key in g), ()) if k != key]
 
 
 def cards_for(key: str, found: Mapping[str, Sequence[Tag] | None]) -> list[Tag]:
