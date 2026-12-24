@@ -1,7 +1,7 @@
 package app_test
 
 // An import writes everyone first, then their notes, then their files:
-// nobody is brought in between (1.261.0), or they would be a candidate
+// nobody is brought in between (1.262.0), or they would be a candidate
 // without their notes and résumé for good. Made-up people only.
 
 import (

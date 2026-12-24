@@ -4,7 +4,7 @@ package jobadder
 // along: their fields, pay, files and the notes about no one else go, and
 // the row stays emptied, keyed by their JobAdder id, so that running the
 // import again leaves them out instead of bringing them back. That is so of
-// the people brought in as them, and (1.261.0) of those still in the archive
+// the people brought in as them, and (1.262.0) of those still in the archive
 // who are them, whichever way the candidate had come in: bringing everyone
 // in would bring back someone who asked to be removed.
 

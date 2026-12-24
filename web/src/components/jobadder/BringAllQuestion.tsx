@@ -1,4 +1,4 @@
-// Asked once before Bring in everyone starts (1.261.0): how many, what it
+// Asked once before Bring in everyone starts (1.262.0): how many, what it
 // does with them, whose they will be, how long and how much room it takes,
 // and what is wiser first. Every number is the server's, read when it opens.
 // Cancel, Escape and closing the page start nothing.

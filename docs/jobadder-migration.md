@@ -109,7 +109,7 @@ or create), copies their notes and résumés and links the archive row to the
 candidate. Imported dates never send an email or start an automation,
 reminder or invoice (see [features](features.md#3-candidates)).
 
-**Who they are** (1.261.0). JobAdder's emails are shared more often than
+**Who they are** (1.262.0). JobAdder's emails are shared more often than
 HyPlug's: a family, an office, a job board's address, or one made up to fill
 the field (`noemail@…`). So the same email or LinkedIn profile is the same
 person unless the names are clearly two people's (Mei Tan and Arif Rahman;
@@ -122,7 +122,7 @@ same goes for JobAdder's own duplicates. Someone in HyPlug's **Bin** is not
 brought in beside themselves: refused with why (`CANDIDATE_IN_BIN`), and
 joined once restored.
 
-**Which résumés** (1.261.0). A profile holds four CVs, so the newest come
+**Which résumés** (1.262.0). A profile holds four CVs, so the newest come
 along, by JobAdder's dates (one without a date last); the older ones, and one
 larger than HyPlug takes, stay on the archive page, which the candidate's CV
 tab links to. Each CV is placed by its own date (`document.id`, as a note's,
@@ -150,10 +150,10 @@ undone. Deleted for good from the Bin, their archive row is emptied for good
 too (`erased_at`: record, pay, notes only about them and their files gone,
 the file contents removed from storage), so they are not found or brought in
 again and a later run leaves them out ("deleted for good in HyPlug"); a
-placement about them keeps the name JobAdder gave. Since 1.261.0 that is also
+placement about them keeps the name JobAdder gave. Since 1.262.0 that is also
 so of someone still in the archive who is that candidate by the rules above
 (added by hand, by a CV or by applying), unless another candidate is them too.
-Someone deleted for good before 1.261.0, or before the import, cannot be
+Someone deleted for good before 1.262.0, or before the import, cannot be
 recognised: HyPlug kept nothing to know them by, and they come in as new.
 
 ## Implemented: clients, jobs, placements and invoices (1.196.0, part 2 of 2)
@@ -269,7 +269,7 @@ one); applications and the reconciliation report below are not built.
   and a name that agrees) are listed on each other's page ("Also in JobAdder
   as …"). Bringing one in brings the others in too, as the same candidate:
   their notes (once each) and files are added, the candidate's empty fields
-  are filled from each (its accepted CV fixes too, 1.261.0), and each record
+  are filled from each (its accepted CV fixes too, 1.262.0), and each record
   is linked to it. Whoever is found only by what the second one knew (its
   phone) comes along too.
 - **Bringing many in.** From the list, the people ticked, or everyone the
@@ -457,7 +457,7 @@ until all are found by meaning. Scans and photos take longer (OCR). A CV
 uploaded meanwhile was read within 0.4 to 1.0 seconds, and the time the AI took
 to answer.
 
-## Implemented: Bring in everyone (1.261.0)
+## Implemented: Bring in everyone (1.262.0)
 
 One press brings everyone left in the archive into HyPlug, in the background:
 `GET/POST /v1/jobadder/bring-all`, `/plan`, `/{runId}/pause`, `/resume`,

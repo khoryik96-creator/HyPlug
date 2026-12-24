@@ -1,4 +1,4 @@
-// Bring in everyone (1.261.0): everyone left in the JobAdder archive brought
+// Bring in everyone (1.262.0): everyone left in the JobAdder archive brought
 // into HyPlug by one press of an owner or admin, in the background. What the
 // page asks the server, how often it looks again, and the words it says it
 // in. The parts are BringAll (which of them shows), BringAllQuestion (asked

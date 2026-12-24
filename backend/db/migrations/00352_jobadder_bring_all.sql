@@ -1,4 +1,4 @@
--- Bring in all (1.261.0; jobadder, documents, candidates, notifications,
+-- Bring in all (1.262.0; jobadder, documents, candidates, notifications,
 -- integrations modules and the job queue): everyone left in the JobAdder
 -- archive brought into HyPlug in one run, in the background.
 --

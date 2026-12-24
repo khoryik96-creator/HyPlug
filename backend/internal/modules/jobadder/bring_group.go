@@ -5,7 +5,7 @@ package jobadder
 // clearly different name, or the same phone and a name that agrees) is one
 // candidate. Bringing one in brings the others not brought in yet into the
 // same candidate, in the same transaction: what the one brought in lacks is
-// filled from them before anyone asks who it is (1.261.0: so that whoever
+// filled from them before anyone asks who it is (1.262.0: so that whoever
 // comes later with the other's phone is found to be them too), their notes
 // (a note about both copied once) and résumés are added, and their archive
 // rows open the candidate ("Brought into HyPlug").

@@ -1,6 +1,6 @@
 package app_test
 
-// What goes wrong while Bring in all runs (1.261.0): people refused, files
+// What goes wrong while Bring in all runs (1.262.0): people refused, files
 // missing, a server killed, another batch, a full disk. Made-up people only.
 
 import (

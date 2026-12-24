@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// JobadderRun is a Bring in all (the JobAdder archive, 1.261.0) that ended
+// JobadderRun is a Bring in all (the JobAdder archive, 1.262.0) that ended
 // or paused without the user doing it.
 type JobadderRun struct {
 	ID, Status            string // done, stopped or paused

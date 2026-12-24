@@ -27,7 +27,7 @@ export async function findArchive(q: string, limit: number): Promise<Schemas["Jo
   return unwrap(await api.GET("/v1/jobadder/people", { params: { query: { q, limit } } }));
 }
 
-/** The records someone in HyPlug came from (1.261.0). */
+/** The records someone in HyPlug came from (1.262.0). */
 export async function recordsOf(candidateId: string): Promise<ArchiveFound[]> {
   return unwrap(await api.GET("/v1/jobadder/people", { params: { query: { candidateId } } })).items;
 }

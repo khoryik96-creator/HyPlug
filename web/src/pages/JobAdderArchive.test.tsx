@@ -126,7 +126,7 @@ describe("more ticked than one bring-in takes (1.206.2)", () => {
   });
 });
 
-describe("Bring in everyone (1.261.0)", () => {
+describe("Bring in everyone (1.262.0)", () => {
   const all = (permissions: Permission[]) => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
       path === "/v1/jobadder/bring-all" ? { run: null } : path === "/v1/jobadder/bring-all/plan" ? plan() : { items: [NURUL], more: false, next: null }))) as never);

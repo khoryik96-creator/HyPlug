@@ -16,7 +16,7 @@
 //	import*.go      hp jobadder-import (internal/export reads MigratorX's export)
 //	service.go      use cases: one transaction each, rules + storage + audit
 //	bring.go        Bring into HyPlug (bring_group.go: with JobAdder's own duplicates; bring_batch.go: many at once)
-//	bring_all*.go   Bring in all (1.261.0): everyone left in the archive, in one run in the background
+//	bring_all*.go   Bring in all (1.262.0): everyone left in the archive, in one run in the background
 //	holding.go      hp jobadder-import -archive-only's hold and hp jobadder-release
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)

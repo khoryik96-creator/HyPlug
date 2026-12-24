@@ -121,7 +121,7 @@ ORDER BY n.noted_at DESC NULLS LAST, n.id DESC;
 
 -- A person's files and their notes' files (the reader's documents:read
 -- decides). Each half reads its own index: an OR of the two read every file
--- of the archive for each person (140 ms of 80,000's, 1.261.0).
+-- of the archive for each person (140 ms of 80,000's, 1.262.0).
 -- name: JobadderPersonFiles :many
 SELECT f.id, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.meta, f.storage_key, f.imported_at
 FROM jobadder_file f

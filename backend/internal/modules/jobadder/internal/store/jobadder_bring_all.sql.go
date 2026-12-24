@@ -180,7 +180,7 @@ const countJobadderToBring = `-- name: CountJobadderToBring :one
 SELECT count(*)::int FROM jobadder_person WHERE candidate_id IS NULL AND erased_at IS NULL
 `
 
-// Bring in all (1.261.0), owned by the jobadder module: everyone left in the
+// Bring in all (1.262.0), owned by the jobadder module: everyone left in the
 // archive brought into HyPlug in one run. Run inside a tenant-scoped
 // transaction.
 func (q *Queries) CountJobadderToBring(ctx context.Context) (int32, error) {

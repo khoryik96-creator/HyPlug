@@ -1,6 +1,6 @@
 package app_test
 
-// Bring in all (1.261.0): everyone left in the JobAdder archive in one run,
+// Bring in all (1.262.0): everyone left in the JobAdder archive in one run,
 // through the real API, queue and database. Made-up people only.
 
 import (

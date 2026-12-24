@@ -1,6 +1,6 @@
 package app
 
-// Bring in all (1.261.0) beyond the jobadder module: the bell tells whoever
+// Bring in all (1.262.0) beyond the jobadder module: the bell tells whoever
 // started it that it ended or paused, and the hourly upkeep sees that a run
 // under way has its job.
 

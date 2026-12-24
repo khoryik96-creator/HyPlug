@@ -33,7 +33,7 @@ func SameName(a, b string) bool {
 }
 
 // AnotherName reports whether two names are clearly two people's, for two
-// with one email address or LinkedIn profile (1.261.0): that already says
+// with one email address or LinkedIn profile (1.262.0): that already says
 // they may be one person, so a short form ("Ben" for Benjamin) and a common
 // first part alone ("Siti" for Siti Aminah) are no other name here. A name
 // not known is none.

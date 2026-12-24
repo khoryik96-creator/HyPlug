@@ -463,9 +463,9 @@ phone (either number), email (either, any case) or LinkedIn profile, the same
 name, a name at least 60% alike (as a candidate's page warns), and the pairs
 the duplicate check put on the list to review (with how the newer one came
 in; "same email in JobAdder" for someone brought in from the archive without
-the email this one has, 1.261.0). It shows 200 at a time, the surest first (a
+the email this one has, 1.262.0). It shows 200 at a time, the surest first (a
 shared phone, email or profile, then the same name, then a name alike;
-1.261.0, as thousands brought in at once would bury them), each kind newest
+1.262.0, as thousands brought in at once would bury them), each kind newest
 first. What matches is marked on both sides. **Merge into
 this one** on the one to keep merges the other into them (the merge above);
 **Not the same person** takes the pair off the list for good
@@ -521,7 +521,7 @@ fields filled (a role that may not change candidates is refused, naming
 them); otherwise a new candidate is made. Someone with the email, LinkedIn or
 phone of a candidate with clearly another name (a family's, an office's or a
 made-up address) is a candidate of their own, without that email, and the two
-are put on Possible duplicates (1.261.0; an email or LinkedIn joined them
+are put on Possible duplicates (1.262.0; an email or LinkedIn joined them
 before). Someone in the Bin is refused, saying so. Their notes come over
 as notes (the first line says "From JobAdder", what kind, who and the day
 written; dated the day they are brought in) and their newest résumés, by
@@ -613,7 +613,7 @@ JobAdder ×N** when JobAdder kept them more than once; their page lists those
 records ("Also in JobAdder as"), and bringing one in brings them all in as
 one candidate. Those with `candidates:create` bring in the people ticked, or
 all matching (up to 200), in the background, with a summary of those made,
-joined and refused (and why). **Bring in everyone** (owners and admins, 1.261.0)
+joined and refused (and why). **Bring in everyone** (owners and admins, 1.262.0)
 brings everyone left in the archive in with one press, on the same page
 (Import, then The archive). It first asks, with how many, how long, the room
 it takes on the disk and in all the backups kept, résumés not checked yet and
@@ -3304,7 +3304,7 @@ the ad you are viewing, and AI-suggested titles.
   counts, the pipeline), where it can be restored; then it is deleted for good
   with its CVs, notes, pipeline entries and what the AI assistant said about
   it (and its applications), and a candidate from the JobAdder archive too,
-  however they came into HyPlug (1.261.0). Deleting a company asks about its
+  however they came into HyPlug (1.262.0). Deleting a company asks about its
   contacts and jobs: move them to another company you choose, or delete them
   with it. A record with a placement is never deleted (placements and invoices
   are money records). Deleting, restoring and the final deletion are recorded

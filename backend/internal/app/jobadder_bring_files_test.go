@@ -1,7 +1,7 @@
 package app_test
 
 // Which résumés come along when someone is brought in from the JobAdder
-// archive, and where they go among the candidate's (1.261.0): the newest, by
+// archive, and where they go among the candidate's (1.262.0): the newest, by
 // their dates there; what a person added here stays the newest. Made-up
 // people and files only.
 

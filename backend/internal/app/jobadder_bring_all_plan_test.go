@@ -1,7 +1,7 @@
 package app_test
 
 // What the question before Bring in everyone says, and whose the new
-// candidates are (1.261.0): only résumés HyPlug takes count as still to be
+// candidates are (1.262.0): only résumés HyPlug takes count as still to be
 // checked and as room needed, the nightly backups all count, and everyone who
 // owns some of them is named. Made-up people and files only.
 

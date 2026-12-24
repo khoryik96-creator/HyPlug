@@ -267,7 +267,7 @@ describe("importing from Excel", () => {
   });
 });
 
-describe("the way to the JobAdder archive (1.261.0)", () => {
+describe("the way to the JobAdder archive (1.262.0)", () => {
   it("is on Import for those who may check its CVs", () => {
     renderWithClient(<ImportPage permissions={["candidates:create", "jobadder.cv_check:manage"]} />);
     const panel = screen.getByRole("region", { name: "JobAdder archive" });

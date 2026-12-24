@@ -810,7 +810,7 @@ type JobadderPersonFilesRow struct {
 
 // A person's files and their notes' files (the reader's documents:read
 // decides). Each half reads its own index: an OR of the two read every file
-// of the archive for each person (140 ms of 80,000's, 1.261.0).
+// of the archive for each person (140 ms of 80,000's, 1.262.0).
 func (q *Queries) JobadderPersonFiles(ctx context.Context, personID string) ([]JobadderPersonFilesRow, error) {
 	rows, err := q.db.Query(ctx, jobadderPersonFiles, personID)
 	if err != nil {

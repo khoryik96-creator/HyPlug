@@ -38,7 +38,7 @@ it("shows each pair side by side with why, marking what matches", async () => {
   expect(within((pairs[1] as HTMLElement)).getByRole("link", { name: "Mei Tan" }).className).toContain("dupe-same");
 });
 
-// Brought in from the archive without the email someone else here has (1.261.0): their own side shows none.
+// Brought in from the archive without the email someone else here has (1.262.0): their own side shows none.
 it("says the email is JobAdder's when it is why someone from the archive is on the list", async () => {
   vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [{ a: side({ id: "cand_e", fullName: "Mei Tan", email: "family@example.test" }),
     b: side({ id: "cand_f", fullName: "Arif Rahman" }), reasons: ["same_email"], via: "jobadder" }] }));

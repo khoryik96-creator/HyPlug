@@ -1,4 +1,4 @@
-// On a candidate's CV tab (1.261.0): the JobAdder record they came from, where
+// On a candidate's CV tab (1.262.0): the JobAdder record they came from, where
 // what did not come along is (older CVs, salary, the files of their notes).
 // Shown only for someone from the archive, to those who may open it.
 import { useQuery } from "@tanstack/react-query";

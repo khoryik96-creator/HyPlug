@@ -2,7 +2,7 @@ package candidates
 
 // Who someone of an archive is, as they are brought in (archive_bring.go):
 // the one duplicate check, except that the same email or LinkedIn profile
-// with a clearly different name (AnotherName) is someone else (1.261.0): a
+// with a clearly different name (AnotherName) is someone else (1.262.0): a
 // family, an office or a job board shares an address, and an old system has
 // made-up ones (noemail@...). A wrong merge mixes two people's CVs and
 // details, with no undo, and bringing everyone in does it unseen. They are a

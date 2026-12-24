@@ -1,6 +1,6 @@
 package jobadder
 
-// An import and Bring into HyPlug, one at a time (1.261.0). An import writes
+// An import and Bring into HyPlug, one at a time (1.262.0). An import writes
 // the people first, then their notes, then their files: someone brought in
 // between would be a candidate without their notes and résumé for good, as
 // nobody is brought in twice. So the import holds everyone while it writes

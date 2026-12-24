@@ -25,7 +25,7 @@ x-module:
       description: "Read the JobAdder archive's résumés with HyPlug's CV reader before anyone is brought in, and review what they fix (1.206.0): JobAdder's names, titles, employers and locations set beside the CV's."
       roles: [owner, admin]
     jobadder.bring_all:manage:
-      description: "Bring everyone left in the JobAdder archive into HyPlug in one run (1.261.0): see it, start it, pause it, go on and stop it (bringing people in needs candidates:create too)."
+      description: "Bring everyone left in the JobAdder archive into HyPlug in one run (1.262.0): see it, start it, pause it, go on and stop it (bringing people in needs candidates:create too)."
       roles: [owner, admin]
     jobadder.transfer:manage:
       description: "Settings › JobAdder import: make and revoke Send to HyPlug codes for MigratorX, see what it sent, and run the import, the contacts' sorting and the release on the job queue."
@@ -91,7 +91,7 @@ x-module:
       queue: core
       payload: JobadderBringAllJob
       priority: lowest
-      description: "Bring everyone left in the archive into HyPlug (1.261.0), the most recently active first, one at a time as the owner or admin who started it (or pressed Go on): a short slice, then the same job again after whatever else waits; it steps aside for anyone's own work, and while an import writes people, notes and files (Go worker)."
+      description: "Bring everyone left in the archive into HyPlug (1.262.0), the most recently active first, one at a time as the owner or admin who started it (or pressed Go on): a short slice, then the same job again after whatever else waits; it steps aside for anyone's own work, and while an import writes people, notes and files (Go worker)."
     jobadder.cv_extract:
       queue: ai
       payload: JobadderCvExtractJob
@@ -130,7 +130,7 @@ paths:
         duplicate check's rules (1.205.0): the same email, LinkedIn profile
         or phone and a name that agrees (inHyplug), or one of them with
         another name (a possible match). With candidateId: only the records
-        that someone in HyPlug came from, on their CV tab (1.261.0). show
+        that someone in HyPlug came from, on their CV tab (1.262.0). show
         keeps only those not in HyPlug yet (new), those in HyPlug already
         (in_hyplug) or the possible matches (possible): the archive is read
         a page at a time until enough are found, at most 2,000 people a
@@ -1270,7 +1270,7 @@ components:
       properties:
         runId: { type: string }
 
-    # --- Bring in all: everyone left in the archive, in one run (1.261.0) ---
+    # --- Bring in all: everyone left in the archive, in one run (1.262.0) ---
     JobadderBringRunStatus:
       type: string
       enum: [queued, running, paused, stopped, done]

@@ -1,4 +1,4 @@
-// How far Bring in everyone is (1.261.0), for every owner and admin: x of y,
+// How far Bring in everyone is (1.262.0), for every owner and admin: x of y,
 // made, joined and not brought in, about how long is left, who started it and
 // whose the new candidates are, and Pause, Go on and Stop (asked once). The
 // server goes on without this page; with the server out of reach it says so.

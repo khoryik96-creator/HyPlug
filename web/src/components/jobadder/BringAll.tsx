@@ -1,4 +1,4 @@
-// Bring in everyone (1.261.0), on the JobAdder archive's page, for owners and
+// Bring in everyone (1.262.0), on the JobAdder archive's page, for owners and
 // admins, apart from the ones ticked and the 200 found (BringMany): the
 // button with how many are left, how far a run is (for every owner and admin,
 // whoever started it, in any browser, also the next day), and how the last

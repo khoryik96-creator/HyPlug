@@ -1,6 +1,6 @@
 package jobadder
 
-// Bring in all (1.261.0): everyone left in the archive brought into HyPlug
+// Bring in all (1.262.0): everyone left in the archive brought into HyPlug
 // by one press of an owner or admin, in the background. A run (one at a time
 // a company) walks the archive, the most recently active first, and brings
 // each person in exactly as Bring into HyPlug brings one, in a transaction

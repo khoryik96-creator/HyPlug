@@ -52,7 +52,7 @@ type ownFile struct {
 
 // bringFiles keeps the person's résumés as the candidate's CVs, the newest
 // first while the profile has room, each in the place its date in JobAdder
-// gives it among theirs (1.261.0: before, the first by file name, each the
+// gives it among theirs (1.262.0: before, the first by file name, each the
 // newest of all once added); the rest stay on the archive page. The free
 // rules read them (1.254.15: bringing people over uses no paid AI); what the
 // AI answered about the one read in the archive is given back, and what it

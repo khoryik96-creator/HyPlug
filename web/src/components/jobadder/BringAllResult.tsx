@@ -1,4 +1,4 @@
-// How the last Bring in everyone went (1.261.0): the totals, and who was not
+// How the last Bring in everyone went (1.262.0): the totals, and who was not
 // brought in with why, until the next one starts.
 import { formatWhen } from "../../labels";
 import { type BringRun, endedText } from "./bringEveryone";

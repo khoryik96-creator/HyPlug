@@ -1,4 +1,4 @@
-// Who Bring in everyone did not bring in, and why (1.261.0): a page at a
+// Who Bring in everyone did not bring in, and why (1.262.0): a page at a
 // time, read only once opened. Their names open their archive page, where one
 // person can be brought in after what was wrong is put right.
 import { useInfiniteQuery } from "@tanstack/react-query";

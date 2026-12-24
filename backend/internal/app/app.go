@@ -322,7 +322,7 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	} else if n > 0 {
 		d.Logger.Info("checks for new possible candidates queued", "companies", n)
 	}
-	// A Bring in all under way that lost its job goes on (1.261.0).
+	// A Bring in all under way that lost its job goes on (1.262.0).
 	if n, err := keepBringAllGoing(ctx, d, m); err != nil {
 		if ctx.Err() == nil {
 			d.Logger.Warn("Bring in all runs not all seen to", "error", err, "queued", n)

@@ -24,7 +24,7 @@ import "../components/jobadder/archive.css";
 const PAGE = 50;
 const SHOWS: [ArchiveShow, string][] = [["all", "All"], ["new", "Not in HyPlug yet"], ["in_hyplug", "Already in HyPlug"], ["possible", "Possible match"]];
 
-/** canBringAll: owners and admins, who may also bring in everyone at once (BringAll, 1.261.0). */
+/** canBringAll: owners and admins, who may also bring in everyone at once (BringAll, 1.262.0). */
 export function JobAdderArchive({ canBring, canBringAll = false }: { canBring: boolean; canBringAll?: boolean }) {
   const [typed, setTyped] = useState(() => hashParam("q"));
   const [show, setShow] = useState<ArchiveShow>("all");
