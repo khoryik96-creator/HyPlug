@@ -19,10 +19,24 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.260.4
+## 1.261.9
 
 - Outlook: in the docked mail panel, the box behind an imported CV's green tick was cut off, with only the last word of the candidate's name to read. It now shows whole at any width, for the last file too and on a phone. So do Move to, More actions, the reactions and the names of the small buttons.
 - Pressing anywhere else, or Escape, closes these boxes. What to check: dock your mail, open an email whose CV you imported and press the tick; the whole name shows, and pressing it opens the candidate.
+
+## 1.261.5
+
+- Recorded English calls write towns in Singapore and Malaysia as they were said, such as Tampines, Yishun, Ang Mo Kio and Nilai, and no longer make a number out of a part of the name.
+- A rude word that HyPlug only misheard no longer gets into the text. Where it cannot tell what was said instead, it writes "…" for you to fill in. What to check: the towns in your next few calls.
+
+## 1.261.2
+
+- Everything you wait for stays quick while a big JobAdder import runs, even with 100,000 CVs in line: the words of a recorded call, a CV you drop in, a question to Bola, emails and searches. Before, each of them slowed down as the line grew.
+
+## 1.261.0
+
+- English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.
+- The red bar says how much of the call is still to be read ("About 3 minutes of the call left to read"). You can open other pages of HyPlug meanwhile, or press Save on a call page and it saves once the call is read.
 
 ## 1.260.1
 

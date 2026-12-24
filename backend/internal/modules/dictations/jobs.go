@@ -39,13 +39,15 @@ func (s *Service) saveTranscribed(ctx context.Context, tx pgx.Tx, job jobqueue.J
 		}
 		text = nil
 	}
-	var seconds *float64
+	got := outcome{status: status, text: text, why: why, readSeconds: asFloat64(in.ReadSeconds),
+		keep: status == "failed" && in.Temporary != nil && *in.Temporary}
 	if v, err := in.Seconds.Get(); err == nil {
-		f := float64(v)
-		seconds = &f
+		got.seconds = asFloat64(&v)
 	}
-	keep := status == "failed" && in.Temporary != nil && *in.Temporary
-	return s.finish(ctx, tx, in.DictationId, status, text, why, seconds, keep)
+	if in.Reader != nil {
+		got.reader = new(string(*in.Reader))
+	}
+	return s.finish(ctx, tx, in.DictationId, got)
 }
 
 // transcribeDead handles a dictation.transcribe job given up: the recording
@@ -56,8 +58,39 @@ func (s *Service) transcribeDead(ctx context.Context, tx pgx.Tx, job jobqueue.Jo
 	if err := job.Decode(&in); err != nil {
 		return nil //nolint:nilerr // an invalid job names no dictation to mark
 	}
-	why := gaveUp
-	return s.finish(ctx, tx, in.DictationId, "failed", nil, &why, nil, !DeadForGood(job.LastError))
+	return s.finish(ctx, tx, in.DictationId, unread(job))
+}
+
+// whisperDead handles a dictation.whisper job given up: the words the fast
+// reader heard (unsure of them) stand; without any, as transcribeDead.
+func (s *Service) whisperDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	var in api.DictationWhisperJob
+	if err := job.Decode(&in); err != nil {
+		return nil //nolint:nilerr // an invalid job names no dictation to mark
+	}
+	text := Tidy(in.Text)
+	if text == nil {
+		return s.finish(ctx, tx, in.DictationId, unread(job))
+	}
+	return s.finish(ctx, tx, in.DictationId, outcome{status: "done", text: text, seconds: asFloat64(in.Seconds),
+		reader: new(string(api.DictationReaderParakeet)), readSeconds: asFloat64(in.ReadSeconds)})
+}
+
+// unread is how a reading given up on every attempt ended.
+func unread(job jobqueue.Job) outcome {
+	return outcome{status: "failed", why: new(gaveUp), keep: !DeadForGood(job.LastError)}
+}
+
+// outcome is how a reading ended.
+type outcome struct {
+	status    string  // done or failed
+	text, why *string // the words, or why there are none
+	seconds   *float64
+	// What read it (api.DictationReader) and how long that took.
+	reader      *string
+	readSeconds *float64
+	// It failed for a passing reason: the recording is kept to read again.
+	keep bool
 }
 
 // finish records how a reading ended and deletes the recording (after the
@@ -65,7 +98,7 @@ func (s *Service) transcribeDead(ctx context.Context, tx pgx.Tx, job jobqueue.Jo
 // failed for a passing reason, and the recording is kept to read again (the
 // worker's hourly upkeep deletes it after an hour if nobody does). Only a
 // part of a recorded call (keep) is kept: nothing else is ever read again.
-func (s *Service) finish(ctx context.Context, tx pgx.Tx, id, status string, text, why *string, seconds *float64, keep bool) error {
+func (s *Service) finish(ctx context.Context, tx pgx.Tx, id string, got outcome) error {
 	q := store.New(tx)
 	row, err := q.LockDictation(ctx, id)
 	if database.IsNoRows(err) {
@@ -77,16 +110,24 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, id, status string, text
 	if row.Status != "reading" {
 		return nil // already answered (a job run twice)
 	}
-	if keep && row.Keep && row.StorageKey != nil {
-		return q.FailDictationKeepingRecording(ctx, store.FailDictationKeepingRecordingParams{ID: id, Error: why})
+	if got.keep && row.Keep && row.StorageKey != nil {
+		return q.FailDictationKeepingRecording(ctx, store.FailDictationKeepingRecordingParams{ID: id, Error: got.why})
 	}
-	if err := q.FinishDictation(ctx, store.FinishDictationParams{ID: id, Status: status, Text: text, Error: why, Seconds: seconds}); err != nil {
+	if err := q.FinishDictation(ctx, store.FinishDictationParams{ID: id, Status: got.status, Text: got.text, Error: got.why,
+		Seconds: got.seconds, Reader: got.reader, ReadSeconds: got.readSeconds}); err != nil {
 		return err
 	}
 	if row.StorageKey != nil {
 		_ = s.files.Delete(*row.StorageKey) // the row no longer refers to it either way
 	}
 	return nil
+}
+
+func asFloat64(v *float32) *float64 {
+	if v == nil {
+		return nil
+	}
+	return new(float64(*v))
 }
 
 func nullableString(n interface{ Get() (string, error) }) *string {

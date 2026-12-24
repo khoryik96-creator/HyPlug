@@ -149,7 +149,7 @@ unit and integration tests, and the wiring. See
   start as a role that could bypass isolation. The Python worker's role can
   only call the job-queue functions; it cannot read candidate tables. Workers
   download files through short-lived signed links, never with storage keys;
-  a link opens its file only while an AI job carrying it waits or runs
+  a link opens its file only while an AI job carrying it runs
   (`job_file_link_live()`), so one copied out of a payload or a log is spent
   once its job is done.
 - **Audit trail.** Every change records who, what, when and the request ID.
@@ -250,7 +250,25 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   (`HP_WORKER_CONCURRENCY`, `HP_AI_CONCURRENCY`), each slot holding its own
   leases, so one slow job (a webhook to a slow server, a long AI call) does
   not hold up the rest. On the AI queue only one general slot takes upkeep and
-  an import's work, upkeep first, so people's own finds a slot free.
+  an import's work, upkeep first, so people's own finds a slot free. The Go
+  worker has one slot more that takes only what someone waits for on screen
+  (`Worker.Urgent`, 1.261.2): a call's words are filed while every other slot
+  brings people in. The API and the Go worker may each open 16 database
+  connections at least (`minConnections` in `internal/app`, which counts them
+  against PostgreSQL's 100); `pool_max_conns` in `HP_DATABASE_URL` sets
+  another number.
+- **As quick with 100,000 waiting as with none** (1.261.2, migration 00351).
+  Each function of the queue reads only what it is about: a claim the first
+  jobs of each rank (or kind) and the running ones, the link check and the end
+  of jobs whose worker died the running ones, the count of paid AI under way
+  (`job_ai_inflight`) that alone. Each has a partial index of just that. Two
+  carry a condition that is always true (`attempts >= 0`,
+  `max_attempts >= 1`) and that only their own queries repeat: PostgreSQL's
+  figures may be of a moment when nothing waited, any index of waiting jobs
+  then looks empty, and one that did not fit was read from end to end. A new
+  query on waiting jobs names one of these indexes the same way, and joins
+  `TestWhatTheQueueCostsDoesNotGrowWithWhatWaits`; a new paid AI kind goes
+  into the function and its index `job_paid_ai_idx` alike.
 - **Nothing personal left behind.** A finished job's payload (CV text,
   details read from CVs, PDFs) is emptied when it completes; finished and
   dead jobs are deleted after 30 days (the Go worker prunes every hour).

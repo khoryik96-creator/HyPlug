@@ -25,6 +25,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "claim.read_receipt": "Reading a claim's receipt",
   "claim.receipt_read": "Filling in a claim from its receipt",
   "dictation.transcribe": "Reading a recording into text (dictation)",
+  "dictation.whisper": "Reading a recording with Whisper (Malay, Chinese, or words not made out)",
   "dictation.transcribed": "Keeping the text read from a recording",
   "dictation.sort": "Sorting a call's notes into its sections (AI, or roughly without it)",
   "dictation.sorted": "Keeping a call's sorted notes",

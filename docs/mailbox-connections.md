@@ -329,7 +329,7 @@ as read/unread** as icons named in tooltips; **Reply**, **Reply all** and
 imported CV's, **Move to**, **More actions**, the reactions) show whole however
 narrow the pane is: the pane and its list cut off what runs out of them, so
 `usePaneBox.ts` places each against the window, inside the pane, above its
-button near the lower edge (1.260.4). A press elsewhere or Escape closes one.
+button near the lower edge (1.261.9). A press elsewhere or Escape closes one.
 
 New messages, replies and forwards are written with HyPlug's email tools:
 **templates** (use one: it goes above the quoted message, and fills the subject

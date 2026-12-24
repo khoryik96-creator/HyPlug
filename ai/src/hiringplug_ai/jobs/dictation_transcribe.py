@@ -1,140 +1,114 @@
-"""dictation.transcribe: read a recording into text with the speech model on
-the server, and send the text (or why not) back to Go. What was said is
-never logged."""
+"""dictation.transcribe: read a recording into text on the server, and send
+the text (or why not) back to Go. English is read by the fast reader
+(dictation/parakeet.py), in about a second a piece, the Malay and Chinese
+words in between too; the rest goes on to Whisper's own line
+(dictation.whisper, dictation_whisper.py): Malay and Chinese recordings, what
+the fast reader broke on or made hardly anything of and, when the small model
+for those words is not there, what it is unsure of, with the words it heard,
+which stand when Whisper does not begin on them in time. So several calls at
+once are read as they are spoken. Without the fast reader (off, or not
+installed) Whisper reads every recording here. What was said is never logged."""
 
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
-from types import TracebackType
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from ..contracts import DictationTranscribedJob, DictationTranscribeJob, JobKind
+from ..contracts import (
+    DictationLanguage,
+    DictationReader,
+    DictationTranscribeJob,
+    DictationWhisperJob,
+    JobKind,
+)
+from ..dictation.audio import opened
 from ..dictation.engine import TooLate
-from ..queue import FollowUp
+from ..dictation.parakeet import Heard, Parakeet
+from ..queue import AI_QUEUE, FollowUp
+from . import dictation_whisper
+from .dictation_answer import MAX_RECORDING_BYTES, KeptAlive, answer, passed_over, read_answer
 
 if TYPE_CHECKING:
     from . import Deps
 
 log = logging.getLogger(__name__)
 
-RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wiring.py
-
-NOT_SET_UP = (
-    "Dictation is not set up on this server (no speech model): type it for now, and tell your administrator."
-)
-MAX_RECORDING_BYTES = 10 * 1024 * 1024
-# Reached after its sender stopped waiting (readBy): not fetched or read, so a
-# backlog nobody waits for is passed in moments and new recordings are read.
-TOO_LATE = "Not read in time: the speech reader was busy. Speak it again, or type it."
-# The job's lease is renewed this often while it is read (a reading in full
-# arithmetic says nothing for longer than the lease).
-KEEP_ALIVE_SECONDS = 30.0
-
-
-class KeptAlive:
-    """Renews a job's lease every `every` seconds while it is worked on (a
-    reading may say nothing for minutes). A lease lost meanwhile (another
-    worker took the job) is raised at the next alive() and on leaving."""
-
-    def __init__(self, keep: Callable[[], None], every: float = KEEP_ALIVE_SECONDS) -> None:
-        self._keep = keep
-        self._every = every
-        self._done = threading.Event()
-        self.lost: BaseException | None = None
-        self._thread = threading.Thread(target=self._run, name="dictation-lease", daemon=True)
-
-    def _run(self) -> None:
-        while not self._done.wait(self._every):
-            try:
-                self._keep()
-            except Exception as e:  # noqa: BLE001 # kept to raise in the job's own thread
-                self.lost = e
-                return
-
-    def alive(self) -> None:
-        """Renews it now (as each stretch is read), or raises the lease lost meanwhile."""
-        if self.lost is not None:
-            raise self.lost
-        self._keep()
-
-    def __enter__(self) -> KeptAlive:
-        self._thread.start()
-        return self
-
-    def __exit__(
-        self, kind: type[BaseException] | None, value: BaseException | None, tb: TracebackType | None
-    ) -> None:
-        self._done.set()
-        self._thread.join()
-        if kind is None and self.lost is not None:
-            raise self.lost
+# How long unsure words wait for Whisper to begin reading them again: longer,
+# and the call would fall behind for them.
+READ_AGAIN_SECONDS = 60
 
 
 def run(
     payload: DictationTranscribeJob, deps: Deps, now: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> list[FollowUp]:
-    dictation = payload.dictationId
+    for_whisper = DictationWhisperJob.model_validate(payload.model_dump())
+    fast = deps.parakeet()
+    if fast is None:
+        return dictation_whisper.run(for_whisper, deps, now)
+    if payload.readBy is not None and now() > payload.readBy:
+        return passed_over(payload.dictationId)
+    if payload.language != DictationLanguage.en:
+        # One step less urgent than English read again: that waits a minute at most.
+        return [_to_whisper(for_whisper, later=1)]
+    if not fast.usable:
+        return [_to_whisper(for_whisper)]
+    return _read_fast(fast, for_whisper, deps, now)
 
-    def too_late() -> bool:
-        return payload.readBy is not None and now() > payload.readBy
 
-    def passed() -> list[FollowUp]:
-        log.info("recording passed over: its sender stopped waiting", extra={"dictation_id": dictation.root})
-        # Kept by the API (temporary): the browser asks for it again.
-        return [_answer(dictation, None, None, TOO_LATE, temporary=True)]
+def _read_fast(
+    fast: Parakeet, job: DictationWhisperJob, deps: Deps, now: Callable[[], datetime]
+) -> list[FollowUp]:
+    started = time.monotonic()
 
-    if too_late():
-        return passed()
-    engine = deps.dictation()
-    if engine is None:
-        return [_answer(dictation, None, None, NOT_SET_UP)]
-    with KeptAlive(deps.keep_alive) as lease:
-        data = deps.download(payload.downloadUrl, min(deps.max_download_bytes, MAX_RECORDING_BYTES))
+    def began() -> None:  # its turn has come
+        nonlocal started
+        if job.readBy is not None and now() > job.readBy:
+            raise TooLate
         started = time.monotonic()
+
+    with KeptAlive(deps.keep_alive):
+        data = deps.download(job.downloadUrl, min(deps.max_download_bytes, MAX_RECORDING_BYTES))
+        audio, seconds, why = opened(data, job.maxSeconds)
+        if why is not None:
+            return [answer(job.dictationId, seconds=seconds, error=why)]
         try:
-            read = engine.read(
-                data,
-                payload.language.value,
-                payload.hints,
-                payload.maxSeconds,
-                lease.alive,
-                too_late=too_late,
-            )
+            heard = fast.read(audio, began)
         except TooLate:  # waited for its turn past its sender's wait
-            return passed()
+            return passed_over(job.dictationId)
+        except Exception:  # its own error, never the words heard
+            log.exception(
+                "the fast English reader broke: Whisper reads it",
+                extra={"dictation_id": job.dictationId.root},
+            )
+            return [_to_whisper(job)]
     took = time.monotonic() - started
+    if heard.sure or not _whisper_reads(deps):
+        return read_answer(job.dictationId, DictationReader.parakeet, heard.text, seconds, read_seconds=took)
     log.info(
-        "recording read",
-        extra={
-            "dictation_id": dictation.root,
-            "seconds": read.seconds,
-            "read": read.error is None,
-            "chars": len(read.text or ""),
-            # How long it took, and for how long a recording: over 1 the
-            # server reads slower than people speak, and a call falls behind.
-            "read_ms": int(took * 1000),
-            "speed": round(took / read.seconds, 2) if read.seconds else None,
-        },
+        "recording to be read again by Whisper",
+        extra={"dictation_id": job.dictationId.root, "seconds": seconds, "read_ms": int(took * 1000)},
     )
-    return [_answer(dictation, read.text, read.seconds, read.error)]
+    return [_to_whisper(_again(job, heard, seconds, took, now()))]
 
 
-def _answer(  # type: ignore[no-untyped-def]
-    dictation, text: str | None, seconds: float | None, error: str | None, *, temporary: bool = False
-) -> FollowUp:
-    """The answer to Go; temporary: failed for a passing reason (the recording is kept to read again)."""
-    return FollowUp(
-        queue=RESULT_QUEUE,
-        kind=JobKind.dictation_transcribed,
-        payload=DictationTranscribedJob(
-            dictationId=dictation,
-            text=(text or "")[:20000] or None,
-            error=(error or "")[:500] or None,
-            seconds=seconds,
-            temporary=True if temporary else None,
-        ),
-    )
+def _whisper_reads(deps: Deps) -> bool:
+    """Whether Whisper is there, checked and reading right on this processor."""
+    whisper = deps.dictation()
+    return whisper is not None and whisper.usable and whisper.ready.is_set()
+
+
+def _again(
+    job: DictationWhisperJob, heard: Heard, seconds: float | None, took: float, now: datetime
+) -> DictationWhisperJob:
+    job = job.model_copy(update={"seconds": seconds, "readSeconds": round(took, 3)})
+    if not heard.text:  # nothing made out of speech: Whisper reads it whenever it can
+        return job
+    by = now + timedelta(seconds=READ_AGAIN_SECONDS)
+    return job.model_copy(update={"text": heard.text[:20000], "readAgainBy": by})
+
+
+def _to_whisper(job: DictationWhisperJob, later: int = 0) -> FollowUp:
+    return FollowUp(queue=AI_QUEUE, kind=JobKind.dictation_whisper, payload=job, later=later)
