@@ -278,7 +278,8 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   // (Settings) or has a problem, so a save it stops says why where it can be seen.
   const foldedOpen = FOLDED.some((k) => fs.mandatory("company", k) || errors[COMPANY_PATHS[k]] !== undefined);
   const details = <>
-    <IndustryPicker required={fs.mandatory("company", "industry")} value={form.industrySelections} legacy={form.industry} onChange={(industrySelections, industry) => { setForm((f) => ({ ...f, industrySelections, industry })); }} />
+    <IndustryPicker required={fs.mandatory("company", "industry")} value={form.industrySelections} legacy={form.industry} error={errors[COMPANY_PATHS.industry] ?? errors[COMPANY_PATHS.industrySelections]}
+      onChange={(industrySelections, industry) => { setForm((f) => ({ ...f, industrySelections, industry })); }} />
     <Field label={req("Size", "size")} error={errors[COMPANY_PATHS.size]}>
       <select value={form.size} onChange={(e) => { set("size", e.target.value as CompanyFormState["size"]); }}>
         <option value="">—</option>

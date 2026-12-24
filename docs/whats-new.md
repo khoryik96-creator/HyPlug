@@ -23,6 +23,11 @@ number is not the top one here.
 
 - Double-click Bola's chat to fold it to its small bar at the bottom: on its top, or on any empty place in it. One click on the bar opens it again, with what you were typing still there. A double-click on a word still picks the word, so you can copy it.
 
+## 1.261.14
+
+- Industries take one line in every form now: press the box and pick from your favourites, or open an industry for its subindustries, or type (banking, f&b, packaging). Names are short, Banking instead of Financial Services / FSI – Banking; rest the mouse on one for the full name.
+- What to check: edit a client. With several industries, press one's name for Make current, × takes it out. + Add on a candidate's Details opens the same list and stays open, so you can pick several; the star keeps one at the top for you.
+
 ## 1.261.13
 
 - A job on a candidate's Jobs tab is much shorter: its buttons stand together beside "Move to…", and the offer is one line with its pencil and Record placement.

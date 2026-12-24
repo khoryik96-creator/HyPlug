@@ -25,13 +25,6 @@
 .multi-row { display: flex; align-items: center; gap: 0.15rem; }
 .multi-row > label { flex: 1; min-width: 0; }
 
-/* The industry picker: starred industries as quick ticks, and a star per row. */
-.industry-favourites { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.4rem 0; }
-.industry-favourites > small { color: var(--muted); font-weight: 600; margin-right: 0.2rem; }
-.industry-favourites .chip { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
-.industry-option > label { display: flex; gap: 0.5rem; align-items: flex-start; flex: 1; min-width: 0; cursor: pointer; font-weight: 400; }
-.industry-option .fav-star { margin-left: auto; }
-
 /* My settings › My dropdowns. */
 .my-dropdowns { max-width: 980px; }
 .fav-section { margin-top: 1rem; }
