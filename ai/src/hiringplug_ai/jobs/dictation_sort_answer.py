@@ -88,7 +88,12 @@ def placed(
     def put(value: Any, box: str) -> None:
         if isinstance(value, dict):
             for name, inside in value.items():
-                put(inside, box_of(name, box))
+                home = box_of(name, box)
+                # A name of the AI's own is a heading: kept only when it has a
+                # number itself, or a yes or no under it says nothing alone.
+                if home == box and ("⟨" in name or isinstance(inside, bool)):
+                    put(name, home)
+                put(inside, home)
         elif isinstance(value, list):
             for one in value:
                 put(one, box)

@@ -718,13 +718,7 @@ OpenAI-compatible chat API, international endpoint, thinking off). A job without
 servers): `HP_AI_PROVIDER` (off / openai_compatible), `HP_AI_PROVIDER_URL`,
 `HP_AI_PROVIDER_KEY` (never logged or printed), `HP_AI_MODEL`,
 `HP_AI_TIMEOUT_SECONDS` (`HP_AI_LONG_TIMEOUT_SECONDS` for CV Studio's whole-CV
-answers). `aiprovider.check` sends a provider a tiny request
-when a company saves a key and reports back as `aiprovider.checked`, with the
-check's own `checkId`, who asked (`askedBy`) and the tokens it used: Go counts
-them in the company's AI use (`provider_check`), once per check. Paid
-requests are sent again only on 429/529; provider error texts (which can echo
-part of a key) are replaced by fixed messages. See
-[features.md](features.md#35-ai-assistant-sidebar--off-until-an-ai-provider-is-set-up).
+answers).
 
 DeepSeek renamed its fast model to `deepseek-flash` and takes the older names
 only for now, so both ways to it send the new name for an older one that a
@@ -744,6 +738,14 @@ keys it asked for, first the one its answer is known by, which no object
 inside the answer has. A job never reads an AI's JSON in a way of its own;
 `ai/tests/test_job_answers.py` puts every such job through the same shapes:
 add a new one to its table.
+
+`aiprovider.check` sends a provider a tiny request
+when a company saves a key and reports back as `aiprovider.checked`, with the
+check's own `checkId`, who asked (`askedBy`) and the tokens it used: Go counts
+them in the company's AI use (`provider_check`), once per check. Paid
+requests are sent again only on 429/529; provider error texts (which can echo
+part of a key) are replaced by fixed messages. See
+[features.md](features.md#35-ai-assistant-sidebar--off-until-an-ai-provider-is-set-up).
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 

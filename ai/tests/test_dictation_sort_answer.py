@@ -56,6 +56,12 @@ def sort(said: str, kind: str = "call") -> DictationSortedJob:
             id="a section and a key of the AI's own",
         ),
         pytest.param(
+            '{"sections": {"Team of ⟨2⟩": "- Leads them.", "Notes": "- Drives."}, "Can travel": true}',
+            {},
+            "Team of ⟨2⟩\n- Leads them.\n- Drives.\nCan travel\ntrue",
+            id="a heading that says something itself",
+        ),
+        pytest.param(
             '{"sections": {"rfl": "- No growth.",\n"- Long hours."}, "other": "- Has a cat.", "- Drives." }',
             {"rfl": "- No growth.\n- Long hours."},
             "- Has a cat.\n- Drives.",
