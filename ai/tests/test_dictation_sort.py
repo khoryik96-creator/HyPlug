@@ -4,7 +4,7 @@ its sections by the AI, in the recruiter's words."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from hiringplug_ai.contracts import DictationNotesKind, DictationSortedJob, DictationSortJob, JobKind
 from hiringplug_ai.extraction import DEFAULT_LIMITS
@@ -34,6 +34,17 @@ def job() -> DictationSortJob:
     )
 
 
+def figures(asked: str) -> list[str]:
+    """What the AI was given for the numbers of the notes, in their order."""
+    return re.findall(r"⟨[^⟨⟩]+⟩", asked)
+
+
+def copied(reply: str, asked: str) -> str:
+    """The reply of an AI that copies: ⟨n⟩ in it is what the n-th number was sent as."""
+    sent = figures(asked)
+    return re.sub(r"⟨(\d+)⟩", lambda m: sent[int(m[1]) - 1], reply)
+
+
 @dataclass
 class FakeProvider:
     reply: Completion | ProviderError
@@ -43,7 +54,7 @@ class FakeProvider:
         self.calls.append((system, user))
         if isinstance(self.reply, ProviderError):
             raise self.reply
-        return self.reply
+        return replace(self.reply, text=copied(self.reply.text, user))
 
 
 def deps(ai: FakeProvider | None) -> Deps:
@@ -82,8 +93,9 @@ def test_the_notes_are_sorted_into_the_sections_asked_for() -> None:
     assert "pull factor" in system
     assert "never add, summarise, reword or translate" in system
     assert "- rfl: RFL" in user
-    assert NOTES in user
-    assert "⟨1⟩" in user, "the numbers were placeholders before the notes were queued"
+    sent = user.split("Notes:\n")[1]
+    assert re.sub(r"⟨[a-z]\d⟩", "#", sent) == re.sub(r"⟨\d⟩", "#", NOTES), "a code for each number"
+    assert not re.search(r"⟨\d", user), "nothing the AI could go on counting"
 
 
 def test_an_unreadable_answer_or_a_failure_says_why_and_counts_its_tokens() -> None:
@@ -164,7 +176,7 @@ def test_a_screening_call_is_noted_in_full_not_oversimplified() -> None:
     assert dictation_sort.budget(payload) == 6000, "room for full notes of a long call"
     short = payload.model_copy(update={"text": call[:8000]})
     assert dictation_sort.budget(short) >= 3000, "a shorter call gets room for full notes too"
-    assert "⟨1⟩ people for ⟨2⟩ years" in system, "the example keeps numbers as placeholders"
+    assert "⟨a0⟩ people for ⟨a9⟩ years" in system, "the example keeps numbers as codes"
     assert not re.search(r"\b\d+ (people|years)", system), "a bare figure would teach the AI to write its own"
     request = dictation_sort.prompt(payload)
     assert "at most about 8,000 characters" in request, "a screening call's notes are saved in 10,000"
@@ -213,7 +225,7 @@ def test_a_call_with_a_clients_contact_is_sorted_into_its_own_sections() -> None
     assert [s.key for s in got.sections] == ["needs", "how_they_hire"]
     ((system, _, _),) = ai.calls
     assert "client's contact" in system, "a contact's call is not taken for a candidate's"
-    assert "fees" in system, "fees are numbers too, kept as placeholders"
+    assert "fees" in system, "fees are numbers too, kept as codes"
     assert "client's contact" in dictation_sort.SYSTEM
 
 
@@ -264,5 +276,5 @@ def test_a_note_said_aloud_is_written_as_notes_without_sections() -> None:
     assert "the recruiter's own open questions and things to do" in system  # a note's questions are kept
     assert "small talk and questions" not in system
     assert "never write a figure yourself" in system
-    assert user == "Said:\nuh so spoke to siti at acme, they want ⟨1⟩ CVs by friday"
+    assert re.fullmatch(r"Said:\nuh so spoke to siti at acme, they want ⟨[a-z]\d⟩ CVs by friday", user)
     assert "Sections" not in user
