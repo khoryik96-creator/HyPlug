@@ -60,6 +60,11 @@ def right(asked: str) -> str:
     return copied(answer, asked) if "Notes:" in asked else "Said."
 
 
+def wrong(asked: str) -> str:
+    """One figure mistyped: the AI is asked once more (dictation_sort.noted)."""
+    return right(asked).replace("⟩k", "9⟩k")
+
+
 @dataclasses.dataclass(frozen=True)
 class Provider:
     """An AI that answers in these ways, one after the other (then the last again)."""
@@ -141,12 +146,14 @@ def test_a_result_that_was_in_already_is_not_counted_twice(
 def test_a_job_taken_by_another_worker_tells_what_it_spent(db: Database) -> None:
     def taken_meanwhile(asked: str) -> str:
         execute(db, "UPDATE job SET locked_by = 'another' WHERE status = 'running'")
-        return right(asked)
+        return wrong(asked)
 
-    with at_work(db, Provider((taken_meanwhile,))):
+    ai = Provider((taken_meanwhile, right))
+    with at_work(db, ai):
         queued(db, SORT, notes())
         until(lambda: bool(results(db)))
     assert results(db) == {"ai.attempt_spent": 1}, "the result is the other worker's to give"
+    assert len(ai.limits) == 1, "and no second answer is paid for"
 
 
 def claimed_by(shared: Queue, db: Database) -> ClaimedJob:
@@ -173,7 +180,7 @@ def test_a_result_is_handed_in_for_a_while_and_holds_up_no_other(
             raised.append(exc)
 
     began = time.monotonic()
-    one = threading.Thread(target=hand_in)
+    one = threading.Thread(target=hand_in, daemon=True)
     one.start()
     time.sleep(0.2)
     shared.extend(claimed, 40)  # as another job's thread does
@@ -187,7 +194,9 @@ def test_a_result_is_handed_in_for_a_while_and_holds_up_no_other(
     shared.close()
 
 
-def test_a_lease_that_cannot_be_renewed_now_stops_no_step(db: Database) -> None:
+def test_a_lease_that_cannot_be_renewed_now_stops_no_step(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
     wire = Wire(db["ai"])
     shared = Shared(wire.url, "pytest/lane")
     claimed = claimed_by(shared, db)
@@ -195,6 +204,15 @@ def test_a_lease_that_cannot_be_renewed_now_stops_no_step(db: Database) -> None:
     shared.extend(claimed, 40)  # nothing raised: most of the lease is left
     wire.mend()
     shared.extend(claimed, 40)
+
+    def says_goodbye(self: Queue, claimed: ClaimedJob, lease_seconds: int) -> None:
+        raise psycopg.errors.AdminShutdown("terminating connection due to administrator command")
+
+    with monkeypatch.context() as told:
+        told.setattr(Queue, "extend", says_goodbye)
+        shared.extend(claimed, 40)
+    assert shared._conn is not None
+    assert shared._conn.closed, "the next use connects anew, though this one did not look lost yet"
     execute(db, "UPDATE job SET locked_by = 'another' WHERE id = %s", claimed.id)
     with pytest.raises(LeaseLostError):  # but another worker's job is not worth paying for
         shared.extend(claimed, 40)
@@ -232,13 +250,11 @@ def test_each_job_has_one_time_for_all_it_asks(db: Database) -> None:
 
 
 def test_a_second_answer_shares_the_time_and_both_are_counted(db: Database) -> None:
-    """The figures of the first do not fit: the AI is asked once more (dictation_sort.noted)."""
-
-    def garbled(asked: str) -> str:
+    def wrong_and_cut_off(asked: str) -> str:
         cut_off(db)  # so its lease cannot be renewed before the second is asked for
-        return right(asked).replace("⟩k", "9⟩k")
+        return wrong(asked)
 
-    ai = Provider((garbled, right))
+    ai = Provider((wrong_and_cut_off, right))
     with at_work(db, ai):
         one = queued(db, SORT, notes())
         until(lambda: state(db, one)[0] == "done")

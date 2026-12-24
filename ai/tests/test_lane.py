@@ -44,7 +44,7 @@ def running(
     """A lane that runs its jobs with `work`, and the event that stops it."""
     stop = threading.Event()
     one = Lane(url, "pytest/lane", work, poll=0.1, at_once=at_once, lease=lease)
-    thread = threading.Thread(target=one.run, args=(stop,))
+    thread = threading.Thread(target=one.run, args=(stop,), daemon=True)
     thread.start()
     try:
         yield stop
@@ -121,7 +121,7 @@ def test_the_worker_answers_while_its_slots_are_taken(
     for speech in ("speech_engine", "fast_reader", "warm", "let_go_when_idle"):
         monkeypatch.setattr(worker, speech, lambda *args: None)
     monkeypatch.setattr(worker, "dictation_slots", lambda *args, **settings: [])
-    whole = threading.Thread(target=worker.main)
+    whole = threading.Thread(target=worker.main, daemon=True)
     whole.start()
     try:
         until(lambda: len(ran) == slots)
