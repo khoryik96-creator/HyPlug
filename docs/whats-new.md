@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.8
+
+- In a call full of figures the AI now and then counted them wrongly and put amounts in the wrong place, such as the car allowance where the salary belongs. It can no longer do that, and HyPlug checks that the amounts in its notes stand beside the words they were said with.
+- When they do not, the AI is asked once more; failing that, the call is sorted roughly or your note stays as you said it. What to check: the amounts in notes made from long calls before this update, against the full call.
+
 ## 1.260.5
 
 - Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.

@@ -4054,9 +4054,12 @@ sourcers, hiring managers): speak instead of typing.
   "ES: ..." lines, never into the current salary breakdown or the expected
   salary, which the recruiter fills in: 1.212.2) and the notice period
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
-  reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
-  back on the server; an answer that lost or invented a number is not used
-  (the notes stay as spoken). Whatever the AI wrote that fits no box goes to
+  reaches the AI**: every number is sent as a code in no order (⟨r4⟩, ⟨b8⟩), so
+  that the AI cannot count them itself, and put back on the server (1.261.8).
+  When the numbers do not stand beside the words they were said with, the AI
+  is asked once more; an answer that still mixed them up, lost or invented one
+  is not used (sorted roughly instead, below, or the notes stay as spoken).
+  Whatever the AI wrote that fits no box goes to
   Other notes, never dropped (1.260.5). **Without the AI** (off, the month's or the
   feature's limit used, or the provider failing) call notes are still sorted,
   roughly and free (1.195.0): the meaning model in the AI worker puts each
