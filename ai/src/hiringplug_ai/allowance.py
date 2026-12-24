@@ -89,29 +89,34 @@ class Allowance:
 
     def reached(self, tenant_id: str, feature: str) -> str | None:
         """'month', 'day' or 'feature' when that limit is reached; None when
-        the AI may be asked. Never known (the database cannot be asked):
-        'unknown', and no paid call."""
+        the AI may be asked. Never known (the database cannot be asked; tried
+        twice: a connection it closed meanwhile is opened again): 'unknown',
+        and no paid call."""
         key = (tenant_id, feature)
         with self._lock:
             now = self._clock()
             known = self._known.get(key)
             if known is not None and now - known[1] < self._ttl:
                 return known[0]
-            try:
-                if self._conn is None:
-                    self._conn = self._connect(self._url)
-                    self._conn.autocommit = True
-                row = self._conn.execute(
-                    "SELECT ai_allowance_reached(%s, %s, %s, %s)",
-                    (tenant_id, feature, self._default, self._zone),
-                ).fetchone()
-            except psycopg.Error:
-                self._close()
-                log.warning("could not check the AI allowance", exc_info=True)
-                return known[0] if known is not None else "unknown"
-            answer = None if row is None or row[0] is None else str(row[0])
-            self._known[key] = (answer, now)
-            return answer
+            failed: psycopg.Error | None = None
+            for _ in range(2):
+                try:
+                    if self._conn is None:
+                        self._conn = self._connect(self._url)
+                        self._conn.autocommit = True
+                    row = self._conn.execute(
+                        "SELECT ai_allowance_reached(%s, %s, %s, %s)",
+                        (tenant_id, feature, self._default, self._zone),
+                    ).fetchone()
+                except psycopg.Error as exc:
+                    self._close()
+                    failed = exc
+                    continue
+                answer = None if row is None or row[0] is None else str(row[0])
+                self._known[key] = (answer, now)
+                return answer
+            log.warning("could not check the AI allowance", exc_info=failed)
+            return known[0] if known is not None else "unknown"
 
     def _close(self) -> None:
         conn, self._conn = self._conn, None

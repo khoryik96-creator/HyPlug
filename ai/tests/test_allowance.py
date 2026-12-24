@@ -28,6 +28,7 @@ from hiringplug_ai.jobs import parse_cv as parse_job
 from hiringplug_ai.providers import Completion
 from hiringplug_ai.worker import process
 
+from .lanes import cut_off
 from .test_ai_providers import RecordingQueue, ai_job
 from .test_queue_db import database  # noqa: F401 - the real database, as the AI role
 
@@ -173,6 +174,16 @@ def test_an_allowance_never_read_makes_no_paid_call() -> None:
         connect=lambda url: FakeConn([psycopg.OperationalError("down")]),
     )
     assert a.reached(TENANT, "assistant") == "unknown"
+
+
+@pytest.mark.db
+def test_a_connection_the_database_closed_is_opened_again(database: dict[str, str]) -> None:  # noqa: F811
+    """After the database restarted, the first question of a kind this worker
+    had not been asked before was refused, and a call sorted roughly."""
+    a = Allowance(database["ai"], default_tokens=10_000, time_zone="Asia/Kuala_Lumpur")
+    assert a.reached(database["tenant"], "call_notes") is None
+    cut_off(database)
+    assert a.reached(database["tenant"], "assistant") is None, "asked again, on a new connection"
 
 
 @pytest.mark.db
