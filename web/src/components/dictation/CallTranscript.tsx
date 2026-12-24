@@ -294,11 +294,9 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     callWaits.current = { seconds: total, words: whole };
     setCallToSort(latest.current.trim() ? total : null); // the box emptied meanwhile: nothing waits (until its words come back)
   }, { offered: Boolean(onCall) && room && !saving && canRecordCall() }); // the companion's shortcut records here too, again after End
-  // Save pressed: the call ends as with End, once for the press.
-  const endAsked = useRef(false);
+  // Save pressed: the call ends as with End (once: a recording ended already is left as it is).
   useEffect(() => {
-    if (!endNow) endAsked.current = false;
-    else if (!endAsked.current && rec.state === "recording") { endAsked.current = true; rec.end(); }
+    if (endNow && rec.state === "recording") rec.end();
   }, [endNow, rec.state]); // eslint-disable-line react-hooks/exhaustive-deps -- told by the press only
   const recording = rec.state === "recording" || rec.state === "finishing";
   const sortingFor = useElapsed(sorting);
