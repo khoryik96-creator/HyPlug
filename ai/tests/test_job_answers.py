@@ -2,11 +2,13 @@
 (providers/answers.py), checked through its own run(): a bracket too many, more
 keys or words around it and a line break as it is change nothing, and an answer
 cut off is no answer. Each job used to read it in its own way, and one bracket
-too many threw the whole answer away (1.260.5). A fake AI; made-up people."""
+too many threw the whole answer away (1.260.5). Wherever that bracket stands,
+nobody gets a part of the answer as if it were all. A fake AI; made-up people."""
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -53,12 +55,15 @@ JD_JOB = JobReadJdJob.model_validate(
     }
 )
 
+CONTACTS = {"fullName": "NUR AINA BINTI KAMAL", "email": "nur.aina@example.com", "phone": None}
+SEARCH = {"availability": ["looking"], "nationality": ["MY"], "location": "Johor Bahru", "noticeMaxDays": 30}
+
 # What each job is asked, a good answer to it, and the file it reads.
 JOBS: dict[JobKind, tuple[Any, dict[str, Any], bytes]] = {
     JobKind.dictation_sort: (notes(), {"sections": {"rfl": "No growth."}, "other": "Has a cat."}, b""),
     JobKind.call_summary_write: (call(), {"situation": ["Payroll lead"], "next_steps": ["Send the CV"]}, b""),
     JobKind.lead_titles_suggest: (leads(), {"titles": ["Finance Manager"], "keywords": ["MFRS"]}, b""),
-    JobKind.talent_write_search: (search_said(), {"boolean": "ACCA", "filters": {"noticeMaxDays": 30}}, b""),
+    JobKind.talent_write_search: (search_said(), {"boolean": "ACCA", "filters": SEARCH}, b""),
     JobKind.companion_suggest_fix: (gone_place(), {"fixes": {"hr.card": ['[role="listitem"]']}}, b""),
     JobKind.match_score: (
         match(),
@@ -70,7 +75,7 @@ JOBS: dict[JobKind, tuple[Any, dict[str, Any], bytes]] = {
     JobKind.company_read_benefits: (benefits(), BENEFITS, PASTED_BYTES),
     JobKind.jd_blind: (blind_job(), FRESH, b""),
     JobKind.job_read_jd: (JD_JOB, JD_DETAILS, documents.text_pdf(JD.split("\n"))),
-    JobKind.document_parse_cv: (CV_JOB, history(), b""),
+    JobKind.document_parse_cv: (CV_JOB, {"contacts": CONTACTS, **history()}, b""),
     JobKind.cv_format_studio: (cv_to_format(), PARSED, a_docx(SOURCE)),
 }
 
@@ -131,3 +136,20 @@ def test_a_clear_answer_is_read_and_an_unfinished_one_is_none(kind: JobKind) -> 
         assert done(kind, written(said)) == read, shape
     for shape, written in NO_ANSWER.items():
         assert done(kind, written(said)) == none, shape
+
+
+# Where a string (a name has its colon), a bracket or a bare word ends.
+ENDS = re.compile(r'"(?:[^"\\]|\\.)*"(\s*:)?|[\]}]|[^\s"\[\]{}:,]+')
+
+
+@pytest.mark.parametrize("kind", JOBS, ids=lambda kind: kind.value)
+def test_a_part_of_the_answer_never_passes_for_all_of_it(kind: JobKind) -> None:
+    """One bracket too many after any value closes an inner part early, and the
+    rest of it stands where no job looks: half a CV came out, with no error."""
+    said = json.dumps(JOBS[kind][1], ensure_ascii=False)
+    all_or_none = (done(kind, said), done(kind, "I cannot help with that."))
+    for value in ENDS.finditer(said):
+        if not value[1]:
+            at = value.end()
+            assert done(kind, f"{said[:at]}}}{said[at:]}") in all_or_none, f"after {said[:at][-40:]}"
+    assert done(kind, said[1:]) in all_or_none, "without its first bracket"

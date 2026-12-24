@@ -733,9 +733,12 @@ break written as it is inside a value, and a bracket too many at the end or
 more keys after it, which one of the models writes now and then on short
 answers. It never guesses: an answer cut off, not closed, broken inside,
 closed in the middle of a list, or given twice in different words is an
-error, and the job does what it does without an answer. Each job names the
-keys it asked for, first the one its answer is known by, which no object
-inside the answer has. A job never reads an AI's JSON in a way of its own;
+error, and the job does what it does without an answer. So is one whose
+bracket too many may have closed an inner part early (half a CV looked like a
+whole one): the rest of that part then stands under names the job did not ask
+for, where it does not look. So each job names every key its prompt asks for,
+first the one its answer is known by, which no object inside the answer has. A
+job never reads an AI's JSON in a way of its own;
 `ai/tests/test_job_answers.py` puts every such job through the same shapes:
 add a new one to its table.
 
