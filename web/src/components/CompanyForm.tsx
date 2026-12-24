@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { api, type Company, unwrap } from "../api/client";
 import { companiesKey, companyKey } from "../api/keys";
 import { COMPANY_SIZE, COMPANY_TYPE, keysOf } from "../labels";
-import { COMPANY_PATHS, companyFields, type CompanyFormState, companyProblems, formFromCompany } from "./companyFormState";
+import { COMPANY_PATHS, companyFields, type CompanyFormState, companyProblems, FOLDED, formFromCompany } from "./companyFormState";
 import { saveCompanyEdit } from "./companySave";
 import { useCompanion } from "../companion";
 import { guessCompanyName } from "./companyNameGuess";
@@ -31,9 +31,6 @@ import { phoneBox, phonesRead } from "../phonePlus";
 class PageTaken extends Error {}
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "registrationNumber";
-
-/** The fields the quick form (Add company from the job or contact form) folds under More details. */
-const FOLDED: (keyof CompanyFormState)[] = ["industry", "industrySelections", "size", "phone", "city", "registrationNumber", "address", "about"];
 
 /**
  * Add a company (company = null) or edit one. Saving a new company calls

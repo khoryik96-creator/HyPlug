@@ -18,6 +18,9 @@ export interface CompanyFormState {
   about: string;
 }
 
+/** The fields the quick form (Add company from the job or contact form) folds under More details. */
+export const FOLDED: (keyof CompanyFormState)[] = ["industry", "industrySelections", "size", "phone", "city", "registrationNumber", "address", "about"];
+
 /** Where the API reports a problem with each input (the VALIDATION_FAILED field path). */
 export const COMPANY_PATHS: Record<keyof CompanyFormState, string> = {
   industrySelections: "industrySelections",
