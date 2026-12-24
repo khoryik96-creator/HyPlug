@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Contacts and companies: choose the columns shown, sort by a column (next free minor at merge)
+### Contacts and companies: choose the columns shown, sort by a column; a rejection's reason optional (provisional 1.264.0)
 - Who: Claude (account B), session "brave-thompson"
 - Branch: claude/list-columns-sort
-- Touches: contacts and companies contracts (a sort and offset on their lists), db/queries/contacts.sql and companies.sql (their ORDER BY), contacts and companies modules' list; web/src/components/ContactTable.tsx, pages/CompanyList.tsx, a shared column chooser beside them (no migration: the columns shown are kept in the browser, as their order already is)
+- Touches: contacts and companies contracts (a sort and offset on their lists), db/queries/contacts.sql and companies.sql (their ORDER BY), contacts and companies modules' list; web/src/components/ContactTable.tsx, pages/CompanyList.tsx, listColumns.tsx beside them (the columns shown are kept in the browser); pipeline: CheckMove takes no reason as well, ApplicationCard's close forms, **migration 00354** (application_reason_when_closed relaxed; 00353 left for the recorded calls named above)
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "for companies and contacts, can i also choose what to see/hide ... and i also want sorting features"). Notes without Kind, the call tabs and the coloured circles are merged (1.263.0).
-- Next: build, tests, screenshots, review, merge when green.
+- State: in progress (owner's asks: "choose what to see/hide ... sorting features"; "rejecting candidate needs a reason ... make it optional"): built, tests green locally
+- Next: screenshots, verify, CI, merge when green.
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
