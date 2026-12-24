@@ -748,7 +748,12 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    Chinese words where they were said: a pure rule on the words, times and
    likelihoods of both (`mixed_words.py`), with the numbers, which the small
    model is weak with, by rules of their own (`mixed_numbers.py`). The words
-   it goes by are in `malay_words.py`. What the two read together is taken as
+   it goes by are in `malay_words.py`, the towns of Malaysia and Singapore in
+   `places.py`: a number the English reader made of a part of a town's name
+   goes with it, one said beside it stays (`mixed_places.py`). A rude word
+   (`rude_words.py`) only one of the two heard is not written: the other's
+   words for that moment stand, or "…" where it heard nothing
+   (`mixed_rude.py`). What the two read together is taken as
    sure, so Whisper is not asked, unless they made hardly anything of the
    speech, or the English one nothing at all.
 2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on

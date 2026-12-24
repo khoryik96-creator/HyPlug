@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.9
+
+- Recorded English calls write towns in Singapore and Malaysia as they were said, such as Tampines, Yishun, Ang Mo Kio and Nilai, and no longer make a number out of a part of the name.
+- A rude word that HyPlug only misheard no longer gets into the text. Where it cannot tell what was said instead, it writes "…" for you to fill in. What to check: the towns in your next few calls.
+
 ## 1.261.0
 
 - English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.

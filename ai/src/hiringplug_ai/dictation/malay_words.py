@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import re
 
+from .places import PLACES
+
 # One alone shows that Malay was spoken.
 _STRONG = """
 abang adalah adik ahad ajak ajar akaun aku alamak ambik ambil anak angkat anjing antara apa apaapa
@@ -61,18 +63,8 @@ malas malu mana mari masa mata naik negara ni pada panas panjang pasar pasir pro
 roti salah sama sana sayang seri shah sia situ susu taman tangan tanya tau teh teksi tiga tinggal tolong
 tu wang ya yang
 """
-# Towns and quarters, which the English reader writes as English words.
-_PLACES = """
-ampang bahru balakong bangi bangsar brickfields butterworth cheras cyberjaya damansara dengkil gombak
-gudang hartamas ipoh iskandar jinjang johor kajang kedah kelantan kembangan kepong kiara kinabalu klang
-kluang kuala kuantan kuching labuan langkawi lumpur melaka muar pahang pahat penang perlis petaling
-pinang puchong puteri putrajaya rawang sabah sarawak segamat segambut selangor semenyih senai sentul
-sepang serdang seremban setapak subang terengganu
-"""
-
 STRONG = frozenset(_STRONG.split())
 WEAK = frozenset(_WEAK.split())
-PLACES = frozenset(_PLACES.split())
 
 _BEGINNINGS = "meng meny mem men me ber ter di ke se peng pem pen pe per"
 BEGINNINGS = tuple(_BEGINNINGS.split())

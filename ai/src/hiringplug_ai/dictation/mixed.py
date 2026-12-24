@@ -9,8 +9,9 @@ English. Nothing is translated.
 
 Never lost for them: a number the English reader heard, nor cut in two (the
 Malay and Chinese words come in around it: mixed_numbers.py), a "not" it was
-sure of, and what it heard while the other was silent. Pure: what the two
-readers wrote in, the words out."""
+sure of, and what it heard while the other was silent. Towns have rules of
+their own (mixed_places.py), and a rude word only one of the two heard is not
+written (mixed_rude.py). Pure: what the two readers wrote in, the words out."""
 
 from __future__ import annotations
 
@@ -18,9 +19,12 @@ import re
 from collections.abc import Sequence
 from difflib import SequenceMatcher
 
-from .malay_words import PLACES, chinese, maybe, surely
+from .malay_words import chinese, maybe, surely
 from .mixed_numbers import NEAR_SECONDS, as_both_heard, can_be, figures_in, numbers_in
+from .mixed_places import spelt_right, with_places
+from .mixed_rude import without_rude
 from .mixed_words import Tokens, Word, likely, shared, text_of, whole_thousands, words_of
+from .places import PLACES, places_in
 
 # Measured on public recordings of Malaysian and Singaporean speech.
 LATE_SECONDS = 0.08  # the Malaysian reader gives a word this much after the English one
@@ -50,13 +54,17 @@ _NOT_EITHER = re.compile(
 
 def with_malay_and_chinese(english: Tokens, malaysian: Tokens) -> str:
     """What was said: the English reader's text, with the Malay and Chinese words the Malaysian one heard."""
-    said, other = words_of(english), whole_thousands(words_of(malaysian, LATE_SECONDS))
+    said, other = words_of(english), spelt_right(whole_thousands(words_of(malaysian, LATE_SECONDS)))
+    said, other = with_places(said, other)
+    said, other = without_rude(said, other), without_rude(other, said)
     if not said:
         return text_of(other)
     said, odd = as_both_heard(said, other), _not_english(other)
     if not any(odd):
         return text_of(said)
-    if _shown(other, odd) >= max(2, MOSTLY * len(other)):
+    # A place is one word of these at most: "I stay in Ang Mo Kio" is English.
+    more = sum(len(place) - 1 for place in places_in([w.key for w in other]))
+    if _shown(other, odd) - more >= max(2, MOSTLY * len(other)):
         return text_of(_swapped(said, other, range(len(other)), odd, whole=True))
     words: list[Word] = []
     i = j = 0
@@ -80,6 +88,8 @@ def _not_english(words: Sequence[Word]) -> list[bool]:
         surely(w.key) or (may[i] and ((i > 0 and may[i - 1]) or (i + 1 < n and may[i + 1])))
         for i, w in enumerate(words)
     ]
+    for place in places_in([w.key for w in words]):
+        odd[place.start : place.stop] = [True] * len(place)
     for i in (*range(n), *reversed(range(n))):
         if may[i] and ((i > 0 and odd[i - 1]) or (i + 1 < n and odd[i + 1])):
             odd[i] = True
