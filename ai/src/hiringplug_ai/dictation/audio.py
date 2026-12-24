@@ -35,7 +35,10 @@ def decode(data: bytes | Path) -> np.ndarray:
         for resampled in resampler.resample(None):  # what it still holds
             out.write(resampled.to_ndarray().tobytes())
     del resampler
-    gc.collect()  # FFmpeg's resampler is let go only then
+    # FFmpeg's resampler is let go only then. Of the newest objects alone: it
+    # is one of them, and looking through all the worker holds (its models'
+    # vocabularies too) took a sixth of a second, for every piece of a call.
+    gc.collect(1)
     return np.frombuffer(out.getbuffer(), dtype=np.int16).astype(np.float32) / 32768.0
 
 
