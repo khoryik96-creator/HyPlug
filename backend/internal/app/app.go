@@ -65,11 +65,21 @@ func newMailSender(c config.SMTP) mail.Sender {
 	return mail.NewSMTP(mail.Config{Addr: c.Addr, Username: c.Username, Password: c.Password, From: c.From, TLS: c.TLS})
 }
 
+// minConnections is how many database connections the API and the Go worker
+// may each open at least. pgx's own number is one per processor: on a server
+// of 8 the worker's slots (each may hold two), its listener and its upkeep
+// had 8 between them, and what someone waited for waited for a connection.
+// It fits PostgreSQL's 100 (97 for these roles) with every program at its
+// highest setting: 32 for these two, 54 for the AI worker (two for each of
+// its slots: HP_AI_CONCURRENCY 16, search by meaning, 8 speech readers; and
+// its own few), and the backup's and a command's few.
+const minConnections = 16
+
 // NewDeps connects to the database and refuses to continue if it is unsafe or
 // out of date: connected as a role that bypasses tenant isolation, or behind
 // the code's migrations.
 func NewDeps(ctx context.Context, cfg config.Config, logger *slog.Logger) (Deps, func(), error) {
-	pool, err := database.Connect(ctx, cfg.DatabaseURL)
+	pool, err := database.ConnectAtLeast(ctx, cfg.DatabaseURL, minConnections)
 	if err != nil {
 		return Deps{}, nil, err
 	}
@@ -94,7 +104,7 @@ func NewDeps(ctx context.Context, cfg config.Config, logger *slog.Logger) (Deps,
 	if cfg.ClamAVAddr != "" { // every file checked for viruses before it is kept
 		files.ScanWith(virusscan.Scanner{Addr: cfg.ClamAVAddr}.Scan)
 	}
-	// A file link works only while the AI job carrying it waits or runs.
+	// A file link works only while the AI job carrying it runs.
 	files.RequireLiveJob(func(ctx context.Context, key, sig string) (bool, error) {
 		return jobqueue.FileLinkLive(ctx, pool, key, sig)
 	})
@@ -154,6 +164,7 @@ func NewWorker(d Deps, m *Modules) (*jobqueue.Worker, error) {
 		Idle:     2 * time.Second,
 		// Tests run the worker step by step (RunOnce); Run uses this.
 		Concurrency: d.Config.WorkerConcurrency,
+		Urgent:      1,
 	}, nil
 }
 

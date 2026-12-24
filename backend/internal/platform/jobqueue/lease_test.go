@@ -39,6 +39,7 @@ func TestAJobWhoseWorkerDiesOnItsLastAttemptEnds(t *testing.T) {
 		`SELECT count(*) FROM job_claim('ai', 'w2', 60)`,
 		`SELECT count(*) FROM job_claim_kinds('ai', 'w2', 60, ARRAY['document.extract_text'])`,
 		`SELECT count(*) FROM job_claim_except_kinds('ai', 'w2', 60, ARRAY['meaning.read_query'])`,
+		`SELECT count(*) FROM job_claim_except_kinds('ai', 'w2', 60, ARRAY['meaning.read_query'], 1::smallint)`,
 		`SELECT count(*) FROM job_claim_for_tenant('ai', 'w2', 60, '` + tenant.ID + `')`,
 	} {
 		last := expired("ai", "document.extract_text", 5)

@@ -74,8 +74,9 @@ func TestACVWhoseLinkNoLongerWorksIsReadWithANewLink(t *testing.T) {
 
 // From the review of 1.62.0: a file link worked for seven days whatever
 // became of its job, so one copied out of a payload or a log opened the CV
-// all week. It works only while an AI job carrying it waits or runs.
-func TestAFileLinkWorksOnlyWhileItsJobWaitsOrRuns(t *testing.T) {
+// all week. It works only while an AI job carrying it runs: a worker takes a
+// job before it opens its link (1.260.3; one that waited opened it too).
+func TestAFileLinkWorksOnlyWhileItsJobRuns(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	ctx := context.Background()
@@ -97,7 +98,7 @@ func TestAFileLinkWorksOnlyWhileItsJobWaitsOrRuns(t *testing.T) {
 	link, err := url.Parse(queued.DownloadUrl)
 	require.NoError(t, err)
 	get := func() int { return a.request(http.MethodGet, link.RequestURI(), "", nil).Status }
-	assert.Equal(t, http.StatusOK, get(), "its job waits")
+	assert.Equal(t, http.StatusForbidden, get(), "its job waits: no worker has it")
 
 	job := claimAIJobFor(t, conn, doc.Id)
 	assert.Equal(t, http.StatusOK, get(), "its job runs")
