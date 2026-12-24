@@ -139,8 +139,8 @@ def _requirements(value: Any) -> list[TalentRequirement]:
 def parse(text: str, refs: set[str]) -> dict[str, Any] | None:
     """The model's answer in the contract's shape; None when it is not the JSON
     asked for. Results for a reference not sent, or without a fit, are skipped."""
-    data = answer_json(text)
-    if not isinstance(data, dict):
+    data = answer_json(text, "results", "summary", "mustHaves", "niceToHaves", "suggestedBoolean")
+    if data is None:
         return None
     results: list[TalentRanked] = []
     seen: set[str] = set()

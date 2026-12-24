@@ -165,7 +165,8 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     case "candidate.created": // brought in from the JobAdder archive (1.196.0), else as any record
       return entry.changes.via === "jobadder" ? "brought this candidate into HyPlug from their JobAdder record" : "added this record";
     case "candidate.duplicate_flagged":
-      return "put this candidate on the list of possible duplicates to review: another candidate has the same phone number and another name";
+      return `put this candidate on the list of possible duplicates to review: another candidate has ${
+        entry.changes.reason === "same_email" ? "the email JobAdder has for them" : "the same phone number"} and another name`;
     case "candidate.contact_filled": {
       const filled = Array.isArray(entry.changes.filled) ? (entry.changes.filled as unknown[]).map((f) => fieldName(String(f))) : [];
       return `filled in the empty ${filled.join(" and ") || "details"} from who sent the CV (a WhatsApp chat or an email)`;

@@ -119,6 +119,15 @@ func TestAScreeningCallKeepsTheWholeCallAsASensitiveNote(t *testing.T) {
 	assert.Equal(t, strings.TrimSpace(whole), kept.Body)
 	assert.Equal(t, out.TranscriptNoteId.MustGet(), kept.Id)
 
+	// The call names its full call, so Notes and activity shows it under the call's own note.
+	listed := a.request(http.MethodGet, path, recruiter.Token, nil)
+	require.Equal(t, http.StatusOK, listed.Status, "%s", listed.Body)
+	var calls api.ScreeningCallList
+	listed.JSON(&calls)
+	require.Len(t, calls.Items, 1)
+	assert.Equal(t, byKind[api.NoteKindScreening].Id, calls.Items[0].NoteId.MustGet())
+	assert.Equal(t, kept.Id, calls.Items[0].TranscriptNoteId.MustGet(), "the call's full call")
+
 	other := a.notesFor(sourcer.Token, c.Id)
 	assert.Len(t, other.Items, 1, "a role without sensitive notes does not see the call")
 	assert.Equal(t, 1, other.HiddenSensitive)

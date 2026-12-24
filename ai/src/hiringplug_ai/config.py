@@ -58,9 +58,15 @@ class Config:
     dictation_cpp: Path | None = None
     # How many recordings are read at the same time (HP_AI_DICTATION_READERS):
     # more people speak at once without waiting on each other. They share the
-    # model; each reading at once adds its working memory. In full arithmetic
-    # (a processor whose 8-bit maths goes wrong) one is read at a time.
-    dictation_readers: int = 2
+    # model; each reading at once adds its working memory. whisper.cpp reads
+    # that many only with 3 CPUs for each and one over; in full arithmetic (a
+    # processor whose 8-bit maths goes wrong) one is read at a time.
+    dictation_readers: int = dictation_folder.READERS
+    # The fast English reader (HP_AI_DICTATION_PARAKEET: on, or off for all by
+    # Whisper; HP_AI_DICTATION_PARAKEET_DIR, empty: ai/.models in a checkout).
+    # Not there: off.
+    dictation_parakeet: bool = True
+    dictation_parakeet_dir: Path = field(default_factory=dictation_folder.parakeet_folder)
     # Where the worker keeps what it learnt between restarts (HP_AI_STATE_DIR:
     # the speech check's choice). None: nothing is kept (checked at each start).
     state_dir: Path | None = None
@@ -127,7 +133,7 @@ def load_config(env: Mapping[str, str]) -> Config:
                 "HP_AI_PROVIDER_URL must be the provider's address, e.g. https://api.deepseek.com/v1"
             )
         if not ai_model:
-            problems.append("HP_AI_MODEL is required with an AI provider, e.g. deepseek-chat")
+            problems.append("HP_AI_MODEL is required with an AI provider, e.g. deepseek-flash")
 
     zone = env.get("HP_TIME_ZONE", "").strip() or "Asia/Kuala_Lumpur"
     try:
@@ -138,6 +144,9 @@ def load_config(env: Mapping[str, str]) -> Config:
     if monthly < 0:
         problems.append("HP_AI_MONTHLY_TOKENS must not be negative")
 
+    parakeet = env.get("HP_AI_DICTATION_PARAKEET", "").strip().lower() or "on"
+    if parakeet not in ("on", "off"):
+        problems.append("HP_AI_DICTATION_PARAKEET must be on or off")
     dictation_model, idle = _dictation(env, number("HP_AI_DICTATION_IDLE_MINUTES", 10.0), problems)
 
     config = Config(
@@ -164,7 +173,9 @@ def load_config(env: Mapping[str, str]) -> Config:
         ),
         dictation_idle_minutes=idle,
         dictation_cpp=dictation_folder.cpp_home(dict(env)),
-        dictation_readers=int(number("HP_AI_DICTATION_READERS", 2)),
+        dictation_readers=int(number("HP_AI_DICTATION_READERS", dictation_folder.READERS)),
+        dictation_parakeet=parakeet == "on",
+        dictation_parakeet_dir=dictation_folder.parakeet_folder(dict(env)),
         state_dir=Path(state) if (state := env.get("HP_AI_STATE_DIR", "").strip()) else None,
         ai_paid=paid != "off",
         monthly_tokens=int(monthly),

@@ -160,3 +160,15 @@ def test_a_changed_question_does_not_lose_what_was_paid_for() -> None:
     deps = Deps(download=lambda u, n: b"", ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1, ai=ai)
     parse_cv.run(DocumentParseCvJob.model_validate(changed | {"useAi": True}), deps)
     assert ai.calls == [cv_history.SYSTEM], "where the AI may be asked, a changed question is asked anew"
+
+
+def test_a_kept_answer_with_a_bracket_too_many_still_stands() -> None:
+    said = json.dumps({"contacts": {"fullName": "Siti"}, **WORK})
+    asked: dict[str, object] = {"documentId": DOC, "text": THIN_CV, "aiText": THIN_CV, "useAi": False}
+    clear, one_more = (
+        read(asked | {"aiAnswers": [{"key": "0" * 64, "text": text}]}, CountingAI()).profile
+        for text in (said, said + "}")
+    )
+    assert clear is not None
+    assert clear.experience, "the job the AI found then"
+    assert one_more == clear

@@ -3,12 +3,12 @@
 // tick when done, a red alert when it failed, each with its tooltip);
 // clicking it then shows the candidate to open, or why it failed and Try again.
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 import type { Schemas } from "../../api/client";
 import { AlertIcon, CheckIcon, PersonPlusIcon } from "../ActionIcons";
 import { useFieldSettings } from "../useFieldSettings";
 import { type CvImportView, emailSource, freshlyDone, importOutlookCv, stateOf, useCvImports, useGreenClock } from "./outlookCvImports";
+import { usePaneBox } from "./usePaneBox";
 
 /** What became of an import, in a line: the candidate to open, or why it failed. */
 export function CvImportOutcome({ view }: { view: CvImportView }) {
@@ -35,9 +35,9 @@ export function ImportCvButton({ userId, messageId, file }: { userId: string; me
   const fs = useFieldSettings();
   const view = useCvImports(userId).find((v) => v.messageId === messageId && v.attachmentId === file.id);
   const now = useGreenClock(view ? [view] : []);
-  const panel = useRef<HTMLDetailsElement>(null);
+  const { root, open, setOpen } = usePaneBox<HTMLDetailsElement>();
   const start = () => {
-    panel.current?.removeAttribute("open");
+    setOpen(false);
     void importOutlookCv(client, { userId, messageId, attachmentId: file.id, fileName: file.fileName, source: emailSource(fs.options("candidate_source", null)) });
   };
   if (!view) {
@@ -47,9 +47,9 @@ export function ImportCvButton({ userId, messageId, file }: { userId: string; me
   }
   const state = stateOf(view.status);
   return (
-    <details ref={panel} className="outlook-import-wrap">
-      <summary className={`icon-action outlook-import ${state === "done" && !freshlyDone(view, now) ? "imported" : state}`} aria-label={`${CAPTION[state]}: ${file.fileName}`} data-tip={`CV ${CAPTION[state].toLowerCase()}`}
-        aria-busy={state === "importing"}>
+    <details ref={root} className="outlook-import-wrap" open={open} onToggle={(e) => { setOpen(e.currentTarget.open); }}>
+      <summary className={`icon-action outlook-import ${state === "done" && !freshlyDone(view, now) ? "imported" : state}`} aria-label={`${CAPTION[state]}: ${file.fileName}`} data-tip={open ? undefined : `CV ${CAPTION[state].toLowerCase()}`}
+        aria-busy={state === "importing"} onClick={(e) => { e.preventDefault(); setOpen(!open); }}>
         {state === "importing" ? <span className="outlook-import-spinner" aria-hidden="true" /> : state === "done" ? <CheckIcon /> : <AlertIcon />}
       </summary>
       <div className="outlook-import-panel" role="status">

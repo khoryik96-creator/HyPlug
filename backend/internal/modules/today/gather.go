@@ -140,7 +140,7 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 			return err
 		}
 	}
-	if p.Can(api.PermissionOffersRead) && o.wants(KindOfferEnds) { // those on the user's jobs or that they sent make rows
+	if p.Can(api.PermissionOffersRead) && o.wants(KindOfferEnds) { // those on the user's jobs or that they made make rows
 		if in.Lapsing, err = s.src.LapsingOffers(ctx, tx, today, today.AddDate(0, 0, OfferDays)); err != nil {
 			return err
 		}

@@ -21,7 +21,7 @@ const aiProvidersKey = ["ai-providers"] as const;
 
 /** Each provider: its name, who makes it, the models offered (the first is the default) and where keys come from. */
 export const PROVIDERS: Record<Name, { label: string; maker: string; models: string[]; keysAt: string }> = {
-  deepseek: { label: "DeepSeek", maker: "DeepSeek", models: ["deepseek-v4-flash"], keysAt: "https://platform.deepseek.com/api_keys" },
+  deepseek: { label: "DeepSeek", maker: "DeepSeek", models: ["deepseek-flash"], keysAt: "https://platform.deepseek.com/api_keys" },
   claude: { label: "Claude", maker: "Anthropic", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], keysAt: "https://platform.claude.com/settings/keys" },
   openai: { label: "ChatGPT", maker: "OpenAI", models: ["gpt-5.5"], keysAt: "https://platform.openai.com/api-keys" },
   // Alibaba Cloud Model Studio, international (Singapore): keys from its international console.

@@ -2,7 +2,9 @@
 the call's sections (RFL, LF, current salary...) with the company's AI, and
 send them back to Go (dictation.sorted). Every number was replaced by a
 placeholder (⟨1⟩, ⟨2⟩...) before the notes were queued, so no salary reaches
-the AI; Go puts the numbers back and checks none was lost.
+the AI; Go puts the numbers back and checks none was lost. The AI sees each as
+a code in no order, for it cannot count those itself, and is asked once more
+when its figures do not stand where they were said (dictation_sort_figures.py).
 
 A recorded call (kind call: both sides, as the speech model wrote them) is
 not moved word for word: each section gets full notes of what was said
@@ -12,22 +14,27 @@ record, or a call recorded into one (kind note), has no sections: it comes
 back as notes, one point a line, in "other" (a call's with every specific and
 a short answer with what it answers, 1.215.1).
 
-With the AI off, its limit used, or failing (1.195.0), a call's notes are
-sorted roughly instead, on this server and free: each sentence, as said, in
-the section nearest in meaning (meaning/rough_sort.py). A note still needs
-the AI, as does any sort when the meaning model is not installed."""
+Every line the AI wrote is kept, wherever it wrote it (dictation_sort_answer.py).
+
+With the AI off, its limit used, failing or giving no answer of use (1.195.0),
+a call's notes are sorted roughly instead, on this server and free: each
+sentence, as said, in the section nearest in meaning (meaning/rough_sort.py).
+A note still needs the AI, as does any sort when the meaning model is not
+installed."""
 
 from __future__ import annotations
 
-import json
 import logging
-import re
+import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from ..contracts import DictationNotesKind, DictationSortedJob, DictationSortedText, DictationSortJob, JobKind
 from ..meaning.rough_sort import rough_sort
-from ..providers import ProviderError
+from ..providers import Completion, CutOffError, Provider, ProviderError
 from ..queue import FollowUp
+from .dictation_sort_answer import placed, read
+from .dictation_sort_figures import Fit, Hidden
 
 if TYPE_CHECKING:
     from . import Deps
@@ -46,6 +53,12 @@ ANSWER = (
     'Answer with JSON only: {"sections": {"<key>": "<text>", ...}, "other": "<text>"}, using the keys '
     "given, and an empty string for a section the notes do not answer."
 )
+# What the AI is told of the hidden figures; the codes in the examples are ones no text gets.
+CODES = (
+    "Codes such as ⟨a0⟩ stand for numbers (salaries, fees, dates, times, notice): copy each code you use "
+    "exactly, every letter and digit, with the words it was said with. The codes have no order and their "
+    "digits say nothing about the numbers; never write a figure yourself.\n"
+)
 
 SYSTEM = (
     "You sort a recruiter's notes from a phone call with a candidate, a referee, or a client's contact "
@@ -53,10 +66,9 @@ SYSTEM = (
     "sections. The notes were spoken in any order, as the call went; they may be the recruiter's own words "
     "or the call itself (both sides written down, without names). Move each part of the notes to the "
     "section it answers, in the recruiter's own words: never add, summarise, reword or translate, and "
-    'leave nothing out. A part that answers no section goes to "other". Placeholders such as ⟨1⟩ '
-    "stand for numbers: keep every placeholder exactly as written, each where its words go.\n"
-    + SHORTHAND
-    + ANSWER
+    'leave nothing out. A part that answers no section goes to "other". Codes such as ⟨a0⟩ stand for '
+    "numbers: keep every code exactly as written, every letter and digit, with the words it was said with. "
+    "The codes have no order and their digits say nothing about the numbers.\n" + SHORTHAND + ANSWER
 )
 
 # The most a call's notes may be, all sections together: a screening call's notes (and a
@@ -75,14 +87,15 @@ SYSTEM_CALL = (
     'starting with "- ". Keep every specific they gave: companies, roles and titles, team size and who '
     "they report to, scope, products, clients, tools and systems, dates and how long, reasons and what "
     "lies behind them, other interviews and offers, conditions, and who decides. A short answer is noted "
-    'with what it answers ("- Managed a team: yes, ⟨1⟩ people for ⟨2⟩ years"), never the question alone. Do '
-    "not merge separate points, shorten a reason to a word, or leave a detail out because it seems "
+    'with what it answers ("- Managed a team: yes, ⟨a0⟩ people for ⟨a9⟩ years"), never the question alone. '
+    "Do not merge separate points, shorten a reason to a word, or leave a detail out because it seems "
     "small; the recruiter decides what matters (within the room given with the notes, the fullest notes "
     "it holds). Keep the language spoken (never translate). Leave out "
     "only greetings, small talk and filler; never add what was not said. What matters for the role, the "
-    'candidate or the client but answers no section goes to "other", noted the same way. Placeholders '
-    "such as ⟨1⟩ stand for numbers (salaries, fees, dates, notice): copy each one you use exactly as "
-    "written, and never write a figure yourself.\n" + SHORTHAND + ANSWER
+    'candidate or the client but answers no section goes to "other", noted the same way. '
+    + CODES
+    + SHORTHAND
+    + ANSWER
 )
 
 
@@ -94,11 +107,11 @@ SYSTEM_NOTE = (
     'a line, each starting with "- ", correct grammar and punctuation, in the order it matters. Keep every '
     "fact, name, date and commitment said, and the recruiter's own open questions and things to do; on a "
     "call, keep every specific the other person gave and note a short answer with what it answers "
-    '("- Managed a team: yes, ⟨1⟩ people"), never the question alone; always leave out filler, greetings '
+    '("- Managed a team: yes, ⟨a0⟩ people"), never the question alone; always leave out filler, greetings '
     "and small talk; never "
-    "add, guess or translate (keep the language spoken). Placeholders such as ⟨1⟩ stand for numbers: copy "
-    "each one you use exactly as written, and never write a figure yourself.\n"
-    'Answer with JSON only: {"sections": {}, "other": "<the notes>"}.'
+    "add, guess or translate (keep the language spoken). "
+    + CODES
+    + 'Answer with JSON only: {"sections": {}, "other": "<the notes>"}.'
 )
 
 
@@ -148,45 +161,102 @@ def budget(payload: DictationSortJob) -> int:
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The JSON object in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    # strict=False: a line break written as is inside a string (notes one point a line) is read too.
-    got: dict[str, Any] = json.loads(m.group(), strict=False)  # it starts with "{": an object
-    return got
+    """The JSON object in the AI's answer, with all it wrote in it."""
+    return read(text)
 
 
 AI_OFF = "Sorting the notes needs the AI, which is off or has used its limit: your notes stay as spoken."
+# In the words Go has for a number lost or made up (sort_domain.go).
+LOST = "The AI did not keep every number in the notes: nothing was sorted, the notes stay as spoken."
+
+# The AI is asked again only when its first answer took no longer than this: then a second one that takes
+# all its time (90 seconds, 300 for a long text) still comes while the page waits (2 minutes, 6 for a long
+# text).
+AGAIN_WITHIN, AGAIN_WITHIN_LONG = 30.0, 60.0
+
+
+@dataclass
+class Spent:
+    """What the AI's answers cost, one of no use too."""
+
+    model: str | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+    answers: int = 0
+
+    def add(self, done: Completion) -> None:
+        self.model = done.model
+        self.input_tokens += done.input_tokens
+        self.output_tokens += done.output_tokens
+        self.answers += 1
+
+
+@dataclass(frozen=True)
+class Notes:
+    """An answer of the AI, its figures Go's placeholders again."""
+
+    sections: list[DictationSortedText]
+    other: str | None
+    fit: Fit
+
+
+def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> Notes:
+    """The AI's notes: asked once more when their figures do not fit what was said, the better answer kept."""
+    hidden = Hidden(payload.text)
+    asked = payload.model_copy(update={"text": hidden.text})
+    own = not (is_call(payload) or is_note(payload))  # a person's own notes: Go wants every number back
+
+    def answer() -> Notes:
+        try:
+            done = ai.complete(*instructions(asked), max_tokens=budget(asked))
+        except CutOffError as exc:
+            spent.add(exc.done)
+            raise
+        spent.add(done)
+        boxes, rest = placed(answer_of(done.text), payload.sections)
+        sections = [DictationSortedText(key=box.key, text=hidden.back(box.text)) for box in boxes]
+        other = hidden.back(rest) if rest is not None else None
+        notes = "\n".join([*(s.text for s in sections), other or ""])
+        return Notes(sections, other, hidden.fit(notes, every=own))
+
+    began = time.monotonic()
+    first = answer()
+    in_time = time.monotonic() - began <= (AGAIN_WITHIN_LONG if is_long(payload) else AGAIN_WITHIN)
+    if not (first.fit.wrong and in_time):
+        return first
+    deps.keep_alive()  # a second answer may take its whole time: the job is still this worker's
+    try:
+        second = answer()
+    except (ProviderError, ValueError, RecursionError):
+        return first
+    return second if second.fit.better_than(first.fit) else first
 
 
 def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
     sections: list[DictationSortedText] = []
     other: str | None = None
-    error = model = None
-    input_tokens = output_tokens = 0
+    error: str | None = None
+    fit: Fit | None = None
+    spent = Spent()
     try:
         if payload.rough:
             error = AI_OFF  # unless sorted roughly, below
         elif (ai := deps.provider(payload.ai, long=is_long(payload))) is None:
             error = "the AI is switched off in the AI worker (HP_AI_PROVIDER is off)"
         else:
-            done = ai.complete(*instructions(payload), max_tokens=budget(payload))
-            model, input_tokens, output_tokens = done.model, done.input_tokens, done.output_tokens
-            got = answer_of(done.text)
-            raw = got.get("sections") or {}
-            keys = {s.key for s in payload.sections}
-            for key, text in raw.items() if isinstance(raw, dict) else []:
-                if key in keys and isinstance(text, str) and text.strip():
-                    sections.append(DictationSortedText(key=key, text=text.strip()[:20000]))
-            other = str(got.get("other") or "").strip()[:20000] or None
+            notes = noted(ai, payload, deps, spent)
+            fit = notes.fit
+            if fit.wrong:
+                error = LOST
+            else:
+                sections, other = notes.sections, notes.other
     except ProviderError as exc:
         error = str(exc)
-    except (ValueError, json.JSONDecodeError):
+    except (ValueError, RecursionError):  # not the JSON asked for, or nested without end
         error = "The AI's answer could not be read: the notes stay as spoken."
     rough = False
     if error is not None and not is_note(payload) and payload.sections:
-        # The AI off, its limit used, or it failed: sorted roughly by meaning,
+        # The AI off, its limit used, or no answer of use: sorted roughly by meaning,
         # on this server, when the meaning model is here (else why stays).
         roughly = sort_roughly(payload, deps)
         if roughly is not None:
@@ -199,6 +269,10 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
             "call": is_call(payload),
             "rough": rough,
             "ok": error is None,
+            # How many figures the AI's notes had and the share beside their words: never which.
+            "answers": spent.answers,
+            "figures": fit.figures if fit else None,
+            "figures_fit": round(fit.share, 2) if fit and fit.compared else None,
         },
     )
     return [
@@ -210,9 +284,9 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
                 sections=sections,
                 other=other,
                 error=(error or "")[:500] or None,
-                model=model,
-                inputTokens=input_tokens,
-                outputTokens=output_tokens,
+                model=spent.model,
+                inputTokens=spent.input_tokens,
+                outputTokens=spent.output_tokens,
                 rough=rough or None,
             ),
         )

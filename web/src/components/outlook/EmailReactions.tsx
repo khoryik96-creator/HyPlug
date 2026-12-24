@@ -3,11 +3,11 @@
 // company got the same email sees who reacted and how. Outlook's own
 // reactions are not given to other apps: only those made in HyPlug show.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
 import "./email-reactions.css";
+import { usePaneBox } from "./usePaneBox";
 
 type Reaction = Schemas["EmailReaction"];
 
@@ -32,7 +32,7 @@ export function whoReacted(people: string[], mine: boolean): string {
 
 export function EmailReactions({ messageKey }: { messageKey: string }) {
   const queryClient = useQueryClient();
-  const [picking, setPicking] = useState(false);
+  const { root, open: picking, setOpen: setPicking } = usePaneBox<HTMLDivElement>();
   const reactions = useQuery({
     queryKey: emailReactionsKey(messageKey),
     queryFn: async () => unwrap(await api.GET("/v1/email-reactions", { params: { query: { key: messageKey } } })),
@@ -61,7 +61,7 @@ export function EmailReactions({ messageKey }: { messageKey: string }) {
           </button>
         );
       })}
-      <div className="email-react-add">
+      <div className="email-react-add" ref={root}>
         <button type="button" className="email-reaction add" aria-expanded={picking} aria-label="React" title="React"
           onClick={() => { setPicking(!picking); }}>
           <span aria-hidden="true">🙂+</span>

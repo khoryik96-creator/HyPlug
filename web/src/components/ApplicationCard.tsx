@@ -109,7 +109,7 @@ export function daysInStage(app: Application, now = Date.now()): number {
 /** What a card says is coming up for its candidate. */
 export interface Upcoming {
   interviewAt?: string; // the next scheduled interview
-  offerExpiresOn?: string; // a sent offer's last day to answer (YYYY-MM-DD)
+  offerExpiresOn?: string; // an open offer's day to answer by (YYYY-MM-DD)
 }
 
 export const when = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

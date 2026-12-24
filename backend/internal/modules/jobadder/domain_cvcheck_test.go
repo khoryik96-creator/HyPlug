@@ -85,6 +85,10 @@ func TestTheNewestResumeIsRead(t *testing.T) {
 	assert.Equal(t, -1, NewestResume(files[:1]), "a cover letter is not read")
 	assert.Equal(t, 1, NewestResume([]ResumeFile{{ID: "a", Meta: meta(`{"type":"Resume"}`)}, {ID: "b", Meta: nil}, {ID: "c", Meta: meta(`{"type":"CV"}`)}}[1:]),
 		"none dated: the last kept")
+
+	assert.Equal(t, []int{3, 2, 4, 1}, NewestFirst(files), "JobAdder's résumés by their dates, one without a date after them, then those of no type; no cover letter")
+	assert.Equal(t, []int{1, 0}, NewestFirst([]ResumeFile{{ID: "a", Meta: meta(`{"type":"Resume","dateCreated":"2020-01-01T00:00:00Z"}`)},
+		{ID: "b", Meta: meta(`{"type":"Resume","dateCreated":"2020-01-01T00:00:00Z"}`)}}), "added at once: the last kept first")
 }
 
 func TestAcceptedFixesAreWhatBringIntoHyPlugUses(t *testing.T) {

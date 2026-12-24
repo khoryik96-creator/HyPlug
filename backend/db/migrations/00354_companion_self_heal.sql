@@ -164,7 +164,7 @@ ALTER TABLE notification_state DROP CONSTRAINT notification_state_muted_kinds_ch
 ALTER TABLE notification_state ADD CONSTRAINT notification_state_muted_kinds_check
   CHECK (muted_kinds <@ ARRAY['applicant', 'task', 'offer_approval', 'interview', 'cv_formatted', 'profile_created', 'job_created',
                               'company_created', 'client_answer', 'ai_limit', 'stale_records', 'mention', 'blind_ad', 'ad_published',
-                              'security', 'linkedin_fix']);
+                              'jobadder_brought', 'security', 'linkedin_fix']);
 
 -- +goose Down
 UPDATE notification_state SET muted_kinds = array_remove(muted_kinds, 'linkedin_fix');
@@ -172,7 +172,7 @@ ALTER TABLE notification_state DROP CONSTRAINT notification_state_muted_kinds_ch
 ALTER TABLE notification_state ADD CONSTRAINT notification_state_muted_kinds_check
   CHECK (muted_kinds <@ ARRAY['applicant', 'task', 'offer_approval', 'interview', 'cv_formatted', 'profile_created', 'job_created',
                               'company_created', 'client_answer', 'ai_limit', 'stale_records', 'mention', 'blind_ad', 'ad_published',
-                              'security']);
+                              'jobadder_brought', 'security']);
 DROP FUNCTION IF EXISTS companion_heal_outcomes(interval, text);
 DROP FUNCTION IF EXISTS companion_heal_due();
 DROP FUNCTION IF EXISTS companion_read_goes_wrong(bigint, bigint, bigint);

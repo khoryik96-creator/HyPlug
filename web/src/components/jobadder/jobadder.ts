@@ -27,6 +27,11 @@ export async function findArchive(q: string, limit: number): Promise<Schemas["Jo
   return unwrap(await api.GET("/v1/jobadder/people", { params: { query: { q, limit } } }));
 }
 
+/** The records someone in HyPlug came from (1.262.0). */
+export async function recordsOf(candidateId: string): Promise<ArchiveFound[]> {
+  return unwrap(await api.GET("/v1/jobadder/people", { params: { query: { candidateId } } })).items;
+}
+
 /** A day as the archive shows it: 1 Feb 2023. */
 export const archiveDay = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -45,5 +50,6 @@ export const MATCHED_BY: Record<string, string> = { email: "same email", linkedi
 
 /** "Already in HyPlug (same email)", or "Possible match (same phone, another name)". */
 export function matchText(m: Schemas["JobadderMatch"]): string {
-  return m.possible ? "Possible match (same phone, another name)" : `Already in HyPlug (${MATCHED_BY[m.by] ?? "same details"})`;
+  const by = MATCHED_BY[m.by] ?? "same details";
+  return m.possible ? `Possible match (${m.by === "phone" ? "same phone" : by}, another name)` : `Already in HyPlug (${by})`;
 }

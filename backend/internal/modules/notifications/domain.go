@@ -29,11 +29,13 @@ const (
 	KindBlindAd      = "blind_ad"     // the AI's blind version of an ad is ready (domain_ads.go)
 	KindAdPublished  = "ad_published" // an ad went on the careers page (domain_ads.go)
 	KindLinkedInFix  = "linkedin_fix" // what became of a fix HyPlug made of a LinkedIn page (domain_linkedin.go)
+	// KindJobadderBrought: Bring in all ended, or paused by itself (domain_jobadder.go).
+	KindJobadderBrought = "jobadder_brought"
 )
 
 // Kinds is every kind, in the order Settings lists them.
 var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindProfileCreated, KindJobCreated, KindCompanyCreated,
-	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention, KindBlindAd, KindAdPublished, KindSecurity, KindLinkedInFix}
+	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention, KindBlindAd, KindAdPublished, KindJobadderBrought, KindSecurity, KindLinkedInFix}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
 // once each.
@@ -140,6 +142,7 @@ type Inputs struct {
 	Mentions           []Mention
 	BlindAds           []BlindAd
 	PublishedAds       []PublishedAd
+	JobadderRuns       []JobadderRun
 	AILimits           []AILimit
 	Security           []SecurityEntry
 	LinkedInFixes      []LinkedInFix
@@ -254,6 +257,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 	out = append(out, madeItems(in)...)
 	out = append(out, mentionItems(in)...)
 	out = append(out, adItems(in)...)
+	out = append(out, jobadderItems(in.JobadderRuns)...)
 	out = append(out, clientAnswerItems(in, w.From, loc)...)
 	out = append(out, aiLimitItems(in.AILimits, loc)...)
 	out = append(out, securityItems(in.Security, loc)...)

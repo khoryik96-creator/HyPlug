@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { applicationMatchKey, jobMatchesKey, matchesKey } from "../api/keys";
@@ -7,6 +8,7 @@ import { IconButton, SparkIcon } from "./ActionIcons";
 import { AiError } from "./AiError";
 import { ErrorMessage } from "./ErrorMessage";
 import { FitStats } from "./FitStats";
+import { IconPlace, InPlace, type Place } from "./Place";
 
 export type Match = Schemas["Match"];
 
@@ -44,10 +46,20 @@ export function FitBadge({ match, compact = false }: { match?: Match; compact?: 
 /** Why: each requirement quoted from the job, with what the CV shows (folded unless open). */
 export function FitReasons({ match, open = false }: { match: Match; open?: boolean }) {
   if (match.status === "queued") return null;
-  if (match.status === "failed") return <p className="warning">No fit score: <AiError text={match.error} /></p>;
+  if (match.status === "failed") return <NoScore match={match} />;
   return (
     <details className="fit" open={open}>
       <summary>Why {match.score}%?</summary>
+      <Reasons match={match} />
+    </details>
+  );
+}
+
+const NoScore = ({ match }: { match: Match }) => <p className="warning">No fit score: <AiError text={match.error} /></p>;
+
+function Reasons({ match }: { match: Match }) {
+  return (
+    <>
       {match.summary && <p>{match.summary}</p>}
       <FitStats match={match} />
       <ul className="fit-reasons">
@@ -61,7 +73,7 @@ export function FitReasons({ match, open = false }: { match: Match; open?: boole
       </ul>
       {match.outdated && <p className="warning small">The job&apos;s description or ad changed after this score: score it again.</p>}
       {match.scoredAt && <p className="muted small">Scored {formatWhen(match.scoredAt)}</p>}
-    </details>
+    </>
   );
 }
 
@@ -105,9 +117,11 @@ export function ScoreJobFit({ jobId, enabled, chosen = [] }: { jobId: string; en
   );
 }
 
-/** A candidate's fit for one of their jobs (their page's job list). */
-export function ApplicationFit({ applicationId, permissions }: { applicationId: string; permissions: Permission[] }) {
+/** A candidate's fit for one of their jobs (their page's job list): its badge and its button where the card has them, the reasons here. */
+export function ApplicationFit({ applicationId, permissions, badgeAt, buttonAt }: { applicationId: string; permissions: Permission[]; badgeAt?: Place; buttonAt?: Place }) {
   const queryClient = useQueryClient();
+  const reasonsId = useId();
+  const [why, setWhy] = useState<string | null>(null); // the score whose reasons are open: a new one starts folded
   const allowed = permissions.includes("matching:read");
   const list = useQuery({
     queryKey: applicationMatchKey(applicationId),
@@ -119,18 +133,37 @@ export function ApplicationFit({ applicationId, permissions }: { applicationId: 
     mutationFn: async () => unwrap(await api.POST("/v1/matches", { body: { applicationId } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: matchesKey }),
   });
-  if (!allowed || !list.data?.enabled) return null;
+  if (!allowed) return null;
+  const mayScore = permissions.includes("matching:create");
+  if (!list.data?.enabled) return mayScore && list.isPending ? <InPlace at={buttonAt}><IconPlace /></InPlace> : null;
   const match = list.data.items[0];
-  const canScore = permissions.includes("matching:create") && match?.status !== "queued";
+  const error = score.error ?? list.error;
+  const scored = match?.status === "done";
+  const open = scored && why === match.id;
   return (
-    <div className="application-fit">
-      <FitBadge match={match} />{" "}
-      {canScore && (
-        <IconButton label={match ? "Score again" : "Score fit"} icon={<SparkIcon />} disabled={score.isPending}
-          onClick={() => { score.mutate(); }} />
+    <>
+      {match && (
+        <InPlace at={badgeAt}>
+          <div className="application-fit">
+            <FitBadge match={match} />
+            {scored && (
+              <button type="button" className="link small" aria-expanded={open} aria-controls={open ? reasonsId : undefined}
+                onClick={() => { setWhy(open ? null : match.id); }}>Why {match.score}%?</button>
+            )}
+          </div>
+        </InPlace>
       )}
-      <ErrorMessage error={score.error ?? list.error} />
-      {match && <FitReasons match={match} />}
-    </div>
+      {mayScore && (
+        <InPlace at={buttonAt}>
+          {match?.status === "queued" ? <IconPlace /> : (
+            <IconButton label={match ? "Score again" : "Score fit"} icon={<SparkIcon />} disabled={score.isPending}
+              onClick={() => { score.mutate(); }} />
+          )}
+        </InPlace>
+      )}
+      <ErrorMessage error={error} />
+      {match?.status === "failed" && <NoScore match={match} />}
+      {open && <div id={reasonsId} className="fit"><Reasons match={match} /></div>}
+    </>
   );
 }

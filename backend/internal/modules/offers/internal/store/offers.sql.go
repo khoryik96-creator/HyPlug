@@ -154,12 +154,12 @@ func (q *Queries) InsertOffer(ctx context.Context, arg InsertOfferParams) (Offer
 }
 
 const lapsingOffers = `-- name: LapsingOffers :many
-SELECT id, application_id, expires_on::date AS expires_on, sent_at,
+SELECT id, application_id, expires_on::date AS expires_on, created_at, sent_at,
   array_remove(ARRAY[created_by, requested_by, CASE WHEN decided_at = sent_at THEN decided_by END], NULL)::text[] AS people
 FROM offer
-WHERE status = 'sent' AND expires_on BETWEEN $1::date AND $2::date
+WHERE status IN ('draft', 'pending_approval', 'approved', 'sent') AND expires_on BETWEEN $1::date AND $2::date
 ORDER BY expires_on, id
-LIMIT 50
+LIMIT 200
 `
 
 type LapsingOffersParams struct {
@@ -171,12 +171,13 @@ type LapsingOffersRow struct {
 	ID            string
 	ApplicationID string
 	ExpiresOn     time.Time
+	CreatedAt     time.Time
 	SentAt        *time.Time
 	People        []string
 }
 
-// The Today list (1.191.0): offers sent that lapse between two days, the
-// soonest first, with whose each is (1.196.4): who made it, asked for its
+// The Today list (1.191.0): offers still open, sent or not (1.261.7), to be
+// answered between two days, the soonest first, with whose each is (1.196.4): who made it, asked for its
 // approval, or sent it as its approver (who sends a draft without asking
 // approves it by sending it: decided then, decided_at = sent_at). Who sent
 // an approved offer is not kept: it is who made it or asked for it.
@@ -193,6 +194,7 @@ func (q *Queries) LapsingOffers(ctx context.Context, arg LapsingOffersParams) ([
 			&i.ID,
 			&i.ApplicationID,
 			&i.ExpiresOn,
+			&i.CreatedAt,
 			&i.SentAt,
 			&i.People,
 		); err != nil {
@@ -210,6 +212,8 @@ const listOffers = `-- name: ListOffers :many
 SELECT id, tenant_id, version, application_id, status, start_date, expires_on, terms, requested_by, decided_by, decided_at, decision_note, sent_at, answered_at, created_by, created_at, updated_at FROM offer
 WHERE ($1::text IS NULL OR application_id = $1)
   AND ($2::text IS NULL OR status = $2)
+  AND ($3::date IS NULL
+       OR (expires_on >= $3 AND status IN ('draft', 'pending_approval', 'approved', 'sent')))
 ORDER BY id DESC
 LIMIT 500
 `
@@ -217,10 +221,11 @@ LIMIT 500
 type ListOffersParams struct {
 	ApplicationID *string
 	Status        *string
+	AnswerFrom    *time.Time
 }
 
 func (q *Queries) ListOffers(ctx context.Context, arg ListOffersParams) ([]Offer, error) {
-	rows, err := q.db.Query(ctx, listOffers, arg.ApplicationID, arg.Status)
+	rows, err := q.db.Query(ctx, listOffers, arg.ApplicationID, arg.Status, arg.AnswerFrom)
 	if err != nil {
 		return nil, err
 	}

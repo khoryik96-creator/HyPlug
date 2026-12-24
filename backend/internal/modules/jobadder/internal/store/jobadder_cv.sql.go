@@ -282,7 +282,8 @@ const jobadderCvAINeed = `-- name: JobadderCvAINeed :one
 SELECT
   (SELECT count(*) FROM jobadder_person p LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
      WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND (r.person_id IS NULL OR r.ai_answers = '[]'::jsonb)
-       AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL))::int AS people,
+       AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL AND f.is_resume
+         AND f.size_bytes <= $1::bigint))::int AS people,
   (SELECT coalesce(avg(length(t.text)), 0) FROM (SELECT text FROM jobadder_cv_reading WHERE text IS NOT NULL LIMIT 500) t)::int AS text_length
 `
 
@@ -293,8 +294,8 @@ type JobadderCvAINeedRow struct {
 
 // The people the AI has not read, and how long their résumés are (of those
 // whose text is known: a sample).
-func (q *Queries) JobadderCvAINeed(ctx context.Context) (JobadderCvAINeedRow, error) {
-	row := q.db.QueryRow(ctx, jobadderCvAINeed)
+func (q *Queries) JobadderCvAINeed(ctx context.Context, maxBytes int64) (JobadderCvAINeedRow, error) {
+	row := q.db.QueryRow(ctx, jobadderCvAINeed, maxBytes)
 	var i JobadderCvAINeedRow
 	err := row.Scan(&i.People, &i.TextLength)
 	return i, err
@@ -342,7 +343,8 @@ const jobadderCvCounts = `-- name: JobadderCvCounts :one
 SELECT
   (SELECT count(*) FROM jobadder_person p WHERE p.candidate_id IS NULL AND p.erased_at IS NULL)::int AS people,
   (SELECT count(*) FROM jobadder_person p WHERE p.candidate_id IS NULL AND p.erased_at IS NULL
-     AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL))::int AS with_files,
+     AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL AND f.is_resume
+       AND f.size_bytes <= $1::bigint))::int AS with_resume,
   (SELECT count(*) FROM jobadder_cv_reading r JOIN jobadder_person p ON p.id = r.person_id
      WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND r.status = 'read')::int AS read,
   (SELECT count(*) FROM jobadder_cv_reading r JOIN jobadder_person p ON p.id = r.person_id
@@ -352,21 +354,22 @@ SELECT
 `
 
 type JobadderCvCountsRow struct {
-	People    int32
-	WithFiles int32
-	Read      int32
-	Reading   int32
-	Failed    int32
+	People     int32
+	WithResume int32
+	Read       int32
+	Reading    int32
+	Failed     int32
 }
 
-// How far the check is: people still in the archive, those with a file of
-// their own, and their readings by status.
-func (q *Queries) JobadderCvCounts(ctx context.Context) (JobadderCvCountsRow, error) {
-	row := q.db.QueryRow(ctx, jobadderCvCounts)
+// How far the check is: people still in the archive, those with a résumé of
+// their own it can read (no larger than HyPlug takes), and their readings by
+// status.
+func (q *Queries) JobadderCvCounts(ctx context.Context, maxBytes int64) (JobadderCvCountsRow, error) {
+	row := q.db.QueryRow(ctx, jobadderCvCounts, maxBytes)
 	var i JobadderCvCountsRow
 	err := row.Scan(
 		&i.People,
-		&i.WithFiles,
+		&i.WithResume,
 		&i.Read,
 		&i.Reading,
 		&i.Failed,
@@ -562,14 +565,15 @@ func (q *Queries) JobadderCvReadingsOf(ctx context.Context, personIds []string) 
 const jobadderPeopleForAI = `-- name: JobadderPeopleForAI :many
 SELECT p.id FROM jobadder_person p LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
 WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND (r.person_id IS NULL OR r.ai_answers = '[]'::jsonb)
-  AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL)
+  AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL AND f.is_resume AND f.size_bytes <= $1::bigint)
 ORDER BY p.last_active_at DESC NULLS LAST, p.id
 `
 
 // Those the paid AI may read, the most recently active in JobAdder first:
-// everyone still in the archive with files of their own that it has not read.
-func (q *Queries) JobadderPeopleForAI(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, jobadderPeopleForAI)
+// everyone still in the archive with a résumé of their own (no larger than
+// HyPlug takes) that it has not read.
+func (q *Queries) JobadderPeopleForAI(ctx context.Context, maxBytes int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobadderPeopleForAI, maxBytes)
 	if err != nil {
 		return nil, err
 	}

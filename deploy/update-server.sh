@@ -59,6 +59,11 @@ fi
 compose() {
   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "$@"
 }
+# Docker adds a note of how and when it was built to every image, and counts
+# it into the image's id: an image built again from the very same parts then
+# looks changed, and every update stopped the AI worker, with the calls it
+# reads, for nothing. Without that note the same parts give the same id.
+export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 # Weekly or when asked: built on the newest base images (--pull), with the
 # newest build of the images used as they are (same versions). Otherwise
 # built on the images here: Docker reuses what did not change, and compose

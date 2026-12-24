@@ -86,7 +86,7 @@ func (s *Service) AIOffer(ctx context.Context, p authz.Principal) (AIOffer, erro
 
 func (s *Service) aiOffer(ctx context.Context, tx pgx.Tx, tenantID string) (AIOffer, error) {
 	q := store.New(tx)
-	need, err := q.JobadderCvAINeed(ctx)
+	need, err := q.JobadderCvAINeed(ctx, s.cvLimit())
 	if err != nil {
 		return AIOffer{}, err
 	}
@@ -157,7 +157,7 @@ func (s *Service) readWithAI(ctx context.Context, p authz.Principal, opts ReadOp
 		if budget, cost, err = s.giveBudget(ctx, tx, p, want, opts.DryRun); err != nil {
 			return err
 		}
-		ids, err = store.New(tx).JobadderPeopleForAI(ctx)
+		ids, err = store.New(tx).JobadderPeopleForAI(ctx, s.cvLimit())
 		return err
 	}); err != nil {
 		return chosen, c, err

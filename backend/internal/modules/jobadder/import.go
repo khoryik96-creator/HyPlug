@@ -239,6 +239,9 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (ImportCounts,
 		}
 		return im.counts, nil
 	}
+	if err := im.stage.holdPeople(ctx, opts.Tenant); err != nil {
+		return ImportCounts{}, err
+	}
 	if err := im.start(ctx, m); err != nil {
 		return ImportCounts{}, err
 	}
@@ -257,7 +260,7 @@ func (im *importer) steps(ctx context.Context) error {
 	for _, step := range []struct {
 		what string
 		run  func(context.Context) error
-	}{{"people", im.people}, {"notes", im.notes}, {"files", im.files}, {"companies", im.companies}, {"contacts", im.contacts},
+	}{{"people", im.people}, {"notes", im.notes}, {"files", im.filesThenPeopleIn}, {"companies", im.companies}, {"contacts", im.contacts},
 		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices}} {
 		im.say("Importing %s…", step.what)
 		if err := step.run(ctx); err != nil {

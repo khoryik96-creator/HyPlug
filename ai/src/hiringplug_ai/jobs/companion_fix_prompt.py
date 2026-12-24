@@ -9,13 +9,13 @@ companion clicks is never named.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from bs4 import Tag
 
 from ..contracts import CompanionSampleNode
+from ..providers.answers import read_object
 from . import companion_fix_kinds as kinds
 from . import companion_fix_table as table
 from .companion_fix_expect import Value
@@ -227,12 +227,8 @@ def prompt(
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The fixes in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    got = json.loads(m.group())
-    fixes = got.get("fixes") if isinstance(got, dict) else None
+    """The fixes in the AI's answer."""
+    fixes = read_object(text, "fixes").get("fixes")
     if not isinstance(fixes, dict):
         raise TypeError("no fixes")
     return fixes

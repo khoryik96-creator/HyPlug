@@ -101,6 +101,7 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "tenant.renamed": return "Renamed the company";
     case "placement.backed_out": return "Recorded that a placement backed out";
     case "job_ad.blind_rewritten": return "Rewrote a job ad without the client's name";
+    case "jobadder.deleted_for_good": return "Emptied the JobAdder record of a candidate deleted for good"; // 1.262.0
     case "today.marked": // a row of the dashboard's Today list (1.191.0)
       return changes.mark === "later" ? "Put off a row of the Today list" : changes.mark === "stop" ? "Stopped a chaser on the Today list"
         : changes.mark === "not_a_fit" ? "Marked a row of the Today list not a fit" : changes.mark === "sent" ? "Marked a lead's follow-up on the Today list sent"

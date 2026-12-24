@@ -2,13 +2,13 @@ package jobadder
 
 // JobAdder's own duplicates (1.205.0): one person kept twice in JobAdder,
 // under two ids. The duplicate check's rules, among the archive's people:
-// the same email (any case) or LinkedIn profile, or the same phone (its
-// last nine digits) and names that agree as the check reads them. Found a
-// page at a time (one query), whether brought into HyPlug or not.
+// the same email (any case) or LinkedIn profile and no clearly different
+// name (a family's address, an office's or a made-up one is shared), or the
+// same phone (its last nine digits) and names that agree as the check reads
+// them. Found a page at a time (one query), whether brought into HyPlug or not.
 
 import (
 	"context"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -68,15 +68,19 @@ func (s *Service) alike(ctx context.Context, tx pgx.Tx, people []keyed) (map[str
 // sameOne says by what two archive records are one person ("" not).
 func (s *Service) sameOne(a, b keyedAlike) string {
 	same := func(x, y *string) bool { return x != nil && y != nil && *x == *y }
-	switch {
-	case same(a.emailKey, b.emailKey):
-		return "email"
-	case same(a.linkedinKey, b.linkedinKey):
-		return "linkedin"
-	}
+	email, linkedin := same(a.emailKey, b.emailKey), same(a.linkedinKey, b.linkedinKey)
 	phone := same(a.phoneKey, b.phoneKey) || same(a.phoneKey, b.mobileKey) || same(a.mobileKey, b.phoneKey) || same(a.mobileKey, b.mobileKey)
-	nameA, nameB := strings.Join(strings.Fields(a.first+" "+a.last), " "), strings.Join(strings.Fields(b.first+" "+b.last), " ")
-	if phone && nameA != "" && nameB != "" && s.deps.Candidates.SameName(nameA, nameB) {
+	if !email && !linkedin && !phone {
+		return ""
+	}
+	nameA, nameB := knownName(a.first+" "+a.last), knownName(b.first+" "+b.last)
+	another := s.deps.Candidates.AnotherName(nameA, nameB)
+	switch {
+	case email && !another:
+		return "email"
+	case linkedin && !another:
+		return "linkedin"
+	case phone && s.deps.Candidates.SameName(nameA, nameB):
 		return "phone"
 	}
 	return ""

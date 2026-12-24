@@ -105,13 +105,12 @@ describe("a note said aloud", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("offers Record call for a call, and no mic to those who may not dictate", () => {
+  it("offers Record call on every note (no Kind to choose), and no mic to those who may not dictate", () => {
     server();
     vi.stubGlobal("AudioContext", vi.fn());
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn(), getDisplayMedia: vi.fn() } });
     renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
-    expect(screen.queryByRole("button", { name: "Record call" })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Kind" }), { target: { value: "call" } });
+    expect(screen.queryByRole("combobox", { name: "Kind" })).toBeNull();
     expect(screen.getByRole("button", { name: "Record call" })).toBeTruthy();
     cleanup();
     renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={["notes:read", "notes:create"]} />);
@@ -157,17 +156,16 @@ describe("a note said aloud", () => {
     expect(note().value).toBe(`${SAID}\n${NOTES}`);
   }, 15000);
 
-  it("keeps the Kind and Record call as they are while the words are tidied", async () => {
+  it("keeps Record call away while the words are tidied", async () => {
     const first = held();
     server({ sort: () => first.answer });
     vi.stubGlobal("AudioContext", vi.fn());
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: {
       getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }), getDisplayMedia: vi.fn() } });
     renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Kind" }), { target: { value: "call" } });
+    expect(screen.getByRole("button", { name: "Record call" })).toBeTruthy();
     await speak();
     await screen.findByText(/Tidying what you said/, {}, { timeout: 5000 });
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Kind" }).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Record call" })).toBeNull();
   });
 

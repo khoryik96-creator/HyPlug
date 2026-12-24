@@ -1,10 +1,10 @@
 // A candidate's boxes, shared by the two forms that have them: Edit profile
-// (CandidateForm) and a candidate added by hand (byhand/CandidateByHand).
-// Each is labelled, marked when Settings makes it mandatory, and shows what
-// the save said about it.
+// (CandidateForm) and a candidate added by hand (byhand/CandidateByHand, the
+// one that asks for the industry and the source: on a candidate in HyPlug they
+// are changed on the Details tab). Each is labelled, marked when Settings makes
+// it mandatory, and shows what the save said about it.
 import type { InputHTMLAttributes } from "react";
 
-import type { Candidate } from "../api/client";
 import { phoneBox } from "../phonePlus";
 import { type CandidateFormState, FIELD_PATHS } from "./candidateFormState";
 import { CountryList, CountryOptions, useFavourites } from "./favourites";
@@ -31,7 +31,7 @@ export function useCandidateFields(form: CandidateFormState, change: (patch: Par
     </Field>
   );
   return {
-    fs, favs, errorFor, text,
+    fs, text,
     firstName: () => text("firstName", req("First name", "firstName")),
     lastName: () => text("lastName", "Last name"),
     // Not type="email": the browser's rule refuses addresses the API accepts (e.g. josé@…).
@@ -59,12 +59,10 @@ export function useCandidateFields(form: CandidateFormState, change: (patch: Par
       <NoticeField form={form} onChange={change} label={req("Notice period", "noticePeriod")}
         error={errorFor("noticeValue") ?? errorFor("noticeUnit") ?? errors.noticePeriod} />
     ),
-    /** candidate: one in HyPlug, whose employer suggests theirs. */
-    industry: (candidate?: Candidate, sourceChanged = false) => <>
-      <IndustryPicker required={fs.mandatory("candidate", "industry")} value={form.industrySelections} legacy={form.industry} candidate={candidate}
-        sourceChanged={sourceChanged} onChange={(industrySelections, industry) => { change({ industrySelections, industry }); }} />
-      {errorFor("industry") && <small className="full error">Industry {errorFor("industry")}</small>}
-    </>,
+    industry: () => (
+      <IndustryPicker required={fs.mandatory("candidate", "industry")} value={form.industrySelections} legacy={form.industry} error={errorFor("industry") ?? errorFor("industrySelections")}
+        onChange={(industrySelections, industry) => { change({ industrySelections, industry }); }} />
+    ),
     currentTitle: () => text("currentTitle", req("Current title", "currentTitle")),
     currentCompany: () => text("currentCompany", req("Current company", "currentCompany")),
     location: () => text("location", req("Location", "location")),

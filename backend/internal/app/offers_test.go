@@ -21,6 +21,53 @@ func (a *testApp) offer(method, path, token string, body any, want int) api.Offe
 	return o
 }
 
+// The offer is the agency's own record (1.261.7): one marked as sent before
+// can be corrected like any other, and one on the wrong person taken away.
+func TestOffersAreCorrectedOrRemoved(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	rec, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	company := a.createCompany(rec, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "Accountant"})
+	app := a.addToJob(rec, job.Id, a.createCandidate(rec, map[string]any{"firstName": "Dana", "lastName": "Lim"}).Id)
+	salary := func(amount string) map[string]any {
+		return map[string]any{"amount": amount, "currency": "MYR", "period": "month"}
+	}
+	step := func(o api.Offer, step string) api.Offer {
+		return a.offer(http.MethodPost, "/v1/offers/"+o.Id+"/steps", owner, map[string]any{"version": o.Version, "step": step}, http.StatusOK)
+	}
+	toAnswer := func(from string) (ids []string) {
+		for _, item := range a.request(http.MethodGet, "/v1/offers?answerFrom="+from, rec, nil).Map()["items"].([]any) {
+			ids = append(ids, item.(map[string]any)["id"].(string))
+		}
+		return ids
+	}
+
+	o := a.offer(http.MethodPost, "/v1/applications/"+app.Id+"/offers", rec, map[string]any{
+		"salary": salary("10150.00"), "startDate": "2027-02-01", "expiresOn": "2027-01-15"}, http.StatusCreated)
+	assert.Equal(t, []string{o.Id}, toAnswer("2027-01-15"), "never sent, still to be answered")
+	assert.Empty(t, toAnswer("2027-01-16"), "its day has passed")
+	o = step(o, "send")
+	require.Equal(t, api.OfferStatusSent, o.Status)
+	assert.Equal(t, []string{o.Id}, toAnswer("2027-01-01"))
+
+	o = a.offer(http.MethodPatch, "/v1/offers/"+o.Id, rec, map[string]any{"version": o.Version, "salary": salary("10500.00")}, http.StatusOK)
+	assert.Equal(t, api.OfferStatusDraft, o.Status, "a plain figure again")
+	assert.True(t, o.SentAt.IsNull())
+	assert.True(t, o.DecidedBy.IsNull())
+	assert.Equal(t, "10500.00", o.Salary.MustGet().Amount)
+	entries := a.auditLog(owner, "?action=offer.changed").Items
+	require.Len(t, entries, 1)
+	assert.Equal(t, map[string]any{"from": "sent", "to": "draft"}, entries[0].Changes["status"])
+
+	res := a.request(http.MethodPost, "/v1/applications/"+app.Id+"/offers", rec, map[string]any{})
+	assert.Contains(t, string(res.Body), "change that one, or remove it first")
+	step(o, "withdraw")
+	assert.Empty(t, toAnswer("2027-01-01"), "removed")
+	a.offer(http.MethodPost, "/v1/applications/"+app.Id+"/offers", rec, map[string]any{}, http.StatusCreated)
+}
+
 func TestOffers(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -76,9 +123,11 @@ func TestOffers(t *testing.T) {
 		o = decide(step(changed, recruiter.Token, "request_approval", http.StatusOK), manager.Token, true, http.StatusOK)
 		o = step(o, recruiter.Token, "send", http.StatusOK)
 		assert.Equal(t, api.OfferStatusSent, o.Status)
-		assert.Equal(t, http.StatusUnprocessableEntity, a.request(http.MethodPatch, "/v1/offers/"+o.Id, recruiter.Token, map[string]any{"version": o.Version, "terms": "x"}).Status)
 		o = step(o, recruiter.Token, "accept", http.StatusOK)
 		assert.Equal(t, api.OfferStatusAccepted, o.Status)
+		res = a.request(http.MethodPatch, "/v1/offers/"+o.Id, recruiter.Token, map[string]any{"version": o.Version, "terms": "x"})
+		assert.Equal(t, http.StatusUnprocessableEntity, res.Status)
+		assert.Contains(t, string(res.Body), "An accepted offer cannot be changed.")
 	})
 
 	t.Run("approvers send straight away; the salary is hidden from others", func(t *testing.T) {

@@ -103,6 +103,8 @@ describe("the parts of a call kept", () => {
   it("takes only what it can use", () => {
     expect(callPartsOf({ answers: { a: "yes", b: 3 }, other: 5, spoken: "said", sensitive: "yes", call: { text: 1 } }, ALL))
       .toEqual({ answers: { a: "yes" }, other: "", spoken: "said", sensitive: false, call: null, waits: null, outcome: null, remindOn: null });
+    expect(callPartsOf({ call: { text: "the call", seconds: 60, keep: false, unsorted: "the call" } }, ALL).call, "its words still to sort, not lost unsaid").toEqual({ text: "the call", seconds: 60, keep: false, unsorted: "the call" });
+    expect(callPartsOf({ call: { text: "the call", seconds: 60, keep: true, lost: 2 } }, ALL).call, "its parts that could not be written, still told").toEqual({ text: "the call", seconds: 60, keep: true, lost: 2 });
     expect(callPartsOf({ call: { text: "the call", seconds: 60, keep: true } }, { ...ALL, keep: false }).call, "kept only by a role that may").toEqual({ text: "the call", seconds: 60, keep: false });
   });
 

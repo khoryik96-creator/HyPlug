@@ -64,12 +64,10 @@
 .call-transcript-bar .doc-btn, .call-transcript-bar .primary { display: inline-flex; align-items: center; gap: 0.35rem; }
 /* Words in the call notes not sorted yet (1.105.2): Save keeps them with the other notes. */
 .call-unsorted { margin-right: auto; }
-/* Save pressed while recording (1.126.0): the bar asks for End, lit red. */
-.recording-bar.call-out { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.35); animation: call-out 1.2s ease-in-out 3; }
-.recording-call-out { color: #a5281b; font-weight: 600; margin-left: auto; }
-.recording-bar.call-out .recording-end { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #c0392b; }
-@keyframes call-out { 50% { box-shadow: 0 0 0 7px rgba(192, 57, 43, 0.15); } }
-@media (prefers-reduced-motion: reduce) { .recording-bar.call-out { animation: none; } }
+/* Reading after End: the words have the row; "Saves once it is read" (Save pressed) and Stop waiting go below them. */
+.recording-bar.reading .recording-what { flex: 1 1 calc(100% - 12px - 0.6rem); }
+.recording-saves { flex: 1 1 calc(100% - 24px - 1.2rem); margin-left: calc(12px + 0.6rem); color: #a5281b; font-weight: 600; }
+.recording-bar.reading .recording-end { margin-left: calc(12px + 0.6rem); }
 /* Record call › Call sound (1.166.0): the device that carries a desktop app's call, and how to turn one on. */
 .record-call-sound, .record-call-device { white-space: nowrap; }
 .call-sound { order: 10; flex-basis: 100%; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); line-height: 1.45; }

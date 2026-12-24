@@ -10,7 +10,6 @@ only reads the model's answer into the contract's shape.
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 import re
@@ -29,6 +28,7 @@ from ..contracts import (
     Strength,
 )
 from ..providers import ProviderError
+from ..providers.answers import UnreadableAnswerError, read_object
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -77,11 +77,6 @@ def prompt(payload: MatchScoreJob) -> str:
     )
 
 
-class UnreadableAnswerError(ValueError):
-    """The model's answer is not the JSON object asked for."""
-
-
-_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 _VERDICTS = {v.value: v for v in MatchVerdict}
 # CV Studio's names for the six ratings, and the short ones asked for.
 _DIMENSIONS = {d.value: d for d in MatchDimensionName} | {
@@ -155,15 +150,8 @@ def parse(text: str) -> Reading:
     """The model's answer. Items that are not a requirement with a known
     verdict, or a known rating with a score, are skipped; an answer that is
     not the expected JSON object raises UnreadableAnswerError."""
-    body = _FENCE.sub("", text.strip())
-    start, end = body.find("{"), body.rfind("}")
-    if start < 0 or end < start:
-        raise UnreadableAnswerError("no JSON object in the answer")
-    try:
-        data = json.loads(body[start : end + 1])
-    except json.JSONDecodeError as exc:
-        raise UnreadableAnswerError("the answer is not valid JSON") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("requirements"), list):
+    data = read_object(text, "requirements", "dimensions", "strengths", "gaps", "summary")
+    if not isinstance(data.get("requirements"), list):
         raise UnreadableAnswerError("the answer has no list of requirements")
     reading = Reading(
         summary=_text(data.get("summary")),

@@ -306,6 +306,7 @@ func NewModules(d Deps) *Modules {
 	m.AuditLog = newAuditLog(d, m)
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
+	m.Settings.UseSpeech(m.Dictations)                                                              // how fast calls are read (Settings › System)
 	m.Notes.SummarizeWith(cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders})                          // full calls summarised (1.203.0), in the same allowance
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
 	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
@@ -322,6 +323,8 @@ func NewModules(d Deps) *Modules {
 		Emails: jobadderEmails{m.Contacts},              // migrated contacts' health (1.226.0)
 		// Send to HyPlug (1.250.0): MigratorX's export, kept apart from the (backed-up) file store.
 		TransferDir: d.Config.JobadderTransferDir, MaxUploadBytes: d.Config.MaxUploadBytes, PublicURL: d.Config.PublicURL,
+		FilesDir: d.Config.FilesDir, BackupDir: d.Config.BackupDir, BackupsKept: d.Config.BackupKeep, // the room Bring in all needs (1.262.0)
+		CVsKept: documents.OwnCVLimit,
 	})
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown

@@ -28,28 +28,49 @@ import (
 // sending Ahmad bin Ismail's CV is most likely his father. An empty name
 // agrees with none.
 func SameName(a, b string) bool {
-	x, xFather := nameParts(a)
-	y, yFather := nameParts(b)
-	if len(x) > 0 && len(y) > 0 && len(xFather) > 0 && len(yFather) > 0 {
-		given, strongGiven := wordsAgree(x, y)
-		father, strongFather := wordsAgree(xFather, yFather)
-		return given && father && (strongGiven || strongFather)
-	}
-	if len(xFather) > 0 && len(x) > 0 && len(yFather) == 0 && !agreesWithGiven(y, x) ||
-		len(yFather) > 0 && len(y) > 0 && len(xFather) == 0 && !agreesWithGiven(x, y) {
-		return false
-	}
-	same, strong := wordsAgree(append(x, xFather...), append(y, yFather...))
+	same, strong := namesAgree(a, b, initialOf)
 	return same && strong
 }
 
+// AnotherName reports whether two names are clearly two people's, for two
+// with one email address or LinkedIn profile (1.262.0): that already says
+// they may be one person, so a short form ("Ben" for Benjamin) and a common
+// first part alone ("Siti" for Siti Aminah) are no other name here. A name
+// not known is none.
+func AnotherName(a, b string) bool {
+	for _, name := range []string{a, b} {
+		if given, father := nameParts(name); len(given)+len(father) == 0 {
+			return false
+		}
+	}
+	same, _ := namesAgree(a, b, shortOf)
+	return !same
+}
+
+// namesAgree reports whether two names agree, a word also with a short one
+// for it, and strong as wordsAgree does.
+func namesAgree(a, b string, short func(a, b string) bool) (same, strong bool) {
+	x, xFather := nameParts(a)
+	y, yFather := nameParts(b)
+	if len(x) > 0 && len(y) > 0 && len(xFather) > 0 && len(yFather) > 0 {
+		given, strongGiven := wordsAgree(x, y, short)
+		father, strongFather := wordsAgree(xFather, yFather, short)
+		return given && father, strongGiven || strongFather
+	}
+	if len(xFather) > 0 && len(x) > 0 && len(yFather) == 0 && !agreesWithGiven(y, x, short) ||
+		len(yFather) > 0 && len(y) > 0 && len(xFather) == 0 && !agreesWithGiven(x, y, short) {
+		return false, false
+	}
+	return wordsAgree(append(x, xFather...), append(y, yFather...), short)
+}
+
 // agreesWithGiven reports whether a word of a name written without the
-// father's is one of the given name's (whole, or an initial for it).
-func agreesWithGiven(plain, given []string) bool {
+// father's is one of the given name's (whole, or short for it).
+func agreesWithGiven(plain, given []string, short func(a, b string) bool) bool {
 	plain, given = joinSplitWords(plain, given), joinSplitWords(given, plain)
 	for _, w := range plain {
 		for _, v := range given {
-			if w == v || initialOf(w, v) {
+			if w == v || short(w, v) {
 				return true
 			}
 		}
@@ -58,9 +79,9 @@ func agreesWithGiven(plain, given []string) bool {
 }
 
 // wordsAgree reports whether every word of the shorter of two names is one
-// of the longer's (whole, or an initial for it), and strong when one of the
+// of the longer's (whole, or short for it), and strong when one of the
 // words that agree is a whole name more than a common first part.
-func wordsAgree(x, y []string) (same, strong bool) {
+func wordsAgree(x, y []string, short func(a, b string) bool) (same, strong bool) {
 	if len(x) == 0 || len(y) == 0 {
 		return false, false
 	}
@@ -85,7 +106,7 @@ func wordsAgree(x, y []string) (same, strong bool) {
 	}
 	for i, w := range x {
 		for j, v := range y {
-			if !matched[i] && !used[j] && initialOf(w, v) {
+			if !matched[i] && !used[j] && short(w, v) {
 				used[j], matched[i] = true, true
 				break
 			}
@@ -172,6 +193,16 @@ func hasStrongWord(words []string) bool {
 func initialOf(a, b string) bool {
 	ra, rb := []rune(a), []rune(b)
 	return (len(ra) == 1 && ra[0] == rb[0]) || (len(rb) == 1 && rb[0] == ra[0])
+}
+
+// shortOf: an initial, or a short form: three letters or more that the other
+// starts with, three or more left out ("Alex" for Alexander; Farid and
+// Farida are two people).
+func shortOf(a, b string) bool {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	return initialOf(a, b) || (len([]rune(a)) >= 3 && len([]rune(b)) >= len([]rune(a))+3 && strings.HasPrefix(b, a))
 }
 
 // joinSplitWords is words with two neighbours that other writes as one word

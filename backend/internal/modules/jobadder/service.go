@@ -24,6 +24,7 @@ type Service struct {
 	files       Files
 	deps        Deps
 	salaryViews salaryview.Recorder
+	bringAll    BringAllLimits // how Bring in all goes about it (bring_all_job.go)
 }
 
 // audit records a change (ids, counts and field names only: never a value

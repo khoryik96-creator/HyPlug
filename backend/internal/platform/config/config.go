@@ -59,6 +59,7 @@ type Config struct {
 	// runs the server and may see them; empty: the only agency, if just one.
 	BackupDir    string // HP_BACKUP_DIR
 	BackupTenant string // HP_BACKUP_TENANT
+	BackupKeep   int    // HP_BACKUP_KEEP: how many nightly backups hp backup keeps
 	// InternalBaseURL is how workers reach this API to download files,
 	// e.g. http://localhost:8080 or http://api:8080 inside Docker.
 	InternalBaseURL  string // HP_INTERNAL_BASE_URL
@@ -158,6 +159,7 @@ func Load(getenv func(string) string) (Config, error) {
 		JobadderTransferDir: r.str("HP_JOBADDER_TRANSFER_DIR", ""),
 		BackupDir:           r.str("HP_BACKUP_DIR", ""),
 		BackupTenant:        r.str("HP_BACKUP_TENANT", ""),
+		BackupKeep:          int(r.int64("HP_BACKUP_KEEP", 14)),
 		InternalBaseURL:     strings.TrimRight(r.url("HP_INTERNAL_BASE_URL", "http://localhost:8080"), "/"),
 		MaxUploadBytes:      r.int64("HP_MAX_UPLOAD_BYTES", 10<<20),
 		DefaultPhoneArea:    strings.ToUpper(r.str("HP_DEFAULT_PHONE_REGION", "MY")),
@@ -254,6 +256,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if c.MaxUploadBytes <= 0 {
 		r.fail("HP_MAX_UPLOAD_BYTES must be positive")
+	}
+	if c.BackupKeep < 1 {
+		r.fail("HP_BACKUP_KEEP must be at least 1")
 	}
 	if len(c.DefaultPhoneArea) != 2 {
 		r.fail("HP_DEFAULT_PHONE_REGION must be a 2-letter country code, e.g. MY")

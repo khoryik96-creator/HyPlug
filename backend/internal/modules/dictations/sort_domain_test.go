@@ -30,6 +30,24 @@ func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
 	assert.Equal(t, lost, problem, "the notice period's number went missing")
 	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k ⟨3⟩"}}, "notice ⟨2⟩ month", amounts, true)
 	assert.Equal(t, lost, problem, "a number the notes did not have")
+	// Whatever answers no section is kept in "other" (the AI worker's dictation_sort_answer.py): checked the same.
+	for _, everyNumber := range []bool{true, false} {
+		_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k, notice ⟨2⟩ month"}}, "leads ⟨7⟩ people", amounts, everyNumber)
+		assert.Equal(t, lost, problem, "a number the notes did not have, in other")
+	}
+}
+
+// What the AI worker counts on (its jobs/dictation_sort_figures.py): the ⟨0⟩ it
+// writes for a code nobody gave is refused, and a time of day comes back.
+func TestANumberNobodyGaveIsRefusedAndATimeOfDayComesBack(t *testing.T) {
+	said := "Call Mei Tan back at 4:30 pm on 5/1"
+	masked, amounts := Mask(said)
+	assert.Equal(t, "Call Mei Tan back at ⟨1⟩:⟨2⟩ pm on ⟨3⟩/⟨4⟩", masked)
+	sorted, problem := Restore(nil, nil, masked, amounts, true)
+	assert.Empty(t, problem)
+	assert.Equal(t, said, sorted.Other)
+	_, problem = Restore(nil, nil, "Call Mei Tan back at ⟨0⟩", amounts, false)
+	assert.Equal(t, lost, problem)
 }
 
 func TestTheLanguageIsEnglishUnlessChosen(t *testing.T) {
@@ -70,6 +88,47 @@ func TestAnAmountSaidInWordsIsHiddenToo(t *testing.T) {
 	for _, kept := range []string{"one month notice, two kids", "dua bulan notis", "我们一起去", "thousands of people"} {
 		masked, amounts := Mask(kept)
 		assert.Equal(t, kept, masked, "small numbers in words, and words that are not amounts, stay to read")
+		assert.Empty(t, amounts)
+	}
+}
+
+// The fast speech reader writes some numbers as they were said ("twenty
+// six", "eight five"): without a thousand or k in them they reached the AI.
+func TestANumberOfTenOrMoreSaidInWordsIsHidden(t *testing.T) {
+	for in, want := range map[string]string{
+		"asking twenty six, now eight five":                       "asking ⟨1⟩, now ⟨2⟩",
+		"basic eight point five, max Fifteen":                     "basic ⟨1⟩, max ⟨2⟩",
+		"between eighteen and twenty":                             "between ⟨1⟩",
+		"gaji dua puluh lima, dulu lapan belas":                   "gaji ⟨1⟩, dulu ⟨2⟩",
+		"lapan perpuluhan lima sebulan":                           "⟨1⟩ sebulan",
+		"call me at zero one two three four five six seven eight": "call me at ⟨1⟩",
+	} {
+		masked, _ := Mask(in)
+		assert.Equal(t, want, masked, in)
+	}
+	for _, kept := range []string{"two months", "two to three years", "one point of contact", "one and a half days", "nine to five", "tiga atau empat bulan"} {
+		masked, amounts := Mask(kept)
+		assert.Equal(t, kept, masked, "small ones stay to read")
+		assert.Empty(t, amounts)
+	}
+}
+
+// Malay and Chinese are said in English calls too, and written as said
+// (1.261.0): what an amount is in them is hidden whole.
+func TestAnAmountSaidInMalayOrChineseInAnEnglishCallIsHidden(t *testing.T) {
+	for in, want := range map[string]string{
+		"my gaji now lapan ribu lah, asking delapan ribu lima ratus": "my gaji now ⟨1⟩ lah, asking ⟨2⟩",
+		"basic 八千, expecting 一万二 a month":                            "basic ⟨1⟩, expecting ⟨2⟩ a month",
+		"now 兩千五百, last time 千五":                                     "now ⟨1⟩, last time ⟨2⟩",
+		"about 三点五k, or 八 thousand":                                  "about ⟨1⟩, or ⟨2⟩",
+		"薪水二十五, dulu lapan point five k":                             "薪水⟨1⟩, dulu ⟨2⟩",
+	} {
+		masked, _ := Mask(in)
+		assert.Equal(t, want, masked, in)
+	}
+	for _, kept := range []string{"notis dua bulan, 三个月 also can", "一点点 only, 我们一起去", "万一 cannot, 千万不要"} {
+		masked, amounts := Mask(kept)
+		assert.Equal(t, kept, masked, "small ones, and words that hold a numeral, stay to read")
 		assert.Empty(t, amounts)
 	}
 }

@@ -2,9 +2,9 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Schemas } from "../api/client";
-import { ok, RECRUITER, renderWithClient, sentBody, testMe } from "../test-utils";
-import { ApplicationOffers, OfferItem } from "./Offers";
+import { api, type Permission, type Schemas } from "../api/client";
+import { failure, ok, RECRUITER, renderWithClient, sentBody, testMe } from "../test-utils";
+import { ApplicationOffers, OfferForm, OfferItem } from "./Offers";
 
 afterEach(() => {
   cleanup();
@@ -41,32 +41,114 @@ describe("offers", () => {
     focusManager.setFocused(undefined);
   });
 
-  it("drafts an offer with its salary", async () => {
+  it("saves a new offer with its salary; there is nothing to remove yet", async () => {
     reads([]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(offer()));
     renderWithClient(<ApplicationOffers applicationId="appl_1" stage="interview" permissions={[...manage]} />);
     fireEvent.click(await screen.findByRole("button", { name: "Make offer" }));
     fireEvent.change(screen.getByLabelText("Salary"), { target: { value: "9,000" } });
     fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-12-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Draft offer" }));
+    expect(screen.queryByRole("button", { name: "Remove offer" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save offer" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({ startDate: "2026-12-01", salary: { amount: "9000", currency: "MYR", period: "month" } });
   });
 
-  it("recruiters ask for approval; they cannot send a draft", async () => {
+  it("is the figure alone: no Mark as sent, no Withdraw, no Ask for approval and no Draft, whoever looks", () => {
     reads([]);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(offer({ status: "pending_approval" })));
-    renderWithClient(<OfferItem offer={offer()} permissions={[...manage]} />);
-    expect(screen.getByText(/MYR 9,000.00 a month/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Mark as sent" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Edit offer" }).textContent, "a pencil, not the word").toBe("");
-    expect(screen.getByRole("button", { name: "Ask for approval" }).className).toBe("doc-btn");
-    fireEvent.click(screen.getByRole("button", { name: "Ask for approval" }));
-    await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({ version: 2, step: "request_approval" });
+    for (const status of ["draft", "pending_approval", "approved", "sent"] as const) {
+      for (const more of [[], ["offers:approve"]] as const) {
+        renderWithClient(<OfferItem offer={offer({ status })} permissions={[...manage, ...more]} />);
+        const card = screen.getByRole("article", { name: "Offer to Siti Aisyah" });
+        expect(card.textContent).not.toMatch(/Mark as sent|Withdraw|Ask for approval|Draft/);
+        expect(screen.getByRole("button", { name: "Edit offer" }).textContent, "a pencil, not the word").toBe("");
+        if (status === "draft") expect(screen.getAllByRole("button"), "nothing to press but the pencil").toHaveLength(1);
+        expect(card.querySelector(".badge")?.textContent, status).toBe({ draft: undefined, pending_approval: "Waiting for approval", approved: "Approved", sent: "Sent" }[status]);
+        cleanup();
+      }
+    }
+    for (const status of ["accepted", "declined", "withdrawn"] as const) {
+      renderWithClient(<OfferItem offer={offer({ status })} permissions={[...manage, "offers:approve"]} />);
+      expect(screen.queryAllByRole("button"), status).toHaveLength(0);
+      cleanup();
+    }
   });
 
-  it("an approver approves someone else's request, with a note", async () => {
+  it("changes an offer marked as sent before, or takes its answer", async () => {
+    reads([]);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(offer()));
+    renderWithClient(<OfferItem offer={offer({ status: "sent", sentAt: "2026-11-02T00:00:00Z" })} permissions={[...manage]} />);
+    expect(screen.getByRole("button", { name: "Accepted" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Declined" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit offer" }));
+    expect(screen.getByText("Once changed, the offer is no longer marked as sent.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Salary"), { target: { value: "9,500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toMatchObject({ version: 2, salary: { amount: "9500", currency: "MYR", period: "month" } });
+    await screen.findByRole("article");
+  });
+
+  it("says what a change takes away, and tells nobody to ask for approval", () => {
+    reads([]);
+    const said = (status: Schemas["OfferStatus"], ...more: Permission[]) => {
+      renderWithClient(<OfferForm applicationId="appl_1" offer={offer({ status })} permissions={[...manage, ...more]} onDone={vi.fn()} />);
+      const text = document.querySelector(".warning")?.textContent;
+      cleanup();
+      return text;
+    };
+    expect(said("draft")).toBeUndefined();
+    expect(said("pending_approval")).toBe("Once changed, the offer is no longer waiting for approval.");
+    expect(said("approved")).toBe("Once changed, the offer is no longer approved.");
+    expect(said("approved", "offers:approve")).toBe("Once changed, the offer is no longer approved.");
+  });
+
+  it("removes an offer from its form, once asked, and Make offer is there again", async () => {
+    let items = [offer()];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? me : { items }))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation((() => { items = [offer({ status: "withdrawn" })]; return Promise.resolve(ok(items[0])); }) as never);
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithClient(<ApplicationOffers applicationId="appl_1" stage="offer" permissions={[...manage]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit offer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove offer" }));
+    expect(ask).toHaveBeenCalledExactlyOnceWith("Remove the offer to Siti Aisyah for Accountant? Their stage on the job stays as it is.");
+    expect(post, "not when they say no").not.toHaveBeenCalled();
+    ask.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Remove offer" }));
+    expect(await screen.findByRole("button", { name: "Make offer" })).toBeTruthy();
+    expect(sentBody(post)).toEqual({ version: 2, step: "withdraw" });
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByText(/MYR 9,000.00/)).toBeNull();
+  });
+
+  it("after a teammate's change, their version is read: Remove and Save work on it, and one they removed is gone", async () => {
+    const theirs = offer({ version: 3, terms: "Medical and dental" });
+    let items = [offer()];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? me : { items }))) as never);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const stale = failure("CONFLICT_STALE_VERSION", "This offer was changed by someone else. Reload it and try again.", undefined, 409);
+    const post = vi.spyOn(api, "POST").mockImplementation((() => { items = [theirs]; return Promise.resolve(stale); }) as never);
+    const patch = vi.spyOn(api, "PATCH").mockImplementation((() => { items = [offer({ version: 4, status: "withdrawn" })]; return Promise.resolve(stale); }) as never);
+    renderWithClient(<ApplicationOffers applicationId="appl_1" stage="offer" permissions={[...manage]} />);
+    const edit = async () => { fireEvent.click(await screen.findByRole("button", { name: "Edit offer" })); };
+    const reload = async () => { fireEvent.click(await screen.findByRole("button", { name: /Reload their version/ })); };
+    await edit();
+    fireEvent.click(screen.getByRole("button", { name: "Remove offer" }));
+    await reload();
+    expect(await screen.findByText("Medical and dental"), "the card shows their terms").toBeTruthy();
+    await edit();
+    fireEvent.click(screen.getByRole("button", { name: "Remove offer" }));
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+    expect(sentBody(post, 1), "on their version").toEqual({ version: 3, step: "withdraw" });
+    await screen.findByRole("button", { name: /Reload their version/ });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(sentBody(patch)).toMatchObject({ version: 3 }); });
+    await reload(); // they removed it meanwhile
+    expect(await screen.findByRole("button", { name: "Make offer" })).toBeTruthy();
+    expect(screen.queryByText(/MYR 9,000.00/)).toBeNull();
+  });
+
+  it("one already waiting for approval: an approver approves someone else's request, with a note", async () => {
     reads([]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(offer({ status: "approved" })));
     renderWithClient(<OfferItem offer={offer({ status: "pending_approval", requestedBy: "usr_rec", requestedByName: "Aina" })} permissions={["offers:read", "offers:approve", "offers.salary:read"]} />);

@@ -4,17 +4,12 @@ import { useState } from "react";
 import type { Permission } from "../api/client";
 import { loadApplications } from "../api/applications";
 import { candidateApplicationsKey, jobsKey } from "../api/keys";
-import { CLOSE_REASON } from "../labels";
-import { IconButton, MailIcon, PlusIcon } from "./ActionIcons";
-import { MoveMenu, timeInStage } from "./ApplicationCard";
-import { ApplicationPlacement } from "./ApplicationPlacement";
-import { ApplicationFit } from "./Fit";
+import { IconButton, PlusIcon } from "./ActionIcons";
+import { CandidateJobCard } from "./CandidateJobCard";
 import { useStageCategories } from "./stages/categories";
 import { stageLabel, useColumnsOfJobs } from "./stages/columns";
-import { ApplicationOffers } from "./Offers";
 import { ClientEmail } from "./clientEmail/ClientEmail";
 import { ErrorMessage } from "./ErrorMessage";
-import { ApplicationInterviews } from "./Interviews";
 import { searchOpenJobs, useAddToJob } from "./addToJob";
 import { type Picked, SearchPicker } from "./SearchPicker";
 import { useInterviewDates } from "./InterviewDatePrompt";
@@ -54,36 +49,13 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
       {list.data && list.data.items.length === 0 && <p className="muted">Not on any job yet.</p>}
       <ul className="app-cards">
         {list.data?.items.map((a) => { const columns = columnsOf(a.jobId); return (
-          <li key={a.id} className="app-card">
-            <div className="app-card-head">
-              <div className="app-card-title">
-                <a href={`#/jobs/${a.jobId}`}>{a.jobTitle}</a>
-                <span className="muted small">{a.companyName}</span>
-              </div>
-              <div className="app-card-stage">
-                <span className={`badge ${a.stage}`}>{stageLabel(a, columns, cats)}</span>
-                <span className="muted small">{a.reason ? CLOSE_REASON[a.reason] : `${timeInStage(a)} in this stage`}</span>
-              </div>
-              <div className="app-card-actions">
-                {canUpdate && <MoveMenu app={a} busy={move.isPending} onMove={requestMove} columns={columns} />}
-                {permissions.includes("emails:send") && (
-                  <IconButton label="Email client" icon={<MailIcon />} onClick={() => { setEmailing(a.id); }} />
-                )}
-              </div>
-            </div>
+          <CandidateJobCard key={a.id} app={a} columns={columns} cats={cats} candidateName={candidateName} canUpdate={canUpdate} permissions={permissions}
+            moving={move.isPending} onMove={requestMove} onEmail={() => { setEmailing(a.id); }}>
             {asking?.app.id === a.id && (asking.stage === "offer" || asking.stage === "placed") && (
               <StagePrompt app={a} stage={asking.stage} step={asking.step} here={stageLabel(a, columns, cats)} permissions={permissions} onMove={(m) => { dates.after(move.mutateAsync(m), m); }} onClose={() => { setAsking(null); }} />
             )}
             {dates.current === a.id && dates.prompt}
-            <div className="app-card-body candidate-application-actions">
-              {permissions.includes("matching:read") && <ApplicationFit applicationId={a.id} permissions={permissions} />}
-              {permissions.includes("offers:read") && <ApplicationOffers applicationId={a.id} stage={a.stage} permissions={permissions} />}
-              {permissions.includes("placements:read") && <ApplicationPlacement applicationId={a.id} stage={a.stage} permissions={permissions} />}
-              {permissions.includes("interviews:read") && (
-                <ApplicationInterviews applicationId={a.id} candidateId={candidateId} candidateName={candidateName} closed={["rejected", "withdrawn", "placed"].includes(a.stage)} permissions={permissions} />
-              )}
-            </div>
-          </li>
+          </CandidateJobCard>
         ); })}
       </ul>
       {emailing && (

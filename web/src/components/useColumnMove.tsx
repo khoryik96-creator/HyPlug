@@ -2,7 +2,7 @@
 // column's heading left or right and let go where it should be. With the
 // heading focused, Alt+Shift+← or → moves it one place. A short click still
 // sorts; only a press that moves becomes a drag.
-import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject, useState } from "react";
+import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 
 const KEY = "hiringplug.columnOrder.";
 const DRAG_FROM = 6; // pixels a press moves before it is a drag
@@ -35,6 +35,9 @@ export interface ColumnMove<T extends string = string> {
  */
 export function useColumnMove<T extends string>(ref: RefObject<HTMLTableElement | null>, order: T[], onMove: (next: T[]) => void): ColumnMove<T> {
   const [drag, setDrag] = useState<{ column: T; target: T | null; after: boolean } | null>(null);
+  // Stops waiting for the click that follows a drag; the list going away stops it too.
+  const settle = useRef(() => { /* no drag yet */ });
+  useEffect(() => () => { settle.current(); }, []);
 
   const heads = () => [...(ref.current?.querySelectorAll<HTMLTableCellElement>("thead th[data-column]") ?? [])]
     .filter((th) => order.includes((th.dataset.column ?? "") as T));
@@ -81,8 +84,11 @@ export function useColumnMove<T extends string>(ref: RefObject<HTMLTableElement 
       // mouse's click follows at once; a finger's or pen's can come a few
       // hundred milliseconds later.
       const swallow = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); };
+      const off = () => { window.clearTimeout(waiting); window.removeEventListener("click", swallow, { capture: true }); };
+      const waiting = window.setTimeout(off, ev.pointerType === "mouse" ? 0 : 500);
+      settle.current();
+      settle.current = off;
       window.addEventListener("click", swallow, { capture: true, once: true });
-      window.setTimeout(() => { window.removeEventListener("click", swallow, { capture: true }); }, ev.pointerType === "mouse" ? 0 : 500);
       if (ev.type !== "pointerup" || !at) return;
       const next = moved(was, column, at.target, at.after);
       if (!same(next, was)) onMove(next);

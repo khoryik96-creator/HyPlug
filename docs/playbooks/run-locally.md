@@ -94,7 +94,7 @@ DeepSeek's API or any OpenAI-compatible host:
 HP_AI_PROVIDER=openai_compatible
 HP_AI_PROVIDER_URL=https://api.deepseek.com/v1
 HP_AI_PROVIDER_KEY=sk-...
-HP_AI_MODEL=deepseek-chat
+HP_AI_MODEL=deepseek-flash
 HP_AI_MONTHLY_TOKENS=2000000
 ```
 

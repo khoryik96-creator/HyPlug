@@ -178,12 +178,14 @@ describe("job form", () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...job, version: 4 }));
     const onDone = vi.fn();
-    const { rerender } = renderWithClient(<JobForm job={job} onDone={onDone} />);
+    const { client, rerender } = renderWithClient(<JobForm job={job} onDone={onDone} />);
+    client.setQueryData(["applications", "job", job.id], []);
     rerender(<JobForm job={{ ...job, version: 3 }} onDone={onDone} />);
     change("Status", "on_hold");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
     expect(sentBody(patch)).toMatchObject({ version: 2, status: "on_hold" });
+    expect(client.getQueryState(["applications", "job", job.id])?.isInvalidated, "the board is read again").toBe(true);
   });
 });
 

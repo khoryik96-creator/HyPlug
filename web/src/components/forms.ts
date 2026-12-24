@@ -21,7 +21,8 @@ export function fieldErrors(error: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of fields as unknown[]) {
     if (typeof f === "object" && f !== null && "field" in f && "message" in f) {
-      out[String(f.field)] = String(f.message);
+      // About the industries chosen or the current one of them: both are the one field.
+      out[String(f.field).replace(/^industrySelections\..*/, "industrySelections")] = String(f.message);
     }
   }
   return out;
