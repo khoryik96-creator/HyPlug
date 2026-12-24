@@ -29,6 +29,11 @@ number is not the top one here.
 - Outlook: in the docked mail panel, the box behind an imported CV's green tick was cut off, with only the last word of the candidate's name to read. It now shows whole at any width, for the last file too and on a phone. So do Move to, More actions, the reactions and the names of the small buttons.
 - Pressing anywhere else, or Escape, closes these boxes. What to check: dock your mail, open an email whose CV you imported and press the tick; the whole name shows, and pressing it opens the candidate.
 
+## 1.261.8
+
+- A client added without its LinkedIn page can now be found on LinkedIn: press Edit company and Find on LinkedIn is at the top, with its name in it. Pick the right one and its page goes in, with size, about, city, country and website where they are empty. Nothing you have is replaced.
+- To check: open a client with no LinkedIn, press Edit company, then Find, pick it and Save. Nothing is kept until Save. A company that has its page keeps Update from LinkedIn. It needs the LinkedIn companion in your browser.
+
 ## 1.261.7
 
 - An offer on a candidate's job is just the figure for your own reference: Mark as sent and Withdraw are gone. The pencil changes it, also on one marked as sent before. Entered on the wrong person? Press the pencil, then Remove offer.
