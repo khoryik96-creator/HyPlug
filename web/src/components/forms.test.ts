@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
 import { countryName, formatNotice } from "../labels";
 import { testCandidate } from "../test-utils";
-import { candidateProblems, formFromCandidate, toUpdateBody } from "./candidateFormState";
+import { candidateProblems, formFromCandidate, toCreateBody, toEditBody, toUpdateBody } from "./candidateFormState";
 import { fieldErrors, FormInvalid } from "./forms";
 import { formFromCompensation, plainAmount, salaryProblems, toCompensationBody } from "./salaryFormState";
 
@@ -19,6 +19,17 @@ describe("candidate form state", () => {
     expect(body.currentTitle).toBe("Senior Accountant");
     expect(body.noticePeriod).toEqual({ value: 1, unit: "month" });
     expect(body.workAuthorization).toBeNull();
+  });
+
+  it("leaves out of Edit profile's body what the Details tab changes, and nothing else (1.261.6)", () => {
+    const form = { ...formFromCandidate(testCandidate({ tags: ["Relocate"], skills: ["SAP"], industry: "Education",
+      industrySelections: { catalogueVersion: 1, ids: ["industry_education"], primaryId: "industry_education" } })), email: "" };
+    const whole = toUpdateBody(form, 3);
+    const edit = toEditBody(form, 3);
+    expect(Object.keys(whole).filter((k) => !(k in edit)).sort()).toEqual(["certifications", "industry", "industrySelections", "skills", "source", "specialization", "tags"]);
+    expect(whole).toMatchObject({ ...edit, tags: ["Relocate"], skills: ["SAP"], source: "jobstreet", industry: "Education" });
+    expect([edit.version, edit.email], "an emptied box still clears it").toEqual([3, null]);
+    expect(toCreateBody(form), "adding by hand sends all it holds").toMatchObject({ tags: ["Relocate"], skills: ["SAP"], source: "jobstreet", industry: "Education" });
   });
 
   it("only sends a pass type for expats who can already work here", () => {
