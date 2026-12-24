@@ -18,7 +18,8 @@ export const PROFILE_HELP: HelpSection[] = [
     points: [
       "Change a candidate's specialization, industries, IT skills, certifications, tags and source on the Details tab itself: the small dropdown beside each picks or adds one, × on a chip takes it off. Each change is saved at once.",
       "Tags: press + Add, then type a new tag and press Enter, or pick one used before.",
-      "Industries: press the name of another industry to make it the current one. A dashed chip there is the industry of their employer: press it to add it as the current one.",
+      "Industries: + Add opens your favourites and every industry (press one for its subindustries, or type). It stays open for the next one; press a chosen one again to take it out.",
+      "Press the name of another industry to make it the current one. A dashed chip there is the industry of their employer: press it to add it as the current one.",
       "Edit profile (the pencil above the card) has the rest: name, email, phone, LinkedIn, nationality, country of residence, work authorization, notice period, current title, current company and location.",
     ],
   },

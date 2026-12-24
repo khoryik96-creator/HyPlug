@@ -146,7 +146,7 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in the candidate's Details (or when adding them by hand). Go suggests the employer’s business using saved company selections and explicit employer-name rules; for ambiguous employers nothing is suggested and they are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
 | Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, or picked from those already in use. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
 | Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with a `candidate.word_renamed` entry in their history (not a webhook event, so a rename sends no webhook per candidate), and in everyone's ★ favourites; the save first asks "Rename “Golang” to “Go” on 1,240 candidates?", or changes the word in the list only (the new word added, the old one removed, candidates keep theirs); the list's `settings.list_changed` entry records how many candidates and favourites each rename changed, counted over the whole company even when the admin's role sees only their own candidates; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list, and the server refuses a word that is not in it (ignoring case) unless the candidate already has it; a CV's skills are offered only when in the IT skills list. Two saves of one list at once wait for each other, and a page opened before a colleague's change (any change: a word added, renamed, hidden or reordered) is refused and offers to reload the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
-| Editing in Details | Specialization, industries, IT skills, certifications, tags and source are changed right in a candidate's Details, not in **Edit profile** (since 1.261.6 it has only their name, contact details, nationality, residence, work authorization, notice period, current title, company and location): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Tags: **+ Add** opens a box to type one (Enter or a comma adds it, and the box stays for the next) or pick one used before; Escape closes it. Industries: pressing another one's name makes it the current one, and their employer's industry, when HyPlug knows it and it is not theirs yet, is a dashed chip ("+ Financial Services / FSI – Banking") that adds it as the current one. Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
+| Editing in Details | Specialization, industries, IT skills, certifications, tags and source are changed right in a candidate's Details, not in **Edit profile** (since 1.261.6 it has only their name, contact details, nationality, residence, work authorization, notice period, current title, company and location): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Tags: **+ Add** opens a box to type one (Enter or a comma adds it, and the box stays for the next) or pick one used before; Escape closes it. Industries: pressing another one's name makes it the current one, and their employer's industry, when HyPlug knows it and it is not theirs yet, is a dashed chip ("+ Banking", the full name as its tip) that adds it as the current one. Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
 | Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). Favourites carry a version: a star saved from older favourites (another tab, or from before a word was renamed in Settings) is refused instead of undoing that change. |
 | Current title and company, location, source | Source: the company's list (Settings), JobStreet, LinkedIn, referral, careers page, direct, other and the company's own: a dropdown in the candidate's Details, **icons side by side** (the company's own shown by initials) when adding someone by hand or importing CVs |
 | **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. One in another currency also shows about how much it is in ringgit ("≈ RM 15,928", Bank Negara Malaysia's rate of the day on hover). **Sensitive:** see [access control](access-control.md). |
@@ -3563,6 +3563,14 @@ are then a plain figure again. Accepted, declined and removed ones cannot be
 changed. The API keeps every step (request approval, send, accept, decline,
 withdraw) and the webhook events that go with them, for outside programs.
 
+The card of a job on the Jobs tab is one row when there is nothing more to
+tell (1.261.16): the job and client, the fit with **Why 82%?**, the stage,
+**Move to…**, then its buttons, always in one order (email client, score fit,
+make offer, schedule interview). The offer is one line under it: the figure,
+its status, the pencil, its other buttons and **Record placement**, then its
+terms and who approved it. Without an offer, Record placement ends the first
+row. Forms, reasons and errors open under the row they belong to.
+
 The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
 in the audit log). Approvers see an offer still waiting for them in their
@@ -5587,9 +5595,11 @@ database. ✅ **Named roles** (1.62.0): owners add roles of their own ("Junior r
 
 ### Industry catalogue and recognition
 
-Companies, and a candidate added by hand, choose from a two-column
-industry/subindustry browser; a candidate's Details tab has a dropdown of the
-same catalogue. Both take multiple selections and one current sector. Settings > Industries manages the
+Companies, and a candidate added by hand, choose in one box with a chip for
+each choice and one list under it (favourites, then the industries, each
+opening its subindustries; or typing); **+ Add** on a candidate's Details tab
+opens the same list. Both take multiple selections and one current sector, by
+short names (Banking, not Financial Services / FSI – Banking). Settings > Industries manages the
 10/81 starting taxonomy, aliases, moves, retirement and replacement before used
 categories are deleted. Go recognises the selected employer's business, keeps
 manual tags, and leaves unclear cases open for manual selection. See

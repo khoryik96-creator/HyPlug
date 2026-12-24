@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { applicationOffersKey, offersKey } from "../api/keys";
@@ -8,6 +8,7 @@ import { CheckIcon, CloseIcon, EditIcon, IconButton, OfferIcon, UndoIcon } from 
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { CURRENCIES, fieldErrors } from "./forms";
+import { IconPlace, InPlace, Opened, type Place } from "./Place";
 import { SaveError } from "./SaveError";
 
 type Offer = Schemas["Offer"];
@@ -17,28 +18,43 @@ type Step = Schemas["OfferStep"];
 const UNDONE: Partial<Record<Offer["status"], string>> = { pending_approval: "waiting for approval", approved: "approved", sent: "marked as sent" };
 const open = (o: Offer) => o.status !== "declined" && o.status !== "withdrawn";
 
-/** An application's offers (the open one first), or making one. */
-export function ApplicationOffers({ applicationId, stage, permissions }: { applicationId: string; stage: string; permissions: Permission[] }) {
-  const [making, setMaking] = useState(false);
-  const shown = ["submitted", "interview", "offer", "placed"].includes(stage);
+/** An application's offers, and the open one: for its line here, and for the card, which puts Record placement at its end. */
+export function useApplicationOffers(applicationId: string, stage: string, allowed = true) {
+  const enabled = allowed && ["submitted", "interview", "offer", "placed"].includes(stage);
   const list = useQuery({
     queryKey: applicationOffersKey(applicationId),
     // Shows the salary offered: asked for, and counted as shown (so not read again when the window gets focus).
     queryFn: async () => unwrap(await api.GET("/v1/offers", { params: { query: { applicationId, includeSalary: true } } })).items,
     refetchOnWindowFocus: false,
-    enabled: shown,
+    enabled,
   });
-  if (!shown) return null;
-  const current = list.data?.find(open);
+  return { enabled, list, loading: enabled && list.isPending, current: enabled ? list.data?.find(open) : undefined };
+}
+
+/** An application's offers (the open one first), or making one. buttonAt, endRef: the card's places for Make offer and for what ends the offer's line. */
+export function ApplicationOffers({ applicationId, stage, permissions, buttonAt, endRef }: {
+  applicationId: string; stage: string; permissions: Permission[]; buttonAt?: Place; endRef?: Ref<HTMLDivElement>;
+}) {
+  const [making, setMaking] = useState(false);
+  const { enabled, list, loading, current } = useApplicationOffers(applicationId, stage);
+  if (!enabled) return null;
+  // While it loads its place is kept, but not at Offer, where there is nearly always one already.
+  const canMake = !current && stage !== "placed" && permissions.includes("offers:manage") && (list.isSuccess || (loading && stage !== "offer"));
   return (
-    <div className="offers">
-      <ErrorMessage error={list.error} />
-      {current && <OfferItem offer={current} permissions={permissions} />}
-      {making && <OfferForm applicationId={applicationId} permissions={permissions} onDone={() => { setMaking(false); }} />}
-      {!current && !making && list.isSuccess && stage !== "placed" && permissions.includes("offers:manage") && (
-        <IconButton label="Make offer" icon={<OfferIcon />} onClick={() => { setMaking(true); }} />
+    <>
+      {canMake && (
+        <InPlace at={buttonAt}>
+          {making || loading ? <IconPlace /> : <IconButton label="Make offer" icon={<OfferIcon />} onClick={() => { setMaking(true); }} />}
+        </InPlace>
       )}
-    </div>
+      {(list.error ?? current ?? making) && (
+        <div className="offers">
+          <ErrorMessage error={list.error} />
+          {current && <OfferItem offer={current} permissions={permissions} endRef={endRef} />}
+          {making && <Opened><OfferForm applicationId={applicationId} permissions={permissions} onDone={() => { setMaking(false); }} /></Opened>}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -53,7 +69,11 @@ function salaryText(o: Offer): string | null {
  * with its answer, and "Waiting for approval" with an approver's decision,
  * are only on those marked so before 1.261.7, or by an outside program.
  */
-export function OfferItem({ offer: o, permissions, showCandidate = false }: { offer: Offer; permissions: Permission[]; showCandidate?: boolean }) {
+export function OfferItem({ offer: o, permissions, showCandidate = false, endRef }: {
+  offer: Offer; permissions: Permission[]; showCandidate?: boolean;
+  /** A place at the end of its line, after its buttons. */
+  endRef?: Ref<HTMLDivElement>;
+}) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
@@ -73,52 +93,72 @@ export function OfferItem({ offer: o, permissions, showCandidate = false }: { of
     })),
     onSettled: refresh,
   });
-  if (editing) return <OfferForm applicationId={o.applicationId} offer={o} permissions={permissions} onDone={() => { setEditing(false); }} />;
-
   const manage = permissions.includes("offers:manage");
   const approver = permissions.includes("offers:approve");
   const button = (label: string, icon: ReactNode, onClick: () => void, className = "doc-btn") => (
     <button type="button" className={className} disabled={step.isPending || decide.isPending} onClick={onClick}>{icon} {label}</button>
   );
   const salary = salaryText(o);
+  const facts = [
+    salary ?? (o.restrictedFields.includes("salary") ? null : "no salary yet"),
+    o.startDate && `starts ${formatDay(o.startDate)}`,
+    o.expiresOn && `answer by ${formatDay(o.expiresOn)}`,
+  ].filter(Boolean);
+  const last = facts.pop();
+  // One line: the figure, its status, its buttons, then what else there is to say. Where it does not fit, its
+  // last words go to the next line with the buttons, so no button stands away from the text.
   return (
     <article className="offer" aria-label={`Offer to ${o.candidateName}`}>
-      <div>
-        <strong>Offer</strong>{showCandidate && <> to <a href={`#/candidates/${o.candidateId}`}>{o.candidateName}</a> for {o.jobTitle}</>}{" "}
-        {o.status !== "draft" && <><span className={`badge ${o.status}`}>{OFFER_STATUS[o.status]}</span>{" "}</>}
-        <span className="muted">
-          {salary ?? (o.restrictedFields.includes("salary") ? "" : "no salary yet")}
-          {o.startDate && <> · starts {formatDay(o.startDate)}</>}
-          {o.expiresOn && <> · answer by {formatDay(o.expiresOn)}</>}
-        </span>
-      </div>
-      {o.terms && <p className="muted">{o.terms}</p>}
-      {o.status === "pending_approval" && o.requestedByName && <p className="muted">Approval asked by {o.requestedByName}.</p>}
-      {o.decidedByName && o.status !== "pending_approval" && (
-        <p className="muted">
-          {o.status === "draft" ? "Sent back" : "Approved"} by {o.decidedByName}{o.decisionNote && <>: {o.decisionNote}</>}
-        </p>
-      )}
-      {o.status === "accepted" && <p>Accepted. Record the placement when the start is confirmed.</p>}
-      <div className="row offer-actions">
-        {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && (
-          <IconButton label="Edit offer" icon={<EditIcon />} className="icon-outline" disabled={step.isPending || decide.isPending} onClick={() => { setEditing(true); }} />
+      <strong>Offer</strong>{showCandidate && <> to <a href={`#/candidates/${o.candidateId}`}>{o.candidateName}</a> for {o.jobTitle}</>}{" "}
+      {facts.map((f) => <span key={f} className="muted"><span className="nowrap">{f}</span> · </span>)}
+      <div className="offer-end">
+        {(last ?? o.status !== "draft") && (
+          <div>
+            {last && <span className="muted nowrap">{last}</span>}
+            {o.status !== "draft" && <>{" "}<span className={`badge ${o.status}`}>{OFFER_STATUS[o.status]}</span></>}
+          </div>
         )}
-        {manage && o.status === "sent" && (
-          <>
-            {button("Accepted", <CheckIcon />, () => { step.mutate("accept"); }, "doc-btn good")}
-            {button("Declined", <CloseIcon />, () => { step.mutate("decline"); })}
-          </>
-        )}
-      </div>
-      {approver && o.status === "pending_approval" && o.requestedBy !== me.data?.user.id && (
-        <div className="row" role="group" aria-label="Your decision">
-          <input aria-label="Note" placeholder="Note" value={note} onChange={(e) => { setNote(e.target.value); }} />
-          <button type="button" disabled={decide.isPending} onClick={() => { decide.mutate(true); }}>Approve</button>
-          <button type="button" className="doc-btn" disabled={decide.isPending} onClick={() => { decide.mutate(false); }}><UndoIcon /> Send back</button>
+        <div className="offer-buttons">
+          {editing ? <IconPlace /> : (
+            <>
+              {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && (
+                <IconButton label="Edit offer" icon={<EditIcon />} className="icon-outline" disabled={step.isPending || decide.isPending} onClick={() => { setEditing(true); }} />
+              )}
+              {manage && o.status === "sent" && (
+                <>
+                  {button("Accepted", <CheckIcon />, () => { step.mutate("accept"); }, "doc-btn good")}
+                  {button("Declined", <CloseIcon />, () => { step.mutate("decline"); })}
+                </>
+              )}
+            </>
+          )}
+          {endRef && <div className="part-place" ref={endRef} />}
         </div>
+      </div>
+      {!editing && (
+        <>
+          {o.terms && <p className="muted small">{o.terms}</p>}
+          {o.status === "pending_approval" && o.requestedByName && <p className="muted small">Approval asked by {o.requestedByName}.</p>}
+          {o.decidedByName && o.status !== "pending_approval" && (
+            <p className="muted small">
+              {o.status === "draft" ? "Sent back" : "Approved"} by {o.decidedByName}{o.decisionNote && <>: {o.decisionNote}</>}
+            </p>
+          )}
+          {o.status === "accepted" && <p className="small">Accepted. Record the placement when the start is confirmed.</p>}
+        </>
       )}
-      <ErrorMessage error={step.error ?? decide.error} />
+      {editing ? <Opened><OfferForm applicationId={o.applicationId} offer={o} permissions={permissions} onDone={() => { setEditing(false); }} /></Opened> : (
+        <>
+          {approver && o.status === "pending_approval" && o.requestedBy !== me.data?.user.id && (
+            <div className="offer-decision" role="group" aria-label="Your decision">
+              <input aria-label="Note" placeholder="Note" value={note} onChange={(e) => { setNote(e.target.value); }} />
+              <button type="button" disabled={decide.isPending} onClick={() => { decide.mutate(true); }}>Approve</button>
+              <button type="button" className="doc-btn" disabled={decide.isPending} onClick={() => { decide.mutate(false); }}><UndoIcon /> Send back</button>
+            </div>
+          )}
+          <ErrorMessage error={step.error ?? decide.error} />
+        </>
+      )}
     </article>
   );
 }
