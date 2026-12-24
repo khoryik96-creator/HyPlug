@@ -1,29 +1,26 @@
 """The fast English reader (dictation/parakeet.py), with stand-ins for its
 model and the small one beside it that hears Malay and Chinese words: what it
 is sure of, how long recordings are read, and that each is left off when it
-does not work here. The real one is checked where it is
-installed: `python -m hiringplug_ai.dictation.parakeet`."""
+does not work here. Its check is in test_dictation_parakeet_check.py. The real
+one is checked where it is installed: `python -m
+hiringplug_ai.dictation.parakeet`."""
 
 from __future__ import annotations
 
-import contextlib
 import dataclasses
 import logging
-import subprocess
 import threading
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx
 import numpy as np
 import pytest
 
-from hiringplug_ai.dictation import fetch_parakeet, folder, parakeet
+from hiringplug_ai.dictation import fetch_parakeet, folder
 from hiringplug_ai.dictation.audio import SAMPLE_RATE
 from hiringplug_ai.dictation.parakeet import ENGLISH, MALAYSIAN, Heard, Parakeet, sure_of, threads_for
 
-BOTH = frozenset({ENGLISH, MALAYSIAN})
+BOTH = {ENGLISH: True, MALAYSIAN: True}
 
 
 @dataclasses.dataclass
@@ -78,7 +75,7 @@ def reader(
         )
 
     beside = None if malaysian is None else lambda _f, _t: malaysian
-    kw = {"checked": lambda _folder: BOTH, "load_malaysian": beside, **kw}
+    kw = {"checked": lambda _folder, _timeout: BOTH, "load_malaysian": beside, **kw}
     return Parakeet(Path("/p"), load=lambda _f, _t: model, find=find, **kw)
 
 
@@ -132,13 +129,31 @@ def test_malay_words_are_put_in_and_whisper_is_not_asked() -> None:
     fast = reader(Model(ENGLISH_READ), [(1, 5)], malaysian)
     assert fast.read(sound(6)) == Heard("I want to tak pergi kerja then went back okay sir.", sure=True)
     assert malaysian.seconds == [4], "the same speech as the English reader, its pauses left out"
-    # Nothing but marks is never right, whoever read it.
-    marks = Said("!" * 30, [-0.1], [" " + "!" * 30], [0.0])
-    assert not reader(Model(marks), malaysian=Model(spoken("yes"))).read(sound(2)).sure
-    # Little said, or nothing made out: the words stand all the same.
-    assert reader(Model(Said("", [], [], [])), malaysian=Model(spoken(""))).read(sound(6)) == Heard(
-        "", sure=True
-    )
+    # Marks written on and on are never right, whoever else heard a word.
+    for wrote in ("!" * 30, "yes" + "!" * 30):
+        marks = Said(wrote, [-0.1], [f" {wrote}"], [0.0])
+        assert not reader(Model(marks), malaysian=Model(spoken("yes"))).read(sound(2)).sure
+
+
+@pytest.mark.parametrize(
+    ("english", "malaysian", "seconds", "sure"),
+    [
+        ("", "", 2.0, False),  # speech, and nothing made out of it
+        ("- .", "yes", 2.0, False),
+        ("", "then we will tell them finish already", 4.0, False),  # nothing by the English reader
+        ("I would wish for", "", 8.6, False),  # hardly a word in two seconds
+        ("I would wish for", "", 6.0, True),
+        ("", "", 0.9, True),  # too short to tell
+        ("mm", "我 要 早 退 可 以 吗", 8.6, True),  # Chinese: 7 characters are 4 words and more
+        ("mm", "我 要 早", 8.6, False),
+    ],
+)
+def test_a_piece_hardly_anything_was_made_of_is_for_whisper(
+    english: str, malaysian: str, seconds: float, sure: bool
+) -> None:
+    heard = reader(Model(spoken(english)), malaysian=Model(spoken(malaysian))).read(sound(seconds))
+    assert heard.sure is sure
+    assert bool(heard.text) == bool(english or malaysian), "kept, should Whisper have no time"
 
 
 def test_a_figure_in_malay_words_or_a_piece_cut_in_two_is_kept_as_it_was_said() -> None:
@@ -177,7 +192,7 @@ def test_when_the_malaysian_reader_breaks_the_english_one_stands_by_itself(
 def test_one_that_failed_its_check_is_not_loaded() -> None:
     fast = reader(
         Model(ENGLISH_READ),
-        checked=lambda _f: frozenset({ENGLISH}),
+        checked=lambda _f, _t: {ENGLISH: True, MALAYSIAN: False},
         load_malaysian=lambda _f, _t: pytest.fail("not loaded: it reads wrong"),
     )
     fast.warm()
@@ -195,7 +210,7 @@ def test_it_is_loaded_once_ahead_and_let_go_when_idle() -> None:
         load=lambda f, t: loads.append((f, t)) or Model(SURE),  # type: ignore[func-returns-value]
         load_malaysian=lambda f, t: loads.append((f / "beside", t)) or Model(spoken("")),  # type: ignore[func-returns-value]
         find=lambda: lambda audio: [(0, len(audio))],
-        checked=lambda _folder: BOTH,
+        checked=lambda _folder, _timeout: BOTH,
     )
     assert not fast.ready.is_set()
     fast.warm()
@@ -218,7 +233,7 @@ def test_one_that_does_not_work_here_is_left_off_and_nothing_waits_for_it(how: s
 
     fast = Parakeet(
         Path("/p"),
-        checked=lambda _f: BOTH if how != "check" else frozenset({MALAYSIAN}),
+        checked=lambda _f, _t: BOTH if how != "check" else {ENGLISH: False, MALAYSIAN: True},
         load=broken if how == "load" else lambda _f, _t: pytest.fail("not loaded: it reads wrong"),
         find=lambda: lambda _a: [],
     )
@@ -266,98 +281,6 @@ def test_one_recording_is_read_at_a_time() -> None:
 
 def test_its_threads_leave_a_cpu_to_the_rest_of_the_server() -> None:
     assert [threads_for(n) for n in (1, 2, 4, 8, 32)] == [1, 1, 3, 3, 3]
-
-
-def test_the_check_runs_in_a_process_of_its_own_without_the_workers_settings(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("HP_AI_KEYS_SECRET", "secret")
-    ran: list[dict[str, Any]] = []
-    right = f"{ENGLISH}: read the known clip right, 30 times faster than speech\n"
-    both = right + f"{MALAYSIAN}: read the known clip right, 60 times faster than speech\n"
-    answer: list[Any] = [subprocess.CompletedProcess([], 0, stdout=both, stderr="")]
-
-    def run(cmd: list[str], **kw: Any) -> Any:
-        ran.append({"cmd": cmd, **kw})
-        if isinstance(answer[0], Exception):
-            raise answer[0]
-        return answer[0]
-
-    monkeypatch.setattr(subprocess, "run", run)
-    assert parakeet.check_in_fresh_process(tmp_path) == BOTH
-    assert ran[0]["cmd"][1:] == ["-m", "hiringplug_ai.dictation.parakeet", str(tmp_path)]
-    assert not any(k.startswith("HP_") for k in ran[0]["env"])
-    # The small one read wrong, stopped the process or hung: the English one is used without it.
-    for code, said in ((1, f"{MALAYSIAN}: read the known clip WRONG"), (-4, "")):
-        answer[0] = subprocess.CompletedProcess([], code, stdout=right + said, stderr="")
-        assert parakeet.check_in_fresh_process(tmp_path) == {ENGLISH}
-    answer[0] = subprocess.TimeoutExpired([], 120, output=right.encode())
-    assert parakeet.check_in_fresh_process(tmp_path) == {ENGLISH}
-    # Read wrong, crashed (an instruction this processor has not), or hung: left off.
-    for bad in (
-        subprocess.CompletedProcess([], 1, stdout=f"{ENGLISH}: read the known clip WRONG", stderr=""),
-        subprocess.CompletedProcess([], -4, stdout="", stderr=""),
-        subprocess.TimeoutExpired([], 120),
-        OSError("no memory"),
-    ):
-        answer[0] = bad
-        assert not parakeet.check_in_fresh_process(tmp_path)
-
-
-def test_the_clip_must_be_read_right_twice_by_each(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert parakeet.main(["parakeet", str(tmp_path)]) == 2, "not installed"
-    for file in fetch_parakeet.FILES:
-        (tmp_path / file).write_bytes(b"")
-    right = "Ask not what your country can do for you, ask what you can do for your country."
-    loaded: list[Heard] = []
-
-    class Reads:
-        threads = 1
-
-        def __init__(self, _folder: Path, *, load_malaysian: Any) -> None:
-            assert load_malaysian is None, "each by itself"
-            self.answers = list(loaded)
-
-        def read(self, _audio: np.ndarray) -> Heard:
-            return self.answers.pop(0)
-
-    monkeypatch.setattr(parakeet, "Parakeet", Reads)
-    first = Heard("", sure=True)
-    for second, third, code in (
-        (Heard(right, sure=True), Heard(right, sure=True), 0),
-        (Heard(right, sure=True), Heard("As naught.", sure=True), 1),
-        (Heard(right, sure=False), Heard(right, sure=True), 1),
-    ):
-        loaded[:] = [first, second, third]
-        assert parakeet.main(["parakeet", str(tmp_path)]) == code
-    assert f"{MALAYSIAN}: not installed" in capsys.readouterr().out
-
-    small = fetch_parakeet.malaysian_folder(tmp_path) / "model"
-    small.mkdir(parents=True)
-    for file in fetch_parakeet.MALAYSIAN_FILES:
-        (small / file).write_bytes(b"")
-    loaded[:] = [first, Heard(right, sure=True), Heard(right, sure=True)]
-    for text, code in ((right, 0), ("As naught.", 1)):
-        monkeypatch.setattr(parakeet, "_load_malaysian", lambda _f, _t, text=text: Model(Said(text)))
-        assert parakeet.main(["parakeet", str(tmp_path)]) == code
-        lines = capsys.readouterr().out.splitlines()
-        assert lines[0].startswith(f"{ENGLISH}: read the known clip right")
-        assert lines[1].startswith(f"{MALAYSIAN}: read the known clip {'right' if code == 0 else 'WRONG'}")
-
-
-def test_a_file_that_is_not_the_one_pinned_is_not_kept(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    @contextlib.contextmanager
-    def another(_how: str, url: str, **_kw: Any) -> Iterator[httpx.Response]:
-        yield httpx.Response(200, content=b"another model", request=httpx.Request("GET", url))
-
-    monkeypatch.setattr(httpx, "stream", another)
-    with pytest.raises(RuntimeError, match="not the pinned"):
-        fetch_parakeet.fetch(tmp_path)
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_its_files_are_pinned_and_fetched_only_beside_the_turbo_model(

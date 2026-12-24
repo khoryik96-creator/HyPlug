@@ -4,18 +4,20 @@ wrong on English as spoken in Asia, so the words of a call come back as it is
 spoken, several calls at once. It reads English only. The Malay and Chinese
 words said in between come from a small model that hears the same sound beside
 it (Scicom's Tiny Malaysian STT Transducer, under a twentieth of its size):
-mixed.py puts them in. Without that one (not there, or it broke) Parakeet
-says when it is unsure, and Whisper reads that piece again
-(jobs/dictation_transcribe.py). Numbers written in words are made figures
-(figures.py).
+mixed.py puts them in. A piece it made hardly anything of, and without that
+one (not there, or it broke) any it is unsure of, it says so, and Whisper
+reads that piece again (jobs/dictation_transcribe.py). Numbers written in
+words are made figures (figures.py).
 
 One recording at a time, with up to 3 threads: at that a piece of 12 seconds
 takes about one. The models (about 0.8 GB) are loaded by warm() or the first
 recording, and let go after a while without use, as Whisper's is. Before
 their first use a fresh process reads a known clip with each (check): one
-whose sums go wrong on this processor, or that stops on it, is left off.
-Without Parakeet Whisper reads everything, as before it was there; after
-FAILURES readings in a row that broke, too. What was said is never logged.
+whose sums go wrong on this processor, or that stops on it, is left off. A
+check that did not finish (a busy server) says nothing about it: Whisper reads
+meanwhile, and the worker checks again later. Without Parakeet Whisper reads
+everything, as before it was there; after FAILURES readings in a row that
+broke, too. What was said is never logged.
 
     python -m hiringplug_ai.dictation.parakeet [folder]
         reads the known clip twice with each, says how it went and how fast
@@ -25,13 +27,15 @@ FAILURES readings in a row that broke, too. What was said is never logged.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import os
+import signal
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -45,7 +49,9 @@ from .engine import garbled
 from .fetch_parakeet import installed, malaysian_folder
 from .figures import figures
 from .folder import parakeet_folder
-from .mixed import Tokens, with_malay_and_chinese
+from .malay_words import chinese
+from .mixed import with_malay_and_chinese
+from .mixed_words import Tokens
 from .speech import SpeechFinder, joined
 
 log = logging.getLogger(__name__)
@@ -61,8 +67,14 @@ LEAST_LIKELY = -0.25
 JUDGED_FROM_SECONDS = 1.0
 FEW_WORDS_FROM_SECONDS = 4.0
 FEWEST_WORDS_A_SECOND = 0.5
+CHARACTERS_A_WORD = 1.6  # Chinese ones, to a word of them
 FAILURES = 3  # readings in a row that broke: off until the worker restarts
+# At the start recordings wait for the check. One that did not finish by then
+# (a busy server) is made again after these, then as often as the last, with
+# more time: Whisper reads meanwhile.
 CHECK_TIMEOUT_SECONDS = 120.0
+CHECK_AGAIN_SECONDS = (60.0, 300.0, 1800.0)
+CHECK_AGAIN_TIMEOUT_SECONDS = 600.0
 # The browser cuts a recording at a pause (pieces.ts, QUIET); a loud end is
 # the middle of what someone said.
 QUIET = 0.015
@@ -70,7 +82,7 @@ EDGE_SECONDS = 0.1
 
 # The two models, as the check names them.
 ENGLISH, MALAYSIAN = "English", "Malay and Chinese"
-READ_RIGHT = "read the known clip right"
+READ_RIGHT, READ_WRONG = "read the known clip right", "read the known clip WRONG"
 
 Model = Callable[[np.ndarray], Tokens]
 Load = Callable[[Path, int], Model]
@@ -79,7 +91,8 @@ Load = Callable[[Path, int], Model]
 @dataclass(frozen=True)
 class Heard:
     """What it heard (figures for numbers), and whether that stands: not when
-    it was unsure, with nothing to hear another language by."""
+    it made hardly anything out, or was unsure with nothing to hear another
+    language by."""
 
     text: str
     sure: bool
@@ -126,7 +139,7 @@ class Parakeet:
         load: Load = _load,
         load_malaysian: Load | None = _load_malaysian,
         find: Callable[[], Callable[[np.ndarray], list[tuple[int, int]]]] = SpeechFinder,
-        checked: Callable[[Path], frozenset[str]] | None = None,
+        checked: Callable[[Path, float], dict[str, bool]] | None = None,
     ) -> None:
         self.folder = folder
         self.threads = threads or threads_for(cpus())
@@ -136,8 +149,11 @@ class Parakeet:
         # taken for it only then.
         self.ready = threading.Event()
         self._clock, self._load, self._find = clock, load, find
-        self._load_malaysian = load_malaysian  # None: not there, or it does not work here
+        self._load_malaysian = load_malaysian  # None: not there, or not known to work here
+        self._malaysian_there = load_malaysian  # what it was given
         self._checked = checked or check_in_fresh_process
+        self._known: dict[str, bool] = {}  # what the checks have shown of each: right or wrong
+        self._settled = False  # nothing left to check
         self._lock = threading.Lock()  # one recording at a time; guards what follows
         self._model: Model | None = None
         self._malaysian: Model | None = None
@@ -149,20 +165,33 @@ class Parakeet:
     def loaded(self) -> bool:
         return self._model is not None
 
-    def warm(self) -> None:
-        """Checks both on this processor, then loads them (the worker's start)."""
+    def warm(self, timeout: float = CHECK_TIMEOUT_SECONDS) -> None:
+        """Checks both on this processor, then loads them (the worker's
+        start). Where a check did not finish, Whisper reads for the English
+        one, and the small one's words are left out, until check_again."""
         try:
-            right = self._checked(self.folder)
-            if ENGLISH not in right:
+            self._known |= self._checked(self.folder, timeout)
+            right, beside = self._known.get(ENGLISH), self._known.get(MALAYSIAN)
+            self._settled = right is False or None not in (right, beside)
+            if not right:
                 self.usable = False
-                log.warning("the fast English reader failed its check on this processor: Whisper reads all")
+                log.warning(
+                    "the fast English reader's check did not finish: Whisper reads until it is made again"
+                    if right is None
+                    else "the fast English reader failed its check on this processor: Whisper reads all"
+                )
                 return
-            if MALAYSIAN not in right:
-                self._load_malaysian = None
-                log.warning("the reader of Malay and Chinese words is not there or failed its check: off")
+            self._load_malaysian = self._malaysian_there if beside else None
+            if not beside:
+                log.warning(
+                    "the check of the reader of Malay and Chinese words did not finish: to be made again"
+                    if beside is None
+                    else "the reader of Malay and Chinese words is not there or failed its check: off"
+                )
             started = self._clock()
             with self._lock:
                 self._get_model()
+                self.usable = self._broke < FAILURES
             log.info(
                 "fast English reader loaded",
                 extra={
@@ -172,10 +201,18 @@ class Parakeet:
                 },
             )
         except Exception:
-            self.usable = False
+            self.usable, self._settled = False, True
             log.exception("the fast English reader could not be loaded: Whisper reads all")
         finally:
             self.ready.set()
+
+    def check_again(self, stop: threading.Event, waits: Sequence[float] = CHECK_AGAIN_SECONDS) -> None:
+        """Makes the check again until it has finished, or stop is set. One
+        that was only slow says nothing against a reader; one that read wrong,
+        or stopped on this processor, is not asked again."""
+        after = itertools.chain(waits, itertools.repeat(waits[-1]))
+        while not self._settled and not stop.wait(next(after)):
+            self.warm(CHECK_AGAIN_TIMEOUT_SECONDS)
 
     def _get_model(self) -> Model:
         # Loaded by warm() or a dictation slot, never one of the slots that
@@ -220,13 +257,15 @@ class Parakeet:
         sure = True
         for parts in joined(self._speech(audio), LONGEST_SECONDS):
             speech = np.concatenate([audio[a:b] for a, b in parts])
+            seconds = len(speech) / SAMPLE_RATE
             got = model(speech)
             text = self._mixed(got, speech)
             if text is None:
                 text = got.text.strip()
-                sure = sure and sure_of(text, got.logprobs or [], len(speech) / SAMPLE_RATE)
-            else:  # Whisper, asked again, was right no more often
-                sure = sure and not garbled(text)
+                sure = sure and sure_of(text, got.logprobs or [], seconds)
+            else:  # Whisper, asked again, was right no more often, but where hardly anything was made out
+                heard = words_in(got.text) > 0 or seconds < JUDGED_FROM_SECONDS
+                sure = sure and heard and enough(text, seconds) and not garbled(text)
             if text:
                 words.append(text)
         edge = int(EDGE_SECONDS * SAMPLE_RATE)
@@ -262,14 +301,30 @@ def sure_of(text: str, logprobs: list[float], seconds: float) -> bool:
     """Whether what it wrote for that much speech is to be trusted."""
     if seconds >= JUDGED_FROM_SECONDS and (not logprobs or sum(logprobs) / len(logprobs) < LEAST_LIKELY):
         return False
-    if seconds >= FEW_WORDS_FROM_SECONDS and len(text.split()) / seconds < FEWEST_WORDS_A_SECOND:
-        return False
-    return not garbled(text)
+    return enough(text, seconds) and not garbled(text)
 
 
-def check_in_fresh_process(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS) -> frozenset[str]:
-    """Which of the two read the known clip right, twice, in a process of their
-    own: a processor one cannot run on stops that process, not the worker."""
+def enough(text: str, seconds: float) -> bool:
+    """Whether that is as much as is said in so many seconds of speech: any
+    word, or in a longer one a word in two seconds."""
+    words = words_in(text)
+    if seconds >= FEW_WORDS_FROM_SECONDS:
+        return words / seconds >= FEWEST_WORDS_A_SECOND
+    return words > 0 or seconds < JUDGED_FROM_SECONDS
+
+
+def words_in(text: str) -> float:
+    """How many words that is, marks by themselves being none."""
+    characters = sum(map(chinese, text))
+    others = "".join(" " if chinese(c) else c for c in text).split()
+    return sum(any(map(str.isalnum, w)) for w in others) + characters / CHARACTERS_A_WORD
+
+
+def check_in_fresh_process(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS) -> dict[str, bool]:
+    """Whether each of the two read the known clip right, twice, in a process
+    of their own: a processor one cannot run on stops that process, not the
+    worker. One is left out when the check did not come to its end with it (a
+    busy server, no memory): that says nothing about it."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("HP_")}  # none of the worker's settings
     try:
         done = subprocess.run(  # noqa: S603 # this Python, this module, a folder: no shell
@@ -283,22 +338,30 @@ def check_in_fresh_process(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS)
         )
     except subprocess.TimeoutExpired as late:
         log.warning("the fast English reader's check did not finish", exc_info=True)
-        said = late.stdout or b""  # one that was right before the other hung is used
-        return _right_ones(said.decode(errors="replace") if isinstance(said, bytes) else said)
+        said = late.stdout or b""
+        return _said_of_each(said.decode(errors="replace") if isinstance(said, bytes) else said)
     except OSError:
         log.warning("the fast English reader's check could not run", exc_info=True)
-        return frozenset()
+        return {}
     if done.returncode != 0:
         log.warning(
             "the fast English reader's check failed",
             extra={"exit_code": done.returncode, "stderr": done.stderr[-500:]},
         )
     log.info("fast English reader checked: %s", done.stdout.strip()[-300:])
-    return _right_ones(done.stdout)
+    said_of = _said_of_each(done.stdout)
+    if done.returncode == -signal.SIGKILL:  # stopped from outside: the server was out of memory
+        return said_of
+    return {ENGLISH: False, MALAYSIAN: False} | said_of  # nothing said of one: it stopped there
 
 
-def _right_ones(said: str) -> frozenset[str]:
-    return frozenset(name for name in (ENGLISH, MALAYSIAN) if f"{name}: {READ_RIGHT}" in said)
+def _said_of_each(said: str) -> dict[str, bool]:
+    return {
+        name: right
+        for name in (ENGLISH, MALAYSIAN)
+        for right, words in ((True, READ_RIGHT), (False, READ_WRONG))
+        if f"{name}: {words}" in said
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -330,7 +393,7 @@ def _reads_right(name: str, read: Callable[[np.ndarray], str], clip: Any) -> boo
         text = read(clip)
         took = time.monotonic() - started
         if not check.read_right(text):
-            print(f"{name}: read the known clip WRONG", flush=True)
+            print(f"{name}: {READ_WRONG}", flush=True)
             return False
     print(f"{name}: {READ_RIGHT}, {check.CLIP_SECONDS / took:.0f} times faster than speech", flush=True)
     return True

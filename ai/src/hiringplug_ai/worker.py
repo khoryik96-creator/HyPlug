@@ -177,7 +177,7 @@ def main() -> None:
             "whisper.cpp is not built (HP_AI_DICTATION_CPP: %s): the speech check tries faster-whisper only",
             config.dictation_cpp,
         )
-    threading.Thread(target=warm, args=(fast, speech), name="dictation-warm", daemon=True).start()
+    threading.Thread(target=warm, args=(fast, speech, stop), name="dictation-warm", daemon=True).start()
     idle = (fast, speech, stop)
     threading.Thread(target=let_go_when_idle, args=idle, name="dictation-idle", daemon=True).start()
     stop_on_signals(stop)
@@ -358,14 +358,20 @@ def fast_reader(config: Config) -> dictation_parakeet.Parakeet | None:
     )
 
 
-def warm(fast: dictation_parakeet.Parakeet | None, speech: dictation_engine.Engine | None) -> None:
+def warm(
+    fast: dictation_parakeet.Parakeet | None, speech: dictation_engine.Engine | None, stop: threading.Event
+) -> None:
     """Checks and loads the speech models, the fast one first: it takes
     seconds, and calls are read by it while Whisper's check goes on. Whisper's
-    model is loaded ahead only when it reads the English ones too."""
+    model is loaded ahead only when it reads the English ones too. A check of
+    the fast one that did not finish is then made again, until stop is set (a
+    daemon thread)."""
     if fast is not None:
         fast.warm()
     if speech is not None:
         speech.warm(load=fast is None or not fast.usable)
+    if fast is not None:
+        fast.check_again(stop)
 
 
 def let_go_when_idle(

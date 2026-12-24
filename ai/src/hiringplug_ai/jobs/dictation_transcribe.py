@@ -3,11 +3,11 @@ the text (or why not) back to Go. English is read by the fast reader
 (dictation/parakeet.py), in about a second a piece, the Malay and Chinese
 words in between too; the rest goes on to Whisper's own line
 (dictation.whisper, dictation_whisper.py): Malay and Chinese recordings, what
-the fast reader broke on and, when the small model for those words is not
-there, what it is unsure of, with the words it heard, which stand when Whisper
-does not begin on them in time. So several calls at once are read as they are
-spoken. Without the fast reader (off, or not installed) Whisper reads every
-recording here. What was said is never logged."""
+the fast reader broke on or made hardly anything of and, when the small model
+for those words is not there, what it is unsure of, with the words it heard,
+which stand when Whisper does not begin on them in time. So several calls at
+once are read as they are spoken. Without the fast reader (off, or not
+installed) Whisper reads every recording here. What was said is never logged."""
 
 from __future__ import annotations
 

@@ -349,18 +349,24 @@ def test_the_fast_reader_is_warmed_first_and_whispers_model_loaded_ahead_only_wi
         def warm(self, **kw: Any) -> None:
             order.append((self.name, kw))
 
+        def check_again(self, until: threading.Event) -> None:
+            order.append(("checked again", until))
+
         def let_go_if_idle(self) -> bool:
             order.append(self.name)
             stop.set()
             return True
 
-    for fast, load in ((One("fast"), False), (One("fast", usable=False), True), (None, True)):
-        order.clear()
-        worker.warm(fast, One("whisper"))  # type: ignore[arg-type]
-        assert order[-1] == ("whisper", {"load": load})
-        assert len(order) == (1 if fast is None else 2)
-    worker.warm(None, None)
     stop = threading.Event()
+    for fast, load in ((One("fast"), False), (One("fast", usable=False), True)):
+        order.clear()
+        worker.warm(fast, One("whisper"), stop)  # type: ignore[arg-type]
+        # Its check, if it did not finish, only after Whisper's: until the worker stops.
+        assert order == [("fast", {}), ("whisper", {"load": load}), ("checked again", stop)]
+    order.clear()
+    worker.warm(None, One("whisper"), stop)  # type: ignore[arg-type]
+    assert order == [("whisper", {"load": True})]
+    worker.warm(None, None, stop)
     order.clear()
     worker.let_go_when_idle(One("fast"), One("whisper"), stop, every=0.01)  # type: ignore[arg-type]
     assert order == ["fast", "whisper"]
