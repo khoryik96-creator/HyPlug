@@ -160,10 +160,13 @@ describe("a call page's draft", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the update call" }).disabled).toBe(true);
   });
 
-  it("sorts a call's words brought back after a reload before saving, even edited since, when Save ends the call recorded on", async () => {
+  it("sorts a call's words brought back after a reload, even edited since, then saves, when Save ends the call recorded on", async () => {
     sessionStorage.setItem(`hiringplug.callDraft:tnt_1:usr_aina:candidate.update_call:${candidate.id}`, JSON.stringify({ v: 1,
       spoken: "expects RM9,000", waits: { seconds: 60, words: "expects RM9,000" } }));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
+    const reads = vi.mocked(api.GET).getMockImplementation() as unknown as (path: string) => Promise<unknown>;
+    vi.mocked(api.GET).mockImplementation(((path: string) => (path === "/v1/dictations/sorts/{sortId}"
+      ? Promise.resolve(ok({ id: "note_1", status: "done", sections: [{ key: "next_steps", text: "Call on Friday" }], other: "", error: null })) : reads(path))) as never);
     renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={KEEPER} />);
     fireEvent.change(await screen.findByLabelText("Call notes"), { target: { value: "She expects RM9k a month" } });
     recording.ends = false;
@@ -172,9 +175,11 @@ describe("a call page's draft", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save the update call" })); // ends the call, then saves
     recording.state = "idle";
     act(() => { recording.finish?.(90); });
-    expect(await screen.findByRole("button", { name: "Sort into the boxes" })).toBeTruthy();
-    expect(post, "the earlier words are never saved unsorted, as plain notes").not.toHaveBeenCalled();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the update call" }).disabled).toBe(true);
+    await waitFor(() => { expect(post.mock.calls.map((c) => c[0])).toEqual(["/v1/dictations/sorts", "/v1/notes"]); }, { timeout: 4000 });
+    expect(sentBody(post)).toMatchObject({ text: `She expects RM9k a month ${SPOKEN}`, kind: "call" });
+    const note = sentBody(post, 1) as Record<string, unknown>;
+    expect(note.body, "the earlier words are never saved unsorted, as plain notes").toBe("Next steps: Call on Friday");
+    expect(note.transcript, "the call kept is the one recorded here").toBe(SPOKEN);
   });
 
   const KEY = `hiringplug.callDraft:tnt_1:usr_aina:candidate.update_call:${candidate.id}`;

@@ -10,12 +10,12 @@ import { ScreeningCall } from "./ScreeningCall";
 
 // A recorded call, without a browser's sharing: Start hears the call and ends.
 const CALL = "So what made you look? No growth since the merger. Expecting RM 9,500.";
-const recording = vi.hoisted(() => ({ state: "idle" }));
+const recording = vi.hoisted(() => ({ state: "idle", ended: 0 }));
 vi.mock("../components/dictation/useCallRecording", async (original) => ({
   ...await original<typeof import("../components/dictation/useCallRecording")>(),
   canRecordCall: () => true,
   useCallRecording: (onText: (t: string) => void, onDone: (s: number) => void) => ({
-    state: recording.state, error: null, seconds: 0, waiting: 0, lost: 0, end: () => undefined, clearError: () => undefined,
+    state: recording.state, error: null, seconds: 0, waiting: 0, lost: 0, end: () => { recording.ended += 1; }, clearError: () => undefined,
     start: () => { onText(CALL); onDone(14 * 60); return Promise.resolve(); },
   }),
 }));
@@ -35,6 +35,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.location.hash = "";
   recording.state = "idle";
+  recording.ended = 0;
 });
 
 const CALLER: Permission[] = [...RECRUITER, "notes:create", "notes.sensitive:read"];
@@ -147,16 +148,18 @@ describe("screening call spoken in any order", () => {
     expect((sentBody(post, 1) as Record<string, unknown>).transcript).toBeUndefined();
   });
 
-  it("does not save while a call is being recorded: Save asks for End first (1.126.0), its words not notes yet", async () => {
+  it("does not save while a call is still ending: its words are not notes yet", async () => {
     const c = testCandidate({ id: "cand_1" });
     reads(c);
     const post = vi.spyOn(api, "POST");
     recording.state = "recording";
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
     const save = await screen.findByRole("button", { name: "Save the call" });
-    fireEvent.submit(screen.getByRole("form", { name: "Screening call" })); // Enter in a field
-    expect(await screen.findByText("End the call above: it then saves by itself.")).toBeTruthy();
+    fireEvent.click(save);
+    expect(await screen.findByText("The call is ending: it then saves by itself.")).toBeTruthy();
     expect(save).toHaveProperty("disabled", true); // once
+    fireEvent.submit(screen.getByRole("form", { name: "Screening call" }));
+    expect(recording.ended, "ended once").toBe(1);
     expect(post).not.toHaveBeenCalled(); // not until the call has ended (CallSaveEndsRecording.test.tsx)
   });
 
