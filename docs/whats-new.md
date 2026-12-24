@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.265.0
 
-- Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A). Both are remembered.
+- Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A, a third time for newest first). Both are remembered.
 - Rejecting or withdrawing a candidate in a job's pipeline no longer needs a reason: pick one only when you want to.
 ## 1.264.0
 

@@ -1992,7 +1992,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   owner's ask): *Columns* beside Possible duplicates ticks which columns are
   shown after the name (kept in the browser, as their order is; *Back to the
   default* shows them all again). A sortable column's heading sorts the whole
-  list by it, pressed again Z to A, empty values last: contacts by name, role,
+  list by it, pressed again Z to A (empty values last), a third time newest first again: contacts by name, role,
   status, job title or email; companies by name, category, type, industry or
   city (`sort` on `GET /v1/contacts` and `/v1/companies`; a sorted list pages
   by position, `offset`). The order chosen is kept too. Company, owner and
