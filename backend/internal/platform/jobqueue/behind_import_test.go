@@ -121,31 +121,43 @@ func TestWhatTheQueueCostsDoesNotGrowWithWhatWaits(t *testing.T) {
 			jsonb_build_object('documentId', 'doc_' || i, 'useAi', false, 'aiTokens', 0, 'text', repeat(md5(i::text), 50)), 9, now() - interval '1 hour'
 		FROM generate_series(1, 20000) i`, tenant.ID)
 	kinds := []api.JobKind{api.JobKindDocumentParseCv, api.JobKindDocumentCvParsed}
+	documents := []string{"doc_77", "doc_78", "doc_0"}
+	lookups := map[string]func(tx pgx.Tx){
+		"whether a document has a job": func(tx pgx.Tx) {
+			active, err := jobqueue.Active(ctx, tx, kinds, "documentId", "doc_77")
+			require.NoError(t, err)
+			assert.True(t, active)
+		},
+		"whether a mailbox is being read": func(tx pgx.Tx) {
+			active, err := jobqueue.Active(ctx, tx, []api.JobKind{api.JobKindEmailOutlookSync}, "generation", "g1")
+			require.NoError(t, err)
+			assert.False(t, active)
+		},
+		"how far a few documents are": func(tx pgx.Tx) {
+			far, err := jobqueue.ActiveFor(ctx, tx, kinds, "documentId", documents)
+			require.NoError(t, err)
+			assert.Equal(t, map[string]string{"doc_77": "waiting", "doc_78": "waiting"}, far)
+		},
+		"moving a few documents forward": func(tx pgx.Tx) {
+			require.NoError(t, jobqueue.Raise(ctx, tx, kinds, "documentId", documents, jobqueue.RankNormal))
+			far := 0
+			require.NoError(t, tx.QueryRow(ctx, `SELECT count(*) FROM job WHERE priority = 5 AND status IN ('pending', 'running', 'held')
+				AND payload->>'documentId' = ANY ($1)`, documents).Scan(&far))
+			assert.Equal(t, 2, far)
+		},
+	}
 	for _, figures := range []string{"taken when nothing waited", "taken now"} {
 		for what, query := range costs {
 			// A claim looks at the first 50 of a line, never at the 10,000 of its queue.
 			assert.LessOrEqual(t, pagesRead(t, tx, query), before[what]+200, "%s, PostgreSQL's figures %s", what, figures)
 		}
-		start := jobsRead(t, tx)
-		for range 8 { // past the runs after which PostgreSQL may keep one plan for all
-			undone(t, tx, func(tx pgx.Tx) {
-				active, err := jobqueue.Active(ctx, tx, kinds, "documentId", "doc_77")
-				require.NoError(t, err)
-				assert.True(t, active)
-				active, err = jobqueue.Active(ctx, tx, []api.JobKind{api.JobKindEmailOutlookSync}, "generation", "g1")
-				require.NoError(t, err)
-				assert.False(t, active)
-				far, err := jobqueue.ActiveFor(ctx, tx, kinds, "documentId", []string{"doc_77", "doc_78", "doc_0"})
-				require.NoError(t, err)
-				assert.Equal(t, map[string]string{"doc_77": "waiting", "doc_78": "waiting"}, far)
-				require.NoError(t, jobqueue.Raise(ctx, tx, kinds, "documentId", []string{"doc_77", "doc_78"}, jobqueue.RankNormal))
-				var raised int
-				require.NoError(t, tx.QueryRow(ctx, `SELECT count(*) FROM job WHERE priority = 5 AND payload->>'documentId' IN ('doc_77', 'doc_78')
-					AND status IN ('pending', 'running', 'held')`).Scan(&raised))
-				assert.Equal(t, 2, raised)
-			})
+		for what, look := range lookups {
+			start := jobsRead(t, tx)
+			for range 8 { // past the runs after which PostgreSQL may keep one plan for all
+				undone(t, tx, look)
+			}
+			assert.Less(t, jobsRead(t, tx)-start, 200, "%s, PostgreSQL's figures %s", what, figures)
 		}
-		assert.Less(t, jobsRead(t, tx)-start, 500, "looking up and moving forward a few documents' jobs, PostgreSQL's figures %s", figures)
 		exec(`ANALYZE job`)
 	}
 
