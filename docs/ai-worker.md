@@ -8,10 +8,12 @@ job that the Go worker saves.
 ```
 ai/src/hiringplug_ai/
   worker.py          the loop: claim → validate payload → handler → complete (or fail)
+  lane.py            the jobs someone waits for while the AI provider writes, many at once
   queue.py           calls the shared SQL job functions; this role can do nothing else
   jobs/              one module per job kind (extract_text.py, parse_cv.py)
   extraction/        reading documents: sniff, pdf, ocr, image, docx_reader, zipsafety, text, limits
   parsing/           reading profile details out of CV text: layout, dates, contacts, history, skills
+  providers/         the AI providers behind one interface, their time limits and tries
   dictation/         reading speech into words: the readers, their checks, numbers as figures
   model_files.py     downloads the models' pinned files (setup and the image), trying again when it must
   contracts.py       GENERATED models from contracts/openapi.yaml
@@ -615,6 +617,51 @@ reads the job's title and the needs its description lists, without salary),
 with the job's distinctive words in CVs (`cv_search`, kept by a trigger)
 counted too; the model then explains the ones a recruiter scores.
 
+## What someone waits for: the lane (built: `dictation.sort`, `call_summary.write`, `assistant.ask`, `assistant.email`)
+
+Someone waits on the page for each of these jobs, and the job itself does
+little but wait for the AI provider to write. On the general slots, three at
+a time, the last of twenty calls that ended together waited two minutes for
+its turn. So they have a lane of their own (`lane.py`, `jobs.WAITED_KINDS`):
+each job gets a thread the moment it is queued, up to 160 at once, and the
+general slots never take one (`job_claim_except_kinds`). A new kind belongs
+here only when both are true of it; one that works the processor does not.
+
+- **Three connections to the database, for all of them.** One takes jobs, one
+  hears of new ones, and one renews and completes all that run, one statement
+  or one job's result at a time.
+- **A short lease, renewed while the job runs** (40 seconds, every 13): what a
+  worker that died has left is taken again within a minute. A worker that
+  stops takes nothing more, waits six seconds for what runs and gives the
+  rest back (`Queue.give_back`), so the next worker starts them at once.
+- **A database that restarts costs no answer.** A result is handed in again
+  for half a minute, on a new connection. When an earlier try was in after
+  all, nothing is counted twice. Once the database is back the lane renews
+  what it runs before it takes anything: a claim also hands out a running job
+  whose lease is over, and the AI would be asked, and paid, again. Should it
+  be handed one of its own all the same, that one runs on alone.
+- **Each job has one time for all it asks the provider** (`lane.within`,
+  `Deps.within`), shorter than its page waits:
+
+  | Job | Seconds | The page waits |
+  | --- | --- | --- |
+  | A person's own notes sorted | 100 | 2 minutes |
+  | A note said aloud | 150 | 3 minutes |
+  | A recorded call, or a note over 20,000 characters | 300 | 6 minutes |
+  | Bola's and the assistant's answers | 120 | until there is one |
+  | An email | 150 | 3 minutes |
+  | A call's summary | 300 | until there is one |
+
+  In it are the tries while the provider has no room, and a sort's second
+  answer when the figures of the first do not fit: that one is asked for only
+  within the first 30 seconds (60 for a long text, the tries of the first
+  counted), so it has more than a minute left. What the page waits beyond it
+  is for the rough sort. `HP_AI_TIMEOUT_SECONDS` and
+  `HP_AI_LONG_TIMEOUT_SECONDS` are for the other jobs.
+
+`tests/test_lane.py` and `tests/test_lane_results.py` prove each of these
+against a real database.
+
 ## AI assistant (built)
 
 `assistant.ask` carries the question and the context Go gathered (sections of
@@ -720,7 +767,24 @@ OpenAI-compatible chat API, international endpoint, thinking off). A job without
 servers): `HP_AI_PROVIDER` (off / openai_compatible), `HP_AI_PROVIDER_URL`,
 `HP_AI_PROVIDER_KEY` (never logged or printed), `HP_AI_MODEL`,
 `HP_AI_TIMEOUT_SECONDS` (`HP_AI_LONG_TIMEOUT_SECONDS` for CV Studio's whole-CV
-answers).
+answers; the lane's jobs have times of their own, above).
+
+**A busy provider is asked again, for a minute** (`providers/retry.py`), by
+every job and streamed or not, as long as it did none of the work: it said
+there is no room (429, 503, which is DeepSeek's "overloaded", or 529), or no
+connection was made. The pauses add up to 60 seconds at most, and end before
+the job's own time does: each as long as the provider asks (1 to 30 seconds),
+else half a second and then twice as long each time, up to 8, give or take
+half, so that twenty calls turned away together do not come back together. An
+answer that broke off, a server error or a timeout after the request was sent
+is never asked for again: it may have been charged.
+
+**No wait without an end** (`providers/clock.py`). A connection is made within
+10 seconds or not at all, whatever the time for the answer: tries of a minute
+and a half each would outlast the job's lease. And where a job has a time for
+all it asks (`until`), its answer is cut off when that is over, though
+something still comes in: DeepSeek sends blank lines for up to ten minutes
+while a request waits its turn there, and httpx's own limit only sees silence.
 
 DeepSeek renamed its fast model to `deepseek-flash` and takes the older names
 only for now, so both ways to it send the new name for an older one that a
@@ -747,9 +811,8 @@ add a new one to its table.
 `aiprovider.check` sends a provider a tiny request
 when a company saves a key and reports back as `aiprovider.checked`, with the
 check's own `checkId`, who asked (`askedBy`) and the tokens it used: Go counts
-them in the company's AI use (`provider_check`), once per check. Paid
-requests are sent again only on 429/529; provider error texts (which can echo
-part of a key) are replaced by fixed messages. See
+them in the company's AI use (`provider_check`), once per check. Provider
+error texts (which can echo part of a key) are replaced by fixed messages. See
 [features.md](features.md#35-ai-assistant-sidebar--off-until-an-ai-provider-is-set-up).
 
 ## Reading speech (built: `dictation.transcribe`, `dictation.whisper`)
@@ -988,7 +1051,10 @@ three words or fewer). Hidden numbers are read as "a number" and put back by
 Go as usual. The result says `rough`; Go records no AI use for it (only that
 of an answer of no use before it) and the box says it is a rough sort to check.
 With no meaning model the job answers why it could not sort, as before. A note
-said aloud (not a call) still needs the AI.
+said aloud (not a call) still needs the AI. The model reads two calls at a
+time: each takes it about three seconds of a processor, and a provider that
+fails leaves every call that ended together to a rough sort at once, while
+others are still being written down.
 
 ## A full call's summary (built: `call_summary.write`, 1.203.0)
 
@@ -1003,11 +1069,11 @@ too); in a sentence about pay every number, in words too ("eight point
 five"), and within twelve words of it (where its answer is said: "Your
 package? 8.5.") every number but years and counts of time ("1 month
 notice").
-`jobs/call_summary.py` asks the company's provider (the long timeout) for
-JSON, a list of short points per fixed heading (situation, wants,
-availability, concerns, next_steps), and sends back only those headings, in
-order, each point one plain line (at most 6 a heading, 300 characters a
-point; the specifics kept, 1.215.1), or why there is none. Go (`call_summary.written`) keeps it in
+`jobs/call_summary.py` asks the company's provider (in the lane, for five
+minutes at most) for JSON, a list of short points per fixed heading
+(situation, wants, availability, concerns, next_steps), and sends back only
+those headings, in order, each point one plain line (at most 6 a heading, 300
+characters a point; the specifics kept, 1.215.1), or why there is none. Go (`call_summary.written`) keeps it in
 `call_summary` when it answers the run being written, cleaned again
 (`notes.CleanSummary`, money taken out should any be there), and counts the
 tokens as `call_notes`; a job given up marks it failed. **Summarize**
