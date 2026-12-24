@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.260.4
+
+- Outlook: in the docked mail panel, the box behind an imported CV's green tick was cut off, with only the last word of the candidate's name to read. It now shows whole at any width, for the last file too and on a phone. So do Move to, More actions, the reactions and the names of the small buttons.
+- Pressing anywhere else, or Escape, closes these boxes. What to check: dock your mail, open an email whose CV you imported and press the tick; the whole name shows, and pressing it opens the candidate.
+
 ## 1.260.1
 
 - Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.
