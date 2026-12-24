@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### A client already here is found on LinkedIn by name from its Details form (provisional 1.261.8, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/company-linkedin-search
+- Touches: web/src/components/CompanyForm.tsx, CompanyLinkedinFind.tsx, CompanyLinkedinFill.tsx and what they use, the help topic on companies
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's ask: "for existing client created already without linkedin details, can i search their name on linkedin also")
+- Next: build, review, fixes, then with today's other small patches. The industries picker in the same form is being redesigned separately (designs first, the owner picks).
+
 ### An offer on a candidate is the figure kept for reference (provisional 1.261.7, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/offer-figure-only
