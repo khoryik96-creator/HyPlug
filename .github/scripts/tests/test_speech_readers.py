@@ -66,7 +66,7 @@ esac
 
 class FastReaderInTheImage(unittest.TestCase):
     """The fast English reader is fetched into the folder the worker reads it
-    from, with every file its fetching needs, before the worker's own code."""
+    from, and every model with the files its fetching needs."""
 
     def setUp(self):
         self.image = (ROOT / "deploy" / "ai.Dockerfile").read_text(encoding="utf-8")
@@ -80,18 +80,21 @@ class FastReaderInTheImage(unittest.TestCase):
         self.assertEqual(setting.group(1), folder.group(1))
         self.assertIn('"HP_AI_DICTATION_PARAKEET_DIR"', (self.dictation / "folder.py").read_text(encoding="utf-8"))
 
-    def test_its_step_has_every_file_it_imports(self):
-        step = self.image[self.image.index("ENV HP_AI_DICTATION_PARAKEET_DIR") : self.image.index("COPY ai/src ./src")]
-        copied = set(re.findall(r"dictation/(\w+)\.py", step))
-        needed, todo = set(), ["fetch_parakeet"]
-        while todo:
-            name = todo.pop()
-            if name in needed:
-                continue
-            needed.add(name)
-            text = (self.dictation / f"{name}.py").read_text(encoding="utf-8")
-            todo += re.findall(r"^from \.(\w+) import", text, re.M)
-        self.assertEqual(copied - {"__init__"}, needed)
+    def test_each_models_step_has_every_file_its_fetching_imports(self):
+        worker = ROOT / "ai" / "src" / "hiringplug_ai"
+        steps = re.findall(r"((?:^COPY ai/src/hiringplug_ai/(?:.|\\\n)+\n)+)^RUN (?:.|\\\n)*?-m hiringplug_ai\.(\S+)", self.image, re.M)
+        self.assertEqual([module for _, module in steps], ["meaning.fetch", "dictation.fetch", "dictation.fetch_parakeet"])
+        for step, module in steps:
+            with self.subTest(module=module):
+                needed, todo = set(), [f"{module.replace('.', '/')}.py"]
+                while todo:
+                    file = todo.pop()
+                    if file in needed:
+                        continue
+                    needed.add(file)
+                    for dots, name in re.findall(r"^from (\.+)(\w+) import", (worker / file).read_text(encoding="utf-8"), re.M):
+                        todo.append(f"{name}.py" if dots == ".." else f"{file.partition('/')[0]}/{name}.py")
+                self.assertEqual(set(re.findall(r"ai/src/hiringplug_ai/(\S+\.py)", step)), needed)
 
     def test_the_server_can_turn_it_off(self):
         compose = (ROOT / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")

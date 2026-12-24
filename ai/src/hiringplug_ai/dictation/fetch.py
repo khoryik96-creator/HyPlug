@@ -13,12 +13,10 @@ worker's image is built.
 
 from __future__ import annotations
 
-import hashlib
 import sys
 from pathlib import Path
 
-import httpx
-
+from ..model_files import fetch_file
 from .folder import default_folder, model_name
 
 # name: (repository, revision, {file: SHA-256})
@@ -82,14 +80,6 @@ def sources(name: str) -> list[tuple[str, str, str, str]]:
     return got
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def installed(folder: Path, name: str) -> bool:
     """Whether the model's files are all there (not checked: fetch checks)."""
     return all((folder / f).is_file() for f in MODELS[name][2])
@@ -101,28 +91,12 @@ def fetch(folder: Path, name: str) -> list[str]:
 
 
 def download(folder: Path, files: list[tuple[str, str, str, str]]) -> list[str]:
-    """Fetches the files (repository, revision, file, SHA-256) missing from folder
-    or not the ones pinned; none is kept whose SHA-256 differs."""
+    """Fetches the files (repository, revision, file, SHA-256) missing from
+    folder or not the ones pinned; returns those fetched."""
     folder.mkdir(parents=True, exist_ok=True)
-    fetched = []
-    for repo, revision, file, want in files:
-        target = folder / file
-        if target.is_file() and sha256(target) == want:
-            continue
-        url = f"https://huggingface.co/{repo}/resolve/{revision}/{file}"
-        partial = target.with_suffix(target.suffix + ".part")
-        with httpx.stream("GET", url, follow_redirects=True, timeout=600) as response:
-            response.raise_for_status()
-            with partial.open("wb") as out:
-                for chunk in response.iter_bytes(1 << 20):
-                    out.write(chunk)
-        got = sha256(partial)
-        if got != want:
-            partial.unlink(missing_ok=True)
-            raise RuntimeError(f"{file}: SHA-256 {got} is not the pinned {want}; not kept")
-        partial.replace(target)
-        fetched.append(file)
-    return fetched
+    return [
+        file for repo, revision, file, want in files if fetch_file(repo, revision, file, want, folder / file)
+    ]
 
 
 def main() -> None:
