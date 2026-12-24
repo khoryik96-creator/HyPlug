@@ -52,11 +52,15 @@ export function standBy(r: Rect, win: Size): Vec {
   return { x: Math.min(Math.max(r.right + 4, half + 4), win.w - half - 4), y: Math.min(Math.max(r.bottom + 4, half + 4), win.h - half - 4) };
 }
 
-/** Where Bola's words go (their top left): under what is shown, or above it, or beside something tall; inside the window. */
-export function wordsAt(r: Rect | null, bubble: Size, win: Size): Vec {
+/**
+ * Where Bola's words go (their top left): under what is shown, or above it, or beside something tall; inside the
+ * window. beside: a box to type in has more of its form under it, so they stand at its side when there is room.
+ */
+export function wordsAt(r: Rect | null, bubble: Size, win: Size, beside = false): Vec {
   const inside = (x: number, y: number) => ({ x: Math.max(12, Math.min(x, win.w - bubble.w - 12)), y: Math.max(12, Math.min(y, win.h - bubble.h - 12)) });
   if (!r) return inside((win.w - bubble.w) / 2, (win.h - bubble.h) / 2);
   const gap = 26;
+  if (beside && r.right + gap + bubble.w <= win.w - 12) return inside(r.right + gap, r.top);
   if (r.bottom + gap + bubble.h <= win.h - 12) return inside(r.left, r.bottom + gap);
   if (r.top - gap - bubble.h >= 12) return inside(r.left, r.top - gap - bubble.h);
   if (r.right + gap + bubble.w <= win.w - 12) return inside(r.right + gap, r.top);

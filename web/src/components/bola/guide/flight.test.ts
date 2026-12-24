@@ -42,6 +42,8 @@ describe("Bola's flight", () => {
       return p.x < r.right && p.x + BUBBLE.w > r.left && p.y < r.bottom && p.y + BUBBLE.h > r.top;
     };
     for (const r of [rect(500, 40, 90, 30), rect(1150, 40, 40, 30), rect(20, 760, 200, 30), rect(100, 60, 300, 700), rect(850, 60, 330, 700)]) expect(over(r)).toBe(false);
+    expect(wordsAt(rect(300, 100, 400, 40), BUBBLE, WIN)).toEqual({ x: 300, y: 166 });
+    expect(wordsAt(rect(300, 100, 400, 40), BUBBLE, WIN, true), "beside a box to type in").toEqual({ x: 726, y: 100 });
     expect(wordsAt(null, BUBBLE, WIN)).toEqual({ x: 430, y: 330 });
   });
 

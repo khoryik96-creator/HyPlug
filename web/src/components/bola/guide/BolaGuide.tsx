@@ -65,9 +65,9 @@ function Flight({ tour, onEnd }: { tour: Tour; onEnd: () => void }) {
   useLayoutEffect(() => {
     if (!shown || !words.current) return;
     const { width, height } = words.current.getBoundingClientRect();
-    const at = wordsAt(lit, { w: width, h: height }, { w: window.innerWidth, h: window.innerHeight });
+    const at = wordsAt(lit, { w: width, h: height }, { w: window.innerWidth, h: window.innerHeight }, step?.at?.role === "box");
     setSpot((old) => (old && old.x === at.x && old.y === at.y ? old : at));
-  }, [shown, lit, says]);
+  }, [shown, lit, says, step]);
 
   // The keyboard goes on with Enter, unless the person is typing in what is shown.
   useEffect(() => {

@@ -5,8 +5,13 @@ import { asksHowTo } from "../../../help/howToAsks";
 import { showAsk, showPlace } from "./guideAsk";
 import type { Step, Tour } from "./guideTypes";
 
-/** A step in words, for the chat: what only some screens have, and the way through a menu on a phone, are left out. */
-const inWords = (s: Step): string | null => (s.maybe && s.press ? null : s.pick ? `Open the ${s.pick} you want.` : s.say);
+/** A step in words, for the chat: with what it was about named, as nothing points at it there. What only some screens have (a phone's menu) is left out. */
+function inWords(s: Step): { name?: string; say: string } | null {
+  if (s.maybe && s.press) return null;
+  if (s.pick) return { say: `Open the ${s.pick} you want.` };
+  const name = s.at && s.at.role !== "setting" ? [s.at.name].flat()[0]?.replace(/\s*\*$/, "") : undefined;
+  return name && !s.say.toLowerCase().includes(name.toLowerCase()) ? { name, say: s.say } : { say: s.say };
+}
 
 /** What Bola showed, kept in the chat as steps to read, to see again, or to ask the AI about instead. */
 export function BolaShown({ tour, onAgain, onAsk }: { tour: Tour; onAgain: () => void; onAsk?: () => void }) {
@@ -14,7 +19,7 @@ export function BolaShown({ tour, onAgain, onAsk }: { tour: Tour; onAgain: () =>
   return (
     <div className="bola-shown">
       <p><strong>{tour.title}</strong></p>
-      {words.length === 1 ? <p>{words[0]}</p> : <ol>{words.map((w) => <li key={w}>{w}</li>)}</ol>}
+      <ol>{words.map((w) => <li key={w.say}>{w.name && <><strong>{w.name}</strong>: </>}{w.say}</li>)}</ol>
       <p className="row"><button type="button" className="small-button" onClick={onAgain}>Show me again</button>
         {onAsk && <button type="button" className="link" onClick={onAsk}>Not this? Ask Bola</button>}</p>
     </div>

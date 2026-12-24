@@ -51,7 +51,7 @@ export function wayTo(place: Place, hash: string, permissions: readonly Permissi
     const opened = Boolean(place.group) && resolve(hash, permissions).route.menu?.in === "settings";
     const door: Step[] = opened ? [] : [
       phone,
-      { at: { role: "fold", name: "Your account", near: ".profile-menu" }, press: true, maybe: true, say: "Your name, at the top right, opens your own menu." },
+      { at: { role: "fold", name: "Your account", near: ".profile-menu" }, press: true, maybe: true, say: "Your name opens your own menu." },
       { at: { role: "link", name: place.group ? "Settings" : "Help", near: ".profile-list" }, press: true, say: place.group ? "Settings is in here." : "And here is Help." },
     ];
     if (!place.group) return door;
@@ -65,7 +65,7 @@ export function wayTo(place: Place, hash: string, permissions: readonly Permissi
   const more = menu("main", permissions).find((r) => r.section === place.section)?.menu?.more;
   return [phone,
     ...(more ? [{ at: { role: "fold", name: "More pages", near: TOP }, press: true, say: "Under More are the pages used less often." } satisfies Step] : []),
-    { at: { role: "link", name: place.label, near: TOP }, press: true, opens: page, say: `${place.label} is in the top bar.` }];
+    { at: { role: "link", name: place.label, near: TOP }, press: true, opens: page, say: `${place.label} is in the menu at the top.` }];
 }
 
 const pageName = (place: Place, permissions: readonly Permission[]) =>

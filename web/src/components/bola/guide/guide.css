@@ -43,6 +43,7 @@
 .bola-ball.away { visibility: hidden; }
 
 /* In the chat: what was shown, in words, to read or see again. */
+.bola-shown ol:has(> :only-child) { list-style: none; padding-left: 0; }
 .bola-shown ol { margin: 0.3rem 0 0.5rem; padding-left: 1.2rem; }
 .bola-shown .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
 .bola-show-me { margin-top: 0.45rem; }

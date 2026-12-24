@@ -178,7 +178,7 @@ export const TOURS: readonly WrittenTour[] = [
       { at: { role: "list", name: "Search everything", near: ".topbar" }, say: "This box searches everything: a name, a company, a job, an email or a phone. Ctrl and K brings you here from any page." },
       { at: { role: "link", name: "Candidates", near: "#topbar-menu" }, press: true, maybe: true, opens: "#/candidates", say: "To find people by skill, go to Candidates." },
       { at: { role: "box", name: "Search candidates" }, say: "Type skills or a job title here. AND, OR, NOT and \"exact words\" work." },
-      { at: { role: "button", name: "≈ Meaning" }, maybe: true, say: "Meaning finds people by the work they did, even in other words." },
+      { at: { role: "button", name: ["Meaning", "≈ Meaning"] }, maybe: true, say: "Meaning finds people by the work they did, even in other words." },
       { at: { role: "button", name: "Filters" }, say: "And Filters narrows it down: location, notice period, salary and more." }],
   },
   {

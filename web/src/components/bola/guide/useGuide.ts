@@ -125,7 +125,7 @@ export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
     targetRef.current = el;
     setPhase("flying");
     const found = el;
-    await fly(() => (found ? standBy(boxOf(found), win()) : { x: win().w / 2 - 190, y: win().h / 2 - 70 }), stop);
+    await fly(() => (found ? standBy(boxOf(found), win()) : { x: Math.max(24, win().w / 2 - 190), y: win().h / 2 - 90 }), stop);
     if (over(stop)) return;
     if (found && s.press && (!onScreen(found) || isOpen(found))) { goOn(); return; } // the person was quicker
     setLit(found && litBox(found, s));

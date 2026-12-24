@@ -85,11 +85,17 @@ export function findTarget({ role, name, near }: Target, root: ParentNode = topD
   return null;
 }
 
-/** What the person sees of a control: a tick box with its words, not the small square alone; the words a file box hides behind. */
+/** What the person sees of a control: a tick box with its words, not the small square alone; the words a file box hides behind; the top bar's search, whole. */
 export function seenAs(el: HTMLElement): HTMLElement {
   if (!(el instanceof HTMLInputElement)) return el;
-  return (el.type === "file" ? el.labels?.[0] : el.type === "checkbox" || el.type === "radio" ? el.closest("label") : null) ?? el;
+  return (el.type === "file" ? el.labels?.[0] : el.type === "checkbox" || el.type === "radio" ? el.closest("label") : el.closest<HTMLElement>(".global-search form")) ?? el;
 }
 
-/** What is lit for a target. */
-export const boxOf = (el: HTMLElement): DOMRect => seenAs(el).getBoundingClientRect();
+/** What is lit for a target: a label only as far as its words go, however wide its row. */
+export function boxOf(el: HTMLElement): DOMRect {
+  const seen = seenAs(el);
+  if (seen.tagName !== "LABEL" || typeof Range.prototype.getBoundingClientRect !== "function") return seen.getBoundingClientRect();
+  const words = document.createRange();
+  words.selectNodeContents(seen);
+  return words.getBoundingClientRect();
+}
