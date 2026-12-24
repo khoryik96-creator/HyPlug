@@ -20,6 +20,22 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### An AI answer with a bracket too many is no longer thrown away; DeepSeek's new model name (1.260.5, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/ai-answers-read
+- Touches: how every AI answer is read in ai/src/hiringplug_ai (one reader for dictation_sort, call_summary, cv_ai, match_score, lead_titles, talent_write_search, companion_fix, cvstudio), DeepSeek's model names (providers, aiproviders module, AI provider page)
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (found by the owner's AI test: 8 of 56 short calls lost their sorted notes)
+- Next: build, review, PR, merge, server at once with the other small patches.
+
+### The box under an imported CV is cut off in the docked email pane (1.260.4, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/email-import-box
+- Touches: web/src/components/outlook (ImportCvButton.tsx and the pane's other small boxes), web/src/pages/outlook-workspace.css
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's picture)
+- Next: build, review, PR, merge, server at once with the other small patches.
+
 ### Shorter Edit profile form (1.260.2, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/edit-profile-short
