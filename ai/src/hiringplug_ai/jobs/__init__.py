@@ -288,6 +288,9 @@ class Deps:
     connect: Callable[[AiAccess], Provider] | None = None
     # How long one long AI answer may take (HP_AI_LONG_TIMEOUT_SECONDS).
     long_timeout_seconds: float | None = None
+    # The seconds this job has for all it asks the provider, the waits for a
+    # busy one too (the lane sets it per job, instead of the above: lane.py).
+    within: float | None = None
     # Keeps this job's claim before a long step (the worker sets it per job);
     # raises LeaseLostError when another worker took the job.
     keep_alive: Callable[[], None] = lambda: None
@@ -339,7 +342,10 @@ class Deps:
             if self.log is not None:
                 self.log.note(name, str(exc))
             raise
-        if (
+        if self.within and dataclasses.is_dataclass(chosen) and hasattr(chosen, "until"):
+            until = time.monotonic() + self.within
+            chosen = dataclasses.replace(chosen, timeout_seconds=self.within, until=until)
+        elif (
             long
             and self.long_timeout_seconds
             and dataclasses.is_dataclass(chosen)
@@ -403,6 +409,15 @@ HANDLERS: dict[JobKind, Handler] = {
 # wait behind a long AI call on the other slots. Learning call outcomes takes
 # a minute or two: it runs on the other slots, never holding up a search.
 MEANING_KINDS = (JobKind.meaning_read_query, JobKind.call_outcome_suggest, JobKind.meaning_read_candidates)
+
+# The jobs the worker's lane takes (lane.py), many at once: someone waits for
+# each on the page, and it does little but wait for the AI provider.
+WAITED_KINDS = (
+    JobKind.dictation_sort,
+    JobKind.call_summary_write,
+    JobKind.assistant_ask,
+    JobKind.assistant_email,
+)
 
 # The jobs the worker's own dictation slots take: someone waits for their
 # words, so a recording never waits behind CV formatting on the other slots.

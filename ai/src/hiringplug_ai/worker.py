@@ -22,7 +22,7 @@ from collections.abc import Callable
 
 import psycopg
 
-from . import logs
+from . import lane, logs
 from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
@@ -36,7 +36,16 @@ from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
 from .heartbeat import Heartbeat
 from .heartbeat import version as heartbeat_version
-from .jobs import DICTATION_KINDS, HANDLERS, MEANING_KINDS, WHISPER_KINDS, Deps, ProviderLog, ReportGate
+from .jobs import (
+    DICTATION_KINDS,
+    HANDLERS,
+    MEANING_KINDS,
+    WAITED_KINDS,
+    WHISPER_KINDS,
+    Deps,
+    ProviderLog,
+    ReportGate,
+)
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
@@ -201,6 +210,8 @@ def main() -> None:
     for q, slot in dictation_slots(config, deps, stop, ready=ready, fast=fast.ready if fast else None):
         queues.append(q)
         waited.append(slot)
+    # And the lane, for what someone waits for while the AI provider writes.
+    waited.append(lane.thread(config, deps, process, functools.partial(lower_priority, NICE_MEANING), stop))
     # Says every half minute that it runs, and which version (Settings > System).
     beat = Heartbeat(config.database_url, heartbeat_version)  # read at every beat
     threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
@@ -213,8 +224,8 @@ def main() -> None:
 def general_slots(
     config: Config, deps: Deps, stop: threading.Event, queue: Callable[[str, str], Queue] = Queue
 ) -> tuple[list[Queue], list[threading.Thread]]:
-    """The slots for everything but dictation (HP_AI_CONCURRENCY of them),
-    and one more for search by meaning, which only it reads: a recruiter's
+    """The slots for everything but dictation and the lane's (HP_AI_CONCURRENCY
+    of them), and one more for search by meaning, which only it reads: a recruiter's
     search is read at once, even while the other slots format CVs for
     minutes, and the background read-through never takes every slot.
     HyPlug's upkeep and an import's work (thousands of CVs, some of them
@@ -263,7 +274,8 @@ def wait_for(
 ) -> None:
     """Runs until stop is set (or every slot has ended), then waits for the
     slots in waited (each finishes the piece of a call it reads: someone
-    waits for those words), and for the others (their queues beside them) up
+    waits for those words; the lane gives back what it has within seconds:
+    lane.py), and for the others (their queues beside them) up
     to grace_seconds from the stop. A job still running then is given back
     (Queue.give_back: its attempt refunded, taken again at once by the next
     worker), not left to wait out its lease. So an update that restarts the
@@ -449,7 +461,7 @@ def run_slot(
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
-    others all but the kinds those slots take. lease_seconds: this slot's
+    others all but the kinds those and the lane take. lease_seconds: this slot's
     lease, when not the usual one; nice: how much lower its work runs;
     lowest: the least urgent work it takes (all of it, unless said)."""
     if nice:
@@ -460,7 +472,7 @@ def run_slot(
         ready is not None and not ready.is_set() and not stop.is_set()
     ):  # nothing taken until it can be read
         ready.wait(1)
-    others = [k.value for k in (*MEANING_KINDS, *DICTATION_KINDS)]
+    others = [k.value for k in (*MEANING_KINDS, *DICTATION_KINDS, *WAITED_KINDS)]
     while not stop.is_set():
         try:
             job = (
