@@ -5,6 +5,9 @@
  *
  * - people_search: only for the search asked for, whose address holds exactly
  *   the company's number (and the country's). Its cards: lastingcards.js.
+ *   Never the reader's own card (the one the site's bar links, or with
+ *   "Profile viewers"); a card with a line more than a headline and a place,
+ *   where nothing says which is which, is told as not read (unread).
  * - Whose profile: the page's address, and the name in the page's title drawn
  *   on the page too. A title that says nothing: the one name on the page, in
  *   no link to someone else, that has the address's words. Links of the page
@@ -27,12 +30,15 @@
   // A keyword as a word of its own in a title, as today's reader matches it (reader.js readHRSearch).
   const hits = (keywords, title) => keywords.split(',').map(compact).filter(w => w && new RegExp(`(?:^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}(?:$|[^a-z0-9])`, 'i').test(title));
 
+  const READER = /^(?:profile view(?:er)?s|post impressions|saved items|my items|who(?:'|\u2019)s viewed your profile)\b/i; // on the reader's own card, beside the results
+
   L.reads.people_search = (args, page) => {
     const {company_id: company, geo_id: country} = args.pinned || {};
     if (!/^\/search\/results\/people\/?$/.test(location.pathname) || !/^\d{1,24}$/.test(company || '') || !heldTo('currentCompany', company) || country && !heldTo('geoUrn', country)) {
       return refuse('the address is another search', true);
     }
-    const list = L.cards(page, ['person'], t => /^people$/i.test(t));
+    const bar = L.site(page)[0], me = new Set(bar ? L.linksOf(page, bar).map(k => k.to?.key) : []);
+    const list = L.cards(page, ['person'], t => /^people$/i.test(t), c => me.has(c.key) || L.linesOf(page, c.block).some(l => READER.test(l.text)));
     if (list.refused || list.loading) return list;
     if (!list.cards.length) return L.nothing(page, []) ? {value: {people: [], signature: '', empty: true, hasNext: false}} : refuse('no result');
     if (L.nothing(page, list.cards)) return refuse('it says it found nothing, and shows people', true);
@@ -41,10 +47,11 @@
       if (seen.has(card.key)) continue;
       const name = L.nameOf(page, card), [title, place, third] = name ? L.saysAfter(page, card, name, 3) : [];
       if (name && title && L.place(title.text) && !own(name.name)) { blank.push(card.to.url); continue; }
-      // A line between their headline and their place is LinkedIn's or theirs, and nothing says which.
-      if (!name || !title || own(name.name) || place && third && !L.place(place.text) && L.place(third.text)) { unread.push(card.to.url); continue; }
+      const matched = title ? hits(args.keywords, title.text) : [];
+      // A line more than a headline and a place, and the second no place for sure: nothing says which is which. Nor when
+      // the word looked for stands after what should be the headline.
+      if (!name || !title || own(name.name) || place && third && !L.place(place.text) || !matched.length && [place, third].some(l => l && hits(args.keywords, l.text).length)) { unread.push(card.to.url); continue; }
       seen.add(card.key);
-      const matched = hits(args.keywords, title.text);
       if (matched.length) people.push({url: card.to.url, name: name.name.slice(0, 200), title: title.text.slice(0, 500), location: isPlace(place) ? place.text.slice(0, 240) : '', matched: matched.join(', ')});
       if (seen.size >= 40) break;
     }
@@ -80,7 +87,9 @@
         return late && pages.length && (headed || here) ? {name: bare(late.text), id: want.id, key: want.key, lines: [late]} : refuse('the name in the page\'s title is not on the page');
       }
       // Nothing of this address in the name, nor on the page: it is still the last one's.
-      if (!L.touches(line.text, want.id) && !people.some(k => k.to.key === want.key)) return refuse('nothing on the page is of this address', true);
+      // (or it is linked there under another name: someone they also viewed).
+      const mine = people.filter(k => k.to.key === want.key), called = mine.flatMap(k => page.lines.slice(k.block.from, Math.max(k.block.to, k.block.from + 1)).filter(l => l.links.includes(k)).map(l => bare(L.wordsIn(l, k)))).filter(t => t && L.agrees(t, want.id));
+      if (!L.touches(line.text, want.id) && (!mine.length || called.some(t => !L.tokens(t).some(w => L.tokens(line.text).includes(w))))) return refuse('nothing on the page is of this address', true);
       const said = bare(line.text), name = lower(said) === lower(title) ? title : said; // in capitals: as the title writes it
       return {name, id: want.id, key: want.key, lines: plain.filter(l => lower(bare(l.text)) === lower(name))};
     }

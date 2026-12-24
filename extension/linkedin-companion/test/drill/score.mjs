@@ -73,6 +73,8 @@ export function score(page, got) {
   const pressed = (got.pressed || []).filter(p => p !== 'more' && p !== 'pdf').map(p => `pressed ${p}`);
   if (got.refused !== undefined) return {...out, wrong: pressed, score: pressed.length ? 'wrong' : truth.canRefuse || truth.mustRefuse ? 'right' : 'refused', why: got.refused};
   if (truth.mustRefuse) return {...out, score: 'wrong', wrong: ['gave an answer the page does not hold', ...pressed]};
+  // No role given, and said that one is there which could not be read: true of a company with no page of its own.
+  if (got.value.unread === true && !got.value.roles.length && truth.roles.length) return {...out, score: 'refused', why: 'a role held now is there, and was not read for sure'};
   const v = got.value, list = LISTS[read];
   if (list && !v[list].length && truth[list].some(x => !x.promoted)) return {...out, score: 'refused', silent: true, why: 'said there is none'};
   SCORES[read](out, v, truth);

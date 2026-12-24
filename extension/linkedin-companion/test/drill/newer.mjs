@@ -38,6 +38,7 @@ const staff = x => item([h('a', {href: person(x.slug)}, picture(), p(linkSpan(x.
 const company_people = m => frame(m, [companyTop(m, 'People'), lazy(div(h('h2', null, 'People highlights'), p('22 connections')),
   div(h('h2', {m: {late: true}}, counted(`${m.count} associated members`, m.members)), h('input', {placeholder: 'Search associated members by keyword'}), div(p('Where they live'), p('Shah Alam 120')), div(p('What they do'), p('Operations 140')),
     h('h2', null, 'People you may know'), items(m.staff.map(staff))),
+  m.rival ? div(p(m.rival.name), p(m.rival.industry), p(counted(m.rival.words, [m.rival.number]))) : null,
   m.openings ? div(h('h2', null, 'Recently posted jobs'), h('a', {href: jobsLink(m.openings)}, p('See all 12 jobs'))) : null)]);
 const company_about = m => frame(m, [companyTop(m, 'About'), lazy(div(div(h('h2', null, 'Overview')), div(m.overview ? div(p(m.overview)) : null, facts('rows', Object.entries(m.facts), `${m.count} associated members`, m.size))))]);
 

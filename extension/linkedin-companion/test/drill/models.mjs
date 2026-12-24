@@ -29,9 +29,10 @@ const affiliated = (...list) => ({head: 'Affiliated pages', companies: list.map(
 
 /**
  * A company's People page. size, here, members, openings: the numbers each of its links holds (null: words, no link):
- * its size, "Dana Lim & 1 other connection work here", its associated members, its open jobs.
+ * its size, "Dana Lim & 1 other connection work here", its associated members, its open jobs. rival: a card that names
+ * another company in plain words, with a link to that one's people.
  */
-const people = (id, tells, company, more, truth) => ({
+export const people = (id, tells, company, more, truth) => ({
   read: 'company_people', id, tells, company, url: `${co(company.slug)}people/`, title: `${company.name}: People | LinkedIn`,
   asked: {url: co(company.slug)}, truth: {company_name: company.name, company_id: company.number, ...truth},
   size: null, here: null, members: null, openings: null, employees: '201-500 employees', followers: '49K followers', count: 477,

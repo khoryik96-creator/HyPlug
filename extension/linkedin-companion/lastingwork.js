@@ -55,11 +55,11 @@
     const kinds = page.links.filter(k => ['company', 'school', 'showcase', 'person'].includes(k.to?.kind));
     const suggested = L.heads(page, kinds).filter(h => h.no && h.line.i > head.i);
     const end = Math.min(...suggested.map(h => h.line.i), ...page.lines.filter(l => l.i > head.i && OVER.test(l.text) && (l.heading || l.bold) && !l.links.length).map(l => l.i), page.lines.length);
-    // The pieces between the head and the end: a line, or, where its dates stand in a line with other words, each piece of it.
+    // The pieces between the head and the end: a line, or, where its dates or time stand in a line with other words, each piece of it.
     const units = [];
     for (const l of page.lines.slice(head.i + 1, end)) {
       if (l.said || l.control) continue;
-      const pieces = !range(l.text) && l.bits.some(b => range(b.text)) ? l.bits : [{text: l.text, links: l.links}];
+      const pieces = !range(l.text) && (l.bits.some(b => range(b.text)) || l.bits.length > 1 && months(l.bits[0].text)) ? l.bits : [{text: l.text, links: l.links}];
       for (const b of pieces) units.push({text: b.text, links: b.links, line: l, i: l.i, dates: range(b.text)});
     }
     if (units.some(u => u.dates?.lasted)) for (const u of units) if (u.dates && !u.dates.lasted) u.dates = null; // dates in someone's own words
@@ -129,7 +129,10 @@
   L.reads.experience = (args, page) => {
     const got = experience(page, args.url);
     if (got.refused) return got;
-    return got.entries.some(e => e.partial && e.roles.some(r => r.current)) ? drawing : {value: {roles: held(got, L.address(args.left || 'x:')?.key)}};
+    if (got.entries.some(e => e.partial && e.roles.some(r => r.current))) return drawing;
+    // Now at a company with no page of its own: no role HyPlug can take, and not none.
+    const roles = held(got, L.address(args.left || 'x:')?.key), typed = !roles.length && got.entries.some(e => e.to?.kind !== 'company' && e.roles.some(r => r.current));
+    return {value: {roles, ...(typed ? {unread: true} : {})}};
   };
   /** The roles held now, at a company with a page, but for one at the company they left: three at most. */
   function held(got, left) {

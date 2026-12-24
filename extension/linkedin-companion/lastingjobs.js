@@ -93,6 +93,7 @@
     const after = lines.filter(l => l.i >= name.line.i), before = lines.filter(l => l.i < name.line.i), [a, b] = after, sure = L.place;
     let company = linked[0] || lines.find(l => logos.includes(lower(l.text)));
     if (!company) {
+      if (after.findIndex(l => sure(l.text)) > 1) return null; // two lines before the place: nothing says which is the company
       if (a && !sure(a.text)) company = a;
       else {
         const above = several && before.length === 1 && !sure(before[0].text) ? before[0] : null, below = b && !sure(b.text) ? b : null;
@@ -101,7 +102,7 @@
       }
     }
     if (!company || AGO.test(company.text)) return null;
-    const others = after.filter(l => l !== company), place = others.find(l => sure(l.text)) || (others[0] && near(others[0].text) ? others[0] : null);
+    const others = after.filter(l => l !== company), place = others.find(l => sure(l.text)) || (others.length === 1 && near(others[0].text) ? others[0] : null); // of two, nothing says which
     return {company: company.text, place: place?.text || '', to: company.to};
   }
   /**
@@ -164,7 +165,9 @@
     // Place, when, applicants: in the company's line, or after the title and the company, before the ad's text; in one line or a line each.
     const facts = plain.filter(l => l.i > last && l.i <= last + 6 || l === whose.line).flatMap(l => (l === whose.line ? l.bits.filter(b => compact(b.text) && lower(b.text) !== lower(whose.text)).map(b => b.text).join(' ') : l.text).split(/\s*·\s*/)).map(compact).filter(Boolean);
     const when = facts.findIndex(t => AGO.test(t)), can = facts.filter(t => !AGO.test(t) && !own(t) && !L.PAY.test(t) && !L.HELD.test(t));
-    const place = can.find(t => L.place(t)) || (when > 0 && can.includes(facts[when - 1]) && near(facts[when - 1]) ? facts[when - 1] : '');
+    // One that is no place for sure ("Klang Valley"): only in a line with when it was posted, right before it.
+    const beside = when > 0 && plain.some(l => l.i >= from && l.text.includes(facts[when - 1]) && l.text.includes(facts[when]));
+    const place = can.find(t => L.place(t)) || (beside && can.includes(facts[when - 1]) && near(facts[when - 1]) ? facts[when - 1] : '');
     const {text, more} = body(page, about);
     if (!text) return refuse('the ad has no text yet');
     const closed = page.lines.some(l => l.i > from && l.i <= from + 14 && /^no longer accepting applications$/i.test(l.text));

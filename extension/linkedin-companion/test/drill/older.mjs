@@ -35,6 +35,7 @@ const company_people = m => frame(m, [companyTop(m, 'People'),
   div('artdeco-card org-people', h('h2', {m: {late: true}}, counted(`${m.count} associated members`, m.members)), h('input', {placeholder: 'Search employees by title, keyword or school'}),
     h('h3', null, 'Where they live'), h('ul', null, h('li', null, 'Shah Alam 120'), h('li', null, 'Klang 40')), h('h3', null, 'What they do'), h('ul', null, h('li', null, 'Operations 140'), h('li', null, 'Sales 60')),
     h('h2', null, 'People you may know'), h('ul', {m: {list: true}}, m.staff.map(personCard))),
+  m.rival ? h('section', {class: 'artdeco-card'}, h('p', null, m.rival.name), h('p', null, m.rival.industry), counted(m.rival.words, [m.rival.number])) : null,
   m.openings ? h('section', {class: 'artdeco-card'}, h('h2', null, 'Recently posted jobs'), h('a', {href: jobsLink(m.openings)}, 'See all 12 jobs')) : null]);
 
 const company_about = m => frame(m, [companyTop(m, 'About'), h('section', {class: 'artdeco-card org-page-details-module__card-spacing'}, h('h2', null, 'Overview'),

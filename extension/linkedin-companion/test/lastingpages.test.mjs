@@ -50,7 +50,7 @@ test('a company\'s number: only of a link that speaks for the company, never of 
   assert.equal(await number(a(people(['1001']), '1,234 employees')), '1001');
   assert.equal(await number(a(people(['1001']), '3 connections work here')), '1001');
   assert.match(await number('201-500 employees', row(a(people(['3003']), 'See people'))), /no|nothing/, 'a link nothing ties to it');
-  assert.match(await number(a(people(['1001']), '1,234 employees') + a(people(['3003']), '88 employees')), /different numbers/, 'two that both speak: neither');
+  assert.match(await number(a(people(['1001']), '1,234 employees') + a(people(['3003']), '88 employees')), /different numbers|nothing says/, 'two that both speak: neither');
 });
 
 test('a company\'s facts: under its own Overview, in one line each or as a label over a value', async () => {

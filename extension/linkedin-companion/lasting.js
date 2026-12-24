@@ -77,7 +77,7 @@
     /^status is \w+$/i, /^(?:online|offline|reachable|active (?:now|recently)|\w+ ago)$/i, /^linkedin(?: member| premium)?$/i,
     /^(?:premium|verified)\W+(?:member|profile|job|page|account)?$/i, /^\W*(?:verified (?:job|page|profile)|is verified)\W*$/i, /^open to(?: work)?$/i, /^\W*#?(?:open ?to ?work|hiring)$/i,
     /^\(?(?:he|she|they|ze|xe)\s*\/\s*\w+(?:\s*\/\s*\w+)?\)?$/i,
-    /^[\d,.]+[kmb]?\+?\s*(?:followers?|connections?|results?|applicants?|employees?|members?|mutual\b.*)$/i, /^(?!\W*[-\u2013\u2014]{2})\W*[\d,.]*\W*$/, // but "--" is a headline left empty
+    /^[\d,.]+[kmb]?\+?\s*(?:followers?|connections?|results?|applicants?|employees?|members?|jobs?|job openings?|mutual\b.*)$/i, /^(?![^\p{L}\p{N}]*[-\u2013\u2014]{2})[^\p{L}\p{N}]*[\d,.]*[^\p{L}\p{N}]*$/u, // but "--" is a headline left empty
     /^(?:view|see|open|visit|show)\b.*\b(?:profile|page|details|more|all)\b.*$/i, /^(?:show|see|load) (?:more|less|all)(?: .*)?$/i, /^…?\s*(?:see )?more$/i,
     /^(?:next|previous|back|page \d+|page)$/i, /^be an early applicant$/i, /^actively (?:recruiting|hiring|reviewing.*)$/i,
     /^invite .+ to (?:connect|follow)$/i, /^loading(?:\W*|\s+(?:more|results?|jobs|people|profiles?|content|the page)\b.*)$/i,
@@ -263,7 +263,7 @@
       if (l.said || !MUTUAL.test(l.text)) continue;
       l.links.filter(short).forEach(k => out.add(k));
       const around = smallest(l.up, b => linksOf(page, b).some(k => short(k) && !l.links.includes(k)));
-      if (!around || !linesOf(page, around).every(x => x === l || x.links.some(short) || /^\W*(?:and|,|&)?\W*$/i.test(x.text))) continue;
+      if (!around || !linesOf(page, around).every(x => x === l || x.links.some(short) || /^[^\p{L}\p{N}]*(?:and)?[^\p{L}\p{N}]*$/iu.test(x.text))) continue;
       linksOf(page, around).filter(k => short(k) && k.block.from <= l.i).forEach(k => out.add(k));
     }
     return out;

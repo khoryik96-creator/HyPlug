@@ -90,7 +90,8 @@
   function drawing(page, list) {
     // One card so far: what holds it holds the bars too.
     const cores = list.map(c => (list.length > 1 ? c.block : L.smallest(c.links[0].block, b => L.linesOf(page, b).filter(l => !l.said && !l.control).length > 1) || c.block));
-    const around = list.length && cores.reduce((a, b) => L.common(a, b))?.up;
+    let around = list.length && cores.reduce((a, b) => L.common(a, b))?.up;
+    while (cores.length === 1 && around?.up && around.up.from === cores[0].from && around.up.to === cores[0].to) around = around.up; // no other words in it
     if (!around || !around.el.getBoundingClientRect) return false;
     return page.blocks.filter(b => {
       if (b.from !== b.to || b.linkFrom !== b.linkTo || !b.tint || b.el.childElementCount || /^(?:IMG|SVG|HR|INPUT|PROGRESS)$/i.test(b.el.tagName) || !within(b, [around]) || within(b, cores)) return false;
@@ -117,7 +118,7 @@
       const its = L.linksOf(page, block).filter(x => among.has(x));
       its.forEach(x => taken.add(x));
       if (!kinds.includes('job') && L.linesOf(page, block).some(l => LONE.test(l.text))) continue; // an advert among the results
-      if (foreign({key: k.to.key, links: its})) continue;
+      if (foreign({key: k.to.key, links: its, block})) continue;
       found.push({key: k.to.key, to: k.to, links: its, block});
     }
     // A line after a card's first link, in that card, is the card's own; any other that heads a list, and is not about the search, is unknown.
@@ -136,7 +137,8 @@
   }
   /** How many the page says it found ("2 results"), or 0 when it does not say. */
   const saidFound = page => Number(page.lines.map(l => /^(?:about |showing )?(\d[\d,]*) results?$/i.exec(l.text)).find(Boolean)?.[1].replace(/,/g, '') || 0);
-  /** The cards of the one list there is, or null: two columns, one after the other, are two lists, whatever their heads (a grid's go to and fro). */
+  /** The cards of the one list there is, or null: two columns, one after the other, are two lists, whatever their heads (a
+   *  grid's go to and fro). A card in each and no count on the page: a list, or a card beside it, and nothing says which. */
   function oneList(page, list) {
     const at = list.map(c => ({c, r: c.block.el.getBoundingClientRect?.()})).filter(x => x.r && x.r.width > 0), turns = [];
     for (let i = 1; i < at.length; i++) if (at[i].r.left >= at[i - 1].r.right || at[i].r.right <= at[i - 1].r.left) turns.push(i);
@@ -145,7 +147,7 @@
     const drop = s => list.filter(c => !s.includes(c)); // the one that shows again some of the other's
     if (keys[1].size < keys[0].size && [...keys[1]].every(k => keys[0].has(k))) return drop(sides[1]);
     if (keys[0].size < keys[1].size && [...keys[0]].every(k => keys[1].has(k))) return drop(sides[0]);
-    if (at.length === 2 && !saidFound(page)) return list;
+    if (at.length === 2 && !saidFound(page)) return null;
     const whole = keys.map((k, i) => (k.size === saidFound(page) ? i : -1)).filter(i => i >= 0);
     return keys[0].size + keys[1].size === saidFound(page) ? list : whole.length === 1 ? sides[whole[0]] : null;
   }
@@ -174,7 +176,7 @@
     // Two of its own accessible names for someone else: they do not agree.
     if (labels.length && !labels.some(t => says(t, pick.name))) return null;
     const last = pick.line.bits.map(b => pick.link ? b.links.includes(pick.link) : true).lastIndexOf(true);
-    return {name: pick.name, line: pick.line, rest: pick.link && pick.single ? pick.line.bits.slice(last + 1).map(b => b.text).filter(t => !own(t)) : []};
+    return {name: pick.name, line: pick.line, rest: pick.link && pick.single ? pick.line.bits.slice(last + 1).map(b => b.text).filter(t => !own(t) && bare(`${pick.name} ${t}`) !== pick.name) : []};
   }
   /** What a card says after its name, line by line: never LinkedIn's own words, a button, connections, or the name again. */
   function saysAfter(page, card, name, most = 3) {

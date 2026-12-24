@@ -127,7 +127,6 @@ export async function both(tab, page) {
   const again = async () => { const v = await ask.poll(tab, page.asked, 20); return !v || v.loading || v.failed || v.blocked ? null : v; };
   const got = await ways.settle(tab, kind, spec, first.raw, again);
   if (got.by === 'neither') return {refused: 'the two ways do not agree', polls: first.polls};
-  if (got.value.unread && !got.value.roles.length) return {refused: 'a role held now is there, and was not read for sure', polls: first.polls};
   if (got.by === 'second') return {value: out(got.value), rescued: true, by: 'second', polls: first.polls};
   const why = checks.hyplugReadChecks.right(kind, got.value) || (got.differs ? 'the second way differs' : '');
   return {value: out(got.value), polls: first.polls, ...(first.rescued ? {rescued: true} : {}), ...(why ? {doubted: why} : {})};

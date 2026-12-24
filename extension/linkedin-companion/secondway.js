@@ -212,8 +212,9 @@
   async function settle(tabId, kind, spec, value, again, cancelled = () => false, right = v => !globalThis.hyplugReadChecks.right(kind, v)) {
     if (!spec) return TODAY(value);
     const settled = still(), named = v => inAddress(v?.name, spec.args?.url);
-    // No role found by today's reader, one held now seen and not settled by the second way: told as such, never as none.
-    const unread = (v, got) => (spec.read === 'experience' && !v.roles?.length && got.current ? {...v, unread: true} : v);
+    // No role found by today's reader, one held now seen by the second way (not settled, or at a company with no page of
+    // its own): told as such, never as none.
+    const unread = (v, got) => (spec.read === 'experience' && !v.roles?.length && (got.current || got.value?.unread) ? {...v, unread: true} : v);
     let first = value, last = {};
     for (let n = 0; n < LOOKS && !cancelled(); n++) {
       if (n) {
@@ -237,7 +238,7 @@
       if (!got.value) { if (n >= (right(first) ? 1 : 2 * SAME - 1)) return once(spec.read, unread(first, got)); settled(null); continue; }
       if (!settled(got)) continue;
       const whose = weigh(spec.read, first, got.value, spec.args);
-      return whose.by === 'second' && wrong(kind, whose.value, spec.args) ? TODAY(first) : whose;
+      return whose.by === 'second' && wrong(kind, whose.value, spec.args) ? TODAY(first) : whose.value ? {...whose, value: unread(whose.value, got)} : whose;
     }
     return {...TODAY(unread(first, last)), differs: true};
   }

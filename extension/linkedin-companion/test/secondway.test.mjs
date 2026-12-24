@@ -116,6 +116,7 @@ test('a role held now that neither way reads for sure: never told as none', asyn
   const page = (tab, args) => (args.length === 1 ? {name: 'Dana Lim'} : []);
   const read = second => { const b = browser({fast: true, sample, second, page}); return settle(20).then(() => b.send(contact)).then(plain); };
   assert.deepEqual((await read({refused: 'a role\'s company is not settled', current: true})).result, {url: `${P}dana-lim`, name: 'Dana Lim', roles: [], roles_unread: true});
+  assert.equal((await read({value: {roles: [], unread: true}, lines: 30})).result.roles_unread, true, 'now at a company with no page of its own');
   assert.deepEqual((await read({refused: 'no Experience on the page'})).result, {url: `${P}dana-lim`, name: 'Dana Lim', roles: []});
 });
 

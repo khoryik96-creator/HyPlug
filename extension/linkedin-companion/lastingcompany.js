@@ -12,8 +12,10 @@
  *   link to another company, and not under a head of LinkedIn's suggestions.
  * - Its number: every one of its own links to its people and to its jobs
  *   holds that one number, or (with related pages) it among theirs, and one of
- *   them speaks for the company (speaks()): "work here", how many work there as
- *   the page itself says it, or its place under the company's name. A card that
+ *   them speaks for the company (speaker()): "work here" between its name and
+ *   its tabs, as many as the page says elsewhere, or first in the card that
+ *   counts its people. How many alone, under its name, may be the group's it
+ *   is part of: only with a second link of its own to that number. A card that
  *   names a rival, a former or the reader's own employer in plain words has
  *   such links too. Links that name two are a refusal, as is a group alone.
  * - Its facts: the lines after LinkedIn's labels (or before them, where every
@@ -57,10 +59,10 @@
       return !heads.some(h => { let b = from; while (b && b !== h.block) b = b.up; return !!b && (h.line.said || i > h.line.i) && i <= h.end && !(link && has(from)); });
     };
     // Drawn in capitals, the page's title has it as it is written.
-    return {name: title || line.text, key: want.key, line, has, own: x => (x.block ? isOwn(x.block, x.block.from, true) : isOwn(x.up, x.i))};
+    return {name: title || line.text, key: want.key, id: want.id, line, has, own: x => (x.block ? isOwn(x.block, x.block.from, true) : isOwn(x.up, x.i))};
   }
 
-  const HERE = /\bwork(?:s|ed)? here\b/i, STAFF = /\b(?:people|members?|employees?|staff|team|insights|workforce)\b/i;
+  const HERE = /\bwork(?:s|ed)? here\b/i, STAFF = /\b(?:people|connections?|members?|employees?|staff|team|insights|workforce)\b/i;
   const HOW_MANY = /(\d[\d,.]*)\s*([km])?\s*(?:[-\u2013\u2014]\s*(\d[\d,.]*)\s*([km])?|(\+))?\s*(?:associated members|employees|members|pekerja|ahli berkaitan)\b/i;
   const IN_ALL = /^(?:(?:see|show|discover|view)(?: all)? )?\d[\d,.]* (?:associated members|employees|members|pekerja|ahli berkaitan)(?: on linkedin)?\W*$/i; // not "610 employees live in Selangor"
   const amount = (n, k) => Math.round(parseFloat(n.replace(/,/g, '')) * ({k: 1e3, m: 1e6}[lower(k)] || 1));
@@ -76,31 +78,43 @@
     // A number on a line of its own is said with the next ("1,234", "associated members").
     const said = i => { const l = page.lines[i]; return l ? (/^[\d,.]+$/.test(l.text) ? `${l.text} ${page.lines[i + 1]?.text || ''}` : l.text) : ''; };
     const counts = page.lines.filter(l => !l.said && c.own(l)).map(l => ({i: l.i, n: IN_ALL.test(said(l.i)) ? howMany(said(l.i)) : null})).filter(x => x.n?.exact);
-    const tab = Math.min(...page.links.filter(k => k.to?.key === c.key && k.to.page && k.block.from > c.line.i).map(k => k.block.from), c.line.i + 13);
-    return k => {
-      const words = L.linesOf(page, k.block).map(l => l.text).join(' ');
-      if (HERE.test(words)) return true;
+    const tabs = page.links.filter(k => k.to?.key === c.key && k.block.from > c.line.i && (k.to.page || PAGES.test(`:${said(k.block.from)}`))).map(k => k.block.from), tab = Math.min(...tabs, c.line.i + 13);
+    // What stands under the company's own name before its tabs, and under no other head.
+    const inTop = k => k.block.from > c.line.i && k.block.from < tab && !page.lines.slice(c.line.i + 1, k.block.from).some(l => l.heading || l.bold);
+    const numbered = page.links.filter(k => k.to?.ids?.length && c.own(k));
+    // A head like "People highlights", never "People at Bluewater Logistics".
+    const called = new Set(lower(c.name).split(' ')), staff = t => STAFF.test(t) && t.split(' ').slice(1).every(w => !/^\p{Lu}/u.test(w) || STAFF.test(w) || called.has(lower(w)));
+    const spoken = k => {
+      const words = L.linesOf(page, k.block).map(l => l.text).join(' '), here = HERE.test(words);
       let card = k.block;
       while (card.up && !c.has(card.up)) card = card.up;
+      if (here && tabs.length && inTop(k)) return 'sure'; // "Farah & 21 other connections work here", under its name: at this one
       const n = howMany(words) || (k.block.from < k.block.to ? howMany(said(k.block.from)) : null), others = counts.filter(x => !L.inBlock(k.block, x.i));
-      if (n && others.some(x => x.n.from >= n.from && x.n.from <= n.to)) return true; // the page says as many elsewhere
+      if (n?.exact && others.some(x => x.n.from === n.from)) return 'sure'; // the page says as many elsewhere
+      if (n && !n.exact && others.length && !others.some(x => x.n.from >= n.from && x.n.from <= n.to)) return '';
       const told = new Set([...counts, ...(n?.exact ? [{n}] : [])].map(x => x.n.from));
-      if (told.size > 1) return false;
-      const between = page.lines.slice(c.line.i + 1, k.block.from);
-      if (n && k.block.from > c.line.i && k.block.from < tab && !between.some(l => l.heading || l.bold)) return true;
+      const mixed = told.size > 1; // two counts of people on the page: one may be another company's
+      if ((n || here) && inTop(k)) return n && others.length && !mixed ? 'sure' : 'said';
       // The members card: how many they are comes first in it, under no more than a head that speaks of people.
-      const at = counts.find(x => L.inBlock(card, x.i) && x.i <= k.block.to)?.i ?? (n ? k.block.from : -1);
-      return at === card.from || at === card.from + 1 && STAFF.test(page.lines[card.from].text);
+      const at = counts.find(x => L.inBlock(card, x.i) && x.i <= k.block.to)?.i ?? (n || here ? k.block.from : -1);
+      if (at < card.from || at > card.from + 2 || ![...page.lines.slice(card.from, at), ...page.lines.slice(at + 1, k.block.from)].every(l => l.control || staff(l.text))) return '';
+      if (mixed) return 'said';
+      // With nothing else in it: only right after its tabs, a button or such a head, never after a line that could name another.
+      const last = page.lines.slice(0, card.from).findLast(l => !l.said);
+      return card.to - card.from > 2 || !last || last.control || last === c.line || staff(last.text) || last.links.some(x => x.to?.key === c.key) ? 'sure' : 'said';
     };
+    // Under the name alone, with nothing else that says so, it may be of the group the company is part of.
+    return (k, once = false) => { const how = spoken(k); return once ? !!how : how === 'sure' || how === 'said' && (c.id === k.to.ids[0] || numbered.some(x => x.to.ids.includes(k.to.ids[0]) && x.block.from !== k.block.from)); };
   }
 
   L.reads.company_people = (args, page) => {
     const c = company(page, args.url, 'people');
     if (c.refused) return c;
     const links = page.links.filter(k => k.to?.ids?.length && c.own(k)), speaks = speaker(page, c);
-    const singles = links.filter(k => k.to.ids.length === 1), groups = links.filter(k => k.to.ids.length > 1), told = singles.filter(speaks);
-    const ids = [...new Set(singles.map(k => k.to.ids[0]))], [id, second] = [...new Set(told.map(k => k.to.ids[0]))];
+    const singles = links.filter(k => k.to.ids.length === 1), groups = links.filter(k => k.to.ids.length > 1), told = singles.filter(k => speaks(k));
+    const ids = [...new Set(singles.map(k => k.to.ids[0]))], id = told[0]?.to.ids[0];
     // Another number beside its own, in a link that says nothing of the company: only when two of its links say its own.
+    const second = new Set(singles.filter(k => speaks(k, true)).map(k => k.to.ids[0])).size > 1;
     if (second || id && ids.length > 1 && told.length < 2) return refuse('its own links hold different numbers', true);
     if (!id) return refuse(ids.length ? 'nothing says its links are its own' : groups.length ? 'its links are for a group of pages' : 'no link of its own holds its number');
     if (groups.some(k => !k.to.ids.includes(id) && (speaks(k) || told.length < 2))) return refuse('its own links hold different numbers', true);
@@ -115,6 +129,7 @@
   const NAMES = {industry: 'industry|industries|industri', 'company size': 'company size|saiz syarikat', website: 'website|laman web', headquarters: 'headquarters|ibu pejabat'};
   const WORDS = `${Object.values(NAMES).join('|')}|type|company type|founded|specialties|phone|verified page|verified since|locations?|jenis|ditubuhkan|pengkhususan`;
   const LABEL = new RegExp(`^[^\\p{L}\\d]*(${WORDS})[^\\p{L}\\d]*$`, 'iu'), INLINE = new RegExp(`^(${WORDS})\\s*:\\s*(\\S.*)$`, 'i');
+  const FACTS = /^(?:(?:company |more |key |basic )?(?:details|facts|info|information|about)|at a glance|see (?:more|less))$/i;
   const OVERVIEW = /^(?:overview|about us|gambaran keseluruhan)$/i;
   const URLISH = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i, SIZE = /^\d.*(?:employees?|pekerja)\b/i;
   const labelled = text => { const t = lower(text); return Object.keys(NAMES).find(k => NAMES[k].split('|').includes(t)) || t; };
@@ -134,7 +149,14 @@
     const under = runs.filter(r => over >= 0 && r.line.i > over), some = under.length ? under : runs;
     const count = r => new Set(r.entries.map(e => e.label)).size, most = Math.max(0, ...some.map(count)), best = some.filter(r => count(r) === most);
     // A page with an overview has its facts under it: those before it are someone else's.
-    return most >= 2 && best.length === 1 && (over < 0 || under.length) ? turned(page, best[0]) : null;
+    const one = most >= 2 && best.length === 1 && (over < 0 || under.length) ? turned(page, best[0]) : null;
+    return one && !headed(page, one, over) ? one : null;
+  }
+  /** Whether these facts stand in a part of their own that a name begins, not the company's ("Bluewater Logistics", then its industry). */
+  function headed(page, run, over) {
+    const last = run.entries.at(-1).line, all = L.smallest(run.line.up, b => L.inBlock(b, last.i)), block = all && L.largest(all, b => !L.inBlock(b, over));
+    const first = block && page.lines.slice(block.from, run.line.i - (run.above ? 1 : 0)).find(l => !l.said && !l.control);
+    return over >= 0 && !!first && first.i > over + 1 && first.text.split(' ').length <= 8 && !/[.!?…]$/.test(first.text) && !FACTS.test(first.text);
   }
   /** A run whose values stand over their labels, read that way; null when its labels do not all say the same. */
   function turned(page, run) {
@@ -145,7 +167,7 @@
       if (e.alone && its.length === 2) votes.push(its[1] === e.line);
     }
     if (new Set(votes).size > 1) return null;
-    return votes[0] ? {...run, at: run.at - 1, entries: run.entries.map(e => ({...e, values: e.before ? [e.before] : []}))} : run;
+    return votes[0] ? {...run, at: run.at - 1, above: true, entries: run.entries.map(e => ({...e, values: e.before ? [e.before] : []}))} : run;
   }
   L.reads.company_about = (args, page) => {
     const c = company(page, args.url, 'about');

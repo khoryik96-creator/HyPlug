@@ -16,7 +16,7 @@ import {NAMES, REDESIGNS, applies, redraw} from './redesigns.mjs';
 import {hash, lookClasses, page as document, random, walk} from './tree.mjs';
 
 /** The kinds of page the blind testers found (models3.mjs). */
-export const FOUND = {people_search: found.PEOPLE_SEARCH, profile: found.PROFILE, profile_pdf: found.PROFILE_PDF, experience: found.EXPERIENCE, job_ad: found.JOB_AD};
+export const FOUND = {company_people: found.COMPANY_PEOPLE, people_search: found.PEOPLE_SEARCH, profile: found.PROFILE, profile_pdf: found.PROFILE_PDF, experience: found.EXPERIENCE, job_ad: found.JOB_AD};
 export const READS = Object.fromEntries(Object.entries({company_people: models.COMPANY_PEOPLE, people_search: more.PEOPLE_SEARCH, company_about: models.COMPANY_ABOUT, company_search: models.COMPANY_SEARCH,
   profile: more.PROFILE, experience: more.EXPERIENCE, employment: more.EMPLOYMENT, job_search: more.JOB_SEARCH, job_ad: more.JOB_AD, profile_pdf: more.PROFILE_PDF, recruiter: more.RECRUITER}).map(([read, list]) => [read, [...list, ...(FOUND[read] || [])]]));
 export const BASES = {older, newer};
