@@ -51,7 +51,7 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 	rows, err := store.New(tx).ListContacts(ctx, store.ListContactsParams{
 		Cursor: cursor, CompanyID: f.CompanyID, Query: f.Query, Tsquery: tsquery, Status: f.Status, Role: f.Role, RoleNotSet: f.Role == nil && f.RoleNotSet, InIds: inIDs, UntouchedSince: untouchedSince,
 		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
-		SimilarNames: similar, Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..100000 and limit 1..100 per the contract
+		SimilarNames: similar, Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..10,000,000 and limit 1..100 per the contract
 	})
 	if err != nil {
 		return page, err

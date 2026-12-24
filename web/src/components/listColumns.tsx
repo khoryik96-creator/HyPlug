@@ -89,7 +89,8 @@ export function useListSort<S extends string>(table: string, allowed: readonly S
 
 /**
  * A heading: for a column the list sorts by, a button that sorts by it A to Z, pressed again Z to A (its arrows
- * say which); for another, plain. widths and move as on every list's headings.
+ * say which), and a third time back to newest first (review of 1.265.0: the order was kept for good); for
+ * another, plain. widths and move as on every list's headings.
  */
 export function ListSortHeader({ column, label, sort, sortable, onSort, widths, move, children }: {
   column: string; label: string; sort: string; sortable: boolean; onSort: (s: string) => void; widths: ColumnWidths;
@@ -98,12 +99,20 @@ export function ListSortHeader({ column, label, sort, sortable, onSort, widths, 
   const edge = widths.handle(column, label);
   if (!sortable) return <th {...widths.head(column, label)} {...move}>{label}{children}{edge}</th>;
   const way = sort === column ? "ascending" : sort === `${column}_desc` ? "descending" : undefined;
+  const next = way === "ascending" ? `${column}_desc` : way === "descending" ? "newest" : column;
+  const says = way === "ascending" ? "Sort Z to A" : way === "descending" ? "Back to newest first" : "Sort A to Z";
   return (
     <th {...widths.head(column, label)} {...move} aria-sort={way ?? "none"}>
-      <button type="button" className={`sort-header${way ? " on" : ""}`} onClick={() => { onSort(way === "ascending" ? `${column}_desc` : column); }}>
+      <button type="button" className={`sort-header${way ? " on" : ""}`} title={says} onClick={() => { onSort(next); }}>
         {label}<SortIcon way={way} />
       </button>
       {edge}
     </th>
   );
+}
+
+/** Records joined from pages, each once (the first time it comes). */
+export function onceEach<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
 }

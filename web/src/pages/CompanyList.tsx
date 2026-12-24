@@ -22,7 +22,7 @@ import { COMPANY_TYPE, keysOf } from "../labels";
 import { hashParam } from "../hashQuery";
 import { PinnedScroll } from "../components/StickyScrollbar";
 import { useColumnMove } from "../components/useColumnMove";
-import { ListColumnPicker, ListSortHeader, useListColumns, useListSort } from "../components/listColumns";
+import { ListColumnPicker, ListSortHeader, onceEach, useListColumns, useListSort } from "../components/listColumns";
 import { useColumnWidths } from "../components/useColumnWidths";
 import { CountryTag } from "../components/CountryTag";
 
@@ -98,7 +98,8 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
     },
     getNextPageParam: (last) => (sorted ? last.nextOffset ?? null : last.nextCursor),
   });
-  const items = list.data?.pages.flatMap((page) => page.items);
+  // A sorted list pages by position: a company that moved between pages is shown once (review of 1.265.0).
+  const items = list.data && onceEach(list.data.pages.flatMap((page) => page.items));
   const picking = useRowPicking({ ids: items?.map((c) => c.id) ?? [], chosen, set: choose, clear: () => { setChosen(new Set()); }, enabled: canFolders });
   const inFolders = useInFolders(folders, items?.map((c) => c.id) ?? []);
   // After the name, the columns are in the order the person dragged them into, less those they hid (Columns).

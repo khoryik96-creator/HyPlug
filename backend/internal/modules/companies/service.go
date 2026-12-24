@@ -301,7 +301,7 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Li
 	}
 	rows, err := store.New(tx).ListCompanies(ctx, store.ListCompaniesParams{
 		Cursor: cursor, Type: f.Type, Category: f.Category, LinkedinCompany: f.LinkedinCompany, Query: f.Query, Tsquery: tsquery, InIds: inIDs, UntouchedSince: untouchedSince,
-		Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..100000 and limit 1..100 per the contract
+		Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..10,000,000 and limit 1..100 per the contract
 		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
 	})
 	if err != nil {

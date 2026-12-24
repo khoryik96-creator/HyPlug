@@ -35,7 +35,8 @@ function serve(path: string, page: (query: Record<string, unknown>) => unknown) 
 
 it("sorts contacts by a column's heading, again Z to A, page by page by position, and keeps the order chosen", async () => {
   const asked = serve("/v1/contacts", (q) => (q.offset === 100
-    ? { nextCursor: null, nextOffset: null, items: [contact("cont_01jbz6w0m0k8q9x2r3s4t5v6w9", "Zara Tan")] }
+    // Ali moved down meanwhile: the next page brings him again, shown once (review of 1.265.0).
+    ? { nextCursor: null, nextOffset: null, items: [contact("cont_01jbz6w0m0k8q9x2r3s4t5v6w7", "Ali Hassan"), contact("cont_01jbz6w0m0k8q9x2r3s4t5v6w9", "Zara Tan")] }
     : { nextCursor: q.sort ? null : "cont_01jbz6w0m0k8q9x2r3s4t5v6w7", nextOffset: q.sort ? 100 : null, items: [contact("cont_01jbz6w0m0k8q9x2r3s4t5v6w7", "Ali Hassan")] }));
   renderWithClient(<ContactList canCreate={false} />);
   await screen.findByRole("link", { name: "Ali Hassan" });
@@ -55,11 +56,18 @@ it("sorts contacts by a column's heading, again Z to A, page by page by position
   fireEvent.click(screen.getByRole("button", { name: "Show more" }));
   await screen.findByRole("link", { name: "Zara Tan" });
   expect(asked.at(-1)).toEqual({ limit: 100, sort: "role_desc", offset: 100 });
+  expect(screen.getAllByRole("link", { name: "Ali Hassan" }), "a contact that moved between pages is shown once").toHaveLength(1);
   // Kept: the list opens in that order next time.
   cleanup();
   renderWithClient(<ContactList canCreate={false} />);
   await screen.findByRole("link", { name: "Ali Hassan" });
   expect(asked.at(-1)).toEqual({ limit: 100, sort: "role_desc" });
+  // A third press goes back to newest first, and that is kept too (review of 1.265.0).
+  expect(screen.getByRole("button", { name: "Role" }).getAttribute("title")).toBe("Back to newest first");
+  fireEvent.click(screen.getByRole("button", { name: "Role" }));
+  await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100 }); });
+  expect(window.localStorage.getItem("hiringplug.listSort.contacts")).toBeNull();
+  expect((await screen.findByRole("button", { name: "Role" })).getAttribute("title")).toBe("Sort A to Z");
 });
 
 it("hides and shows contacts' columns with Columns, kept, and puts them back with Back to the default", async () => {

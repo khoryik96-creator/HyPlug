@@ -193,7 +193,7 @@ paths:
         - name: offset
           in: query
           description: The `nextOffset` of the previous page of a sorted list.
-          schema: { type: integer, minimum: 0, maximum: 100000 }
+          schema: { type: integer, minimum: 0, maximum: 10000000 }
       responses:
         '200':
           description: OK

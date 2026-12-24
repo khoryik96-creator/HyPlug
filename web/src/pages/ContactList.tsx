@@ -8,7 +8,7 @@ import { downloadExport } from "../api/files";
 import { IconButton, PlusIcon } from "../components/ActionIcons";
 import { ContactForm } from "../components/ContactForm";
 import { CONTACT_COLUMN_LABELS, ContactTable, useContactColumns } from "../components/ContactTable";
-import { ListColumnPicker, useListSort } from "../components/listColumns";
+import { ListColumnPicker, onceEach, useListSort } from "../components/listColumns";
 import { useDebounced } from "../components/useDebounced";
 import { BooleanSearchBox, ListSearchError, looksBoolean } from "../components/search/BooleanSearchBox";
 import { useFolderView, useInFolders, WithFolders } from "../components/folders/FolderView";
@@ -64,7 +64,8 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
     initialPageParam: null as string | number | null,
     getNextPageParam: (last) => (sorted ? last.nextOffset ?? null : last.nextCursor),
   });
-  const contacts = list.data?.pages.flatMap((page) => page.items);
+  // A sorted list pages by position: a contact that moved between pages is shown once (review of 1.265.0).
+  const contacts = list.data && onceEach(list.data.pages.flatMap((page) => page.items));
   const filtered = !!(q || role || status || stale || owners.length > 0);
   const inFolders = useInFolders(folders, contacts?.map((c) => c.id) ?? []);
   // The filters on, as chips under the search bar; their number is on the Filters button.
