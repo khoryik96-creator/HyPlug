@@ -24,6 +24,10 @@ number is not the top one here.
 - LinkedIn reading now holds when LinkedIn redesigns a page: names, titles and companies are also found by what a redesign does not change (the links, the page's own title, the words you see). What it cannot tell for sure it leaves out.
 - Update the companion to 1.27.0 to get this. A page that used to end in an error after 20 seconds is now often read in about 6. Adding a contact says when LinkedIn shows a current role HyPlug could not read, instead of "no current role".
 
+## 1.265.0
+
+- Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A, a third time for newest first). Both are remembered.
+- Rejecting or withdrawing a candidate in a job's pipeline no longer needs a reason: pick one only when you want to.
 ## 1.264.0
 
 - When LinkedIn changes a page and the companion can no longer read it, HyPlug finds a fix by itself, tries it with your team's companions and keeps it only if reads work again. Owners and admins are told in the bell, can press Undo, and choose how far it goes in Settings › LinkedIn companion.

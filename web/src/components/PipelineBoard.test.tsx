@@ -68,20 +68,16 @@ describe("pipeline board", () => {
     expect(sentBody(post)).toEqual({ version: 3, stage: "interview", step: "interview" }); // the stage (column) chosen
   });
 
-  it("asks why before rejecting", async () => {
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ ...siti, stage: "rejected", reason: "not_qualified", version: 4 }));
+  it("rejects without a reason: it is optional (1.265.0, the owner's ask)", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ ...siti, stage: "rejected", version: 4 }));
     await showBoard();
     choose("Siti Aisyah");
     moveChosen("rejected");
     const form = screen.getByRole("form", { name: "Rejected: why?" });
-    fireEvent.click(within(form).getByRole("button", { name: "Rejected 1" }));
-    expect(post).not.toHaveBeenCalled();
-    expect(within(form).getByLabelText<HTMLSelectElement>("Reason").validity.valueMissing).toBe(true);
-    fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "not_qualified" } });
-    fireEvent.change(within(form).getByLabelText("Note (optional)"), { target: { value: " No CPA " } });
+    expect(within(form).getByLabelText<HTMLSelectElement>("Reason (optional)").required).toBe(false);
     fireEvent.click(within(form).getByRole("button", { name: "Rejected 1" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({ version: 3, stage: "rejected", reason: "not_qualified", reasonNote: "No CPA" });
+    expect(sentBody(post)).toEqual({ version: 3, stage: "rejected" });
   });
 
   it("moves a card dragged onto another column", async () => {
@@ -114,17 +110,18 @@ describe("pipeline board", () => {
     await screen.findByRole("link", { name: "Aina Yusof" });
     choose("Siti Aisyah");
     moveChosen("rejected");
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "not_qualified" } });
+    fireEvent.change(screen.getByLabelText("Reason (optional)"), { target: { value: "not_qualified" } });
     fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "No CPA" } });
     fireEvent.click(screen.getByRole("button", { name: "Rejected 1" }));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(sentBody(post), "a reason chosen is sent, with its note").toEqual({ version: 3, stage: "rejected", reason: "not_qualified", reasonNote: "No CPA" });
     choose("Aina Yusof");
     moveChosen("rejected");
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "salary_mismatch" } });
+    fireEvent.change(screen.getByLabelText("Reason (optional)"), { target: { value: "salary_mismatch" } });
     fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "Wants 15k" } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" })); // changed their mind
     moveChosen("rejected");
-    expect(screen.getByLabelText<HTMLSelectElement>("Reason").value).toBe(""); // asked afresh
+    expect(screen.getByLabelText<HTMLSelectElement>("Reason (optional)").value).toBe(""); // asked afresh
     expect(screen.getByLabelText<HTMLInputElement>("Note (optional)").value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     choose("Siti Aisyah");

@@ -99,8 +99,20 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR contact.id < sqlc.narg(cursor)::text)
   -- The expression of contact_search_doc_idx (00115), so the index answers.
   AND (sqlc.narg(tsquery)::text IS NULL
        OR app_search_doc(contact.first_name || ' ' || contact.last_name, contact.title, contact.email) @@ to_tsquery('english', sqlc.narg(tsquery)::text))
-ORDER BY CASE WHEN sqlc.arg(similar_names)::boolean THEN word_similarity(app_normalize_text(coalesce(sqlc.narg(query)::text, '')), contact.name_text) END DESC, contact.id DESC
-LIMIT @row_limit;
+-- Sorted by a column (ContactSort; newest: by id), empty values last; a sorted list pages by position (row_offset).
+ORDER BY CASE WHEN sqlc.arg(similar_names)::boolean THEN word_similarity(app_normalize_text(coalesce(sqlc.narg(query)::text, '')), contact.name_text) END DESC,
+  CASE WHEN @sort::text = 'name' THEN contact.name_text END ASC,
+  CASE WHEN @sort::text = 'name_desc' THEN contact.name_text END DESC,
+  CASE WHEN @sort::text = 'role' THEN contact.role END ASC NULLS LAST,
+  CASE WHEN @sort::text = 'role_desc' THEN contact.role END DESC NULLS LAST,
+  CASE WHEN @sort::text = 'status' THEN contact.status END ASC,
+  CASE WHEN @sort::text = 'status_desc' THEN contact.status END DESC,
+  CASE WHEN @sort::text = 'title' THEN nullif(lower(contact.title), '') END ASC NULLS LAST,
+  CASE WHEN @sort::text = 'title_desc' THEN nullif(lower(contact.title), '') END DESC NULLS LAST,
+  CASE WHEN @sort::text = 'email' THEN nullif(lower(contact.email), '') END ASC NULLS LAST,
+  CASE WHEN @sort::text = 'email_desc' THEN nullif(lower(contact.email), '') END DESC NULLS LAST,
+  contact.id DESC
+OFFSET @row_offset LIMIT @row_limit;
 
 -- name: ContactBriefs :many
 SELECT id, first_name, last_name, title, company_id, email, phone, mobile FROM contact WHERE id = ANY(@ids::text[]);

@@ -12,7 +12,8 @@ import { InFolders } from "./folders/FolderView";
 import { MailboxBadge } from "./MailboxBadge";
 import { useRowPicking } from "./useRowPicking";
 import { PinnedScroll } from "./StickyScrollbar";
-import { useColumnMove, useStoredOrder } from "./useColumnMove";
+import { type ListColumns, ListSortHeader, useListColumns } from "./listColumns";
+import { useColumnMove } from "./useColumnMove";
 import { useColumnWidths } from "./useColumnWidths";
 import { useFieldSettings } from "./useFieldSettings";
 
@@ -52,11 +53,24 @@ const CELLS = {
   owner: { label: "Owner", cell: (c: ContactSummary) => (c.ownerId ? c.ownerName ?? "Someone who left" : <span className="muted">Nobody</span>) },
 };
 type Cell = keyof typeof CELLS;
+/** The columns' names, for Columns. */
+export const CONTACT_COLUMN_LABELS = Object.fromEntries(Object.entries(CELLS).map(([k, v]) => [k, v.label])) as Record<Cell, string>;
+/** The columns the list sorts by (ContactSort), the name too. */
+const SORTED_BY = new Set<string>(["name", "role", "status", "title", "email"]);
+
+/** A contact table's columns: the contacts list's (with Company), or a company's contacts' (without). */
+export function useContactColumns(showCompany: boolean): ListColumns<Cell> {
+  return useListColumns<Cell>(showCompany ? "contacts" : "company-contacts", (Object.keys(CELLS) as Cell[]).filter((k) => showCompany || k !== "company"));
+}
 
 /** Contacts in a table, linking to each contact (and their company, if shown). */
-export function ContactTable({ contacts, showCompany = false, empty, picked, onPick, onClearPicked, dragName, inFolders }: {
+export function ContactTable({ contacts, showCompany = false, empty, picked, onPick, onClearPicked, dragName, inFolders, columns: chosen, sort = "newest", onSort }: {
   contacts: ContactSummary[];
   showCompany?: boolean;
+  /** The columns shown, when the page chooses them (Columns beside the list); else its own. */
+  columns?: ListColumns<Cell>;
+  /** The list's order and, given, sorting it by a column's heading. */
+  sort?: string; onSort?: (s: string) => void;
   empty: string;
   /** Chosen, to email each separately (with onPick, clicking a row chooses it). */
   picked?: Set<string>;
@@ -75,16 +89,17 @@ export function ContactTable({ contacts, showCompany = false, empty, picked, onP
   });
   const fs = useFieldSettings();
   const table = showCompany ? "contacts" : "company-contacts";
-  // After the name, the columns are in the order the person dragged them into.
-  const columns = useStoredOrder<Cell>(table, (Object.keys(CELLS) as Cell[]).filter((k) => showCompany || k !== "company"));
+  // After the name, the columns are in the order the person dragged them into, less those they hid.
+  const own = useContactColumns(showCompany);
+  const columns = chosen ?? own;
   const tableRef = useRef<HTMLTableElement>(null);
-  const moveColumn = useColumnMove(tableRef, columns.order, columns.save);
-  const widths = useColumnWidths(table, ["name", ...columns.order, ...(inFolders ? ["folders"] : [])], tableRef);
+  const moveColumn = useColumnMove(tableRef, columns.shown, columns.move);
+  const widths = useColumnWidths(table, ["name", ...columns.shown, ...(inFolders ? ["folders"] : [])], tableRef);
   return (
     <>
-    {(widths.set || columns.changed) && (
+    {(widths.set || columns.orderChanged) && (
       <div className="widths-reset">
-        {columns.changed && <button type="button" className="link small" onClick={columns.reset}>Reset column order</button>}
+        {columns.orderChanged && <button type="button" className="link small" onClick={columns.resetOrder}>Reset column order</button>}
         {widths.set && <button type="button" className="link small" onClick={widths.reset}>Reset column widths</button>}
       </div>
     )}
@@ -92,8 +107,9 @@ export function ContactTable({ contacts, showCompany = false, empty, picked, onP
     <table ref={tableRef} {...picking.tableProps} className={`contacts-table${onPick ? " pick-table" : ""}${widths.set ? " sized" : ""}`} style={widths.tableStyle}>
       <thead>
         <tr>
-          <th {...widths.head("name", "Name")}>Name{widths.handle("name", "Name")}</th>
-          {columns.order.map((k) => <th key={k} {...widths.head(k, CELLS[k].label)} {...moveColumn.props(k)}>{CELLS[k].label}{widths.handle(k, CELLS[k].label)}</th>)}
+          <ListSortHeader column="name" label="Name" sort={sort} sortable={!!onSort} onSort={(s) => { onSort?.(s); }} widths={widths} />
+          {columns.shown.map((k) => <ListSortHeader key={k} column={k} label={CELLS[k].label} sort={sort} sortable={!!onSort && SORTED_BY.has(k)}
+            onSort={(s) => { onSort?.(s); }} widths={widths} move={moveColumn.props(k)} />)}
           {inFolders && <th {...widths.head("folders", "In folders")}>In folders{widths.handle("folders", "In folders")}</th>}
         </tr>
       </thead>
@@ -111,13 +127,13 @@ export function ContactTable({ contacts, showCompany = false, empty, picked, onP
               </span>
               {onPick && picked?.has(c.id) && <span className="visually-hidden"> (chosen)</span>}
             </td>
-            {columns.order.map((k) => <td key={k}>{CELLS[k].cell(c, fs)}</td>)}
+            {columns.shown.map((k) => <td key={k}>{CELLS[k].cell(c, fs)}</td>)}
             {inFolders && <td className="col-folders"><InFolders names={inFolders(c.id)} /></td>}
           </tr>
           );
         })}
         {contacts.length === 0 && (
-          <tr><td colSpan={columns.order.length + (inFolders ? 2 : 1)} className="muted">{empty}</td></tr>
+          <tr><td colSpan={columns.shown.length + (inFolders ? 2 : 1)} className="muted">{empty}</td></tr>
         )}
       </tbody>
     </table>

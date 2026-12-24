@@ -7677,7 +7677,7 @@ export interface paths {
         put?: never;
         /**
          * Move an application to another stage
-         * @description Moving to rejected or withdrawn needs a `reason`. `version` must be the version you loaded, so two people moving the same card cannot overwrite each other.
+         * @description Moving to rejected or withdrawn may give a `reason` (optional since 1.265.0) and a note. `version` must be the version you loaded, so two people moving the same card cannot overwrite each other.
          */
         post: operations["moveApplication"];
         delete?: never;
@@ -11639,9 +11639,16 @@ export interface components {
         };
         CompanyPage: {
             items: components["schemas"]["CompanySummary"][];
-            /** @description Pass as `cursor` to get the next page; null on the last page. */
+            /** @description Pass as `cursor` to get the next page; null on the last page (and on a sorted list). */
             nextCursor: components["schemas"]["CompanyId"] | null;
+            /** @description A sorted list's next page, to pass as `offset`; absent or null on the last page. */
+            nextOffset?: number | null;
         };
+        /**
+         * @description A company list's order: newest (the default), or by name, category (its key), type, industry or city, A to Z, or with _desc Z to A; empty values come last either way.
+         * @enum {string}
+         */
+        CompanySort: "newest" | "name" | "name_desc" | "category" | "category_desc" | "type" | "type_desc" | "industry" | "industry_desc" | "city" | "city_desc";
         /** @example csug_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CompanySuggestionId: string;
         /** @enum {string} */
@@ -12417,9 +12424,16 @@ export interface components {
         };
         ContactPage: {
             items: components["schemas"]["ContactSummary"][];
-            /** @description Pass as `cursor` to get the next page; null on the last page. */
+            /** @description Pass as `cursor` to get the next page; null on the last page (and on a sorted list). */
             nextCursor: components["schemas"]["ContactId"] | null;
+            /** @description A sorted list's next page, to pass as `offset`; absent or null on the last page. */
+            nextOffset?: number | null;
         };
+        /**
+         * @description A contact list's order: newest (the default), or by name (accents ignored), role (its key), status, job title or email, A to Z, or with _desc Z to A; empty values come last either way.
+         * @enum {string}
+         */
+        ContactSort: "newest" | "name" | "name_desc" | "role" | "role_desc" | "status" | "status_desc" | "title" | "title_desc" | "email" | "email_desc";
         /**
          * @description checking = being checked; accepted = the mail server takes this mailbox and refused a made-up one (delivery is still not guaranteed); catch_all = the server takes any address, so the mailbox is not established; invalid = the mailbox does not exist or the domain takes no mail (an email would bounce); unknown = no conclusion (the server restricts checks, was busy or unreachable): not a sign it is invalid.
          * @enum {string}
@@ -23640,6 +23654,10 @@ export interface operations {
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["schemas"]["CompanyId"];
+                /** @description The order: newest first (the default), or by a column, A to Z or (_desc) Z to A, empty values last. Sorted, the list pages by position: pass `nextOffset` as `offset` (no cursor). */
+                sort?: components["schemas"]["CompanySort"];
+                /** @description The `nextOffset` of the previous page of a sorted list. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -24676,6 +24694,10 @@ export interface operations {
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["schemas"]["ContactId"];
+                /** @description The order: newest first (the default), or by a column, A to Z or (_desc) Z to A, empty values last. Sorted, the list pages by position: pass `nextOffset` as `offset` (no cursor). */
+                sort?: components["schemas"]["ContactSort"];
+                /** @description The `nextOffset` of the previous page of a sorted list. */
+                offset?: number;
             };
             header?: never;
             path?: never;
