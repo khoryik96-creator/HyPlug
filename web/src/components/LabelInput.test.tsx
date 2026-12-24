@@ -46,7 +46,16 @@ describe("the tag box", () => {
     fireEvent.keyDown(box(), { key: "Enter" });
     expect(onChange, "nothing new: nothing to save").not.toHaveBeenCalled();
     expect(onSubmit, "Enter never sends the form around it").not.toHaveBeenCalled();
-    expect(box().maxLength, "as long as a tag may be").toBe(60);
+  });
+
+  it("takes a pasted list in full, and lets one tag be as long as the server takes it", () => {
+    tags();
+    fireEvent.click(add());
+    const list = ["Contract", "Night shift", "Speaks Mandarin", "Hybrid only", "Own transport", "Relocate"];
+    type(`${list.join(", ")},${"x".repeat(70)}`);
+    expect(chips()).toEqual(list);
+    expect(box().value, "60 characters").toBe("x".repeat(60));
+    expect(box().maxLength, "no limit on the box itself: it would cut the list").toBe(-1);
   });
 
   it("does not take the Enter that picks a word while writing Chinese or Malay with an input method", () => {

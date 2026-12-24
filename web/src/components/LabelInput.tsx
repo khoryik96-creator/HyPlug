@@ -51,10 +51,10 @@ export function LabelInput({ value, onChange, children }: { value: string[]; onC
           {open && (
             <div className="fav-menu" style={{ "--at": `${String(at)}px` } as CSSProperties}>
               <input className="multi-filter" type="text" aria-label="A new tag, or one used before" placeholder="Type a tag, then Enter" autoComplete="off"
-                maxLength={LONGEST} value={text} autoFocus
+                value={text} autoFocus
                 onChange={(e) => {
                   const typed = e.target.value.split(","); // what stands before a comma is added, the rest is still being typed
-                  setText(typed.pop() ?? "");
+                  setText(Array.from(typed.pop() ?? "").slice(0, LONGEST).join("")); // not maxLength: that would cut a pasted list short
                   add(typed);
                 }}
                 onKeyDown={(e) => {
