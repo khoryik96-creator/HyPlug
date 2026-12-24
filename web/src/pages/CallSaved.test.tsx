@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RESTORED } from "../components/callDraft";
 import { failure } from "../test-utils";
 import { answer, back, BOTH, CALLS, DANA, endCallPages, formOf, go, JOBS, kept, openCall, reads, reload, saveButtons, saves, scrolls, says, startCallPages, tab, typeNotes } from "./callPagesFixtures";
+import { recorder } from "./callRecordingFixture";
 
 vi.mock("../components/dictation/useCallRecording", async (original) => ({
   ...await original<typeof import("../components/dictation/useCallRecording")>(),
@@ -40,15 +41,36 @@ describe.each(CALLS)("$name at $page, saved", ({ page, record, name }) => {
   });
 });
 
+describe.each(CALLS)("$name at $page, recorded", ({ page }) => {
+  it("is not ended by Enter in a box, only by Save; with no recording Enter saves, as in any form", async () => {
+    await openCall(page);
+    typeNotes();
+    const enterIn = (box: HTMLInputElement) => { if (fireEvent.keyDown(box, { key: "Enter" })) box.form?.requestSubmit(); }; // as a browser does
+    const tick = screen.getByRole<HTMLInputElement>("checkbox", { name: /^Sensitive note/ });
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    enterIn(tick);
+    expect(screen.getByRole("button", { name: "End" }), "the recording goes on").toBeTruthy();
+    expect(says()).toEqual(["Save", expect.stringMatching(/^Save the /)]);
+    expect(fireEvent.keyDown(screen.getByLabelText("Other notes"), { key: "Enter" }), "a new line in the notes, as ever").toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "" } }); // nothing left to sort
+    expect(saves()).toHaveLength(0);
+    enterIn(tick);
+    await waitFor(() => { expect(saves()).toHaveLength(1); });
+  });
+});
+
 describe.each(BOTH)("$name", ({ page, record, name }) => {
   it("saved while the person is on another page: they stay there, the call page is given up, and Back does not reopen it empty", async () => {
     await openCall(page);
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    recorder.slow = true;
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(says(), "the call still goes on").toEqual(["End the call first (off)", "End the call first (off)"]);
-    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    await go(JOBS); // right after the press, its last words still being read
+    expect(kept()).toBe(`${page}:The call is being read`);
+    expect(saves()).toHaveLength(0);
+    act(() => { recorder.done?.(); });
     await waitFor(() => { expect(saves()).toHaveLength(1); });
-    await go(JOBS);
     expect(kept()).toMatch(/is not saved yet|is being saved/);
     await answer();
     await waitFor(() => { expect(kept(), "not kept as finished work to look at").toBe(""); });

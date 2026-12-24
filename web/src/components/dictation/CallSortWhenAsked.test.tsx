@@ -91,7 +91,7 @@ describe("a call written in first, sorted when asked", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     fireEvent.click(await screen.findByRole("button", { name: "End" }));
     await waitFor(() => { expect(box().value).toBe("Notice is one month."); }, { timeout: 8000 });
-    // Its last words come in a moment before the call has ended ("End the call first." until then).
+    // Its last words come in a moment before the call has ended ("The call is ending…" until then).
     await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith("Sort the call into the boxes first (or empty the call notes: the full call is kept)."); });
     fireEvent.change(box(), { target: { value: "" } });
     expect(onBusy).toHaveBeenLastCalledWith(null);

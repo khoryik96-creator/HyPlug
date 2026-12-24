@@ -131,7 +131,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, details and tags, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile details tag tags source industry industries specialization skill skills certification certifications edit profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call notice period interview job description jd beside",
+    words: "profile details tag tags source industry industries specialization skill skills certification certifications edit profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call record recording end notice period interview job description jd beside",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
@@ -140,6 +140,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "Notes and calls",
         needs: ["notes:read"],
         points: [
+          "While you record a call (Record call), press Save once: it ends the recording, reads the last words, saves the call and opens the profile.",
           "Edit (the pencil on a note in Notes and activity) changes a saved note or call in place: a call opens in the sections it was written in, with the colleagues who joined a meeting or interview; a note is edited where it is. Your own, or anyone's for an owner or admin.",
           "Its date and kind stay as logged, so the dashboard and reports count it as before: editing never adds a call. A whole recorded call and WhatsApp messages brought in cannot be edited.",
           "The note then says who edited it and when (\"Edited 9 Dec by Aisyah\"); the record's Activity says what was edited, never the words. If someone else saved it while you were editing, you are asked to reload first.",

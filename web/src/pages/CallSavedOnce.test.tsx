@@ -61,8 +61,8 @@ describe.each(BOTH)("$name", ({ page, record, name }) => {
     fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "Keen on the logistic role, starts in March." } });
     recorder.slow = true;
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText("End the call above: it then saves by itself.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    expect(screen.queryByRole("button", { name: "End" }), "ended by the press").toBeNull();
+    expect(screen.getByText("The call's last words are being read: it then saves by itself.")).toBeTruthy();
     await waitFor(() => { expect(says()).toEqual(["Ending the call… (off)", "Ending the call… (off)"]); });
     act(() => { recorder.done?.(); });
     await waitFor(() => { expect(says()).toEqual(["Sorting the call… (off)", "Sorting the call… (off)"]); });
@@ -81,8 +81,8 @@ describe.each(BOTH)("$name", ({ page, record, name }) => {
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "Keen on the logistic role." } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    fireEvent.click(screen.getByRole("button", { name: "End" }));
     expect(await screen.findByRole("button", { name: "Sort the call again" }, { timeout: 4000 })).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toBe("Not saved yet. The AI is off.");
     await waitFor(() => { expect(says()[0]).toBe("Save"); });
     expect(saves()).toHaveLength(0);
     expect(screen.getByText(WORDS), "the full call").toBeTruthy();
@@ -91,6 +91,7 @@ describe.each(BOTH)("$name", ({ page, record, name }) => {
   it("pressed again just as the call has ended: saved once, and Save works again if that is refused", async () => {
     await openCall(page);
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    recorder.slow = true;
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const form = formOf() as HTMLFormElement;
     await act(async () => {
