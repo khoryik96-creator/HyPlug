@@ -59,11 +59,10 @@ export function useCandidateFields(form: CandidateFormState, change: (patch: Par
       <NoticeField form={form} onChange={change} label={req("Notice period", "noticePeriod")}
         error={errorFor("noticeValue") ?? errorFor("noticeUnit") ?? errors.noticePeriod} />
     ),
-    industry: () => <>
-      <IndustryPicker required={fs.mandatory("candidate", "industry")} value={form.industrySelections} legacy={form.industry}
+    industry: () => (
+      <IndustryPicker required={fs.mandatory("candidate", "industry")} value={form.industrySelections} legacy={form.industry} error={errorFor("industry") ?? errorFor("industrySelections")}
         onChange={(industrySelections, industry) => { change({ industrySelections, industry }); }} />
-      {errorFor("industry") && <small className="full error">Industry {errorFor("industry")}</small>}
-    </>,
+    ),
     currentTitle: () => text("currentTitle", req("Current title", "currentTitle")),
     currentCompany: () => text("currentCompany", req("Current company", "currentCompany")),
     location: () => text("location", req("Location", "location")),

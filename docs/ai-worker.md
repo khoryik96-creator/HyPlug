@@ -943,10 +943,39 @@ two halves are all kept, in their box when it is clear and else in Other
 notes. An answer cut off or broken is still an error. Go checks the numbers in
 Other notes as in every box (`Restore`), so nothing made up gets in.
 
+**The AI cannot count the hidden numbers** (`jobs/dictation_sort_figures.py`,
+1.261.11): Go hides them as ⟨1⟩, ⟨2⟩, ⟨3⟩ in the order of the text, and in 2 of
+24 answers for a whole call the AI counted them itself instead of copying
+them: after the first one it left out, every amount in the notes was a wrong
+one, with nothing to show it. The worker therefore asks with codes in no order
+(⟨r93⟩, ⟨z45⟩, ⟨f23⟩), all of one length, for as many numbers as Go can put back
+(999), and turns them into Go's placeholders again in the answer. The letter
+checks the digits after it, so a code with a character wrong, or two digits
+changed over, is nobody's. What nobody gave becomes ⟨0⟩, which Go refuses;
+other brackets, capitals and spaces are understood. A code without its
+brackets is not guessed, it counts as lost; so do its digits alone beside the
+words said with its number, for once the AI took them for the number itself
+("the 93rd" for ⟨r93⟩). The examples in the prompts are codes no text gets.
+
+Then each number's line in the notes is held against the words said round that
+number, as far as the numbers beside it. When a code was lost, a number of a
+person's own notes did not come back (Go wants them all), or fewer than 80 in
+100 (of six numbers or more) stand beside their words, the AI is asked once
+more, unless the first answer took over half a minute, one minute for a long
+text: the page would not wait for both. If the second is no better than that,
+neither is used: call notes are sorted roughly (below), a note stays as said.
+Both answers' tokens are counted. The log has how many numbers there were and
+the share, never the words.
+
+What this does not see: two numbers side by side that the AI swapped; numbers
+in the wrong places where there are fewer than six, in a part of a long call,
+or in notes in another language than the call; and some of those in short
+notes full of numbers. There only the codes guard them.
+
 **The rough sort without the AI** (`meaning/rough_sort.py`): when
 `dictation.sort` for call notes cannot ask the AI (Go sends `rough` when the
 AI is off or its allowance used; the worker also falls back when the provider
-fails or answers with an error), the notes are cut into sentences (full stops,
+fails or its answer is of no use), the notes are cut into sentences (full stops,
 question marks, Chinese and Japanese stops, lines; a long run cut at a comma
 near 300 characters) and each goes, word for word, to the section whose
 anchors are nearest in meaning: its label and description, and for the
@@ -956,10 +985,10 @@ instruction in front), the sentences as said. Below a likeness of 0.12 (small
 talk is near 0, an answer 0.2 or more) a sentence goes to Other notes, unless it follows a
 question, when it goes with that question's section (as does any answer of
 three words or fewer). Hidden numbers are read as "a number" and put back by
-Go as usual. The result says `rough`; Go records no AI use for it and the box
-says it is a rough sort to check. With no meaning model the job answers why
-it could not sort, as before. A note said aloud (not a call) still needs the
-AI.
+Go as usual. The result says `rough`; Go records no AI use for it (only that
+of an answer of no use before it) and the box says it is a rough sort to check.
+With no meaning model the job answers why it could not sort, as before. A note
+said aloud (not a call) still needs the AI.
 
 ## A full call's summary (built: `call_summary.write`, 1.203.0)
 

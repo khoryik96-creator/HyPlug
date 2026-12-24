@@ -146,7 +146,7 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in the candidate's Details (or when adding them by hand). Go suggests the employer’s business using saved company selections and explicit employer-name rules; for ambiguous employers nothing is suggested and they are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
 | Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, or picked from those already in use. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
 | Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with a `candidate.word_renamed` entry in their history (not a webhook event, so a rename sends no webhook per candidate), and in everyone's ★ favourites; the save first asks "Rename “Golang” to “Go” on 1,240 candidates?", or changes the word in the list only (the new word added, the old one removed, candidates keep theirs); the list's `settings.list_changed` entry records how many candidates and favourites each rename changed, counted over the whole company even when the admin's role sees only their own candidates; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list, and the server refuses a word that is not in it (ignoring case) unless the candidate already has it; a CV's skills are offered only when in the IT skills list. Two saves of one list at once wait for each other, and a page opened before a colleague's change (any change: a word added, renamed, hidden or reordered) is refused and offers to reload the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
-| Editing in Details | Specialization, industries, IT skills, certifications, tags and source are changed right in a candidate's Details, not in **Edit profile** (since 1.261.6 it has only their name, contact details, nationality, residence, work authorization, notice period, current title, company and location): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Tags: **+ Add** opens a box to type one (Enter or a comma adds it, and the box stays for the next) or pick one used before; Escape closes it. Industries: pressing another one's name makes it the current one, and their employer's industry, when HyPlug knows it and it is not theirs yet, is a dashed chip ("+ Financial Services / FSI – Banking") that adds it as the current one. Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
+| Editing in Details | Specialization, industries, IT skills, certifications, tags and source are changed right in a candidate's Details, not in **Edit profile** (since 1.261.6 it has only their name, contact details, nationality, residence, work authorization, notice period, current title, company and location): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Tags: **+ Add** opens a box to type one (Enter or a comma adds it, and the box stays for the next) or pick one used before; Escape closes it. Industries: pressing another one's name makes it the current one, and their employer's industry, when HyPlug knows it and it is not theirs yet, is a dashed chip ("+ Banking", the full name as its tip) that adds it as the current one. Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
 | Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). Favourites carry a version: a star saved from older favourites (another tab, or from before a word was renamed in Settings) is refused instead of undoing that change. |
 | Current title and company, location, source | Source: the company's list (Settings), JobStreet, LinkedIn, referral, careers page, direct, other and the company's own: a dropdown in the candidate's Details, **icons side by side** (the company's own shown by initials) when adding someone by hand or importing CVs |
 | **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. One in another currency also shows about how much it is in ringgit ("≈ RM 15,928", Bank Negara Malaysia's rate of the day on hover). **Sensitive:** see [access control](access-control.md). |
@@ -1421,10 +1421,11 @@ does, and while the chat is open the chat stands in for the ball (it is back
 where it rested when the chat closes or folds down). Dropped back on the top
 bar, or coming to rest over it, it goes home. With reduced motion set on the
 computer it does not fly: it rests where it is let go.
-The chat can be **minimised** (1.214.0): it folds into a small bar at the
-bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
-double-click on the ball; an answer that comes in meanwhile shows as "New
-answer" on the bar.
+The chat can be **minimised** (1.214.0), with its button or a double-click on
+its top or any empty place in it (1.261.15; one on a message's words picks a
+word, to copy it): it folds into a small bar at the bottom, as a LinkedIn chat does,
+and opens again with a click on the bar or a double-click on the ball; an
+answer that comes in meanwhile shows as "New answer" on the bar.
 Bola **answers as in a chat** (1.220.3): the answer first, in one to three
 sentences or up to five short points, about 100 words at most (the
 companion's side panel too); more only when asked ("in detail", "explain",
@@ -3586,6 +3587,14 @@ are then a plain figure again. Accepted, declined and removed ones cannot be
 changed. The API keeps every step (request approval, send, accept, decline,
 withdraw) and the webhook events that go with them, for outside programs.
 
+The card of a job on the Jobs tab is one row when there is nothing more to
+tell (1.261.16): the job and client, the fit with **Why 82%?**, the stage,
+**Move to…**, then its buttons, always in one order (email client, score fit,
+make offer, schedule interview). The offer is one line under it: the figure,
+its status, the pencil, its other buttons and **Record placement**, then its
+terms and who approved it. Without an offer, Record placement ends the first
+row. Forms, reasons and errors open under the row they belong to.
+
 The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
 in the audit log). Approvers see an offer still waiting for them in their
@@ -3952,17 +3961,30 @@ top), **work authorization**, and **work status** (1.72.0: Unknown, Looking
 out, Passive, Not looking, Placed, as buttons in the card's colours; needs
 `candidates.status:update`, as on the card). The source is not asked on the
 call (Import and the profile set it). A **Save** at the top, beside the call's
-title (1.222.0), does just what *Save the call* at the end does (pressed while
-recording, it lights End first), so a call is saved right after the recording
-stops without scrolling down; every call and meeting written up in sections
+title (1.222.0), does just what *Save the call* at the end does, so a call is
+saved without scrolling down; every call and meeting written up in sections
 (an update call, a business development call, a client meeting, a reference
-check, an internal interview) has one at its top too. **A call is saved once, then
+check, an internal interview) has one at its top too. **Pressed while the call is recorded, Save ends it** (1.261.12):
+the recording stops as with *End*, its last words are read, the call is saved
+and the profile opens, from the one press (the buttons say so: *Ends the
+recording and saves the call*). Whoever keeps the full call has it saved
+unsorted; without it (a role that cannot keep it, or *Keep the full call*
+unticked) the words are sorted into the boxes first, by themselves. Nothing
+heard, sorted only roughly or not at all: the page stays, says why, in view,
+and Save works again. A call neither kept nor sorted is left out by the next
+save: that is said, there and beside the button, and with nothing in the boxes
+Save stays off until it is sorted again or something is filled in. Nothing
+heard in a recording after another: the ones before it are saved by the next
+press. While Record call is still starting (the microphone not allowed yet),
+Save waits. Enter in a box never ends a call: it does nothing while
+one is recorded. **A call is saved once, then
 left** (1.253.18), whichever call it is: from the press of Save until the page
-is left both Save buttons are off and say what goes on (*End the call first*,
-*Ending the call…*, *Sorting the call…*, *Saving…*), so a second click or
+is left both Save buttons are off and say what goes on
+(*Ending the call…*, *Sorting the call…*, *Saving…*), so a second click or
 Enter does nothing. Saved, the main profile of the candidate (or the contact's
 page) opens at once, at its top, and says so in a line there (*Update call
-saved. It is under Activity.*); the call page is given up (its record's tab,
+saved. It is under Activity.*), with how many parts of the recording could not
+be written down, if any; the call page is given up (its record's tab,
 the browser's Back, and docking the mail or calendar lead to the profile, never
 to an emptied call). Someone who
 went to another page meanwhile stays there, and finds the line when they next
@@ -4097,16 +4119,20 @@ sourcers, hiring managers): speak instead of typing.
   "ES: ..." lines, never into the current salary breakdown or the expected
   salary, which the recruiter fills in: 1.212.2) and the notice period
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
-  reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
-  back on the server; an answer that lost or invented a number is not used
-  (the notes stay as spoken). Whatever the AI wrote that fits no box goes to
+  reaches the AI**: every number is sent as a code in no order (⟨r93⟩, ⟨z45⟩), so
+  that the AI cannot count them itself, and put back on the server (1.261.11).
+  When the numbers do not stand beside the words they were said with, the AI
+  is asked once more; an answer that still mixed them up, lost or invented one
+  is not used (sorted roughly instead, below, or the notes stay as spoken).
+  Whatever the AI wrote that fits no box goes to
   Other notes, never dropped (1.261.10). **Without the AI** (off, the month's or the
-  feature's limit used, or the provider failing) call notes are still sorted,
+  feature's limit used, or no answer of use) call notes are still sorted,
   roughly and free (1.195.0): the meaning model in the AI worker puts each
   sentence, word for word as said, in the box nearest in meaning (a short
   answer goes with its question; the rest to Other notes; numbers read only as
   "a number"), and the box says it is a rough sort to check ("Roughly sorted
-  without the AI … Check each box"). Not counted in AI usage; the words are
+  without the AI … Check each box"). Not counted in AI usage (an answer of no
+  use before it is); the words are
   never logged. Where the meaning model is not installed, the box says why
   they were not sorted, as before. Notes not sorted (not asked, or no sort at all) are saved
   with Other notes, and the box says so ("Not sorted
@@ -4184,10 +4210,13 @@ sourcers, hiring managers): speak instead of typing.
   in the call notes (recorded, spoken or typed: nothing is overwritten), and the
   full call kept holds every recording, in order, its minutes added up (up to
   95,000 characters in all; then it says to save and record the rest in a new
-  call). Recordings not sorted yet are sorted together; Save pressed during the
-  next recording ends it and saves them all in the one note, as for one. Its words changed in the call notes
-  while it was recorded: they are sorted into the boxes first, then the call saves by itself (1.253.18; not when the
-  AI could not sort them: then you check the boxes and press Save). **Sort into the boxes**, pressed when
+  call). Recordings not sorted yet are sorted together; **Save**
+  pressed during a recording, the first or a later one, ends it and saves the
+  call, all its recordings in the one note, with nothing else to press
+  (1.261.12). Its words changed in the call notes while it was recorded, or
+  the full call not kept: they are sorted into the boxes first, then the call
+  saves by itself (not when the AI could not sort them all: then you check the
+  boxes and press Save). **Sort into the boxes**, pressed when
   ready, then takes the call out of the box and sorts it into **full notes per section**
   (1.215.1: every specific said, one point a line, a short answer kept with
   what it answers, all the notes within about 8,000 characters so the call
@@ -4199,8 +4228,8 @@ sourcers, hiring managers): speak instead of typing.
   *Keep the full call* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
   it); it is sent to the AI again only to be summarised, without its salary
-  (below). Save waits until the call has
-  ended and been sorted (or the call notes emptied: a kept full call keeps it, otherwise the call is left out); the red bar says what it waits on and for how long
+  (below). After *End*, Save waits until the call has
+  been sorted (or the call notes emptied: a kept full call keeps it, otherwise the call is left out); the red bar says what it waits on and for how long
   (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). It also says how much is left (1.261.0):
   while recording once a minute or more waits (*About 2 minutes of the call
   still to be read*), and after End (*About 3 minutes of the call left to
@@ -5590,9 +5619,11 @@ database. ✅ **Named roles** (1.62.0): owners add roles of their own ("Junior r
 
 ### Industry catalogue and recognition
 
-Companies, and a candidate added by hand, choose from a two-column
-industry/subindustry browser; a candidate's Details tab has a dropdown of the
-same catalogue. Both take multiple selections and one current sector. Settings > Industries manages the
+Companies, and a candidate added by hand, choose in one box with a chip for
+each choice and one list under it (favourites, then the industries, each
+opening its subindustries; or typing); **+ Add** on a candidate's Details tab
+opens the same list. Both take multiple selections and one current sector, by
+short names (Banking, not Financial Services / FSI – Banking). Settings > Industries manages the
 10/81 starting taxonomy, aliases, moves, retirement and replacement before used
 categories are deleted. Go recognises the selected employer's business, keeps
 manual tags, and leaves unclear cases open for manual selection. See

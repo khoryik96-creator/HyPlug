@@ -1,19 +1,94 @@
-.industry-picker h3 { margin-top: .4rem; }
-.industry-picker > .field { width: 100%; margin: .5rem 0; }
+/* The Industries field (industries/): sizes and colours are the other fields': 40px high, 10px corners. */
+.industry-field { min-width: 0; position: relative; }
+/* Two of the form's columns, or its whole width where it has only one (its columns are 14rem at least): the form's own width counts, not the window's (a docked pane). */
+.form-grid:has(> .industry-field) { container: industry-form / inline-size; }
+.form-grid > .industry-field { grid-column: 1 / -1; }
+@container industry-form (min-width: 29rem) { .form-grid > .industry-field { grid-column: span 2; } }
+.follow-extras .industry-field { width: min(20rem, 100vw - 8.5rem); }
+.industry-field > p { margin: 0; }
+.industry-field > small { line-height: 1.35; }
+.industry-whole { position: relative; }
+.industry-box { position: relative; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-height: 40px; padding: 5px 2.2rem 5px 5px; border: 1px solid var(--line-strong); border-radius: 10px; cursor: text; transition: border-color 0.12s, box-shadow 0.12s;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235b6474' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 0.8rem top 16px; }
+.industry-box:focus-within, .industry-box.open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+.industry-box:has(> input[aria-invalid="true"]) { outline: 2px solid #dc2626; outline-offset: 1px; } /* as every other field the save refused */
+.industry-box > input[aria-invalid="true"] { outline: none !important; }
+.field .industry-box > input { all: unset; box-sizing: border-box; flex: 1 1 5.5rem; width: 5.5rem; min-width: 0; height: 28px; padding: 0 0.45rem; font: inherit; color: var(--text); }
+.industry-box > input::placeholder, .industry-search::placeholder { color: #767087; opacity: 1; }
+.industry-box > input::-webkit-search-cancel-button, .industry-search::-webkit-search-cancel-button { display: none; }
+.field .industry-box.some:not(.open) > input { position: absolute; right: 2rem; top: 5px; width: 1px; padding: 0; } /* closed, the box is as low as its chips */
+.industry-box.off { background-image: none; cursor: default; padding-right: 0.8rem; }
+.industry-box.off .link { flex: none; }
+
+/* The industries chosen: soft; the current one filled, when there are several. */
+.industry-chip { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-height: 28px; box-sizing: border-box; border: 1px solid #d9cdfb; border-radius: 14px; background: var(--accent-soft); color: var(--accent-dark); font-size: 13px; font-weight: 600; line-height: 1.25; cursor: default; }
+.industry-chip-name { all: unset; padding: 0.15rem 0.1rem 0.15rem 0.7rem; min-width: 0; overflow-wrap: anywhere; }
+button.industry-chip-name { position: relative; padding-right: 1rem; cursor: pointer; align-self: stretch; }
+button.industry-chip-name::after { content: ""; position: absolute; right: 0.3rem; top: calc(50% - 4px); width: 4px; height: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: 0.75; }
+button.industry-chip-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+.industry-chip small { margin-left: 0.4rem; font-size: 11px; font-weight: 600; line-height: 1.2; opacity: 0.9; }
+button.industry-chip-name small { margin-left: 0.15rem; }
+.industry-chip.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+.industry-chip.armed { border-color: #b91c1c; background: #fde8e6; color: #a8231a; }
+.industry-chip .chip-x { all: unset; box-sizing: border-box; flex: none; width: 20px; height: 20px; margin: 0 0.2rem 0 0.15rem; display: grid; place-items: center; border-radius: 50%; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.industry-chip .chip-x:hover { background: rgba(185, 28, 28, 0.12); color: #b91c1c; }
+.industry-chip.current .chip-x:hover { background: rgba(255, 255, 255, 0.25); color: #fff; }
+.industry-chip :is(.chip-x, .industry-chip-name):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 999px; }
+.industry-chip.current .chip-x:focus-visible { outline-color: #fff; outline-offset: -2px; }
+
+/* The list, and "Make current": over everything, placed by useMenuPlace, which gives the room there is. */
+.industry-menu, .industry-offer { box-sizing: border-box; position: fixed; inset: auto; z-index: 20; margin: 0; overflow: visible; background: #fff; color: var(--text); border: 1px solid var(--line-strong); box-shadow: 0 12px 30px rgba(40, 20, 90, 0.14); }
+.industry-menu { width: min(24rem, calc(100vw - 2rem)); padding: 0.35rem; border-radius: 12px; font-size: 1rem; font-weight: 400; }
+.industry-offer { padding: 0.25rem; border-radius: 10px; }
+.industry-offer button { min-height: 34px; padding: 0.3rem 0.7rem; border: 0; border-radius: 7px; background: transparent; color: var(--text); font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
+.industry-offer button:hover:not(:disabled), .industry-offer button:focus-visible { background: var(--accent-soft); outline: none; }
+/* Above its row, with the box to type in on top: as high as it may be, however few rows are found. */
+.industry-menu.steady { display: flex; flex-direction: column; }
+.industry-menu.steady > * { flex: none; }
+.industry-menu.steady > .industry-list { flex: 0 1 100vh; min-height: 0; }
+.industry-menu.steady > .industry-list:empty { flex: none; }
+.industry-list { position: relative; max-height: min(20.8rem, var(--room, 100vh)); overflow: auto; overscroll-behavior: contain; outline: none; scrollbar-width: thin; scrollbar-color: #cfc7e4 transparent; }
+.industry-menu .industry-list > .industry-group { margin: 0.45rem 0.55rem 0.2rem; } /* whatever the page around it does with its paragraphs */
+.industry-menu .industry-list > .industry-group:first-child { margin-top: 0.25rem; }
+.industry-row { display: flex; align-items: center; min-height: 30px; padding-right: 0.15rem; border-radius: 7px; }
+.industry-pick { flex: 1; align-self: stretch; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 0.35rem; padding: 0.25rem 0.3rem 0.25rem 0.45rem; font-size: 0.9rem; line-height: 1.35; cursor: pointer; }
+.industry-tick { flex: none; width: 0.9rem; color: var(--accent); font-size: 0.8rem; font-weight: 700; }
+.industry-name { max-width: calc(100% - 1.3rem); overflow-wrap: anywhere; }
+.industry-row.on .industry-name { color: var(--accent-dark); font-weight: 600; }
+.industry-row.head:has(+ .under) { position: sticky; top: 0; z-index: 1; background: #fff; } /* its name stays in sight while its rows go by */
+.industry-row.head { cursor: pointer; }
+.industry-row.lit { background: var(--accent-soft); }
+.industry-row.head:has(+ .under) .industry-name { font-weight: 600; }
+.industry-row.under .industry-pick { padding-left: 1.55rem; }
+.industry-turn { flex: none; width: 6px; height: 6px; margin: 0 0.85rem 0 0.4rem; border: solid #5b6474; border-width: 0 1.6px 1.6px 0; rotate: -45deg; }
+.industry-turn.down { rotate: 45deg; }
+.industry-grey { margin-left: auto; padding-left: 0.6rem; max-width: 100%; text-align: right; color: var(--muted); font-size: 0.8rem; }
+.industry-menu > .industry-none { margin: 0.5rem 0.6rem; }
+.industry-row .fav-star { opacity: 0; color: #8f86ab; }
+.industry-row .fav-star.on { color: #e8a317; }
+.industry-row .fav-star.on, .industry-row.lit .fav-star { opacity: 1; }
+.industry-row .fav-star.lit { outline: 2px solid var(--accent); outline-offset: -2px; }
+.industry-menu > .industry-keys { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; margin: 0.35rem 0.1rem 0; padding: 0.4rem 0.45rem 0.1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; }
+.industry-keys kbd { font: inherit; font-weight: 600; color: var(--text); }
+.industry-menu .industry-search { display: block; box-sizing: border-box; min-height: 36px; width: 100%; margin: 0 0 0.35rem; font-size: 0.9rem; }
+
+/* A finger instead of a mouse: taller rows, and the star is always there, faint. */
+@media (pointer: coarse) {
+  .industry-row { min-height: 42px; }
+  .industry-list { max-height: min(19.4rem, var(--room, 100vh)); }
+  .industry-row .fav-star { opacity: 1; width: 40px; height: 40px; }
+  .industry-chip { min-height: 32px; border-radius: 16px; }
+  .industry-chip .chip-x { width: 28px; height: 30px; margin: 0 0.1rem 0 0; }
+  .industry-offer button, .industry-menu .industry-search { min-height: 40px; }
+}
+
+/* Where two are called the same: whose it is. */
+.industry-apart { color: var(--muted); font-weight: 400; }
+
+/* A record's industries, read only. */
 .industry-selections { display: grid; gap: .45rem; margin: .5rem 0; }
-.industry-selected { display: flex; align-items: center; gap: .7rem; padding: .7rem; border: 1px solid var(--line); border-radius: 8px; }
-.industry-selected > span:first-child { flex: 1; overflow-wrap: anywhere; }
-.industry-selected .link { flex-shrink: 0; }
-.industry-browser { display: grid; grid-template-columns: minmax(13rem, 31%) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.industry-parents { border-right: 1px solid var(--line); padding: .35rem; max-height: 26rem; overflow: auto; }
-.industry-parents button { display: flex; width: 100%; justify-content: space-between; gap: .5rem; background: transparent; color: inherit; font-weight: normal; text-align: left; border: 0; padding: .65rem; }
-.industry-parents button.selected { background: var(--soft); color: var(--accent); font-weight: 600; }
-.industry-parents small { color: var(--muted); }
-.industry-children { padding: 1rem; max-height: 26rem; overflow: auto; }
-.industry-children strong { display: block; margin-bottom: .6rem; }
-.industry-children .row { border-bottom: 1px solid var(--line); padding: .65rem 0; align-items: flex-start; flex-wrap: nowrap; }
-.industry-children .row input { flex-shrink: 0; }
-.industry-children .row span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Settings › Industries. */
 .industry-admin { width: 100%; border-collapse: collapse; }
 .industry-admin td, .industry-admin th { text-align: left; padding: .7rem .4rem; border-bottom: 1px solid var(--line); }
 .industry-admin .child-name { padding-left: 2rem; }
@@ -23,9 +98,5 @@
 .industry-dialog { margin: 1rem 0; border: 1px solid var(--accent); padding: 1rem; border-radius: 10px; }
 .industry-admin-wrap { overflow-x: auto; }
 @media (max-width: 650px) {
- .industry-browser { grid-template-columns: minmax(0, 1fr); }
- .industry-parents { border-right: 0; border-bottom: 1px solid var(--line); max-height: 12rem; }
- .industry-selected { flex-wrap: wrap; }
- .industry-selected > span:first-child { flex-basis: 100%; }
  .industry-admin td { min-width: 6rem; }
 }

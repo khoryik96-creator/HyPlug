@@ -135,8 +135,7 @@ describe("a candidate added by hand from the import box", () => {
     expect(screen.queryByLabelText("Notice period")).toBeNull();
     add();
     expect((await screen.findAllByText(said)).map((e) => e.closest(".field")?.querySelector("label, span")?.textContent))
-      .toEqual(["Country of residence", "Work authorization", "Notice period"]);
-    expect(screen.getByText(`Industry ${said}`)).toBeTruthy();
+      .toEqual(["Country of residence", "Work authorization", "Notice period", "Industries"]);
     expect(document.querySelector(".error li"), "each said once, in words").toBeNull();
     fireEvent.change(screen.getByLabelText("Notice period"), { target: { value: "1_month" } });
     fireEvent.click(screen.getByRole("radio", { name: "Local" }));

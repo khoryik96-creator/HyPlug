@@ -24,6 +24,30 @@ number is not the top one here.
 - Owners and admins: Bring in everyone (Import, then The archive) brings everyone left in the JobAdder archive into HyPlug in the background, with their notes and newest four CVs, and no paid AI. Whoever is here already is joined; those who only share an email or phone go on Possible duplicates.
 - Pause, go on or stop it at any time; it goes on by itself after a server update, and those not brought in are listed with why. What to check: do the Archive CV check first, and try 200 people before everyone.
 
+## 1.261.17
+
+- Industries take one line in every form now: press the box and pick from your favourites, or open an industry for its subindustries, or type (banking, f&b, packaging). Names are short, Banking instead of Financial Services / FSI – Banking; rest the mouse on one for the full name.
+- What to check: edit a client. With several industries, press one's name for Make current, × takes it out. + Add on a candidate's Details opens the same list and stays open, so you can pick several; the star keeps one at the top for you.
+
+## 1.261.16
+
+- A job on a candidate's Jobs tab is much shorter: its buttons stand together beside "Move to…", and the offer is one line with its pencil and Record placement.
+- To check: open somebody at Offer and somebody at an interview. Every button is still there and does what it did; forms open under the row they belong to.
+
+## 1.261.15
+
+- Double-click Bola's chat to fold it to its small bar at the bottom: on its top, or on any empty place in it. One click on the bar opens it again, with what you were typing still there. A double-click on a word still picks the word, so you can copy it.
+
+## 1.261.12
+
+- Press Save while a call is still being recorded and HyPlug does the rest: the recording ends, its last words are read, the call is saved and the profile opens. You no longer press End first. Enter in a box never ends a call.
+- If nothing was heard, or the AI could not sort the notes when the full call is not kept, the page stays, says why, and tells you if saving now would leave the call out. What to check: record a short call, press Save once, and see it under Activity.
+
+## 1.261.11
+
+- In a call full of figures the AI now and then counted them itself and put amounts in the wrong place, such as a year where the salary belongs. It can no longer count them, and HyPlug checks that the amounts in its notes stand beside the words they were said with.
+- When they do not, the AI is asked once more; failing that, the call is sorted roughly or your note stays as you said it. What to check: amounts said one after the other, such as salary and car allowance, before you save; and the amounts in notes of long calls made before this update.
+
 ## 1.261.10
 
 - Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.

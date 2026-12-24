@@ -4,7 +4,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { answer, back, DANA, endCallPages, formOf, go, JOBS, kept, openCall, saves, saveKeys, startCallPages, tab, typeNotes } from "../pages/callPagesFixtures";
+import { answer, back, DANA, endCallPages, formOf, go, JOBS, kept, openCall, reads, saves, saveKeys, startCallPages, tab, typeNotes } from "../pages/callPagesFixtures";
 
 vi.mock("./dictation/useCallRecording", async (original) => ({
   ...await original<typeof import("./dictation/useCallRecording")>(),
@@ -119,11 +119,24 @@ describe("the referee's file", () => {
 });
 
 describe("the write-up", () => {
+  it("could not save by itself once its call ended, the file in front: said there", async () => {
+    await openCall(PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "Would hire Dana Lim again." } }); // changed: sorted first
+    reads.sort = { status: "failed", sections: [], other: null, error: "The AI is off." };
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    way("Upload a file instead");
+    expect(screen.getByText("What you wrote up is still being saved.")).toBeTruthy();
+    expect(await screen.findByText("What you wrote up may not be saved: see why under Write it up.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(saves()).toHaveLength(0);
+    way("Write it up");
+    expect(screen.getByRole("alert").textContent).toBe("Not saved yet. The AI is off.");
+  });
+
   it("saved by itself keeps the file chosen beside it and what was typed with it, and starts afresh", async () => {
     await openCall(PAGE);
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" })); // ends the call
     await waitFor(() => { expect(saves()).toHaveLength(1); });
     way("Upload a file instead");
     expect(screen.getByText("What you wrote up is still being saved.")).toBeTruthy();

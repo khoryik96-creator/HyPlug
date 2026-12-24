@@ -1,6 +1,7 @@
 // A stage tag at Screening ("badge screening") is a tag like the others: the
 // screening call's two-column page layout (.screening) never stretches it
-// across the stage history or a job card.
+// across the stage history or a job card, nor does an offer's line on one
+// (article.offer) or an interview's box a tag at that stage.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

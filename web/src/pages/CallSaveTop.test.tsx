@@ -1,6 +1,6 @@
 // A call's Save at its top too (1.222.0): it saves just as the button at the
 // end does, on a screening call and on the calls written up in sections, and
-// while the call is still recorded it lights End first.
+// while the call is still recorded it ends the recording.
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -36,7 +36,7 @@ describe("Save at the top of a call", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
     renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={KEEPER} />);
     const top = await screen.findByRole<HTMLButtonElement>("button", { name: "Save" });
-    expect(top.dataset.tip, "its tip names it in full").toBe("Save the update call");
+    expect(top.title, "its tip names it in full").toBe("Save the update call");
     expect(top.disabled, "nothing written yet").toBe(true);
     fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
     expect(top.disabled).toBe(false);
@@ -66,7 +66,7 @@ describe("Save at the top of a call", () => {
     }
   });
 
-  it("on a screening call sits beside its title, and pressed while recording lights End, then saves the call", async () => {
+  it("on a screening call sits beside its title, and pressed while recording ends it and saves the call", async () => {
     const c = testCandidate({ id: "cand_1", fullName: "Arif Rahman" });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
       path === "/v1/settings/fields" ? testFieldSettings()
@@ -81,11 +81,9 @@ describe("Save at the top of a call", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
     const top = screen.getByRole("button", { name: "Save" });
     expect(top.closest(".call-save-top")?.querySelector("h3")?.textContent, "beside the call's title").toBe("Screening call");
+    expect(top.title, "its tip says what it does now").toBe("Ends the recording and saves the call");
     fireEvent.click(top);
-    const end = await screen.findByRole("button", { name: "End" });
-    expect(end.closest(".recording-bar")?.className).toContain("call-out");
-    expect(post.mock.calls, "nothing saved before the call ends").toHaveLength(0);
-    fireEvent.click(end);
+    expect(document.querySelector(".recording-bar"), "ended").toBeNull();
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(true); });
   });
 });

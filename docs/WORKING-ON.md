@@ -20,61 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Save pressed while a call is recorded ends the recording and saves the call (provisional 1.261.12, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/save-ends-recording (on top of claude/small-fixes-24dec)
-- Touches: web/src/components/useCallSave.ts, CallSaveTop.tsx, dictation/CallTranscript.tsx and RecordCall.tsx, the call forms, help and docs on recorded calls
+### Notes without Kind; a call's Summary, Salary details and Full call as tabs; coloured circles for contacts and companies (next free minor at merge)
+- Who: Claude (account B), session "brave-thompson"
+- Branch: claude/notes-tabs-avatars
+- Touches: web/src/components/NoteForm.tsx, Timeline.tsx, TimelineParts.tsx, a new call-tabs component beside them, activity.css; ScreeningCalls leaves Notes and activity (kept on the screening call page); candidates contract (a call's full call id on ScreeningCallSummary) and candidates/screening.go; the contacts and companies lists (a coloured circle with initials, as candidates have)
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "while call is recording clicking save, shud help me to auto end the call recording and save it")
-- Next: build, review, fixes, then with today's other small patches.
-
-### A client already here is found on LinkedIn by name from its Details form (1.261.8, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/company-linkedin-search
-- Touches: web/src/components/CompanyForm.tsx, CompanyLinkedinFind.tsx, CompanyLinkedinFill.tsx and what they use, the help topic on companies
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "for existing client created already without linkedin details, can i search their name on linkedin also")
-- Next: build, review, fixes, then with today's other small patches (branch claude/small-fixes-24dec). The industries picker in the same form is being redesigned separately (designs first, the owner picks).
-
-### An offer on a candidate is the figure kept for reference (1.261.7, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/offer-figure-only
-- Touches: web/src/components/Offers.tsx, offers module (changing an offer marked as sent, the Today row for offers that end), today module, help and docs on offers
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's picture: Mark as sent and Withdraw are not needed)
-- Next: build, review, fixes, then with today's other small patches (branch claude/small-fixes-24dec).
-
-### Recorded calls: figures in the notes can no longer be mixed up (1.261.11, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/call-figures (on top of claude/ai-answers-read)
-- Touches: ai/src/hiringplug_ai/jobs/dictation_sort.py (placeholders sent as codes in no order, a check that asks once more), its prompts and tests
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (found by the owner's AI test: in 2 of 24 answers the AI counted the hidden figures itself)
-- Next: build, two reviews, then today's small patches go into one pull request (branch claude/small-fixes-24dec, joined there one by one), one CI run, then the server at once.
-
-### An AI answer with a bracket too many is no longer thrown away; DeepSeek's new model name (1.261.10, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/ai-answers-read
-- Touches: how every AI answer is read in ai/src/hiringplug_ai (one reader for dictation_sort, call_summary, cv_ai, match_score, lead_titles, talent_write_search, companion_fix, cvstudio), DeepSeek's model names (providers, aiproviders module, AI provider page)
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: built, in review (found by the owner's AI test: 8 of 56 short calls lost their sorted notes)
-- Next: fixes, then today's small patches go into one pull request (branch claude/small-fixes-24dec, joined there one by one), one CI run, then the server at once.
-
-### The box under an imported CV is cut off in the docked email pane (1.261.9, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/email-import-box
-- Touches: web/src/components/outlook (ImportCvButton.tsx and the pane's other small boxes), web/src/pages/outlook-workspace.css
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: built, in review (owner's picture)
-- Next: fixes, then today's small patches go into one pull request (branch claude/small-fixes-24dec, joined there one by one), one CI run, then the server at once.
-
-### Shorter Edit profile form (1.261.6, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/edit-profile-short
-- Touches: web/src/components/CandidateForm.tsx and its fields, ProfileQuickEdit.tsx (Tags and Source changed on the Details tab), pages/CandidateDetail.tsx
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: reviewed, last fixes under way (owner's request)
-- Next: joined into claude/small-fixes-24dec with today's other small patches: one pull request, one CI run, then the server at once.
+- State: in progress (owner's ask: "remove kind dropdown", "move full call to under screening call note ... mini tab ... summary ... salary details", "a circle ... for contacts ... hr or hiring manager ... same for companies")
+- Next: build, tests, screenshots, review, merge when green.
 
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"

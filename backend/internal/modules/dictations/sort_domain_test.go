@@ -37,6 +37,19 @@ func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
 	}
 }
 
+// What the AI worker counts on (its jobs/dictation_sort_figures.py): the ⟨0⟩ it
+// writes for a code nobody gave is refused, and a time of day comes back.
+func TestANumberNobodyGaveIsRefusedAndATimeOfDayComesBack(t *testing.T) {
+	said := "Call Mei Tan back at 4:30 pm on 5/1"
+	masked, amounts := Mask(said)
+	assert.Equal(t, "Call Mei Tan back at ⟨1⟩:⟨2⟩ pm on ⟨3⟩/⟨4⟩", masked)
+	sorted, problem := Restore(nil, nil, masked, amounts, true)
+	assert.Empty(t, problem)
+	assert.Equal(t, said, sorted.Other)
+	_, problem = Restore(nil, nil, "Call Mei Tan back at ⟨0⟩", amounts, false)
+	assert.Equal(t, lost, problem)
+}
+
 func TestTheLanguageIsEnglishUnlessChosen(t *testing.T) {
 	for in, want := range map[string]string{"": "en", " MS ": "ms", "zh": "zh"} {
 		got, ok := Language(in)
