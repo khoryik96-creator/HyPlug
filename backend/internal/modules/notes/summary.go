@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"runtime"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -50,6 +51,11 @@ func (s *Service) aiOn(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, err
 	return s.ai.Access(ctx, tx)
 }
 
+// textsAtOnce lets as many calls' texts be made at a time as there are
+// processors, first come, first served: of twenty calls saved in the same
+// moment the first is answered first, instead of all of them with the last.
+var textsAtOnce = make(chan struct{}, runtime.GOMAXPROCS(0))
+
 // callForSummary is a whole call as the AI that summarises it reads it
 // (SummaryText); "" when none does here. It is made before the transaction
 // that saves the call: a long one takes a tenth of a second of processor,
@@ -58,6 +64,8 @@ func (s *Service) callForSummary(call string) string {
 	if s.ai == nil || call == "" {
 		return ""
 	}
+	textsAtOnce <- struct{}{}
+	defer func() { <-textsAtOnce }()
 	return SummaryText(call)
 }
 
