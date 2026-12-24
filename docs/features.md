@@ -458,13 +458,15 @@ kept candidate has none), and it is hidden, in one transaction. If both were
 on the same job, the kept candidate's application stays.
 
 **Candidates › Possible duplicates** ✅ (1.192.0, `candidates:merge`): every
-pair of candidates who look like one person, newest first, side by side with
-why: the same phone (either number), email (either, any case) or LinkedIn
-profile, the same name, a name at least 60% alike (as a candidate's page
-warns), and the pairs the duplicate check put on the list to review (with how
-the newer one came in; "same email in JobAdder" for someone brought in from
-the archive without the email this one has, 1.261.0). What matches is marked
-on both sides. **Merge into
+pair of candidates who look like one person, side by side with why: the same
+phone (either number), email (either, any case) or LinkedIn profile, the same
+name, a name at least 60% alike (as a candidate's page warns), and the pairs
+the duplicate check put on the list to review (with how the newer one came
+in; "same email in JobAdder" for someone brought in from the archive without
+the email this one has, 1.261.0). It shows 200 at a time, the surest first (a
+shared phone, email or profile, then the same name, then a name alike;
+1.261.0, as thousands brought in at once would bury them), each kind newest
+first. What matches is marked on both sides. **Merge into
 this one** on the one to keep merges the other into them (the merge above);
 **Not the same person** takes the pair off the list for good
 (`candidate_not_duplicate`). A number, email or name shared by more than five

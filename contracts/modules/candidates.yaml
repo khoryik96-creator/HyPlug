@@ -493,12 +493,12 @@ paths:
       summary: Possible duplicates among all candidates, in pairs (1.192.0)
       description: >
         Candidates › Possible duplicates: pairs of candidates you may see that
-        look like one person, newest first (at most 200), each with why: the
-        same phone, email or LinkedIn profile, the same name or one at least
-        60% alike (as /similar), and the pairs the duplicate check put on the
-        list to review (the same phone with another name: via says how the
-        newer one came in). A pair someone said is not the same person never
-        comes back.
+        look like one person (at most 200), each with why, the surest first
+        and each kind newest first: the same phone, email or LinkedIn profile
+        (also the pairs the duplicate check put on the list to review, the
+        same phone or email with another name: via says how the newer one came
+        in), the same name, and one at least 60% alike (as /similar). A pair
+        someone said is not the same person never comes back.
       x-permission: candidates:merge
       responses:
         '200':

@@ -40,8 +40,10 @@ SELECT first_name, last_name, email, alt_email, phone, alt_phone, coalesce(app_l
 FROM candidate WHERE id = @id;
 
 -- Candidates › Possible duplicates (1.192.0, part 2): every pair of candidates
--- that look like one person, with why, newest first, leaving out pairs someone
--- said are not the same person. Row-level security leaves out candidates in
+-- that look like one person, with why, leaving out pairs someone said are not
+-- the same person: the surest first (a shared phone, email or profile, then the
+-- same name, then one alike: after a large import those alone would fill the
+-- list), each newest first. Row-level security leaves out candidates in
 -- the Bin (or merged away) and those the user may not see. The same phone
 -- (either of two), email (either of two, any case) or LinkedIn profile, or the
 -- same name (as SimilarCandidates normalises it), across everyone; a name at
@@ -83,7 +85,8 @@ FROM pairs p
 JOIN candidate ca ON ca.id = p.a
 JOIN candidate cb ON cb.id = p.b
 WHERE NOT EXISTS (SELECT 1 FROM candidate_not_duplicate n WHERE n.candidate_id = p.a AND n.other_id = p.b)
-ORDER BY greatest(ca.created_at, cb.created_at) DESC, p.a, p.b
+ORDER BY CASE WHEN p.reasons && ARRAY['same_phone', 'same_email', 'same_linkedin'] THEN 1 WHEN 'same_name' = ANY(p.reasons) THEN 2 ELSE 3 END,
+         greatest(ca.created_at, cb.created_at) DESC, p.a, p.b
 LIMIT 200;
 
 -- The % operator's threshold for CandidateDuplicatePairs (60%, as
