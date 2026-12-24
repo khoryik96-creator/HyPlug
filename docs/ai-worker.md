@@ -592,9 +592,9 @@ CV scoring does, a 0-100 rating with a note on each of six dimensions (skills,
 experience, industry, education, leadership, keywords; CV Studio's own names
 are understood too) and up to 3 strengths and gaps. It only reads the
 answer into the contract's shape (unknown verdicts and ratings skipped, scores
-such as "85/100" read and held to 0-100, values clipped,
-code fences and chatter around the JSON tolerated); an answer that is not the
-JSON asked for becomes a readable error, with its tokens still counted.
+such as "85/100" read and held to 0-100, values clipped); an answer that is
+not the JSON asked for (`providers/answers.py`, below) becomes a readable
+error, with its tokens still counted.
 
 Go trusts none of it (`matching/domain.go`): a requirement must quote the job
 text and a met or partly verdict must quote the CV (`platform/quote`, the
@@ -726,6 +726,25 @@ requests are sent again only on 429/529; provider error texts (which can echo
 part of a key) are replaced by fixed messages. See
 [features.md](features.md#35-ai-assistant-sidebar--off-until-an-ai-provider-is-set-up).
 
+DeepSeek renamed its fast model to `deepseek-flash` and takes the older names
+only for now, so both ways to it send the new name for an older one that a
+company saved or `HP_AI_MODEL` still has (`DEEPSEEK_RETIRED` in
+`providers/__init__.py`, 1.260.5); another server's own names are left alone.
+
+**An answer asked for as JSON** is read by one reader for every job,
+`providers/answers.py` (`read_object`, 1.260.5; `cvstudio.answer_json` is the
+same one, giving nothing instead of an error). It reads the object whatever
+stands around it: words before (a "{" in them too), a code fence, a line
+break written as it is inside a value, and a bracket too many at the end or
+more keys after it, which one of the models writes now and then on short
+answers. It never guesses: an answer cut off, not closed, broken inside,
+closed in the middle of a list, or given twice in different words is an
+error, and the job does what it does without an answer. Each job names the
+keys it asked for, first the one its answer is known by, which no object
+inside the answer has. A job never reads an AI's JSON in a way of its own;
+`ai/tests/test_job_answers.py` puts every such job through the same shapes:
+add a new one to its table.
+
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 
 A small sentence model (MongoDB's mdbr-leaf-ir, Apache 2.0, ONNX, 384
@@ -842,6 +861,16 @@ them and keeps an outcome only when the model is at least 45% sure and 15
 points ahead of the next, and only for a model read with the same meaning
 model (`model.WEIGHTS`, so a new one never mixes readings). The suggestion
 holds the outcome alone, for its asker, for an hour.
+
+**The AI's sort keeps every line it wrote** (`jobs/dictation_sort_answer.py`,
+1.260.5): these are a recruiter's notes, so a line in the wrong box is better
+than a line lost. `dictation.sort` reads its answer more loosely than the
+other jobs do: "other" written inside the sections, a section given as a list
+of points or called by its name on the page, a section of the AI's own, a key
+written twice, a point that lost its key, keys after the end or an answer in
+two halves are all kept, in their box when it is clear and else in Other
+notes. An answer cut off or broken is still an error. Go checks the numbers in
+Other notes as in every box (`Restore`), so nothing made up gets in.
 
 **The rough sort without the AI** (`meaning/rough_sort.py`): when
 `dictation.sort` for call notes cannot ask the AI (Go sends `rough` when the

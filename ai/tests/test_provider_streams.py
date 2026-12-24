@@ -301,7 +301,7 @@ def test_claude_streams_with_its_refusal_fallbacks() -> None:
 
 def test_deepseek_streams_and_is_tried_again_when_overloaded() -> None:
     busy = httpx2.Response(529, json={"type": "error", "error": {"type": "overloaded_error", "message": KEY}})
-    seen, client = recording(busy, messages_stream("deepseek-v4-flash"))
+    seen, client = recording(busy, messages_stream("deepseek-flash"))
     got: list[str] = []
     done = Messages("deepseek", KEY, "deepseek-chat", http_client=client, sleep=lambda s: None).stream(
         "s", "u", max_tokens=900, on_text=got.append

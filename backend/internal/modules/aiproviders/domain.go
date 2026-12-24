@@ -24,7 +24,7 @@ var Choices = append([]string{"server", "off"}, Providers...)
 
 // DefaultModels is the model each provider starts with (CV Studio's choices,
 // the newest at the time of writing).
-var DefaultModels = map[string]string{"deepseek": "deepseek-v4-flash", "claude": "claude-opus-5-5", "openai": "gpt-5.5", "qwen": "qwen-plus"}
+var DefaultModels = map[string]string{"deepseek": "deepseek-flash", "claude": "claude-opus-5-5", "openai": "gpt-5.5", "qwen": "qwen-plus"}
 
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$`)
 
@@ -50,9 +50,9 @@ func CheckInput(provider, model string, key *string) (_ string, _ *string, keyPr
 	model = strings.TrimSpace(model)
 	switch {
 	case keyInModel(model): // said without repeating it
-		errs.Add("model", "must be a model name, e.g. deepseek-v4-flash: an API key goes in the API key box")
+		errs.Add("model", "must be a model name, e.g. deepseek-flash: an API key goes in the API key box")
 	case !modelName.MatchString(model):
-		errs.Add("model", "must be a model name, e.g. deepseek-v4-flash")
+		errs.Add("model", "must be a model name, e.g. deepseek-flash")
 	}
 	if err := errs.Err(); err != nil {
 		return model, key, "", err

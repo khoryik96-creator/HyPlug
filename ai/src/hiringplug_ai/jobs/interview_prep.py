@@ -180,7 +180,7 @@ def _ask(payload: InterviewPrepWriteJob, deps: Deps) -> Completion:
 
 
 def _content(text: str) -> InterviewPrepContent:
-    answer = answer_json(text)
+    answer = answer_json(text, "softSkills", "technical", "summary", "focusAreas", "questionsToAsk")
     if answer is None:
         raise _FailedError("the AI's answer could not be read")
     return read(answer)

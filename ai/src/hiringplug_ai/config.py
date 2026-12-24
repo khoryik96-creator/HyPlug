@@ -127,7 +127,7 @@ def load_config(env: Mapping[str, str]) -> Config:
                 "HP_AI_PROVIDER_URL must be the provider's address, e.g. https://api.deepseek.com/v1"
             )
         if not ai_model:
-            problems.append("HP_AI_MODEL is required with an AI provider, e.g. deepseek-chat")
+            problems.append("HP_AI_MODEL is required with an AI provider, e.g. deepseek-flash")
 
     zone = env.get("HP_TIME_ZONE", "").strip() or "Asia/Kuala_Lumpur"
     try:

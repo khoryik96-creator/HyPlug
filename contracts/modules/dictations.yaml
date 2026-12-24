@@ -363,7 +363,7 @@ components:
       required: [key, text]
       properties:
         key: { type: string, maxLength: 100 }
-        text: { type: string, maxLength: 100000, description: "In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000)." }
+        text: { type: string, maxLength: 100000, description: "In the speaker's words or short notes: every line the AI wrote; a rough sort keeps every word, up to the call's 100,000." }
     DictationSortStatus:
       type: string
       enum: [sorting, done, failed]

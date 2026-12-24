@@ -1219,7 +1219,8 @@ the panel takes the whole width).
   (only the last four characters), never logged or audited, and opened only by
   the AI worker. The calls follow CV Studio's provider layer: Claude and
   DeepSeek through the Messages API (DeepSeek's Anthropic-compatible endpoint,
-  thinking off), ChatGPT through the Responses API, Qwen through Model
+  thinking off, its model by the name it has now, `deepseek-flash`, whichever
+  older one is saved: 1.260.5), ChatGPT through the Responses API, Qwen through Model
   Studio's OpenAI-compatible chat API (the international endpoint in
   Singapore, thinking off; keys from its international console); a request is sent again
   only on 429/529 (the provider did no work), never after an error that might
@@ -4055,7 +4056,8 @@ sourcers, hiring managers): speak instead of typing.
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
   reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
   back on the server; an answer that lost or invented a number is not used
-  (the notes stay as spoken). **Without the AI** (off, the month's or the
+  (the notes stay as spoken). Whatever the AI wrote that fits no box goes to
+  Other notes, never dropped (1.260.5). **Without the AI** (off, the month's or the
   feature's limit used, or the provider failing) call notes are still sorted,
   roughly and free (1.195.0): the meaning model in the AI worker puts each
   sentence, word for word as said, in the box nearest in meaning (a short

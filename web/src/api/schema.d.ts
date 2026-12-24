@@ -9001,7 +9001,7 @@ export interface components {
             provider: components["schemas"]["AiProviderChoice"];
         };
         AiProviderInput: {
-            /** @description e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus */
+            /** @description e.g. deepseek-flash, claude-opus-5-5, gpt-5.5, qwen-plus */
             model: string;
             /** @description Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT). */
             apiKey?: string;
@@ -12697,7 +12697,7 @@ export interface components {
         };
         DictationSortedText: {
             key: string;
-            /** @description In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000). */
+            /** @description In the speaker's words or short notes: every line the AI wrote; a rough sort keeps every word, up to the call's 100,000. */
             text: string;
         };
         /** @enum {string} */

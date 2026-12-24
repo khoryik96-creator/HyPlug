@@ -287,7 +287,7 @@ def read(
             return History(profile, 0)  # the rules' reading stands
         done, sure = before, frozenset()
     tokens, saved = done.input_tokens + done.output_tokens, len(sure)
-    answer = answer_json(done.text)
+    answer = answer_json(done.text, "jobs", "contacts", "industry")
     if answer:  # the name, email and phone it copied, compared with the rules' (no extra call)
         profile = cv_contacts.reconcile(profile, answer, text, sure)
     found = jobs(answer, text) if answer else []

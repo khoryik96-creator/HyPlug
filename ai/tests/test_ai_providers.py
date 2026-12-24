@@ -123,12 +123,12 @@ def test_claude_models_without_fallbacks_use_the_plain_api() -> None:
 
 
 def test_deepseek_uses_its_anthropic_endpoint_without_thinking() -> None:
-    seen, client = recording([message(model="deepseek-v4-flash")])
+    seen, client = recording([message(model="deepseek-flash")])
     Messages("deepseek", KEY, "deepseek-chat", http_client=client).complete("s", "u", max_tokens=900)
     [req] = seen
     assert str(req.url).startswith("https://api.deepseek.com/anthropic/v1/messages")
     body = json.loads(req.content)
-    assert body["model"] == "deepseek-v4-flash"  # the retired name is mapped
+    assert body["model"] == "deepseek-flash"  # the retired name is mapped
     assert body["thinking"] == {"type": "disabled"}
     assert body["max_tokens"] == 900
     assert "fallbacks" not in body
@@ -267,7 +267,7 @@ def test_chatgpt_failures(response: httpx.Response, wanted: str) -> None:
 
 
 def test_connect_builds_the_chosen_provider() -> None:
-    access = AiAccess(provider="deepseek", model="deepseek-v4-flash", sealedKey=SEALED)
+    access = AiAccess(provider="deepseek", model="deepseek-flash", sealedKey=SEALED)
     ai = connect(access, SECRET, 30)
     assert isinstance(ai, Messages)
     assert ai.provider == "deepseek"
