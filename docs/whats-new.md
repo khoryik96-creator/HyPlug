@@ -24,6 +24,11 @@ number is not the top one here.
 - Outlook: in the docked mail panel, the box behind an imported CV's green tick was cut off, with only the last word of the candidate's name to read. It now shows whole at any width, for the last file too and on a phone. So do Move to, More actions, the reactions and the names of the small buttons.
 - Pressing anywhere else, or Escape, closes these boxes. What to check: dock your mail, open an email whose CV you imported and press the tick; the whole name shows, and pressing it opens the candidate.
 
+## 1.261.7
+
+- An offer on a candidate's job is just the figure for your own reference: Mark as sent and Withdraw are gone. The pencil changes it, also on one marked as sent before. Entered on the wrong person? Press the pencil, then Remove offer.
+- An offer with an Answer by day now comes up in Today from 2 days before without being marked as sent, and on the job's board. It goes once the candidate is placed, rejected or withdrawn, or the job is filled or closed.
+
 ## 1.261.6
 
 - Edit profile on a candidate is short now: name, contact details, work authorization, notice period, current title, company and location. Industries, specialization, source, IT skills, certifications and tags are changed on the Details tab, one press each, saved at once.

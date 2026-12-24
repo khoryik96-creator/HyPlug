@@ -39,8 +39,6 @@ func TestApprovalPath(t *testing.T) {
 	assert.Equal(t, Sent, o.Status)
 	assert.Equal(t, "usr_hm", *o.DecidedBy, "approved by the approver")
 
-	_, problem = Edit(o, TermsPatch{Terms: apiconv.Change[*string]{Set: true, Value: ptr("x")}})
-	assert.Contains(t, problem, "withdraw it")
 	o, _ = Step(o, StepAccept, "usr_rec", false, true, now)
 	assert.Equal(t, Accepted, o.Status)
 	assert.Equal(t, now, *o.AnsweredAt)
@@ -61,4 +59,22 @@ func TestChangingAnApprovedOfferNeedsApprovalAgain(t *testing.T) {
 	assert.Empty(t, problem)
 	assert.Equal(t, Draft, o.Status)
 	assert.Nil(t, o.DecidedBy)
+}
+
+// The figure is the agency's own record: until it is answered it can be
+// corrected, also on an offer marked as sent before 1.261.7.
+func TestASentOfferCanBeCorrectedAnAnsweredOneCannot(t *testing.T) {
+	terms := TermsPatch{Terms: apiconv.Change[*string]{Set: true, Value: ptr("Medical")}}
+	o, problem := Edit(Offer{Status: Sent, SentAt: &now, DecidedBy: ptr("usr_owner"), DecidedAt: &now}, terms)
+	assert.Empty(t, problem)
+	assert.Equal(t, Offer{Status: Draft, Terms: ptr("Medical")}, o, "a plain figure again: not sent, not approved")
+
+	for status, says := range map[string]string{
+		Accepted: "An accepted offer cannot be changed.", Declined: "declined or removed: make a new one", Withdrawn: "declined or removed: make a new one",
+	} {
+		was := Offer{Status: status, AnsweredAt: &now}
+		after, problem := Edit(was, terms)
+		assert.Contains(t, problem, says)
+		assert.Equal(t, was, after, status)
+	}
 }

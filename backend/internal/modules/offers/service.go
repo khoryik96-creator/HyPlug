@@ -79,7 +79,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, appID string, t
 		q := store.New(tx)
 		row, err := q.InsertOffer(ctx, store.InsertOfferParams{ApplicationID: appID, StartDate: o.StartDate, ExpiresOn: o.ExpiresOn, OfferTerms: o.Terms})
 		if database.IsUniqueViolation(err, oneOpenOffer) {
-			return notAllowed("This application already has an open offer: change that one, or withdraw it first.")
+			return notAllowed("This application already has an open offer: change that one, or remove it first.")
 		}
 		if err != nil {
 			return err
@@ -222,12 +222,13 @@ func (s *Service) Decide(ctx context.Context, p authz.Principal, id string, vers
 	})
 }
 
-// List returns offers, newest first; their salaries only when asked for
+// List returns offers, newest first (answerFrom: only those still open, to be
+// answered by then or later); their salaries only when asked for
 // (includeSalary), and then counted as shown.
-func (s *Service) List(ctx context.Context, p authz.Principal, appID, status *string, includeSalary bool) ([]View, error) {
+func (s *Service) List(ctx context.Context, p authz.Principal, appID, status *string, answerFrom *time.Time, includeSalary bool) ([]View, error) {
 	var out []View
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		rows, err := store.New(tx).ListOffers(ctx, store.ListOffersParams{ApplicationID: appID, Status: status})
+		rows, err := store.New(tx).ListOffers(ctx, store.ListOffersParams{ApplicationID: appID, Status: status, AnswerFrom: answerFrom})
 		if err != nil {
 			return err
 		}

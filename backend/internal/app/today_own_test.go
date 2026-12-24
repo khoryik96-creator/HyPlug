@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,6 +167,69 @@ func TestTodayOfferSentByItsApproverIsTheirsToo(t *testing.T) {
 	assert.Equal(t, ends, todayTitles(a.today(owner.Token, ""))[api.TodayKindOfferEnds], "the owner sent it")
 	assert.Equal(t, ends, todayTitles(a.today(rec.Token, ""))[api.TodayKindOfferEnds], "on the recruiter's job, made by them")
 	assert.Empty(t, a.today(ben.Token, "").Items)
+}
+
+// An offer's Answer by day reaches the Today list whether or not anyone
+// marked it as sent (1.261.7: no page does), until the candidate is placed or
+// out of the running, or the job has ended. Changing the day brings a done
+// row back.
+func TestTodayOfferEndsWithoutBeingSent(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, rec := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	kl, err := time.LoadLocation("Asia/Kuala_Lumpur")
+	require.NoError(t, err)
+	day := func(n int) string { return time.Now().In(kl).AddDate(0, 0, n).Format(time.DateOnly) }
+	company := a.createCompany(rec, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "Accountant"})
+	apps, made := map[string]api.Application{}, map[string]api.Offer{}
+	offer := func(name string, more map[string]any) {
+		first, last, _ := strings.Cut(name, " ")
+		app := a.addToJob(rec, job.Id, a.createCandidate(rec, map[string]any{"firstName": first, "lastName": last}).Id)
+		o := a.offer(http.MethodPost, "/v1/applications/"+app.Id+"/offers", rec, more, http.StatusCreated)
+		app.Version++ // making the offer moved it
+		apps[first], made[first] = app, o
+	}
+	terms := func(n int) map[string]any {
+		return map[string]any{"expiresOn": day(n), "startDate": "2027-02-01", "salary": map[string]any{"amount": "10150.00", "currency": "MYR", "period": "month"}}
+	}
+	offer("Dana Lim", map[string]any{"expiresOn": day(1)})
+	offer("Arif Rahman", terms(0))
+	offer("Mei Tan", terms(2))
+	offer("Farah Aziz", terms(3))
+	for _, first := range []string{"Arif", "Mei"} { // one waits for approval, one is approved
+		o := a.offer(http.MethodPost, "/v1/offers/"+made[first].Id+"/steps", rec, map[string]any{"version": made[first].Version, "step": "request_approval"}, http.StatusOK)
+		if first == "Mei" {
+			a.offer(http.MethodPost, "/v1/offers/"+o.Id+"/decision", owner, map[string]any{"version": o.Version, "approve": true}, http.StatusOK)
+		}
+	}
+	ends := func(name, when string) string {
+		return name + "'s offer for Accountant · Northwind Trading Sdn Bhd ends " + when
+	}
+	rows := func() []string { return todayTitles(a.today(rec, ""))[api.TodayKindOfferEnds] }
+	assert.ElementsMatch(t, []string{ends("Arif Rahman", "today"), ends("Dana Lim", "tomorrow"), ends("Mei Tan", "in 2 days")}, rows(), "3 days is not yet")
+	assert.Empty(t, todayTitles(a.today(owner, ""))[api.TodayKindOfferEnds], "on the recruiter's job, made by them")
+
+	// Done, and the day changed: back.
+	for _, it := range a.today(rec, "").Items {
+		if it.Refs.OfferId != nil && *it.Refs.OfferId == made["Dana"].Id {
+			assert.Equal(t, "Offer made just now", it.Why)
+			a.pressDone(rec, it)
+		}
+	}
+	assert.NotContains(t, rows(), ends("Dana Lim", "tomorrow"))
+	a.offer(http.MethodPatch, "/v1/offers/"+made["Dana"].Id, rec, map[string]any{"version": made["Dana"].Version, "expiresOn": day(2)}, http.StatusOK)
+	assert.Contains(t, rows(), ends("Dana Lim", "in 2 days"))
+
+	// Placed, turned down, and the job closed.
+	a.placement(http.MethodPost, "/v1/applications/"+apps["Arif"].Id+"/placement", rec, map[string]any{"startDate": "2027-02-01"}, http.StatusCreated)
+	require.Equal(t, http.StatusOK, a.move(rec, apps["Mei"], map[string]any{"stage": "withdrawn", "reason": "accepted_other_offer"}).Status)
+	assert.Equal(t, []string{ends("Dana Lim", "in 2 days")}, rows())
+	todaySQL(t, `UPDATE job_order SET status = 'on_hold' WHERE id = $1`, job.Id)
+	assert.Len(t, rows(), 1, "on hold: they may still answer")
+	todaySQL(t, `UPDATE job_order SET status = 'closed' WHERE id = $1`, job.Id)
+	assert.Empty(t, rows())
 }
 
 // A lead's follow-ups are on the Today of who follows it up: who marked it

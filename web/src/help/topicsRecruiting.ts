@@ -259,8 +259,8 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
   {
     id: "offers-placements",
     title: "Offers, placements and invoices",
-    summary: "Make an offer, record the placement and its fee, and send the invoice.",
-    words: "offer approve approval placement placed fee invoice billing guarantee replacement retainer paid overdue po terms of business sst",
+    summary: "Keep the offered salary on record, record the placement and its fee, and send the invoice.",
+    words: "offer remove withdraw approve approval placement placed fee invoice billing guarantee replacement retainer paid overdue po terms of business sst",
     needs: ["offers:read", "placements:read"],
     links: [{ label: "Placements", href: "#/placements" }, { label: "Invoicing", href: "#/invoicing" }],
     sections: [
@@ -268,9 +268,9 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "Offers",
         needs: ["offers:read"],
         points: [
-          "On a candidate's job (from submitted on), Make offer drafts the salary, start date, the day to answer by and other terms.",
-          "Recruiters ask for approval; owners, admins and hiring managers approve it or send it back. Offers waiting for their approval show in their Dashboard's Today list.",
-          "Then mark it sent, and accepted or declined.",
+          "On a candidate's job (from submitted on), Make offer keeps the salary, start date, the day to answer by and other terms, as your agency's own record: HyPlug sends it to nobody. The pencil changes it; Remove offer, in the same form, takes away one entered on the wrong person.",
+          "Recruiters can ask for approval; owners, admins and hiring managers approve it or send it back. Offers waiting for their approval show in their Dashboard's Today list.",
+          "An offer with an Answer by day shows in your Today list from 2 days before, until the candidate is placed, rejected or withdrawn. When they accept, press Record placement.",
         ],
       },
       {

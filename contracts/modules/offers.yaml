@@ -1,25 +1,28 @@
-# Module contract: offers (the terms offered to a candidate, approved before
-# they go out, and the candidate's answer).
+# Module contract: offers (the agency's own record of what a candidate is
+# offered, with an approval where one is asked for).
 # See contracts/README.md for the format.
 # The offered salary is sensitive: its own permissions, and the database
 # (row-level security) hides it from everyone else.
 x-module:
   name: offers
   description: >
-    An offer on an application: salary, start date, when it expires and other
-    terms. Those who may approve offers send them straight away; others ask
-    for approval first, and someone else approves (or sends it back). Then
-    the offer is sent and the candidate accepts or declines. Making an offer
-    moves the application to the offer stage.
+    The agency's own record of what a candidate is offered for a job: salary,
+    start date, the day to answer by and other terms. HyPlug sends it to
+    nobody. Making an offer moves the application to the offer stage; it can
+    be changed or removed until it is answered. Who may approve offers needs
+    no approval; others can ask for it, and someone else approves the offer
+    or sends it back. Marking an offer as sent and recording the answer are
+    steps for outside programs: HyPlug's pages mark none as sent (1.261.7)
+    and only ask the answer of those marked before.
   permissions:
     offers:read:
       description: View offers (the salary needs offers.salary:read).
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
     offers:manage:
-      description: Make and change offers, ask for approval, send them and record the answer.
+      description: Make, change and remove offers, and ask for their approval.
       roles: [owner, admin, recruiter]
     offers:approve:
-      description: Approve offers (or send them back), and send offers without asking.
+      description: Approve the offers others ask approval for, or send them back. Their own offers need no approval.
       roles: [owner, admin, hiring_manager]
     offers.salary:read:
       description: See the salary offered.
@@ -43,6 +46,12 @@ paths:
       parameters:
         - { name: applicationId, in: query, required: false, schema: { $ref: '#/components/schemas/ApplicationId' } }
         - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/OfferStatus' } }
+        - name: answerFrom
+          in: query
+          description: >
+            Only offers still open (draft, waiting for approval, approved or
+            sent) to be answered by this day or a later one.
+          schema: { type: string, format: date }
         - name: includeSalary
           in: query
           description: >
@@ -66,7 +75,7 @@ paths:
     post:
       operationId: createOffer
       tags: [offers]
-      summary: Draft an offer for an application (moves it to the offer stage)
+      summary: Make an offer for an application, as a draft (moves it to the offer stage)
       description: "`salary` needs offers.salary:update."
       x-permission: offers:manage
       requestBody:
@@ -92,8 +101,9 @@ paths:
     patch:
       operationId: updateOffer
       tags: [offers]
-      summary: Change an offer's terms (an offer waiting for approval or approved goes back to draft)
+      summary: Change an offer's terms (one waiting for approval, approved or sent is a draft again)
       description: >
+        An accepted, declined or withdrawn offer cannot be changed.
         Fields left out stay as they are. `salary` needs offers.salary:update.
         The offer comes back with its salary only when this change set it
         (otherwise null: read it with GET /v1/offers and includeSalary).
@@ -124,7 +134,9 @@ paths:
       tags: [offers]
       summary: Move an offer on (ask for approval, send, record the answer, withdraw)
       description: >
-        Sending without approval needs offers:approve. The offer comes back
+        withdraw is Remove offer on HyPlug's pages. send only marks the offer
+        as sent: HyPlug sends nothing. Sending without approval needs
+        offers:approve. The offer comes back
         without its salary (null: read it with GET /v1/offers and includeSalary).
       x-permission: offers:manage
       requestBody:
@@ -198,8 +210,9 @@ components:
       type: string
       description: >
         draft → pending_approval → approved → sent → accepted or declined;
-        approvers send a draft straight away; withdrawn at any point before
-        the answer.
+        approvers mark a draft as sent straight away; withdrawn (removed) at
+        any point before the answer. On HyPlug's pages an offer stays a draft,
+        or approved (1.261.7).
       enum: [draft, pending_approval, approved, sent, accepted, declined, withdrawn]
     OfferRestrictedField:
       type: string
