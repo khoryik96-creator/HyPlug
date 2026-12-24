@@ -132,7 +132,8 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
     amount: offer?.salary?.amount ?? "", currency: offer?.salary?.currency ?? "MYR", period: offer?.salary?.period ?? "month",
     startDate: offer?.startDate ?? "", expiresOn: offer?.expiresOn ?? "", terms: offer?.terms ?? "",
   });
-  const saved = async () => {
+  /** Reads the offers again, then closes: the card shows, and its pencil opens, what is saved now (also a teammate's change). */
+  const readAgain = async () => {
     await queryClient.invalidateQueries({ queryKey: offersKey });
     await queryClient.invalidateQueries({ queryKey: ["applications"] }); // a new offer moves the stage to offer
     onDone();
@@ -159,13 +160,13 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
       }));
     },
     onMutate: () => { remove.reset(); },
-    onSuccess: saved,
+    onSuccess: readAgain,
   });
   const remove = useMutation({
     mutationFn: async (id: string) =>
       unwrap(await api.POST("/v1/offers/{offerId}/steps", { params: { path: { offerId: id } }, body: { version: opened.version, step: "withdraw" } })),
     onMutate: () => { save.reset(); },
-    onSuccess: saved,
+    onSuccess: readAgain,
   });
   const busy = save.isPending || remove.isPending;
   const errors = fieldErrors(save.error);
@@ -190,7 +191,7 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
       <Field label="Answer by"><input type="date" value={form.expiresOn} onChange={set("expiresOn")} /></Field>
       <label className="field full">Other terms<textarea rows={3} value={form.terms} onChange={set("terms")} /></label>
       {undone && <p className="full warning">Once changed, the offer is no longer {undone}{asksAgain && ": ask for approval again"}.</p>}
-      <SaveError error={save.error ?? remove.error} shown={["salary.amount"]} onReload={onDone} />
+      <SaveError error={save.error ?? remove.error} shown={["salary.amount"]} onReload={() => { void readAgain(); }} />
       <div className="row full">
         <button type="submit" disabled={busy}>{offer ? "Save" : "Save offer"}</button>
         <button type="button" className="link" onClick={onCancel ?? onDone}>Cancel</button>

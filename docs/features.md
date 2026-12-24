@@ -3308,7 +3308,8 @@ the ad you are viewing, and AI-suggested titles.
   candidate's status, Looking out, Passive, Placed or Not looking, as on their
   page; grey when not set), the candidate's current
   title, days in the stage (amber after 7, red after 14), their next
-  interview, else the day their offer is to be answered by (from today on). **Choose: All | None**
+  interview, else the day their offer is to be answered by (from today on; not on a job
+  filled or closed). **Choose: All | None**
   picks the whole board; a column's count picks that column.
 - **One email to many, each their own copy** ✅: tick candidates (the
   candidates list), or contacts (the contacts list, or a
@@ -4737,8 +4738,8 @@ scrolled sideways.
   salary; automatic emails and invoices; the system), what a person just
   typed in (saving a salary, creating an offer or a placement, or a change
   that set its salary), what never carries the salary: lists that do not ask
-  for it (offers sent on the dashboard and pipeline, checking whether an
-  offer is open, the placements dashboard), an offer or placement sent back
+  for it (offers to be answered soon, on the dashboard and pipeline, checking
+  whether an offer is open, the placements dashboard), an offer or placement sent back
   after a change that did not set its salary (moving it on, approving it,
   choosing who is invoiced, sending the invoice), opening the email composer
   or choosing a shortlist's candidates, an invoice's status read while

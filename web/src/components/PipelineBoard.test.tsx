@@ -288,11 +288,12 @@ it("flags who waits too long, the next interview and an offer's deadline, sent o
   const meeting = { ...siti, id: "appl_meet", candidateId: "cand_meet", candidateName: "Mei Lim", stage: "interview" as const, stageChangedAt: days(8) };
   const offered = { ...siti, id: "appl_offer", candidateId: "cand_offer", candidateName: "Aina Liyana", stage: "offer" as const, stageChangedAt: days(2) };
   const placed = { ...offered, id: "appl_placed", candidateId: "cand_placed", candidateName: "Mei Tan", stage: "placed" as const };
+  const ended = { ...offered, id: "appl_ended", candidateId: "cand_ended", candidateName: "Arif Rahman", jobStatus: "closed" as const };
   const at = new Date(Date.now() + 2 * 86_400_000).toISOString();
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/interviews" ? { items: [{ applicationId: "appl_meet", startsAt: at, status: "scheduled" }, { applicationId: "appl_meet", startsAt: at.replace(/^\d{4}/, "2099"), status: "scheduled" }] }
-      : path === "/v1/offers" ? { items: ["appl_offer", "appl_placed"].map((applicationId) => ({ applicationId, expiresOn: tomorrow, status: "draft" })) }
-        : { items: [stale, meeting, offered, placed] },
+      : path === "/v1/offers" ? { items: ["appl_offer", "appl_placed", "appl_ended"].map((applicationId) => ({ applicationId, expiresOn: tomorrow, status: "draft" })) }
+        : { items: [stale, meeting, offered, placed, ended] },
   ))) as never);
   renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate permissions={["pipeline:read", "interviews:read", "offers:read"]} />);
   await screen.findByRole("link", { name: "Siti Aisyah" });
@@ -300,6 +301,7 @@ it("flags who waits too long, the next interview and an offer's deadline, sent o
   expect(within(cardOf("Mei Lim")).getByText("8d").className).toBe("chip amber");
   expect(await within(cardOf("Aina Liyana")).findByText("answer by tomorrow")).toBeTruthy();
   expect(within(cardOf("Mei Tan")).queryByText("answer by tomorrow"), "placed: nothing to answer").toBeNull();
+  expect(within(cardOf("Arif Rahman")).queryByText("answer by tomorrow"), "the job is closed").toBeNull();
   expect(get).toHaveBeenCalledWith("/v1/offers", { params: { query: { answerFrom: new Intl.DateTimeFormat("en-CA").format(new Date()) } } });
   const chips = cardOf("Mei Lim").querySelectorAll(".chip.cal");
   expect(chips).toHaveLength(1); // the next one only
