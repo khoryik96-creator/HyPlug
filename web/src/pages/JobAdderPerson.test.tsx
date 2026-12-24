@@ -114,6 +114,12 @@ describe("a JobAdder archive page", () => {
     expect((await screen.findByRole("status")).textContent).toContain("Added as a new candidate. 3 notes and 2 CVs brought in. Their 1 other JobAdder record came in with them, as the same candidate.");
   });
 
+  it("says so too of someone with their email and another name", async () => {
+    serve(aina({ inHyplug: { candidateId: "cand_5", candidateName: "Mei Tan", by: "email", possible: true } }));
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
+    expect((await screen.findByText(/^Possible match/)).textContent).toBe("Possible match (same email, another name): Mei Tan");
+  });
+
   it("links to the candidate once they were brought in", async () => {
     serve(aina({ candidateId: "cand_9", broughtAt: "2026-12-10T00:00:00Z" }));
     renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);

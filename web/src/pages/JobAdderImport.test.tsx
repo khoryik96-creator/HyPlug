@@ -71,6 +71,7 @@ describe("Settings › JobAdder import", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
     renderWithClient(<JobAdderImport />);
     const live = await screen.findByRole("region", { name: "Make it live" });
+    expect(within(live).getByRole("link", { name: "JobAdder archive" }).getAttribute("href")).toBe("#/jobadder"); // people come in from there
     fireEvent.click(within(live).getByRole("button", { name: "Sort contacts" }));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
     expect(sentBody(post, 0)).toEqual({ action: "score_contacts" });

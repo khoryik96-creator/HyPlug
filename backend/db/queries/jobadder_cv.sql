@@ -16,11 +16,12 @@ WHERE p.id IN (SELECT q.id FROM jobadder_person q WHERE q.candidate_id IS NULL A
 ORDER BY p.id, f.id;
 
 -- Those the paid AI may read, the most recently active in JobAdder first:
--- everyone still in the archive with files of their own that it has not read.
+-- everyone still in the archive with a résumé of their own (no larger than
+-- HyPlug takes) that it has not read.
 -- name: JobadderPeopleForAI :many
 SELECT p.id FROM jobadder_person p LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
 WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND (r.person_id IS NULL OR r.ai_answers = '[]'::jsonb)
-  AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL)
+  AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL AND f.is_resume AND f.size_bytes <= @max_bytes::bigint)
 ORDER BY p.last_active_at DESC NULLS LAST, p.id;
 
 -- JobadderPeopleToRead for these people.
@@ -90,13 +91,15 @@ WHERE r.person_id = ANY(@person_ids::text[]) AND r.status = 'read' AND r.profile
 -- name: DeleteJobadderCvFixesOfPeople :exec
 DELETE FROM jobadder_cv_fix WHERE person_id = ANY(@person_ids::text[]);
 
--- How far the check is: people still in the archive, those with a file of
--- their own, and their readings by status.
+-- How far the check is: people still in the archive, those with a résumé of
+-- their own it can read (no larger than HyPlug takes), and their readings by
+-- status.
 -- name: JobadderCvCounts :one
 SELECT
   (SELECT count(*) FROM jobadder_person p WHERE p.candidate_id IS NULL AND p.erased_at IS NULL)::int AS people,
   (SELECT count(*) FROM jobadder_person p WHERE p.candidate_id IS NULL AND p.erased_at IS NULL
-     AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL))::int AS with_files,
+     AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL AND f.is_resume
+       AND f.size_bytes <= @max_bytes::bigint))::int AS with_resume,
   (SELECT count(*) FROM jobadder_cv_reading r JOIN jobadder_person p ON p.id = r.person_id
      WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND r.status = 'read')::int AS read,
   (SELECT count(*) FROM jobadder_cv_reading r JOIN jobadder_person p ON p.id = r.person_id
@@ -206,5 +209,6 @@ UPDATE jobadder_cv_reading c SET ai_tokens_held = 0 WHERE c.person_id = @person_
 SELECT
   (SELECT count(*) FROM jobadder_person p LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
      WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND (r.person_id IS NULL OR r.ai_answers = '[]'::jsonb)
-       AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL))::int AS people,
+       AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL AND f.is_resume
+         AND f.size_bytes <= @max_bytes::bigint))::int AS people,
   (SELECT coalesce(avg(length(t.text)), 0) FROM (SELECT text FROM jobadder_cv_reading WHERE text IS NOT NULL LIMIT 500) t)::int AS text_length;

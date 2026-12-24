@@ -208,3 +208,30 @@ func TestSameName(t *testing.T) {
 		assert.False(t, SameName(c[1], c[0]), "%q and %q (the other way)", c[1], c[0])
 	}
 }
+
+// Two with one email address or LinkedIn profile: the address already says
+// they may be one, so only a name that is clearly another's says they are not.
+func TestAnotherName(t *testing.T) {
+	for _, c := range [][2]string{
+		{"Ben Lim", "Benjamin Lim"},               // a short form
+		{"Alex Tan Wei Jie", "Alexander Tan"},     // and one left out
+		{"Siti", "Siti Aminah binti Ahmad"},       // a common first part alone
+		{"M. F. Hassan", "Muhammad Farid Hassan"}, // initials
+		{"mei tan", "TAN Mei Ling"},               // order and case
+		{"", "Mei Tan"}, {"Mei Tan", " . "},       // not known
+	} {
+		assert.False(t, AnotherName(c[0], c[1]), "%q and %q", c[0], c[1])
+		assert.False(t, AnotherName(c[1], c[0]), "%q and %q (the other way)", c[1], c[0])
+	}
+	for _, c := range [][2]string{
+		{"Arif Rahman", "Mei Tan"},           // an office's address
+		{"Mei Tan", "Arif Tan"},              // a family's
+		{"Farid Hassan", "Farida Hassan"},    // brother and sister
+		{"Ismail", "Ahmad bin Ismail"},       // father and son
+		{"Aina Rahman", "Nurul Aina Hashim"}, // one name in common
+		{"Tan Mei Ling", "Tan Mei Fong"},     // sisters
+	} {
+		assert.True(t, AnotherName(c[0], c[1]), "%q and %q", c[0], c[1])
+		assert.True(t, AnotherName(c[1], c[0]), "%q and %q (the other way)", c[1], c[0])
+	}
+}

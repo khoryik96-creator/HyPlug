@@ -131,7 +131,7 @@ func (q *Queries) GetJobadderCompensation(ctx context.Context, personID string) 
 }
 
 const getJobadderFile = `-- name: GetJobadderFile :one
-SELECT f.id, f.tenant_id, f.source_key, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.sha256, f.storage_key, f.meta, f.import_id, f.imported_at FROM jobadder_file f
+SELECT f.id, f.tenant_id, f.source_key, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.sha256, f.storage_key, f.meta, f.import_id, f.imported_at, f.is_resume FROM jobadder_file f
 WHERE f.id = $1
   AND (f.person_id = $2::text
     OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = $2::text))
@@ -159,6 +159,7 @@ func (q *Queries) GetJobadderFile(ctx context.Context, arg GetJobadderFileParams
 		&i.Meta,
 		&i.ImportID,
 		&i.ImportedAt,
+		&i.IsResume,
 	)
 	return i, err
 }
@@ -452,6 +453,60 @@ func (q *Queries) JobadderFilesToErase(ctx context.Context, personIds []string) 
 	return items, nil
 }
 
+const jobadderImportGoing = `-- name: JobadderImportGoing :one
+SELECT (EXISTS (SELECT 1 FROM jobadder_transfer_run WHERE status IN ('queued', 'running'))
+  OR EXISTS (SELECT 1 FROM pg_catalog.pg_locks l CROSS JOIN (SELECT hashtextextended('hp.jobadder-import:' || app_current_tenant(), 0) AS key) k
+    WHERE l.locktype = 'advisory' AND l.mode = 'ExclusiveLock' AND l.granted AND l.objsubid = 1
+      AND l.database = (SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname = current_database())
+      AND l.classid::bigint = ((k.key >> 32) & 4294967295) AND l.objid::bigint = (k.key & 4294967295)))::boolean AS going
+`
+
+// Whether an import, sorting or release is queued or under way: one asked for
+// on the page or by MigratorX, or one of hp's commands on the server, seen by
+// the import's lock (import_stage.go; only looked at, so that one about to
+// start is not turned away).
+func (q *Queries) JobadderImportGoing(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, jobadderImportGoing)
+	var going bool
+	err := row.Scan(&going)
+	return going, err
+}
+
+const jobadderImportNow = `-- name: JobadderImportNow :one
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('hp.jobadder-people:' || app_current_tenant(), 0))::boolean AS free,
+  EXISTS (SELECT 1 FROM jobadder_transfer_run t WHERE t.action = 'import' AND t.status IN ('queued', 'running'))::boolean AS coming,
+  coalesce((SELECT CASE WHEN i.people_in_at IS NULL AND i.finished_at IS NULL THEN i.id END FROM jobadder_import i
+    WHERE i.snapshot <> 'hp jobadder-release' ORDER BY i.id DESC LIMIT 1), '')::text AS unfinished
+`
+
+type JobadderImportNowRow struct {
+	Free       bool
+	Coming     bool
+	Unfinished string
+}
+
+// Whether an import writes people, their notes or files now (free: none; and
+// none starts to before this transaction ends), whether one was asked for on
+// the page or by MigratorX and is not done, and the last import when it
+// stopped before everyone's were in (else empty; a release, which has a row
+// here too, writes no people).
+func (q *Queries) JobadderImportNow(ctx context.Context) (JobadderImportNowRow, error) {
+	row := q.db.QueryRow(ctx, jobadderImportNow)
+	var i JobadderImportNowRow
+	err := row.Scan(&i.Free, &i.Coming, &i.Unfinished)
+	return i, err
+}
+
+const jobadderImportPeopleIn = `-- name: JobadderImportPeopleIn :exec
+UPDATE jobadder_import SET people_in_at = now() WHERE id = $1
+`
+
+// Everyone's notes and files are in (importing.go).
+func (q *Queries) JobadderImportPeopleIn(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, jobadderImportPeopleIn, id)
+	return err
+}
+
 const jobadderInvoicesByJobadderIDs = `-- name: JobadderInvoicesByJobadderIDs :many
 SELECT id, jobadder_id, record_sha256, job_order_id FROM jobadder_invoice WHERE jobadder_id = ANY($1::text[])
 `
@@ -636,6 +691,76 @@ func (q *Queries) JobadderPeopleIDs(ctx context.Context, jobadderIds []string) (
 	return items, nil
 }
 
+const jobadderPeopleLike = `-- name: JobadderPeopleLike :many
+WITH their AS MATERIALIZED (
+  SELECT ARRAY(SELECT app_jobadder_phone_key(x) FROM unnest($3::text[]) x) AS phone_keys
+), by_cv AS MATERIALIZED (
+  SELECT f.person_id, f.field FROM jobadder_cv_fix f
+  WHERE f.state = 'accepted' AND ((f.field = 'email' AND lower(f.cv_value) = ANY($1::text[]))
+    OR (f.field = 'phone' AND app_jobadder_phone_key(f.cv_value) = ANY((SELECT phone_keys FROM their)::text[])))
+)
+SELECT p.id, p.jobadder_id, p.first_name, p.last_name, p.email, p.phone, p.mobile, p.linkedin_key,
+  (coalesce(p.email_key = ANY($1::text[]), false) OR coalesce(p.linkedin_key = nullif($2::text, ''), false)
+    OR p.id IN (SELECT person_id FROM by_cv WHERE field = 'email'))::boolean AS by_address
+FROM jobadder_person p
+WHERE p.candidate_id IS NULL AND p.erased_at IS NULL
+  AND (p.email_key = ANY($1::text[]) OR p.linkedin_key = nullif($2::text, '')
+    OR p.phone_key = ANY((SELECT phone_keys FROM their)::text[]) OR p.mobile_key = ANY((SELECT phone_keys FROM their)::text[])
+    OR p.id = ANY(ARRAY(SELECT person_id FROM by_cv)))
+ORDER BY p.id LIMIT 1000
+`
+
+type JobadderPeopleLikeParams struct {
+	Emails  []string
+	Profile string
+	Phones  []string
+}
+
+type JobadderPeopleLikeRow struct {
+	ID          string
+	JobadderID  string
+	FirstName   string
+	LastName    string
+	Email       *string
+	Phone       *string
+	Mobile      *string
+	LinkedinKey *string
+	ByAddress   bool
+}
+
+// Those still in the archive with one of a candidate's emails or their
+// LinkedIn profile (by_address), or one of their phones, in JobAdder or
+// accepted from their CV (the names are compared in Go).
+func (q *Queries) JobadderPeopleLike(ctx context.Context, arg JobadderPeopleLikeParams) ([]JobadderPeopleLikeRow, error) {
+	rows, err := q.db.Query(ctx, jobadderPeopleLike, arg.Emails, arg.Profile, arg.Phones)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderPeopleLikeRow
+	for rows.Next() {
+		var i JobadderPeopleLikeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobadderID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+			&i.Phone,
+			&i.Mobile,
+			&i.LinkedinKey,
+			&i.ByAddress,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderPeopleOfCandidate = `-- name: JobadderPeopleOfCandidate :many
 SELECT id FROM jobadder_person WHERE candidate_id = $1::text
 `
@@ -666,8 +791,8 @@ func (q *Queries) JobadderPeopleOfCandidate(ctx context.Context, candidateID str
 const jobadderPersonFiles = `-- name: JobadderPersonFiles :many
 SELECT f.id, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.meta, f.storage_key, f.imported_at
 FROM jobadder_file f
-WHERE f.person_id = $1::text
-   OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = $1::text)
+WHERE f.id IN (SELECT o.id FROM jobadder_file o WHERE o.person_id = $1::text
+  UNION ALL SELECT o.id FROM jobadder_note_person l JOIN jobadder_file o ON o.note_id = l.note_id WHERE l.person_id = $1::text)
 ORDER BY f.person_id IS NULL, f.file_name, f.id
 `
 
@@ -683,7 +808,9 @@ type JobadderPersonFilesRow struct {
 	ImportedAt  time.Time
 }
 
-// A person's files and their notes' files (the reader's documents:read decides).
+// A person's files and their notes' files (the reader's documents:read
+// decides). Each half reads its own index: an OR of the two read every file
+// of the archive for each person (140 ms of 80,000's, 1.262.0).
 func (q *Queries) JobadderPersonFiles(ctx context.Context, personID string) ([]JobadderPersonFilesRow, error) {
 	rows, err := q.db.Query(ctx, jobadderPersonFiles, personID)
 	if err != nil {

@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Schemas } from "../api/client";
-import { failure, ok, renderWithClient } from "../test-utils";
+import { api, type Permission, type Schemas } from "../api/client";
+import { failure, ok, RECRUITER, renderWithClient } from "../test-utils";
+import { plan } from "../components/jobadder/bringEveryoneFixtures";
 import { BringMany } from "../components/jobadder/BringMany";
+import { resolve } from "../routes";
 import { JobAdderArchive } from "./JobAdderArchive";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -121,5 +123,29 @@ describe("more ticked than one bring-in takes (1.206.2)", () => {
     expect(screen.getByRole("alert").textContent).toBe("At most 200 at once: untick 3.");
     fireEvent.click(bring);
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("Bring in everyone (1.262.0)", () => {
+  const all = (permissions: Permission[]) => {
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/jobadder/bring-all" ? { run: null } : path === "/v1/jobadder/bring-all/plan" ? plan() : { items: [NURUL], more: false, next: null }))) as never);
+    renderWithClient(<>{resolve("#/jobadder", permissions).route.render({ permissions } as never)}</>);
+    return get;
+  };
+
+  it("is offered to owners and admins, apart from the two buttons of 200", async () => {
+    all([...RECRUITER, "jobadder.bring_all:manage"]);
+    const offer = await screen.findByRole("button", { name: "Bring in everyone (5,995)" });
+    expect(within(screen.getByRole("region", { name: "Bring in everyone" })).getAllByRole("button")).toEqual([offer]);
+    expect(screen.getByRole("button", { name: "Bring in all matching (up to 200)" })).toBeTruthy();
+  });
+
+  it("is not shown to anyone else, and their browser never asks about it", async () => {
+    const get = all(RECRUITER);
+    expect(await screen.findByRole("link", { name: "Nurul Aina Rahman" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bring in all matching (up to 200)" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Bring in everyone" })).toBeNull();
+    expect(get.mock.calls.filter((c) => String(c[0]).includes("bring-all"))).toEqual([]);
   });
 });

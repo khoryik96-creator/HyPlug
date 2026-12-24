@@ -2,9 +2,10 @@ package app_test
 
 // Who JobAdder archive people are in HyPlug before anyone brings them in
 // (1.205.0): the archive's list says "Already in HyPlug" by the one
-// duplicate check's rules (the same email or LinkedIn profile, or the same
-// phone and a name that agrees) or "Possible match" (the same phone, another
-// name), with a filter; JobAdder's own duplicates (two ids, one person) show
+// duplicate check's rules (the same email or LinkedIn profile, unless the name
+// is clearly another, or the same phone and a name that agrees) or "Possible
+// match" (one of them with another name; jobadder_bring_who_test.go), with a
+// filter; JobAdder's own duplicates (two ids, one person) show
 // as one group and come in as one candidate; and bulk Bring into HyPlug
 // brings many at once on the job queue, as the user, refusing only what
 // their role may not do. Made-up data only.
@@ -56,7 +57,7 @@ func TestTheArchiveListSaysWhoIsInHyPlugAlready(t *testing.T) {
 	a := newTestApp(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleViewer)
 	recruiter, viewer := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleViewer].Token
-	nurul := a.createCandidate(recruiter, map[string]any{"firstName": "Nurul", "lastName": "Aina", "email": "aina.rahman@example.test"})
+	nurul := a.createCandidate(recruiter, map[string]any{"firstName": "Nurul Aina", "lastName": "Rahman", "email": "aina.rahman@example.test"})
 	ahmad := a.createCandidate(recruiter, map[string]any{"firstName": "Ahmad", "lastName": "Fauzi", "phone": "+60322223388"})
 	farid := a.createCandidate(recruiter, map[string]any{"firstName": "Farid", "lastName": "I.", "linkedinUrl": "https://www.linkedin.com/in/farid-ismail-123"})
 	siti := a.createCandidate(recruiter, map[string]any{"firstName": "Siti", "lastName": "Nurhaliza", "phone": "019-876 5432"})
@@ -73,7 +74,7 @@ func TestTheArchiveListSaysWhoIsInHyPlugAlready(t *testing.T) {
 			seen[p.FullName] = p.InHyplug.MustGet()
 		}
 	}
-	assert.Equal(t, api.JobadderMatch{CandidateId: nurul.Id, CandidateName: "Nurul Aina", By: "email"}, seen["Aina Rahman"], "the same email, any case")
+	assert.Equal(t, api.JobadderMatch{CandidateId: nurul.Id, CandidateName: "Nurul Aina Rahman", By: "email"}, seen["Aina Rahman"], "the same email, any case, and a name that does not differ")
 	assert.Equal(t, api.JobadderMatch{CandidateId: farid.Id, CandidateName: "Farid I.", By: "linkedin"}, seen["Farid Ismail"], "the same profile, however written")
 	assert.Equal(t, api.JobadderMatch{CandidateId: siti.Id, CandidateName: "Siti Nurhaliza", By: "phone"}, seen["Siti Nurhaliza"], "the same phone and name")
 	assert.Equal(t, api.JobadderMatch{CandidateId: ahmad.Id, CandidateName: "Ahmad Fauzi", By: "phone", Possible: true}, seen["Ben Lim"],

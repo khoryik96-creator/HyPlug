@@ -163,23 +163,31 @@ func incomingOf(p Profile) Incoming {
 // toReview puts the new candidate and each of others (the same phone number,
 // another name) on the list to review, once, audited with ids only.
 func (s *Service) toReview(ctx context.Context, tx pgx.Tx, newID string, others []string, via string) error {
-	q := store.New(tx)
 	for _, other := range others {
-		n, err := q.AddDuplicateReview(ctx, store.AddDuplicateReviewParams{CandidateID: newID, OtherID: other, Reason: "same_phone", Via: via})
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			continue
-		}
-		if err := audit.Record(ctx, tx, audit.Entry{
-			Action: "candidate.duplicate_flagged", EntityType: "candidate", EntityID: newID,
-			Changes: map[string]any{"otherId": other, "reason": "same_phone", "via": via},
-		}); err != nil {
+		if _, err := s.flagPair(ctx, tx, newID, other, samePhone, via); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Why a pair is on the list to review.
+const (
+	samePhone = "same_phone"
+	sameEmail = "same_email" // an archive's: the new candidate is without it
+)
+
+// flagPair puts one pair on the list; false when it is there, or five are
+// with that one for the same (a shared number or address, not a duplicate).
+func (s *Service) flagPair(ctx context.Context, tx pgx.Tx, newID, other, reason, via string) (bool, error) {
+	n, err := store.New(tx).AddDuplicateReview(ctx, store.AddDuplicateReviewParams{CandidateID: newID, OtherID: other, Reason: reason, Via: via})
+	if err != nil || n == 0 {
+		return false, err
+	}
+	return true, audit.Record(ctx, tx, audit.Entry{
+		Action: "candidate.duplicate_flagged", EntityType: "candidate", EntityID: newID,
+		Changes: map[string]any{"otherId": other, "reason": reason, "via": via},
+	})
 }
 
 // joinedEntry is the audit entry for someone coming in who was keepID

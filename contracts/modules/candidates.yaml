@@ -40,6 +40,9 @@ x-module:
     CANDIDATE_DUPLICATE_PHONE:
       status: 409
       description: "Another candidate with the same name already has this phone number (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them."
+    CANDIDATE_IN_BIN:
+      status: 409
+      description: "This person is in HyPlug's Bin, so no second candidate is made of them from the JobAdder archive: restore them there first."
     CANDIDATE_MERGE_CHANGED:
       status: 409
       description: "A merge cannot be undone: something it moved or filled was changed since (the message says what). Nothing is changed."
@@ -490,12 +493,12 @@ paths:
       summary: Possible duplicates among all candidates, in pairs (1.192.0)
       description: >
         Candidates › Possible duplicates: pairs of candidates you may see that
-        look like one person, newest first (at most 200), each with why: the
-        same phone, email or LinkedIn profile, the same name or one at least
-        60% alike (as /similar), and the pairs the duplicate check put on the
-        list to review (the same phone with another name: via says how the
-        newer one came in). A pair someone said is not the same person never
-        comes back.
+        look like one person (at most 200), each with why, the surest first
+        and each kind newest first: the same phone, email or LinkedIn profile
+        (also the pairs the duplicate check put on the list to review, the
+        same phone or email with another name: via says how the newer one came
+        in), the same name, and one at least 60% alike (as /similar). A pair
+        someone said is not the same person never comes back.
       x-permission: candidates:merge
       responses:
         '200':
@@ -1519,7 +1522,8 @@ components:
       type: string
       description: >
         Why two candidates may be one: same_phone (either of their numbers),
-        same_email (either of their emails, any case), same_linkedin (the same
+        same_email (either of their emails, any case, or the one JobAdder has
+        for them), same_linkedin (the same
         profile however written), same_name (the same once case, accents and
         spaces are set aside), similar_name (at least 60% alike).
       enum: [same_phone, same_email, same_linkedin, same_name, similar_name]
@@ -1549,7 +1553,7 @@ components:
         via:
           type: string
           nullable: true
-          description: "On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
+          description: "On the list to review (the same phone, or JobAdder's same email, and another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
     CandidateDuplicatePairs:
       type: object
       required: [items]

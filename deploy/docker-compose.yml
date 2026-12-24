@@ -117,6 +117,7 @@ services:
     environment:
       <<: *backend-env
       HP_BACKUP_DIR: /backups # Settings > Backups: list, download, delete
+      HP_BACKUP_KEEP: ${HP_BACKUP_KEEP:-14} # the room Bring in everyone (JobAdder) needs in them
     ports: ["127.0.0.1:8080:8080"] # this machine only: people use the web app, which reaches the API itself
     volumes: [files:/data/files, jobadder-transfer:/data/jobadder-transfer, ../backups:/backups]
     # "office": the Word-like editor's own network (it fetches CVs from the

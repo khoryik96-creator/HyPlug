@@ -13,6 +13,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -165,31 +166,43 @@ func beingRead(person toRead) bool {
 	return person.readAt != nil && person.readStatus != nil && *person.readStatus != "read" && *person.readStatus != "failed"
 }
 
-// resumeOf is the résumé of person to read now (ok false: none, read
-// already, or too large, counted in c).
+// cvLimit is the largest résumé HyPlug takes, in bytes.
+func (s *Service) cvLimit() int64 {
+	if s.deps.MaxCVBytes > 0 {
+		return s.deps.MaxCVBytes
+	}
+	return math.MaxInt64
+}
+
+// resumeOf is the résumé of person to read now, the newest of those not too
+// large (ok false: none, or read already, counted in c).
 func (s *Service) resumeOf(person toRead, c *ReadCounts, again bool) (store.JobadderPeopleToReadRow, bool) {
-	files := make([]ResumeFile, len(person.files))
-	for i, f := range person.files {
-		files[i] = ResumeFile{ID: *f.FileID}
+	var files []ResumeFile
+	var rows []store.JobadderPeopleToReadRow
+	tooLarge := false
+	for _, f := range person.files {
+		file := ResumeFile{ID: *f.FileID}
 		if f.Meta != nil {
-			files[i].Meta = json.RawMessage(*f.Meta)
+			file.Meta = json.RawMessage(*f.Meta)
 		}
+		if f.SizeBytes != nil && *f.SizeBytes > s.cvLimit() {
+			tooLarge = tooLarge || TakenAsCV(FileKind(file.Meta))
+			continue
+		}
+		files, rows = append(files, file), append(rows, f)
 	}
 	i := NewestResume(files)
-	if i < 0 {
-		c.NoResume++
-		return store.JobadderPeopleToReadRow{}, false
-	}
-	f := person.files[i]
-	if readAlready(person, *f.FileID, again, time.Now()) {
-		c.AlreadyRead++
-		return f, false
-	}
-	if s.deps.MaxCVBytes > 0 && f.SizeBytes != nil && *f.SizeBytes > s.deps.MaxCVBytes {
+	switch {
+	case i < 0 && tooLarge:
 		c.TooLarge++
-		return f, false
+	case i < 0:
+		c.NoResume++
+	case readAlready(person, *rows[i].FileID, again, time.Now()):
+		c.AlreadyRead++
+	default:
+		return rows[i], true
 	}
-	return f, true
+	return store.JobadderPeopleToReadRow{}, false
 }
 
 // readAlready: this very résumé was read (or could not be; again: read

@@ -14,12 +14,12 @@ func TestAnArchivePersonTheirCVRenamedIsListedAndMatchedByTheCVsName(t *testing.
 	f := k.found()
 	assert.Equal(t, cv, f.FullName)
 	assert.Equal(t, "Resume", *f.JobAdderName)
-	l := k.looking()
-	assert.Equal(t, "Nurul", l.FirstName)
-	assert.Equal(t, "Huda binti Azman", l.LastName)
+	assert.Equal(t, cv, k.looking().Name)
 
 	k.cvName = nil
 	assert.Equal(t, "Resume", k.found().FullName)
 	assert.Nil(t, k.found().JobAdderName)
-	assert.Equal(t, "Resume", k.looking().FirstName)
+	assert.Empty(t, k.looking().Name, "a file's name is nobody's: it neither agrees with another nor differs")
+	k.first, k.last = "Nurul Huda", "Azman"
+	assert.Equal(t, "Nurul Huda Azman", k.looking().Name)
 }

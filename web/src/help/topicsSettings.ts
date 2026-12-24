@@ -129,6 +129,20 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "Contacts whose bucket you did not tick stay in the Waiting list after Make live, and so does what you put back later: press Make live again to bring them in. What is new in an upload after the first Make live goes live by itself.",
         ],
       },
+      {
+        heading: "Bring in everyone from the JobAdder archive",
+        needs: ["jobadder.bring_all:manage"],
+        points: [
+          "Owners and admins: open Import, then The archive, and press Bring in everyone. It brings everyone left in the archive into HyPlug in one go; HyPlug first says how many, how long it takes and how much room it needs, and asks. Cancel starts nothing.",
+          "Before you press it, finish Import › Archive CV check: people come in with the details JobAdder has, and the check cannot fix them afterwards. There is no undo for all of them at once, so try Bring in all matching (up to 200) first and look at a few of them.",
+          "Anyone already in HyPlug (same email, LinkedIn profile or phone, and the same name) is joined to their candidate; the rest become new candidates, owned by whoever pressed the button. With the email or phone of someone with another name they are a new candidate too, and both are on Possible duplicates. Nobody is emailed and no paid AI is used.",
+          "People in the Bin are not brought in: restore them first. A candidate brings their newest four CVs; the older ones stay on their JobAdder page, which their CV tab opens.",
+          "It cannot start while JobAdder data is being imported, and it waits for an import that starts meanwhile: people come in before their notes and CVs.",
+          "It runs in the background, also after you close the page or HyPlug is updated, and the page shows every owner and admin how far it is. Pause takes a break and Go on carries on; if another owner or admin presses Go on, the new candidates from then on are theirs. Stop ends it: those brought in stay.",
+          "When it is done, the bell tells whoever started it, and the page lists who was not brought in and why. Put that right and press Bring in everyone again: only those still in the archive are tried.",
+          "Everyone's CVs are read after they come in, which takes longer than bringing them in. Until a CV is read, search finds that person by name and details, not by the words in the CV.",
+        ],
+      },
     ],
   },
 ];

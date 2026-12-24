@@ -104,6 +104,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "jd.blind": "Rewriting blind ads with the AI",
   "jd.blinded": "Saving rewritten blind ads",
   "jobadder.bring_batch": "Bringing many JobAdder archive people into HyPlug",
+  "jobadder.bring_all": "Bringing in everyone from the JobAdder archive",
   "jobadder.transfer_run": "JobAdder import: importing, sorting contacts or making live",
   "job.read_jd": "Reading job descriptions",
   "jd.render_pdf": "Making PDF copies of Word job descriptions",

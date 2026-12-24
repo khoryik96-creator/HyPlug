@@ -323,6 +323,8 @@ func NewModules(d Deps) *Modules {
 		Emails: jobadderEmails{m.Contacts},              // migrated contacts' health (1.226.0)
 		// Send to HyPlug (1.250.0): MigratorX's export, kept apart from the (backed-up) file store.
 		TransferDir: d.Config.JobadderTransferDir, MaxUploadBytes: d.Config.MaxUploadBytes, PublicURL: d.Config.PublicURL,
+		FilesDir: d.Config.FilesDir, BackupDir: d.Config.BackupDir, BackupsKept: d.Config.BackupKeep, // the room Bring in all needs (1.262.0)
+		CVsKept: documents.OwnCVLimit,
 	})
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
