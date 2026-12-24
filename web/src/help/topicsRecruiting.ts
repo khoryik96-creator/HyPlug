@@ -269,7 +269,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["offers:read"],
         points: [
           "On a candidate's job (from submitted on), Make offer keeps the salary, start date, the day to answer by and other terms, as your agency's own record: HyPlug sends it to nobody. The pencil changes it; Remove offer, in the same form, takes away one entered on the wrong person.",
-          "Recruiters can ask for approval; owners, admins and hiring managers approve it or send it back. Offers waiting for their approval show in their Dashboard's Today list.",
+          "An offer needs nobody's approval. One that was already waiting for it can still be approved or sent back by owners, admins and hiring managers, from their Dashboard's Today list; changing it with the pencil ends the wait.",
           "An offer with an Answer by day shows in your Today list from 2 days before, until the candidate is placed, rejected or withdrawn. When they accept, press Record placement.",
         ],
       },

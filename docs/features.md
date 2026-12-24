@@ -3552,21 +3552,19 @@ entered on the wrong person, and **Make offer** is there again (one open offer
 per application). Nothing follows it: accepted is **Record placement**, turned
 down is moving them to Withdrawn or Rejected.
 
-Recruiters can **ask for approval**; owners, admins and hiring managers approve
-it or send it back with a note, but never their own request, and see the salary
-to do so. Their own offers need none. Changing an offer waiting for approval or
-approved takes that away: it needs approval again.
-
-Mark as sent and Withdraw went from the card in 1.261.7 (the owner's call). An
-offer marked as sent before keeps its Sent badge, **Accepted** and
-**Declined** until it is answered, and can be changed too: it is then a plain
-figure again. Accepted, declined and removed ones cannot be changed. The API
-keeps every step (send, accept, decline, withdraw) and the webhook events that
-go with them, for outside programs.
+Mark as sent, Withdraw and Ask for approval went from the card in 1.261.7 (the
+owner's call): nobody has to approve a figure kept for reference. An offer
+marked as sent before keeps its Sent badge, **Accepted** and **Declined** until
+it is answered. One already waiting for approval keeps its badge until an
+owner, admin or hiring manager approves it or sends it back with a note (never
+their own request; they see the salary to do so). Both can be changed too, and
+are then a plain figure again. Accepted, declined and removed ones cannot be
+changed. The API keeps every step (request approval, send, accept, decline,
+withdraw) and the webhook events that go with them, for outside programs.
 
 The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
-in the audit log). Approvers see the offers waiting for them in their
+in the audit log). Approvers see an offer still waiting for them in their
 dashboard's Today list (1.191.0; no salary there).
 
 ## Placements and fees ✅

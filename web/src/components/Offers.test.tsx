@@ -54,14 +54,15 @@ describe("offers", () => {
     expect(sentBody(post)).toEqual({ startDate: "2026-12-01", salary: { amount: "9000", currency: "MYR", period: "month" } });
   });
 
-  it("is the figure alone: no Mark as sent, no Withdraw and no Draft, whoever looks", () => {
+  it("is the figure alone: no Mark as sent, no Withdraw, no Ask for approval and no Draft, whoever looks", () => {
     reads([]);
     for (const status of ["draft", "pending_approval", "approved", "sent"] as const) {
       for (const more of [[], ["offers:approve"]] as const) {
         renderWithClient(<OfferItem offer={offer({ status })} permissions={[...manage, ...more]} />);
         const card = screen.getByRole("article", { name: "Offer to Siti Aisyah" });
-        expect(card.textContent).not.toMatch(/Mark as sent|Withdraw|Draft/);
-        expect(screen.getByRole("button", { name: "Edit offer" }), status).toBeTruthy();
+        expect(card.textContent).not.toMatch(/Mark as sent|Withdraw|Ask for approval|Draft/);
+        expect(screen.getByRole("button", { name: "Edit offer" }).textContent, "a pencil, not the word").toBe("");
+        if (status === "draft") expect(screen.getAllByRole("button"), "nothing to press but the pencil").toHaveLength(1);
         expect(card.querySelector(".badge")?.textContent, status).toBe({ draft: undefined, pending_approval: "Waiting for approval", approved: "Approved", sent: "Sent" }[status]);
         cleanup();
       }
@@ -88,7 +89,7 @@ describe("offers", () => {
     await screen.findByRole("article");
   });
 
-  it("says what a change takes away, and to ask again only to who must", () => {
+  it("says what a change takes away, and tells nobody to ask for approval", () => {
     reads([]);
     const said = (status: Schemas["OfferStatus"], ...more: Permission[]) => {
       renderWithClient(<OfferForm applicationId="appl_1" offer={offer({ status })} permissions={[...manage, ...more]} onDone={vi.fn()} />);
@@ -97,8 +98,8 @@ describe("offers", () => {
       return text;
     };
     expect(said("draft")).toBeUndefined();
-    expect(said("pending_approval")).toBe("Once changed, the offer is no longer waiting for approval: ask for approval again.");
-    expect(said("approved")).toBe("Once changed, the offer is no longer approved: ask for approval again.");
+    expect(said("pending_approval")).toBe("Once changed, the offer is no longer waiting for approval.");
+    expect(said("approved")).toBe("Once changed, the offer is no longer approved.");
     expect(said("approved", "offers:approve")).toBe("Once changed, the offer is no longer approved.");
   });
 
@@ -147,19 +148,7 @@ describe("offers", () => {
     expect(screen.queryByText(/MYR 9,000.00/)).toBeNull();
   });
 
-  it("recruiters ask for approval", async () => {
-    reads([]);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(offer({ status: "pending_approval" })));
-    renderWithClient(<OfferItem offer={offer()} permissions={[...manage]} />);
-    expect(screen.getByText(/MYR 9,000.00 a month/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Edit offer" }).textContent, "a pencil, not the word").toBe("");
-    expect(screen.getByRole("button", { name: "Ask for approval" }).className).toBe("doc-btn");
-    fireEvent.click(screen.getByRole("button", { name: "Ask for approval" }));
-    await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({ version: 2, step: "request_approval" });
-  });
-
-  it("an approver approves someone else's request, with a note", async () => {
+  it("one already waiting for approval: an approver approves someone else's request, with a note", async () => {
     reads([]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(offer({ status: "approved" })));
     renderWithClient(<OfferItem offer={offer({ status: "pending_approval", requestedBy: "usr_rec", requestedByName: "Aina" })} permissions={["offers:read", "offers:approve", "offers.salary:read"]} />);

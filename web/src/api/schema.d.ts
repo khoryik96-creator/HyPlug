@@ -17584,7 +17584,7 @@ export interface components {
         /** @example ofr_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         OfferId: string;
         /**
-         * @description draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft, or approved (1.261.7).
+         * @description draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft (1.261.7).
          * @enum {string}
          */
         OfferStatus: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "declined" | "withdrawn";

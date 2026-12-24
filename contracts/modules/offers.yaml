@@ -1,5 +1,5 @@
 # Module contract: offers (the agency's own record of what a candidate is
-# offered, with an approval where one is asked for).
+# offered).
 # See contracts/README.md for the format.
 # The offered salary is sensitive: its own permissions, and the database
 # (row-level security) hides it from everyone else.
@@ -9,20 +9,19 @@ x-module:
     The agency's own record of what a candidate is offered for a job: salary,
     start date, the day to answer by and other terms. HyPlug sends it to
     nobody. Making an offer moves the application to the offer stage; it can
-    be changed or removed until it is answered. Who may approve offers needs
-    no approval; others can ask for it, and someone else approves the offer
-    or sends it back. Marking an offer as sent and recording the answer are
-    steps for outside programs: HyPlug's pages mark none as sent (1.261.7)
-    and only ask the answer of those marked before.
+    be changed or removed until it is answered. Asking for approval, marking
+    an offer as sent and recording the answer are steps for outside programs:
+    HyPlug's pages ask for no approval and mark none as sent (1.261.7), and
+    only take the decision or the answer on those marked before.
   permissions:
     offers:read:
       description: View offers (the salary needs offers.salary:read).
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
     offers:manage:
-      description: Make, change and remove offers, and ask for their approval.
+      description: Make, change and remove offers.
       roles: [owner, admin, recruiter]
     offers:approve:
-      description: Approve the offers others ask approval for, or send them back. Their own offers need no approval.
+      description: Approve the offers that wait for approval, or send them back. Since 1.261.7 only an outside program asks for one.
       roles: [owner, admin, hiring_manager]
     offers.salary:read:
       description: See the salary offered.
@@ -211,8 +210,8 @@ components:
       description: >
         draft → pending_approval → approved → sent → accepted or declined;
         approvers mark a draft as sent straight away; withdrawn (removed) at
-        any point before the answer. On HyPlug's pages an offer stays a draft,
-        or approved (1.261.7).
+        any point before the answer. On HyPlug's pages an offer stays a draft
+        (1.261.7).
       enum: [draft, pending_approval, approved, sent, accepted, declined, withdrawn]
     OfferRestrictedField:
       type: string

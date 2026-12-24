@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { applicationOffersKey, offersKey } from "../api/keys";
 import { OFFER_STATUS, PAY_PERIOD, formatDay, formatMoney, keysOf } from "../labels";
-import { CheckIcon, CloseIcon, EditIcon, FlagIcon, IconButton, OfferIcon, UndoIcon } from "./ActionIcons";
+import { CheckIcon, CloseIcon, EditIcon, IconButton, OfferIcon, UndoIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { CURRENCIES, fieldErrors } from "./forms";
@@ -49,8 +49,9 @@ function salaryText(o: Offer): string | null {
 
 /**
  * One offer: the agency's own record of the figure (HyPlug sends it to
- * nobody), its approval, and what the user may do. "Sent", with its answer,
- * is only on those marked so before 1.261.7, or by an outside program.
+ * nobody, and nobody has to approve it), and what the user may do. "Sent"
+ * with its answer, and "Waiting for approval" with an approver's decision,
+ * are only on those marked so before 1.261.7, or by an outside program.
  */
 export function OfferItem({ offer: o, permissions, showCandidate = false }: { offer: Offer; permissions: Permission[]; showCandidate?: boolean }) {
   const queryClient = useQueryClient();
@@ -103,7 +104,6 @@ export function OfferItem({ offer: o, permissions, showCandidate = false }: { of
         {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && (
           <IconButton label="Edit offer" icon={<EditIcon />} className="icon-outline" disabled={step.isPending || decide.isPending} onClick={() => { setEditing(true); }} />
         )}
-        {manage && o.status === "draft" && !approver && button("Ask for approval", <FlagIcon />, () => { step.mutate("request_approval"); })}
         {manage && o.status === "sent" && (
           <>
             {button("Accepted", <CheckIcon />, () => { step.mutate("accept"); }, "doc-btn good")}
@@ -171,7 +171,6 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
   const busy = save.isPending || remove.isPending;
   const errors = fieldErrors(save.error);
   const undone = offer && UNDONE[offer.status];
-  const asksAgain = offer?.status !== "sent" && !permissions.includes("offers:approve");
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => { setForm((f) => ({ ...f, [key]: e.target.value })); };
   return (
     <form className="panel form-grid" aria-label={offer ? "Change offer" : "Make offer"} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -190,7 +189,7 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
       <Field label="Start date"><input type="date" value={form.startDate} onChange={set("startDate")} /></Field>
       <Field label="Answer by"><input type="date" value={form.expiresOn} onChange={set("expiresOn")} /></Field>
       <label className="field full">Other terms<textarea rows={3} value={form.terms} onChange={set("terms")} /></label>
-      {undone && <p className="full warning">Once changed, the offer is no longer {undone}{asksAgain && ": ask for approval again"}.</p>}
+      {undone && <p className="full warning">Once changed, the offer is no longer {undone}.</p>}
       <SaveError error={save.error ?? remove.error} shown={["salary.amount"]} onReload={() => { void readAgain(); }} />
       <div className="row full">
         <button type="submit" disabled={busy}>{offer ? "Save" : "Save offer"}</button>

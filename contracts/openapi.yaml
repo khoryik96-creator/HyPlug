@@ -25957,7 +25957,7 @@ components:
     OfferStatus:
       type: string
       description: >
-        draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft, or approved (1.261.7).
+        draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft (1.261.7).
 
       enum: [draft, pending_approval, approved, sent, accepted, declined, withdrawn]
     OfferRestrictedField:
@@ -29182,12 +29182,12 @@ x-permissions:
     roles: [owner, admin, recruiter]
   offers:approve:
     module: offers
-    description: Approve the offers others ask approval for, or send them back. Their own offers need no approval.
+    description: Approve the offers that wait for approval, or send them back. Since 1.261.7 only an outside program asks for one.
     sensitive: false
     roles: [owner, admin, hiring_manager]
   offers:manage:
     module: offers
-    description: Make, change and remove offers, and ask for their approval.
+    description: Make, change and remove offers.
     sensitive: false
     roles: [owner, admin, recruiter]
   offers:read:
@@ -30086,7 +30086,7 @@ x-modules:
   - name: notifications
     description: 'What needs you, in one place: new applicants on your jobs, your tasks due today or overdue, offers waiting for your approval, and your interviews today and tomorrow. Worked out from the records when asked (nothing is copied); each user''s "seen up to" time marks what is new. An optional morning email sends the same list at 8:00 agency time.'
   - name: offers
-    description: 'The agency''s own record of what a candidate is offered for a job: salary, start date, the day to answer by and other terms. HyPlug sends it to nobody. Making an offer moves the application to the offer stage; it can be changed or removed until it is answered. Who may approve offers needs no approval; others can ask for it, and someone else approves the offer or sends it back. Marking an offer as sent and recording the answer are steps for outside programs: HyPlug''s pages mark none as sent (1.261.7) and only ask the answer of those marked before.'
+    description: 'The agency''s own record of what a candidate is offered for a job: salary, start date, the day to answer by and other terms. HyPlug sends it to nobody. Making an offer moves the application to the offer stage; it can be changed or removed until it is answered. Asking for approval, marking an offer as sent and recording the answer are steps for outside programs: HyPlug''s pages ask for no approval and mark none as sent (1.261.7), and only take the decision or the answer on those marked before.'
   - name: pipeline
     description: Candidates on jobs (applications) and their stages.
   - name: placements

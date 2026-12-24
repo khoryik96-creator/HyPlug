@@ -2,13 +2,11 @@
 // for a job: the salary, the start date, the day to answer by and other
 // terms. HyPlug sends it to nobody.
 //
-// Those who may approve offers need no approval; others can ask for it, and
-// someone else approves the offer or sends it back. An offer can be changed
-// (one waiting for approval, approved or marked as sent is then a draft
-// again) or removed (withdrawn) until it is answered. Marking one as sent,
-// and its answer, are steps for outside programs (the API) and for offers
-// marked as sent before 1.261.7. Making an offer moves the application to the
-// offer stage.
+// An offer can be changed (one waiting for approval, approved or marked as
+// sent is then a draft again) or removed (withdrawn) until it is answered.
+// Asking for approval, marking one as sent, and the decision and answer that
+// follow, are steps for outside programs (the API) and for offers marked so
+// before 1.261.7. Making an offer moves the application to the offer stage.
 // The salary lives in its own table: without offers.salary:read the database
 // returns no rows for it (row-level security).
 //

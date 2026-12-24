@@ -75,8 +75,8 @@ func Edit(o Offer, p TermsPatch) (Offer, string) {
 //   - accept, decline: the candidate's answer to a sent offer;
 //   - withdraw: any offer not yet answered (Remove offer on the page).
 //
-// The page asks for approval, removes, and answers the offers marked as sent
-// before 1.261.7; sending is for outside programs (the API).
+// The page removes, and answers the offers marked as sent before 1.261.7;
+// asking for approval and sending are for outside programs (the API).
 // Asking for approval or sending needs a start date and a salary.
 func Step(o Offer, step, user string, canApprove, hasSalary bool, now time.Time) (Offer, string) {
 	ready := func() string {
