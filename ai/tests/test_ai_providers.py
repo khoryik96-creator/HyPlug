@@ -142,7 +142,8 @@ def test_a_rate_limit_is_tried_again_but_a_server_error_is_not() -> None:
     )
     assert done.text == "fine"
     assert len(seen) == 3
-    assert sleeps == [3.0, 2.0]
+    assert sleeps[0] == 3.0
+    assert 0.5 <= sleeps[1] <= 1.5
 
     # A 500 may have run the model already: sending it again could bill twice.
     seen, client = recording([error(500), message()])
@@ -153,13 +154,15 @@ def test_a_rate_limit_is_tried_again_but_a_server_error_is_not() -> None:
     assert len(seen) == 1
 
 
-def test_busy_after_three_tries() -> None:
+def test_busy_after_a_minute_of_tries() -> None:
+    sleeps: list[float] = []
     seen, client = recording([error(429)])
     with pytest.raises(ProviderError, match="busy"):
-        Messages("claude", KEY, "claude-opus-5-5", http_client=client, sleep=lambda s: None).complete(
+        Messages("claude", KEY, "claude-opus-5-5", http_client=client, sleep=sleeps.append).complete(
             "s", "u", max_tokens=10
         )
-    assert len(seen) == 3
+    assert len(seen) == len(sleeps) + 1
+    assert 48 <= sum(sleeps) <= 60, "its pauses together, never longer (retry.PATIENCE)"
 
 
 @pytest.mark.parametrize(

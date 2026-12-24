@@ -15,7 +15,16 @@ from typing import Any
 
 import httpx
 
-from . import KEY_REFUSED, TIMED_OUT, Completion, CutOffError, ProviderError, ProviderTimeoutError
+from . import (
+    KEY_REFUSED,
+    TIMED_OUT,
+    Completion,
+    CutOffError,
+    ProviderError,
+    ProviderTimeoutError,
+    time_left,
+)
+from .clock import client_for
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText, chat_chunks
 
@@ -32,6 +41,7 @@ class Qwen:
     timeout_seconds: float = 90.0
     transport: httpx.BaseTransport | None = None  # tests
     sleep: Callable[[float], None] = time.sleep
+    until: float | None = None  # when the answer must be in (clock.py)
 
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
         body: dict[str, object] = {
@@ -48,10 +58,11 @@ class Qwen:
 
         def send() -> httpx.Response:
             try:
-                with httpx.Client(
-                    timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
-                ) as client:
+                seconds = time_left(self.timeout_seconds, self.until)
+                with client_for(seconds, self.until, self.transport) as client:
                     response = client.post(QWEN_URL, json=body, headers=headers)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:  # nothing was sent
+                raise RejectedError(error=ProviderError("the AI provider could not be reached")) from exc
             except httpx.TimeoutException as exc:
                 raise ProviderTimeoutError(TIMED_OUT) from exc
             except httpx.HTTPError as exc:
@@ -66,6 +77,7 @@ class Qwen:
                 "the AI provider is busy (rate limited or overloaded); try again in a minute"
             ),
             self.sleep,
+            self.until,
         )
         if response.status_code != httpx.codes.OK:
             raise _status_error(response, self.model)
@@ -101,12 +113,11 @@ class Qwen:
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
 
         def send() -> tuple[str, str, dict[str, Any], str]:
-            deadline = time.monotonic() + self.timeout_seconds  # each try its own, after any wait
+            seconds = time_left(self.timeout_seconds, self.until)
+            deadline = time.monotonic() + seconds  # each try its own, after any wait
             try:
                 with (
-                    httpx.Client(
-                        timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
-                    ) as client,
+                    client_for(seconds, self.until, self.transport) as client,
                     client.stream("POST", QWEN_URL, json=body, headers=headers) as response,
                 ):
                     if response.status_code != httpx.codes.OK:
@@ -115,6 +126,8 @@ class Qwen:
                             raise RejectedError(response.headers.get("retry-after"))
                         raise _status_error(response, self.model)
                     return chat_chunks(response.iter_lines(), on_text, deadline)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:  # nothing was sent
+                raise RejectedError(error=ProviderError("the AI provider could not be reached")) from exc
             except httpx.TimeoutException as exc:
                 raise ProviderTimeoutError(TIMED_OUT) from exc
             except httpx.HTTPError as exc:
@@ -126,6 +139,7 @@ class Qwen:
                 "the AI provider is busy (rate limited or overloaded); try again in a minute"
             ),
             self.sleep,
+            self.until,
         )
         done = Completion(
             text=text.strip(),

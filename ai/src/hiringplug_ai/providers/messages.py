@@ -19,7 +19,9 @@ from . import (
     CutOffError,
     ProviderError,
     ProviderTimeoutError,
+    time_left,
 )
+from .clock import hooks, timeout
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText
 
@@ -47,6 +49,7 @@ class Messages:
     timeout_seconds: float = 90.0
     http_client: httpx2.Client | None = None  # tests
     sleep: Callable[[float], None] = time.sleep
+    until: float | None = None  # when the answer must be in (clock.py)
 
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
         return self._ask(system, user, max_tokens, None)
@@ -58,12 +61,15 @@ class Messages:
     def _ask(self, system: str, user: str, max_tokens: int, on_text: OnText | None) -> Completion:
         deepseek = self.provider == "deepseek"
         model = DEEPSEEK_RETIRED.get(self.model, self.model) if deepseek else self.model
+        http = self.http_client
+        if http is None and self.until is not None:
+            http = anthropic.DefaultHttpxClient(event_hooks=hooks(httpx2, self.until))
         client = anthropic.Anthropic(
             api_key=self.api_key,
             base_url=DEEPSEEK_URL if deepseek else None,
             timeout=self.timeout_seconds,
             max_retries=0,  # retries are ours: only when no work was done
-            http_client=self.http_client,
+            http_client=http,
         )
         params: dict[str, Any] = {"model": model, "messages": [{"role": "user", "content": user}]}
         if system:  # CV Studio sends some prompts alone, with no system prompt
@@ -80,10 +86,11 @@ class Messages:
         extra: dict[str, Any] = {"betas": [FALLBACK_BETA], "fallbacks": "default"} if fallbacks else {}
 
         def send() -> Any:
+            limits = timeout(httpx2, time_left(self.timeout_seconds, self.until))
             try:
                 if on_text is None:
-                    return api.create(**params, **extra)
-                with api.stream(**params, **extra) as stream:
+                    return api.create(**params, **extra, timeout=limits)
+                with api.stream(**params, **extra, timeout=limits) as stream:
                     for text in stream.text_stream:
                         on_text(text)
                     return stream.get_final_message()
@@ -93,9 +100,12 @@ class Messages:
                 if exc.status_code in REJECTED_BEFORE_WORK and not _no_credit(exc):
                     raise RejectedError(exc.response.headers.get("retry-after")) from exc
                 raise _status_error(exc, model) from exc
-            except anthropic.APITimeoutError as exc:
-                raise ProviderTimeoutError(TIMED_OUT) from exc
-            except anthropic.APIConnectionError as exc:
+            except anthropic.APIConnectionError as exc:  # the SDK's time-outs are one too
+                if isinstance(exc.__cause__, (httpx2.ConnectError, httpx2.ConnectTimeout)):
+                    # Nothing was sent.
+                    raise RejectedError(error=ProviderError("the AI provider could not be reached")) from exc
+                if isinstance(exc, anthropic.APITimeoutError):
+                    raise ProviderTimeoutError(TIMED_OUT) from exc
                 raise ProviderError("the AI provider could not be reached") from exc
             except httpx2.TimeoutException as exc:  # while reading a stream: not wrapped by the SDK
                 raise ProviderTimeoutError(TIMED_OUT) from exc
@@ -111,6 +121,7 @@ class Messages:
                     "the AI provider is busy (rate limited or overloaded); try again in a minute"
                 ),
                 self.sleep,
+                self.until,
             )
         if message.stop_reason == "refusal":
             raise ProviderError("the AI declined to answer this request")

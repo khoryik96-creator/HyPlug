@@ -336,7 +336,9 @@ def test_no_answer_says_why(ai: FakeProvider | None, error: str) -> None:
 
 
 def provider(handler: httpx.MockTransport) -> OpenAICompatible:
-    return OpenAICompatible("https://ai.test/v1/", "sk-secret", "deepseek-chat", transport=handler)
+    return OpenAICompatible(
+        "https://ai.test/v1/", "sk-secret", "deepseek-chat", transport=handler, sleep=lambda seconds: None
+    )
 
 
 def test_openai_compatible_request_and_reply() -> None:

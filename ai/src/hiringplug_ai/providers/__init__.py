@@ -14,10 +14,11 @@
   its length comes back marked (`cut_off`): enough for a job that reads its
   first number, not for one that reads JSON.
 
-A paid request is sent again only when the provider says it did no work
-(429 rate limit, 529 overloaded): anything else might bill twice. Keys are
-never logged, and provider error texts (which can echo part of a key) are
-never passed on: users see fixed messages.
+A paid request is sent again only when the provider did no work: it said so
+(429 rate limit, 503 or 529 overloaded), or no connection to it was made
+(retry.py). Anything else might bill twice. Keys are never logged, and
+provider error texts (which can echo part of a key) are never passed on:
+users see fixed messages.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ import httpx
 
 from ..contracts import AiAccess, AiProviderName
 from ..keys import SealedKeyError, open_key
+from .clock import client_for
+from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,18 @@ class ProviderTimeoutError(ProviderError):
 
 TIMED_OUT = "the AI provider did not answer in time"
 CUT_OFF = "the AI's answer was cut off (it ran past the length allowed)"
+
+
+def time_left(timeout_seconds: float, until: float | None) -> float:
+    """The seconds a try may take: timeout_seconds, and never past `until`
+    (when the answer must be in, a time.monotonic(); clock.py)."""
+    if until is None:
+        return timeout_seconds
+    left = until - time.monotonic()
+    if left <= 0:
+        raise ProviderTimeoutError(TIMED_OUT)
+    return min(timeout_seconds, left)
+
 
 # A provider refused the key a company saved (Claude, DeepSeek, ChatGPT, Qwen):
 # the same words wherever the AI is used, which the app turns into a link to
@@ -105,6 +120,8 @@ class OpenAICompatible:
     model: str
     timeout_seconds: float = 90.0
     transport: httpx.BaseTransport | None = None  # tests
+    sleep: Callable[[float], None] = time.sleep
+    until: float | None = None  # when the answer must be in (clock.py)
 
     def body(self, system: str, user: str, max_tokens: int, *, stream: bool) -> dict[str, Any]:
         """The chat request: on DeepSeek's own API thinking off, and its model by its name now."""
@@ -124,29 +141,30 @@ class OpenAICompatible:
             body["model"] = DEEPSEEK_RETIRED.get(self.model, self.model)
         return body
 
-    def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+    def _request(self, body: dict[str, Any]) -> dict[str, Any]:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        body = self.body(system, user, max_tokens, stream=False)
-        try:
-            with httpx.Client(
-                timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
-            ) as client:
-                response = client.post(
-                    self.base_url.rstrip("/") + "/chat/completions", json=body, headers=headers
-                )
-        except httpx.TimeoutException as exc:
-            raise ProviderTimeoutError(TIMED_OUT) from exc
-        except httpx.HTTPError as exc:
-            raise ProviderError("the AI provider could not be reached") from exc
-        if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
-            raise ProviderError("the AI provider is busy (rate limited); try again in a minute")
-        if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
-            raise ProviderError("the AI provider refused the API key (check HP_AI_PROVIDER_KEY)")
-        if response.status_code != httpx.codes.OK:
-            raise ProviderError(f"the AI provider answered with HTTP {response.status_code}")
-        return self._read(response)
+        return {"url": self.base_url.rstrip("/") + "/chat/completions", "json": body, "headers": headers}
+
+    def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+        request = self._request(self.body(system, user, max_tokens, stream=False))
+
+        def send() -> httpx.Response:
+            try:
+                seconds = time_left(self.timeout_seconds, self.until)
+                with client_for(seconds, self.until, self.transport) as client:
+                    response = client.post(**request)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:  # nothing was sent
+                raise RejectedError(error=ProviderError("the AI provider could not be reached")) from exc
+            except httpx.TimeoutException as exc:
+                raise ProviderTimeoutError(TIMED_OUT) from exc
+            except httpx.HTTPError as exc:
+                raise ProviderError("the AI provider could not be reached") from exc
+            _taken(response)
+            return response
+
+        return self._read(with_retries(send, _busy, self.sleep, self.until))
 
     def _read(self, response: httpx.Response) -> Completion:
         """A whole chat answer (JSON) read."""
@@ -171,47 +189,55 @@ class OpenAICompatible:
         """As complete, the text handed to on_text as it is written (stream.py)."""
         from .stream import chat_chunks  # noqa: PLC0415 - stream.py imports this module
 
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        body = self.body(system, user, max_tokens, stream=True)
-        deadline = time.monotonic() + self.timeout_seconds
-        plain, finish = False, ""
-        try:
-            with (
-                httpx.Client(
-                    timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
-                ) as client,
-                client.stream(
-                    "POST", self.base_url.rstrip("/") + "/chat/completions", json=body, headers=headers
-                ) as response,
-            ):
-                if response.status_code in NO_STREAMING:
-                    plain = True  # a server of one's own that does not stream: asked again, whole
-                elif response.status_code == httpx.codes.TOO_MANY_REQUESTS:
-                    raise ProviderError("the AI provider is busy (rate limited); try again in a minute")
-                elif response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
-                    raise ProviderError("the AI provider refused the API key (check HP_AI_PROVIDER_KEY)")
-                elif response.status_code != httpx.codes.OK:
-                    raise ProviderError(f"the AI provider answered with HTTP {response.status_code}")
-                elif "event-stream" not in response.headers.get("content-type", ""):
-                    response.read()  # it answered whole, as if not asked to stream
-                    return self._read(response)
-                else:
+        request = self._request(self.body(system, user, max_tokens, stream=True))
+
+        def send() -> Completion | None:
+            seconds = time_left(self.timeout_seconds, self.until)
+            deadline = time.monotonic() + seconds  # each try its own, after any wait
+            try:
+                with (
+                    client_for(seconds, self.until, self.transport) as client,
+                    client.stream("POST", **request) as response,
+                ):
+                    if response.status_code in NO_STREAMING:
+                        return None  # a server of one's own that does not stream
+                    _taken(response)
+                    if "event-stream" not in response.headers.get("content-type", ""):
+                        response.read()  # it answered whole, as if not asked to stream
+                        return self._read(response)
                     text, model, usage, finish = chat_chunks(response.iter_lines(), on_text, deadline)
-        except httpx.TimeoutException as exc:
-            raise ProviderTimeoutError(TIMED_OUT) from exc
-        except httpx.HTTPError as exc:
-            raise ProviderError("the AI provider could not be reached") from exc
-        if plain:
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:  # nothing was sent
+                raise RejectedError(error=ProviderError("the AI provider could not be reached")) from exc
+            except httpx.TimeoutException as exc:
+                raise ProviderTimeoutError(TIMED_OUT) from exc
+            except httpx.HTTPError as exc:
+                raise ProviderError("the AI provider could not be reached") from exc
+            return Completion(
+                text=text.strip(),
+                model=model or self.model,
+                input_tokens=int(usage.get("prompt_tokens") or 0),
+                output_tokens=int(usage.get("completion_tokens") or 0),
+                cut_off=finish == "length",
+            )
+
+        done = with_retries(send, _busy, self.sleep, self.until)
+        if done is None:  # not streamed, and no work done: asked for the whole answer
             return self.complete(system, user, max_tokens=max_tokens)
-        return Completion(
-            text=text.strip(),
-            model=model or self.model,
-            input_tokens=int(usage.get("prompt_tokens") or 0),
-            output_tokens=int(usage.get("completion_tokens") or 0),
-            cut_off=finish == "length",
-        )
+        return done
+
+
+def _taken(response: httpx.Response) -> None:
+    """Raises why, when the server's own provider did not take the request."""
+    if response.status_code in REJECTED_BEFORE_WORK:
+        raise RejectedError(response.headers.get("retry-after"))
+    if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
+        raise ProviderError("the AI provider refused the API key (check HP_AI_PROVIDER_KEY)")
+    if response.status_code != httpx.codes.OK:
+        raise ProviderError(f"the AI provider answered with HTTP {response.status_code}")
+
+
+def _busy() -> ProviderError:
+    return ProviderError("the AI provider is busy (rate limited or overloaded); try again in a minute")
 
 
 def connect(access: AiAccess, secret: str, timeout_seconds: float) -> Provider:
