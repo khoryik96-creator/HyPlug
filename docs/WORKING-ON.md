@@ -28,22 +28,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's ask: "remove kind dropdown", "move full call to under screening call note ... mini tab ... summary ... salary details", "a circle ... for contacts ... hr or hiring manager ... same for companies")
 - Next: build, tests, screenshots, review, merge when green.
 
-### Industries as one compact box on every form (provisional 1.261.14, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/industry-one-box (on top of claude/small-fixes-24dec)
-- Touches: web/src/components/IndustryPicker.tsx, industries.css, CompanyForm.tsx, CompanyExtras.tsx, candidateFields.tsx, ProfileQuickEdit.tsx, docs/industries.md, the end-to-end tests that press the picker
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "redesign a few options to make it perhaps more compact"; they chose design 1 of four)
-- Next: build, two reviews, fixes, then with today's other small patches or right after them.
-
-### The job card on a candidate: its buttons in one row, the offer on one line (provisional 1.261.13, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/job-card-compact (on top of claude/small-fixes-24dec)
-- Touches: web/src/components/CandidateApplications.tsx, Fit.tsx, Offers.tsx, ApplicationPlacement.tsx, Interviews.tsx, candidate-workspace.css
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "buttons are in differnet rows, make it compact")
-- Next: build, review, fixes, then with today's other small patches.
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
