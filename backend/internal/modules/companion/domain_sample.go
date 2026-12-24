@@ -34,7 +34,7 @@ type SampleNode struct {
 // Sample is a failed page's private sample: its elements, the page locations
 // the read looked for, and whether the page had more.
 //
-// Kind (1.255.0): failed, rescued (read by the companion's own fallback) or
+// Kind (1.264.0): failed, rescued (read by the companion's own fallback) or
 // worked; Found: the elements each place found, by their number.
 type Sample struct {
 	Read  string

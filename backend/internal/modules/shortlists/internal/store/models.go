@@ -796,6 +796,7 @@ type CompanionRead struct {
 	Outline          []byte
 	Rescued          int32
 	Doubted          int32
+	LastUnsureAt     *time.Time
 }
 
 type Company struct {

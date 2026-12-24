@@ -58,14 +58,14 @@ func (q *Queries) AppliedFixes(ctx context.Context) ([]CompanionFix, error) {
 
 const failingReads = `-- name: FailingReads :many
 SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.failed)::integer AS failed,
-       max(r.last_failed_at)::timestamptz AS last_failed_at,
+       (sum(r.rescued) + sum(r.doubted))::integer AS unsure, greatest(max(r.last_failed_at), max(r.last_unsure_at))::timestamptz AS last_at,
        (SELECT count(*) FROM companion_heal_sample s
          WHERE s.read = r.read AND s.kind IN ('failed', 'rescued') AND s.kept_at >= now() - interval '24 hours'
            AND NOT EXISTS (SELECT 1 FROM companion_fix f WHERE f.read = s.read AND f.status = 'applied' AND f.decided_at > s.kept_at))::integer AS pages
   FROM companion_read r
  WHERE r.day >= current_date - 1
  GROUP BY r.read, r.companion_version
-HAVING sum(r.failed) >= 3 AND sum(r.failed) * 5 >= sum(r.worked) + sum(r.failed) AND max(r.last_failed_at) IS NOT NULL
+HAVING companion_read_goes_wrong(sum(r.worked), sum(r.failed), sum(r.rescued) + sum(r.doubted)) AND greatest(max(r.last_failed_at), max(r.last_unsure_at)) IS NOT NULL
  ORDER BY sum(r.failed) DESC, r.read, r.companion_version DESC
 `
 
@@ -74,12 +74,13 @@ type FailingReadsRow struct {
 	CompanionVersion string
 	Worked           int32
 	Failed           int32
-	LastFailedAt     time.Time
+	Unsure           int32
+	LastAt           time.Time
 	Pages            int32
 }
 
-// Today's and yesterday's reads by companion version that failed 3 times or more and at least one time in 5 (domain_heal.go,
-// healShare), with how many different pages kept in the last day show it: since the read's fix now applied, when there is
+// Today's and yesterday's reads by companion version that failed 3 times or more and at least one time in 5, or mostly
+// failed, were rescued or doubted (domain_heal.go, FailingRead), with how many different pages kept in the last day show it: since the read's fix now applied, when there is
 // one (a page from before it shows the change that fix is for).
 func (q *Queries) FailingReads(ctx context.Context) ([]FailingReadsRow, error) {
 	rows, err := q.db.Query(ctx, failingReads)
@@ -95,7 +96,8 @@ func (q *Queries) FailingReads(ctx context.Context) ([]FailingReadsRow, error) {
 			&i.CompanionVersion,
 			&i.Worked,
 			&i.Failed,
-			&i.LastFailedAt,
+			&i.Unsure,
+			&i.LastAt,
 			&i.Pages,
 		); err != nil {
 			return nil, err
@@ -228,7 +230,7 @@ func (q *Queries) HealDueTenants(ctx context.Context) ([]string, error) {
 }
 
 const healFixes = `-- name: HealFixes :many
-SELECT id, read, origin, status, asked_at, decided_at, decided_by, reason FROM companion_fix
+SELECT id, read, origin, status, asked_at, decided_at, decided_by, reason, jsonb_array_length(changes)::integer AS places FROM companion_fix
  WHERE status IN ('suggesting', 'ready', 'trial') AND asked_at >= now() - interval '30 days'
     OR asked_at >= now() - interval '8 days' OR decided_at >= now() - interval '8 days'
  ORDER BY asked_at DESC, id
@@ -243,6 +245,7 @@ type HealFixesRow struct {
 	DecidedAt *time.Time
 	DecidedBy *string
 	Reason    *string
+	Places    int32
 }
 
 // What the rules look at: every fix being made, ready or tried, and those of the last 8 days.
@@ -264,6 +267,7 @@ func (q *Queries) HealFixes(ctx context.Context) ([]HealFixesRow, error) {
 			&i.DecidedAt,
 			&i.DecidedBy,
 			&i.Reason,
+			&i.Places,
 		); err != nil {
 			return nil, err
 		}
@@ -315,7 +319,7 @@ const lockHealing = `-- name: LockHealing :exec
 SELECT pg_advisory_xact_lock(hashtextextended('companion_heal:' || app_current_tenant(), 0))
 `
 
-// Healing (1.255.0), run inside a tenant-scoped transaction (but HealDueTenants and HealOutcomes: the server's upkeep
+// Healing (1.264.0), run inside a tenant-scoped transaction (but HealDueTenants and HealOutcomes: the server's upkeep
 // and alerts, across every company). One at a time per agency: reports, answers, decisions and the hourly round.
 func (q *Queries) LockHealing(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockHealing)

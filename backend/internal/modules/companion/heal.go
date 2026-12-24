@@ -1,6 +1,6 @@
 package companion
 
-// Healing by itself (1.255.0), by the rules of domain_heal.go: after each
+// Healing by itself (1.264.0), by the rules of domain_heal.go: after each
 // companion's report that says something went wrong, and every hour for every
 // agency with something to look at. One at a time per agency (an advisory
 // lock taken first, before any fix is locked), as the system, everything it
@@ -71,7 +71,7 @@ func (s *Service) HealSweep(ctx context.Context) (int, error) {
 
 // setAside removes an applied fix's places the file no longer lets a fix
 // change (they choose what the companion clicks), or that a HyPlug update
-// changed itself; one applied before 1.255.0 is given the file's value it is
+// changed itself; one applied before 1.264.0 is given the file's value it is
 // used over.
 func (s *Service) setAside(ctx context.Context, tx pgx.Tx) error {
 	overrides, err := s.overrides(ctx, tx)
@@ -160,10 +160,10 @@ func (s *Service) askFailing(ctx context.Context, tx pgx.Tx, tenantID string) er
 	fixes := make([]FixBrief, len(rows))
 	for i, r := range rows {
 		fixes[i] = FixBrief{Read: r.Read, Origin: r.Origin, Status: r.Status, AskedAt: r.AskedAt, DecidedAt: r.DecidedAt,
-			ByOwner: r.DecidedBy != nil && *r.DecidedBy != authz.SystemUserID && (r.Reason == nil || *r.Reason != ReasonReplaced)}
+			ByOwner: r.DecidedBy != nil && *r.DecidedBy != authz.SystemUserID && SaidNo(r.Status, orZero(r.Reason), int(r.Places))}
 	}
 	for _, r := range failing {
-		if !HealDue(FailingRead{Read: r.Read, Worked: int(r.Worked), Failed: int(r.Failed), LastFailedAt: r.LastFailedAt, Pages: int(r.Pages)}, fixes, s.now()) {
+		if !HealDue(FailingRead{Read: r.Read, Worked: int(r.Worked), Failed: int(r.Failed), Unsure: int(r.Unsure), LastAt: r.LastAt, Pages: int(r.Pages)}, fixes, s.now()) {
 			continue
 		}
 		pool, err := poolOf(ctx, tx, r.Read)

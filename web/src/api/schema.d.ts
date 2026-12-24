@@ -11594,12 +11594,16 @@ export interface components {
             off: components["schemas"]["CompanionAction"][];
             heal?: components["schemas"]["CompanionHeal"];
         };
-        /** @description Healing (1.255.0, for a companion from 1.26.0; an older one ignores it): the fixes applied for the agency, the one being tried, and the reads HyPlug would like a sample of a working page of. A fix is used only over the value it was made for (base) and never for a place that chooses what the companion clicks, types in or scrolls. */
+        /** @description Healing (1.264.0, for a companion from 1.26.0; an older one ignores it): the fixes applied for the agency, the one being tried, and the reads HyPlug would like a sample of a working page of. A fix is used only over the value it was made for (base) and never for a place that chooses what the companion clicks, types in or scrolls. */
         CompanionHeal: {
             /** @description This format: 1. */
             v: number;
             /** @description The server's own file's version (without fixes). */
             fileVersion: number;
+            /** @description The file's own selectors, sent only while find above has the applied fixes laid over it; a companion that heals reads from these. */
+            find?: {
+                [key: string]: string[];
+            };
             fixed: components["schemas"]["CompanionServedFix"][];
             trial?: components["schemas"]["CompanionServedTrial"];
             baseline: string[];
@@ -11654,6 +11658,8 @@ export interface components {
             keep?: "visible";
             text?: components["schemas"]["CompanionFindPhrase"][];
             textStarts?: components["schemas"]["CompanionFindPhrase"][];
+            /** @description The name an element gives itself for a screen reader (its aria-label) is one of these. */
+            label?: components["schemas"]["CompanionFindPhrase"][];
             named?: boolean;
             outer?: boolean;
             links?: components["schemas"]["CompanionFindLink"];
@@ -11702,6 +11708,9 @@ export interface components {
             rescued: number;
             /** @description Of those that worked, how many whose value did not look right (shown as unsure). */
             doubted: number;
+            /** @description Of those, today and yesterday (what HyPlug heals from): is it failing now. */
+            recentWorked: number;
+            recentFailed: number;
             /** Format: date-time */
             lastFailedAt?: string | null;
             /**
@@ -11790,6 +11799,7 @@ export interface components {
         CompanionFixReadCount: {
             read: string;
             worked: number;
+            /** @description Failed with the fix, or gave a value that did not look right. */
             failed: number;
             /** @description Wrong with the fix, right the companion's own way. A page that did not need the fix counts in none of these. */
             fellBack: number;
@@ -11926,9 +11936,9 @@ export interface components {
             read: string;
             /** @description The places the read looks for that a fix may change, with their selectors now (those absent on most pages left out). */
             places: components["schemas"]["CompanionFixPlace"][];
-            /** @description The page sample (no personal words); the primary one of samples, kept for a worker before 1.255.0. */
+            /** @description The page sample (no personal words); the primary one of samples, kept for a worker before 1.264.0. */
             nodes: components["schemas"]["CompanionSampleNode"][];
-            /** @description The pages the fix is made from and checked on (1.255.0; none, only nodes is). */
+            /** @description The pages the fix is made from and checked on (1.264.0; none, only nodes is). */
             samples?: components["schemas"]["CompanionFixSample"][];
             /** @description The places found by recipes, with those in use (a place also in places tries its recipes first). */
             recipePlaces?: components["schemas"]["CompanionFixRecipePlace"][];

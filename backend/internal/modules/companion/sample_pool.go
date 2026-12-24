@@ -1,6 +1,6 @@
 package companion
 
-// The pool of page samples a fix is made from and checked on (1.255.0): for
+// The pool of page samples a fix is made from and checked on (1.264.0): for
 // each read a few pages it failed on, was rescued on by the companion's own
 // fallback, and worked on, the same page once, for 14 days after it was last
 // seen. One page is how the 19 December 2026 suggestion went wrong; several,

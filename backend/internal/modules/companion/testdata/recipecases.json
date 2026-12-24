@@ -3445,6 +3445,185 @@
    ]
   },
   {
+   "name": "label: its aria-label is one phrase, spaces and capitals apart",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "group",
+      "aria-label": "Industry"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "group",
+      "aria-label": " Company  size "
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "0·2 employees"
+    },
+    {
+     "tag": "button",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Website link"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 1,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Website",
+      "hidden": ""
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "a·9"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "*"
+     },
+     {
+      "label": [
+       "industry",
+       "company size",
+       "website"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    1,
+    3,
+    7
+   ]
+  },
+  {
+   "name": "label: a part labelled as a fact with the value it holds",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "group",
+      "aria-label": "Industry"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "group",
+      "aria-label": " Company  size "
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "0·2 employees"
+    },
+    {
+     "tag": "button",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Website link"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 1,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Website",
+      "hidden": ""
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "a·9"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div"
+     },
+     {
+      "label": [
+       "industry",
+       "company size",
+       "website"
+      ]
+     },
+     {
+      "keep": "visible"
+     }
+    ],
+    "value": [
+     {
+      "find": "p"
+     },
+     {
+      "nth": 0
+     }
+    ]
+   },
+   "pairs": true,
+   "expected": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
    "name": "named: a shape is not LinkedIn's word, \"Overview\" is",
    "nodes": [
     {
@@ -5574,6 +5753,40 @@
     ]
    },
    "invalid": "over 2 KB"
+  },
+  {
+   "name": "label: a phrase not of LinkedIn's words is refused, as for text",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div"
+     },
+     {
+      "label": [
+       "contoh logistik"
+      ]
+     }
+    ]
+   },
+   "invalid": "label: a phrase not of LinkedIn's words"
+  },
+  {
+   "name": "label: no phrase at all is refused",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div"
+     },
+     {
+      "label": []
+     }
+    ]
+   },
+   "invalid": "label: not 1 to 8 phrases"
   },
   {
    "name": "a newer recipe (v 2) is left out, not refused",

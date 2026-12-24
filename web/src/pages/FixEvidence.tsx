@@ -1,5 +1,5 @@
 // What a fix for a LinkedIn page that changed was checked on, and what it
-// changes, in plain words (1.255.0): "Checked on 3 pages from 2 people that
+// changes, in plain words (1.264.0): "Checked on 3 pages from 2 people that
 // failed · 2 pages that worked still read the same". Where each place looks
 // (selectors, or a recipe's steps) and how it did on each page are folded, for
 // a developer.
@@ -22,7 +22,7 @@ function right(changes: Change[], worked: boolean): number {
   return [...pages.values()].filter(Boolean).length;
 }
 
-/** The fix's checks in one line, or nothing for one made before 1.255.0. */
+/** The fix's checks in one line, or nothing for one made before 1.264.0. */
 export function evidenceText(fix: Schemas["CompanionFix"]): string | null {
   const { failingPages, rescuedPages, workingPages, reporters } = fix.evidence;
   const looked = failingPages + rescuedPages;

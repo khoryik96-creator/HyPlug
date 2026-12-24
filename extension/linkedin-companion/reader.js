@@ -846,6 +846,18 @@
       return Array.isArray(ids) && ids.length === 1 && ids[0] === id;
     } catch { return false; }
   }
+  // More people on the page than its cards gave (companion 1.26.0): LinkedIn drew the cards another way, and only some
+  // were found. Their links outside the cards read, never a card's mutual connections, outnumber the people read.
+  function hrUnread(scope, cards, seen) {
+    const mutual = /\bmutual connections?\b/i, others = new Set();
+    for (const a of scope.querySelectorAll('a[href*="/in/"]')) {
+      if (!visible(a) || a.closest('aside, nav, header') || cards.some(card=>card.contains(a))) continue;
+      if (!mutual.test(text(a)) && mutual.test(text(a.closest('p') || a.parentElement))) continue;
+      const url = profileURL(a.href);
+      if (url && !seen.has(url)) others.add(url);
+    }
+    return others.size >= 2 && others.size > seen.size;
+  }
   // pinned (HyPlug, companion 1.24.0): {company_id, geo_id}, the numbers the companion put in the address. With them the
   // address is the evidence; without (an older HyPlug), the filter bar must name the company and the country.
   function readHRSearch(company, country, keywords, pinned) {
@@ -863,7 +875,7 @@
     if (!scope) return {loading:true};
     const selector = css('hr.card') + (primary ? ', ' + css('hr.cardNested') : '');
     const cards = [...scope.querySelectorAll(selector)].filter(visible);
-    const people = [], seen = new Set();
+    const people = [], seen = new Set(), gave = [];
     for (const card of cards) {
       const paragraphs = [...card.querySelectorAll('p')].filter(visible);
       const person = hrCardPerson(card, first(card, 'hr.person.first') || paragraphs[0]);
@@ -872,7 +884,7 @@
       const title = text(first(card, 'hr.person.title') || paragraphs[1] || one(card, 'hr.cardTitle')).slice(0,500);
       const where = text(first(card, 'hr.person.place') || paragraphs[2] || one(card, 'hr.cardPlace')).slice(0,240);
       if (!url || !name || !title || seen.has(url)) continue;
-      seen.add(url);
+      seen.add(url); gave.push(card);
       const matched = keywords.split(',').map(compact).filter(word=>word && new RegExp('(?:^|[^a-z0-9])'+word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'(?:$|[^a-z0-9])','i').test(title));
       if (matched.length) people.push({url,name,title,location:where,matched:matched.join(', ')});
       if (seen.size >= 40) break;
@@ -880,7 +892,7 @@
     const empty = /\b(?:no results|no people found|0 results)\b/i.test(text(scope));
     if (!seen.size && !empty) return {loading:true};
     const next = hrNextButton();
-    return {people,signature:[...seen].join('|'),empty,hasNext:!!next && !next.disabled && next.getAttribute('aria-disabled') !== 'true'};
+    return {people,...(seen.size && hrUnread(scope, gave, seen) ? {partial:true} : {}),signature:[...seen].join('|'),empty,hasNext:!!next && !next.disabled && next.getAttribute('aria-disabled') !== 'true'};
   }
   function peopleCountrySelected(country) {
     assertPage('standard','search');

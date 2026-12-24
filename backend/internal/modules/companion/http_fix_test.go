@@ -27,7 +27,7 @@ func TestTheAnswerACompanionHealsWithIsTheOneItsOwnTestTakes(t *testing.T) {
 		{Key: "about.name", FixID: applied, Value: PlaceValue{Selectors: []string{"main h2"}}},
 		{Key: "messages.fileButton", FixID: applied, Value: PlaceValue{Selectors: []string{"button"}}}, // what is pressed: never served
 	}
-	heal := Heal{FileVersion: file.Version, Fixed: ServedFixes(file, overrides), TrialID: trial, TrialUntil: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC),
+	heal := Heal{FileVersion: file.Version, Find: file.Find, Fixed: ServedFixes(file, overrides), TrialID: trial, TrialUntil: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC),
 		Trial:    TrialFixes(file, trial, []FixChange{{Key: "about.name", RecipesAfter: []Recipe{name}}, {Key: "company.cardName", After: []string{"h3 a"}}}),
 		Baseline: []string{"company_about", "people_search"}}
 	out, err := toPageLocations(Served(file, overrides), heal, []string{"connect"})

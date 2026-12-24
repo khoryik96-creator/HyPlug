@@ -15,7 +15,7 @@ title, place, "Connect", mutual connections) as the person's name. Now:
 
 A name or line found inside a result card (hr.cardName in hr.card...) must be in one, one per card. A place
 whose old selectors end on a link to a profile or a company (a[href*="/in/"]) keeps finding such links: the
-read takes the address from it. Since 1.255.0 each place's kind is the one its table gives it
+read takes the address from it. Since 1.264.0 each place's kind is the one its table gives it
 (companion_fix_table), the companion checks the same as it reads (findcheck.js), and what a place expects
 beside its kind (a name's words, a link, never the side column) is in companion_fix_expect.
 """
@@ -208,6 +208,11 @@ def together(key: str, found: Sequence[Tag], cards: Sequence[Tag] = ()) -> bool:
         if None in within or len(set(within)) < len(within):
             return False
     return True
+
+
+def alike(key: str) -> list[str]:
+    """The other places that find the same results as this one, each its own part of them."""
+    return [k for k in next((g for g in PARENTS.values() if key in g), ()) if k != key]
 
 
 def cards_for(key: str, found: Mapping[str, Sequence[Tag] | None]) -> list[Tag]:

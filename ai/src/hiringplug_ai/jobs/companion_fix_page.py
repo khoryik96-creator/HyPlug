@@ -142,13 +142,23 @@ class Page:
         """Whether the read looked for the place there (its sample may not say)."""
         return not self.keys or key in self.keys
 
+    def main_links(self) -> list[Tag]:
+        """The links of the page's own column (never its side column or menu)."""
+        aside = "aside, nav, header, [role=complementary], [role=navigation]"
+        return [a for a in self.soup.select("a[href]") if soupsieve.closest(aside, a) is None]
+
     def truth(self, key: str) -> list[Tag]:
-        """What the place found where the read worked or was rescued ([] when the sample does not say)."""
+        """What the place found where the read worked or was rescued ([] when the sample does not say; what it
+        found where the read failed may be what was wrong with it)."""
+        return [] if self.kind == "failed" else self.seen(key)
+
+    def seen(self, key: str) -> list[Tag]:
+        """What the place found there, right or not, as the sample says."""
         return [self.els[i] for i in self.found.get(key, ()) if 0 <= i < len(self.els)]
 
 
 def pages_of(payload: CompanionSuggestFixJob) -> list[Page]:
-    """The job's pages, the one the fix was asked for first; only that one before 1.255.0."""
+    """The job's pages, the one the fix was asked for first; only that one before 1.264.0."""
     if not payload.samples:
         return [Page(id="page", kind="failed", nodes=payload.nodes, primary=True)]
     out = [

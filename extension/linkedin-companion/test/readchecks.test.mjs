@@ -63,3 +63,34 @@ test('a value that cannot be checked is said so, never thrown', () => {
   const odd = {get name() { throw new Error('no'); }};
   assert.equal(right('profile', odd), 'the value could not be checked');
 });
+
+test('what people write after their name never refuses them, and one odd name of many never refuses the page', () => {
+  const search = (...names) => right('people_search', {people: names.map((name, i) => ({name, title: 'HR Manager', url: `https://www.linkedin.com/in/p-${i}/`}))});
+  for (const name of ['Dana Lim Mei Ling - HR Manager', 'Dana Lim Mei Ling - MBA, CPA', 'Dana Lim | HR | Recruiter | Hiring', 'Siti Rahmah binti Ahmad (Talent Acquisition, HR, Hiring Manager)']) {
+    assert.equal(search(name), '', name);
+    assert.equal(right('profile', {name}), '', name);
+  }
+  // A card's words are still no name, whatever bars its title has.
+  assert.equal(search('Dana Lim Recruiter | Hiring Engineers | Talent Acquisition at Bluewater'), 'a name is not a name');
+  const wide = 'Dana Lim HR Manager at Bluewater Logistics Sdn Bhd', others = ['Ana Example', 'Ben Example', 'Eva Example', 'Siti Contoh'];
+  assert.equal(search(...others, wide), '', 'one of five');
+  assert.equal(search(...others.slice(0, 3), wide, wide), 'a name is not a name', 'two of five');
+});
+
+test('an About name found only by a generic recipe or a fix being tried must go with the company asked for', () => {
+  const name = (n, company, more = {}, unsure = ['about.name']) => right('company_about', {name: n, ...more}, company ? {company} : undefined, unsure);
+  const other = 'the company name is not the one asked for';
+  assert.equal(name('Contoh Logistik Sdn Bhd', 'contoh logistik'), '');
+  assert.equal(name('Bluewater Logistics', 'contoh logistik'), other);
+  assert.equal(name('Pasar Logistik Expo Penang', 'contoh logistik'), other, 'a word that tells the line of business is not enough');
+  // An address unlike the name: written together, by its first letters, or named by the page's own title.
+  assert.equal(name('GX Bank Berhad', 'gxbank'), '');
+  assert.equal(name('Tenaga Contoh Berhad', 'tcb'), '');
+  assert.equal(name('Bluewater Logistics', 'bwl holdings', {titled: true}), '');
+  assert.equal(name('Bluewater Logistics', ''), '', 'nothing asked: nothing to compare');
+  assert.equal(name('Bluewater Logistics', 'contoh logistik', {}, []), '', 'read the companion\'s own way it stands: a company may take another name');
+});
+
+test('a people search that read only some of the people shown is not right', () => {
+  assert.equal(right('people_search', {partial: true, people: [{name: 'Dana Lim', title: 'HR Manager', url: 'https://www.linkedin.com/in/dana-lim/'}]}), 'more people on the page than were read');
+});

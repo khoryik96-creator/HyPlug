@@ -3293,6 +3293,15 @@ FindAdditionalProperty = TypeAliasType(
 )
 
 
+class FindAdditionalProperty1Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+FindAdditionalProperty1 = TypeAliasType(
+    "FindAdditionalProperty1", Annotated[list[FindAdditionalProperty1Item], Field(max_length=12)]
+)
+
+
 class BaselineItem(RootModel[str]):
     root: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
 
@@ -3464,7 +3473,12 @@ class CompanionFixReadCount(BaseModel):
     )
     read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
     worked: Annotated[int, Field(ge=0, le=1000000000)]
-    failed: Annotated[int, Field(ge=0, le=1000000000)]
+    failed: Annotated[
+        int,
+        Field(
+            description="Failed with the fix, or gave a value that did not look right.", ge=0, le=1000000000
+        ),
+    ]
     fellBack: Annotated[
         int,
         Field(
@@ -13937,6 +13951,14 @@ class CompanionFindStep(BaseModel):
     keep: Keep | None = None
     text: Annotated[list[CompanionFindPhrase] | None, Field(max_length=8, min_length=1)] = None
     textStarts: Annotated[list[CompanionFindPhrase] | None, Field(max_length=8, min_length=1)] = None
+    label: Annotated[
+        list[CompanionFindPhrase] | None,
+        Field(
+            description="The name an element gives itself for a screen reader (its aria-label) is one of these.",
+            max_length=8,
+            min_length=1,
+        ),
+    ] = None
     named: bool | None = None
     outer: bool | None = None
     links: CompanionFindLink | None = None
@@ -13962,6 +13984,10 @@ class CompanionReadCount(BaseModel):
         int,
         Field(description="Of those that worked, how many whose value did not look right (shown as unsure)."),
     ]
+    recentWorked: Annotated[
+        int, Field(description="Of those, today and yesterday (what HyPlug heals from): is it failing now.")
+    ]
+    recentFailed: int
     lastFailedAt: AwareDatetime | None = None
     sampleAt: Annotated[
         AwareDatetime | None,
@@ -16720,14 +16746,14 @@ class CompanionSuggestFixJob(BaseModel):
     nodes: Annotated[
         list[CompanionSampleNode],
         Field(
-            description="The page sample (no personal words); the primary one of samples, kept for a worker before 1.255.0.",
+            description="The page sample (no personal words); the primary one of samples, kept for a worker before 1.264.0.",
             max_length=1500,
         ),
     ]
     samples: Annotated[
         list[CompanionFixSample] | None,
         Field(
-            description="The pages the fix is made from and checked on (1.255.0; none, only nodes is).",
+            description="The pages the fix is made from and checked on (1.264.0; none, only nodes is).",
             max_length=8,
         ),
     ] = None
@@ -17687,6 +17713,12 @@ class CompanionHeal(BaseModel):
     fileVersion: Annotated[
         int, Field(description="The server's own file's version (without fixes).", ge=1, le=1000000)
     ]
+    find: Annotated[
+        dict[str, FindAdditionalProperty1] | None,
+        Field(
+            description="The file's own selectors, sent only while find above has the applied fixes laid over it; a companion that heals reads from these."
+        ),
+    ] = None
     fixed: Annotated[list[CompanionServedFix], Field(max_length=100)]
     trial: CompanionServedTrial | None = None
     baseline: Annotated[list[BaselineItem], Field(max_length=10)]

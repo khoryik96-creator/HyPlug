@@ -4,7 +4,7 @@
 // developer; "Suggest a fix" has HyPlug find a new way to read the page,
 // checked on every page kept of that read before it is shown ("Find HR
 // result cards: 0 found → 10 found"). Apply gives it to every companion of
-// the agency; Undo takes it back. Since 1.255.0 HyPlug also looks for a fix by
+// the agency; Undo takes it back. Since 1.264.0 HyPlug also looks for a fix by
 // itself and tries a sure one (SelfHealSetting.tsx): the trial is shown with
 // its reads, to keep now or stop, and what became of it. When nothing can fix
 // it, it says so. The newest failure comes first, marked Latest; those of
@@ -37,8 +37,10 @@ function shown(f: Fix): boolean {
   return takenBack && Boolean(f.decidedAt) && Date.now() - new Date(f.decidedAt ?? "").getTime() < SAID_FOR;
 }
 
-/** A read LinkedIn's change broke: it failed at least one time in 5 (some people see a change first; one slow page among many is not one), with a sample kept. */
-const broken = (r: Read) => Boolean(r.sampleAt) && r.failed > 0 && r.failed * 5 >= r.worked + r.failed;
+/** At least one time in 5: some people see a change first; one slow page among many is not one. */
+const often = (failed: number, worked: number) => failed > 0 && failed * 5 >= worked + failed;
+/** A read LinkedIn's change broke, with a sample kept: in the last 7 days, or today and yesterday (a week of good reads does not hide it). */
+const broken = (r: Read) => Boolean(r.sampleAt) && (often(r.failed, r.worked) || often(r.recentFailed, r.recentWorked));
 
 const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.";
 

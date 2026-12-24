@@ -246,22 +246,24 @@
     for (const el of els) if (el && !list.includes(el) && list.length < MAX.found) list.push(el);
     if (list.length && (finds.has(key) || finds.size < MAX.keys)) finds.set(key, list);
   }
-  // A served fix used at a place, or fallen back from: counted by place, since a place is found once a card.
+  // How a served fix did at a place, counted by place, since a place is found once a card: used (it found what nothing
+  // below it does), idle (what is below it finds the same: the page did not need it), fellBack (it found nothing right).
   function count(key, s, what) {
     if (!s.fix) return;
-    const at = `${key} ${s.fix}`, c = taken.tally.get(at) || {fix: s.fix, used: 0, fellBack: 0};
+    const at = `${key} ${s.fix}`, c = taken.tally.get(at) || {fix: s.fix, used: 0, idle: 0, fellBack: 0};
     c[what]++;
     taken.tally.set(at, c);
   }
   /**
    * How a place was found: tier (trial, fixed, find, own, fallback, none), els what it found, by: the served value that
-   * found it (or, when nothing did, the one relied on), passed: the served ones tried before it that found nothing right.
+   * found it, idle: the same is found without it, passed: the served ones tried before it that found nothing right.
    */
-  function note(key, tier, els = [], by = null, passed = []) {
+  function note(key, tier, els = [], by = null, passed = [], idle = false) {
     noteFound(key, els);
     if (taken.tiers[key] !== 'fallback') taken.tiers[key] = tier;
     if (tier === 'fallback') taken.rescued = true;
-    if (by) { taken.served = true; count(key, by, 'used'); }
+    if (by && !idle) taken.served = true;
+    if (by) count(key, by, idle ? 'idle' : 'used');
     for (const s of passed) count(key, s, 'fellBack');
   }
 
@@ -271,12 +273,31 @@
     if (!found) throw Error(`No page location ${key}.`);
     return fill(found, id);
   };
-  /** A place's selectors, in order ({id} filled in when given). */
+  // What a list of selectors finds anywhere on the page, each the place's kind.
+  function onPage(key, sels) {
+    try { return [...document.querySelectorAll(sels.join(', '))].filter(el => fits(key, el)); } catch { return []; }
+  }
+  const alike = (a, b) => a.length === b.length && a.every((el, i) => el === b[i]);
+  /**
+   * A place's selectors, in order ({id} filled in when given). In a page, a fix that finds nothing of the place's kind on
+   * it gives way to what is below it (a newer file's, a developer's own word, stands), else the companion's own.
+   */
   function list(key, id) {
     const found = selectorsOf(key, id);
     look(key);
-    const s = tiersOf(key).find(t => t.value.selectors);
-    if (s) note(key, s.tier, [], s);
+    const tiers = tiersOf(key).filter(t => t.value.selectors);
+    if (!tiers.length) return found;
+    if (typeof document !== 'object' || !document) { note(key, tiers[0].tier, [], tiers[0]); return found; }
+    const ways = [...tiers.map(s => ({s, sels: fill(s.value.selectors, id)})), {s: null, sels: fill(DEFAULTS[key], id)}];
+    const passed = [];
+    for (const [i, {s, sels}] of ways.entries()) {
+      const els = onPage(key, sels);
+      if (!els.length && s?.fix) { passed.push(s); continue; }
+      const below = s && ways.slice(i + 1).map(w => onPage(key, w.sels)).find(b => b.length);
+      if (!els.length) note(key, 'none', [], null, passed);
+      else note(key, s?.tier || 'own', [], s, passed, !!below && alike(els, below));
+      return els.length || s ? sels : found;
+    }
     return found;
   }
   /** A place's selectors as this page uses them, not counted as looked for (linkedinmessages.js, on every page). */
@@ -300,14 +321,19 @@
     if (!Object.hasOwn(DEFAULTS, key)) throw Error(`No page location ${key}.`);
     look(key);
     const tiers = tiersOf(key).filter(s => s.value.selectors || root);
-    for (const [i, s] of tiers.entries()) {
+    const by = s => {
       const el = s.value.recipes ? byValue(s.value, root, key, 'first')?.found[0] || null : firstOf(fill(s.value.selectors, id), pick);
-      if (el && fits(key, el)) { note(key, s.tier, [el], s, tiers.slice(0, i)); return el; }
+      return el && fits(key, el) ? el : null;
+    };
+    const mine = () => firstOf(fill(DEFAULTS[key], id), pick);
+    for (const [i, s] of tiers.entries()) {
+      const el = by(s);
+      if (el) { note(key, s.tier, [el], s, tiers.slice(0, i), el === (firstOf(tiers.slice(i + 1), by) || mine())); return el; }
     }
-    const mine = firstOf(fill(DEFAULTS[key], id), pick);
-    if (mine) note(key, 'own', [mine], null, tiers);
-    else if (tiers.length) note(key, 'none', [], tiers[0]);
-    return mine;
+    const own = mine();
+    if (own) note(key, 'own', [own], null, tiers);
+    else if (tiers.length) note(key, 'none', [], null, tiers);
+    return own;
   }
   /** The first element the place's selectors find under scope, tried in order. */
   const one = (scope, key, id) => gated(key, s => scope?.querySelector?.(s) || null, id, scope);
@@ -320,18 +346,23 @@
   const right = (key, found) => (Check() ? Check().ok(key, found) : !!(Array.isArray(found) ? found.length : found));
   const label = el => (Check() ? Check().norm(el) : String(el?.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase());
   // One way of finding a place (a recipe, or a selector) as mode wants it, or null when it finds nothing right.
-  function byRecipe(recipe, root, key, mode, pairsSeen) {
+  // Of a label shown twice (another company's facts in a column of their own), the one that shares most of its page with near.
+  const shared = (a, b) => { let n = a, deep = 0; while (n && !n.contains(b)) n = n.parentElement; for (; n; n = n.parentElement) deep++; return deep; };
+  function byRecipe(recipe, root, key, mode, pairsSeen, near) {
     const Recipe = globalThis.HyplugRecipe;
     if (!Recipe) return null;
     const els = Recipe.run(recipe, root);
     if (mode === 'pairs') {
-      const set = places()[key]?.expect?.labels?.set;
+      const set = places()[key]?.expect?.labels?.set, mine = new Map();
       for (const el of els) {
-        const name = label(el);
+        const said = label(el), name = set && !set.includes(said) ? Check()?.labelled(el) : said;
         if (pairsSeen.has(name) || (set && !set.includes(name))) continue;
+        const deep = near ? shared(near, el) : 0;
+        if (mine.has(name) && mine.get(name).deep >= deep) continue;
         const value = Recipe.value(recipe, el, root);
-        if (value && (!Check() || Check().element(key, value))) pairsSeen.set(name, {label: name, el, value});
+        if (value && (!Check() || Check().element(key, value))) mine.set(name, {deep, pair: {label: name, el, value}});
       }
+      for (const [name, {pair}] of mine) pairsSeen.set(name, pair);
       return null;
     }
     const found = mode === 'all' ? els : els.slice(0, 1);
@@ -343,11 +374,11 @@
     return els.length && right(key, els) ? els : null;
   }
   /** A value's (served or own) find: {found, at} (at: the recipe's index), or null. */
-  function byValue(value, root, key, mode) {
+  function byValue(value, root, key, mode, near) {
     if (mode === 'pairs') {
       const seen = new Map();
       let at = -1;
-      (value.recipes || []).forEach((r, i) => { const before = seen.size; byRecipe(r, root, key, mode, seen); if (seen.size > before) at = i; });
+      (value.recipes || []).forEach((r, i) => { const before = seen.size; byRecipe(r, root, key, mode, seen, near); if (seen.size > before) at = i; });
       const found = [...seen.values()];
       return found.length && right(key, found) ? {found, at} : null;
     }
@@ -359,47 +390,51 @@
     return null;
   }
   /** The companion's own find: its recipes (the generic ones from fallbackFrom only for an auto place), else its selectors. */
-  function ownFind(root, key, mode) {
+  function ownFind(root, key, mode, near) {
     const place = places()[key] || {};
     const recipes = globalThis.HyplugPlaces?.RECIPES?.[key];
     if (!recipes) return Object.hasOwn(DEFAULTS, key) ? byValue({selectors: DEFAULTS[key]}, root, key, mode) : null;
     const from = Number.isInteger(place.fallbackFrom) ? place.fallbackFrom : recipes.length;
-    const mine = byValue({recipes: recipes.slice(0, from)}, root, key, mode);
+    const mine = byValue({recipes: recipes.slice(0, from)}, root, key, mode, near);
     if (mine || from >= recipes.length || place.cls !== 'auto') return mine && {...mine, tier: 'own'};
-    const rescued = byValue({recipes}, root, key, mode);
+    const rescued = byValue({recipes}, root, key, mode, near);
     return rescued && {...rescued, tier: 'fallback'};
   }
   const elementsOf = (found, mode) => (mode === 'pairs' ? found.flatMap(p => [p.el, p.value]) : found);
   // Tiers: HyPlug's trial, then its fixed value, then its newer file's, then the companion's own; a served find that is
-  // not right is replaced by the next one's (counted fallen back from).
-  function find(root, key, mode) {
+  // not right is replaced by the next one's (counted fallen back from), and one what is below it finds too (its generic
+  // recipes aside: a page they rescue needs the fix) was not needed.
+  function find(root, key, mode, near) {
     look(key);
     const tiers = tiersOf(key);
+    const by = s => byValue(s.value, root, key, mode, near);
     for (const [i, s] of tiers.entries()) {
-      const got = byValue(s.value, root, key, mode);
-      if (got) { note(key, s.tier, elementsOf(got.found, mode), s, tiers.slice(0, i)); return got.found; }
+      const got = by(s);
+      if (!got) continue;
+      const els = elementsOf(got.found, mode), below = firstOf(tiers.slice(i + 1), by) || ownFind(root, key, mode, near);
+      note(key, s.tier, els, s, tiers.slice(0, i), !!below && below.tier !== 'fallback' && alike(els, elementsOf(below.found, mode)));
+      return got.found;
     }
-    const mine = ownFind(root, key, mode);
-    if (mine) note(key, mine.tier, elementsOf(mine.found, mode), null, tiers);
-    else note(key, 'none', [], tiers[0] || null);
+    const mine = ownFind(root, key, mode, near);
+    note(key, mine ? mine.tier : 'none', mine ? elementsOf(mine.found, mode) : [], null, tiers);
     return mine ? mine.found : null;
   }
   /** The place's element under root (a read's scope: the page, its main part, a card), or null. */
   const first = (root, key) => find(root, key, 'first')?.[0] || null;
   /** All the place's elements under root ([] when none is right). */
   const all = (root, key) => find(root, key, 'all') || [];
-  /** A pairs place's labels and values ([{label, el, value}], each label once). */
-  const pairs = (root, key) => find(root, key, 'pairs') || [];
+  /** A pairs place's labels and values ([{label, el, value}], each label once: of two, the one nearer to near). */
+  const pairs = (root, key, near = null) => find(root, key, 'pairs', near) || [];
 
   /**
    * How this read found its places since the last take ({tiers, fixes, rescued, served}); starts the next read's. fixes:
-   * each served fix used at one of its places, or fellBack when at every one more finds fell back from it than used it
-   * (one odd card of ten is not the fix's fault): the page did not need it, as while LinkedIn still shows some people
-   * the page as it was.
+   * each served fix used at one of its places, or fellBack when at every one more finds fell back from it than found with
+   * it (one odd card of ten is not the fix's fault) or the page did not need it: the same was found without it, as while
+   * LinkedIn still shows some people the page as it was.
    */
   function take() {
     const {tiers, tally, rescued, served: relied} = taken, fixes = {};
-    for (const c of tally.values()) if (fixes[c.fix] !== 'used') fixes[c.fix] = c.fellBack > c.used ? 'fellBack' : 'used';
+    for (const c of tally.values()) if (fixes[c.fix] !== 'used') fixes[c.fix] = c.used && c.fellBack <= c.used + c.idle ? 'used' : 'fellBack';
     taken = fresh();
     stale = true;
     return {tiers, fixes, rescued, served: relied};
@@ -414,8 +449,8 @@
     return valueFor(entry.key, entry.base) && valueFor(entry.key, entry.value) ? {key: entry.key, fix: entry.fix, base: entry.base, value: entry.value} : null;
   }
   /**
-   * The heal block of HyPlug's answer when it follows the rules ({v, fileVersion, fixed, trial?, baseline}, each fix
-   * that breaks a rule left out), else null.
+   * The heal block of HyPlug's answer when it follows the rules ({v, fileVersion, fixed, find?, trial?, baseline}, each
+   * fix that breaks a rule left out; find: its file's own places, sent when the answer's find has fixes in it), else null.
    */
   function validHeal(answer) {
     const h = answer?.heal;
@@ -425,7 +460,8 @@
     const trial = plain(t) && FIX.test(t.id) && typeof t.until === 'string' && Number.isFinite(Date.parse(t.until)) && Array.isArray(t.fixed)
       ? {id: t.id, until: t.until, fixed: t.fixed.slice(0, MAX.trial).map(servedFix).filter(Boolean)} : null;
     const baseline = Array.isArray(h.baseline) ? [...new Set(h.baseline.filter(r => typeof r === 'string' && READ.test(r)))].slice(0, MAX.baseline) : [];
-    return {v: h.v, fileVersion: h.fileVersion, fixed, ...(trial ? {trial} : {}), baseline};
+    const file = h.find === undefined ? null : valid({version: h.fileVersion, find: h.find});
+    return {v: h.v, fileVersion: h.fileVersion, fixed, ...(file ? {find: file.find} : {}), ...(trial ? {trial} : {}), baseline};
   }
 
   /**

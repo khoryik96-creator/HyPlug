@@ -41,13 +41,18 @@ async function companySearch(op, args) {
   return {companies};
 }
 
-// What a company's About page says of it, for a new company in HyPlug. Its page's name (hyphens as spaces, no
-// digits) is what was asked for: kept as {{company}} in a page sample (1.26.0).
+// The company a read of its own pages asks for, by its page's name (hyphens as spaces, no digits): kept as
+// {{company}} in a page sample (1.26.0), so a fix is never made of another company's name.
+function companyAsked(url) {
+  let slug = '';
+  try { slug = decodeURIComponent(/\/company\/([^/]+)\//.exec(url)?.[1] || '').replace(/[-_]+/g, ' ').replace(/\d+/g, '').replace(/\s+/g, ' ').trim(); } catch { /* none */ }
+  return slug.length >= 4 ? {company: slug} : undefined;
+}
+
+// What a company's About page says of it, for a new company in HyPlug.
 async function companyAbout(op, args) {
   if (!companyRe.test(args.company_url || '')) throw safeError("Enter the company's LinkedIn page (linkedin.com/company/…) first.");
-  let slug = '';
-  try { slug = decodeURIComponent(/\/company\/([^/]+)\//.exec(args.company_url)?.[1] || '').replace(/[-_]+/g, ' ').replace(/\d+/g, '').replace(/\s+/g, ' ').trim(); } catch { /* none */ }
-  if (slug.length >= 4) op.asked = {company: slug};
+  op.asked = companyAsked(args.company_url);
   const value = await withTab(op, args.company_url + 'about/', tabId => injectCompany(tabId, u => {
     try { return globalThis.HiringplugCompany.readAbout(u); } catch { return {failed: true}; }
   }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.'));

@@ -49,6 +49,9 @@ func toHeal(h Heal) (*api.CompanionHeal, error) {
 		return nil, err
 	}
 	out := &api.CompanionHeal{V: 1, FileVersion: h.FileVersion, Fixed: fixed, Baseline: h.Baseline}
+	if h.Find != nil {
+		out.Find = &h.Find
+	}
 	if h.TrialID == "" {
 		return out, nil
 	}

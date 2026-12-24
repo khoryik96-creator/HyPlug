@@ -133,7 +133,7 @@ func toActions(o Overview) (api.CompanionActions, error) {
 	}
 	for i, r := range o.Reads {
 		c := api.CompanionReadCount{Read: r.Read, CompanionVersion: r.CompanionVersion, Worked: r.Worked, Failed: r.Failed,
-			Rescued: r.Rescued, Doubted: r.Doubted}
+			Rescued: r.Rescued, Doubted: r.Doubted, RecentWorked: r.RecentWorked, RecentFailed: r.RecentFailed}
 		if r.LastFailedAt != nil {
 			c.LastFailedAt = nullable.NewNullableWithValue(*r.LastFailedAt)
 		}

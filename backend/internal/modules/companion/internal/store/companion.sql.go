@@ -132,15 +132,16 @@ func (q *Queries) CompanionReadFailures(ctx context.Context, arg CompanionReadFa
 }
 
 const countReads = `-- name: CountReads :exec
-INSERT INTO companion_read (tenant_id, day, read, companion_version, worked, failed, rescued, doubted, last_failed_at)
+INSERT INTO companion_read (tenant_id, day, read, companion_version, worked, failed, rescued, doubted, last_failed_at, last_unsure_at)
 VALUES (app_current_tenant(), current_date, $1, $2, $3, $4, $5, $6,
-        CASE WHEN $4::integer > 0 THEN now() END)
+        CASE WHEN $4::integer > 0 THEN now() END, CASE WHEN greatest($5::integer, $6::integer) > 0 THEN now() END)
 ON CONFLICT (tenant_id, day, read, companion_version) DO UPDATE
    SET worked = least(companion_read.worked + excluded.worked, 1000000000),
        failed = least(companion_read.failed + excluded.failed, 1000000000),
        rescued = least(companion_read.rescued + excluded.rescued, 1000000000),
        doubted = least(companion_read.doubted + excluded.doubted, 1000000000),
-       last_failed_at = coalesce(excluded.last_failed_at, companion_read.last_failed_at)
+       last_failed_at = coalesce(excluded.last_failed_at, companion_read.last_failed_at),
+       last_unsure_at = coalesce(excluded.last_unsure_at, companion_read.last_unsure_at)
 `
 
 type CountReadsParams struct {
@@ -476,9 +477,11 @@ func (q *Queries) RecentFixes(ctx context.Context) ([]CompanionFix, error) {
 }
 
 const recentReads = `-- name: RecentReads :many
-SELECT g.read, g.companion_version, g.worked, g.failed, g.rescued, g.doubted, f.last_failed_at, f.outline, s.kept_at AS sample_at
+SELECT g.read, g.companion_version, g.worked, g.failed, g.rescued, g.doubted, g.recent_worked, g.recent_failed, f.last_failed_at, f.outline, s.kept_at AS sample_at
   FROM (SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.failed)::integer AS failed,
-               sum(r.rescued)::integer AS rescued, sum(r.doubted)::integer AS doubted
+               sum(r.rescued)::integer AS rescued, sum(r.doubted)::integer AS doubted,
+               coalesce(sum(r.worked) FILTER (WHERE r.day >= current_date - 1), 0)::integer AS recent_worked,
+               coalesce(sum(r.failed) FILTER (WHERE r.day >= current_date - 1), 0)::integer AS recent_failed
           FROM companion_read r
          WHERE r.day >= current_date - 6
          GROUP BY r.read, r.companion_version) AS g
@@ -501,12 +504,14 @@ type RecentReadsRow struct {
 	Failed           int32
 	Rescued          int32
 	Doubted          int32
+	RecentWorked     int32
+	RecentFailed     int32
 	LastFailedAt     *time.Time
 	Outline          []byte
 	SampleAt         *time.Time
 }
 
-// The last 7 days by read and companion version, the most failed first, with
+// The last 7 days by read and companion version (recent: today and yesterday), the most failed first, with
 // the time and page outline of the newest failure, and when its newest page
 // sample was kept.
 func (q *Queries) RecentReads(ctx context.Context) ([]RecentReadsRow, error) {
@@ -525,6 +530,8 @@ func (q *Queries) RecentReads(ctx context.Context) ([]RecentReadsRow, error) {
 			&i.Failed,
 			&i.Rescued,
 			&i.Doubted,
+			&i.RecentWorked,
+			&i.RecentFailed,
 			&i.LastFailedAt,
 			&i.Outline,
 			&i.SampleAt,

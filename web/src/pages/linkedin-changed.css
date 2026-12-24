@@ -16,7 +16,7 @@
 .linkedin-fix-changes details { margin: 0.15rem 0 0.4rem; }
 .linkedin-fix-changes code { display: inline-block; background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
   padding: 0 0.3rem; margin: 0.1rem 0; overflow-wrap: anywhere; font-size: 0.8rem; }
-/* Healing (1.255.0): a fix being tried, what it was checked on, and why it waits. */
+/* Healing (1.264.0): a fix being tried, what it was checked on, and why it waits. */
 .linkedin-fix.trial { background: #eff6ff; border-color: #bfdbfe; }
 .linkedin-fix-auto { background: #ede9fe; color: #5b21b6; font-weight: 500; }
 .linkedin-fix-note { font-weight: 500; }

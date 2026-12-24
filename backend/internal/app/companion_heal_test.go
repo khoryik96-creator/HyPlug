@@ -1,6 +1,6 @@
 package app_test
 
-// LinkedIn healing (1.255.0): a read that keeps failing gets a fix made from
+// LinkedIn healing (1.264.0): a read that keeps failing gets a fix made from
 // the pages the companions sent, a sure one is tried with them, kept when the
 // read works again and taken back when it does not; owners and admins choose
 // how far HyPlug goes. All pages and names are made up.
@@ -45,6 +45,7 @@ func aboutPage(changed bool, extra int) []map[string]any {
 
 type healed struct {
 	reads   map[string][2]int // read: worked, failed
+	coped   map[string][2]int // of those that worked: rescued, doubted
 	samples []map[string]any
 	fixes   []map[string]any
 	version string
@@ -62,7 +63,7 @@ func reportHeal(t *testing.T, a *testApp, token string, in healed) {
 	t.Helper()
 	reads := []map[string]any{}
 	for read, n := range in.reads {
-		reads = append(reads, map[string]any{"read": read, "worked": n[0], "failed": n[1], "rescued": 0, "doubted": 0})
+		reads = append(reads, map[string]any{"read": read, "worked": n[0], "failed": n[1], "rescued": in.coped[read][0], "doubted": in.coped[read][1]})
 	}
 	body := map[string]any{"companionVersion": healVersion, "reads": reads}
 	if in.version != "" {

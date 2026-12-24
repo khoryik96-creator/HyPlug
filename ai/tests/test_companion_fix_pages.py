@@ -1,4 +1,4 @@
-"""companion.suggest_fix from several pages (1.255.0): fixes made from the pages a place was read on without
+"""companion.suggest_fix from several pages (1.264.0): fixes made from the pages a place was read on without
 the AI, recipes, each candidate tried on every page, and how sure it is (made-up pages, fake AI)."""
 
 from __future__ import annotations

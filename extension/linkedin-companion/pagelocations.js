@@ -211,7 +211,8 @@
   /**
    * Counts one read: worked, or failed (with the page's sample, when there was one). how (1.26.0): rescued (a generic
    * recipe found a place), doubted (its value did not look right), took (how its places were found, HyplugFind.take:
-   * each fix it used is counted), result (for those fixes: worked, failed or fellBack).
+   * each fix it used is counted), result (for those fixes: worked, failed or fellBack; a doubted value counts as failed
+   * for a fix it was read with).
    */
   async function note(read, worked, sample = null, how = {}) {
     if (!READ.test(read)) return;
@@ -228,7 +229,7 @@
       if (nodes) counts.sample = {read, nodes: sample.nodes, keys: sample.keys, cut: sample.cut};
     }
     if (nodes && sample.kind) keepSample(read, worked && !how.doubted ? sample : {...sample, kind: 'failed'});
-    const result = how.result || (worked ? 'worked' : 'failed');
+    const result = how.result || (!worked ? 'failed' : how.doubted ? 'doubted' : 'worked');
     const {tell: trialTell} = how.took ? await globalThis.hyplugHeal.outcome(healed, how.took, read, result, saved) : {tell: false};
     await chrome.storage.local.set({[COUNTS]: counts, [HEAL_COUNTS]: healed}).catch(() => undefined);
     if ((!worked || trialTell) && Date.now() - told >= TELL_MS) {

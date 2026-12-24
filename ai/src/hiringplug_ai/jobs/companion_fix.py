@@ -1,5 +1,5 @@
 """companion.suggest_fix: a new way to find the LinkedIn companion's page locations when LinkedIn changed a
-page (1.207.0; several pages, recipes and fixes without the AI 1.255.0).
+page (1.207.0; several pages, recipes and fixes without the AI 1.264.0).
 
 The job holds private page samples of one read (elements, LinkedIn's own words, every other word as its
 shape: nothing about a person; checked by the API before each was kept): the page it failed on, others it
@@ -40,7 +40,8 @@ from . import companion_fix_table as table
 from .companion_fix_expect import NOTHING, Value
 from .companion_fix_page import pages_of
 from .companion_fix_prompt import MAX_TOKENS, SYSTEM, answer_of, candidates_of, prompt
-from .companion_fix_score import HIGH, Readings, Scored
+from .companion_fix_score import Readings
+from .companion_fix_scored import HIGH, Scored
 from .companion_fix_seed import candidates
 
 if TYPE_CHECKING:
@@ -73,6 +74,12 @@ def values_of(payload: CompanionSuggestFixJob) -> dict[str, list[Value]]:
     return {key: values for key, values in out.items() if not table.pinned(key)}
 
 
+def _around(key: str) -> list[str]:
+    """The places a place is found in, one around the other."""
+    scope = table.place(key).get("scope")
+    return [scope, *_around(scope)] if scope else []
+
+
 class Fixing:
     """One fix being made: the pages, the candidates tried for each place, and those to propose."""
 
@@ -80,8 +87,10 @@ class Fixing:
         self.read = payload.read
         self.pages = pages_of(payload)
         current = values_of(payload)
-        # Result cards first, so a name is looked for in the cards as they are found now.
-        self.order = sorted(current, key=lambda key: (kinds.kind_of(key) != "card", key in kinds.PARENTS))
+        # What holds others first (a panel, a card), so a name is looked for in it as it is found now.
+        self.order = sorted(
+            current, key=lambda key: (len(_around(key)), kinds.kind_of(key) != "card", key in kinds.PARENTS)
+        )
         self.readings = Readings(self.pages, current)
         self.gone = [key for key in self.order if self.readings.broken(key)]
         self.tried: dict[str, list[Scored]] = {}
@@ -106,6 +115,8 @@ class Fixing:
             "foundAfter": best.found,
         }
         self.readings.take(key, mine)
+        for inside in [k for k in self.tried if key in _around(k)]:
+            del self.tried[inside]  # they are looked for in it as it is found now
 
     def from_pages(self, *, sure_only: bool) -> None:
         """The places the pages alone show how to find; sure_only leaves the others for the AI."""

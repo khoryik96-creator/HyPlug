@@ -9,7 +9,7 @@
  *   steps], "value"?: [1 to 6 steps]} (value: a pairs place's, from each
  *   label to its value). Each step has one operation (up may add max): find,
  *   up, part, next, prev, is, not, inside, outside, has (a selector each),
- *   keep ("visible"), text and textStarts (LinkedIn's words, HyplugWords),
+ *   keep ("visible"), text, textStarts and label (LinkedIn's words, HyplugWords),
  *   named, links ("in", "company", "jobs"), outer and nth. The companion's
  *   own are in linkedinplaces.js; HyPlug's server may serve others, checked
  *   here (valid) and again by the server (domain_recipe.go, the same rules,
@@ -24,9 +24,10 @@
  *   ancestor or itself matching), has (a descendant matching), keep, text
  *   (the whole text, compacted, lower case, a trailing caret left off, at
  *   most 60 characters, is one phrase), textStarts (begins with one, at a
- *   word's end), named, links (is, holds or is inside a link to such a
- *   page), outer (none inside another kept), nth (-1: the last). A step
- *   whose result is ever over 2000 elements makes the recipe find none.
+ *   word's end), label (its aria-label is one phrase), named, links (is,
+ *   holds or is inside a link to such a page), outer (none inside another
+ *   kept), nth (-1: the last). A step whose result is ever over 2000
+ *   elements makes the recipe find none.
  * - Data only, never code: a recipe can only find elements. Running it reads
  *   the page (querySelectorAll, querySelector, closest, matches, the parent,
  *   the siblings, text, a link's address, boxes and style) and never presses,
@@ -38,7 +39,7 @@
 (() => {
   const MAX = {steps: 8, value: 6, recipes: 4, bytes: 2048, working: 2000, phrases: 8, selectors: 12};
   const OPS = new Set(['find', 'up', 'part', 'next', 'prev', 'is', 'not', 'inside', 'outside', 'has', 'keep', 'text', 'textStarts',
-    'named', 'links', 'outer', 'nth']);
+    'label', 'named', 'links', 'outer', 'nth']);
   const SELECTOR_OPS = new Set(['find', 'up', 'next', 'prev', 'is', 'not', 'inside', 'outside', 'has']);
   const FROM = new Set(['document', 'main', 'scope']);
   const LINKS = new Set(['in', 'company', 'jobs']);
@@ -90,7 +91,7 @@
     if (op === 'keep') return value === 'visible' ? '' : 'keep is not "visible"';
     if (op === 'named' || op === 'outer') return value === true ? '' : `${op} is not true`;
     if (op === 'links') return LINKS.has(value) ? '' : 'links is not in, company or jobs';
-    // text, textStarts: LinkedIn's own words only, never someone's.
+    // text, textStarts, label: LinkedIn's own words only, never someone's.
     if (!Array.isArray(value) || !value.length || value.length > MAX.phrases) return `${op}: not 1 to 8 phrases`;
     return value.every(p => globalThis.HyplugWords?.phrase?.(p)) ? '' : `${op}: a phrase not of LinkedIn's words`;
   }
@@ -217,6 +218,7 @@
       keep: el => (opts.sample ? !hiddenAround(el) : C.visible(el)),
       text: el => { const t = C.norm(el); return t.length <= 60 && v.includes(t); },
       textStarts: el => v.some(p => C.starts(C.norm(el), p)),
+      label: el => v.includes(C.labelled(el)),
       named: el => C.named(C.text(el)),
       links: el => C.linksTo(el, v),
       outer: el => { for (let n = el.parentElement; n; n = n.parentElement) if (all.has(n)) return false; return true; },

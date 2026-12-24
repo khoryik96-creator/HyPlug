@@ -4,8 +4,11 @@
  * surely as LinkedIn's change can: a company named "Overview", a person
  * whose name is a link to their profile, a job titled "About the job".
  *
- * - right(read, value): '' when it looks right, else why not (for HyPlug,
- *   never with the value itself). readtab.js: a read that relied on HyPlug's
+ * - right(read, value, asked, unsure): '' when it looks right, else why not
+ *   (for HyPlug, never with the value itself). asked: what HyPlug asked the
+ *   read for ({company}); unsure: the places found only by a generic recipe
+ *   or a fix still being tried. An About page's name found so must go with
+ *   the company asked for (another's may stand first on the page). readtab.js: a read that relied on HyPlug's
  *   fixes or a generic recipe and is not right counts as failed and gives
  *   nothing; one that used only the companion's own is kept, counted as
  *   doubted, with a page sample, so HyPlug hears of it.
@@ -19,8 +22,29 @@
   // A name: some words, at least one not LinkedIn's own ("Overview", "About", "Show all" name no one).
   const aName = (v, most) => { const w = words(v); return w.length >= 1 && w.length <= most && w.some(x => !linkedins(x)); };
   // A person's: 1 to 6 words, or up to 10 with none of LinkedIn's own among them ("Wan Nur Aisyah binti Wan Ahmad Kamal"
-  // is a name, "Dana Lim HR Manager at Bluewater Logistics" a card's words).
-  const personal = v => { const w = words(v); return w.length >= 1 && (w.length <= 6 || (w.length <= 10 && !w.some(x => linkedins(x)))); };
+  // is a name, "Dana Lim HR Manager at Bluewater Logistics" a card's words). A dash or bar on its own is no word; what
+  // people add after one, a comma or a bracket ("Dana Lim Mei Ling - HR Manager, Contoh Logistik") is theirs to add.
+  const spelled = v => words(v).filter(x => /[\p{L}\p{N}]/u.test(x));
+  const short = w => w.length >= 1 && (w.length <= 6 || (w.length <= 10 && !w.some(x => linkedins(x))));
+  const personal = v => {
+    const w = spelled(v), own = spelled(String(v ?? '').split(/\s[-\u2013\u2014|]\s|[,(]/)[0]);
+    return short(w) || (w.length <= 14 && own.length >= 1 && own.length <= 6 && !own.some(x => linkedins(x)));
+  };
+  // Words a company's name or address may add or leave out: they never tell one company from another.
+  const PLAIN = new Set(['the', 'sdn', 'bhd', 'berhad', 'ltd', 'limited', 'inc', 'plc', 'pte', 'llc', 'corp', 'co', 'pt', 'group', 'official', 'company', 'malaysia']);
+  const parts = v => String(v ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  /**
+   * Whether a company's name goes with the address asked for ("contoh logistik"): its first telling word is in the name,
+   * or one is the other written together ("gxbank", "GX Bank") or by its first letters ("tnb").
+   */
+  function names(name, asked) {
+    const want = parts(asked), has = parts(name);
+    const first = want.find(w => !PLAIN.has(w)) || want[0];
+    if (!first || !has.length) return true;
+    const run = has.join(''), telling = has.filter(w => !PLAIN.has(w));
+    return has.includes(first) || (first.length >= 4 && run.includes(first)) || (telling.join('').length >= 4 && want.join('').startsWith(telling.join(''))) ||
+      (first.length >= 2 && [has, telling].some(l => l.map(w => w[0]).join('').startsWith(first)));
+  }
   const URLISH = /https?:\/\/|www\.|linkedin\.com\//i;
   const WEBSITE = /^https?:\/\/\S+$|^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i;
   const DATE = /^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/;
@@ -28,16 +52,20 @@
   const notAbout = title => (!words(title).length ? 'a job with no title' : lower(title) === 'about the job' ? 'a job titled "About the job"' : '');
 
   const CHECKS = {
-    company_about(v) {
+    company_about(v, asked, unsure) {
       if (!aName(v?.name, 16)) return 'the company name is not a name';
+      if (unsure.includes('about.name') && asked?.company && v.titled !== true && !names(v.name, asked.company)) return 'the company name is not the one asked for';
       if (v.size && !/\d.*employees?/i.test(v.size)) return 'the company size is not a number of employees';
       if (v.website && !WEBSITE.test(String(v.website).trim())) return 'the website is not a web address';
       return '';
     },
     people_search(v) {
-      const urls = new Set();
-      for (const p of list(v?.people)) {
-        if (!p || !personal(p.name) || URLISH.test(p.name)) return 'a name is not a name';
+      const urls = new Set(), people = list(v?.people);
+      if (v?.partial === true) return 'more people on the page than were read';
+      // One odd name among many is that person's own way of writing it; more of them is the wrong thing read.
+      if (people.filter(p => !p || !personal(p.name) || URLISH.test(p.name)).length > Math.floor(people.length / 5)) return 'a name is not a name';
+      for (const p of people) {
+        if (!p) continue;
         if (p.title && lower(p.title) === lower(p.name)) return 'a title is the name';
         if (urls.has(p.url)) return 'a profile shown twice';
         urls.add(p.url);
@@ -63,11 +91,11 @@
     },
   };
 
-  /** '' when a read's value looks right, else why not. */
-  function right(read, value) {
+  /** '' when a read's value looks right, else why not (asked, unsure: see above). */
+  function right(read, value, asked = null, unsure = []) {
     const check = CHECKS[read];
     if (!check || !value || typeof value !== 'object') return '';
-    try { return check(value) || ''; } catch { return 'the value could not be checked'; }
+    try { return check(value, asked, unsure) || ''; } catch { return 'the value could not be checked'; }
   }
 
   globalThis.hyplugReadChecks = {right, READS: Object.keys(CHECKS)};

@@ -2430,7 +2430,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   companions older than the newest one in use are folded under *From older
   companions*, as updating comes before copying them, but never one with a
   fix in force or waiting to be decided on.
-- **LinkedIn reads heal by themselves** ✅ (1.255.0, companion 1.26.0): the
+- **LinkedIn reads heal by themselves** ✅ (1.264.0, companion 1.26.0): the
   companion finds places on a page in more than one way (**find recipes**:
   "the paragraph saying Industry, then the first paragraph of the part after
   it"), checks that what it found is the right kind of thing (never a company
@@ -2442,8 +2442,12 @@ for each of their jobs, with **Score fit** / **Score again**.
   first), on 2 different pages, HyPlug makes a fix by itself: from the private
   samples of the pages it failed on and of pages it still worked on, first
   without the AI, then with the agency's (*LinkedIn fixes*, 3 asks a day at
-  most). Every candidate is scored on all those pages: it must find the right
-  thing where the read failed and the same thing as before where it worked.
+  most). A read that never fails but keeps coping or giving something unsure
+  is looked at the same way, once a week. Every candidate is scored on all
+  those pages: it must find the right thing where the read failed (never
+  another company's name, one result of several or the wrong link) and the
+  same thing as before where it worked; what is inside something gone, which
+  the read never came to look for, is fixed with it.
   **When LinkedIn changes a page** in the same settings says how far HyPlug
   goes (its own permission, audited):
   - *Try a fix by itself* (the default): a sure fix (right on 2 or more failed
@@ -2455,17 +2459,18 @@ for each of their jobs, with **Score fit** / **Score again**.
     it. Two taken back in a week pause that read for a week, and one an owner
     or admin said no to is not tried again by itself for a month.
   - *Only suggest a fix*: made and checked, applied by an owner or admin.
-  - *Do nothing until I ask*: as before 1.255.0.
+  - *Do nothing until I ask*: as before 1.264.0.
   The panel shows each fix with its **checks** ("Right on all 3 pages the
   read failed on from 2 people · 2 pages it worked on read the same"), and
   **Keep it now** / **Stop** during a trial, **Apply** / **Dismiss** when it waits (and why it
   does), **Undo** once kept. Owners and admins are told in the bell when a fix
   was kept, taken back, waits for them or needs a developer, and the server's
-  alert email says so too. An applied fix the companions keep falling back
+  alert email names a read for as long as it goes wrong with a developer needed
+  or the fixes taken back (a fix kept is no problem, and not in it). An applied fix the companions keep falling back
   from is undone by itself. A fix is **data that only finds elements**, checked
   by the server and again by the companion: never code, an address to open, or
   one of the places that say what the companion clicks, types in or scrolls
-  to (fixes of those made before 1.255.0 are no longer used). A companion
+  to (fixes of those made before 1.264.0 are no longer used). A companion
   before 1.26.0 gets the applied selectors as before and no trial.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in

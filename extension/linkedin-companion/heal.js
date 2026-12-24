@@ -5,8 +5,9 @@
  * - effective(saved, local): the table from HyPlug's last answer (kept by
  *   pagelocations.js, its heal block checked by HyplugFind.validHeal): the
  *   companion's own places and recipes; HyPlug's newer file (find) only when
- *   heal.fileVersion is above the companion's (a pinned place from it only
- *   when no applied fix is in it: its version is FILE_MAX or below); then
+ *   heal.fileVersion is above the companion's (as its developer wrote it,
+ *   heal.find when HyPlug's answer has fixes in its find; a pinned place
+ *   only from there or from a find of version FILE_MAX or below); then
  *   each fix HyPlug applied (fixed), unless its place is pinned or unknown,
  *   it was made for another value (base) than the one used here without it
  *   (the companion's own, or the newer file's), or it made a read fall back
@@ -80,9 +81,10 @@
       const find = F.merged(saved ? {version: saved.version, find: saved.find} : null);
       return {find, served: {}, stamp: same(find, {...F.DEFAULTS}) ? 'builtin' : 'h' + hash(JSON.stringify(find))};
     }
-    // A find with HyPlug's applied fixes in it (its version over FILE_MAX) never moves a pinned place: only its file may.
-    const made = Number(saved.version) > F.FILE_MAX;
-    const given = Object.fromEntries(Object.entries(saved.find || {}).filter(([key]) => !made || !F.PINNED.includes(key)));
+    // The file as its developer wrote it (heal.find): the fixes are made for its values, and only it may move a pinned
+    // place. A find with HyPlug's applied fixes in it (its version over FILE_MAX) never does.
+    const made = !heal.find && Number(saved.version) > F.FILE_MAX;
+    const given = Object.fromEntries(Object.entries(heal.find || saved.find || {}).filter(([key]) => !made || !F.PINNED.includes(key)));
     const find = heal.fileVersion > F.VERSION ? F.merged({version: heal.fileVersion, find: given}, true) : {...F.DEFAULTS};
     const served = {};
     // The place's value here without the fix, as its base names it.
@@ -131,8 +133,8 @@
   }
 
   /**
-   * Counts how a read went for each fix it used (took.fixes, linkedinfind.js take): result 'worked', 'failed' or
-   * 'fellBack' (the read worked once the companion's own were used: the fixes it used are suspended here for 24 hours).
+   * Counts how a read went for each fix it used (took.fixes, linkedinfind.js take): result 'worked', 'failed',
+   * 'doubted' (a value that did not look right: failed for the fixes it was read with, no others) or 'fellBack' (the read worked once the companion's own were used: the fixes it used are suspended here for 24 hours).
    * A read that worked where a fix found nothing right at any place (the companion's own did) did not need it: it says
    * nothing of the fix, for or against. Returns {tell}: HyPlug should hear of its trial now.
    */
@@ -145,7 +147,8 @@
     for (const fix of ids) {
       const f = counts.fixes[fix] || (counts.fixes[fix] = {reads: {}});
       const c = f.reads[read] || (f.reads[read] = {worked: 0, failed: 0, fellBack: 0});
-      c[result] = Math.min(c[result] + 1, 100000);
+      const as = result === 'doubted' ? 'failed' : result;
+      c[as] = Math.min(c[as] + 1, 100000);
       if (result === 'fellBack') local.suspended[fix] = now + MS.suspend;
     }
     let tell = false;

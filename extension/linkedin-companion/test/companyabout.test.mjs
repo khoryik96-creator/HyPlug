@@ -190,3 +190,34 @@ test('read by recipe, a fact in the side column (another page) never counts eith
   assert.equal(value.industry, 'Truck Transportation');
   assert.deepEqual(took.fixes, {[FIX]: 'fellBack'});
 });
+
+// 1.26.0: read by recipe (linkedinplaces.js), as the worker puts it into a LinkedIn tab.
+const byRecipe = (inMain, title = '') => {
+  const window = page(`<head><title>${title}</title></head><main>${inMain}</main>`, {url: expected + 'about/', files: ['company.js']});
+  return {got: plain(window.HiringplugCompany.readAbout(expected)), took: plain(window.HyplugFind.take())};
+};
+const FACTS = {name: 'Contoh Logistik Sdn Bhd', industry: 'Truck Transportation', size: '51-200 employees',
+  website: 'https://www.contoh-logistik.example/', headquarters: 'Shah Alam, Selangor', about: 'Contoh Logistik moves goods across the peninsula.'};
+
+test('another company\'s facts in a plain column before the page\'s own are never read as this company\'s', () => {
+  const column = `<div class="k3v9x1"><div><h2>Bluewater Logistics</h2></div><div>${row('Industry', '<p>Maritime Transportation</p>')}
+    ${row('Company size', '<p>201-500 employees</p>')}${row('Headquarters', '<p>Port Klang, Selangor</p>')}${row('Website', '<p>https://bluewater.example/</p>')}</div></div>`;
+  assert.deepEqual(byRecipe(column + newPage(newFacts)).got, FACTS);
+  assert.deepEqual(byRecipe(newPage(newFacts) + column).got, FACTS, 'nor when it stands after them');
+});
+
+test('each label four parts deep, or only named for a screen reader, still gives its fact', () => {
+  const deep = (label, value) => `<div><div><div><div><div><p>${label}</p></div></div></div></div><div><p>${value}</p></div></div>`;
+  const named = (label, value) => `<div role="group" aria-label="${label}"><svg aria-hidden="true"></svg><p>${value}</p></div>`;
+  const list = how => [['Website', FACTS.website], ['Industry', FACTS.industry], ['Company size', FACTS.size], ['Headquarters', FACTS.headquarters]].map(([l, v]) => how(l, v)).join('');
+  for (const how of [deep, named]) {
+    const {got, took} = byRecipe(newPage(list(how)));
+    assert.deepEqual(got, FACTS);
+    assert.equal(took.rescued, true, 'by a generic recipe: HyPlug hears of it');
+  }
+});
+
+test('the page\'s own title naming the company is said, for a name unlike its address', () => {
+  assert.equal(byRecipe(newPage(newFacts), 'Contoh Logistik Sdn Bhd: About | LinkedIn').got.titled, true);
+  assert.equal('titled' in byRecipe(newPage(newFacts), 'LinkedIn').got, false);
+});

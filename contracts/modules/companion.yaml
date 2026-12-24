@@ -21,7 +21,7 @@ x-module:
     page's elements and LinkedIn's own words, every other word as its shape;
     never a name, title, message or link to someone), checked again here and
     kept 30 days, the newest per read and companion version.
-    Healing (1.255.0, companion 1.26.0): a small pool of such samples (14
+    Healing (1.264.0, companion 1.26.0): a small pool of such samples (14
     days: pages a read failed on, was rescued on, and worked on) is what a
     fix is made from and checked on. A fix is new selectors or find recipes
     (a few steps from where to start) for places of the read, made from what
@@ -47,7 +47,7 @@ x-module:
       description: No page sample is kept for this read and companion version (none sent, or over 30 days old).
     COMPANION_FIX_AI_OFF:
       status: 409
-      description: Not returned since 1.255.0 (with the AI off a fix is made from the rescued and working pages alone); kept for older apps.
+      description: Not returned since 1.264.0 (with the AI off a fix is made from the rescued and working pages alone); kept for older apps.
     COMPANION_SELF_HEAL_CHANGED:
       status: 409
       description: Someone else changed what HyPlug does when LinkedIn changes a page; load it again.
@@ -300,7 +300,7 @@ components:
     CompanionHeal:
       type: object
       description: >
-        Healing (1.255.0, for a companion from 1.26.0; an older one ignores
+        Healing (1.264.0, for a companion from 1.26.0; an older one ignores
         it): the fixes applied for the agency, the one being tried, and the
         reads HyPlug would like a sample of a working page of. A fix is used
         only over the value it was made for (base) and never for a place that
@@ -309,6 +309,13 @@ components:
       properties:
         v: { type: integer, minimum: 1, description: "This format: 1." }
         fileVersion: { type: integer, minimum: 1, maximum: 1000000, description: "The server's own file's version (without fixes)." }
+        find:
+          type: object
+          description: The file's own selectors, sent only while find above has the applied fixes laid over it; a companion that heals reads from these.
+          additionalProperties:
+            type: array
+            items: { type: string, maxLength: 300 }
+            maxItems: 12
         fixed:
           type: array
           maxItems: 100
@@ -411,6 +418,12 @@ components:
           minItems: 1
           maxItems: 8
           items: { $ref: '#/components/schemas/CompanionFindPhrase' }
+        label:
+          type: array
+          description: The name an element gives itself for a screen reader (its aria-label) is one of these.
+          minItems: 1
+          maxItems: 8
+          items: { $ref: '#/components/schemas/CompanionFindPhrase' }
         named: { type: boolean }
         outer: { type: boolean }
         links: { $ref: '#/components/schemas/CompanionFindLink' }
@@ -459,7 +472,7 @@ components:
         offAt: { type: string, format: date-time, nullable: true, description: When it was turned off (null while on). }
     CompanionReadCount:
       type: object
-      required: [read, companionVersion, worked, failed, rescued, doubted]
+      required: [read, companionVersion, worked, failed, rescued, doubted, recentWorked, recentFailed]
       properties:
         read: { type: string, description: "What was read: profile, experience, company_about, people_search, job_search, job_ad…" }
         companionVersion: { type: string }
@@ -467,6 +480,8 @@ components:
         failed: { type: integer }
         rescued: { type: integer, description: "Of those that worked, how many only by the companion's own fallback (it coped with a changed page)." }
         doubted: { type: integer, description: "Of those that worked, how many whose value did not look right (shown as unsure)." }
+        recentWorked: { type: integer, description: "Of those, today and yesterday (what HyPlug heals from): is it failing now." }
+        recentFailed: { type: integer }
         lastFailedAt: { type: string, format: date-time, nullable: true }
         sampleAt:
           type: string
@@ -626,7 +641,7 @@ components:
       properties:
         read: { type: string, pattern: '^[a-z][a-z_]{1,39}$' }
         worked: { type: integer, minimum: 0, maximum: 1000000000 }
-        failed: { type: integer, minimum: 0, maximum: 1000000000 }
+        failed: { type: integer, minimum: 0, maximum: 1000000000, description: "Failed with the fix, or gave a value that did not look right." }
         fellBack: { type: integer, minimum: 0, maximum: 1000000000, description: "Wrong with the fix, right the companion's own way. A page that did not need the fix counts in none of these." }
     CompanionPageSample:
       type: object
@@ -795,12 +810,12 @@ components:
         nodes:
           type: array
           maxItems: 1500
-          description: The page sample (no personal words); the primary one of samples, kept for a worker before 1.255.0.
+          description: The page sample (no personal words); the primary one of samples, kept for a worker before 1.264.0.
           items: { $ref: '#/components/schemas/CompanionSampleNode' }
         samples:
           type: array
           maxItems: 8
-          description: The pages the fix is made from and checked on (1.255.0; none, only nodes is).
+          description: The pages the fix is made from and checked on (1.264.0; none, only nodes is).
           items: { $ref: '#/components/schemas/CompanionFixSample' }
         recipePlaces:
           type: array

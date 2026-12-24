@@ -11,7 +11,7 @@
 //   - fixes made from those samples (1.207.0), by the pages alone or the
 //     agency's AI, applied by an owner or admin over the page locations for the
 //     agency, until undone;
-//   - healing (1.255.0): when a read keeps failing HyPlug has a fix made by
+//   - healing (1.264.0): when a read keeps failing HyPlug has a fix made by
 //     itself, tries a sure one with the agency's companions and keeps it only
 //     when the read works again. A fix is data that can only find elements:
 //     never one that chooses what the companion clicks, types in or scrolls.
@@ -124,10 +124,10 @@ func (m *Module) ForgetOldReads(ctx context.Context) (int, error) {
 	return int(n), err
 }
 
-// HealProblems are what became of the fixes HyPlug made by itself in the last
-// day, across every company on the server, for the alert email: a fix taken
-// back or a page only a developer can follow is one to look at; one kept is
-// worth putting in the companion and the server's file for everyone.
+// HealProblems are the fixes HyPlug made by itself that need someone, across
+// every company on the server, for the alert email: one taken back, or a page
+// only a developer can follow, in the last day and as long as the read keeps
+// going wrong (a problem gone from here is told as solved).
 func (m *Module) HealProblems(ctx context.Context) ([]alerts.Problem, error) {
 	rows, err := store.New(m.pool).HealOutcomes(ctx, store.HealOutcomesParams{
 		Since: pgtype.Interval{Microseconds: alertSince.Microseconds(), Valid: true}, Stopped: ReasonStopped})

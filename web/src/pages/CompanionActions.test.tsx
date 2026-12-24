@@ -12,8 +12,8 @@ const actions = (off: Schemas["CompanionAction"][] = []): Schemas["CompanionActi
   actions: (["connect", "add_to_hyplug", "whatsapp_import", "linkedin_messages", "save_job_ad"] as const).map((action) =>
     ({ action, off: off.includes(action), offAt: off.includes(action) ? "2026-12-12T09:30:00Z" : null })),
   reads: [
-    { read: "job_ad", companionVersion: "1.21.0", worked: 1, failed: 9, rescued: 6, doubted: 2, lastFailedAt: new Date().toISOString(), outline },
-    { read: "profile", companionVersion: "1.21.0", worked: 40, failed: 0, rescued: 0, doubted: 0, lastFailedAt: null, outline: null },
+    { read: "job_ad", companionVersion: "1.21.0", worked: 1, failed: 9, rescued: 6, doubted: 2, recentWorked: 1, recentFailed: 9, lastFailedAt: new Date().toISOString(), outline },
+    { read: "profile", companionVersion: "1.21.0", worked: 40, failed: 0, rescued: 0, doubted: 0, recentWorked: 10, recentFailed: 0, lastFailedAt: null, outline: null },
   ],
   pageLocationsVersion: 1,
   fixes: [],

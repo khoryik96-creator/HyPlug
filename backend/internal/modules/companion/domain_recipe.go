@@ -1,6 +1,6 @@
 package companion
 
-// Find recipes (1.255.0): a place on LinkedIn's page as a few steps from
+// Find recipes (1.264.0): a place on LinkedIn's page as a few steps from
 // where to start, checked by exactly the companion's rules (findrecipe.js
 // valid; testdata/recipecases.json holds both to the same answers, and the AI
 // worker's companion_fix_recipe.py too). A recipe is data that can only find
@@ -32,7 +32,7 @@ const (
 )
 
 var (
-	recipeOps = []string{"find", "up", "part", "next", "prev", "is", "not", "inside", "outside", "has", "keep", "text", "textStarts",
+	recipeOps = []string{"find", "up", "part", "next", "prev", "is", "not", "inside", "outside", "has", "keep", "text", "textStarts", "label",
 		"named", "links", "outer", "nth"}
 	selectorOps  = []string{"find", "up", "next", "prev", "is", "not", "inside", "outside", "has"}
 	recipeKeys   = []string{"v", "from", "steps", "value"}
@@ -150,7 +150,7 @@ func otherStep(op string, value any) string {
 		if !slices.Contains(recipeLinks, word) {
 			return "links is not in, company or jobs"
 		}
-	default: // text, textStarts: LinkedIn's own words only, never someone's
+	default: // text, textStarts, label: LinkedIn's own words only, never someone's
 		list, ok := value.([]any)
 		if !ok || len(list) == 0 || len(list) > maxPhrases {
 			return op + ": not 1 to 8 phrases"

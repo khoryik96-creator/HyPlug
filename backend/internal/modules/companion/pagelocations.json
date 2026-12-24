@@ -370,7 +370,7 @@
     "job.title": {"kind": "name", "cls": "auto", "mode": "all", "scope": "job.panel", "expect": {"words": [1,16], "not": ["about the job"]}},
     "job.company": {"kind": "name", "cls": "auto", "mode": "all", "scope": "job.panel"},
     "job.location": {"kind": "line", "cls": "auto", "mode": "all", "scope": "job.panel"},
-    "job.description": {"kind": "region", "cls": "auto", "mode": "all", "most": 6},
+    "job.description": {"kind": "region", "cls": "auto", "mode": "all", "scope": "job.panel", "most": 6},
     "job.descriptionAnywhere": {"kind": "region", "cls": "auto", "mode": "all", "most": 6, "optional": true},
     "job.posted": {"kind": "any", "cls": "auto", "mode": "first", "scope": "job.panel", "optional": true},
     "job.postedAgo": {"kind": "line", "cls": "auto", "mode": "all", "optional": true},
@@ -383,9 +383,9 @@
     "jobs.pagination": {"kind": "region", "cls": "pin", "mode": "all", "most": 6},
     "jobs.nextButton": {"kind": "control", "cls": "pin", "mode": "all"},
     "jobs.activePage": {"kind": "control", "cls": "pin", "mode": "all", "optional": true},
-    "jobs.modernCard": {"kind": "card", "cls": "auto", "mode": "all", "most": 50},
+    "jobs.modernCard": {"kind": "card", "cls": "auto", "mode": "all", "scope": "jobs.list", "most": 50},
     "jobs.modernCardFor": {"kind": "card", "cls": "owner", "mode": "all", "optional": true},
-    "jobs.card": {"kind": "card", "cls": "auto", "mode": "all", "most": 50},
+    "jobs.card": {"kind": "card", "cls": "auto", "mode": "all", "scope": "jobs.list", "most": 50},
     "jobs.cardTitle": {"kind": "name", "cls": "auto", "mode": "all", "scope": "jobs.card", "expect": {"words": [1,16], "not": ["about the job"]}},
     "jobs.cardCompany": {"kind": "name", "cls": "auto", "mode": "all", "scope": "jobs.card"},
     "jobs.cardLocation": {"kind": "line", "cls": "auto", "mode": "all", "scope": "jobs.card"},
@@ -433,7 +433,7 @@
     "about.overview": {"kind": "any", "cls": "auto", "mode": "first", "fallbackFrom": 2, "optional": true, "expect": {"aside": false}},
     "experience.heading": {"kind": "line", "cls": "auto", "mode": "first", "fallbackFrom": 1},
     "hr.person.first": {"kind": "line", "cls": "owner", "mode": "first", "scope": "hr.card"},
-    "hr.person.link": {"kind": "any", "cls": "owner", "mode": "first", "scope": "hr.card", "expect": {"link": "in"}},
+    "hr.person.link": {"kind": "any", "cls": "owner", "mode": "first", "scope": "hr.card", "expect": {"link": "in", "itself": true}},
     "hr.person.name": {"kind": "name", "cls": "owner", "mode": "first", "scope": "hr.card", "expect": {"words": [1,10], "named": true, "line": true, "not": ["connect", "message", "follow"]}},
     "hr.person.title": {"kind": "line", "cls": "auto", "mode": "first", "scope": "hr.card", "expect": {"line": true}},
     "hr.person.place": {"kind": "line", "cls": "auto", "mode": "first", "scope": "hr.card", "optional": true, "expect": {"line": true}}
@@ -447,12 +447,13 @@
     "about.facts": [
       {"v": 1, "from": "main", "steps": [{"find": "dl > dt"}], "value": [{"next": "dd"}, {"keep": "visible"}]},
       {"v": 1, "from": "main", "steps": [{"find": "p"}, {"text": ["industry", "industries", "company size", "website", "headquarters"]}, {"keep": "visible"}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}], "value": [{"part": 3}, {"next": "*"}, {"find": "p"}, {"keep": "visible"}, {"nth": 0}]},
-      {"v": 1, "from": "main", "steps": [{"find": "dt, p, span, h3, [role=\"term\"]"}, {"text": ["industry", "industries", "company size", "website", "headquarters"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}], "value": [{"part": 3}, {"next": "dd, [role=\"definition\"], p, a, span"}, {"keep": "visible"}, {"nth": 0}]}
+      {"v": 1, "from": "main", "steps": [{"find": "dt, p, span, h3, [role=\"term\"]"}, {"text": ["industry", "industries", "company size", "website", "headquarters"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}], "value": [{"part": 4}, {"next": "dd, [role=\"definition\"], p, a, span"}, {"keep": "visible"}, {"nth": 0}]},
+      {"v": 1, "from": "main", "steps": [{"find": "div[aria-label], li[aria-label], dd[aria-label]"}, {"label": ["industry", "industries", "company size", "website", "headquarters"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}], "value": [{"find": "dd, p, span, a"}, {"keep": "visible"}, {"nth": 0}]}
     ],
     "about.overview": [
       {"v": 1, "from": "main", "steps": [{"find": "section > h2"}, {"text": ["overview"]}, {"up": "section", "max": 1}, {"find": "p"}, {"nth": 0}]},
       {"v": 1, "from": "main", "steps": [{"find": "h2"}, {"text": ["overview"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"part": 3}, {"next": "*"}, {"find": "p"}, {"keep": "visible"}, {"nth": 0}]},
-      {"v": 1, "from": "main", "steps": [{"find": "h2, h3, [role=\"heading\"]"}, {"text": ["overview"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"part": 3}, {"next": "*"}, {"find": "p, span"}, {"keep": "visible"}, {"nth": 0}]}
+      {"v": 1, "from": "main", "steps": [{"find": "h2, h3, [role=\"heading\"]"}, {"text": ["overview"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"part": 4}, {"next": "*"}, {"find": "p, span"}, {"keep": "visible"}, {"nth": 0}]}
     ],
     "company.heading": [
       {"v": 1, "from": "document", "steps": [{"find": "[componentkey^=\"pages.topCard\"]"}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}, {"nth": 0}, {"find": "h1, h2"}, {"keep": "visible"}]},
