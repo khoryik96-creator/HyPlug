@@ -57,6 +57,9 @@ function server(minutes: string[]) {
 }
 
 const note = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" });
+/** The kind the note was saved as (undefined until it is). */
+const savedKind = (post: { mock: { calls: unknown[][] } }) =>
+  (post.mock.calls.find((c) => c[0] === "/v1/notes")?.[1] as { body?: { kind?: string } } | undefined)?.body?.kind;
 
 /** A call note with `before` in it, the call recorded for a minute. */
 async function recordAMinute(before = "") {
@@ -99,9 +102,7 @@ describe("a call recorded into a note", () => {
     expect(sentBody(post)).toEqual({ text: "They want two CVs by Friday. Interviews next week.", sections: [], kind: "note" });
     expect(note().value).toBe(`Called Siti.\n${NOTES}`);
     fireEvent.click(screen.getByRole("button", { name: "Add note" }));
-    await waitFor(() => { expect(post.mock.calls.some((c) => c[0] === "/v1/notes")).toBe(true); });
-    const saved = post.mock.calls.find((c) => c[0] === "/v1/notes")?.[1] as { body: { kind: string } } | undefined;
-    expect(saved?.body.kind, "no Kind to choose: a note with a recorded call is kept as a call").toBe("call");
+    await waitFor(() => { expect(savedKind(post)).toBe("call"); }); // no Kind to choose: a note with a recorded call is kept as a call
   }, 20000);
 
   it("offers Record call again once the call is written, and the next recording goes after it", async () => {
@@ -140,9 +141,7 @@ describe("a call recorded into a note", () => {
     // Nothing heard, nothing recorded: what is typed next is a note, never counted as a call.
     fireEvent.change(note(), { target: { value: "Left a voicemail." } });
     fireEvent.click(screen.getByRole("button", { name: "Add note" }));
-    await waitFor(() => { expect(post.mock.calls.some((c) => c[0] === "/v1/notes")).toBe(true); });
-    const saved = post.mock.calls.find((c) => c[0] === "/v1/notes")?.[1] as { body: { kind: string } } | undefined;
-    expect(saved?.body.kind).toBe("general");
+    await waitFor(() => { expect(savedKind(post)).toBe("general"); });
   }, 20000);
 
   it("says the recording ended when the note is as long as it may be", async () => {
