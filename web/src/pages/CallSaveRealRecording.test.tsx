@@ -6,6 +6,7 @@ import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/re
 import { expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
+import { STARTING } from "../components/dictation/CallTranscript";
 import { STOP_WAITING_AFTER_MS } from "../components/dictation/RecordCall";
 import { browser, events, fakeCallBrowser, recorders, server, shared } from "../components/dictation/callFakes";
 import { PART_MS } from "../components/dictation/useCallRecording";
@@ -71,6 +72,11 @@ it("tells there of the parts given up with Stop waiting, still offered after 30 
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await go(STOP_WAITING_AFTER_MS + 1000);
   expect(screen.getByText("You can open other pages of HyPlug meanwhile (keep this tab open).")).toBeTruthy();
+  // Said beside the button at the end too, from where the red bar is out of sight.
+  const seen: Element[] = [];
+  Element.prototype.scrollIntoView = function scrolled(this: Element) { seen.push(this); };
+  fireEvent.click(screen.getByRole("button", { name: "stop waiting at the top" }));
+  expect(seen.map((e) => e.className)).toEqual(["recording-bar reading"]);
   fireEvent.click(screen.getByRole("button", { name: "Stop waiting" }));
   await saved();
   expect(line()).toBe(`${SAVED} 1 part of the recording could not be written down.`);
@@ -84,4 +90,22 @@ it("goes on when Enter is pressed in a box", async () => {
   expect(recorders.at(-1)?.state).toBe("recording");
   expect(screen.getByRole("button", { name: "End" })).toBeTruthy();
   expect(notes()).toHaveLength(0);
+});
+
+it("cannot be saved while the recording is starting: the call would be lost with the page", async () => {
+  const { mic } = browser();
+  let allow: (s: unknown) => void = () => undefined;
+  mic.mockReturnValueOnce(new Promise((r) => { allow = r; }));
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : candidate))) as never);
+  renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={["notes:create", "dictations:create"]} />);
+  fireEvent.change(await screen.findByLabelText("Other notes"), { target: { value: "Good chat." } });
+  const saves = () => ["Save", "Save the update call"].map((name) => screen.getByRole<HTMLButtonElement>("button", { name }).disabled);
+  expect(saves()).toEqual([false, false]);
+  fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+  await screen.findByRole("button", { name: "Starting…" });
+  expect(saves()).toEqual([true, true]);
+  expect(screen.getByText(STARTING)).toBeTruthy();
+  await act(async () => { allow({ getTracks: () => [], getAudioTracks: () => [] }); await Promise.resolve(); });
+  await screen.findByRole("button", { name: "End" });
+  expect(saves()).toEqual([false, false]);
 });

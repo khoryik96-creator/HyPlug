@@ -11,9 +11,10 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey } from "../api/keys";
 import { AttendeePicker, JOINABLE } from "./AttendeePicker";
 import { addTo, CallTranscript, type SortedCall } from "./dictation/CallTranscript";
+import { LEFT_OUT, leavesOut, NOTHING_YET } from "./dictation/callWords";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
-import { CallSaveTop, useSaveErrorInView } from "./CallSaveTop";
+import { CallSaveTop, SaveWaits, useSaveErrorInView } from "./CallSaveTop";
 import { attendeesOf, callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
 import { useCallOutcome } from "./CallOutcome";
 import { ErrorMessage } from "./ErrorMessage";
@@ -159,7 +160,9 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   });
   const errorAt = useSaveErrorInView(save.error); // a failed save pressed at the top: its reason comes into view
   if (!permissions.includes("notes:create")) return <p className="muted">Your role may not write notes.</p>;
-  const saveOff = save.off || (!body && !asks?.toSave && !callGoesOn(busy));
+  const out = busy === null && leavesOut(call); // the recorded call is neither sorted nor kept
+  const nothing = !body && !asks?.toSave;
+  const saveOff = save.off || (nothing && !callGoesOn(busy));
   return (
     <form ref={form} className="panel form-grid" aria-label={label} {...save.form}>
       <CallSaveTop label={saveLabel} tip={save.tip} disabled={saveOff} doing={save.doing} />
@@ -182,7 +185,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" title={save.tip ?? undefined} disabled={saveOff}>{save.doing ?? saveLabel}</button>
-        {save.waits && <span className="muted small" role={save.ending ? "status" : undefined}>{save.waits}</span>}
+        <SaveWaits says={save.waits ?? (out && save.step === null ? (nothing ? NOTHING_YET : LEFT_OUT) : null)} pressed={save.ending} reading={save.reading} />
       </div>
       <div ref={errorAt} className="full">{asks ? asks.problem(save.error, save.clearError) : <ErrorMessage error={save.error} />}</div>
     </form>

@@ -3932,7 +3932,12 @@ recording and saves the call*). Whoever keeps the full call has it saved
 unsorted; without it (a role that cannot keep it, or *Keep the full call*
 unticked) the words are sorted into the boxes first, by themselves. Nothing
 heard, sorted only roughly or not at all: the page stays, says why, in view,
-and Save works again. Enter in a box never ends a call: it does nothing while
+and Save works again. A call neither kept nor sorted is left out by the next
+save: that is said, there and beside the button, and with nothing in the boxes
+Save stays off until it is sorted again or something is filled in. Nothing
+heard in a recording after another: the ones before it are saved by the next
+press. While Record call is still starting (the microphone not allowed yet),
+Save waits. Enter in a box never ends a call: it does nothing while
 one is recorded. **A call is saved once, then
 left** (1.253.18), whichever call it is: from the press of Save until the page
 is left both Save buttons are off and say what goes on

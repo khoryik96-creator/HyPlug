@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.261.12
 
 - Press Save while a call is still being recorded and HyPlug does the rest: the recording ends, its last words are read, the call is saved and the profile opens. You no longer press End first. Enter in a box never ends a call.
-- If nothing was heard, or the AI could not sort the notes when the full call is not kept, the page stays, says why, and Save works again. What to check: record a short call, press Save once, and see it under Activity.
+- If nothing was heard, or the AI could not sort the notes when the full call is not kept, the page stays, says why, and tells you if saving now would leave the call out. What to check: record a short call, press Save once, and see it under Activity.
 
 ## 1.261.10
 

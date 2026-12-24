@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
 import "./call-save-top.css";
+import { STOP_WAITING_AFTER_MS, useElapsed } from "./dictation/RecordCall";
 
 /** Brings what must be read into view, wherever on the page Save was pressed. */
 export function bringIntoView(el: HTMLElement | null) {
@@ -41,5 +42,30 @@ export function CallSaveTop({ label, tip = null, disabled, doing = null, childre
       {children}
       <button type="submit" className="call-save-top-end" title={tip ?? label} disabled={disabled}>{doing ?? "Save"}</button>
     </div>
+  );
+}
+
+/**
+ * Beside the button at the end: what Save waits for, or does. The call's last
+ * words taking long to read, it says what the red bar says at the top, out of
+ * sight from here: other pages may be opened, or the waiting stopped there.
+ */
+export function SaveWaits({ says, pressed, reading }: {
+  says: string | null;
+  /** Save was pressed: told as it changes. */
+  pressed: boolean;
+  /** Save was pressed and the call's last words are being read. */
+  reading: boolean;
+}) {
+  const slow = useElapsed(reading) * 1000 >= STOP_WAITING_AFTER_MS;
+  if (!says) return null;
+  return (
+    <span className="muted small" role={pressed ? "status" : undefined}>
+      {says}
+      {slow && (
+        <> You can open other pages of HyPlug meanwhile, or <button type="button" className="link"
+          onClick={(e) => { bringIntoView(e.currentTarget.form?.querySelector<HTMLElement>(".recording-bar") ?? null); }}>stop waiting at the top</button>.</>
+      )}
+    </span>
   );
 }

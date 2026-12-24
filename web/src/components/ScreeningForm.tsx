@@ -12,9 +12,10 @@ import { formatDay } from "../labels";
 import { type Availability, WORK_STATUS_CHOICES } from "./candidateLook";
 import { ChoiceButtons } from "./ChoiceButtons";
 import { addTo, CallTranscript, type SortedCall } from "./dictation/CallTranscript";
+import { LEFT_OUT, leavesOut, NOTHING_YET } from "./dictation/callWords";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
-import { CallSaveTop, useSaveErrorInView } from "./CallSaveTop";
+import { CallSaveTop, SaveWaits, useSaveErrorInView } from "./CallSaveTop";
 import { sortedInto, withOtherTalk } from "./callSorting";
 import { useCallOutcome } from "./CallOutcome";
 import { type CandidateFormState, toUpdateBody } from "./candidateFormState";
@@ -103,6 +104,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const kept = { saveKey, ...asked, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other: notes, spoken, sensitive, call,
     outcome: canNote ? ended.outcome : null, remindOn: canNote ? ended.remindOn : null };
   const empty = noScreeningDraft({ ...kept, waits: null }); // a call's words waiting to be sorted are in the call notes (spoken)
+  const out = busy === null && leavesOut(call); // the recorded call is neither sorted nor kept
+  const nothing = out && noScreeningDraft({ ...kept, call: null, waits: null }); // an empty call would be saved, and that one lost
   const forget = useCallDraft(SCREENING_PAGE, candidate.id, () => {
     const d = { ...kept, waits: waits.current }; // as the call notes told it, just before
     return noScreeningDraft(d) ? null : d;
@@ -113,7 +116,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const form = useRef<HTMLFormElement>(null);
   const save = useCallSave({
     form, busy, holds: !empty || busy !== null,
-    draft: (): CallDraft => {
+    draft: (): CallDraft | null => {
+      if (nothing) return null;
       const outcome = canNote ? ended.outcome : null; // only an outcome tapped: its name is the note
       return { ...asked, notes: noteText || (outcome ? ended.label : ""), sensitive, salaryShown,
         transcript: call?.keep ? call.text : "", lost: call?.lost, outcome, reminders: outcome ? ended.reminders : [] };
@@ -161,7 +165,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const errorAt = useSaveErrorInView(save.error);
   return (
     <form ref={form} className="panel form-grid" aria-label="Screening call" {...save.form}>
-      <CallSaveTop label="Save the call" tip={save.tip} disabled={save.off} doing={save.doing}><h3>Screening call</h3></CallSaveTop>
+      <CallSaveTop label="Save the call" tip={save.tip} disabled={save.off || nothing} doing={save.doing}><h3>Screening call</h3></CallSaveTop>
       <p className="full muted call-who">{formatDay(localToday())} · called by {me.data?.user.name ?? "you"}</p>
       {restored && !empty && <p className="full muted small" role="status">{RESTORED}</p>}
       {canNote && (
@@ -188,8 +192,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={set.set} patch={set.patch} errors={errors} />}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
-        <button type="submit" title={save.tip ?? undefined} disabled={save.off}>{save.doing ?? "Save the call"}</button>
-        {save.waits && <span className="muted small" role={save.ending ? "status" : undefined}>{save.waits}</span>}
+        <button type="submit" title={save.tip ?? undefined} disabled={save.off || nothing}>{save.doing ?? "Save the call"}</button>
+        <SaveWaits says={save.waits ?? (out && save.step === null ? (nothing ? NOTHING_YET : LEFT_OUT) : null)} pressed={save.ending} reading={save.reading} />
       </div>
       <div ref={errorAt} className="full">
         <SaveError

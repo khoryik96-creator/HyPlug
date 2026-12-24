@@ -11,10 +11,11 @@ import type { CallRecordingState } from "./useCallRecording";
 /** How long the last minutes may take before Stop waiting is offered (a minute is read in under one, usually). */
 export const STOP_WAITING_AFTER_MS = 30 * 1000;
 
-/** A recorded call, kept whole (as a sensitive note) when keep is on; lost: its parts that could not be written down. */
-export type KeptCall = { text: string; seconds: number; keep: boolean; lost?: number };
+/** A recorded call, kept whole (as a sensitive note) when keep is on; lost: its parts that could not be written down;
+ *  unsorted: its words that could not be sorted into the boxes, to sort again. */
+export type KeptCall = { text: string; seconds: number; keep: boolean; lost?: number; unsorted?: string };
 /** A recorded call's words in the call notes that are sorted before the call is saved: being recorded, or
- *  ended and waiting for Sort (kept in a draft through a reload, 1.145.0). */
+ *  ended and waiting for Sort (kept in a draft through a reload, 1.145.0); a blank line between two recordings'. */
 export type CallWaits = { seconds: number; words: string };
 
 export const clock = (s: number) => `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, "0")}`;

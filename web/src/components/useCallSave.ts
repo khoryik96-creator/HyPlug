@@ -41,8 +41,10 @@ export function saveDoing(step: Step | null, busy: string | null): string | null
   return callGoesOn(busy) ? "Ending the call…" : "Saving…";
 }
 
+/** Whether a call's last words are being read. */
+const callIsRead = (busy: string | null) => busy === ENDING || busy === ENDING_SORT;
 /** Whether the call is still recorded, or its last words read: Save then waits for its end. */
-export const callGoesOn = (busy: string | null) => busy === RECORDED || busy === ENDING || busy === ENDING_SORT;
+export const callGoesOn = (busy: string | null) => busy === RECORDED || callIsRead(busy);
 /** Where Enter sends the form: browsers do that in every one-line box, on a tick and on a list to pick from. */
 const sendsOnEnter = (at: EventTarget) => at instanceof HTMLInputElement || at instanceof HTMLSelectElement;
 
@@ -196,6 +198,8 @@ export function useCallSave<Sent, Got>({ form, busy = null, draft, send, saved, 
     doing: saveDoing(step, busy),
     /** Save was pressed while the call was recorded: it ends first (CallTranscript's endNow). */
     ending: step === "ending" || step === "ended",
+    /** Save was pressed, and the call's last words are being read. */
+    reading: step === "ending" && callIsRead(busy),
     /** CallTranscript's onEndedNow: whether the call can be saved now. */
     ended: (ready: boolean) => { if (now.current !== "ending") return; if (ready) { to("ended"); return; } setHeldUp(true); again(); },
     /** Both buttons' tip while they do more than their name says (null: nothing more). */

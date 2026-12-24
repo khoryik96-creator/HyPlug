@@ -150,7 +150,8 @@ export function callPartsOf(d: CallDraftData, may: CallMay): CallParts {
   const waits = may.dictate && isDraftObject(w) && typeof w.seconds === "number" && text(w.words).trim() ? { seconds: w.seconds, words: text(w.words) } : null;
   const c = d.call;
   const call = isDraftObject(c) && typeof c.text === "string" && typeof c.seconds === "number"
-    ? { text: c.text, seconds: c.seconds, keep: c.keep === true && may.keep, ...(typeof c.lost === "number" && c.lost > 0 ? { lost: c.lost } : {}) } : null;
+    ? { text: c.text, seconds: c.seconds, keep: c.keep === true && may.keep, ...(typeof c.lost === "number" && c.lost > 0 ? { lost: c.lost } : {}),
+      ...(text(c.unsorted).trim() ? { unsorted: text(c.unsorted) } : {}) } : null;
   // How the call ended (and Call back's day) in a draft written before 1.200.2 is not brought back: the forms no
   // longer show it, so it could be neither seen nor taken off, and would be saved with every call after.
   return { answers, other: text(d.other), spoken: may.dictate ? text(d.spoken) : "", sensitive: d.sensitive === true && may.sensitive, call, waits,
