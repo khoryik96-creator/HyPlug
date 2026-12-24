@@ -150,6 +150,15 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect(screen.getByRole("button", { name: "Suggest another fix" })).toBeTruthy();
   });
 
+  it("sends nobody to a developer when only an older companion trips over the page", async () => {
+    const reason = "An older LinkedIn companion reads this page another way, and no fix can change that: update the companion.";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("no_fix", { reason })])));
+    renderWithClient(<LinkedInChanged latest="1.23.0" />);
+    expect(await screen.findByText("Update the LinkedIn companion.")).toBeTruthy();
+    expect(screen.getByText(reason)).toBeTruthy();
+    expect(screen.queryByText(/No safe fix found/)).toBeNull();
+  });
+
   it("shows a fix being tried with its reads and checks, to keep now or stop", async () => {
     const change = fix("trial").changes[0] as Schemas["CompanionFixChange"];
     const trial = fix("trial", {

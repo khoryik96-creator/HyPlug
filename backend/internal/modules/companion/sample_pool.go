@@ -99,13 +99,14 @@ func poolOf(ctx context.Context, tx pgx.Tx, read string) ([]poolSample, error) {
 }
 
 // Sent are the samples a fix is made from: the one it was asked for first
-// (primary; nil: the pool's newest failed one, of the version when it has
-// one), pages it worked on, then others it failed on (of different people
+// (primary; nil: the pool's newest failed one, or rescued one, of the version
+// when it has one), pages it worked on, then others it failed on (of different people
 // first) and was rescued on; at most 8, 8000 elements in all.
 func Sent(primary *poolSample, pool []poolSample, version string) []poolSample {
 	if primary == nil {
 		for _, want := range []func(poolSample) bool{
 			func(p poolSample) bool { return p.Kind == SampleFailed && p.Version == version },
+			func(p poolSample) bool { return p.Kind == SampleRescued && p.Version == version },
 			func(p poolSample) bool { return p.Kind == SampleFailed },
 			func(p poolSample) bool { return p.Kind == SampleRescued },
 		} {

@@ -271,6 +271,12 @@ func (s *Service) ReportReads(ctx context.Context, p authz.Principal, r Report) 
 	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if len(samples) > 0 || len(r.Fixes) > 0 {
+			// Before any page or fix is locked, as everything that decides on them does: never each waiting for the other.
+			if err := q.LockHealing(ctx); err != nil {
+				return err
+			}
+		}
 		for _, c := range reads {
 			if err := q.CountReads(ctx, store.CountReadsParams{Read: c.Read, CompanionVersion: r.CompanionVersion,
 				Worked: counted(c.Worked), Failed: counted(c.Failed), Rescued: counted(c.Rescued), Doubted: counted(c.Doubted)}); err != nil {
@@ -287,6 +293,9 @@ func (s *Service) ReportReads(ctx context.Context, p authz.Principal, r Report) 
 				if err := keepSample(ctx, tx, r.CompanionVersion, sample); err != nil {
 					return err
 				}
+			}
+			if NothingFilledIn(s.file, sample) {
+				continue // an ordinary page: no fix can be made from it, nor checked on it
 			}
 			if err := keepPool(ctx, tx, r.CompanionVersion, sample); err != nil {
 				return err

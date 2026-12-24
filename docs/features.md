@@ -2464,7 +2464,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   companions older than the newest one in use are folded under *From older
   companions*, as updating comes before copying them, but never one with a
   fix in force or waiting to be decided on.
-- **LinkedIn reads hold when LinkedIn redesigns a page** ✅ (1.265.0,
+- **LinkedIn reads hold when LinkedIn redesigns a page** ✅ (1.267.0,
   companion 1.27.0): every page is also read a second way, by what a redesign
   does not change: LinkedIn's addresses, the page's title, the words a person
   sees and which stand together. It steps in about 6 seconds after a page
@@ -2489,11 +2489,18 @@ for each of their jobs, with **Score fit** / **Score again**.
   first), on 2 different pages, HyPlug makes a fix by itself: from the private
   samples of the pages it failed on and of pages it still worked on, first
   without the AI, then with the agency's (*LinkedIn fixes*, 3 asks a day at
-  most). A read that never fails but keeps coping or giving something unsure
+  most). A company page with nothing filled in but its name is no change of
+  LinkedIn's, and neither is a page only a companion older than the agency's
+  newest (or than 1.26.0) cannot read: nobody is told to call a developer, the
+  read's card says **Update the LinkedIn companion**, and what the older one
+  met never holds back healing what a newer one meets.
+  A read that never fails but keeps coping or giving something unsure
   is looked at the same way, once a week. Every candidate is scored on all
   those pages: it must find the right thing where the read failed (never
   another company's name, one result of several or the wrong link) and the
-  same thing as before where it worked; what is inside something gone, which
+  same thing as before where it worked (a search with one result or a job ad of
+  three lines is no less right for being short, and a line LinkedIn moved is
+  never taken for the one that stood there before); what is inside something gone, which
   the read never came to look for, is fixed with it.
   **When LinkedIn changes a page** in the same settings says how far HyPlug
   goes (its own permission, audited):
@@ -2517,7 +2524,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   from is undone by itself. A fix is **data that only finds elements**, checked
   by the server and again by the companion: never code, an address to open, or
   one of the places that say what the companion clicks, types in or scrolls
-  to (fixes of those made before 1.264.0 are no longer used). A companion
+  to (fixes of those made before 1.264.0 are no longer used, and the bell says
+  so). A companion
   before 1.26.0 gets the applied selectors as before and no trial.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in

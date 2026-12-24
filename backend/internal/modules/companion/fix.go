@@ -152,8 +152,14 @@ func (s *Service) ask(ctx context.Context, tx pgx.Tx, tenantID string, in fixAsk
 		}
 	}
 	places := FixPlaces(s.file, in.read, lookedFor(in.sent))
+	update, err := s.needsUpdate(ctx, q, in)
+	if err != nil {
+		return Fix{}, err
+	}
 	why := ""
 	switch {
+	case update:
+		why = ReasonCompanion
 	case len(places) == 0 && in.origin == OriginAuto:
 		why = ReasonDeveloper
 	case len(places) == 0:
@@ -190,6 +196,21 @@ func lookedFor(sent []poolSample) []string {
 		}
 	}
 	return out
+}
+
+// needsUpdate reports whether the pages an older companion sent show that its
+// own code reads them: no fix would change that, only updating it.
+func (s *Service) needsUpdate(ctx context.Context, q *store.Queries, in fixAsk) (bool, error) {
+	var its []poolSample
+	for _, p := range in.sent {
+		if p.Version == in.version {
+			its = append(its, p)
+		}
+	}
+	if !OnlyItsOwnWay(s.file, in.read, lookedFor(its)) {
+		return false, nil
+	}
+	return outdatedCompanion(ctx, q, in.version)
 }
 
 // fixJob is the job that makes a fix: the places it may change with the
@@ -281,6 +302,15 @@ func (s *Service) fixSuggested(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		params.Model = &v
 	}
 	why := whyNoFix(in, len(fix.Changes))
+	if why == ReasonNothingMissing { // the values HyPlug has find every place: an older companion has others
+		outdated, err := outdatedCompanion(ctx, q, row.CompanionVersion)
+		if err != nil {
+			return err
+		}
+		if outdated {
+			why = ReasonCompanion
+		}
+	}
 	if in.Outcome == api.CompanionFixOutcomeFailed {
 		params.Status = FixFailed
 	} else if why != "" {

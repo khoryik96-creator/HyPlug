@@ -221,3 +221,18 @@ test('the page\'s own title naming the company is said, for a name unlike its ad
   assert.equal(byRecipe(newPage(newFacts), 'Contoh Logistik Sdn Bhd: About | LinkedIn').got.titled, true);
   assert.equal('titled' in byRecipe(newPage(newFacts), 'LinkedIn').got, false);
 });
+
+test('a company whose name has many short words is read by it, on both pages; a line longer than any name is none', () => {
+  const many = 'Contoh Centre for IT, HR &amp; Law | A Not for Profit Org | By MY &amp; SG | Est. 1998', said = many.replaceAll('&amp;', '&');
+  assert.equal(healed(newPage(newFacts).replace('<h2>Contoh Logistik Sdn Bhd</h2>', `<h2>${many}</h2>`)).value.name, said);
+  const older = name => healed(`<section><h1>${name}</h1></section><section><dl><dt>Industry</dt><dd>Truck Transportation</dd></dl></section>`).value;
+  assert.equal(older(many).name, said);
+  assert.deepEqual(older(Array(18).fill('Contoh').join(' ')), {loading: true});
+});
+
+// What HyPlug tells such a page from one LinkedIn changed by (domain_companions.go NothingFilledIn): the name was found.
+test('a company with nothing filled in is read as still loading, with its name found and no facts', () => {
+  const window = page(`<main>${newPage('')}</main>`, {url: expected + 'about/', files: ['company.js']});
+  assert.deepEqual(plain(window.HiringplugCompany.readAbout(expected)), {loading: true});
+  assert.deepEqual(Object.keys(plain(window.HyplugFind.found())).filter(k => k === 'about.name' || k === 'about.facts'), ['about.name']);
+});

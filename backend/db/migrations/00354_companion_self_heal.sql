@@ -133,17 +133,18 @@ GRANT EXECUTE ON FUNCTION companion_heal_due() TO hiringplug_app;
 -- For the server's alert email: the reads whose own fixes of HyPlug's need
 -- someone, across every agency (counts only, no agency's data): stopped
 -- (tried, or in use and undone because it stopped working, the reason
--- p_stopped), or one for a developer (also once its card was put away), since
+-- p_stopped), or one for a developer (also once its card was put away; not
+-- one that only needs the companion updated, the reason p_companion), since
 -- then and as long as the read goes wrong with no newer fix in use.
 -- +goose StatementBegin
-CREATE FUNCTION companion_heal_outcomes(p_since interval, p_stopped text)
+CREATE FUNCTION companion_heal_outcomes(p_since interval, p_stopped text, p_companion text)
 RETURNS TABLE (read text, outcome text, agencies integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT x.read, x.outcome, count(DISTINCT x.tenant_id)::integer
     FROM (SELECT f.tenant_id, f.read,
                  CASE WHEN f.status IN ('no_fix', 'dismissed') THEN 'developer' ELSE 'stopped' END AS outcome
             FROM companion_fix f
-           WHERE ((f.origin = 'auto' AND (f.status = 'no_fix' OR (f.status = 'dismissed' AND f.changes = '[]')))
+           WHERE ((f.origin = 'auto' AND f.reason IS DISTINCT FROM p_companion AND (f.status = 'no_fix' OR (f.status = 'dismissed' AND f.changes = '[]')))
                   OR (f.decided_by = 'system' AND (f.status = 'rolled_back' OR (f.status = 'undone' AND f.reason = p_stopped))))
              AND NOT EXISTS (SELECT 1 FROM companion_fix n WHERE n.tenant_id = f.tenant_id AND n.read = f.read
                                 AND n.asked_at > f.asked_at AND n.status IN ('ready', 'trial', 'applied'))
@@ -156,8 +157,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
    ORDER BY x.read, x.outcome
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION companion_heal_outcomes(interval, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION companion_heal_outcomes(interval, text) TO hiringplug_app;
+REVOKE ALL ON FUNCTION companion_heal_outcomes(interval, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION companion_heal_outcomes(interval, text, text) TO hiringplug_app;
 
 -- The bell: a fix HyPlug kept, stopped or has waiting (linkedin_fix).
 ALTER TABLE notification_state DROP CONSTRAINT notification_state_muted_kinds_check;
@@ -173,7 +174,7 @@ ALTER TABLE notification_state ADD CONSTRAINT notification_state_muted_kinds_che
   CHECK (muted_kinds <@ ARRAY['applicant', 'task', 'offer_approval', 'interview', 'cv_formatted', 'profile_created', 'job_created',
                               'company_created', 'client_answer', 'ai_limit', 'stale_records', 'mention', 'blind_ad', 'ad_published',
                               'jobadder_brought', 'security']);
-DROP FUNCTION IF EXISTS companion_heal_outcomes(interval, text);
+DROP FUNCTION IF EXISTS companion_heal_outcomes(interval, text, text);
 DROP FUNCTION IF EXISTS companion_heal_due();
 DROP FUNCTION IF EXISTS companion_read_goes_wrong(bigint, bigint, bigint);
 -- +goose StatementBegin

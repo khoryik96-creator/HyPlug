@@ -285,7 +285,7 @@ func TestWhenNoSelectorCanFixItHyPlugSaysSo(t *testing.T) {
 	none := companionOverview(t, a, owner).Fixes[0]
 	assert.Equal(t, api.CompanionFixStatusNoFix, none.Status)
 	why, _ := none.Reason.Get()
-	assert.Equal(t, companion.ReasonNothingMissing, why)
+	assert.Equal(t, companion.ReasonCompanion, why, "every place is found by the values HyPlug has: only the older companion reads it another way")
 	assert.Equal(t, http.StatusConflict, a.request(http.MethodPost, "/v1/companion/fixes/"+fix.Id+"/decision", owner,
 		map[string]any{"decision": "apply"}).Status, "nothing to apply")
 	assert.Equal(t, api.CompanionFixStatusDismissed, decideFix(t, a, owner, fix.Id, "dismiss", http.StatusOK).Status)

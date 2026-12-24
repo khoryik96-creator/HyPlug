@@ -139,9 +139,9 @@ test('every recipe of the companion\'s own is valid, and each place is named the
     if (p.scope) assert.ok(PLACES[p.scope], `${key}'s scope`);
   }
   eq(Object.keys(PLACES).filter(k => PLACES[k].cls === 'pin').sort(), [...F.PINNED].sort(), 'pinned in both tables');
-  assert.equal(F.PINNED.length, 27);
-  eq(Object.keys(PLACES).filter(k => PLACES[k].cls === 'owner').sort(), ['company.heading', 'company.notResults', 'company.primary',
-    'hr.card', 'hr.cardName', 'hr.cardNested', 'hr.person.first', 'hr.person.link', 'hr.person.name', 'job.about', 'job.notHeader',
+  assert.equal(F.PINNED.length, 26);
+  eq(Object.keys(PLACES).filter(k => PLACES[k].cls === 'owner').sort(), ['company.header', 'company.heading', 'company.notResults',
+    'company.primary', 'hr.card', 'hr.cardName', 'hr.cardNested', 'hr.person.first', 'hr.person.link', 'hr.person.name', 'job.about', 'job.notHeader',
     'jobs.modernCardFor', 'search.primary']);
   for (const [read, keys] of Object.entries(READS)) {
     assert.match(read, /^[a-z_]{1,40}$/);

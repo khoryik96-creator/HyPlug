@@ -289,14 +289,16 @@ func TestAnEarlierFixOfWhatTheCompanionClicksIsNoLongerUsed(t *testing.T) {
 			tenant.ID, key, []string{selector}, id, tenant.Users[api.RoleOwner].ID)
 		require.NoError(t, err)
 	}
-	var clicked, card string
-	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT new_id('cfx'), new_id('cfx')`).Scan(&clicked, &card))
+	var clicked, card, header string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT new_id('cfx'), new_id('cfx'), new_id('cfx')`).Scan(&clicked, &card, &header))
 	put(clicked, "messages.fileButton", "button.wrong-one")
 	put(card, "jobs.card", "div.new-card")
+	put(header, "company.header", "div.new-header")
 	served := servedLocations(t, a, owner)
 	assert.Equal(t, file.Find["messages.fileButton"], served.Find["messages.fileButton"], "at once, before the hourly round")
 	assert.Equal(t, []string{"div.new-card"}, served.Find["jobs.card"], "another applied fix stays")
-	require.Len(t, served.Heal.Fixed, 1)
+	assert.Equal(t, []string{"div.new-header"}, served.Find["company.header"], "nothing is clicked there: which part of the page names the company")
+	require.Len(t, served.Heal.Fixed, 2)
 
 	_, err := a.modules.Companion.HealSweep(ctx)
 	require.NoError(t, err)
@@ -305,6 +307,11 @@ func TestAnEarlierFixOfWhatTheCompanionClicksIsNoLongerUsed(t *testing.T) {
 		status[f.Id] = string(f.Status)
 	}
 	assert.Equal(t, "applied", status[card])
+	assert.Equal(t, "applied", status[header])
+	assert.Equal(t, []string{"div.new-header"}, servedLocations(t, a, owner).Find["company.header"], "and after it")
+	bell := a.bellOf(t, owner, api.NotificationKindLinkedinFix)
+	require.Len(t, bell, 1, "HyPlug took a fix they applied away: they hear it")
+	assert.Equal(t, companion.ReasonPinned, bell[0].Detail)
 	var reason, base string
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT status || ': ' || reason FROM companion_fix WHERE id = $1`, clicked).Scan(&reason))
 	assert.Equal(t, "undone: "+companion.ReasonPinned, reason)

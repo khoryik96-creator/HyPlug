@@ -43,6 +43,9 @@ const often = (failed: number, worked: number) => failed > 0 && failed * 5 >= wo
 const broken = (r: Read) => Boolean(r.sampleAt) && (often(r.failed, r.worked) || often(r.recentFailed, r.recentWorked));
 
 const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.";
+/** Only an older companion trips over the page (the server's ReasonCompanion): nothing for a developer. */
+const forTheCompanion = (f: Fix) => f.reason?.startsWith("An older LinkedIn companion") ?? false;
+const whyNone = (f: Fix) => (f.status === "failed" ? "The AI could not suggest a fix." : forTheCompanion(f) ? "Update the LinkedIn companion." : NO_SAFE_FIX);
 
 /** How often it failed: in the week, or since yesterday when only that says something is wrong. */
 const failedOften = (r: Read) => (often(r.failed, r.worked) || !often(r.recentFailed, r.recentWorked)
@@ -244,7 +247,7 @@ function FixView({ fix }: { fix: Fix }) {
     case "failed":
     case "dismissed":
       return box("none",
-        <p className="warning"><strong>{fix.status === "failed" ? "The AI could not suggest a fix." : NO_SAFE_FIX}</strong></p>,
+        <p className="warning"><strong>{whyNone(fix)}</strong></p>,
         fix.reason && <p className="small muted"><AiError text={fix.reason} /></p>,
         <p className="linkedin-changed-buttons">{button("dismiss", "Dismiss")}</p>);
   }

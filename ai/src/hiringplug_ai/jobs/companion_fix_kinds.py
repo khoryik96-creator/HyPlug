@@ -83,6 +83,7 @@ BLOCKS = {
 BLOCK_ROLES = {"list", "listitem", "dialog"}
 LINES = {"p", "h1", "h2", "h3", "h4", "h5", "h6"}
 MOST_WORDS = {"name": 16, "line": 60}
+NAME_CHARS = 100  # LinkedIn's own limit for a company's name: one of many short words is still a name
 PRESS_TAGS = {"a", "button", "input", "select", "textarea", "summary"}
 PRESS_ROLES = {"button", "link", "menuitem", "tab", "option", "checkbox", "radio", "switch"}
 FIELD_TYPES = {"", "text", "search", "email", "tel", "url"}
@@ -113,7 +114,13 @@ def _only_words(el: Tag) -> bool:
     return el.name == "li" and not _role(el) and el.find(True) is None
 
 
-def a_line(el: Tag, most: int = MOST_WORDS["line"]) -> bool:
+def chars(el: Tag) -> int:
+    """How many characters its words have: a sample's shape ("Aa·5") as many as it says."""
+    said = " ".join(el.get_text(" ").split())
+    return len(table.SHAPE.sub(lambda m: "a" * int(m.group().split("·")[1]), said))
+
+
+def a_line(el: Tag, most: int = MOST_WORDS["line"], most_chars: int = 0) -> bool:
     if (
         (el.name in BLOCKS and not _only_words(el))
         or _role(el) in BLOCK_ROLES
@@ -122,7 +129,8 @@ def a_line(el: Tag, most: int = MOST_WORDS["line"]) -> bool:
     ):
         return False
     lines = sum(1 for d in el.find_all(True) if d.name in LINES) + (el.name in LINES)
-    return lines <= 1 and 1 <= _words(el) <= most
+    n = _words(el)
+    return lines <= 1 and n >= 1 and (n <= most or chars(el) <= most_chars)
 
 
 def _pressable(el: Tag) -> bool:
@@ -141,7 +149,7 @@ def element_fits(key: str, el: Tag) -> bool:
     """Whether one element found for the place is its kind of thing (on its own)."""
     kind = kind_of(key)
     if kind in MOST_WORDS:
-        return a_line(el, MOST_WORDS[kind])
+        return a_line(el, MOST_WORDS[kind], NAME_CHARS if kind == "name" else 0)
     if kind == "card":
         return len(el.select("[role=listitem]")) < 2  # one holding two results is the list
     if kind == "control":

@@ -8,10 +8,11 @@
  *   (for HyPlug, never with the value itself). asked: what HyPlug asked the
  *   read for ({company}); unsure: the places found only by a generic recipe
  *   or a fix still being tried. An About page's name found so must go with
- *   the company asked for (another's may stand first on the page). readtab.js: a read that relied on HyPlug's
- *   fixes or a generic recipe and is not right counts as failed and gives
- *   nothing; one that used only the companion's own is kept, counted as
- *   doubted, with a page sample, so HyPlug hears of it.
+ *   the company asked for (another's may stand first on the page).
+ *   readtab.js: a read that relied on HyPlug's fixes or a generic recipe and
+ *   is not right counts as failed and gives nothing; one that used only the
+ *   companion's own is kept, counted as doubted, with a page sample, so
+ *   HyPlug hears of it.
  * - Reads checked: company_people, company_about, people_search, profile, company_search,
  *   job_ad, job_search, experience. Any other read is taken as right.
  */
@@ -19,17 +20,31 @@
   const words = v => String(v ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   const lower = v => words(v).join(' ').toLowerCase();
   const linkedins = w => globalThis.HyplugWords.linkedins(w);
-  // A name: some words, at least one not LinkedIn's own ("Overview", "About", "Show all" name no one).
-  const aName = (v, most) => { const w = words(v); return w.length >= 1 && w.length <= most && w.some(x => !linkedins(x)); };
+  // A company's name: within LinkedIn's own limit for one (100 characters, however many words), at least one word not
+  // LinkedIn's own ("Overview", "About", "Show all" name no one).
+  const aName = v => words(v).join(' ').length <= 100 && words(v).some(x => !linkedins(x));
+  // A word of LinkedIn's that is never part of a person's name: not an initial ("Mohd A. Rahman"), a month or a word
+  // people are called by too ("May Lim", "Rahul More", "Nur An Nisa").
+  const {MONTHS, NAMELIKE} = globalThis.HyplugWords;
+  const CALLED = new Set([...MONTHS, ...NAMELIKE, 'an', 'my']);
+  const core = w => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const theirs = w => linkedins(w) && !/^\p{L}$/u.test(core(w)) && !CALLED.has(core(w));
   // A person's: 1 to 6 words, or up to 10 with none of LinkedIn's own among them ("Wan Nur Aisyah binti Wan Ahmad Kamal"
-  // is a name, "Dana Lim HR Manager at Bluewater Logistics" a card's words). A dash or bar on its own is no word; what
-  // people add after one, a comma or a bracket ("Dana Lim Mei Ling - HR Manager, Contoh Logistik") is theirs to add.
+  // is a name, "Dana Lim HR Manager at Bluewater Logistics" a card's words), and never a button's ("View profile",
+  // "Connect"). A dash or bar on its own is no word; what people add after one, a comma or a bracket ("Dana Lim Mei
+  // Ling - HR Manager, Contoh Logistik") is theirs to add.
   const spelled = v => words(v).filter(x => /[\p{L}\p{N}]/u.test(x));
-  const short = w => w.length >= 1 && (w.length <= 6 || (w.length <= 10 && !w.some(x => linkedins(x))));
+  const own = v => spelled(String(v ?? '').split(/\s[-\u2013\u2014|]\s|[,(]/)[0]);
+  const called = w => w.some(x => !linkedins(x)) || (w.length >= 2 && !w.some(theirs)); // "June May" is someone's name
   const personal = v => {
-    const w = spelled(v), own = spelled(String(v ?? '').split(/\s[-\u2013\u2014|]\s|[,(]/)[0]);
-    return short(w) || (w.length <= 14 && own.length >= 1 && own.length <= 6 && !own.some(x => linkedins(x)));
+    const w = spelled(v), o = own(v);
+    if (!called(w)) return false;
+    if (w.length <= 6 || (w.length <= 10 && !w.some(theirs))) return true;
+    return o.length >= 1 && o.length <= 10 && w.length <= Math.max(14, o.length + 8) && !o.some(theirs);
   };
+  // The same word of LinkedIn's in every person's name ("View Dana Lim's profile", "View Arif Rahman's profile") is the
+  // page's, not theirs.
+  const pages = people => people.length >= 2 && own(people[0]?.name).some(w => theirs(w) && people.every(p => own(p?.name).some(x => core(x) === core(w))));
   // Words a company's name or address may add or leave out: they never tell one company from another.
   const PLAIN = new Set(['the', 'sdn', 'bhd', 'berhad', 'ltd', 'limited', 'inc', 'plc', 'pte', 'llc', 'corp', 'co', 'pt', 'group', 'official', 'company', 'malaysia']);
   const parts = v => String(v ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -62,7 +77,7 @@
     company_people: v => (twice(v?.company_name) ? TWICE : ''),
     company_about(v, asked, unsure) {
       if (twice(v?.name)) return TWICE;
-      if (!aName(v?.name, 16)) return 'the company name is not a name';
+      if (!aName(v?.name)) return 'the company name is not a name';
       if (unsure.includes('about.name') && asked?.company && v.titled !== true && !names(v.name, asked.company)) return 'the company name is not the one asked for';
       if (v.size && !/\d.*employees?/i.test(v.size)) return 'the company size is not a number of employees';
       if (v.website && !WEBSITE.test(String(v.website).trim())) return 'the website is not a web address';
@@ -72,7 +87,7 @@
       const urls = new Set(), people = list(v?.people);
       if (v?.partial === true) return 'more people on the page than were read';
       // One odd name among many is that person's own way of writing it; more of them is the wrong thing read.
-      if (people.filter(p => !p || !personal(p.name) || URLISH.test(p.name)).length > Math.floor(people.length / 5)) return 'a name is not a name';
+      if (people.filter(p => !p || !personal(p.name) || URLISH.test(p.name)).length > Math.floor(people.length / 5) || pages(people)) return 'a name is not a name';
       if (people.some(p => twice(p?.name))) return TWICE;
       for (const p of people) {
         if (!p) continue;
@@ -82,7 +97,7 @@
       }
       return '';
     },
-    profile: v => (twice(v?.name) ? TWICE : /\b(?:he|she|they)\s*\/\s*\w+\)?\s*$/i.test(String(v?.name ?? '')) ? 'the name has their pronouns' : aName(v?.name, 10) && personal(v.name) ? '' : 'the name is not a name'),
+    profile: v => (twice(v?.name) ? TWICE : /\b(?:he|she|they)\s*\/\s*\w+\)?\s*$/i.test(String(v?.name ?? '')) ? 'the name has their pronouns' : personal(v?.name) ? '' : 'the name is not a name'),
     company_search(v) {
       for (const c of list(v?.companies)) {
         if (!words(c?.name).length) return 'a company with no name';

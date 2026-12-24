@@ -179,6 +179,11 @@ test("LinkedIn's newer People page, with no page heading, gives the company's na
   assert.deepEqual(readNewer({size: members('501-1K employees', ['1001'])}), northwind, 'before the rest is drawn');
 });
 
+test("a company whose name has many short words is read from the newer People page too (companion 1.26.0)", () => {
+  const name = 'Contoh Centre for IT, HR &amp; Law | A Not for Profit Org | By MY &amp; SG | Est. 1998';
+  assert.deepEqual(readNewer({name, size: members('501-1K employees', ['1001']), main: card}), {company_name: name.replaceAll('&amp;', '&'), company_id: '1001'});
+});
+
 test("a company LinkedIn shows with its related pages is told from them by its own top card (companion 1.25.3)", () => {
   const together = {size: members('501-1K employees', ['2002', '1001']), here: connections('https', ['2002', '1001']), main: card};
   assert.deepEqual(readNewer(together), {company_name: 'Northwind Trading', company_id: '1001'});

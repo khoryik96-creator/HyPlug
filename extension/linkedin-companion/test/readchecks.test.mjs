@@ -18,6 +18,8 @@ test('a company\'s About read is right with a name, a number of employees and a 
   assert.equal(right('company_about', {...about, name: 'About'}), 'the company name is not a name');
   assert.equal(right('company_about', {...about, name: ''}), 'the company name is not a name');
   assert.equal(right('company_about', {...about, name: 'Contoh Institute of Freight Forwarders and Customs Brokers in Kuala Lumpur and Selangor'}), '', 'a long name is a name');
+  const many = 'Contoh Centre for IT, HR & Law | A Not for Profit Org | By MY & SG | Est. 1998';
+  assert.equal(right('company_about', {...about, name: many}), '', 'nor do many short words make it none: LinkedIn takes 100 characters');
   assert.equal(right('company_about', {...about, name: Array(17).fill('Contoh').join(' ')}), 'the company name is not a name', 'a paragraph is not');
   assert.equal(right('company_about', {...about, size: 'Truck Transportation'}), 'the company size is not a number of employees');
   assert.equal(right('company_about', {...about, website: 'Shah Alam, Selangor'}), 'the website is not a web address');
@@ -82,6 +84,27 @@ test('what people write after their name never refuses them, and one odd name of
   const wide = 'Dana Lim HR Manager at Bluewater Logistics Sdn Bhd', others = ['Ana Example', 'Ben Example', 'Eva Example', 'Siti Contoh'];
   assert.equal(search(...others, wide), '', 'one of five');
   assert.equal(search(...others.slice(0, 3), wide, wide), 'a name is not a name', 'two of five');
+});
+
+test('a long name with an initial, a month or a word LinkedIn uses too is still a name', () => {
+  const search = name => right('people_search', {people: [{name, title: 'HR Manager', url: 'https://www.linkedin.com/in/p-1/'}]});
+  for (const name of ['Siti Nur Aisyah binti Mohd A. Rahman', 'A. S. M. Mohd Rahman bin Abdul Aziz', 'Kumar A / L Subramaniam Raj Pillai Krishnan',
+    'May Lim Siew Ling binti Abdullah @ Lim', 'Nur An Nisa binti Mohd A. Rahman', 'Siti Nur Aisyah binti Mohd A. Rahman - HR Manager, Contoh Logistik', 'June May']) {
+    assert.equal(search(name), '', name);
+    assert.equal(right('profile', {name}), '', name);
+  }
+  assert.equal(search('Dana Lim HR Manager at Bluewater Logistics'), 'a name is not a name', 'a card\'s words still are none');
+});
+
+test('a button\'s words name no one, nor does what the page says beside every name', () => {
+  const search = (...names) => right('people_search', {people: names.map((name, i) => ({name, title: 'HR Manager', url: `https://www.linkedin.com/in/p-${i}/`}))});
+  for (const name of ['View profile', 'Connect', 'Message', 'Show more', '']) {
+    assert.equal(search(name, name), 'a name is not a name', name);
+    assert.equal(right('profile', {name}), 'the name is not a name', name);
+  }
+  assert.equal(search('Dana Lim', 'Arif Rahman', 'Mei Tan', 'Siti Contoh', 'Connect'), '', 'one odd one of five');
+  assert.equal(search('View Dana Lim\u2019s profile', 'View Arif Rahman\u2019s profile'), 'a name is not a name');
+  assert.equal(search('Dana Lim | Recruiter', 'Arif Rahman | Recruiter', 'Mei Tan, Recruiter'), '', 'what each wrote after the name is theirs');
 });
 
 test('an About name found only by a generic recipe or a fix being tried must go with the company asked for', () => {

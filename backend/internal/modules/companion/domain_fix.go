@@ -50,11 +50,12 @@ const (
 	ReasonNoSafeFix = "No fix found the right things on every page it was checked on."
 	ReasonNoPlaces  = "This read looked for no place a fix can change."
 	ReasonDeveloper = "LinkedIn changed this page in a way only a developer can fix."
+	ReasonCompanion = "An older LinkedIn companion reads this page another way, and no fix can change that: update the companion."
 	ReasonNoAI      = "Needs the AI, or a page where this read worked: neither was there to make a fix from."
 	ReasonGaveUp    = "The AI could not suggest a fix. Try again."
 	ReasonReplaced  = "Replaced by a newer fix of the same places."
 	ReasonStopped   = "It stopped working: the companion's own reading worked better."
-	ReasonPinned    = "This place chooses what the companion clicks: fixes can no longer change it."
+	ReasonPinned    = "A HyPlug update no longer lets a fix change this place: the companion finds it its own way again."
 	ReasonUpdated   = "A HyPlug update changed this place itself."
 	ReasonPaused    = "It was the second one in a week: HyPlug tries no more fixes of this read for 7 days, a developer should look."
 )

@@ -168,6 +168,8 @@ def _expects(key: str) -> str:
         says.append(f"inside each {parents[0]}, one per result")
     if "words" in expect:
         says.append("{} to {} words".format(*expect["words"]))
+    if "chars" in expect:
+        says.append("{} to {} characters".format(*expect["chars"]))
     if expect.get("named"):
         says.append("never only LinkedIn's words")
     if link := expect.get("link"):
