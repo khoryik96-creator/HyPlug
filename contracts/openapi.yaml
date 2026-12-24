@@ -8794,7 +8794,7 @@ paths:
       tags: ["jobadder"]
       summary: Archive people (everyone, or a search by name, email or phone), the most recently active first
       description: >
-        Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email, LinkedIn profile or phone and a name that agrees (inHyplug), or one of them with another name (a possible match). With candidateId: only the records that someone in HyPlug came from, on their CV tab (1.261.0). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
+        Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email, LinkedIn profile or phone and a name that agrees (inHyplug), or one of them with another name (a possible match). With candidateId: only the records that someone in HyPlug came from, on their CV tab (1.262.0). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
 
       x-permission: candidates:read
       parameters:
@@ -29290,7 +29290,7 @@ x-permissions:
     roles: [owner, admin, recruiter]
   jobadder.bring_all:manage:
     module: jobadder
-    description: 'Bring everyone left in the JobAdder archive into HyPlug in one run (1.261.0): see it, start it, pause it, go on and stop it (bringing people in needs candidates:create too).'
+    description: 'Bring everyone left in the JobAdder archive into HyPlug in one run (1.262.0): see it, start it, pause it, go on and stop it (bringing people in needs candidates:create too).'
     sensitive: false
     roles: [owner, admin]
   jobadder.cv_check:manage:
@@ -30085,7 +30085,7 @@ x-jobs:
     queue: core
     payload: JobadderBringAllJob
     priority: lowest
-    description: 'Bring everyone left in the archive into HyPlug (1.261.0), the most recently active first, one at a time as the owner or admin who started it (or pressed Go on): a short slice, then the same job again after whatever else waits; it steps aside for anyone''s own work, and while an import writes people, notes and files (Go worker).'
+    description: 'Bring everyone left in the archive into HyPlug (1.262.0), the most recently active first, one at a time as the owner or admin who started it (or pressed Go on): a short slice, then the same job again after whatever else waits; it steps aside for anyone''s own work, and while an import writes people, notes and files (Go worker).'
   jobadder.bring_batch:
     module: jobadder
     queue: core
