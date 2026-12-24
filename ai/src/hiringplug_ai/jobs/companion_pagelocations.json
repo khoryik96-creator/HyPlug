@@ -391,7 +391,7 @@
     "jobs.cardLocation": {"kind": "line", "cls": "auto", "mode": "all", "scope": "jobs.card"},
     "jobs.header": {"kind": "region", "cls": "auto", "mode": "first", "optional": true},
     "jobs.locationField": {"kind": "field", "cls": "pin", "mode": "all"},
-    "company.header": {"kind": "region", "cls": "pin", "mode": "all"},
+    "company.header": {"kind": "region", "cls": "owner", "mode": "all", "optional": true},
     "company.primary": {"kind": "region", "cls": "owner", "mode": "first"},
     "company.card": {"kind": "card", "cls": "auto", "mode": "all", "most": 50},
     "company.cardNested": {"kind": "card", "cls": "auto", "mode": "all", "most": 50, "optional": true},

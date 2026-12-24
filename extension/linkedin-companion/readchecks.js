@@ -8,10 +8,11 @@
  *   (for HyPlug, never with the value itself). asked: what HyPlug asked the
  *   read for ({company}); unsure: the places found only by a generic recipe
  *   or a fix still being tried. An About page's name found so must go with
- *   the company asked for (another's may stand first on the page). readtab.js: a read that relied on HyPlug's
- *   fixes or a generic recipe and is not right counts as failed and gives
- *   nothing; one that used only the companion's own is kept, counted as
- *   doubted, with a page sample, so HyPlug hears of it.
+ *   the company asked for (another's may stand first on the page).
+ *   readtab.js: a read that relied on HyPlug's fixes or a generic recipe and
+ *   is not right counts as failed and gives nothing; one that used only the
+ *   companion's own is kept, counted as doubted, with a page sample, so
+ *   HyPlug hears of it.
  * - Reads checked: company_about, people_search, profile, company_search,
  *   job_ad, job_search, experience. Any other read is taken as right.
  */

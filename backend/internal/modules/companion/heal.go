@@ -145,8 +145,18 @@ func outcomeCounts(out Outcome) map[string]any {
 	return map[string]any{"worked": sum.Worked, "failed": sum.Failed, "fellBack": sum.FellBack, "reports": out.Reports, "dropped": out.Dropped}
 }
 
+// outdatedCompanion reports whether a companion's version is an older one than
+// the agency has, or than the first that heals (Outdated).
+func outdatedCompanion(ctx context.Context, q *store.Queries, version string) (bool, error) {
+	newest, err := q.NewestCompanion(ctx)
+	if err != nil && !database.IsNoRows(err) {
+		return false, err
+	}
+	return Outdated(version, newest), nil
+}
+
 // askFailing asks for a fix of the reads that keep failing (HealDue), the
-// most failing first.
+// most failing first; for each, as its newest companion sees it first.
 func (s *Service) askFailing(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	q := store.New(tx)
 	failing, err := q.FailingReads(ctx)
@@ -159,26 +169,30 @@ func (s *Service) askFailing(ctx context.Context, tx pgx.Tx, tenantID string) er
 	}
 	fixes := make([]FixBrief, len(rows))
 	for i, r := range rows {
-		fixes[i] = FixBrief{Read: r.Read, Origin: r.Origin, Status: r.Status, AskedAt: r.AskedAt, DecidedAt: r.DecidedAt,
+		fixes[i] = FixBrief{Read: r.Read, Version: r.CompanionVersion, Origin: r.Origin, Status: r.Status, Reason: orZero(r.Reason), AskedAt: r.AskedAt, DecidedAt: r.DecidedAt,
 			ByOwner: r.DecidedBy != nil && *r.DecidedBy != authz.SystemUserID && SaidNo(r.Status, orZero(r.Reason), int(r.Places))}
 	}
 	for _, r := range failing {
-		if !HealDue(FailingRead{Read: r.Read, Worked: int(r.Worked), Failed: int(r.Failed), Unsure: int(r.Unsure), LastAt: r.LastAt, Pages: int(r.Pages)}, fixes, s.now()) {
+		if !HealDue(FailingRead{Read: r.Read, Version: r.CompanionVersion, Worked: int(r.Worked), Failed: int(r.Failed), Unsure: int(r.Unsure), LastAt: r.LastAt, Pages: int(r.Pages)}, fixes, s.now()) {
 			continue
 		}
 		pool, err := poolOf(ctx, tx, r.Read)
 		if err != nil {
 			return err
 		}
-		sent := Sent(nil, pool, r.CompanionVersion)
-		if len(sent) == 0 {
-			continue
-		}
-		fix, err := s.ask(ctx, tx, tenantID, fixAsk{read: r.Read, version: r.CompanionVersion, origin: OriginAuto, sent: sent})
+		in := fixAsk{read: r.Read, version: r.CompanionVersion, origin: OriginAuto, sent: Sent(nil, pool, r.CompanionVersion)}
+		update, err := s.needsUpdate(ctx, q, in)
 		if err != nil {
 			return err
 		}
-		fixes = append(fixes, FixBrief{Read: fix.Read, Origin: OriginAuto, Status: fix.Status, AskedAt: fix.AskedAt})
+		if len(in.sent) == 0 || update {
+			continue // nothing to make one from, or nothing a fix could change
+		}
+		fix, err := s.ask(ctx, tx, tenantID, in)
+		if err != nil {
+			return err
+		}
+		fixes = append(fixes, FixBrief{Read: fix.Read, Version: fix.CompanionVersion, Origin: OriginAuto, Status: fix.Status, Reason: orZero(fix.Reason), AskedAt: fix.AskedAt})
 	}
 	return nil
 }

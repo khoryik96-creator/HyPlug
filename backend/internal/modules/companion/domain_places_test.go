@@ -36,6 +36,8 @@ func TestTheServersFileSaysWhatEveryPlaceIs(t *testing.T) {
 	}
 	assert.False(t, f.Pinned("hr.card"))
 	assert.True(t, f.Pinned("made.up"), "a place it says nothing about is never fixed")
+	assert.Equal(t, classOwner, f.Places["company.header"].Class, "it only says which part of the page names the company")
+	assert.NotContains(t, FixPlaces(f, "company_people", nil), "company.header", "and is often not there on a page that works")
 	assert.Equal(t, classOwner, f.Places["hr.person.link"].Class, "who is read is the owner's to decide")
 	assert.Error(t, PageLocations{Version: 1, Find: f.Find}.Complete(), "the server's own must say it")
 }

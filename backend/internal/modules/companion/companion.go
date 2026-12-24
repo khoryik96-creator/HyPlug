@@ -24,7 +24,8 @@
 //	domain*.go      the rules, as pure functions on plain values (unit tested):
 //	                _places (what each place is), _recipe (find recipes),
 //	                _fix (what a fix may change), _heal (when one is asked for,
-//	                tried, kept or taken back), _sample (what a sample may hold)
+//	                tried, kept or taken back), _companions (what only an older
+//	                one trips over), _sample (what a sample may hold)
 //	service.go      use cases: one transaction each, rules + storage + audit;
 //	                sample*.go the page samples, fix*.go the fixes, heal*.go and
 //	                trial.go healing by itself
@@ -130,7 +131,7 @@ func (m *Module) ForgetOldReads(ctx context.Context) (int, error) {
 // going wrong (a problem gone from here is told as solved).
 func (m *Module) HealProblems(ctx context.Context) ([]alerts.Problem, error) {
 	rows, err := store.New(m.pool).HealOutcomes(ctx, store.HealOutcomesParams{
-		Since: pgtype.Interval{Microseconds: alertSince.Microseconds(), Valid: true}, Stopped: ReasonStopped})
+		Since: pgtype.Interval{Microseconds: alertSince.Microseconds(), Valid: true}, Stopped: ReasonStopped, Companion: ReasonCompanion})
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +162,7 @@ type FixEvent struct {
 
 // FixEvents are the newest since then, newest first, in the caller's transaction.
 func (m *Module) FixEvents(ctx context.Context, tx pgx.Tx, since time.Time) ([]FixEvent, error) {
-	rows, err := store.New(tx).FixEvents(ctx, store.FixEventsParams{Since: since, Stopped: ReasonStopped})
+	rows, err := store.New(tx).FixEvents(ctx, store.FixEventsParams{Since: since, Stopped: []string{ReasonStopped, ReasonPinned}, Companion: ReasonCompanion})
 	if err != nil {
 		return nil, err
 	}

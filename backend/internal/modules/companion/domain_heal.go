@@ -202,7 +202,7 @@ func SaidNoTo(changes, refused []FixChange) bool {
 // companion's own fallback or with a value that did not look right), when
 // last, and how many different pages show it.
 type FailingRead struct {
-	Read           string
+	Read, Version  string // Version: of the companions that say so
 	Worked, Failed int
 	Unsure         int
 	LastAt         time.Time
@@ -224,6 +224,7 @@ func (r FailingRead) unsure() bool {
 // FixBrief is what the rules need of a fix.
 type FixBrief struct {
 	Read, Origin, Status string
+	Version, Reason      string // of the companion it was asked for, and why there is none
 	AskedAt              time.Time
 	DecidedAt            *time.Time
 	ByOwner              bool // an owner or admin said no to it (SaidNo)
@@ -254,11 +255,10 @@ func HealDue(r FailingRead, fixes []FixBrief, now time.Time) bool {
 	}
 	asked := 0
 	for _, f := range fixes {
-		lately := f.Origin == OriginAuto && now.Sub(f.AskedAt) < healAskEvery
-		if lately {
+		if f.Origin == OriginAuto && now.Sub(f.AskedAt) < healAskEvery && !f.idle() {
 			asked++
 		}
-		if f.Read != r.Read {
+		if f.Read != r.Read || f.ofOlderOnly(r.Version) {
 			continue
 		}
 		switch {

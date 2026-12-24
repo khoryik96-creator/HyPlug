@@ -39,18 +39,25 @@ SELECT id, companion_version, kind, nodes, keys, found, cut, reported_by, kept_a
 
 -- name: FailingReads :many
 -- Today's and yesterday's reads by companion version that failed 3 times or more and at least one time in 5, or mostly
--- failed, were rescued or doubted (domain_heal.go, FailingRead), with how many different pages kept in the last day show it: since the read's fix now applied, when there is
--- one (a page from before it shows the change that fix is for).
+-- failed, were rescued or doubted (domain_heal.go, FailingRead), with how many different pages kept in the last day show
+-- it (of companions as new or newer: an older one may fail for a reason of its own): since the read's fix now applied,
+-- when there is one (a page from before it shows the change that fix is for). A read's newest companion comes first.
 SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.failed)::integer AS failed,
        (sum(r.rescued) + sum(r.doubted))::integer AS unsure, greatest(max(r.last_failed_at), max(r.last_unsure_at))::timestamptz AS last_at,
        (SELECT count(*) FROM companion_heal_sample s
          WHERE s.read = r.read AND s.kind IN ('failed', 'rescued') AND s.kept_at >= now() - interval '24 hours'
+           AND string_to_array(s.companion_version, '.')::integer[] >= string_to_array(r.companion_version, '.')::integer[]
            AND NOT EXISTS (SELECT 1 FROM companion_fix f WHERE f.read = s.read AND f.status = 'applied' AND f.decided_at > s.kept_at))::integer AS pages
   FROM companion_read r
  WHERE r.day >= current_date - 1
  GROUP BY r.read, r.companion_version
 HAVING companion_read_goes_wrong(sum(r.worked), sum(r.failed), sum(r.rescued) + sum(r.doubted)) AND greatest(max(r.last_failed_at), max(r.last_unsure_at)) IS NOT NULL
- ORDER BY sum(r.failed) DESC, r.read, r.companion_version DESC;
+ ORDER BY max(sum(r.failed)) OVER (PARTITION BY r.read) DESC, r.read, string_to_array(r.companion_version, '.')::integer[] DESC;
+
+-- name: NewestCompanion :one
+-- The newest companion that told HyPlug its reads today or yesterday.
+SELECT companion_version FROM companion_read WHERE day >= current_date - 1
+ ORDER BY string_to_array(companion_version, '.')::integer[] DESC LIMIT 1;
 
 -- name: ReadRates :many
 -- How each read went in the last 7 days.
@@ -85,7 +92,7 @@ RETURNING mode, version;
 
 -- name: HealFixes :many
 -- What the rules look at: every fix being made, ready or tried, and those of the last 8 days.
-SELECT id, read, origin, status, asked_at, decided_at, decided_by, reason, jsonb_array_length(changes)::integer AS places FROM companion_fix
+SELECT id, read, companion_version, origin, status, asked_at, decided_at, decided_by, reason, jsonb_array_length(changes)::integer AS places FROM companion_fix
  WHERE status IN ('suggesting', 'ready', 'trial') AND asked_at >= now() - interval '30 days'
     OR asked_at >= now() - interval '8 days' OR decided_at >= now() - interval '8 days'
  ORDER BY asked_at DESC, id;
@@ -133,13 +140,15 @@ UPDATE companion_page_override SET base = @base::jsonb WHERE key = @key AND base
 DELETE FROM companion_page_override WHERE key = @key;
 
 -- name: FixEvents :many
--- What became of the fixes HyPlug asked for by itself, for the bell: kept, stopped (tried, or applied and undone once it
--- stopped working, whoever asked for it), waiting, or one for a developer.
+-- What became of the fixes HyPlug asked for by itself, for the bell: kept, stopped (tried, or applied and undone by
+-- HyPlug for one of these reasons, whoever asked for it), waiting, or one for a developer (not one that only needs the
+-- companion updated).
 SELECT id, read, status, note, reason, coalesce(decided_at, asked_at)::timestamptz AS at FROM companion_fix
  WHERE coalesce(decided_at, asked_at) >= sqlc.arg(since)::timestamptz
-   AND ((origin = 'auto' AND (status IN ('ready', 'no_fix') OR (status = 'applied' AND decided_by = 'system')))
+   AND ((origin = 'auto' AND (status = 'ready' OR (status = 'no_fix' AND reason IS DISTINCT FROM sqlc.arg(companion)::text)
+                              OR (status = 'applied' AND decided_by = 'system')))
         OR (status = 'rolled_back' AND decided_by = 'system')
-        OR (status = 'undone' AND decided_by = 'system' AND reason = sqlc.arg(stopped)::text))
+        OR (status = 'undone' AND decided_by = 'system' AND reason = ANY(sqlc.arg(stopped)::text[])))
  ORDER BY coalesce(decided_at, asked_at) DESC, id
  LIMIT 20;
 
@@ -148,4 +157,4 @@ SELECT d.tenant_id::text AS tenant_id FROM companion_heal_due() AS d ORDER BY d.
 
 -- name: HealOutcomes :many
 SELECT o.read::text AS read, o.outcome::text AS outcome, o.agencies::integer AS agencies
-  FROM companion_heal_outcomes(sqlc.arg(since)::interval, sqlc.arg(stopped)::text) AS o;
+  FROM companion_heal_outcomes(sqlc.arg(since)::interval, sqlc.arg(stopped)::text, sqlc.arg(companion)::text) AS o;

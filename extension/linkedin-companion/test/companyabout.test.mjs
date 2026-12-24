@@ -229,3 +229,10 @@ test('a company whose name has many short words is read by it, on both pages; a 
   assert.equal(older(many).name, said);
   assert.deepEqual(older(Array(18).fill('Contoh').join(' ')), {loading: true});
 });
+
+// What HyPlug tells such a page from one LinkedIn changed by (domain_companions.go NothingFilledIn): the name was found.
+test('a company with nothing filled in is read as still loading, with its name found and no facts', () => {
+  const window = page(`<main>${newPage('')}</main>`, {url: expected + 'about/', files: ['company.js']});
+  assert.deepEqual(plain(window.HiringplugCompany.readAbout(expected)), {loading: true});
+  assert.deepEqual(Object.keys(plain(window.HyplugFind.found())).filter(k => k === 'about.name' || k === 'about.facts'), ['about.name']);
+});

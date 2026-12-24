@@ -128,7 +128,7 @@
   // the companion presses, scrolls, types in or sends with, and LinkedIn's messages. What is pressed, scrolled or typed in
   // is read with own(), the companion's own whatever is served; the others only a developer's file may move (a find of
   // version FILE_MAX or below, or heal.fileVersion above VERSION).
-  const PINNED = Object.freeze(['access.captcha', 'hr.toolbar', 'company.header', 'search.next', 'search.pageButton', 'search.pagination',
+  const PINNED = Object.freeze(['access.captcha', 'hr.toolbar', 'search.next', 'search.pageButton', 'search.pagination',
     'search.pageList', 'recruiter.keywords', 'jobs.scroller', 'jobs.pagination', 'jobs.nextButton', 'jobs.activePage', 'jobs.locationField',
     'hr.popover', 'hr.locationField', 'experience.section', 'pdf.clickable', 'pdf.elsewhere', 'pdf.menuItem', 'messages.link',
     'messages.fileButton', 'messages.card', 'messages.fileName', 'messages.bubble', 'messages.thread', 'messages.bubbleTitle', 'messages.title']);

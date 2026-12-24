@@ -55,6 +55,16 @@ func TestAFixIsAskedForOnlyWhenAReadKeepsFailingOnMoreThanOnePage(t *testing.T) 
 	three := []FixBrief{{Read: "a_a", Origin: OriginAuto, AskedAt: healNow}, {Read: "b_b", Origin: OriginAuto, AskedAt: healNow}, {Read: "c_c", Origin: OriginAuto, AskedAt: healNow}}
 	assert.False(t, HealDue(failing, three, healNow), "3 a day for the agency")
 	assert.True(t, HealDue(failing, three[:2], healNow))
+	three[0].Reason, three[1].Reason = ReasonCompanion, ReasonDeveloper
+	assert.True(t, HealDue(failing, append(three, FixBrief{Read: "d_d", Origin: OriginAuto, AskedAt: healNow}), healNow), "those answered at once took none")
+	newer := failing
+	newer.Version = "1.26.0"
+	for version, due := range map[string]bool{"1.25.4": true, "1.26.0": false, "1.26.1": false} {
+		nothing := FixBrief{Read: read, Version: version, Origin: OriginAuto, Status: FixNone, AskedAt: *ago(time.Hour)}
+		assert.Equal(t, due, HealDue(newer, []FixBrief{nothing}, healNow), "nothing was found for %s an hour ago", version)
+		nothing.Status = FixSuggesting
+		assert.False(t, HealDue(newer, []FixBrief{nothing}, healNow), "one is being made for %s", version)
+	}
 	back := []FixBrief{{Read: read, Status: FixRolledBack, DecidedAt: ago(day)}, {Read: read, Status: FixRolledBack, DecidedAt: ago(3 * day)}}
 	assert.False(t, HealDue(failing, back, healNow), "two taken back in a week: a pause")
 	assert.True(t, Paused(read, back, healNow))

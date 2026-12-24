@@ -70,7 +70,7 @@
     'jobs.cardLocation': P(line, 'auto', 'all', {scope: 'jobs.card'}),
     'jobs.header': P(region, 'auto', 'first', {optional: true}),
     'jobs.locationField': P(field, 'pin', 'all'),
-    'company.header': P(region, 'pin', 'all'),
+    'company.header': P(region, 'owner', 'all', {optional: true}),
     'company.primary': P(region, 'owner', 'first'),
     'company.card': P(card, 'auto', 'all', {most: 50}),
     'company.cardNested': P(card, 'auto', 'all', {most: 50, optional: true}),
