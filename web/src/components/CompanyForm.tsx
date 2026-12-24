@@ -10,6 +10,7 @@ import { saveCompanyEdit } from "./companySave";
 import { useCompanion } from "../companion";
 import { guessCompanyName } from "./companyNameGuess";
 import { companyByHand } from "./linkedin/companyByHand";
+import { fillEmpty, type Laid, laidBy, takeOut } from "./linkedin/companyPick";
 import { GIVE_UP_MS, useLinkedinAsk } from "./linkedin/linkedinAsk";
 import { LINKEDIN_PAGE_BOX } from "./linkedin/LinkedinByHand";
 import { companionCan, companyPage, companyWithPage, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
@@ -65,7 +66,11 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   /** A label with " *" when the agency made the field mandatory (Settings). */
   const req = (label: string, field: string) => labelFor(label, fs.mandatory("company", field));
   const linkedinPage = companyPage(form.linkedinUrl);
-  const [fromLinkedin, setFromLinkedin] = useState<{ filled: string[]; industry: string; kept?: boolean } | null>(null);
+  // A company in HyPlug without its page is looked for by name too, and once that search is there it stays, to pick another.
+  const [searchable, setSearchable] = useState(isNew || !linkedinPage);
+  if (!searchable && !form.linkedinUrl.trim()) setSearchable(true);
+  const pageBox = useRef<HTMLInputElement>(null);
+  const [fromLinkedin, setFromLinkedin] = useState<{ filled: string[]; industry: string; kept?: boolean; left?: string[] } | null>(null);
   const [industryHint, setIndustryHint] = useState("");
   // Its own read only: Stop, another page or closing the form ends it in the companion, and a late answer is left unused.
   const asked = useLinkedinAsk(GIVE_UP_MS.company);
@@ -74,10 +79,20 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   // The form as Update from LinkedIn was pressed, until an answer comes (Try again keeps it): what was there then is
   // replaced, never what was typed since.
   const formThen = useRef<CompanyFormState | null>(null);
+  // A company in HyPlug: what LinkedIn put in it, and what stood there, for when another is picked (companyPick.ts).
+  const laid = useRef<Laid>({});
+  // onlyEmpty: a company in HyPlug whose page was just picked, not updated on a click.
   const readLinkedin = useMutation({
-    mutationFn: (page: string) => asked.ask<LinkedinAbout>("companyAbout", { company_url: page }),
-    onSuccess: (a) => {
+    mutationFn: ({ page }: { page: string; onlyEmpty: boolean }) => asked.ask<LinkedinAbout>("companyAbout", { company_url: page }),
+    onSuccess: (a, { onlyEmpty }) => {
       if (!a) return; // stopped
+      if (onlyEmpty) {
+        const { form: next, filled, left } = fillEmpty(form, a);
+        laid.current = laidBy(laid.current, form, next);
+        setForm(next);
+        setFromLinkedin({ filled, industry: a.industry, left });
+        return;
+      }
       // Each is filled when empty, or replaced when an earlier page filled it (another company picked): what was typed stays.
       const before = fromPage.current;
       // "Shah Alam, Selangor": its city and its country, as one place (companyPlace.ts, 1.240.0).
@@ -101,6 +116,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
         if (read[k]) filled.push(k);
       }
       fromPage.current = { ...before, ...Object.fromEntries(filled.map((k) => [k, next[k as keyof typeof read]])) };
+      if (!isNew) laid.current = laidBy(laid.current, form, next);
       setForm(next);
       // LinkedIn's industry is only a hint: the AI picks the closest of yours once the company is saved.
       setIndustryHint(a.industry);
@@ -122,11 +138,11 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   const samePage = pageOwner && pageOwner.page === linkedinPage ? pageOwner : null;
   // Its About page read, the read before stopped (a page picked or pasted before).
   const readFor = useRef("");
-  const readPage = (page: string) => {
+  const readPage = (page: string, onlyEmpty = false) => {
     readFor.current = page;
     if (!companionCan(companion.version)) return;
-    formThen.current ??= form;
-    readLinkedin.mutate(page);
+    formThen.current = onlyEmpty ? null : formThen.current ?? form;
+    readLinkedin.mutate({ page, onlyEmpty });
   };
   // The page taken out or changed while it is read: that read stops, so it never fills in a page no longer there.
   const { stop } = asked;
@@ -146,10 +162,24 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   }, [isNew, linkedinPage, companion.ready]); // eslint-disable-line react-hooks/exhaustive-deps -- readPage reads the form as it is then
   // The company picked last, so by hand for another one takes out what this one's page filled in.
   const picked = useRef<LinkedinCompanyFound | null>(null);
+  // A company in HyPlug, as it stood before LinkedIn filled anything in, with what was typed since.
+  const withoutPicked = () => {
+    const was = takeOut(form, laid.current);
+    laid.current = {};
+    fromPage.current = {};
+    setFromLinkedin(null);
+    return was;
+  };
   // Picked from what LinkedIn found: its page, its name when none is typed, and then what its About page says.
   const pick = (c: LinkedinCompanyFound) => {
     const page = companyPage(c.url);
     picked.current = c;
+    if (!isNew) {
+      setForm({ ...withoutPicked(), linkedinUrl: page });
+      void ownerOf(page).catch(() => undefined); // checked again on saving
+      readPage(page, true);
+      return;
+    }
     const name = !form.name.trim() || nameGuessed || form.name === fromPage.current.name ? c.name.slice(0, 200) : form.name;
     fromPage.current = { ...fromPage.current, ...(name !== form.name ? { name } : {}) };
     setForm((f) => ({ ...f, linkedinUrl: page, name }));
@@ -204,9 +234,17 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
     setForm((f) => ({ ...f, [key]: value }));
     if (key === "name") setNameGuessed(false); // typed: theirs
   };
+  // The LinkedIn page box. The page picked for a company in HyPlug taken out or changed: what it filled in goes with it.
+  const setPage = (value: string) => {
+    const page = companyPage(value);
+    if (isNew || !picked.current || companyPage(picked.current.url) !== linkedinPage || page === linkedinPage) { set("linkedinUrl", value); return; }
+    picked.current = null;
+    setForm({ ...withoutPicked(), linkedinUrl: value });
+  };
   const text = (key: TextKey, label: string, extra: InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={req(label, COMPANY_PATHS[key])} error={errors[COMPANY_PATHS[key]]}>
-      <input value={form[key]} onChange={(e) => { set(key, e.target.value); }} {...extra} />
+      <input {...(key === "linkedinUrl" ? { ref: pageBox } : {})} value={form[key]}
+        onChange={(e) => { if (key === "linkedinUrl") setPage(e.target.value); else set(key, e.target.value); }} {...extra} />
     </Field>
   );
   const area = (key: "address" | "about", label: string) => (
@@ -233,8 +271,8 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
       </select>
     </Field>
   );
-  const linkedinFind = isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} onHand={nameByHand}
-    onSearch={() => { if (readLinkedin.isError) asked.byHand(); }} disabled={save.isPending} first={quick} top={!quick} />;
+  const linkedinFind = searchable && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} onHand={isNew ? nameByHand : undefined}
+    onSearch={() => { if (readLinkedin.isError) asked.byHand(); }} disabled={save.isPending} first={quick} top={!quick} pageBox={isNew ? undefined : pageBox} />;
   // Quick (the job form's dialog): these fold away under More details, shown open when one of them is mandatory
   // (Settings) or has a problem, so a save it stops says why where it can be seen.
   const foldedOpen = FOLDED.some((k) => fs.mandatory("company", k) || errors[COMPANY_PATHS[k]] !== undefined);
@@ -275,9 +313,11 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
         </div>
       )}
       {linkedinPage && (
-        <CompanyLinkedinFill companion={companion} asked={asked} busy={readLinkedin.isPending} error={readLinkedin.error} filled={fromLinkedin}
-          update={!isNew} industryChosen={!isNew || !!form.industrySelections?.ids.length}
-          onRead={() => { setFromLinkedin(null); readPage(linkedinPage); }} />
+        <CompanyLinkedinFill companion={companion} asked={asked} busy={readLinkedin.isPending} error={readLinkedin.error}
+          filled={samePage && fromLinkedin?.left ? null : fromLinkedin /* a page to be changed: nothing to save yet */}
+          update={!isNew} lackSaid={!isNew && searchable} industryChosen={!isNew || !!form.industrySelections?.ids.length}
+          onRead={() => { setFromLinkedin(null); readPage(linkedinPage); }}
+          onRetry={() => { setFromLinkedin(null); readPage(linkedinPage, readLinkedin.variables?.onlyEmpty); }} />
       )}
       {isNew && form.website.trim() && (
         <p className="muted small full company-fill-hint">

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.8
+
+- A client added without its LinkedIn page can now be found on LinkedIn: press Edit company and Find on LinkedIn is at the top, with its name in it. Pick the right one and its page goes in, with size, about, city, country and website where they are empty. Nothing you have is replaced.
+- To check: open a client with no LinkedIn, press Edit company, then Find, pick it and Save. Nothing is kept until Save. A company that has its page keeps Update from LinkedIn. It needs the LinkedIn companion in your browser.
+
 ## 1.261.0
 
 - English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.

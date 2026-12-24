@@ -3,7 +3,8 @@
 // companion searches LinkedIn in the recruiter's own browser). Picking one of
 // the companies found fills the box. When LinkedIn cannot find it, takes long,
 // or there is no companion, the form is filled in by hand (LinkedinByHand).
-import { useEffect, useId, useRef, useState } from "react";
+// Edit company has it too while the company has no LinkedIn page (pageBox).
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { useCompanion } from "../companion";
 import { companionLacks } from "./linkedin/byHandWords";
@@ -17,11 +18,13 @@ import { type LinkedinCompanyFound, LinkedinFoundList, SEARCH_NEEDS, useLinkedin
  * form's leading search bar, which searches the name once as it opens.
  * `top`: Add company's own form, where it leads the form on a row of its own.
  * onHand: gone on by hand, with the name looked for here (not typed twice).
+ * pageBox: a company in HyPlug (editing it), and its LinkedIn page's box: the way on by hand is pasting the page there,
+ * and a companion missing or too old is one quiet line in the search's place.
  * onSearch: they asked for a search (what was said of a page read before it can go).
  */
-export function CompanyLinkedinFind({ name, value, onPick, onHand, onSearch, disabled = false, first = false, top = false }: {
-  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; onHand: (name: string) => void; onSearch?: () => void;
-  disabled?: boolean; first?: boolean; top?: boolean;
+export function CompanyLinkedinFind({ name, value, onPick, onHand, onSearch, disabled = false, first = false, top = false, pageBox }: {
+  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; onHand?: ((name: string) => void) | undefined; onSearch?: () => void;
+  disabled?: boolean; first?: boolean; top?: boolean; pageBox?: RefObject<HTMLInputElement | null> | undefined;
 }) {
   const companion = useCompanion();
   const id = useId();
@@ -36,6 +39,7 @@ export function CompanyLinkedinFind({ name, value, onPick, onHand, onSearch, dis
   const find = () => {
     if (!query.trim() || search.isPending) return;
     setLookedFor(query);
+    if (pageBox) setTyped(query); // what is found stays while the company's name is put right below
     onSearch?.();
     look();
   };
@@ -53,8 +57,14 @@ export function CompanyLinkedinFind({ name, value, onPick, onHand, onSearch, dis
   useEffect(() => { if (page) stop(); }, [page, stop]);
   return (
     <>
-      {(canSearch || companion.ready === null) && (
-        <div className={`field company-linkedin-find${first ? " full company-linkedin-first" : top ? " full" : ""}`}>
+      {pageBox && !canSearch && (
+        <p className="full muted small company-linkedin-edit">
+          {!lacks ? "Looking for the LinkedIn companion…"
+            : <span>To find this company on LinkedIn by its name, <a href="#/companion">{lacks === "missing" ? "set up" : "update"} the LinkedIn companion</a>.</span>}
+        </p>
+      )}
+      {(canSearch || (companion.ready === null && !pageBox)) && (
+        <div className={`field company-linkedin-find${first ? " full company-linkedin-first" : top ? " full" : ""}${pageBox ? " company-linkedin-edit" : ""}`}>
           {canSearch ? (
             <>
               <label htmlFor={id}>{label}</label>
@@ -75,7 +85,8 @@ export function CompanyLinkedinFind({ name, value, onPick, onHand, onSearch, dis
           )}
         </div>
       )}
-      <LinkedinByHand what="find" why={why(lacks)} error={search.error} onHand={() => { byHand(); onHand(query.trim()); }} onStop={stop} onRetry={find} />
+      <LinkedinByHand what="find" why={why(pageBox ? null : lacks)} error={search.error} onHand={() => { byHand(); onHand?.(query.trim()); }} onStop={stop} onRetry={find}
+        {...(pageBox ? { goTo: pageBox, button: "Paste its page", way: "You can paste its LinkedIn page instead." } : {})} />
       {canSearch && found && found.length > 0 && (
         <div className="full company-linkedin-results">
           <p className="muted small">Found on LinkedIn for “{query.trim()}”: pick the right one.</p>

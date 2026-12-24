@@ -2191,6 +2191,14 @@ for each of their jobs, with **Score fit** / **Score again**.
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
   company already has is named and blocks saving.
+  **Edit company** has the same search (1.261.8) while the company has no
+  LinkedIn page, or once its page is emptied, with the company's name in it.
+  The page picked is read by itself and fills only the boxes still empty,
+  never the name; a line says what was filled in and what LinkedIn says
+  otherwise and was left (**Update from LinkedIn** replaces that). Picking
+  another, or taking the page out, takes along what the first filled in. When
+  LinkedIn finds nothing, fails or is slow, the way on is **Paste its page**;
+  without the companion one quiet line says how to set it up.
 - **When LinkedIn cannot do it, by hand** ✅ (1.254.4): wherever LinkedIn
   helps to add someone or something (Add company and its quick form on a job
   or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
