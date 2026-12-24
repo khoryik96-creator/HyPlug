@@ -12,16 +12,16 @@ func TestARowDoneComesBackOnlyForSomethingNew(t *testing.T) {
 	done := func(fact time.Time) Mark { return Mark{Mark: Done, Fact: &fact, At: now.Add(-time.Hour)} }
 	before := Mark{Mark: Done, At: at(-1)} // marked done before 1.259.0: no fact kept
 
-	for _, kind := range []string{KindOfferEnds, KindClientAnswer, KindNewApplicant, KindOfferApproval, KindNoFeedback, KindMention,
+	for _, kind := range []string{KindClientAnswer, KindNewApplicant, KindOfferApproval, KindNoFeedback, KindMention,
 		KindAutomation, KindLeadFollowUp, KindPossibleMatch} {
 		assert.False(t, Again(kind, at(-3), done(at(-3)), now), "%s: the same facts", kind)
 		assert.False(t, Again(kind, at(-4), done(at(-3)), now), "%s: only older ones left (the newest went)", kind)
 		assert.True(t, Again(kind, at(-2), done(at(-3)), now), "%s: something newer", kind)
 		assert.False(t, Again(kind, at(-3), before, now), "%s: done before facts were kept, nothing since", kind)
-		assert.Equal(t, kind != KindOfferEnds, Again(kind, now, before, now), "%s: ... and something since", kind)
+		assert.True(t, Again(kind, now, before, now), "%s: ... and something since", kind)
 	}
-	assert.False(t, Again(KindOfferEnds, at(2), before, now), "it lapses after it was marked: nothing new")
-	for _, kind := range []string{KindInterview, KindInterviewQuiet, KindFeedbackDue} {
+	// An offer's Answer by day can be changed, as an interview's time can.
+	for _, kind := range []string{KindOfferEnds, KindInterview, KindInterviewQuiet, KindFeedbackDue} {
 		assert.False(t, Again(kind, at(1), done(at(1)), now), kind)
 		assert.True(t, Again(kind, at(3), done(at(1)), now), "%s: moved on", kind)
 		assert.True(t, Again(kind, at(-3), done(at(1)), now), "%s: moved forward", kind)

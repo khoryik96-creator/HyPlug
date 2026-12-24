@@ -7358,7 +7358,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draft an offer for an application (moves it to the offer stage)
+         * Make an offer for an application, as a draft (moves it to the offer stage)
          * @description `salary` needs offers.salary:update.
          */
         post: operations["createOffer"];
@@ -7384,8 +7384,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change an offer's terms (an offer waiting for approval or approved goes back to draft)
-         * @description Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
+         * Change an offer's terms (one waiting for approval, approved or sent is a draft again)
+         * @description An accepted, declined or withdrawn offer cannot be changed. Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
          */
         patch: operations["updateOffer"];
         trace?: never;
@@ -7403,7 +7403,7 @@ export interface paths {
         put?: never;
         /**
          * Move an offer on (ask for approval, send, record the answer, withdraw)
-         * @description Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
+         * @description withdraw is Remove offer on HyPlug's pages. send only marks the offer as sent: HyPlug sends nothing. Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
          */
         post: operations["stepOffer"];
         delete?: never;
@@ -17584,7 +17584,7 @@ export interface components {
         /** @example ofr_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         OfferId: string;
         /**
-         * @description draft → pending_approval → approved → sent → accepted or declined; approvers send a draft straight away; withdrawn at any point before the answer.
+         * @description draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft, or approved (1.261.7).
          * @enum {string}
          */
         OfferStatus: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "declined" | "withdrawn";
@@ -19575,7 +19575,7 @@ export interface components {
         /** @description A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names. */
         TodayKey: string;
         /**
-         * @description Only your own work, of what you may see (1.196.4). offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
+         * @description Only your own work, of what you may see (1.196.4). offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver; not once the candidate is placed, rejected or withdrawn, or the job filled or closed (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
          * @enum {string}
          */
         TodayKind: "offer_ends" | "client_answer" | "new_applicant" | "interview" | "offer_approval" | "client_quiet" | "no_feedback" | "interview_quiet" | "mention" | "task" | "feedback_due" | "automation_approval" | "lead_follow_up" | "possible_match";
@@ -34044,6 +34044,8 @@ export interface operations {
             query?: {
                 applicationId?: components["schemas"]["ApplicationId"];
                 status?: components["schemas"]["OfferStatus"];
+                /** @description Only offers still open (draft, waiting for approval, approved or sent) to be answered by this day or a later one. */
+                answerFrom?: string;
                 /** @description Return the salaries offered (only with offers.salary:read). Ask only when they are shown: each list with salaries is counted in the log of who was shown a salary. Without it every salary is null. */
                 includeSalary?: boolean;
             };

@@ -16,6 +16,8 @@ SELECT * FROM offer WHERE id = @id;
 SELECT * FROM offer
 WHERE (sqlc.narg(application_id)::text IS NULL OR application_id = sqlc.narg(application_id))
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
+  AND (sqlc.narg(answer_from)::date IS NULL
+       OR (expires_on >= sqlc.narg(answer_from) AND status IN ('draft', 'pending_approval', 'approved', 'sent')))
 ORDER BY id DESC
 LIMIT 500;
 
@@ -59,15 +61,15 @@ SELECT s.amount::text AS amount, s.currency, s.period
  ORDER BY (o.status = 'accepted') DESC, o.id DESC
  LIMIT 1;
 
--- The Today list (1.191.0): offers sent that lapse between two days, the
--- soonest first, with whose each is (1.196.4): who made it, asked for its
+-- The Today list (1.191.0): offers still open, sent or not (1.261.7), to be
+-- answered between two days, the soonest first, with whose each is (1.196.4): who made it, asked for its
 -- approval, or sent it as its approver (who sends a draft without asking
 -- approves it by sending it: decided then, decided_at = sent_at). Who sent
 -- an approved offer is not kept: it is who made it or asked for it.
 -- name: LapsingOffers :many
-SELECT id, application_id, expires_on::date AS expires_on, sent_at,
+SELECT id, application_id, expires_on::date AS expires_on, created_at, sent_at,
   array_remove(ARRAY[created_by, requested_by, CASE WHEN decided_at = sent_at THEN decided_by END], NULL)::text[] AS people
 FROM offer
-WHERE status = 'sent' AND expires_on BETWEEN @from_day::date AND @to_day::date
+WHERE status IN ('draft', 'pending_approval', 'approved', 'sent') AND expires_on BETWEEN @from_day::date AND @to_day::date
 ORDER BY expires_on, id
-LIMIT 50;
+LIMIT 200;

@@ -100,7 +100,7 @@ func (s *Service) done(ctx context.Context, tx pgx.Tx, p authz.Principal, kind s
 		return s.tick(ctx, tx, p, m.Key, true) // says why not: someone else's, or none of theirs to tick
 	case !ok:
 		mark := Mark{Mark: Done, At: now}
-		if ahead(kind) {
+		if movable(kind) {
 			mark.Fact = m.Fact
 		}
 		return putMark(ctx, tx, m.Key, mark)

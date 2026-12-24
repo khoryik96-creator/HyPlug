@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.7
+
+- An offer on a candidate's job is just the figure for your own reference: Mark as sent and Withdraw are gone. The pencil changes it, also on one marked as sent before. Entered on the wrong person? Press the pencil, then Remove offer.
+- An offer with an Answer by day now comes up in Today from 2 days before without being marked as sent, and on the job's board. It goes once the candidate is placed, rejected or withdrawn, or the job is filled or closed.
+
 ## 1.261.0
 
 - English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.

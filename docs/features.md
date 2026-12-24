@@ -3307,7 +3307,7 @@ the ad you are viewing, and AI-suggested titles.
   candidate's status, Looking out, Passive, Placed or Not looking, as on their
   page; grey when not set), the candidate's current
   title, days in the stage (amber after 7, red after 14), their next
-  interview and a sent offer's last day to answer. **Choose: All | None**
+  interview, else the day their offer is to be answered by (from today on). **Choose: All | None**
   picks the whole board; a column's count picks that column.
 - **One email to many, each their own copy** ✅: tick candidates (the
   candidates list), or contacts (the contacts list, or a
@@ -3533,16 +3533,28 @@ answers on a page of their own (module `shortlists`, permission
 
 ## Offers ✅
 
-On a candidate's job (from submitted on), **Make offer** drafts an offer:
-salary, start date, the day to answer by, and other terms (benefits,
-probation, notice). It moves the application to the offer stage. Recruiters
-**ask for approval**; owners, admins and hiring managers approve it or send it
-back with a note, but never their own request, and see the salary to do so.
-Approvers can also send a draft straight away (sending is their approval).
-Changing an offer waiting for approval or approved sends it back to draft.
-Then the offer is marked sent, and accepted or declined; any offer not yet
-answered can be withdrawn, and a declined or withdrawn one can be followed by a
-new one (one open offer per application). The salary is protected like other
+An offer is the agency's own record of the figure, for reference: HyPlug sends
+it to nobody. On a candidate's job (from submitted on), **Make offer** keeps
+the salary, start date, the day to answer by, and other terms (benefits,
+probation, notice), and moves the application to the offer stage. The pencil
+changes it; **Remove offer** in the same form (it asks once) takes away one
+entered on the wrong person, and **Make offer** is there again (one open offer
+per application). Nothing follows it: accepted is **Record placement**, turned
+down is moving them to Withdrawn or Rejected.
+
+Recruiters can **ask for approval**; owners, admins and hiring managers approve
+it or send it back with a note, but never their own request, and see the salary
+to do so. Their own offers need none. Changing an offer waiting for approval or
+approved takes that away: it needs approval again.
+
+Mark as sent and Withdraw went from the card in 1.261.7 (the owner's call). An
+offer marked as sent before keeps its Sent badge, **Accepted** and
+**Declined** until it is answered, and can be changed too: it is then a plain
+figure again. Accepted, declined and removed ones cannot be changed. The API
+keeps every step (send, accept, decline, withdraw) and the webhook events that
+go with them, for outside programs.
+
+The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
 in the audit log). Approvers see the offers waiting for them in their
 dashboard's Today list (1.191.0; no salary there).
@@ -4882,8 +4894,10 @@ up is on their list, not yours, even when you may see it (row-level security
 says what you may see, not whose work it is). The approvals asked of you are
 yours. In order:
 
-- an offer that lapses within 2 days on a job you own, or that you made,
-  asked approval for or sent as its approver (**Call**);
+- an offer whose Answer by day is within 2 days, on a job you own, or that you
+  made, asked approval for or sent as its approver (**Call**). It need not be
+  marked as sent (1.261.7), and is off the list once the candidate is placed,
+  rejected or withdrawn, or the job filled or closed;
 - a client's answer on a shortlist link (approved or rejected, with their
   comment) until the candidate is moved or an interview is arranged
   (**Tell**);
@@ -4945,7 +4959,8 @@ is set). The same facts never bring a done row back; something new does:
 | A task | it is opened again (Undo, its own page) |
 | Follow up (a lead) | its next follow-up is due |
 | Possible match | Bola finds someone else for the job |
-| Offer ends, New applicant | never: an offer sent cannot be changed, and one applies once |
+| Offer ends | its Answer by day is changed |
+| New applicant | never: one applies once |
 
 What counts is what the list showed you: something that came up since you
 opened the page still brings the row back. Rows marked done before 1.259.0
