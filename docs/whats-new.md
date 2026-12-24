@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.10
+
+- Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.
+- When the AI sorts your notes into the boxes, whatever it wrote that fits no box now goes to Other notes. Until now such a line could be left out without a word.
+
 ## 1.261.9
 
 - Outlook: in the docked mail panel, the box behind an imported CV's green tick was cut off, with only the last word of the candidate's name to read. It now shows whole at any width, for the last file too and on a phone. So do Move to, More actions, the reactions and the names of the small buttons.

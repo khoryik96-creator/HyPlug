@@ -24,6 +24,7 @@ from . import cvstudio_blind_guard as blind_guard
 from . import cvstudio_contacts as contacts
 from . import cvstudio_phone, docx_repair
 from . import cvstudio_shape as shape
+from .providers.answers import UnreadableAnswerError, read_object
 
 ROOT = Path(os.environ.get("HP_AI_CVSTUDIO_DIR") or Path(__file__).resolve().parents[2] / "cvstudio")
 ENGINE = ROOT / "engine"
@@ -246,21 +247,13 @@ def render(
         return docx_repair.repair(output.read_bytes())
 
 
-def answer_json(text: str) -> dict[str, Any] | None:
-    """The JSON object in an AI answer (fences and chatter around it ignored)."""
-    clean = text.strip()
-    if clean.startswith("```"):
-        clean = clean.strip("`")
-        clean = clean[clean.find("{") :] if "{" in clean else clean
-    start, end = clean.find("{"), clean.rfind("}")
-    if start < 0 or end <= start:
-        return None
+def answer_json(text: str, *keys: str) -> dict[str, Any] | None:
+    """The JSON object in an AI answer, known by its keys (read_object), or
+    None when it cannot be read whole."""
     try:
-        # not strict: a line break written as it is inside a value is a line break
-        value = json.loads(clean[start : end + 1], strict=False)
-    except ValueError:
+        return read_object(text, *keys)
+    except UnreadableAnswerError:
         return None
-    return value if isinstance(value, dict) else None
 
 
 _PARAGRAPH = re.compile(rb"<w:p[ >].*?</w:p>", re.S)

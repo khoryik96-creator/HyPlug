@@ -11,15 +11,19 @@ from typing import Any
 import anthropic
 import httpx2
 
-from . import KEY_REFUSED, TIMED_OUT, Completion, CutOffError, ProviderError, ProviderTimeoutError
+from . import (
+    DEEPSEEK_RETIRED,
+    KEY_REFUSED,
+    TIMED_OUT,
+    Completion,
+    CutOffError,
+    ProviderError,
+    ProviderTimeoutError,
+)
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText
 
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
-
-# DeepSeek retired these names (CV Studio maps them the same way): a saved
-# setting from before must not make every AI feature fail.
-DEEPSEEK_RETIRED = {"deepseek-chat": "deepseek-v4-flash", "deepseek-reasoner": "deepseek-v4-flash"}
 
 # Claude models that take server-side refusal fallbacks: when the model
 # declines (a safety classifier, sometimes wrongly on recruiting text), the

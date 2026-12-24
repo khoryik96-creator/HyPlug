@@ -62,7 +62,7 @@ class Answers:
         """The last answer kept that has one of these parts, whatever the
         question was word for word then (None: there is none)."""
         for key, text in reversed(self.kept.items()):
-            if any(part in (answer_json(text) or {}) for part in parts):
+            if any(part in (answer_json(text, *parts) or {}) for part in parts):
                 self.used[key] = text
                 return Completion(text=text, model="kept", input_tokens=0, output_tokens=0)
         return None

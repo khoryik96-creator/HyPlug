@@ -534,7 +534,7 @@ class AiProviderInput(BaseModel):
     model: Annotated[
         str,
         Field(
-            description="e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus",
+            description="e.g. deepseek-flash, claude-opus-5-5, gpt-5.5, qwen-plus",
             max_length=100,
             min_length=1,
         ),
@@ -4515,7 +4515,7 @@ class DictationSortedText(BaseModel):
     text: Annotated[
         str,
         Field(
-            description="In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000).",
+            description="In the speaker's words or short notes: every line the AI wrote; a rough sort keeps every word, up to the call's 100,000.",
             max_length=100000,
         ),
     ]

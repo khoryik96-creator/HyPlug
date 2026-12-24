@@ -119,7 +119,7 @@ def _rewrite(
         tokens["in"] += done.input_tokens
         tokens["out"] += done.output_tokens
         model.append(done.model)
-        return cvstudio.answer_json(done.text)
+        return cvstudio.answer_json(done.text, "responsibilities", *_TEXTS, *_LISTS)
 
     jd = ask(prompt)
     if jd is None:  # CV Studio shows plain text here; a blind ad needs its structure
