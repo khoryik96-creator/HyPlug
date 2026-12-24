@@ -51,11 +51,12 @@ export function MoveMenu({ app, onMove, busy, columns }: {
         aria-label={`${STAGE[closing]}: why?`}
         onSubmit={(e) => {
           e.preventDefault();
-          if (reason) onMove({ app, stage: closing, reason, reasonNote: note });
+          // A reason is optional (1.264.0: the owner found choosing one for every rejection too much).
+          onMove({ app, stage: closing, ...(reason ? { reason } : {}), reasonNote: note });
         }}
       >
-        <select required aria-label="Reason" value={reason} onChange={(e) => { setReason(e.target.value as typeof reason); }}>
-          <option value="">Why {closing}?</option>
+        <select aria-label="Reason (optional)" value={reason} onChange={(e) => { setReason(e.target.value as typeof reason); }}>
+          <option value="">Why {closing}? (optional)</option>
           {keysOf(CLOSE_REASON).map((r) => <option key={r} value={r}>{CLOSE_REASON[r]}</option>)}
         </select>
         <input aria-label="Note (optional)" placeholder="Note (optional)" value={note} onChange={(e) => { setNote(e.target.value); }} />
@@ -145,9 +146,9 @@ export function MoveChosen({ apps, onMove, busy, columns }: {
   if (closing) {
     return (
       <form className="close-form row" aria-label={`${STAGE[closing]}: why?`}
-        onSubmit={(e) => { e.preventDefault(); if (reason) { onMove({ stage: closing, reason, reasonNote: note }); reset(); } }}>
-        <select required aria-label="Reason" value={reason} onChange={(e) => { setReason(e.target.value as typeof reason); }}>
-          <option value="">Why {closing}?</option>
+        onSubmit={(e) => { e.preventDefault(); onMove({ stage: closing, ...(reason ? { reason } : {}), reasonNote: note }); reset(); }}>
+        <select aria-label="Reason (optional)" value={reason} onChange={(e) => { setReason(e.target.value as typeof reason); }}>
+          <option value="">Why {closing}? (optional)</option>
           {keysOf(CLOSE_REASON).map((r) => <option key={r} value={r}>{CLOSE_REASON[r]}</option>)}
         </select>
         <input aria-label="Note (optional)" placeholder="Note (optional)" value={note} onChange={(e) => { setNote(e.target.value); }} />

@@ -231,6 +231,7 @@ func (s *Service) CheckEmailAgain(ctx context.Context, p authz.Principal, id str
 type Page struct {
 	Items      []Summary
 	NextCursor *string
+	NextOffset *int // a sorted list's next page (by position)
 }
 
 // Filter narrows a list of contacts; every part given must hold.
@@ -245,6 +246,9 @@ type Filter struct {
 	Owners           ownerfilter.Filter // only the contacts these people own
 	// Similar: names like Query (typos), the closest first, one page only.
 	Similar bool
+	// Sort: by a column (ContactSort), from Offset; "" or newest: newest first, by cursor.
+	Sort   string
+	Offset int
 }
 
 // Exists reports whether a contact exists in the transaction's tenant.

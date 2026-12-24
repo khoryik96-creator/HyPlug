@@ -76,8 +76,19 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR id < sqlc.narg(cursor)::text)
   -- The expression of company_search_doc_idx (00116), so the index answers.
   AND (sqlc.narg(tsquery)::text IS NULL
        OR app_search_doc(name, website, industry, industry_terms, industry_hint, city, about) @@ to_tsquery('english', sqlc.narg(tsquery)::text))
-ORDER BY id DESC
-LIMIT @row_limit;
+-- Sorted by a column (CompanySort; newest: by id), empty values last; a sorted list pages by position (row_offset).
+ORDER BY CASE WHEN @sort::text = 'name' THEN lower(name) END ASC,
+  CASE WHEN @sort::text = 'name_desc' THEN lower(name) END DESC,
+  CASE WHEN @sort::text = 'category' THEN category END ASC NULLS LAST,
+  CASE WHEN @sort::text = 'category_desc' THEN category END DESC NULLS LAST,
+  CASE WHEN @sort::text = 'type' THEN type END ASC,
+  CASE WHEN @sort::text = 'type_desc' THEN type END DESC,
+  CASE WHEN @sort::text = 'industry' THEN nullif(lower(industry), '') END ASC NULLS LAST,
+  CASE WHEN @sort::text = 'industry_desc' THEN nullif(lower(industry), '') END DESC NULLS LAST,
+  CASE WHEN @sort::text = 'city' THEN nullif(lower(city), '') END ASC NULLS LAST,
+  CASE WHEN @sort::text = 'city_desc' THEN nullif(lower(city), '') END DESC NULLS LAST,
+  id DESC
+OFFSET @row_offset LIMIT @row_limit;
 
 -- name: CompanyNames :many
 SELECT id, name FROM company WHERE id = ANY(@ids::text[]);

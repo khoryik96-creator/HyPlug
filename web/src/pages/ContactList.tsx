@@ -7,7 +7,8 @@ import { ExportButton } from "../components/ExportButton";
 import { downloadExport } from "../api/files";
 import { IconButton, PlusIcon } from "../components/ActionIcons";
 import { ContactForm } from "../components/ContactForm";
-import { ContactTable } from "../components/ContactTable";
+import { CONTACT_COLUMN_LABELS, ContactTable, useContactColumns } from "../components/ContactTable";
+import { ListColumnPicker, useListSort } from "../components/listColumns";
 import { useDebounced } from "../components/useDebounced";
 import { BooleanSearchBox, ListSearchError, looksBoolean } from "../components/search/BooleanSearchBox";
 import { useFolderView, useInFolders, WithFolders } from "../components/folders/FolderView";
@@ -23,6 +24,9 @@ import { type FilterChip, FilterChips, FilterSelect, ListFilters } from "../comp
 const NOT_SET = "-";
 
 /** Search and add contacts across all companies; filter by role and whether they still work there. */
+/** The columns the contacts list sorts by, each way (ContactSort). */
+const CONTACT_SORTS: Schemas["ContactSort"][] = ["name", "name_desc", "role", "role_desc", "status", "status_desc", "title", "title_desc", "email", "email_desc"];
+
 export function ContactList({ canCreate, canExport = false, canEmail = false, canFolders = false, meId = "" }: { canCreate: boolean; canExport?: boolean; canEmail?: boolean; canFolders?: boolean; meId?: string }) {
   const fs = useFieldSettings();
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
@@ -39,8 +43,11 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
   const canPick = canEmail || canFolders; // rows are chosen to email or to put in a folder
   const [emailing, setEmailing] = useState(false);
   const typed = useDebounced(q, 350); // one search once typing pauses
+  const columns = useContactColumns(true);
+  const sorting = useListSort<Schemas["ContactSort"]>("contacts", CONTACT_SORTS);
+  const sorted = sorting.sort !== "newest";
   const list = useInfiniteQuery({
-    queryKey: [...contactsKey, typed, role, status, stale, folder, owners],
+    queryKey: [...contactsKey, typed, role, status, stale, folder, owners, sorting.sort],
     enabled: folders.ready,
     queryFn: async ({ pageParam }) => unwrap(await api.GET("/v1/contacts", { params: { query: {
       limit: 100,
@@ -50,10 +57,12 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
       ...(stale ? { stale } : {}),
       ...(folder ? { folder } : {}),
       ...(owners.length > 0 ? { owner: owners } : {}),
-      ...(pageParam ? { cursor: pageParam } : {}),
+      ...(sorted ? { sort: sorting.sort } : {}),
+      // A sorted list pages by position, the newest first by cursor.
+      ...(typeof pageParam === "number" ? { offset: pageParam } : pageParam ? { cursor: pageParam } : {}),
     } } })),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextCursor,
+    initialPageParam: null as string | number | null,
+    getNextPageParam: (last) => (sorted ? last.nextOffset ?? null : last.nextCursor),
   });
   const contacts = list.data?.pages.flatMap((page) => page.items);
   const filtered = !!(q || role || status || stale || owners.length > 0);
@@ -110,7 +119,10 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
       {!filtering && <FilterChips chips={chips} onClearAll={clearAll} />}
       <ListSearchError error={list.error} />
       {emailing && <SeparateEmail people={pick.people} onClose={() => { setEmailing(false); pick.clear(); }} />}
-      <WithFolders view={folders} tools={<a className="dupes-link" href="#/contacts/duplicates">Possible duplicates</a>}>
+      <WithFolders view={folders} tools={<>
+        <a className="dupes-link" href="#/contacts/duplicates">Possible duplicates</a>
+        <ListColumnPicker columns={columns} labels={CONTACT_COLUMN_LABELS} />
+      </>}>
       {contacts && (
         <>
           <div className="list-meta">
@@ -125,7 +137,8 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
               </PickBar>
             )}
           </div>
-          <ContactTable contacts={contacts} showCompany
+          <ContactTable contacts={contacts} showCompany columns={columns} sort={sorting.sort}
+            onSort={(s) => { sorting.set(s as Schemas["ContactSort"]); }}
             empty={filtered ? "No contacts match." : folder ? "Nothing in this folder yet: choose contacts under All contacts, then Add to folder (or drag them onto it)." : "No contacts yet."}
             picked={pick.ids} onPick={canPick ? (cs, on) => { pick.pick(cs.map(contactPerson), on); } : undefined} onClearPicked={pick.clear}
             dragName={(id) => folders.drag(id, pick.ids)} inFolders={folders.hasFolders ? inFolders : undefined} />

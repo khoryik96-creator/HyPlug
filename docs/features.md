@@ -3385,7 +3385,7 @@ the ad you are viewing, and AI-suggested titles.
   arrive with inbox sync (4.3).
 - **Pipeline** ✅: a candidate on a job is an *application* moving through
   stages: applied → screening → submitted (to the client or hiring manager) →
-  interview → offer → placed, or rejected / withdrawn with a reason (not
+  interview → offer → placed, or rejected / withdrawn, with a reason if you like (optional since 1.264.0; not
   qualified, salary, client said no, took another offer, ...) and a note. Each
   job's pipeline has two views (a switch, remembered in the browser):
   **Steps**, the stages as a funnel (each flags how many have waited 7+ days;

@@ -42,7 +42,7 @@ func TestEveryMove(t *testing.T) {
 	}
 }
 
-func TestClosingNeedsAReasonAndOpeningTakesNone(t *testing.T) {
+func TestClosingMayHaveAReasonAndOpeningTakesNone(t *testing.T) {
 	fieldOf := func(err error) string {
 		var e *apperr.Error
 		require.ErrorAs(t, err, &e)
@@ -51,12 +51,18 @@ func TestClosingNeedsAReasonAndOpeningTakesNone(t *testing.T) {
 		require.Len(t, fields, 1)
 		return fields[0].Field
 	}
-	_, _, err := CheckMove(Application{Stage: Screening}, Move{To: Rejected})
-	assert.Equal(t, "reason", fieldOf(err))
+	// No reason needed to reject or withdraw (1.264.0); a note alone is kept too.
+	m, changed, err := CheckMove(Application{Stage: Screening}, Move{To: Rejected})
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Nil(t, m.Reason)
+	m, _, err = CheckMove(Application{Stage: Interview}, Move{To: Withdrawn, Note: ptr("took a role nearer home")})
+	require.NoError(t, err)
+	assert.Equal(t, "took a role nearer home", *m.Note)
 	_, _, err = CheckMove(Application{Stage: Screening}, Move{To: Interview, Reason: ptr("other")})
 	assert.Equal(t, "reason", fieldOf(err))
 
-	m, changed, err := CheckMove(Application{Stage: Screening}, Move{To: Withdrawn, Reason: ptr("accepted_other_offer"), Note: ptr("  went to a bank  ")})
+	m, changed, err = CheckMove(Application{Stage: Screening}, Move{To: Withdrawn, Reason: ptr("accepted_other_offer"), Note: ptr("  went to a bank  ")})
 	require.NoError(t, err)
 	assert.True(t, changed)
 	assert.Equal(t, "went to a bank", *m.Note)

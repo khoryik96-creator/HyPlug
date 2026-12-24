@@ -186,6 +186,16 @@ paths:
           in: query
           description: The `nextCursor` of the previous page.
           schema: { $ref: '#/components/schemas/CompanyId' }
+        - name: sort
+          in: query
+          description: >
+            The order: newest first (the default), or by a column, A to Z or (_desc) Z to A, empty values last.
+            Sorted, the list pages by position: pass `nextOffset` as `offset` (no cursor).
+          schema: { $ref: '#/components/schemas/CompanySort' }
+        - name: offset
+          in: query
+          description: The `nextOffset` of the previous page of a sorted list.
+          schema: { type: integer, minimum: 0, maximum: 100000 }
       responses:
         '200':
           description: OK
@@ -1209,9 +1219,19 @@ components:
           type: array
           items: { $ref: '#/components/schemas/CompanySummary' }
         nextCursor:
-          description: Pass as `cursor` to get the next page; null on the last page.
+          description: Pass as `cursor` to get the next page; null on the last page (and on a sorted list).
           allOf: [{ $ref: '#/components/schemas/CompanyId' }]
           nullable: true
+        nextOffset:
+          description: A sorted list's next page, to pass as `offset`; absent or null on the last page.
+          type: integer
+          nullable: true
+    CompanySort:
+      type: string
+      description: >
+        A company list's order: newest (the default), or by name, category (its key), type, industry or city,
+        A to Z, or with _desc Z to A; empty values come last either way.
+      enum: [newest, name, name_desc, category, category_desc, type, type_desc, industry, industry_desc, city, city_desc]
     CompanySuggestionId:
       type: string
       pattern: '^csug_[0-9a-hjkmnp-tv-z]{26}$'

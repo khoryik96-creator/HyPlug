@@ -250,6 +250,7 @@ func update(ctx context.Context, tx pgx.Tx, q *store.Queries, row store.Company,
 type Page struct {
 	Items      []Summary
 	NextCursor *string
+	NextOffset *int // a sorted list's next page (by position)
 }
 
 // List returns up to limit companies, optionally matching query and type, or
@@ -269,6 +270,9 @@ type ListFilter struct {
 	Query, Boolean, Type, Category, LinkedinCompany, Folder *string
 	Stale                                                   bool               // only companies nobody touched for a year (StaleSince)
 	Owners                                                  ownerfilter.Filter // only the companies these people own
+	// Sort: by a column (CompanySort), from Offset; "" or newest: newest first, by cursor.
+	Sort   string
+	Offset int
 }
 
 func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f ListFilter, cursor *string, limit int) (Page, error) {
@@ -291,8 +295,13 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Li
 		since := StaleSince(time.Now())
 		untouchedSince = &since
 	}
+	sort, offset := "", 0
+	if f.Sort != "" && f.Sort != "newest" {
+		sort, offset, cursor = f.Sort, max(f.Offset, 0), nil // a sorted list pages by position
+	}
 	rows, err := store.New(tx).ListCompanies(ctx, store.ListCompaniesParams{
-		Cursor: cursor, Type: f.Type, Category: f.Category, LinkedinCompany: f.LinkedinCompany, Query: f.Query, Tsquery: tsquery, InIds: inIDs, UntouchedSince: untouchedSince, RowLimit: int32(limit + 1), //nolint:gosec // limit is 1..100 per the contract
+		Cursor: cursor, Type: f.Type, Category: f.Category, LinkedinCompany: f.LinkedinCompany, Query: f.Query, Tsquery: tsquery, InIds: inIDs, UntouchedSince: untouchedSince,
+		Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..100000 and limit 1..100 per the contract
 		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
 	})
 	if err != nil {
@@ -300,8 +309,13 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Li
 	}
 	if len(rows) > limit {
 		rows = rows[:limit]
-		last := rows[len(rows)-1].ID
-		page.NextCursor = &last
+		if sort != "" {
+			next := offset + limit
+			page.NextOffset = &next
+		} else {
+			last := rows[len(rows)-1].ID
+			page.NextCursor = &last
+		}
 	}
 	owners := make([]*string, len(rows))
 	for i, r := range rows {

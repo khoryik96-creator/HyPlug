@@ -38,7 +38,7 @@ x-module:
         be used (open, or booked for a time to come): it is kept (move it to Withdrawn instead).
     STAGE_MOVE_NOT_ALLOWED:
       status: 422
-      description: The move breaks a pipeline rule (the message says which), e.g. rejecting without a reason.
+      description: The move breaks a pipeline rule (the message says which), e.g. placing a rejected candidate without reopening first.
   jobs: {}
 
 paths:
@@ -188,7 +188,7 @@ paths:
       tags: [pipeline]
       summary: Move an application to another stage
       description: >
-        Moving to rejected or withdrawn needs a `reason`. `version` must be the
+        Moving to rejected or withdrawn may give a `reason` (optional since 1.264.0) and a note. `version` must be the
         version you loaded, so two people moving the same card cannot overwrite
         each other.
       x-permission: pipeline:update

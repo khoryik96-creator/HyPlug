@@ -28,11 +28,13 @@ func (h *HTTP) ListContacts(ctx context.Context, req api.ListContactsRequestObje
 		Query: params.Q, Boolean: params.Boolean, CompanyID: params.CompanyId, Status: c.Convert[string](params.Status), Role: params.Role,
 		RoleNotSet: params.RoleNotSet != nil && *params.RoleNotSet, Stale: params.Stale != nil && *params.Stale, Similar: params.Similar != nil && *params.Similar, Folder: params.Folder,
 		Owners: ownerfilter.Of(params.Owner, authz.MustFromContext(ctx).UserID),
+		Sort:   deref((*string)(params.Sort)), Offset: orZero(params.Offset),
 	}, params.Cursor, limit)
 	if err != nil {
 		return nil, err
 	}
-	out := api.ListContacts200JSONResponse{Items: make([]api.ContactSummary, len(page.Items)), NextCursor: c.OrNull(page.NextCursor)}
+	out := api.ListContacts200JSONResponse{Items: make([]api.ContactSummary, len(page.Items)), NextCursor: c.OrNull(page.NextCursor),
+		NextOffset: c.OrNull(page.NextOffset)}
 	for i, s := range page.Items {
 		out.Items[i] = api.ContactSummary{
 			Id: s.ID, FullName: FullName(s.FirstName, s.LastName), Title: c.OrNull(s.Title),
@@ -152,4 +154,13 @@ func toAPI(ct Contact) api.Contact {
 		out.Employment.Set(employmentToAPI(*ct.Employment))
 	}
 	return out
+}
+
+// orZero is what p points to, or the zero value when it is nil.
+func orZero[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
 }

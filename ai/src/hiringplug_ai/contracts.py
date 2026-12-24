@@ -3205,8 +3205,29 @@ class CompanySummary(BaseModel):
 class CompanyPage(BaseModel):
     items: list[CompanySummary]
     nextCursor: Annotated[
-        CompanyId | None, Field(description="Pass as `cursor` to get the next page; null on the last page.")
+        CompanyId | None,
+        Field(
+            description="Pass as `cursor` to get the next page; null on the last page (and on a sorted list)."
+        ),
     ]
+    nextOffset: Annotated[
+        int | None,
+        Field(description="A sorted list's next page, to pass as `offset`; absent or null on the last page."),
+    ] = None
+
+
+class CompanySort(StrEnum):
+    newest = "newest"
+    name = "name"
+    name_desc = "name_desc"
+    category = "category"
+    category_desc = "category_desc"
+    type = "type"
+    type_desc = "type_desc"
+    industry = "industry"
+    industry_desc = "industry_desc"
+    city = "city"
+    city_desc = "city_desc"
 
 
 class CompanySuggestionId(RootModel[str]):
@@ -3810,6 +3831,20 @@ class ContactDuplicateGroup(BaseModel):
 
 class ContactDuplicateGroups(BaseModel):
     items: list[ContactDuplicateGroup]
+
+
+class ContactSort(StrEnum):
+    newest = "newest"
+    name = "name"
+    name_desc = "name_desc"
+    role = "role"
+    role_desc = "role_desc"
+    status = "status"
+    status_desc = "status_desc"
+    title_ = "title"
+    title_desc = "title_desc"
+    email = "email"
+    email_desc = "email_desc"
 
 
 class MailboxCheckStatus(StrEnum):
@@ -14244,8 +14279,15 @@ class ContactSummary(BaseModel):
 class ContactPage(BaseModel):
     items: list[ContactSummary]
     nextCursor: Annotated[
-        ContactId | None, Field(description="Pass as `cursor` to get the next page; null on the last page.")
+        ContactId | None,
+        Field(
+            description="Pass as `cursor` to get the next page; null on the last page (and on a sorted list)."
+        ),
     ]
+    nextOffset: Annotated[
+        int | None,
+        Field(description="A sorted list's next page, to pass as `offset`; absent or null on the last page."),
+    ] = None
 
 
 class ContactLinkedinChecksStarted(BaseModel):

@@ -184,6 +184,16 @@ paths:
           in: query
           description: The `nextCursor` of the previous page.
           schema: { $ref: '#/components/schemas/ContactId' }
+        - name: sort
+          in: query
+          description: >
+            The order: newest first (the default), or by a column, A to Z or (_desc) Z to A, empty values last.
+            Sorted, the list pages by position: pass `nextOffset` as `offset` (no cursor).
+          schema: { $ref: '#/components/schemas/ContactSort' }
+        - name: offset
+          in: query
+          description: The `nextOffset` of the previous page of a sorted list.
+          schema: { type: integer, minimum: 0, maximum: 100000 }
       responses:
         '200':
           description: OK
@@ -1140,9 +1150,19 @@ components:
           type: array
           items: { $ref: '#/components/schemas/ContactSummary' }
         nextCursor:
-          description: Pass as `cursor` to get the next page; null on the last page.
+          description: Pass as `cursor` to get the next page; null on the last page (and on a sorted list).
           allOf: [{ $ref: '#/components/schemas/ContactId' }]
           nullable: true
+        nextOffset:
+          description: A sorted list's next page, to pass as `offset`; absent or null on the last page.
+          type: integer
+          nullable: true
+    ContactSort:
+      type: string
+      description: >
+        A contact list's order: newest (the default), or by name (accents ignored), role (its key), status,
+        job title or email, A to Z, or with _desc Z to A; empty values come last either way.
+      enum: [newest, name, name_desc, role, role_desc, status, status_desc, title, title_desc, email, email_desc]
 
     MailboxCheckStatus:
       type: string

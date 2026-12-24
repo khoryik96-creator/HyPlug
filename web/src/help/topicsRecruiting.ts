@@ -187,7 +187,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
       {
         heading: "The pipeline",
         points: [
-          "Each candidate on a job moves through the stages: applied, screening, submitted, interview, offer, placed (or rejected or withdrawn, with a reason).",
+          "Each candidate on a job moves through the stages: applied, screening, submitted, interview, offer, placed (or rejected or withdrawn; a reason is optional).",
           "Steps shows the stages as a funnel with the people waiting longest first, each with a button for the usual next step. Board shows a column per stage: drag a line to move it.",
           "Click several people to email or move them together. Closed ones are listed below and can be reopened.",
           "Add someone to a job from their page (Add to job), from search results (+ Add to job), or under \"Possible candidates\" on the job.",

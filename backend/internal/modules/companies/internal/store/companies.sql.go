@@ -1235,8 +1235,18 @@ WHERE ($1::text IS NULL OR id < $1::text)
   -- The expression of company_search_doc_idx (00116), so the index answers.
   AND ($10::text IS NULL
        OR app_search_doc(name, website, industry, industry_terms, industry_hint, city, about) @@ to_tsquery('english', $10::text))
-ORDER BY id DESC
-LIMIT $11
+ORDER BY CASE WHEN $11::text = 'name' THEN lower(name) END ASC,
+  CASE WHEN $11::text = 'name_desc' THEN lower(name) END DESC,
+  CASE WHEN $11::text = 'category' THEN category END ASC NULLS LAST,
+  CASE WHEN $11::text = 'category_desc' THEN category END DESC NULLS LAST,
+  CASE WHEN $11::text = 'type' THEN type END ASC,
+  CASE WHEN $11::text = 'type_desc' THEN type END DESC,
+  CASE WHEN $11::text = 'industry' THEN nullif(lower(industry), '') END ASC NULLS LAST,
+  CASE WHEN $11::text = 'industry_desc' THEN nullif(lower(industry), '') END DESC NULLS LAST,
+  CASE WHEN $11::text = 'city' THEN nullif(lower(city), '') END ASC NULLS LAST,
+  CASE WHEN $11::text = 'city_desc' THEN nullif(lower(city), '') END DESC NULLS LAST,
+  id DESC
+OFFSET $12 LIMIT $13
 `
 
 type ListCompaniesParams struct {
@@ -1250,6 +1260,8 @@ type ListCompaniesParams struct {
 	LinkedinCompany *string
 	Query           *string
 	Tsquery         *string
+	Sort            string
+	RowOffset       int32
 	RowLimit        int32
 }
 
@@ -1271,6 +1283,7 @@ type ListCompaniesRow struct {
 // Newest first, keyset pagination on id (IDs sort by creation time). With
 // @owners (even empty), only those these users own, and with @no_owner also
 // those nobody owns.
+// Sorted by a column (CompanySort; newest: by id), empty values last; a sorted list pages by position (row_offset).
 func (q *Queries) ListCompanies(ctx context.Context, arg ListCompaniesParams) ([]ListCompaniesRow, error) {
 	rows, err := q.db.Query(ctx, listCompanies,
 		arg.Cursor,
@@ -1283,6 +1296,8 @@ func (q *Queries) ListCompanies(ctx context.Context, arg ListCompaniesParams) ([
 		arg.LinkedinCompany,
 		arg.Query,
 		arg.Tsquery,
+		arg.Sort,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
