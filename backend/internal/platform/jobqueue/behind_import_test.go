@@ -74,7 +74,7 @@ func jobsRead(t *testing.T, tx pgx.Tx) int {
 }
 
 // What the queue's functions cost with an import's 100,000 jobs waiting
-// (1.260.3): each read the whole line, so a call's words waited seconds for a
+// (1.261.2): each read the whole line, so a call's words waited seconds for a
 // worker and its recording for the link. None may grow with what waits,
 // whether PostgreSQL has counted the jobs since they were queued or not (it
 // does so now and then: until then it plans as if nothing waited).

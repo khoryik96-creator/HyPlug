@@ -19,7 +19,7 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.260.3
+## 1.261.2
 
 - Everything you wait for stays quick while a big JobAdder import runs, even with 100,000 CVs in line: the words of a recorded call, a CV you drop in, a question to Bola, emails and searches. Before, each of them slowed down as the line grew.
 

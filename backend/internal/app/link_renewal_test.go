@@ -75,7 +75,7 @@ func TestACVWhoseLinkNoLongerWorksIsReadWithANewLink(t *testing.T) {
 // From the review of 1.62.0: a file link worked for seven days whatever
 // became of its job, so one copied out of a payload or a log opened the CV
 // all week. It works only while an AI job carrying it runs: a worker takes a
-// job before it opens its link (1.260.3; one that waited opened it too).
+// job before it opens its link (1.261.2; one that waited opened it too).
 func TestAFileLinkWorksOnlyWhileItsJobRuns(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)

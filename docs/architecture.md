@@ -252,12 +252,12 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   not hold up the rest. On the AI queue only one general slot takes upkeep and
   an import's work, upkeep first, so people's own finds a slot free. The Go
   worker has one slot more that takes only what someone waits for on screen
-  (`Worker.Urgent`, 1.260.3): a call's words are filed while every other slot
+  (`Worker.Urgent`, 1.261.2): a call's words are filed while every other slot
   brings people in. The API and the Go worker may each open 16 database
   connections at least (`minConnections` in `internal/app`, which counts them
   against PostgreSQL's 100); `pool_max_conns` in `HP_DATABASE_URL` sets
   another number.
-- **As quick with 100,000 waiting as with none** (1.260.3, migration 00350).
+- **As quick with 100,000 waiting as with none** (1.261.2, migration 00351).
   Each function of the queue reads only what it is about: a claim the first
   jobs of each rank (or kind) and the running ones, the link check and the end
   of jobs whose worker died the running ones, the count of paid AI under way

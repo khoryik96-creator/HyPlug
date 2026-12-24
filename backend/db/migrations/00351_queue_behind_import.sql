@@ -1,4 +1,4 @@
--- The job queue (1.260.3): what it costs no longer depends on what waits.
+-- The job queue (1.261.2): what it costs no longer depends on what waits.
 -- With an import's 100,000 jobs waiting, each function below read the whole
 -- line (25 ms to 3 s), so a recorded call's words, a CV dropped in and a
 -- question to Bola came that much later. Now each reads only what it is

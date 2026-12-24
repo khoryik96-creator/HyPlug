@@ -69,10 +69,11 @@ func newMailSender(c config.SMTP) mail.Sender {
 // may each open at least. pgx's own number is one per processor (4 at least):
 // on a server of 8, the worker's five slots (each may hold two), its listener
 // and its upkeep had 8 between them, and what someone waited for waited for a
-// connection. PostgreSQL gives these roles 97 of its 100: 32 to these two; 16
-// to the AI worker (two for each of its 6 slots, and 4), 54 with its slots at
-// their most (16, one for searches by meaning, 8 speech readers); one of its
-// own to each Outlook send or sync (5 slots); 3 to the backup or a command.
+// connection. PostgreSQL gives these roles 97 of its 100: 32 to these two; 20
+// to the AI worker (two for each of its 8 slots, and 4), 44 with as many
+// speech readers as a server can ask for (HP_AI_DICTATION_READERS=8: a slot
+// each, and as many for Whisper); one of its own to each Outlook send or sync
+// (5 slots); 3 to the backup or a command.
 const minConnections = 16
 
 // NewDeps connects to the database and refuses to continue if it is unsafe or

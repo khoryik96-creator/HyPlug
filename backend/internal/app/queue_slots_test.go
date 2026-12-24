@@ -12,7 +12,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
-// 1.260.3: the Go worker keeps one slot for what someone waits for on
+// 1.261.2: the Go worker keeps one slot for what someone waits for on
 // screen, and has a database connection for each of its slots however few
 // processors the server has (pgx allows 4 on a small one), unless the
 // address says how many.
@@ -31,5 +31,5 @@ func TestTheWorkerKeepsASlotAndConnectionsForWhatSomeoneWaitsFor(t *testing.T) {
 	var most int
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 		`SELECT current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int`).Scan(&most))
-	assert.Less(t, 2*b.deps.Pool.Config().MaxConns+54, int32(most), "the API's, the Go worker's and the AI worker's most fit PostgreSQL's")
+	assert.Less(t, 2*b.deps.Pool.Config().MaxConns+44+5+3, int32(most), "the API's, the Go worker's and the AI worker's most, Outlook's and a backup's fit PostgreSQL's")
 }

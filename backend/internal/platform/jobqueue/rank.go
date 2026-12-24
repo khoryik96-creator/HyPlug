@@ -57,7 +57,7 @@ func EnqueueLow(ctx context.Context, tx pgx.Tx, tenantID string, kind api.JobKin
 //
 // IS NOT DISTINCT FROM (= here) keeps the company out of the index chosen:
 // the jobs are found by their documents, never by reading all the company has
-// waiting (PostgreSQL may take that for nothing: migration 00350).
+// waiting (PostgreSQL may take that for nothing: migration 00351).
 func Raise(ctx context.Context, tx pgx.Tx, kinds []api.JobKind, key string, values []string, rank int) error {
 	if len(values) == 0 {
 		return nil
