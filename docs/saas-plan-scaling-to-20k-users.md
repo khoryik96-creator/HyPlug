@@ -109,7 +109,7 @@ Sizes: **S** a few days, **M** one to two weeks, **L** several weeks.
 |---|---|---|
 | Files in cloud storage (S3 or compatible) | Uploads are on one server's disk (`HP_FILES_DIR`); a second server cannot see them. `platform/blob` is built to switch | M |
 | Sign-in and booking-page rate limits in the database (or Redis) | They are kept in each server's memory (`identity/auth.go`, `scheduling`), so each server counts separately | S |
-| Database connections: size each server's pool; PgBouncer in front of the database | Each API server opens at most 4 connections by default (pgx: `pool_max_conns` in `HP_DATABASE_URL` raises it); many servers × many connections needs a pooler | S |
+| Database connections: size each server's pool; PgBouncer in front of the database | Each API server opens at most 16 connections by default, or one per processor when that is more (`pool_max_conns` in `HP_DATABASE_URL` sets another number); many servers × many connections needs a pooler | S |
 | Two queue lanes: AI calls, and CV reading / formatting | AI calls mostly wait 10–30 s on the AI company; in one queue a burst of them delays CV reading | M |
 | Monitoring and alerts: errors, slow requests, queue depth, database load | You cannot run 1,000 agencies blind | M |
 | Managed backups with point-in-time recovery, and a tested restore | `hp backup` is nightly; a SaaS needs "back to 10:42 this morning" | S (managed database) |

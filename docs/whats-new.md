@@ -24,6 +24,10 @@ number is not the top one here.
 - Owners and admins: Bring in everyone (Import, then The archive) brings everyone left in the JobAdder archive into HyPlug in the background, with their notes and newest four CVs, and no paid AI. Whoever is here already is joined; those who only share an email or phone go on Possible duplicates.
 - Pause, go on or stop it at any time; it goes on by itself after a server update, and those not brought in are listed with why. What to check: do the Archive CV check first, and try 200 people before everyone.
 
+## 1.261.2
+
+- Everything you wait for stays quick while a big JobAdder import runs, even with 100,000 CVs in line: the words of a recorded call, a CV you drop in, a question to Bola, emails and searches. Before, each of them slowed down as the line grew.
+
 ## 1.261.0
 
 - English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.
