@@ -27,6 +27,7 @@ from .ai_answers import Answers, earlier
 MAX_CV_CHARS = 14000
 MAX_JOBS = 12
 MAX_ANSWER_TOKENS = 1800
+PARTS = ("jobs", "contacts", "industry")  # what TASK asks for, first the one its answer is known by
 
 SYSTEM = """You read the work history in CVs for a recruitment agency in Malaysia.
 Copy every text value exactly as the CV writes it (same words and spelling). Never guess or reword.
@@ -282,12 +283,12 @@ def read(
     try:
         done = ai.complete(SYSTEM, prompt(text, labels, sure), max_tokens=MAX_ANSWER_TOKENS)
     except ProviderError:
-        before = earlier(ai, "jobs")
+        before = earlier(ai, *PARTS)
         if before is None:
             return History(profile, 0)  # the rules' reading stands
         done, sure = before, frozenset()
     tokens, saved = done.input_tokens + done.output_tokens, len(sure)
-    answer = answer_json(done.text, "jobs", "contacts", "industry")
+    answer = answer_json(done.text, *PARTS)
     if answer:  # the name, email and phone it copied, compared with the rules' (no extra call)
         profile = cv_contacts.reconcile(profile, answer, text, sure)
     found = jobs(answer, text) if answer else []

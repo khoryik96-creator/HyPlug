@@ -44,8 +44,17 @@ def test_the_answer_is_read_whatever_stands_around_it(text: str) -> None:
 
 
 def test_keys_nobody_asked_for_after_the_end_change_nothing_said_before_it() -> None:
-    assert read_object(SAID + ', "titles_note": ""}', *ANSWER) == {**ANSWER, "titles_note": ""}
+    for note in ("", "Titles for a bank."):
+        assert read_object(f'{SAID}, "titles_note": "{note}"}}', *ANSWER) == {**ANSWER, "titles_note": note}
     assert read_object(SAID + ', "titles": []}', *ANSWER) == ANSWER, "what it said before its end stands"
+
+
+def test_a_key_of_the_ais_own_is_no_harm_where_no_inner_part_can_have_lost_it() -> None:
+    noted = SAID[:-1] + ', "note": "For a bank."}'
+    assert read_object(noted + "}", *ANSWER) == {**ANSWER, "note": "For a bank."}
+    inner = '{"titles": {"first": "Finance Manager"}, "note": "For a bank."}'
+    assert read_object(inner, *ANSWER) == {"titles": {"first": "Finance Manager"}, "note": "For a bank."}
+    assert answer_json(inner + "}", *ANSWER) is None, "a note, or the rest of the titles: not known"
 
 
 def test_a_line_break_written_as_it_is_is_a_line_break() -> None:
@@ -75,6 +84,13 @@ def test_a_line_break_written_as_it_is_is_a_line_break() -> None:
         '{"titles": [{"title": "Finance Manager"}]} {"title": "Accountant"}], "keywords": []}',
         '{"titles": {"first": "Finance Manager"}}, "second": "Accountant"}, "keywords": []}',
         '{"titles": {"first": "Finance Manager"}}, "second": "Accountant"}}',
+        '{"titles": {"first": "Finance Manager"}, "second": "Accountant"}, "keywords": []}',
+        '{"keywords": [], "titles": {"first": "Finance Manager"}, "second": "Accountant"}}',
+        # Its start stands outside: its first bracket is missing, or one more stands in it.
+        '"titles": {"first": "Finance Manager"}, "keywords": []}',
+        '"keywords": ["MFRS"], "titles": [{"title": "Finance Manager"}]',
+        '{"keywords": ["MFRS"], {"titles": ["Finance Manager", "Accountant"]}',
+        PART + ",\n",
         '{"titles": ' + "[" * 100_000,
         '{"titles": ' + "9" * 5_000 + "}",
     ],

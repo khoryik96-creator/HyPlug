@@ -31,7 +31,7 @@ _COLON = re.compile(r"\s*:\s*")
 def read(text: str) -> dict[str, Any]:
     """The answer's object. A key with more than one value has them in a list:
     one written twice, or one followed by points that lost theirs."""
-    return read_object(text, "sections", decode=_decode)
+    return read_object(text, "sections", "other", decode=_decode)
 
 
 def _decode(text: str, start: int, *, inside: bool = False) -> tuple[dict[str, Any], int]:
