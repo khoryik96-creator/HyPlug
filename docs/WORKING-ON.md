@@ -28,14 +28,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's ask: "remove kind dropdown", "move full call to under screening call note ... mini tab ... summary ... salary details", "a circle ... for contacts ... hr or hiring manager ... same for companies")
 - Next: build, tests, screenshots, review, merge when green.
 
-### Bola: a double click on the chat folds it to its small bar (provisional 1.261.15, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-double-click
-- Touches: web/src/components/bola/BolaChat.tsx, bolaLook.css, a new hook beside them, web/src/help/topicsBola.ts
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "double clicking bola chatbox to minimize it")
-- Next: build, a look by somebody else, then with today's other small patches or right after them.
-
 ### Industries as one compact box on every form (provisional 1.261.14, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/industry-one-box (on top of claude/small-fixes-24dec)
@@ -50,14 +42,6 @@ How to write an entry (newest at the top, one per task):
 - Touches: web/src/components/CandidateApplications.tsx, Fit.tsx, Offers.tsx, ApplicationPlacement.tsx, Interviews.tsx, candidate-workspace.css
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
 - State: in progress (owner's ask: "buttons are in differnet rows, make it compact")
-- Next: build, review, fixes, then with today's other small patches.
-
-### Save pressed while a call is recorded ends the recording and saves the call (provisional 1.261.12, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/save-ends-recording (on top of claude/small-fixes-24dec)
-- Touches: web/src/components/useCallSave.ts, CallSaveTop.tsx, dictation/CallTranscript.tsx and RecordCall.tsx, the call forms, help and docs on recorded calls
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (owner's ask: "while call is recording clicking save, shud help me to auto end the call recording and save it")
 - Next: build, review, fixes, then with today's other small patches.
 
 ### Recorded calls for 20 consultants at once (next free minor at merge)
