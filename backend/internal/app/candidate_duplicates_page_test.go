@@ -7,6 +7,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -116,6 +117,36 @@ func TestPossibleDuplicatesShowWhyTwoCandidatesLookAlike(t *testing.T) {
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 		assert.NotContains(t, a.duplicatePairs(token), pairOf(mei.Id, meiAgain.Id))
 	})
+}
+
+// After a large import the newest names alike alone would fill the list.
+func TestPossibleDuplicatesPutTheSurestFirst(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	for _, c := range [][3]string{
+		{"Nurul", "Huda", "+60132223333"}, {"Wei Jie", "Ong", "+60132223333"}, // the same phone, added first
+		{"Mei", "Tan", ""}, {"Mei", "Tan", "+60132224444"}, // the same name
+		{"Farid", "Hassan", ""}, {"Farid", "Hasan", ""}, // names alike, the newest
+		{"Hafiz", "Rahman", "+60132225555"}, {"Hafizah", "Rahman", "+60132225555"}, // both
+	} {
+		body := map[string]any{"firstName": c[0], "lastName": c[1]}
+		if c[2] != "" {
+			body["phone"] = c[2]
+		}
+		a.createCandidate(token, body)
+	}
+	res := a.request(http.MethodGet, "/v1/candidates/duplicates", token, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var list api.CandidateDuplicatePairs
+	res.JSON(&list)
+	var order []string
+	for _, p := range list.Items {
+		order = append(order, p.B.FullName+": "+strings.Join(reasonsOf(p), ", "))
+	}
+	assert.Equal(t, []string{"Hafizah Rahman: same_phone, similar_name", "Wei Jie Ong: same_phone", "Mei Tan: same_name", "Farid Hasan: similar_name"}, order,
+		"a shared phone, then the same name, then one alike; each newest first")
 }
 
 func TestPossibleDuplicatesLeaveOutCandidatesTheUserMayNotSee(t *testing.T) {

@@ -37,6 +37,7 @@ export function ImportPage({ permissions }: { permissions: Permission[] }) {
           <p className="small">
             <a href={CV_CHECK_HREF}>Archive CV check</a>: read the archive&apos;s résumés before bringing people in, and fix names and details JobAdder has wrong.
           </p>
+          <p className="small"><a href="#/jobadder">The archive</a>: search everyone kept from JobAdder, and bring some of them, or everyone, into HyPlug.</p>
         </section>
       )}
     </main>

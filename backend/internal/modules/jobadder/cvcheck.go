@@ -44,11 +44,11 @@ func (s *Service) CheckSummary(ctx context.Context, p authz.Principal) (CheckSum
 	var out CheckSummary
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		c, err := q.JobadderCvCounts(ctx)
+		c, err := q.JobadderCvCounts(ctx, s.cvLimit())
 		if err != nil {
 			return err
 		}
-		out = CheckSummary{People: int(c.People), WithResume: int(c.WithFiles), Read: int(c.Read), Reading: int(c.Reading),
+		out = CheckSummary{People: int(c.People), WithResume: int(c.WithResume), Read: int(c.Read), Reading: int(c.Reading),
 			Failed: int(c.Failed), Groups: []CheckGroup{}}
 		groups, err := q.JobadderCvGroups(ctx)
 		for _, g := range groups {

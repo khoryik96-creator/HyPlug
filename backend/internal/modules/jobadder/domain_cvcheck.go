@@ -9,6 +9,7 @@ package jobadder
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 )
@@ -168,30 +169,52 @@ type ResumeFile struct {
 }
 
 // NewestResume is which of a person's own files is read: their newest
-// résumé (a file JobAdder calls a résumé or CV first, else one of no type),
-// by its date in JobAdder, the last kept when none has one; -1 when none is
-// taken as a CV.
+// résumé (NewestFirst); -1 when none is taken as a CV.
 func NewestResume(files []ResumeFile) int {
-	best, bestTyped := -1, false
-	var bestAt *time.Time
-	for i, f := range files {
-		kind := FileKind(f.Meta)
-		if !TakenAsCV(kind) {
-			continue
-		}
-		typed, at := kind != nil, FileDate(f.Meta)
-		switch {
-		case best < 0, typed && !bestTyped:
-		case typed != bestTyped:
-			continue
-		case at == nil && bestAt != nil:
-			continue
-		case at != nil && bestAt != nil && at.Before(*bestAt):
-			continue
-		}
-		best, bestTyped, bestAt = i, typed, at
+	if newest := NewestFirst(files); len(newest) > 0 {
+		return newest[0]
 	}
-	return best
+	return -1
+}
+
+// NewestFirst are a person's own files taken as CVs, by their places in
+// files, the newest first: those JobAdder calls a résumé or CV before those
+// of no type, by their dates in JobAdder, those without one after, the last
+// kept first.
+func NewestFirst(files []ResumeFile) []int {
+	type resume struct {
+		place int
+		typed bool
+		at    *time.Time
+	}
+	var found []resume
+	for i, f := range files {
+		if kind := FileKind(f.Meta); TakenAsCV(kind) {
+			found = append(found, resume{i, kind != nil, FileDate(f.Meta)})
+		}
+	}
+	first := func(a bool) int {
+		if a {
+			return -1
+		}
+		return 1
+	}
+	slices.SortFunc(found, func(a, b resume) int {
+		switch {
+		case a.typed != b.typed:
+			return first(a.typed)
+		case (a.at == nil) != (b.at == nil):
+			return first(a.at != nil)
+		case a.at != nil && !a.at.Equal(*b.at):
+			return first(a.at.After(*b.at))
+		}
+		return b.place - a.place
+	})
+	out := make([]int, len(found))
+	for i, r := range found {
+		out[i] = r.place
+	}
+	return out
 }
 
 // Accepted are the values Bring into HyPlug uses instead of JobAdder's (by

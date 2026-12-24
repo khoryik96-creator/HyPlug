@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -33,6 +34,26 @@ type Imported struct {
 	TextSHA256 string
 	Answers    []byte
 	Waited     bool
+	Place      *Place // one of an archive's; nil: added now
+}
+
+// Place is where an archive's CV comes among a candidate's: by the date it
+// has there (At; nil: behind them all), and behind the one of theirs added
+// just before it (Behind, a document). Their newest CV is what search, the
+// AI and the page open, so an old one brought in never passes for it.
+type Place struct {
+	At     *time.Time
+	Behind string
+}
+
+// newID is a new document's id and when it counts as added (nil: now).
+func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID string) (id string, at *time.Time, err error) {
+	if i == nil || i.Place == nil {
+		id, err = q.NewDocumentID(ctx)
+		return id, nil, err
+	}
+	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind})
+	return placed.ID, &placed.CreatedAt, err
 }
 
 // rank is where a new CV's first jobs go in the queue (nil: one uploaded):
@@ -151,6 +172,13 @@ func (s *Service) cvChanged(ctx context.Context, tx pgx.Tx, tenantID string, row
 // AddImported is AddFileAs for a CV that came with an import.
 func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, known Imported) (documentID string, undo func(), err error) {
 	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
+}
+
+// ImportedWaiting is how many CVs that came with an import have still to be
+// read (their text, or what it says), in the caller's transaction.
+func (m *Module) ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error) {
+	n, err := store.New(tx).CountImportedWaiting(ctx)
+	return int(n), err
 }
 
 // readWithAI says whether the paid AI had a part in what a reading found

@@ -3,14 +3,12 @@ package jobadder
 // An archive row brought into HyPlug follows its candidate. A merge moves
 // it to the candidate kept (an undo moves exactly those back), so the
 // archive page and the placements it was in open the live candidate. A
-// candidate deleted for good (the Bin) takes the archive's record of them
-// along: their fields, pay, files and the notes about no one else go, and
-// the row stays emptied, keyed by their JobAdder id, so that running the
-// import again leaves them out instead of bringing them back. A company or
-// contact merged in HyPlug takes along the JobAdder records it was, and the
-// waiting ones someone put on it (00348). All are the archive's own work,
-// done as the system whoever started the merge or the deletion (row-level
-// security shows archive rows only to roles that see every candidate).
+// candidate deleted for good takes the archive's record of them along
+// (forget.go). A company or contact merged in HyPlug takes along the JobAdder
+// records it was, and the waiting ones someone put on it (00348). All are the
+// archive's own work, done as the system whoever started the merge or the
+// deletion (row-level security shows archive rows only to roles that see
+// every candidate).
 
 import (
 	"context"
@@ -74,32 +72,6 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 		return "", err
 	}
 	return "a JobAdder record they were brought in from changed", nil
-}
-
-// ForgetCandidate empties the archive's record of the people brought in as
-// a candidate deleted for good, in the Bin's transaction, and returns the
-// stored files to remove once it commits.
-func (m *Module) ForgetCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
-	var keys []string
-	err := asSystem(ctx, tx, func(q *store.Queries) error {
-		ids, err := q.JobadderPeopleOfCandidate(ctx, candidateID)
-		if err != nil || len(ids) == 0 {
-			return err
-		}
-		if keys, err = q.JobadderFilesToErase(ctx, ids); err != nil {
-			return err
-		}
-		for _, step := range []func(context.Context, []string) error{
-			q.DeleteJobadderNotesOnlyAbout, q.UnlinkJobadderNotePeople, q.DeleteJobadderFilesOfPeople,
-			q.DeleteJobadderCompensations, q.DeleteJobadderCvFixesOfPeople, q.EraseJobadderPeople,
-		} {
-			if err := step(ctx, ids); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	return keys, err
 }
 
 // MoveCompany makes the JobAdder companies that were a merged duplicate the

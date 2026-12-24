@@ -132,6 +132,10 @@ x-error-codes:
     module: candidates
     status: 409
     description: 'Another candidate with the same name already has this phone number (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them.'
+  CANDIDATE_IN_BIN:
+    module: candidates
+    status: 409
+    description: 'This person is in HyPlug''s Bin, so no second candidate is made of them from the JobAdder archive: restore them there first.'
   CANDIDATE_MERGE_CHANGED:
     module: candidates
     status: 409
@@ -301,6 +305,18 @@ x-error-codes:
     module: jobadder
     status: 409
     description: 'This JobAdder person is in HyPlug already (brought in before). details: candidateId.'
+  JOBADDER_BRING_ALL_BUSY:
+    module: jobadder
+    status: 409
+    description: 'Everyone is being brought in already: a run is waiting, running or paused. details: runId.'
+  JOBADDER_BRING_ALL_DISK_FULL:
+    module: jobadder
+    status: 507
+    description: 'The server has too little free space to bring everyone in: their résumés are copied. details: needBytes, freeBytes, keepFreeBytes.'
+  JOBADDER_BRING_ALL_ENDED:
+    module: jobadder
+    status: 409
+    description: 'This run has ended (done or stopped): it cannot be paused, gone on with or stopped.'
   JOBADDER_CONTACTS_NOT_SORTED:
     module: jobadder
     status: 422
@@ -320,7 +336,7 @@ x-error-codes:
   JOBADDER_TRANSFER_BUSY:
     module: jobadder
     status: 409
-    description: 'A JobAdder import, sorting or release is queued or running: wait for it to finish.'
+    description: 'A JobAdder import, sorting or release is queued or running: wait for it to finish. For Bring into HyPlug: people are being imported just now, and their notes or résumés may not be in yet.'
   JOBADDER_TRANSFER_DISK_FULL:
     module: jobadder
     status: 507
@@ -2224,7 +2240,7 @@ paths:
       tags: [candidates]
       summary: Possible duplicates among all candidates, in pairs (1.192.0)
       description: >
-        Candidates › Possible duplicates: pairs of candidates you may see that look like one person, newest first (at most 200), each with why: the same phone, email or LinkedIn profile, the same name or one at least 60% alike (as /similar), and the pairs the duplicate check put on the list to review (the same phone with another name: via says how the newer one came in). A pair someone said is not the same person never comes back.
+        Candidates › Possible duplicates: pairs of candidates you may see that look like one person (at most 200), each with why, the surest first and each kind newest first: the same phone, email or LinkedIn profile (also the pairs the duplicate check put on the list to review, the same phone or email with another name: via says how the newer one came in), the same name, and one at least 60% alike (as /similar). A pair someone said is not the same person never comes back.
 
       x-permission: candidates:merge
       responses:
@@ -8778,13 +8794,17 @@ paths:
       tags: ["jobadder"]
       summary: Archive people (everyone, or a search by name, email or phone), the most recently active first
       description: >
-        Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email or LinkedIn profile, or the same phone and a name that agrees (inHyplug), or only the same phone, with another name (a possible match). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
+        Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email, LinkedIn profile or phone and a name that agrees (inHyplug), or one of them with another name (a possible match). With candidateId: only the records that someone in HyPlug came from, on their CV tab (1.262.0). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
 
       x-permission: candidates:read
       parameters:
         - name: q
           in: query
           schema: {type: string, maxLength: 200}
+        - name: candidateId
+          in: query
+          description: "Only the records brought into HyPlug as this candidate (none when they did not come from JobAdder); q and show are not used."
+          schema: {$ref: '#/components/schemas/CandidateId'}
         - name: show
           in: query
           schema: {type: string, enum: [all, new, in_hyplug, possible], default: all}
@@ -8871,6 +8891,11 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: People are being imported just now (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
         '422':
           description: No one to bring in (JOBADDER_NOTHING_TO_BRING).
           content:
@@ -8896,6 +8921,171 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/jobadder/bring-all:
+    get:
+      operationId: getJobadderBringAll
+      tags: ["jobadder"]
+      summary: Bring in all's run (the one under way, else the last), for every owner and admin
+      description: >
+        Quick, to ask every few seconds: the counters kept as each person is done, whoever started it and on whichever screen. A run left waiting with no job (which nothing but a fault does) is queued again here.
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringAll'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: startJobadderBringAll
+      tags: ["jobadder"]
+      summary: Bring everyone left in the archive into HyPlug, in the background
+      description: >
+        Everyone not in HyPlug yet, the most recently active in JobAdder first, each exactly as Bring into HyPlug brings one (joined when here already, else made and owned by the user; their JobAdder duplicates, notes, résumés and accepted CV fixes with them), in a transaction of their own, as the user. One refused is kept with why and not tried again in this run. It runs after everyone's own work, no more than one person at a time, and goes on by itself after a restart; the free rules read the CVs (no paid AI), and no webhook is sent per person. One run at a time a company. There is no undo for it. Refused while a JobAdder import, sorting or release is queued or running; an import started later is waited for.
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: A run is under way already (JOBADDER_BRING_ALL_BUSY), or an import is (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: No one to bring in (JOBADDER_NOTHING_TO_BRING).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '507':
+          description: Too little free space (JOBADDER_BRING_ALL_DISK_FULL).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/plan:
+    get:
+      operationId: planJobadderBringAll
+      tags: ["jobadder"]
+      summary: What Bring in all would do now, to say before starting it
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringAllPlan'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/bring-all/{runId}/pause:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    post:
+      operationId: pauseJobadderBringAll
+      tags: ["jobadder"]
+      summary: Pause Bring in all (the person being done is finished first)
+      description: Any owner or admin may. One paused already stays so.
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: Paused
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: It has ended (JOBADDER_BRING_ALL_ENDED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/{runId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    post:
+      operationId: resumeJobadderBringAll
+      tags: ["jobadder"]
+      summary: Go on with a paused Bring in all, as the user from here on
+      description: >
+        Whoever presses Go on is who the rest are brought in as (runsAs), and who owns the candidates made from here on. One waiting or running already stays as it is. Refused with too little free space (JOBADDER_BRING_ALL_DISK_FULL), and while an import, sorting or release is queued or running (JOBADDER_TRANSFER_BUSY).
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: Queued again
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: It has ended (JOBADDER_BRING_ALL_ENDED), or an import is under way (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '507':
+          description: Too little free space (JOBADDER_BRING_ALL_DISK_FULL).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/{runId}/stop:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    post:
+      operationId: stopJobadderBringAll
+      tags: ["jobadder"]
+      summary: Stop Bring in all for good (those brought in stay; the rest stay in the archive)
+      description: >
+        Any owner or admin may, also while it is paused. A new run may be started afterwards: it brings in whoever is left, those refused before too. One stopped already stays so.
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: Stopped
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: It is done (JOBADDER_BRING_ALL_ENDED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/{runId}/refused:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    get:
+      operationId: listJobadderBringAllRefused
+      tags: ["jobadder"]
+      summary: Who a Bring in all did not bring in, and why (a page at a time, in the order met)
+      x-permission: jobadder.bring_all:manage
+      parameters:
+        - name: after
+          in: query
+          description: "The last page's next: go on after it."
+          schema: {type: string, pattern: '^jbx_[0-9a-hjkmnp-tv-z]{26}$'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRefusedList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/jobadder/people/{personId}/bring:
     parameters:
       - $ref: '#/components/parameters/JobadderPersonIdPath'
@@ -8904,7 +9094,7 @@ paths:
       tags: ["jobadder"]
       summary: Bring an archive person into HyPlug (the one duplicate check)
       description: >
-        Someone already here (the same email or LinkedIn profile, or the same phone and a name that agrees) is joined when the user may change them: only their empty fields are filled from the archive (nothing they have is changed). Otherwise a new candidate is made, owned by the user. Either way the archive's notes are added as notes and its files as CVs while the profile has room (the rest stay on the archive page); pay is not copied (it stays in the archive, for those who may see it). Nothing is emailed, no automation or reminder starts. The archive row then opens the live candidate. Someone already here whom the user may not change is refused (CANDIDATE_DUPLICATE_*, naming them when the user may see them).
+        Someone already here (the same email or LinkedIn profile and no clearly different name, or the same phone and a name that agrees) is joined when the user may change them: only their empty fields are filled from the archive (nothing they have is changed). Otherwise a new candidate is made, owned by the user; one whose email or phone is a candidate's with another name goes on Possible duplicates with them (an email stays that candidate's alone). Either way the archive's notes are added as notes and its résumés as CVs, the newest first while the profile has room, each in the place its date in JobAdder gives it (the rest stay on the archive page); pay is not copied (it stays in the archive, for those who may see it). Their other JobAdder records come with them: what this one lacks is filled from those. Nothing is emailed, no automation or reminder starts. The archive row then opens the live candidate. Someone already here whom the user may not change is refused (CANDIDATE_DUPLICATE_*, naming them when the user may see them), as is someone in HyPlug's Bin (CANDIDATE_IN_BIN), and anyone while people are being imported (JOBADDER_TRANSFER_BUSY).
 
       x-permission: candidates:create
       responses:
@@ -13949,6 +14139,7 @@ components:
         - interviews:feedback
         - interviews:read
         - interviews:schedule
+        - jobadder.bring_all:manage
         - jobadder.cv_check:manage
         - jobadder.transfer:manage
         - jobadder.transfer:send
@@ -14032,6 +14223,7 @@ components:
         - CANDIDATE_DUPLICATE_EMAIL
         - CANDIDATE_DUPLICATE_LINKEDIN
         - CANDIDATE_DUPLICATE_PHONE
+        - CANDIDATE_IN_BIN
         - CANDIDATE_MERGE_CHANGED
         - CAREERS_ADDRESS_TAKEN
         - CAREERS_TOO_MANY_APPLICATIONS
@@ -14074,6 +14266,9 @@ components:
         - INTERVIEW_PREP_NOT_WRITTEN
         - INTERVIEW_PREP_TOO_LITTLE
         - JOBADDER_ALREADY_BROUGHT
+        - JOBADDER_BRING_ALL_BUSY
+        - JOBADDER_BRING_ALL_DISK_FULL
+        - JOBADDER_BRING_ALL_ENDED
         - JOBADDER_CONTACTS_NOT_SORTED
         - JOBADDER_NOTHING_TO_BRING
         - JOBADDER_NOT_WAITING
@@ -14247,6 +14442,7 @@ components:
         - jd.render_pdf
         - job.jd_read
         - job.read_jd
+        - jobadder.bring_all
         - jobadder.bring_batch
         - jobadder.cv_extract
         - jobadder.cv_extracted
@@ -16688,7 +16884,7 @@ components:
     CandidateDuplicateReason:
       type: string
       description: >
-        Why two candidates may be one: same_phone (either of their numbers), same_email (either of their emails, any case), same_linkedin (the same profile however written), same_name (the same once case, accents and spaces are set aside), similar_name (at least 60% alike).
+        Why two candidates may be one: same_phone (either of their numbers), same_email (either of their emails, any case, or the one JobAdder has for them), same_linkedin (the same profile however written), same_name (the same once case, accents and spaces are set aside), similar_name (at least 60% alike).
 
       enum: [same_phone, same_email, same_linkedin, same_name, similar_name]
     CandidateDuplicateSide:
@@ -16717,7 +16913,7 @@ components:
         via:
           type: string
           nullable: true
-          description: "On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
+          description: "On the list to review (the same phone, or JobAdder's same email, and another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
     CandidateDuplicatePairs:
       type: object
       required: [items]
@@ -22742,11 +22938,11 @@ components:
       properties:
         candidateId: {$ref: '#/components/schemas/CandidateId'}
         candidateName: {type: string}
-        by: {type: string, enum: [email, linkedin, phone], description: "The same email, LinkedIn profile, or phone (and, unless possible, a name that agrees)."}
-        possible: {type: boolean, description: "Only the same phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."}
+        by: {type: string, enum: [email, linkedin, phone], description: "The same email or LinkedIn profile (and, unless possible, no clearly different name), or phone (and, unless possible, a name that agrees)."}
+        possible: {type: boolean, description: "The same email, LinkedIn profile or phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."}
     JobadderAlike:
       type: object
-      description: "The same person kept twice in JobAdder (another id): the same email or LinkedIn profile, or the same phone and a name that agrees."
+      description: "The same person kept twice in JobAdder (another id): the same email or LinkedIn profile and no clearly different name, or the same phone and a name that agrees."
       required: [id, jobadderId, fullName, by, candidateId]
       properties:
         id: {$ref: '#/components/schemas/JobadderPersonId'}
@@ -22896,6 +23092,121 @@ components:
       required: [batchId]
       properties:
         batchId: {type: string}
+    JobadderBringAllJob:
+      type: object
+      additionalProperties: false
+      required: [runId]
+      properties:
+        runId: {type: string}
+    JobadderBringRunStatus:
+      type: string
+      enum: [queued, running, paused, stopped, done]
+      description: "queued: about to start or go on; paused: by someone, or by itself (pausedWhy); stopped: ended by someone; done: no one left but those refused."
+    JobadderBringPausedWhy:
+      type: string
+      enum: [person, access, failures, disk, database, scanner, import, died]
+      description: >
+        Why a run is paused. person: someone pressed Pause; access: whoever it ran as can no longer sign in, or may no longer bring people in (another admin can go on with it, as themselves); failures: many people in a row could not be brought in; disk: the server's disk is nearly full; database: the database could not write; scanner: the virus scanner stayed away; import: an import stopped before everyone's notes and files were in; died: its job stopped on every try.
+
+    JobadderBringRun:
+      type: object
+      required: [id, status, people, total, made, joined, refused, left, filesAdded, resumesLeft, toReview, cvsWaiting, startedBy, runsAs, owners, startedAt, updatedAt, waitingFor, perMinute, minutesLeft, pausedWhy, pausedMessage, pausedBy, pausedAt, endedAt, endedBy]
+      properties:
+        id: {type: string}
+        status: {$ref: '#/components/schemas/JobadderBringRunStatus'}
+        people: {type: integer, description: "How many were left in the archive when it started."}
+        total: {type: integer, description: "Of how many: those done and those left (made + joined + refused + left). It follows people brought in by hand, or added by an import, meanwhile."}
+        made: {type: integer, description: "New candidates."}
+        joined: {type: integer, description: "Joined to a candidate here already, or to one of their JobAdder duplicates brought in with them."}
+        refused: {type: integer, description: "Not brought in, and why is kept (the refused list)."}
+        left: {type: integer}
+        filesAdded: {type: integer, description: "Résumés kept as CVs so far."}
+        resumesLeft: {type: integer, description: "Résumés that stay on the archive page of the people brought in: older than the ones a profile has room for, too large, or not a file HyPlug takes."}
+        toReview: {type: integer, description: "Of the new candidates, those put on Possible duplicates: the email or phone is a candidate's with another name."}
+        cvsWaiting: {type: integer, description: "CVs that came with an import still to be read by the free rules (this run's, and any before it)."}
+        startedBy: {$ref: '#/components/schemas/JobadderBringPerson'}
+        runsAs: {$ref: '#/components/schemas/JobadderBringPerson'}
+        owners:
+          type: array
+          description: "Who owns the new candidates and how many each, the most first (whoever it ran as when each was made)."
+          items: {$ref: '#/components/schemas/JobadderBringOwner'}
+        startedAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time, description: "When a person was last done, or its status changed."}
+        waitingFor:
+          type: string
+          nullable: true
+          enum: [batch, scanner, import]
+          description: "While running: stepping aside for a colleague's batch of 200 (batch), or waiting for the virus scanner (scanner) or for an import that is writing people, notes and files (import); null when none."
+        perMinute: {type: integer, nullable: true, description: "How many it does a minute, from its own last minutes (null until known, and once it ended)."}
+        minutesLeft: {type: integer, nullable: true, description: "About how long is left at that pace (null when paused, ended or not known yet)."}
+        pausedWhy: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringPausedWhy'}]}
+        pausedMessage: {type: string, nullable: true, description: "Why it is paused, to show as it is."}
+        pausedBy: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringPerson'}], description: "Who paused it (null: by itself)."}
+        pausedAt: {type: string, format: date-time, nullable: true}
+        endedAt: {type: string, format: date-time, nullable: true}
+        endedBy: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringPerson'}], description: "Who stopped it (null: it is done, or not ended)."}
+    JobadderBringPerson:
+      type: object
+      required: [id, name, you]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        you: {type: boolean, description: "It is the user asking."}
+    JobadderBringOwner:
+      type: object
+      required: [person, made]
+      properties:
+        person: {$ref: '#/components/schemas/JobadderBringPerson'}
+        made: {type: integer}
+    JobadderBringAll:
+      type: object
+      required: [run]
+      properties:
+        run: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringRun'}], description: "The run under way, else the last one; null: never run."}
+    JobadderBringAllPlan:
+      type: object
+      required: [people, withResume, files, filesBytes, notChecked, checking, fixesWaiting, ownerName, perMinute, minutes, cvMinutes, needBytes, freeBytes, keepFreeBytes, enoughRoom, backupBytes, backupsKept, enoughForBackup, importRunning, importUnfinished]
+      properties:
+        people: {type: integer, description: "How many are left in the archive: all of them are brought in."}
+        withResume: {type: integer, description: "Of them, those with a résumé HyPlug can take."}
+        files: {type: integer, description: "Their résumés: as many of each person's as a profile has room for (other files stay on the archive page)."}
+        filesBytes: {type: integer, format: int64, description: "How large those are, at most."}
+        notChecked: {type: integer, description: "People with a résumé the Archive CV check has not read: brought in with JobAdder's own values."}
+        checking: {type: integer, description: "People whose résumé the Archive CV check is reading now."}
+        fixesWaiting: {type: integer, description: "People with a fix of the Archive CV check still to decide on: brought in without it."}
+        ownerName: {type: string, description: "Who will own the candidates made: the user."}
+        perMinute: {type: integer, description: "People a minute: the last run's own pace, else a careful guess (more was measured)."}
+        minutes: {type: integer, description: "About how long it takes."}
+        cvMinutes: {type: integer, description: "About how long reading the CVs of all of them takes, beside bringing them in and after it: only then are they found by what their CV says."}
+        needBytes: {type: integer, format: int64, description: "About how much disk they take: their résumés copied, a PDF copy of each Word file, and the database."}
+        freeBytes: {type: integer, format: int64, nullable: true, description: "Free space where the files are kept (null: the server cannot tell)."}
+        keepFreeBytes: {type: integer, format: int64, description: "What has to stay free: a run pauses by itself below it."}
+        enoughRoom: {type: boolean, description: "False: starting is refused (JOBADDER_BRING_ALL_DISK_FULL)."}
+        backupBytes: {type: integer, format: int64, description: "About how much more the nightly backups take once all that are kept hold these people: each new file once, and the database's growth in each of them."}
+        backupsKept: {type: integer, description: "How many nightly backups the server keeps (HP_BACKUP_KEEP)."}
+        enoughForBackup: {type: boolean, description: "False: the disk also holds the backups and has no room for that; a nightly backup would fail."}
+        importRunning: {type: boolean, description: "An import, sorting or release of JobAdder's data is queued or under way: starting is refused until it is done (JOBADDER_TRANSFER_BUSY)."}
+        importUnfinished: {type: boolean, description: "The last import stopped before everyone's notes and files were in: some people may be without theirs until it is run again."}
+    JobadderBringRefused:
+      type: object
+      required: [id, personId, fullName, failed, code, message, candidateId, at]
+      properties:
+        id: {type: string}
+        personId: {$ref: '#/components/schemas/JobadderPersonId'}
+        fullName: {type: string}
+        failed: {type: boolean, description: "Something went wrong with them (it was tried twice), rather than HyPlug's rules refusing them."}
+        code: {type: string, description: "The error code Bring into HyPlug would answer with."}
+        message: {type: string, description: "Why, to show as it is."}
+        candidateId: {nullable: true, allOf: [{$ref: '#/components/schemas/CandidateId'}], description: "The candidate in the way, if there is one; or who they are now, when they were brought in since."}
+        at: {type: string, format: date-time}
+    JobadderBringRefusedList:
+      type: object
+      required: [items, next]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/JobadderBringRefused'}
+        next: {type: string, nullable: true, description: "after for the next page (null: no more)."}
     JobadderBrought:
       type: object
       required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft, alsoBrought]
@@ -22909,7 +23220,7 @@ components:
           items: {type: string}
         notesAdded: {type: integer}
         filesAdded: {type: integer}
-        filesLeft: {type: integer, description: "Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)."}
+        filesLeft: {type: integer, description: "Files that stayed on the archive page (the profile had no room for the older ones, or HyPlug does not take the kind)."}
         alsoBrought: {type: integer, description: "Their other JobAdder records brought in with them (their notes and files too), as the same candidate."}
     JobadderCvField:
       type: string
@@ -25888,9 +26199,9 @@ components:
           items: {$ref: '#/components/schemas/ActivityEntry'}
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, security]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, jobadder_brought, security]
       description: >
-        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
+        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for whoever started it, or went on with it (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
 
     Notification:
       type: object
@@ -28654,6 +28965,11 @@ components:
       in: path
       required: true
       schema: {$ref: '#/components/schemas/JobadderPersonId'}
+    JobadderBringRunIdPath:
+      name: runId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^jba_[0-9a-hjkmnp-tv-z]{26}$'}
     JobOrderIdPath:
       name: jobId
       in: path
@@ -29046,6 +29362,11 @@ x-permissions:
     description: Schedule, reschedule, cancel and complete interviews; see all feedback.
     sensitive: false
     roles: [owner, admin, recruiter]
+  jobadder.bring_all:manage:
+    module: jobadder
+    description: 'Bring everyone left in the JobAdder archive into HyPlug in one run (1.262.0): see it, start it, pause it, go on and stop it (bringing people in needs candidates:create too).'
+    sensitive: false
+    roles: [owner, admin]
   jobadder.cv_check:manage:
     module: jobadder
     description: 'Read the JobAdder archive''s résumés with HyPlug''s CV reader before anyone is brought in, and review what they fix (1.206.0): JobAdder''s names, titles, employers and locations set beside the CV''s.'
@@ -29841,6 +30162,12 @@ x-jobs:
     payload: JobReadJdJob
     priority: high
     description: Read the text of an uploaded job description (Python AI worker).
+  jobadder.bring_all:
+    module: jobadder
+    queue: core
+    payload: JobadderBringAllJob
+    priority: lowest
+    description: 'Bring everyone left in the archive into HyPlug (1.262.0), the most recently active first, one at a time as the owner or admin who started it (or pressed Go on): a short slice, then the same job again after whatever else waits; it steps aside for anyone''s own work, and while an import writes people, notes and files (Go worker).'
   jobadder.bring_batch:
     module: jobadder
     queue: core

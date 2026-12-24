@@ -80,7 +80,7 @@ func (s *Service) unlessOtherName(ctx context.Context, tx pgx.Tx, self string, m
 	if err != nil {
 		return Match{}, err
 	}
-	theirs := strings.TrimSpace(row.FirstName + " " + row.LastName)
+	theirs := knownAs(row.FirstName, row.LastName)
 	if theirs == "" || SameName(name, theirs) {
 		return match, nil
 	}

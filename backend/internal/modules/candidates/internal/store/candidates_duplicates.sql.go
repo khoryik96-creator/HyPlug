@@ -12,7 +12,8 @@ import (
 
 const addDuplicateReview = `-- name: AddDuplicateReview :execrows
 INSERT INTO candidate_duplicate_review (tenant_id, candidate_id, other_id, reason, via)
-VALUES (app_current_tenant(), $1, $2, $3, $4)
+SELECT app_current_tenant(), $1::text, $2::text, $3::text, $4::text
+WHERE (SELECT count(*) FROM candidate_duplicate_review d WHERE d.other_id = $2::text AND d.reason = $3::text) < 5
 ON CONFLICT (tenant_id, candidate_id, other_id) DO NOTHING
 `
 
@@ -23,8 +24,11 @@ type AddDuplicateReviewParams struct {
 	Via         string
 }
 
-// A new candidate with the same phone as one already here and another name:
-// the pair is put on the list to review (once).
+// A new candidate with the same phone (or the email JobAdder has for them) as
+// one already here and another name: the pair is put on the list to review
+// (once). Not when five are on it with that one already for the same: an
+// office's number, a made-up address (CandidateDuplicatePairs leaves those
+// shared by more than five out too).
 func (q *Queries) AddDuplicateReview(ctx context.Context, arg AddDuplicateReviewParams) (int64, error) {
 	result, err := q.db.Exec(ctx, addDuplicateReview,
 		arg.CandidateID,
@@ -72,7 +76,8 @@ FROM pairs p
 JOIN candidate ca ON ca.id = p.a
 JOIN candidate cb ON cb.id = p.b
 WHERE NOT EXISTS (SELECT 1 FROM candidate_not_duplicate n WHERE n.candidate_id = p.a AND n.other_id = p.b)
-ORDER BY greatest(ca.created_at, cb.created_at) DESC, p.a, p.b
+ORDER BY CASE WHEN p.reasons && ARRAY['same_phone', 'same_email', 'same_linkedin'] THEN 1 WHEN 'same_name' = ANY(p.reasons) THEN 2 ELSE 3 END,
+         greatest(ca.created_at, cb.created_at) DESC, p.a, p.b
 LIMIT 200
 `
 
@@ -84,14 +89,16 @@ type CandidateDuplicatePairsRow struct {
 }
 
 // Candidates › Possible duplicates (1.192.0, part 2): every pair of candidates
-// that look like one person, with why, newest first, leaving out pairs someone
-// said are not the same person. Row-level security leaves out candidates in
+// that look like one person, with why, leaving out pairs someone said are not
+// the same person: the surest first (a shared phone, email or profile, then the
+// same name, then one alike: after a large import those alone would fill the
+// list), each newest first. Row-level security leaves out candidates in
 // the Bin (or merged away) and those the user may not see. The same phone
 // (either of two), email (either of two, any case) or LinkedIn profile, or the
 // same name (as SimilarCandidates normalises it), across everyone; a name at
 // least 60% alike (SimilarCandidates' rule) for the newest 300 candidates
-// against everyone; and the pairs on the review list (part 1: same phone,
-// another name), with how the newer one came in. A number, email or name
+// against everyone; and the pairs on the review list (part 1: same phone or
+// email, another name), with how the newer one came in. A number, email or name
 // shared by more than five candidates (an office line) is left out.
 func (q *Queries) CandidateDuplicatePairs(ctx context.Context) ([]CandidateDuplicatePairsRow, error) {
 	rows, err := q.db.Query(ctx, candidateDuplicatePairs)
@@ -108,6 +115,76 @@ func (q *Queries) CandidateDuplicatePairs(ctx context.Context) ([]CandidateDupli
 			&i.Reasons,
 			&i.Via,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const candidateIdentity = `-- name: CandidateIdentity :one
+SELECT first_name, last_name, email, alt_email, phone, alt_phone, coalesce(app_linkedin_profile(linkedin_url), '')::text AS profile
+FROM candidate WHERE id = $1
+`
+
+type CandidateIdentityRow struct {
+	FirstName string
+	LastName  string
+	Email     *string
+	AltEmail  *string
+	Phone     *string
+	AltPhone  *string
+	Profile   string
+}
+
+// What tells who a candidate is (also one in the Bin, for who may see it).
+func (q *Queries) CandidateIdentity(ctx context.Context, id string) (CandidateIdentityRow, error) {
+	row := q.db.QueryRow(ctx, candidateIdentity, id)
+	var i CandidateIdentityRow
+	err := row.Scan(
+		&i.FirstName,
+		&i.LastName,
+		&i.Email,
+		&i.AltEmail,
+		&i.Phone,
+		&i.AltPhone,
+		&i.Profile,
+	)
+	return i, err
+}
+
+const candidatesInBin = `-- name: CandidatesInBin :many
+SELECT first_name::text, last_name::text, by_phone::boolean
+FROM app_candidates_in_bin($1::text[], $2::text, $3::text[])
+`
+
+type CandidatesInBinParams struct {
+	Emails      []string
+	LinkedinUrl string
+	Phones      []string
+}
+
+type CandidatesInBinRow struct {
+	FirstName string
+	LastName  string
+	ByPhone   bool
+}
+
+// Who in the Bin has one of these emails, this LinkedIn profile, or (by_phone)
+// only one of these numbers, with their names (compared, never shown).
+func (q *Queries) CandidatesInBin(ctx context.Context, arg CandidatesInBinParams) ([]CandidatesInBinRow, error) {
+	rows, err := q.db.Query(ctx, candidatesInBin, arg.Emails, arg.LinkedinUrl, arg.Phones)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidatesInBinRow
+	for rows.Next() {
+		var i CandidatesInBinRow
+		if err := rows.Scan(&i.FirstName, &i.LastName, &i.ByPhone); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -67,6 +67,17 @@ describe("moving columns by their headings, like a spreadsheet", () => {
     expect(window.localStorage.getItem("hiringplug.columnOrder.people")).toBeNull();
   });
 
+  it("leaves nothing waiting for a click when the list goes right after a drag", () => {
+    drawHeadings();
+    const { unmount } = render(<Table />);
+    const left = screen.getByRole("columnheader", { name: "City" }).getBoundingClientRect().left;
+    fireEvent.pointerDown(screen.getByRole("button", { name: "City" }), { button: 0, clientX: left + 50 });
+    fireEvent.pointerMove(document, { clientX: 120 });
+    fireEvent.pointerUp(document, { clientX: 120, pointerType: "touch" }); // a finger's click may come up to half a second later
+    unmount();
+    expect(fireEvent.click(document.body), "the next page's click is its own").toBe(true);
+  });
+
   it("past the last heading puts the column at the end", () => {
     drawHeadings();
     render(<Table />);

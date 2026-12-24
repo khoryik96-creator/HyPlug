@@ -1934,6 +1934,54 @@ type JobadderBringBatch struct {
 	FinishedAt *time.Time
 }
 
+type JobadderBringRefused struct {
+	ID          string
+	TenantID    string
+	RunID       string
+	PersonID    string
+	Code        string
+	Message     string
+	CandidateID *string
+	Failed      bool
+	Tries       int16
+	CreatedAt   time.Time
+}
+
+type JobadderBringRun struct {
+	ID           string
+	TenantID     string
+	Status       string
+	StartedBy    string
+	RunsAs       string
+	People       int32
+	Total        int32
+	Made         int32
+	Joined       int32
+	Refused      int32
+	FilesAdded   int32
+	ResumesLeft  int32
+	ToReview     int32
+	Owners       []byte
+	WalkAt       *time.Time
+	WalkID       string
+	WalkFrom     int32
+	FailedInRow  int32
+	Slice        int32
+	WaitingFor   *string
+	WaitingSince *time.Time
+	PaceSince    *time.Time
+	PaceFrom     int32
+	PerMinute    *int32
+	ImportSeen   string
+	PausedWhy    *string
+	PausedBy     *string
+	PausedAt     *time.Time
+	EndedBy      *string
+	EndedAt      *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type JobadderContactHealth struct {
 	RecordID     string
 	TenantID     string
@@ -2006,6 +2054,7 @@ type JobadderFile struct {
 	Meta        *string
 	ImportID    string
 	ImportedAt  time.Time
+	IsResume    *bool
 }
 
 type JobadderHold struct {
@@ -2022,6 +2071,7 @@ type JobadderImport struct {
 	Counts     []byte
 	StartedAt  time.Time
 	FinishedAt *time.Time
+	PeopleInAt *time.Time
 }
 
 type JobadderInvoice struct {

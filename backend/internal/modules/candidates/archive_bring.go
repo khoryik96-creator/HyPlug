@@ -2,14 +2,14 @@ package candidates
 
 // Bring into HyPlug (1.196.0): someone kept in an archive of the system an
 // agency moved from (JobAdder's) becomes a live candidate through the one
-// duplicate check. Someone already here whom the user may see and change is
-// joined (only their empty fields are filled, as a spreadsheet's row joins);
-// someone already here whom they may not is refused, naming them as Add
-// candidate does; anyone else is a new candidate, theirs. An archive is
-// taken as written: a value HyPlug's rules refuse (a phone in no known
-// format, a LinkedIn address that is no profile) is left out rather than
-// refusing the person, and the company's mandatory fields are not asked
-// for (as for imports).
+// duplicate check (archive_who.go). Someone already here whom the user may
+// see and change is joined (only their empty fields are filled, as a
+// spreadsheet's row joins); someone already here whom they may not is
+// refused, naming them as Add candidate does, and so is someone in the Bin;
+// anyone else is a new candidate, theirs. An archive is taken as written: a
+// value HyPlug's rules refuse (a phone in no known format, a LinkedIn address
+// that is no profile) is left out rather than refusing the person, and the
+// company's mandatory fields are not asked for (as for imports).
 
 import (
 	"context"
@@ -27,33 +27,47 @@ import (
 // Archived is what an archive knows of someone brought in.
 type Archived struct {
 	FirstName, LastName                                                         string
+	KnownName                                                                   string // the name, as far as it is a person's ("" not): what is compared
 	Email, Phone, AltPhone, LinkedinURL, CurrentTitle, CurrentCompany, Location *string
 }
 
 // Brought is who someone brought in is now: the candidate, whether they
-// were here already (joined), by what, and the empty fields filled.
+// were here already (joined), by what, and the empty fields filled. Flagged:
+// they are new, and on the list to review with someone here who has their
+// phone, or the email the archive has for them, and another name.
 type Brought struct {
 	CandidateID string
 	Joined      bool
 	By          string
 	Filled      []string
+	Flagged     bool
 }
 
 // BringIn brings someone in from an archive, in the caller's transaction,
 // for p (who needs candidates:create; joining needs candidates:update).
-func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Archived) (Brought, error) {
+// others are their other records there: what a lacks is filled from them, and
+// who they are is asked with all of their emails and phones.
+func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Archived, others ...Archived) (Brought, error) {
 	s := m.service
 	profile := s.archivedProfile(a)
+	in := incomingOf(profile)
+	for _, o := range others {
+		theirs := s.archivedProfile(o)
+		profile, _ = FillFrom(profile, theirs)
+		more := incomingOf(theirs)
+		in.Emails, in.Phones = append(in.Emails, more.Emails...), append(in.Phones, more.Phones...)
+	}
+	in.FirstName, in.LastName, in.LinkedinURL = a.KnownName, "", incomingOf(profile).LinkedinURL
 	if s.industries != nil {
 		if err := s.industries.LockIn(ctx, tx); err != nil {
 			return Brought{}, err
 		}
 	}
-	match, err := s.match(ctx, tx, "", incomingOf(profile))
+	who, err := s.whoArchived(ctx, tx, in)
 	if err != nil {
 		return Brought{}, err
 	}
-	if match.ID != "" {
+	if match := who.Match; match.ID != "" {
 		if p.Can(api.PermissionCandidatesUpdate) {
 			row, err := store.New(tx).GetCandidate(ctx, match.ID) // only one the user may see
 			if err == nil {
@@ -69,6 +83,12 @@ func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Ar
 		}
 		return Brought{}, s.alreadyHere(ctx, tx, match, profile)
 	}
+	if err := s.notInBin(ctx, tx, in); err != nil {
+		return Brought{}, err
+	}
+	if profile, err = s.withoutTakenEmails(ctx, tx, profile); err != nil {
+		return Brought{}, err
+	}
 	row, err := s.insertNew(ctx, tx, profile, ownerFor(p))
 	if database.IsUniqueViolation(err, emailUniqueIndex) {
 		return Brought{}, duplicateEmail("")
@@ -81,10 +101,8 @@ func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Ar
 	}); err != nil {
 		return Brought{}, err
 	}
-	if err := s.toReview(ctx, tx, row.ID, match.Review, ViaJobAdder); err != nil {
-		return Brought{}, err
-	}
-	return Brought{CandidateID: row.ID, Filled: []string{}}, nil
+	flagged, err := s.flagArchived(ctx, tx, row.ID, who)
+	return Brought{CandidateID: row.ID, Filled: []string{}, Flagged: flagged}, err
 }
 
 // archivedProfile is an archive's person as a profile HyPlug keeps: each
