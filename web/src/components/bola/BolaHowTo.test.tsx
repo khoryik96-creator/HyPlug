@@ -63,6 +63,17 @@ describe("how-to questions, asked of Bola (a recruiter: it could not say what th
     await waitFor(() => { expect(sentBody(post)).toMatchObject({ question: "How do I add my email signature?", howTo: howToFor("How do I add my email signature?") }); });
   });
 
+  it("leaves a question with a word no tutorial has to the AI, and offers the nearest one under its answer", async () => {
+    const q = "how do I sign out of the old payroll?";
+    const post = vi.spyOn(api, "POST").mockImplementation(((_: string, init: { body: { question: string } }) => Promise.resolve(ok(answer(init.body.question)))) as never);
+    const chat = await openChat([{ ...answer(q), id: "asa_4", status: "done", answer: "HyPlug has no payroll." }]);
+    fireEvent.change(within(chat).getByLabelText("Ask Bola"), { target: { value: q } });
+    fireEvent.keyDown(within(chat).getByLabelText("Ask Bola"), { key: "Enter" });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(document.querySelector(".bola-guide")).toBeNull();
+    expect(await within(chat).findByRole("button", { name: "Show me: Sign out" })).toBeTruthy();
+  });
+
   it("offers to show it under an answer to a how-to question, and nothing under other answers", async () => {
     const said = [{ ...answer("how do I change my password?"), id: "asa_2", status: "done", answer: "Open Your account." }, { ...answer("who needs a call today?"), id: "asa_3", status: "done", answer: "Two people." }];
     const chat = await openChat(said);

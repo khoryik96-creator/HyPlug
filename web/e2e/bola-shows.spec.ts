@@ -93,3 +93,28 @@ test("finds its way through the person's menu and Settings to one part of a page
   await expect(page.locator(".bola-ball")).toBeVisible(); // home again
   expect(errors).toEqual([]);
 });
+
+// Review of 1.266.0: with the form open already, its own "Add job" was the only one there, and Bola pressed it.
+test("with the form open already, goes on into it and never makes the job; Enter goes on from the first step", async ({ page }) => {
+  const made: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/v1\/jobs$/.test(new URL(r.url()).pathname)) made.push(r.url()); });
+  const { errors } = await ask(page, "#/jobs", "how do I add a job?");
+  await says(page, /Add job opens the form/);
+  await expect(page.locator(".bola-guide").getByRole("button", { name: "Go on" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await says(page, /all it needs/);
+  await page.getByLabel(/^Job title/).first().fill("Typed before asking again");
+  await press(page, "Next");
+  await says(page, /Press Add job when it is right/);
+  await press(page, "Got it");
+  await expect(page.locator(".bola-guide")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open the chat" }).click();
+  await page.getByRole("button", { name: "Show me again" }).click(); // the form is still open
+  await says(page, /all it needs/);
+  await press(page, "Next");
+  await says(page, /Press Add job when it is right/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel(/^Job title/).first()).toHaveValue("Typed before asking again");
+  expect(made).toEqual([]);
+  expect(errors).toEqual([]);
+});

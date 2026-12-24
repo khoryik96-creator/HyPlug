@@ -102,7 +102,8 @@ export function placeNamed(words: string, permissions: readonly Permission[]): P
   return named ?? (want.includes(" ") ? all.find((p) => p.heading && one(bare(p.label)) === want) : undefined) ?? null;
 }
 
-const FILLER = /\b(?:how|do|does|can|could|would|will|to|i|we|you|my|our|your|the|a|an|is|are|there|way|want|need|know|please|hyplug|bola|set|up|setup|see|get|turn|on|off|use|make|put|new|it|this|here|where|what|show|me|for|of|in|go|open|find|change|edit|add|update|own|cara|macam|mana|nak|saya|di|kat|from|with|on|by|and|or|be|have|all|create|send|manage|start|install|check|view|who|which|when|does|into|about)\b/g;
+/** Words a how-to question has whatever it asks. */
+export const FILLER = /\b(?:how|do|does|can|could|would|will|to|i|we|you|my|our|your|the|a|an|is|are|there|way|want|need|know|please|hyplug|bola|set|up|setup|see|get|turn|on|off|use|make|put|new|it|this|here|where|what|show|me|for|of|in|go|open|find|change|edit|add|update|own|cara|macam|mana|nak|saya|di|kat|from|with|on|by|and|or|be|have|all|create|send|manage|start|install|check|view|who|which|when|does|into|about)\b/g;
 // Words so many parts of Settings have that alone they say nothing of which one is meant ("edit a company" is not Company categories).
 const COMMON = new Set("candidate candidates company companies contact contacts client clients job jobs role roles cv cvs file files list lists page pages user users person people records field fields".split(" "));
 // Said alone, any of several: "edit a template", "upload".

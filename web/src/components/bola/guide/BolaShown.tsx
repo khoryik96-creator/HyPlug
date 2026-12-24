@@ -9,7 +9,7 @@ import type { Step, Tour } from "./guideTypes";
 function inWords(s: Step): { name?: string; say: string } | null {
   if (s.maybe && s.press) return null;
   if (s.pick) return { say: `Open the ${s.pick} you want.` };
-  const name = s.at && s.at.role !== "setting" ? [s.at.name].flat()[0]?.replace(/\s*\*$/, "") : undefined;
+  const name = s.at && s.at.role !== "setting" ? [s.at.name].flat()[0]?.replace(/^\*|[\s:]*\*$/g, "") : undefined;
   return name && !s.say.toLowerCase().includes(name.toLowerCase()) ? { name, say: s.say } : { say: s.say };
 }
 

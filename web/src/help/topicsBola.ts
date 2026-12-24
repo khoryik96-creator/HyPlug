@@ -95,9 +95,11 @@ const BOLA: HelpTopic = {
       points: [
         "Ask \"how do I…\", \"where is…\" or \"open the calendar\", typed or spoken. The ball flies over the page, sparkles behind it, to each button in turn and says what it is. It works without the AI.",
         "Bola opens pages, tabs and forms by itself. Send, Save, Delete and Format it only points at: those are yours to press. Next goes on, or just press what it shows; Stop or Escape ends it.",
-        "Step by step, for candidates: search, blind a CV, line up a CV's paragraphs, format, upload and download a CV, edit, status, salary, tags, notes, reminders, screening calls, reference checks, email, WhatsApp, interviews, placements, folders, duplicates and export.",
-        "For the rest: add, edit, close and advertise a job, move or reject on a job, client links, companies and their benefits, contacts, HR people, the calendar, claims, inviting a teammate and leads. It shows the way to every page and every part of Settings too.",
+        "Step by step, for CVs: blind one, line up its paragraphs, format, edit, compare, add one to someone you already have, download and delete.",
+        "For candidates: search, filters, AI search, from LinkedIn or a spreadsheet, edit, status, salary, work rights, tags, notes, reminders, screening, update and internal calls, reference checks, email, booking links, WhatsApp, interviews and their feedback, offers, placements, folders, duplicates and export.",
+        "For the rest: add, edit, close and advertise a job, its stages, who fits it, move or reject on it, client links, companies, their fees and benefits, contacts, HR people, who owns what, the calendar, claims, inviting a teammate, leads, your activity and the bell. It shows the way to every page and every part of Settings too.",
         "For something on a candidate or a job, it uses the one you have open, or waits for you to open one. Say \"show me around\" for a walk along the top bar.",
+        "When it is not sure a tutorial is what you asked for, the AI answers first, when it is on, and Show me under the answer has the tutorial.",
         "The steps stay in the chat: Show me again, or Not this? Ask Bola for an answer in words. Under an answer to a how-to question, Show me takes you there.",
       ],
     },

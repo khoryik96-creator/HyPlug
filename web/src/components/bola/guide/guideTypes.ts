@@ -28,6 +28,8 @@ export type Step = {
   pick?: RecordKind;
   /** The page this step leads to: passed by when it is open already. */
   opens?: string;
+  /** The page of the record's own this step leads to (its call page: "screening"): passed by, and no record asked for, when it is open already. */
+  into?: string;
   /** Said when it is not on the page. */
   missing?: string;
 };
@@ -41,10 +43,16 @@ export type Tour = {
   steps: Step[];
   /** "Open the calendar": the way there without stopping to read each step, and Bola goes home by itself. */
   quick?: true;
+  /** The question has a word this tutorial says nothing of ("add a CV for an existing candidate"): the AI answers when it is on, with this to press under it. */
+  unsure?: true;
 };
 
+/** The way to a page from wherever the person is (through the menu, on a phone too), in the middle of a tutorial; say: instead of "… is in the menu at the top." */
+export type Way = { way: `#/${string}`; say: string };
+
 /** A tutorial as written (tours.ts): where it happens, what it answers, and who can do it. */
-export type WrittenTour = Tour & {
+export type WrittenTour = Omit<Tour, "steps"> & {
+  steps: readonly (Step | Way)[];
   /** The record's page or the list page it happens on; none: wherever they are. */
   on?: RecordKind | `#/${string}`;
   /** Needed to do it (all of them). */

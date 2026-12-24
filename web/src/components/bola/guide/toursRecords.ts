@@ -1,0 +1,64 @@
+// Bola's tutorials on what several lists or records have alike (1.267.0): made once, one for each; tours.ts says how they are written.
+import type { WrittenTour } from "./guideTypes";
+
+/** The lists besides Candidates that make a file of what they show. */
+const exported = (["jobs", "companies", "contacts", "placements"] as const).map((list): WrittenTour => ({
+  id: `export-${list}`, title: `Export ${list} to Excel`, on: `#/${list}`, needs: [`${list}:export`],
+  words: [["export", "excel", "csv", "spreadsheet", "eksport", "download"], [list, list === "companies" ? "company" : list.slice(0, -1)]],
+  not: ["import", "add", "create", "upload", "candidate", "candidates", "cv", "report", "reports", "invoice"],
+  steps: [{ at: { role: "fold", name: `Export ${list}` }, say: `Export makes an Excel or CSV file of the ${list} the list shows. Filter it first for fewer.` }],
+}));
+
+const merged = (["companies", "contacts"] as const).map((list): WrittenTour => ({
+  id: `merge-${list}`, title: `Merge duplicate ${list}`, on: `#/${list}`, needs: [`${list}:merge`],
+  words: [["merge", "duplicate", "duplicates", "combine", "gabung"], [list, list === "companies" ? "company" : "contact"]], not: ["candidate", "candidates", "undo", "unmerge"],
+  steps: [{ at: { role: "link", name: "Possible duplicates" }, say: `Possible duplicates lists ${list} that look the same, side by side, to merge or keep apart.` }],
+}));
+
+/** Asked of no list ("how do I sort by status?"): the list open now, else Candidates, the first of them. */
+const ANY_LIST = ["column", "columns", "list", "sort"];
+const columns = ([
+  ["candidates", ["candidate", "candidates", "calon"], ["Notice period", "Name"]],
+  ["contacts", ["contact", "contacts", "role", "roles"], ["Role"]],
+  ["companies", ["company", "companies", "category", "client", "clients"], ["Category"]],
+] as const).map(([list, own, headings], i, all): WrittenTour => ({
+  id: `columns-${list}`, title: `Choose the columns of ${list.charAt(0).toUpperCase()}${list.slice(1)}, and sort it`, on: `#/${list}`, needs: [`${list}:read`],
+  words: [["column", "columns", "sort", "sorting"], [...own, ...ANY_LIST]],
+  not: ["job", "jobs", "email", "table", "lead", "leads", "placement", "placements", ...all.flatMap(([, others], k) => (k === i ? [] : [...others]))],
+  steps: [
+    { at: { role: "button", name: "Columns" }, say: "Columns: tick what you want to see. Candidates, Contacts and Companies each have it, and remember it." },
+    { at: { role: "button", name: headings }, maybe: true, say: "Press a heading to sort by it, and again for the other way round." }],
+}));
+
+const RECORDS = [
+  ["candidate", ["candidate", "candidates", "calon"], "Activity", "candidates:update"], ["job", ["job", "jobs", "vacancy", "kerja"], "Notes & activity", "jobs:update"],
+  ["company", ["company", "companies", "client", "clients"], "Activity", "companies:update"], ["contact", ["contact", "contacts", "hiring manager"], "Activity", "contacts:update"],
+] as const;
+
+/** Said of no kind ("how do I change the owner?"): the record open now, else a candidate. */
+const owner = RECORDS.map(([kind, own, , needs], i): WrittenTour => ({
+  id: `owner-${kind}`, title: `Change who owns a ${kind}`, on: kind, needs: [needs],
+  words: [["owner", "ownership", "owns", "assign", "reassign", "hand over", "handover", "transfer", "in charge"], [...own, "owner", "ownership"]],
+  not: ["filter", "folder", "to a job", "to the job", "to job", "to jobs", "task", "role", ...RECORDS.flatMap(([, others], k) => (k === i ? [] : [...others]))],
+  steps: [{ at: { role: "list", name: `Owner of this ${kind}` }, say: "Choose the teammate who looks after it from now on. It is saved at once.", missing: "I can't see its owner here. Your role may not change it." }],
+}));
+
+const NOTE = ["note", "notes", "nota", "comment", "remark"], WRITE = ["add", "write", "new", "create", "leave", "put", "key in", "save", "make", "tambah"];
+const notes = RECORDS.map(([kind, own, tab], i): WrittenTour => ({
+  id: kind === "candidate" ? "note" : `note-${kind}`, title: kind === "candidate" ? "Add a note" : `Add a note to a ${kind}`, on: kind, needs: ["notes:create"],
+  words: [NOTE, WRITE, [...own, ...NOTE]], not: ["delete", "edit", "voice", "linkedin", "tag", "mention", ...RECORDS.flatMap(([, others], k) => (k === i ? [] : [...others]))],
+  steps: [
+    { at: { role: "tab", name: tab }, press: true, say: `Notes and calls are under ${tab}.` },
+    { at: { role: "box", name: "Note" }, say: "Write it here. Type /date to pick a day to be reminded on, or @ to tag a teammate." },
+    { at: { role: "button", name: "Add note" }, say: "Then press Add note." }],
+}));
+
+const tagged: WrittenTour = {
+  id: "tag-teammate", title: "Tag a teammate in a note", on: "candidate", needs: ["notes:create"],
+  words: [["tag", "mention", "notify", "tagging"], ["teammate", "teammates", "colleague", "colleagues", "team", "coworker", "someone in a note", "in a note", "in notes"]],
+  steps: [
+    { at: { role: "tab", name: "Activity" }, press: true, say: "Notes are under Activity. Jobs, companies and contacts have them too." },
+    { at: { role: "box", name: "Note" }, say: "Type @ and pick their name. They are told, and it opens your note." }],
+};
+
+export const RECORD_TOURS: readonly WrittenTour[] = [...notes, tagged, ...owner, ...exported, ...merged, ...columns];

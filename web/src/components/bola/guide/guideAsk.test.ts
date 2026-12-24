@@ -19,7 +19,7 @@ describe("what a question asks to be shown", () => {
     ["how do I add a candidate to a job", "add-to-job"], ["how do I add a job?", "add-job"], ["how do I create a new job order", "add-job"],
     ["how do i upload cvs", "upload-cv"], ["how do I add a new client", "add-company"], ["how do I add a contact", "add-contact"],
     ["how do I add an appointment in the calendar", "appointment"], ["how to change status of candidate", "candidate-status"],
-    ["how do i add notes", "note"], ["how do I sort contacts by role", "columns"], ["how do I export candidates to excel", "export"],
+    ["how do i add notes", "note"], ["how do I sort contacts by role", "columns-contacts"], ["how do I sort companies by category?", "columns-companies"], ["how to add columns", "columns-candidates"], ["how do I export candidates to excel", "export"],
     ["macam mana nak tambah calon", "upload-cv"], ["show me how to do a reference check", "reference-check"],
     ["Hey Bola, can you show me how to make a folder", "folders"], ["how do I merge duplicate candidates", "duplicates"],
     ["how do I change my password", "place #/account#your-password"], ["how do I add my email signature?", "place #/account#email-signature"],
@@ -51,6 +51,53 @@ describe("what a question asks to be shown", () => {
     }
     expect(shown("how do I change my password", "#/jobs/jo_1")).not.toBe("edit-job"); // something is named
     expect(showAsk("how to change", "#/jobs/jo_1", ["jobs:read"])).toBeNull();
+  });
+
+  // 1.267.0: what was missing, found by going through Help and every page's buttons.
+  it.each([
+    ["how do I upload a CV for an existing candidate", "attach-cv"], ["how do I add a certificate to a candidate", "attach-cv"], ["how do I edit a formatted CV", "edit-cv"], ["how to edit a CV", "edit-cv"],
+    ["how do I compare two CVs", "compare-cvs"], ["how do I delete a CV", "delete-file"], ["how do I set the main CV", "main-cv"], ["how do I do an update call", "update-call"], ["how do I do a screening call", "screening-call"],
+    ["how do I do an internal interview", "internal-interview"], ["how do I set work rights", "work-rights"], ["how do I reschedule an interview", "reschedule"], ["how do I cancel an interview", "reschedule"],
+    ["how do I give interview feedback", "feedback"], ["how do I make an offer", "offer"], ["how do I send a booking link", "booking-link"], ["how can I let a candidate pick a time", "booking-link"],
+    ["how do I change the owner of a job", "owner-job"], ["how do I assign a job to another recruiter", "owner-job"], ["how do I assign a candidate to a job", "add-to-job"], ["how do I transfer a client to my colleague", "owner-company"],
+    ["how do I add a note to a job", "note-job"], ["how do I add a note on a company", "note-company"], ["how do I write a note for a contact", "note-contact"], ["how do I tag my colleague in a note", "tag-teammate"],
+    ["how do I filter candidates by notice period", "filters"], ["how do I sort candidates", "columns-candidates"], ["how do I use AI search", "ai-search"], ["how do I match candidates to a JD", "ai-search"],
+    ["how do I find candidates for a job", "possible"], ["how do I import candidates from excel", "import-sheet"], ["how do I import a spreadsheet", "import-sheet"], ["how do I add a candidate from LinkedIn", "linkedin"],
+    ["how do I see my activity", "my-activity"], ["how do I check my calls", "my-activity"], ["how do I export reports", "export-reports"], ["how do I export placements", "export-placements"],
+    ["how do I follow up a lead", "leads-today"], ["how do I see my notifications", "bell"], ["how do I see what's new", "whats-new"], ["how do I email a contact", "email-contact"], ["how do I set the fee of a client", "terms"],
+    ["how do I change the stages of a job", "job-stages"], ["how do I change a candidate's stage", "move-candidate"], ["how do I approve claims", "approve-claims"],
+    ["how do I set a reminder to call someone back", "reminder"], ["how do I move a candidate to offer", "move-candidate"], ["how do I upload a job description", "add-job"], ["how do I add a job from an old spreadsheet", "add-job"],
+    ["how do I turn off notifications", "place #/account#notifications"], ["how do I set my booking hours", "place #/account#booking-hours"],
+  ])("also %s: %s", (q, wanted) => { expect(id(q)).toBe(wanted); });
+
+  it("takes the page open now when the question names none", () => {
+    expect(["#/jobs/jo_1", "#/companies/comp_1", "#/contacts/cont_1", "#/candidates/cand_1", "#/"].map((h) => id("how do I add a note", h))).toEqual(["note-job", "note-company", "note-contact", "note", "note"]);
+    expect(id("how do I change the owner", "#/jobs/jo_1")).toBe("owner-job");
+    expect(id("how do I sort the list", "#/companies")).toBe("columns-companies");
+    expect(id("how do I add a note to a job", "#/companies/comp_1")).toBe("note-job"); // what is said goes first
+  });
+
+  // A review of 1.266.0: one loose word of each group was enough, and these got the tutorial named here.
+  it.each([
+    ["how do I upload a CV for an existing candidate", "upload-cv"], ["how do I add a candidate's phone number", "upload-cv"], ["how do I add a photo to a candidate", "upload-cv"],
+    ["how do I remove a job", "move-candidate"], ["how do I edit the email template for candidates", "edit-candidate"], ["how do I make a contact inactive", "add-contact"],
+    ["how do I open a closed job", "add-job"], ["how do I update my profile?", "edit-candidate"], ["how do I change my details", "edit-candidate"],
+  ])("%s: not %s", (q, wrong) => {
+    for (const hash of ["#/", "#/candidates/cand_1"]) expect(showAsk(q, hash, ALL)?.id).not.toBe(wrong);
+  });
+
+  it("is not sure when the question has a word the tutorial says nothing of: the AI answers then", () => {
+    const sure = (q: string) => { const t = showAsk(q, "#/", ALL); return t && !t.unsure; };
+    for (const q of ["how do I blind a CV", "how do I add a job?", "how to change status of candidate", "How do I edit this?", "macam mana nak tambah calon", "how do i send an email to a candidate",
+      "how do I blind a candidate's CV before sending to client", "how do I set a reminder to call someone back", "how do I assign a job to another recruiter", "how do I transfer a client to my colleague", "how do I upload a job description",
+      "How can I justify the paragraphs in a CV?", "how do I log a meeting with a client"]) expect(sure(q), q).toBe(true);
+    for (const q of ["how do I add a job from an old spreadsheet", "how do I export candidates with their payslips"]) expect(sure(q), q).toBe(false);
+  });
+
+  it("asks for no candidate when their call page is open already", () => {
+    const from = (hash: string) => showAsk("how do I do a screening call?", hash, ALL)?.steps.map((s) => s.pick ?? s.into ?? "");
+    expect(from("#/candidates/cand_1/screening")).toEqual(["screening", "", ""]);
+    expect(from("#/candidates/cand_1/reference-check")).toContain("candidate");
   });
 
   it("shows nobody what their role cannot do", () => {

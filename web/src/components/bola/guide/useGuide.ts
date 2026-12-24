@@ -2,10 +2,10 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useSta
 
 import { goTo } from "../../../leaveGuard";
 import type { Vec } from "../bolaThrow";
-import { boxOf, findTarget, isOpen, onScreen, seenAs } from "./findTarget";
+import { boxOf, findTarget, isOpen, onScreen, pageLoading, pressable, seenAs } from "./findTarget";
 import { along, distance, ease, flightMs, QUICK_MS, readingMs, standBy } from "./flight";
 import type { Sky } from "./GuideSky";
-import { onRecord } from "./guideAsk";
+import { inPart, onRecord } from "./guideAsk";
 import type { Step, Tour } from "./guideTypes";
 import { isAt } from "./places";
 
@@ -13,10 +13,14 @@ import { isAt } from "./places";
 export type Phase = "looking" | "flying" | "there" | "lost" | "stayed" | "home";
 export type Lit = { left: number; top: number; right: number; bottom: number };
 
-const LOOK_FOR = 8000; // ms: a page may still be loading
-const LOOK_FOR_MAYBE = 1200;
+const LOOK_FOR = 8000; // ms
+const LOOK_FOR_MAYBE = 1200; // once the page has loaded
+const LOADING_AT_MOST = 25_000; // a page still loading is waited for this long
+const PASS_AFTER = 900; // what opens a form may be passed by once what is in it was there this long
 const GONE_FOR = 1500; // ms: what was shown has left the page this long: lost
 const LOOK_EVERY = 90;
+const SETTLES = 2000; // ms: what loads above it may push it out of the window this long after Bola is there
+const DRAWN = 150; // ms: another page is drawn by then, and what was on the last one is gone
 
 const win = () => ({ w: window.innerWidth, h: window.innerHeight });
 const calm = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -34,23 +38,39 @@ function litBox(el: HTMLElement, step: Step): Lit {
   return { left: Math.max(r.left, 0), top: Math.max(r.top, 0), right: Math.min(r.right, w.w), bottom: Math.min(r.bottom, w.h) };
 }
 
+/** What a step names, on the page now. What sends a form is not what opens one, though both say "Add job". */
+const seek = (s: Step) => (s.at ? findTarget(s.at, undefined, s.press ? pressable : onScreen) : null);
+
 /** Whether something a later step needs is there already: a step that may be passed by is not waited for then. */
 function laterIsThere(steps: readonly Step[], i: number): boolean {
   for (const s of steps.slice(i + 1)) {
-    if (s.at && findTarget(s.at)) return true;
+    if (seek(s)) return true;
     if (!s.maybe) return false;
   }
   return false;
 }
+
+/** Whether the person is where this step leads: its page is open, or a record of their choice. */
+const isDone = (s: Step) => Boolean((s.press && s.opens && isAt(s.opens, pageNow())) || (s.into && inPart(s.into, pageNow())) || (s.pick && onRecord(s.pick, pageNow())));
+/** Scrolls to it when it is not in the window: down the page, or along a strip of tabs a phone shows part of. Never for what
+ * is in the top bar: it is always there, and any scroll shuts its menus (Reports, the first under More). */
+function bringIn(el: HTMLElement) {
+  if (el.closest(".topbar") || typeof el.scrollIntoView !== "function") return;
+  const r = seenAs(el).getBoundingClientRect(), w = win(), down = r.top < 70 || r.bottom > w.h - 40, along = r.left < 0 || r.right > w.w;
+  if (down || along) seenAs(el).scrollIntoView({ block: down ? "center" : "nearest", inline: along ? "center" : "nearest" });
+}
+/** The page a link in HyPlug leads to. */
+const leadsTo = (el: HTMLElement) => (/^#\//.exec(el.getAttribute("href") ?? "") ? el.getAttribute("href") : null);
 
 /**
  * Takes Bola through a tutorial (1.266.0): finds what each step names, flies
  * there, and either opens it (a page, a tab, a form) after it could be read,
  * or waits for the person: Next, or their own click on what is shown.
  */
-export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
+export function useGuide({ tour, start, home, ballRef, skyRef, onEnd, loading }: {
   tour: Tour; /** Where the ball is when it sets off, and where it goes back to (centres). */ start: Vec; home: () => Vec;
   ballRef: RefObject<HTMLElement | null>; skyRef: RefObject<Sky | null>; onEnd: () => void;
+  /** Whether what the page shows is still being fetched for the first time: a slow connection is not a missing button. */ loading: () => boolean;
 }) {
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<Phase>("looking");
@@ -60,8 +80,11 @@ export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
   const goRef = useRef<(theirs: boolean) => void>(() => undefined); // while Bola waits before opening something: Next, or the person opened it
   const pressingRef = useRef(false); // Bola's own click, not the person's
   const endingRef = useRef(false);
+  const underWayRef = useRef<AbortController | null>(null); // the step being taken: Stop stops it too
+  const shownRef = useRef(0); // things flown to so far
   const onEndRef = useRef(onEnd); // the page around may render again at any time: a step is not begun anew for that
-  useEffect(() => { onEndRef.current = onEnd; });
+  const loadingRef = useRef(loading);
+  useEffect(() => { onEndRef.current = onEnd; loadingRef.current = loading; });
   // The steps shown so far, for "2 of 5": one passed by is no longer counted, one only a phone has not before it is shown.
   const [seen, setSeen] = useState<readonly number[]>([]);
   const step = tour.steps[i];
@@ -91,47 +114,66 @@ export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
   const end = useCallback((done: boolean) => {
     if (endingRef.current) return;
     endingRef.current = true;
+    underWayRef.current?.abort();
     if (done && !calm()) skyRef.current?.sparkle(atRef.current, 40, true);
     setLit(null); setPhase("home");
     void fly(home, new AbortController().signal).then(() => { onEndRef.current(); });
   }, [fly, home, skyRef]);
 
+  /** What the step names, waited for while the page loads; "past": there is no need of it, what comes after it is there; null: not here. */
+  const look = useCallback(async (s: Step, n: number, stop: AbortSignal): Promise<HTMLElement | "past" | null> => {
+    const began = performance.now();
+    let loaded = began;
+    for (;;) {
+      const el = seek(s);
+      if (el || isDone(s)) return el ?? "past";
+      const now = performance.now(), ms = now - began, busy = pageLoading() || loadingRef.current();
+      if (busy) loaded = now;
+      else if ((s.maybe || s.press) && ms > (s.maybe ? 2 * LOOK_EVERY : PASS_AFTER) && laterIsThere(tour.steps, n)) return "past";
+      if (busy ? ms > LOADING_AT_MOST : s.maybe ? now - loaded > LOOK_FOR_MAYBE : ms > LOOK_FOR && now - loaded > LOOK_FOR_MAYBE) return null;
+      await wait(LOOK_EVERY, stop);
+      if (over(stop)) return null;
+    }
+  }, [tour]);
+
   /** One step: found, flown to, and opened when it is one Bola opens. */
   const take = useCallback(async (s: Step, n: number, stop: AbortSignal) => {
     targetRef.current = null;
-    if ((s.press && s.opens && isAt(s.opens, pageNow())) || (s.pick && onRecord(s.pick, pageNow()))) { goOn(); return; }
+    if (isDone(s)) { goOn(); return; }
     setPhase("looking");
     // The light goes with the ball: the page may scroll or change now, and what was lit is no longer there.
     const ball = atRef.current;
     setLit((old) => old && { left: ball.x, top: ball.y, right: ball.x, bottom: ball.y });
     if (!s.press && s.opens && !goTo(s.opens)) { setPhase("stayed"); return; } // a part of a Settings page: its fold opens
-    let el: HTMLElement | null = null;
-    if (s.at) {
-      const most = s.maybe ? LOOK_FOR_MAYBE : LOOK_FOR;
-      for (let ms = 0; ms <= most; ms += LOOK_EVERY) {
-        el = findTarget(s.at);
-        if (el || (s.maybe && ms > 2 * LOOK_EVERY && laterIsThere(tour.steps, n))) break;
-        await wait(LOOK_EVERY, stop);
+    let found: HTMLElement | null = null;
+    for (let tries = 0; tries < 4; tries++) {
+      if (s.at) {
+        const el = await look(s, n, stop);
         if (over(stop)) return;
+        if (el === "past" || (el && s.press && isOpen(el))) { goOn(); return; }
+        if (!el) {
+          setLit(null);
+          // What only some pages have is passed by, unless there was nothing else to show.
+          if (s.maybe && (shownRef.current > 0 || n < tour.steps.length - 1)) goOn(); else setPhase("lost");
+          return;
+        }
+        bringIn(el);
+        await nextFrame();
+        if (over(stop)) return;
+        found = el;
       }
-      if (!el) {
-        setLit(null);
-        if (s.maybe) goOn(); else setPhase("lost");
-        return;
-      }
-      if (s.press && isOpen(el)) { goOn(); return; }
-      const r = el.getBoundingClientRect();
-      if ((r.top < 70 || r.bottom > win().h - 40) && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
-      await nextFrame();
+      targetRef.current = found;
+      setPhase("flying");
+      const to = found;
+      setLit((old) => old && to && litBox(to, s));
+      await fly(() => (to ? standBy(boxOf(to), win()) : { x: Math.max(24, win().w / 2 - 190), y: win().h / 2 - 90 }), stop);
       if (over(stop)) return;
+      if (isDone(s) || (to && s.press && isOpen(to))) { goOn(); return; } // the person was quicker
+      if (!to || onScreen(to)) break;
+      setPhase("looking"); // the page drew it anew meanwhile: looked for again
     }
-    targetRef.current = el;
-    setPhase("flying");
-    const found = el;
-    setLit((old) => old && found && litBox(found, s));
-    await fly(() => (found ? standBy(boxOf(found), win()) : { x: Math.max(24, win().w / 2 - 190), y: win().h / 2 - 90 }), stop);
-    if (over(stop)) return;
-    if (found && s.press && (!onScreen(found) || isOpen(found))) { goOn(); return; } // the person was quicker
+    const before = pageNow();
+    if (found) shownRef.current++;
     setLit(found && litBox(found, s));
     setSeen((old) => [...old.filter((k) => k < n), n]);
     setPhase("there");
@@ -141,21 +183,27 @@ export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
       new Promise<boolean>((r) => { goRef.current = r; }),
     ]);
     if (over(stop)) return;
+    const el = targetRef.current && pressable(targetRef.current) ? targetRef.current : seek(s);
+    if (!theirs && !el && s.opens && !goTo(s.opens)) { setLit(null); setPhase("stayed"); return; } // its link has gone (a menu shut): opened all the same
+    if (!theirs && (!el || isOpen(el))) { await wait(pageNow() === before ? 0 : DRAWN, stop); if (!over(stop)) goOn(); return; } // open already, by the person
+    const to = s.opens ?? (el && leadsTo(el));
     if (!calm()) skyRef.current?.sparkle(atRef.current, 22, true);
-    if (!theirs) { pressingRef.current = true; found.click(); pressingRef.current = false; }
-    if (s.opens) {
-      const to = s.opens;
-      for (let ms = 0; ms < LOOK_FOR_MAYBE && !isAt(to, pageNow()); ms += LOOK_EVERY) {
+    if (!theirs && el) { pressingRef.current = true; el.click(); pressingRef.current = false; }
+    if (to && !isAt(to, before)) {
+      for (let ms = 0; ms < LOOK_FOR_MAYBE && pageNow() === before; ms += LOOK_EVERY) {
         await wait(LOOK_EVERY, stop);
         if (over(stop)) return;
       }
-      if (!isAt(to, pageNow())) { setLit(null); setPhase("stayed"); return; } // a call being recorded: the person kept the page
+      if (pageNow() === before) { setLit(null); setPhase("stayed"); return; } // a call being recorded: the person kept the page
     }
+    if (pageNow() !== before) await wait(DRAWN, stop); // the page left had jobs and candidates to press too
+    if (over(stop)) return;
     goOn();
-  }, [fly, goOn, skyRef, tour]);
+  }, [fly, goOn, look, skyRef, tour]);
 
   useEffect(() => {
     const ctl = new AbortController();
+    underWayRef.current = ctl;
     void Promise.resolve().then(() => {
       if (ctl.signal.aborted) return;
       if (step) void take(step, i, ctl.signal); else end(true);
@@ -167,20 +215,22 @@ export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
   // (a layout effect: listening from the moment it is shown).
   useLayoutEffect(() => {
     if (phase !== "there" || !step) return;
-    let frame = 0, goneSince = 0, soon = 0, went = false;
+    const since = performance.now();
+    let frame = 0, goneSince = 0, soon = 0, went = false, scrolling = false;
     const follow = (now: number) => {
       frame = requestAnimationFrame(follow);
       if (!step.at || went) return;
+      if (step.pick && onRecord(step.pick, pageNow())) { went = true; goOn(); return; } // opened: by them, or by Open this one
       let el = targetRef.current;
-      if (!el?.isConnected || !onScreen(el)) { el = findTarget(step.at); targetRef.current = el; }
-      if (!el) { goneSince ||= now; if (now - goneSince > GONE_FOR) { setLit(null); setPhase("lost"); } return; }
+      if (!el?.isConnected || !onScreen(el)) { el = seek(step); targetRef.current = el; }
+      if (!el) { if (pageLoading() || loadingRef.current()) goneSince = 0; else goneSince ||= now; if (!step.press && goneSince && now - goneSince > GONE_FOR) { setLit(null); setPhase("lost"); } return; }
       goneSince = 0;
+      if (!scrolling && now - since < SETTLES) bringIn(el);
       const box = litBox(el, step);
       setLit((old) => (old && Math.abs(old.left - box.left) + Math.abs(old.top - box.top) + Math.abs(old.right - box.right) + Math.abs(old.bottom - box.bottom) < 1 ? old : box));
       put(standBy(boxOf(el), win()));
     };
     frame = requestAnimationFrame(follow);
-    const picked = () => { if (step.pick && onRecord(step.pick, pageNow()) && !went) { went = true; goOn(); } };
     const theirs = (e: Event) => {
       const el = targetRef.current, role = step.at?.role;
       if (went || pressingRef.current || !el || !(e.target instanceof Node) || step.pick || role === "box" || (e.type === "change") !== (role === "list")) return;
@@ -188,13 +238,14 @@ export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
       went = true;
       if (step.press) goRef.current(true); else soon = window.setTimeout(goOn, 450);
     };
+    const scrolls = () => { scrolling = true; }; // the person looks around: left to them
+    for (const kind of ["wheel", "touchmove"]) document.addEventListener(kind, scrolls, { capture: true, passive: true });
     document.addEventListener("click", theirs, true);
     document.addEventListener("change", theirs, true);
-    window.addEventListener("hashchange", picked);
     return () => {
       cancelAnimationFrame(frame); window.clearTimeout(soon);
+      for (const kind of ["wheel", "touchmove"]) document.removeEventListener(kind, scrolls, { capture: true });
       document.removeEventListener("click", theirs, true); document.removeEventListener("change", theirs, true);
-      window.removeEventListener("hashchange", picked);
     };
   }, [phase, step, goOn, put]);
 
@@ -205,8 +256,11 @@ export function useGuide({ tour, start, home, ballRef, skyRef, onEnd }: {
     /** Next: goes on, opens it at once, or opens the record shown. */
     next: () => {
       if (phase === "there" && step?.press) { goRef.current(false); return; }
-      const record = phase === "there" && step?.pick ? targetRef.current?.getAttribute("href") : null;
-      if (record) { if (!goTo(record)) { setLit(null); setPhase("stayed"); } return; }
+      if (phase === "there" && step?.pick) { // never on without a record: the rest happens on its page
+        const record = (targetRef.current?.isConnected ? targetRef.current : seek(step))?.getAttribute("href");
+        if (record && !goTo(record)) { setLit(null); setPhase("stayed"); }
+        return;
+      }
       if (last) end(true); else goOn();
     },
     /** Back to the step before, when nothing was opened in between. */

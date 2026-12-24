@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.267.0
+- Bola shows 36 more how-tos: filter, AI search, import from LinkedIn or a spreadsheet, edit or compare CVs, offers, interview feedback, booking links, who owns what, a job's stages, fees and more. Ask "how do I…".
+- Fixed: with the Add job, Add company or Add contact form already open, Bola could press its button for you. Bola also stops at once now, waits for slow pages and manages better on a phone. If no tutorial quite fits, the AI answers.
+
 ## 1.266.0
 
 - Ask Bola "how do I blind a CV?", "how do I send an email?" or "where is the audit log?" and it shows you: the ball flies over the page, sparkles behind it, to each button in turn. Say "show me around" for a tour.

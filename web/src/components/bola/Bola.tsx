@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -39,6 +40,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const [min, setMin] = useState(false); // 1.214.0: the chat folded to a small bar at the bottom
   const [side, setSide] = useState<BolaSide>(savedSide);
   const ball = useRef<HTMLButtonElement>(null);
+  const client = useQueryClient();
   const chat = useBolaChat(allowed && open);
   const { at, press, dragged, moving } = useBolaThrow((p) => {
     if (!p) return;
@@ -99,7 +101,8 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
           onFileDone={() => { setFileDrop(null); }} onShow={(tour) => { setMin(true); setShow({ tour, nonce: ++shows.current }); }} />,
         document.body,
       )}
-      {show && <BolaGuide key={show.nonce} tour={show.tour} onEnd={() => { setShow(null); }} />}
+      {show && <BolaGuide key={show.nonce} tour={show.tour} onEnd={() => { setShow(null); }}
+        loading={() => client.isFetching({ predicate: (q) => q.state.data === undefined }) > 0} />}
     </>
   );
 }

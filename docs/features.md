@@ -1519,19 +1519,22 @@ its place and flies over the page, sparkles behind it, to each thing in turn;
 the rest of the page dims, a few words stand beside it with Next, Back and Stop
 (Escape), and the page underneath keeps working: pressing what is shown goes on
 too. Bola opens pages, tabs, menus and forms by itself; **what sends, saves,
-formats or deletes it only points at** (a test holds the tutorials to it).
-Two kinds: **written tutorials** (`toursCandidates.ts`: search, blind, format,
-upload and download a CV, its paragraphs' alignment, editing, status, salary,
-tags, notes, reminders, calls, emails, interviews, placements, folders, export,
-duplicates; `toursWork.ts`: jobs and their status, pipeline, ads, client links,
-companies and their category, benefits and HR people, contacts, columns, the
-calendar, claims, invoices, inviting a teammate, leads, signing out), and **the way to any page or part of
-Settings** (`places.ts`), read from the app's own menus and Settings' search
-index, so a new page is known at once (`pageSays.ts` needs its one sentence; a
-test fails without it). Things are found as a screen reader finds them, by role
+formats or deletes it only points at** (a test holds the tutorials to it, and
+`pressable` in `findTarget.ts` refuses any button that sends a form: "Add job"
+opens the form, and in the open form another "Add job" makes the job).
+Two kinds: 88 **written tutorials** (`toursCvs.ts`: a CV and files;
+`toursCandidates.ts`: a candidate's page; `toursFind.ts`: search, filters, AI
+search, imports, activity, reports, the bell; `toursRecords.ts`: what several
+lists or records have alike, made once for each: notes, owner, export, merge,
+columns; `toursWork.ts`: jobs, clients, contacts, the calendar, claims, leads,
+the team), and **the way to any page or part of Settings** (`places.ts`), read
+from the app's own menus and Settings' search index, so a new page is known at
+once (`pageSays.ts` needs its one sentence; a test fails without it). Things are found as a screen reader finds them, by role
 and name, and a test fails when a name a tutorial uses is no longer in the app.
 A tutorial on a candidate or a job uses the one open, else waits for the person
-to open one. Someone whose role cannot do it gets no tutorial; the question goes
+to open one. A question with a word its tutorial says nothing of (`sureOf`) goes
+to the AI when it is on, with *Show me* under the answer (1.267.0). A page still
+loading is waited for, up to 25 seconds. Someone whose role cannot do it gets no tutorial; the question goes
 to the AI as before. The steps stay in the chat (*Show me again*, *Not this? Ask
 Bola*), and an AI answer to a how-to question has a *Show me* button for its
 Help topic's page. Advice ("how do I convince a candidate…") is never taken for

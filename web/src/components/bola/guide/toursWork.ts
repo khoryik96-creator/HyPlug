@@ -1,46 +1,34 @@
 // Bola's tutorials on jobs, clients, the calendar and the rest (1.266.0); tours.ts says how they are written.
 import type { WrittenTour } from "./guideTypes";
 
-/** The lists besides Candidates that make a file of what they show. */
-const exported = (["jobs", "companies", "contacts"] as const).map((list): WrittenTour => ({
-  id: `export-${list}`, title: `Export ${list} to Excel`, on: `#/${list}`, needs: [`${list}:export`],
-  words: [["export", "excel", "csv", "spreadsheet", "eksport", "download"], [list, list === "companies" ? "company" : list.slice(0, -1)]], not: ["import", "candidate", "candidates", "cv", "report", "reports"],
-  steps: [{ at: { role: "fold", name: `Export ${list}` }, say: `Export makes an Excel or CSV file of the ${list} the list shows. Filter it first for fewer.` }],
-}));
-
-const merged = (["companies", "contacts"] as const).map((list): WrittenTour => ({
-  id: `merge-${list}`, title: `Merge duplicate ${list}`, on: `#/${list}`, needs: [`${list}:merge`],
-  words: [["merge", "duplicate", "duplicates", "combine", "gabung"], [list, list === "companies" ? "company" : "contact"]], not: ["candidate", "candidates", "undo", "unmerge"],
-  steps: [{ at: { role: "link", name: "Possible duplicates" }, say: `Possible duplicates lists ${list} that look the same, side by side, to merge or keep apart.` }],
-}));
-
 export const WORK_TOURS: readonly WrittenTour[] = [
-  ...exported, ...merged,
   {
     id: "email-new", title: "Write an email in Outlook Mail", on: "#/outlook", needs: ["emails:send"],
     words: [["email", "mail", "emel", "outlook", "message"], ["send", "write", "compose", "new", "reply", "client", "outlook"]], not: ["cv", "profile", "shortlist", "signature", "template", "templates", "connect", "candidate", "calon", "whatsapp", "linkedin"],
     steps: [
       { at: { role: "button", name: "New mail" }, maybe: true, say: "New mail starts an email. Pick a message first to reply to it instead." },
       { at: { role: "link", name: "Email connection", near: ".shell-page main" }, maybe: true, say: "Your mailbox is not connected yet. Connect it here first." },
+      { at: { role: "button", name: "Enable sync" }, maybe: true, say: "Your mail is not in HyPlug yet. Enable sync brings it in, and New mail shows then." },
       { say: "To email a candidate, open them and press the envelope: the email is then kept with their record." }],
   },
   {
     id: "add-to-job", title: "Put a candidate on a job", on: "job", needs: ["pipeline:update"],
-    words: [["add", "put", "shortlist", "submit", "attach", "tag", "tambah"], ["candidate", "candidates", "someone", "calon", "person"], ["job", "jobs", "pipeline", "role", "vacancy", "kerja"]], not: ["client", "reject"],
+    words: [["add", "put", "shortlist", "submit", "attach", "assign", "tag", "tambah"], ["candidate", "candidates", "someone", "calon", "person"], ["job", "jobs", "pipeline", "role", "vacancy", "kerja"]], not: ["client", "reject"],
     steps: [
       { at: { role: "box", name: "Add a candidate" }, say: "Type their name here and pick them: they start at the first stage." },
       { at: { role: "fold", name: "Possible candidates" }, maybe: true, say: "Possible candidates lists people you already know who could fit." }],
   },
   {
     id: "move-candidate", title: "Move or reject a candidate on a job", on: "job", needs: ["pipeline:update"],
-    words: [["move", "reject", "rejecting", "withdraw", "progress", "pindah", "take off", "take out", "remove"], ["stage", "stages", "pipeline", "job", "jobs", "someone", "candidate", "candidates", "calon"]], not: ["folder", "duplicate", "tag", "skill", "photo", "note", "rename", "template", "setting", "settings", "add a stage", "new stage", "categories"],
+    words: [["move", "reject", "rejecting", "withdraw", "progress", "pindah", "take off", "take out", "remove", "stage", "from the job", "from a job"], ["stage", "stages", "pipeline", "someone", "candidate", "candidates", "calon"]], not: ["edit", "cv", "file", "interview", "bin", "delete", "folder", "duplicate", "tag", "skill", "photo", "note", "rename", "template", "setting", "settings", "add a stage", "new stage", "categories"],
     steps: [
-      { at: { role: "button", name: "Board" }, maybe: true, say: "Steps shows one stage at a time. Board shows them all, and you can drag a card to another stage." },
-      { at: { role: "list", name: "Move *" }, say: "Or choose the stage here. Rejected, Withdrawn and Take off this job are at its end. A reason is optional.", missing: "Nobody is on this job yet. Add a candidate first, then each one has a Move to list here." }],
+      { at: { role: "button", name: "Steps" }, say: "Steps shows one stage at a time, with everyone in it. If you see columns instead, press it.", missing: "I can't see the pipeline here. Your role may not have it." },
+      { at: { role: "list", name: "Move *" }, maybe: true, say: "Choose their stage here. Rejected, Withdrawn and Take off this job are at its end. A reason is optional." },
+      { at: { role: "button", name: "Board" }, say: "Board shows every stage side by side, and you drag a card to another one. With nobody on the job yet, add a candidate first." }],
   },
   {
     id: "add-job", title: "Add a job", on: "#/jobs", needs: ["jobs:create"],
-    words: [["add", "create", "new", "post", "open", "make", "upload", "tambah"], ["job", "jobs", "vacancy", "job order", "requisition", "role", "jd", "kerja", "jawatan"]], not: ["candidate", "candidates", "linkedin", "jobstreet", "careers", "ad", "ads", "advert", "lead", "folder", "user", "access"],
+    words: [["add", "create", "new", "post", "open", "make", "upload", "tambah"], ["job", "jobs", "vacancy", "job order", "job description", "requisition", "role", "jd", "kerja", "jawatan"]], not: ["candidate", "candidates", "linkedin", "jobstreet", "careers", "ad", "ads", "advert", "lead", "folder", "user", "access", "closed", "existing", "contact", "note", "stage", "stages"],
     steps: [
       { at: { role: "button", name: "Add job" }, press: true, say: "Add job opens the form. You can also drop the client's JD on this page, and I read it for you." },
       { at: { role: "box", name: ["Job title *", "Job title"] }, say: "The job title and the company are all it needs. The rest can wait." },
@@ -71,22 +59,15 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "add-contact", title: "Add a contact", on: "#/contacts", needs: ["contacts:create"],
-    words: [["add", "create", "new", "make", "tambah"], ["contact", "contacts", "hiring manager", "hr person"]], not: ["note", "job", "folder", "role", "roles"],
+    words: [["add", "create", "new", "tambah"], ["contact", "contacts", "hiring manager", "hr person"]], not: ["note", "job", "folder", "role", "roles", "phone", "number", "inactive", "existing", "status", "left"],
     steps: [
       { at: { role: "button", name: "Add contact" }, press: true, say: "Add contact opens the form." },
       { at: { role: "box", name: "First name" }, say: "Their name and company are all it needs. A phone number makes WhatsApp work too." },
       { at: { role: "button", name: "Add contact", near: ".shell-page form" }, say: "Then press Add contact." }],
   },
   {
-    id: "columns", title: "Choose the columns, and sort a list", on: "#/contacts", needs: ["contacts:read"],
-    words: [["column", "columns", "sort", "sorting"], ["contact", "contacts", "company", "companies", "column", "columns", "list", "sort", "hide", "show", "role", "status", "category"]], not: ["candidate", "candidates", "job", "email table"],
-    steps: [
-      { at: { role: "button", name: "Columns" }, say: "Columns: tick what you want to see. The Companies list has it too." },
-      { at: { role: "button", name: "Role" }, maybe: true, say: "Press a heading to sort by it, again for Z to A, and once more for newest first." }],
-  },
-  {
     id: "appointment", title: "Open the calendar and add an appointment", on: "#/calendar", needs: ["calendars:use"],
-    words: [["calendar", "kalendar", "appointment", "appointments", "meeting", "event", "book"], ["open", "add", "create", "new", "make", "book", "use", "schedule", "set", "calendar", "go", "tambah"]], not: ["booking hours", "feed", "subscribe", "connect", "bookings", "sync"],
+    words: [["calendar", "kalendar", "appointment", "appointments", "meeting", "event", "book"], ["open", "add", "create", "new", "make", "book", "use", "schedule", "set", "calendar", "go", "tambah"]], not: ["booking hours", "feed", "subscribe", "connect", "bookings", "booking link", "booking links", "sync", "interview", "pick a time", "book a time", "book time", "slot", "with me"],
     steps: [
       { at: { role: "button", name: ["Month", "Week"] }, maybe: true, say: "See it by month, week or day here." },
       { at: { role: "button", name: "New appointment" }, press: true, say: "New appointment adds one. Pressing a time in the calendar does too." },
@@ -95,14 +76,14 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "find-ads", title: "Find companies that are hiring", on: "#/leads", needs: ["leads:read"],
-    words: [["lead", "leads", "hiring companies", "new ads", "job leads"], ["find", "get", "new", "add", "search", "use", "work", "save", "leads"]],
+    words: [["lead", "leads", "hiring companies", "are hiring", "who is hiring", "new ads", "job leads"], ["find", "get", "new", "add", "search", "use", "work", "save", "leads"]],
     steps: [
-      { at: { role: "button", name: "Find new ads" }, maybe: true, say: "Find new ads reads LinkedIn and JobStreet for companies hiring now." },
+      { at: { role: "button", name: "Find new ads*" }, maybe: true, say: "Find new ads reads LinkedIn and JobStreet for companies hiring now." },
       { at: { role: "button", name: "+ Save a lead" }, maybe: true, say: "Or save one you found yourself." }],
   },
   {
     id: "edit-company", title: "Edit a company", on: "company", needs: ["companies:update"],
-    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["company", "companies", "client", "syarikat", "company details"]], not: ["contact", "benefit", "benefits", "category", "categories", "template", "status", "owner", "my", "our", "email", "job", "terms"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["company", "companies", "client", "syarikat", "company details"]], not: ["contact", "benefit", "benefits", "category", "categories", "template", "status", "owner", "owns", "my", "our", "email", "job", "terms"],
     steps: [
       { at: { role: "button", name: "Edit company" }, press: true, say: "Edit company opens its details." },
       { at: { role: "button", name: "Save", near: ".shell-page form" }, say: "Change what you need, then press Save." }],
@@ -114,7 +95,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "benefits", title: "Fill in a client's benefits", on: "company", needs: ["companies:update"],
-    words: [["benefit", "benefits", "leave", "medical", "terms"], ["company", "client", "add", "fill", "edit", "change", "update", "enter", "put"]], not: ["template", "candidate", "salary"],
+    words: [["benefit", "benefits", "leave", "medical"], ["company", "client", "add", "fill", "edit", "change", "update", "enter", "put"]], not: ["template", "candidate", "salary"],
     steps: [
       { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What the client pays for is under Terms & benefits." },
       { at: { role: "button", name: ["Fill in", "Edit"] }, maybe: true, say: "Fill it in here yourself." },
@@ -128,7 +109,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "edit-contact", title: "Edit a contact", on: "contact", needs: ["contacts:update"],
-    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["contact", "contacts", "contact's", "hiring manager"]], not: ["candidate", "column", "columns", "roles", "my"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar", "inactive", "phone", "number"], ["contact", "contacts", "hiring manager"]], not: ["candidate", "column", "columns", "roles", "my", "owner", "owns"],
     steps: [
       { at: { role: "button", name: "Edit contact" }, press: true, say: "Edit contact opens their details." },
       { at: { role: "box", name: ["First name *", "First name"] }, say: "Change what you need: name, job title, email, phones, role." },
@@ -144,15 +125,15 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "edit-job", title: "Edit a job", on: "job", needs: ["jobs:update"],
-    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["job", "jobs", "job details", "job order", "role", "vacancy", "jd", "kerja"]], not: ["candidate", "status", "stage", "stages", "ad", "ads", "lead", "permission", "permissions", "contact", "access", "my", "title of"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["job", "jobs", "job details", "job order", "role", "vacancy", "jd", "kerja"]], not: ["candidate", "status", "stage", "stages", "ad", "ads", "lead", "permission", "permissions", "contact", "access", "my", "title of", "owner", "owns"],
     steps: [
       { at: { role: "button", name: "Edit job" }, press: true, say: "Edit job opens its details." },
       { at: { role: "button", name: "Save", near: ".shell-page form" }, say: "Change what you need, then press Save." }],
   },
   {
     id: "job-status", title: "Close a job, or put it on hold", on: "job", needs: ["jobs:update"],
-    words: [["close", "closed", "hold", "reopen", "status", "cancel", "tutup"], ["job", "jobs", "vacancy", "job order", "role", "kerja"]], not: ["candidate", "lead", "leads"],
-    steps: [{ at: { role: "list", name: "Job status" }, say: "Choose its status here: on hold, filled or closed. A closed job leaves the open ones, and can be opened again." }],
+    words: [["close", "closed", "hold", "reopen", "status", "cancel", "tutup", "delete", "remove", "archive"], ["job", "jobs", "vacancy", "job order", "role", "kerja"]], not: ["candidate", "candidates", "someone", "calon", "from", "lead", "leads", "ad", "ads", "contact", "description", "jd", "folder"],
+    steps: [{ at: { role: "list", name: "Job status" }, say: "Choose its status here: on hold, filled or closed. A job is closed, never deleted: it leaves the open ones, and can be opened again." }],
   },
   {
     id: "invoice", title: "Send an invoice", on: "#/placements", needs: ["placements:read"],
@@ -161,7 +142,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "claim", title: "Send in a claim", on: "#/claims", needs: ["claims:create"],
-    words: [["claim", "claims", "expense", "expenses", "receipt", "receipts", "tuntutan"]], not: ["storage", "approve", "approval", "setting", "settings"],
+    words: [["claim", "claims", "expense", "expenses", "receipt", "receipts", "tuntutan"]], not: ["storage", "approve", "approval", "approvals", "reject", "setting", "settings"],
     steps: [{ at: { role: "box", name: "Drop receipts here" }, say: "Drop your receipts here, or press to pick them. Each becomes a draft claim with its date and total read in; check it, then submit." }],
   },
   {
@@ -178,5 +159,28 @@ export const WORK_TOURS: readonly WrittenTour[] = [
       { at: { role: "button", name: "Menu", near: ".topbar-tools" }, press: true, maybe: "phone", say: "On a phone, it is in this menu." },
       { at: { role: "fold", name: "Your account", near: ".profile-menu" }, press: true, say: "Your name opens your own menu." },
       { at: { role: "button", name: "Sign out", near: ".profile-menu" }, say: "Sign out is at the end of it." }],
+  },
+  {
+    id: "email-contact", title: "Email a contact", on: "contact", needs: ["emails:send"],
+    words: [["email", "mail", "emel", "write to"], ["contact", "contacts", "hiring manager"]], not: ["signature", "template", "templates", "connect", "cv", "profile", "shortlist", "add", "change", "edit", "update", "verify", "check"],
+    steps: [{ at: { role: "button", name: "Email" }, say: "The envelope writes to them, with your templates. What you send is kept on their page.", missing: "I can't see the envelope here. The contact needs an email address first." }],
+  },
+  {
+    id: "terms", title: "Add a client's fee and terms", on: "company", needs: ["companies:update"],
+    words: [["fee", "fees", "terms", "terms of business", "agreement", "contract", "rate card"], ["company", "client", "clients", "add", "set", "change", "enter"]], not: ["benefit", "benefits", "placement", "job", "candidate", "invoice", "template"],
+    steps: [
+      { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What you agreed with the client is under Terms & benefits." },
+      { at: { role: "button", name: ["Add terms", "Edit"] }, maybe: true, say: "Keep the fee and the guarantee here. A placement's fee starts from them." },
+      { at: { role: "box", name: "Drop the signed terms here" }, maybe: true, say: "And drop the signed agreement here, to have it at hand." }],
+  },
+  {
+    id: "job-stages", title: "Change the stages of a job", on: "job", needs: ["jobs:update"],
+    words: [["stage", "stages"], ["add", "change", "edit", "rename", "customise", "customize", "set", "different"], ["job", "job's", "one job", "this job"]], not: ["candidate", "candidates", "someone", "calon", "all jobs", "every job"],
+    steps: [{ at: { role: "button", name: "Stages: *" }, say: "Stages shows the steps this job goes through. Open it to choose another set, or to make some for this job alone." }],
+  },
+  {
+    id: "approve-claims", title: "Approve a claim", on: "#/claims", needs: ["claims:approve"],
+    words: [["approve", "approval", "approvals", "pay", "reject", "lulus"], ["claim", "claims", "expense", "expenses", "tuntutan"]],
+    steps: [{ at: { role: "tab", name: "Approvals" }, say: "Claims waiting for you are under Approvals. Approve them there, or reject one with a reason." }],
   },
 ];

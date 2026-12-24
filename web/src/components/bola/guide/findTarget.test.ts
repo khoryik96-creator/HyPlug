@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { called, findTarget, isOpen, nameOf, seenAs } from "./findTarget";
+import { called, findTarget, isOpen, nameOf, pressable, seenAs } from "./findTarget";
 import type { Target } from "./guideTypes";
 
 const any = () => true; // JSDOM draws nothing
@@ -21,6 +21,7 @@ describe("what a step names, found on the page", () => {
   it("takes the name with a count behind it, never a longer name; with a star, whatever follows", () => {
     expect([called("Filters, 2 on", "Filters"), called("Jobs 4", "Jobs"), called("Emails sent", "Email"), called("Email client", "Email")]).toEqual([true, true, false, false]);
     expect([called("Move Dana Lim on Business Analyst", "Move *"), called("Remove Dana", "Move *")]).toEqual([true, false]);
+    expect([called("Dana.docx Formatted CV · 12 Dec", "*Formatted CV*"), called("Dana.docx Their CV", "*Formatted CV*")]).toEqual([true, false]);
   });
 
   it("prefers the first name given, keeps to its part of the page, and tells a tab from a button", () => {
@@ -54,5 +55,12 @@ describe("what a step names, found on the page", () => {
   it("sees what is open already", () => {
     document.body.innerHTML = `<details open><summary id="a">More</summary></details><details><summary id="b">More</summary></details><button id="c" aria-expanded="true">Menu</button>`;
     expect(["#a", "#b", "#c"].map((s) => isOpen(el(s)))).toEqual([true, false, true]);
+  });
+
+  it("presses nothing that sends a form or is greyed out until the page has loaded", () => {
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    document.body.innerHTML = `<button id="a">Add job</button><button id="b" disabled>New appointment</button><form><button id="c">Add job</button><button id="d" type="button">Change</button></form>`;
+    expect(["#a", "#b", "#c", "#d"].map((s) => pressable(el(s)))).toEqual([true, false, false, true]);
+    vi.restoreAllMocks();
   });
 });

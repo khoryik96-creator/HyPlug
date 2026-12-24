@@ -25,7 +25,7 @@ function homeNow(): Vec {
  * Escape or Stop ends it. With reduced motion set there is no flight and there
  * are no sparkles: the light and the words just move on.
  */
-export function BolaGuide({ tour, onEnd }: { tour: Tour; onEnd: () => void }) {
+export function BolaGuide({ tour, onEnd, loading = () => false }: { tour: Tour; onEnd: () => void; loading?: () => boolean }) {
   const [place] = useState(() => {
     const el = document.createElement("div");
     el.className = "bola-guide";
@@ -47,16 +47,18 @@ export function BolaGuide({ tour, onEnd }: { tour: Tour; onEnd: () => void }) {
     for (const kind of ["pointerdown", "mousedown", "click"]) place.addEventListener(kind, own);
     return () => { window.clearInterval(often); place.remove(); };
   }, [place]);
-  return createPortal(<Flight tour={tour} onEnd={onEnd} />, place);
+  return createPortal(<Flight tour={tour} onEnd={onEnd} loading={loading} />, place);
 }
 
-function Flight({ tour, onEnd }: { tour: Tour; onEnd: () => void }) {
+const TYPING = "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]:not([contenteditable=false])";
+
+function Flight({ tour, onEnd, loading }: { tour: Tour; onEnd: () => void; loading: () => boolean }) {
   const ballRef = useRef<HTMLSpanElement>(null);
   const skyRef = useRef<Sky>(null);
   const words = useRef<HTMLDivElement>(null);
   const forward = useRef<HTMLButtonElement>(null);
   const [start] = useState(homeNow);
-  const { i, phase, lit, step, last, nth, of, next, back, stop } = useGuide({ tour, start, home: homeNow, ballRef, skyRef, onEnd });
+  const { i, phase, lit, step, last, nth, of, next, back, stop } = useGuide({ tour, start, home: homeNow, ballRef, skyRef, onEnd, loading });
   const [spot, setSpot] = useState<Vec | null>(null);
   const shown = phase === "there" || phase === "lost" || phase === "stayed";
   const says = phase === "stayed" ? "You chose to stay on this page, so I'll stop here. Ask me again when you're ready."
@@ -69,12 +71,14 @@ function Flight({ tour, onEnd }: { tour: Tour; onEnd: () => void }) {
     setSpot((old) => (old && old.x === at.x && old.y === at.y ? old : at));
   }, [shown, lit, says, step]);
 
-  // The keyboard goes on with Enter, unless the person is typing in what is shown.
+  // The keyboard goes on with Enter, unless the person is typing in what is shown. (The words can be seen, and so
+  // focused, once they have their place: on the first step that is a moment after it is reached.)
+  const visible = shown && spot !== null;
   useEffect(() => {
-    if (!shown) return;
-    const now = document.activeElement;
-    if (!now || now === document.body || now.closest(".bola-guide, .bola-chat, .bola-ball")) forward.current?.focus({ preventScroll: true });
-  }, [shown, i]);
+    if (!visible) return;
+    // A dialog Bola opened has put the keyboard on a button of its own: taken from there too.
+    if (!document.activeElement?.closest(TYPING) || document.activeElement.closest(".bola-chat")) forward.current?.focus({ preventScroll: true });
+  }, [visible, i]);
 
   const stopNow = useRef(stop);
   useEffect(() => { stopNow.current = stop; });
@@ -95,7 +99,7 @@ function Flight({ tour, onEnd }: { tour: Tour; onEnd: () => void }) {
         <span className="bola-orb"><span className="bola-shine" /></span>
       </span>
       {phase !== "home" && (
-        <div ref={words} className={`bola-guide-words${shown && spot ? " shown" : ""}`} role="dialog" aria-label={`Bola shows you: ${tour.title}`}
+        <div ref={words} className={`bola-guide-words${visible ? " shown" : ""}`} role="dialog" aria-label={`Bola shows you: ${tour.title}`}
           style={spot ? { left: spot.x, top: spot.y } : undefined}>
           <p className="bola-guide-title"><strong>{tour.title}</strong>{of > 1 && <span>{nth} of {of}</span>}</p>
           <p className="bola-guide-say" aria-live="polite">{shown ? says : ""}</p>

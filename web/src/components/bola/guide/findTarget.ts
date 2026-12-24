@@ -38,17 +38,19 @@ export function nameOf(el: Element): string {
 
 /**
  * The name, or the name and then more that is not another word: "Applied" finds "Applied 3" and "Applied3", never
- * "Applied by". With a star at its end, whatever follows: "Move *" finds "Move Dana Lim on Business Analyst".
+ * "Applied by". With a star at its end, whatever follows: "Move *" finds "Move Dana Lim on Business Analyst"; with one
+ * at its start too, wherever the words are: "*Formatted CV*" finds "Dana.docx Formatted CV · 12 Dec".
  */
 export function called(name: string, want: string): boolean {
   const n = name.toLowerCase(), w = want.toLowerCase();
+  if (w.startsWith("*")) return n.includes(w.slice(1, -1));
   if (w.endsWith("*")) return n.startsWith(w.slice(0, -1));
   return n === w || (n.startsWith(w) && !/^\s*[\p{L}]/u.test(n.slice(w.length)));
 }
 
 /** On screen for the person: drawn, on the page shown (not one kept behind it), and not under a dialog that has the screen. */
 export function onScreen(el: Element): boolean {
-  if (el.closest("[hidden], [inert], .bola-guide, .bola-chat")) return false;
+  if (!el.isConnected || el.closest("[hidden], [inert], .bola-guide, .bola-chat")) return false;
   if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true })) return false;
   return el.getClientRects().length > 0;
 }
@@ -61,6 +63,15 @@ export function topDialog(): HTMLElement | null {
 /** Whether what a step opens is open already: pressing it would shut it. */
 export const isOpen = (el: HTMLElement) =>
   (el.tagName === "SUMMARY" && el.parentElement instanceof HTMLDetailsElement && el.parentElement.open) || el.getAttribute("aria-expanded") === "true";
+
+/** Whether a press on it sends a form: never Bola's to press. "Add job" opens the form, and in the open form another "Add job" makes the job. */
+export const sends = (el: Element) => (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) && el.form !== null && (el.type === "submit" || el.type === "image");
+
+/** What Bola may press: not what sends a form, and not what is greyed out until the page has loaded. */
+export const pressable = (el: Element) => onScreen(el) && !sends(el) && !(el instanceof HTMLButtonElement && el.disabled);
+
+/** Whether the page is still coming: its code, or what it shows. */
+export const pageLoading = () => [...document.querySelectorAll(".page-loading")].some(onScreen);
 
 /** The element a step names, or null while it is not on the page. */
 export function findTarget({ role, name, near }: Target, root: ParentNode = topDialog() ?? document, visible: (el: Element) => boolean = onScreen): HTMLElement | null {

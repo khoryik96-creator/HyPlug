@@ -183,7 +183,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     voice.hush(); // a new question: the last answer stops being read
     // Spoken, "find Dana Lim." is a /find too (the full stop Whisper adds left off).
     const findMatch = (said ? /^\/?(?:slash\s+)?find\b[:,]?\s*(.*?)[.!?]*$/i : /^\/find\b\s*(.*)$/i).exec(q);
-    const show = findMatch ? null : canShow(q); // 1.266.0: a tutorial or a place, before a record of that name is looked for
+    // 1.266.0: a tutorial or a place, before a record of that name is looked for. One that may not be what was asked is left
+    // to the AI when it is on, with "Show me" under its answer.
+    const could = findMatch ? null : canShow(q), show = could?.unsure && enabled ? null : could;
     const o = findMatch || show ? null : openAsk(q);
     const plain = findMatch || show || o || enabled ? null : plainSearch(q); // without the AI: a plain search (1.250.0)
     if (findMatch) {

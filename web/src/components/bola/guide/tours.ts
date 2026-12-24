@@ -5,6 +5,9 @@
 // which questions it answers: one of every group must be in the question.
 import type { WrittenTour } from "./guideTypes";
 import { CANDIDATE_TOURS } from "./toursCandidates";
+import { CV_TOURS } from "./toursCvs";
+import { FIND_TOURS } from "./toursFind";
+import { RECORD_TOURS } from "./toursRecords";
 import { WORK_TOURS } from "./toursWork";
 
-export const TOURS: readonly WrittenTour[] = [...CANDIDATE_TOURS, ...WORK_TOURS];
+export const TOURS: readonly WrittenTour[] = [...CV_TOURS, ...CANDIDATE_TOURS, ...FIND_TOURS, ...RECORD_TOURS, ...WORK_TOURS];
