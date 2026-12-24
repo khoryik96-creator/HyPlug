@@ -44,14 +44,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (found by the owner's AI test: in 2 of 24 answers the AI counted the hidden figures itself)
 - Next: build, two reviews, then all the small patches of today go into one pull request (branch claude/queue-behind-import), one CI run, then the server at once.
 
-### Recorded calls: towns written as they were said (provisional 1.261.5, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/call-towns
-- Touches: ai/src/hiringplug_ai/dictation (names of Singapore and Malaysian towns, words only the English reader heard), its tests and docs/ai-worker.md
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: built, in review
-- Next: fixes, then all the small patches of today go into one pull request (branch claude/queue-behind-import), one CI run, then the server at once.
-
 ### An AI answer with a bracket too many is no longer thrown away; DeepSeek's new model name (provisional 1.261.4, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/ai-answers-read
@@ -75,14 +67,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 24 Dec 2026    Last update: 24 Dec 2026
 - State: reviewed, last fixes under way (owner's request)
 - Next: all the small patches of today go into one pull request (branch claude/queue-behind-import), one CI run, then the server at once.
-
-### Calls and people's own work stay quick while a big import waits or runs (1.261.2, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/queue-behind-import
-- Touches: the job queue's SQL functions and indexes (new migration, 00351), backend/internal/platform/jobqueue, a core worker slot for rank 1, the signed download link's check
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: built, reviewed, joined with claude/update-keeps-reader (server updates keep the call reader running) and main; CI running
-- Next: the other small patches are merged into this branch, one pull request, then the server at once.
 
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
