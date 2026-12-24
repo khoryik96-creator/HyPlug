@@ -54,7 +54,7 @@ test('the kinds of page two blind testers found: with a chat open or the page re
       if (row.score === 'right') right++; else lost.push(`${way} ${label(p)}: ${row.score} ${row.why || row.wrong.join() || row.missing.join()}`);
     }
   }
-  assert.ok(right / all >= 0.95, `${right} of ${all}: ${lost.join('\n')}`);
+  assert.ok(right / all >= 0.99, `${right} of ${all}: ${lost.join('\n')}`);
 });
 
 test('the second way alone, redrawn or not: never a wrong answer, and nearly all of them read', async () => {
@@ -68,7 +68,7 @@ test('the second way alone, redrawn or not: never a wrong answer, and nearly all
     all++;
     if (row.score === 'right') right++; else lost.push(`${label(p)}: ${row.why || row.missing.join()}`);
   }
-  assert.ok(right / all >= 0.97, `${right} of ${all}: ${lost.join('\n')}`);
+  assert.ok(right / all >= 0.99, `${right} of ${all}: ${lost.join('\n')}`);
 });
 
 test('a page LinkedIn draws as today, read right by today\'s reader, is read the same with the second way beside it', async () => {
