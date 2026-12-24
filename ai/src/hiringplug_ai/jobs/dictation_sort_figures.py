@@ -100,8 +100,8 @@ class Hidden:
         spaced = _spaced(said)
         self._said = _words(spaced)
         self._round: dict[int, set[str]] = {}
-        for number, words in _figures(spaced, SAID_AROUND):
-            self._round.setdefault(number, set()).update(words)
+        for number, words in _figures(spaced, SAID_AROUND):  # half a word at the edge is none
+            self._round.setdefault(number, set()).update(words & self._said)
 
     def back(self, answer: str) -> str:
         """The AI's text with Go's placeholders in place of the codes; brackets of the text's own stay."""

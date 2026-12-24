@@ -462,6 +462,11 @@ def test_two_figures_said_together_share_the_words_round_them() -> None:
     assert text.fit("- Expects ⟨3⟩").beside == 0, "no further than the figure before it"
 
 
+def test_half_a_word_is_none() -> None:
+    fit = Hidden("Administration ⟨1⟩, and then ⟨2⟩.").fit("- Administration ⟨1⟩, and then ⟨2⟩")
+    assert (fit.compared, fit.beside) == (1, 1), "never more beside their words than compared"
+
+
 def test_fewer_than_six_figures_are_not_judged() -> None:
     lines = "- Interviews\n" + "\n".join(f"- Klang ⟨{n}⟩" for n in (14, 13, 12, 11, 10))
     fit = Hidden(CALL).fit(lines)
