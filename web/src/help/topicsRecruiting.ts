@@ -4,6 +4,7 @@
 import type { HelpTopic } from "./help";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
+import { PROFILE_HELP } from "./topicsProfile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
   {
@@ -129,19 +130,12 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
   {
     id: "candidate-page",
     title: "A candidate's page and CVs",
-    summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call notice period interview job description jd beside",
+    summary: "Status, work rights, details and tags, CVs, reading details from a CV, formatted and blind CVs.",
+    words: "profile details tag tags source industry industries specialization skill skills certification certifications edit profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call notice period interview job description jd beside",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
-      {
-        heading: "The card",
-        points: [
-          "The banner is coloured by the candidate's status: looking out, passive, not looking or placed. Click a status to change it. The stripe on the right shows their work rights (Local, PR, Spousal / RP-T, Needs pass, Not known); click to change.",
-          "Under the name: the jobs they are on now (job · client, stage, days in it, red after 14, the next interview booked), two at most (+ more opens Jobs; a job opens its pipeline), then the last contact: what, when and by whom.",
-          "Click an email or phone number to copy it. A second email or number goes in Alternate email and Alternate phone. Notes and activity are right under the banner.",
-        ],
-      },
+      ...PROFILE_HELP,
       {
         heading: "Notes and calls",
         needs: ["notes:read"],

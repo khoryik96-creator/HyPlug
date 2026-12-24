@@ -1,55 +1,88 @@
-import { useId, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+
+import { useUsedValues } from "./useUsedValues";
+
+/** The longest tag the API takes. */
+const LONGEST = 60;
+const clean = (label: string) => label.trim().replace(/\s+/g, " ");
+const has = (labels: string[], label: string) => labels.some((l) => l.toLowerCase() === label.toLowerCase());
 
 /**
- * Tags or skills: shown as chips with a remove button; type one and press
- * Enter or a comma to add it. Suggestions (values already used) come from a
- * datalist, so everyone spells them the same way.
+ * Tags changed in place: chips with a remove button, and "+ Add", which opens
+ * a small box. Type one and press Enter or a comma to add it (the box stays
+ * for the next; going elsewhere on the page adds it too), or pick one used
+ * before, so everyone spells them the same way. Escape closes the box and
+ * adds nothing. children: what the row ends with ("Saved").
  */
-export function LabelInput({ id, value, onChange, suggestions, placeholder, ...aria }: {
-  id?: string;
-  value: string[];
-  onChange: (labels: string[]) => void;
-  suggestions: string[];
-  placeholder: string;
-  "aria-invalid"?: boolean;
-  "aria-describedby"?: string;
-}) {
-  const listId = useId();
+export function LabelInput({ value, onChange, children }: { value: string[]; onChange: (labels: string[]) => void; children?: ReactNode }) {
+  // How far along the row "+ Add" was when pressed: the box stays there while chips push the button on. null: closed.
+  const [at, setAt] = useState<number | null>(null);
   const [text, setText] = useState("");
-  const add = (raw: string) => {
-    const label = raw.trim().replace(/\s+/g, " ");
-    if (label && !value.some((v) => v.toLowerCase() === label.toLowerCase())) onChange([...value, label]);
-    setText("");
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const open = at !== null;
+  const add = (labels: string[]) => {
+    const all = [...value];
+    for (const label of labels.map(clean)) if (label !== "" && !has(all, label)) all.push(label);
+    if (all.length > value.length) onChange(all);
   };
+  const close = () => { setAt(null); setText(""); };
+  const pick = (label: string) => { add([label]); close(); button.current?.focus(); };
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (e.target instanceof Node && !box.current?.contains(e.target)) { add([text]); close(); } };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("focusin", away); // out of it with Tab
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("focusin", away); };
+  });
   return (
-    <div>
-      {value.length > 0 && (
-        <div className="chips">
-          {value.map((v) => (
-            <span key={v} className="chip">
-              {v}{" "}
-              <button type="button" className="link" aria-label={`Remove ${v}`} onClick={() => { onChange(value.filter((x) => x !== v)); }}>×</button>
-            </span>
-          ))}
+    <div className="quick-edit label-input">
+      {value.map((v) => (
+        <span key={v} className="chip">{v}
+          <button type="button" className="chip-x" aria-label={`Remove ${v}`} onClick={() => { onChange(value.filter((x) => x !== v)); }}>×</button>
+        </span>
+      ))}
+      <div className="fav-dropdown-add" ref={box} onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); close(); button.current?.focus(); } }}>
+        <div className="fav-dropdown inline">
+          <button ref={button} type="button" className="fav-button" aria-label="Add a tag" aria-haspopup="true" aria-expanded={open}
+            onClick={(e) => { if (open) { add([text]); close(); } else setAt(e.currentTarget.offsetLeft); }}>
+            <span>+ Add</span><span aria-hidden="true" className="multi-caret">▾</span>
+          </button>
+          {open && (
+            <div className="fav-menu" style={{ "--at": `${String(at)}px` } as CSSProperties}>
+              <input className="multi-filter" type="text" aria-label="A new tag, or one used before" placeholder="Type a tag, then Enter" autoComplete="off"
+                maxLength={LONGEST} value={text} autoFocus
+                onChange={(e) => {
+                  const typed = e.target.value.split(","); // what stands before a comma is added, the rest is still being typed
+                  setText(typed.pop() ?? "");
+                  add(typed);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  add([text]);
+                  setText("");
+                }} />
+              <UsedLabels typed={clean(text)} value={value} onPick={pick} />
+            </div>
+          )}
         </div>
-      )}
-      <input
-        id={id}
-        {...aria}
-        list={listId}
-        placeholder={placeholder}
-        value={text}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v.endsWith(",")) add(v.slice(0, -1));
-          else setText(v);
-        }}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(text); } }}
-        onBlur={() => { if (text.trim()) add(text); }}
-      />
-      <datalist id={listId}>
-        {suggestions.filter((s) => !value.includes(s)).slice(0, 200).map((s) => <option key={s} value={s} />)}
-      </datalist>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** What can be added with a click: what is typed, when it is new, and the ones used before that match it (asked for only once the box is open). */
+function UsedLabels({ typed, value, onPick }: { typed: string; value: string[]; onPick: (label: string) => void }) {
+  const used = useUsedValues().tags;
+  const found = used.filter((t) => !has(value, t) && t.toLowerCase().includes(typed.toLowerCase())).slice(0, 200);
+  const row = (label: string, text = label) => <li key={text} className="fav-row"><button type="button" className="fav-pick" onClick={() => { onPick(label); }}>{text}</button></li>;
+  return (
+    <div className="fav-options">
+      {typed !== "" && has(value, typed) && <p className="muted small fav-none">{typed} is one of theirs already.</p>}
+      {typed !== "" && !has([...value, ...found], typed) && <ul>{row(typed, `+ Add “${typed}”`)}</ul>}
+      {found.length > 0 && <><p className="fav-group">Used before</p><ul aria-label="Used before">{found.map((t) => row(t))}</ul></>}
     </div>
   );
 }

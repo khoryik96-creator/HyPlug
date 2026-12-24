@@ -1,7 +1,7 @@
 // A dropdown with a search box whose items can be starred: the person's
 // favourites sit on top, the rest below, and typing finds any item. Used for
-// adding an IT skill or certification, choosing a specialization and adding
-// a country. Only a pick counts: nothing is chosen while typing.
+// adding an IT skill, a certification, an industry or a country, and choosing
+// a specialization or a source. Only a pick counts: nothing is chosen while typing.
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { type Fav, frozen, splitFavourites, Star, StarFailed } from "./favourites";

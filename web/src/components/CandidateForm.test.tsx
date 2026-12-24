@@ -179,59 +179,51 @@ describe("candidate form", () => {
     expect(spouse.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("picks the specialization, IT skills and certifications from the Settings lists, and removes them", async () => {
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
-      ? ok(testFieldSettings()) : path === "/v1/me/preferences" ? ok({ favourites: {} })
-        : ok({ tags: [], skills: [], industries: [], specializations: [], certifications: [] }))) as never);
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate({ version: 4 })));
-    const onDone = vi.fn();
-    renderWithClient(<CandidateForm candidate={testCandidate({ skills: ["SAP", "Excel"] })} onDone={onDone} />);
-    const skills = await screen.findByLabelText<HTMLButtonElement>("IT skills");
-    await waitFor(() => { expect(skills.disabled, "once the lists load").toBe(false); });
-    fireEvent.click(skills);
-    await waitFor(() => { expect(optionsIn("All IT skills"), "the list, less those chosen").toEqual(["Java", "Python"]); });
-    fireEvent.click(screen.getByRole("button", { name: "Python" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove SAP" }));
-    expect(screen.getByText("Excel"), "a word not in the list stays until removed").toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Professional certifications"));
-    fireEvent.click(screen.getByRole("button", { name: "ACCA" }));
-    fireEvent.click(screen.getByLabelText("Specialization"));
-    expect(optionsIn("All specializations")).toEqual(["Cybersecurity", "Accounting & Finance"]);
-    fireEvent.click(screen.getByRole("button", { name: "Cybersecurity" }));
-    expect(screen.getByLabelText("Specialization").textContent).toContain("Cybersecurity");
-    save();
-    await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
-    expect(sentBody(patch)).toMatchObject({ skills: ["Excel", "Python"], certifications: ["ACCA"], specialization: "Cybersecurity" });
-  });
-
-  it("puts the person's favourite IT skills on top, and a star makes one a favourite", async () => {
-    let saved: unknown = { favourites: { itSkill: ["Python"], country: ["SG"] } }; // as the server keeps them
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
-      ? ok(testFieldSettings()) : path === "/v1/me/preferences" ? ok(saved)
-        : ok({ tags: [], skills: [], industries: [], specializations: [], certifications: [] }))) as never);
-    const put = vi.spyOn(api, "PUT").mockImplementation(((_: string, init: { body: { favourites: object } }) => {
-      saved = { favourites: { ...(saved as { favourites: object }).favourites, ...init.body.favourites } };
-      return Promise.resolve(ok(saved));
+  it("has their name, contact and job boxes only: the rest is changed on the Details tab (1.260.2)", async () => {
+    const asked: string[] = [];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      asked.push(path);
+      return Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ favourites: { country: ["SG"] } }));
     }) as never);
-    renderWithClient(<CandidateForm candidate={testCandidate({ skills: [] })} onDone={vi.fn()} />);
-    const skills = await screen.findByLabelText<HTMLButtonElement>("IT skills");
-    await waitFor(() => { expect(skills.disabled).toBe(false); });
-    fireEvent.click(skills);
-    await waitFor(() => { expect(optionsIn("Your favourites")).toEqual(["Python"]); });
-    expect(optionsIn("All IT skills"), "every other skill is still there").toEqual(["Java", "SAP"]);
-    fireEvent.click(screen.getByRole("button", { name: "Keep Java at the top (favourite)" }));
-    await waitFor(() => { expect(put).toHaveBeenCalled(); });
-    expect(sentBody(put), "only IT skills: the countries stay as saved").toEqual({ favourites: { itSkill: ["Python", "Java"] } });
-    expect(screen.getByRole("button", { name: "Remove Java from your favourites" }), "starred at once").toBeTruthy();
-    expect(optionsIn("All IT skills"), "but nothing moves under the mouse while open").toEqual(["Java", "SAP"]);
-    fireEvent.click(skills);
-    fireEvent.click(skills);
-    await waitFor(() => { expect(optionsIn("Your favourites"), "on top the next time").toEqual(["Python", "Java"]); });
+    renderWithClient(<CandidateForm candidate={testCandidate({ industry: "Education", specialization: "Cybersecurity", tags: ["Relocate"], skills: ["SAP"], certifications: ["ACCA"] })} onDone={vi.fn()} />);
     const residence = screen.getByLabelText<HTMLSelectElement>("Country of residence");
-    expect(residence.querySelector("optgroup")?.label, "a favourite country is on top").toBe("★ Your favourites");
+    await waitFor(() => { expect(residence.querySelector("optgroup")?.label, "a favourite country is on top").toBe("★ Your favourites"); });
     expect([...residence.querySelectorAll("optgroup")[0]?.querySelectorAll("option") ?? []].map((o) => o.value)).toEqual(["SG"]);
+    const form = screen.getByRole("form", { name: "Edit profile" });
+    expect([...form.querySelectorAll("label, .full > span")].map((l) => l.textContent)).toEqual([
+      "First name", "Last name", "Email", "Alternate email", "Phone", "Alternate phone", "LinkedIn profile", "Nationality (2-letter code)",
+      "Country of residence", "Work authorization", "Notice period", "Current title", "Current company", "Location"]);
+    for (const gone of ["Education", "Cybersecurity", "Relocate", "SAP", "ACCA", "JobStreet"]) expect(within(form).queryByText(gone), gone).toBeNull();
+    expect(asked, "nothing read that it does not show").not.toContain("/v1/candidates/used-values");
   });
 
-  /** The items of a dropdown group, by its name. */
-  const optionsIn = (group: string) => [...screen.getByRole("list", { name: group }).querySelectorAll(".fav-pick")].map((b) => b.textContent);
+  it("never sends what it does not show, so a tag or an industry changed meanwhile stays (1.260.2)", async () => {
+    const opened = testCandidate({ version: 3, phone: null, tags: ["Relocate"], skills: ["SAP"], source: "jobstreet" });
+    // Meanwhile a colleague changed all seven on the Details tab.
+    const latest = testCandidate({ version: 9, phone: null, tags: ["Audit"], skills: [], certifications: ["ACCA"], source: "referral", specialization: "Cybersecurity",
+      industry: "Financial Services", industrySelections: { catalogueVersion: 1, ids: ["industry_banking"], primaryId: "industry_banking" } });
+    const patch = vi.spyOn(api, "PATCH")
+      .mockResolvedValueOnce(failure("CONFLICT_STALE_VERSION", "Changed meanwhile.", undefined, 409))
+      .mockResolvedValueOnce(ok({ ...latest, version: 10, phone: "+60123456789" }));
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/candidates/{candidateId}" ? Promise.resolve(ok(latest))
+      : Promise.reject(new Error(`not asked for here: ${path}`)))) as never);
+    const onDone = vi.fn();
+    renderWithClient(<CandidateForm candidate={opened} onDone={onDone} />);
+    change("Phone", "+60123456789");
+    save();
+    await waitFor(() => { expect(onDone, "no conflict to solve").toHaveBeenCalled(); });
+    const sent = [sentBody(patch, 0), sentBody(patch, 1)] as { version: number; phone: string }[];
+    expect(sent.map((b) => [b.version, b.phone])).toEqual([[3, "+60123456789"], [9, "+60123456789"]]);
+    for (const body of sent) {
+      expect(Object.keys(body).filter((k) => ["industry", "industrySelections", "specialization", "source", "tags", "skills", "certifications"].includes(k))).toEqual([]);
+    }
+  });
+
+  it("names a mandatory field it does not have, so a refused save says what is missing", async () => {
+    vi.spyOn(api, "PATCH").mockResolvedValue(invalidField("industry", "is mandatory in your company's settings"));
+    renderWithClient(<CandidateForm candidate={testCandidate()} onDone={vi.fn()} />);
+    change("Current title", "Senior Accountant");
+    save();
+    expect((await screen.findByRole("alert")).textContent).toContain("industry: is mandatory in your company's settings");
+  });
 });

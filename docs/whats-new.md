@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.260.2
+
+- Edit profile on a candidate is short now: name, contact details, work authorization, notice period, current title, company and location. Industries, specialization, source, IT skills, certifications and tags are changed on the Details tab, one press each, saved at once.
+- On Details, + Add beside Tags takes a new tag or one used before, and Source is picked from your list. Press an industry's name to make it the current one; a dashed chip is their employer's industry, one press adds it. What to check: change a tag and the source of one candidate.
+
 ## 1.260.1
 
 - Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.

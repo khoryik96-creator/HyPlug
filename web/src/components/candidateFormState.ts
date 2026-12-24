@@ -102,7 +102,7 @@ export function candidateProblems(f: CandidateFormState): Record<string, string>
   return problems;
 }
 
-/** The PATCH body: every field is sent; empty inputs clear the field. */
+/** The PATCH body of a form holding everything: every field is sent; empty inputs clear the field. */
 export function toUpdateBody(f: CandidateFormState, version: number): Schemas["CandidateUpdate"] {
   return {
     version,
@@ -134,6 +134,21 @@ export function toUpdateBody(f: CandidateFormState, version: number): Schemas["C
     skills: f.skills,
     certifications: f.certifications,
   };
+}
+
+/** What Edit profile leaves to the Details tab, where each is changed in place and saved at once (1.260.2). */
+const ON_DETAILS: readonly string[] = ["industry", "industrySelections", "specialization", "source", "tags", "skills", "certifications"];
+
+/** The problems Edit profile shows beside its boxes: any other is listed at the bottom, never left unsaid. */
+export const EDIT_FIELDS: readonly string[] = SHOWN_FIELDS.filter((field) => !ON_DETAILS.includes(field));
+
+/**
+ * Edit profile's PATCH body: only what that form shows. A field left out stays
+ * as it is, so what was changed on the Details tab, or by the AI reading a CV,
+ * while the form was open is never put back.
+ */
+export function toEditBody(f: CandidateFormState, version: number): Schemas["CandidateUpdate"] {
+  return { ...Object.fromEntries(Object.entries(toUpdateBody(f, version)).filter(([field]) => !ON_DETAILS.includes(field))), version };
 }
 
 /** Someone not in HyPlug yet, added by hand: nothing known but what is given. */

@@ -1,0 +1,21 @@
+/* Edit profile's boxes (1.260.2): as many columns as its own width has room for (a phone, or the CV beside it),
+   each row full to its end. Three of them take what their row has left: LinkedIn, work authorization (a row of
+   choices) and its note, there only once one is chosen (.with-note: the box after it). */
+.edit-profile { container-type: inline-size; }
+.form-grid.edit-boxes { --linkedin: auto; --work: 1 / -1; --note: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 29rem) {
+  .form-grid.edit-boxes { --linkedin: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 44rem) {
+  .form-grid.edit-boxes { --linkedin: auto; --work: span 2; --note: span 2; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .form-grid.edit-boxes.with-note { --work: 1 / -1; }
+}
+@container (min-width: 59rem) {
+  .form-grid.edit-boxes, .form-grid.edit-boxes.with-note { --work: span 3; --note: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.edit-boxes > .edit-linkedin { grid-column: var(--linkedin); }
+.form-grid.edit-boxes > .full { grid-column: var(--work); }
+.edit-boxes.with-note > .full + .field { grid-column: var(--note); }
+/* Beside a box, work authorization's name and choices are on that box's lines. */
+.edit-boxes > .full > span { color: #6b7280; font-size: 0.85rem; }
+.edit-boxes .wa-console { min-height: 40px; align-items: center; }

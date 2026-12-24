@@ -9,29 +9,35 @@ compatibility fallbacks.
 
 ## Selection and recognition
 
-Candidates and companies use the same searchable, two-column hierarchy.
-Candidate selections are editable in profile editing and screening calls, and
-can be included as named industries/subindustries in selected-candidate emails.
-Recruiters can select several industries/subindustries or an industry alone.
-One selection is current; earlier selections stay. Specialization is a
-separate job-function field. Advanced candidate search matches both current
-and historical tags; selecting a parent also matches its children. Retired
-selections remain readable and searchable.
+Companies, and a candidate added by hand, use the searchable, two-column
+hierarchy. A candidate's selections are changed in place on their Details tab,
+from a dropdown of the same catalogue (1.260.2: Edit profile no longer has
+them), and can be included as named industries/subindustries in
+selected-candidate emails. Recruiters can select several
+industries/subindustries or an industry alone. One selection is current (on
+the Details tab, press another one's name to make it so); earlier selections
+stay. Specialization is a separate job-function field. Advanced candidate
+search matches both current and historical tags; selecting a parent also
+matches its children. Retired selections remain readable and searchable.
 
 Go selects an unambiguous current employer, otherwise the latest ended job by
-date. Concurrent employers, tied dates and incomplete evidence expose an
-employer choice. An unrelated undated historical job does not invalidate a
-clear current employer. The employer's business wins over its employee's
-job title: SAP at a bank is Banking; SAP at a verified hardware company stays
-Hardware. Enterprise-application role rules require a verified IT employer.
-A customer's business is not substituted for the employing business.
+date. Concurrent employers, tied dates and incomplete evidence need a choice
+of employer (`employerIndex` in the API): the Details tab then suggests
+nothing, and the industry is picked by hand. An unrelated undated historical
+job does not invalidate a clear current employer. The employer's business wins
+over its employee's job title: SAP at a bank is Banking; SAP at a verified
+hardware company stays Hardware. Enterprise-application role rules require a
+verified IT employer. A customer's business is not substituted for the
+employing business.
 
 Employer matching to saved companies uses exact normalized names. A company's
 current selection is trusted agency evidence. Narrow employer-name rules
 provide additional suggestions. Unknown employers stay open for manual
 selection; they do not disable saving. Suggestions include candidate and
-catalogue versions and require an explicit action before changing selections.
-There is no automatic removal of existing tags and no paid classification call.
+catalogue versions and require an explicit action before changing selections:
+on the Details tab, a dashed chip with the industry's name adds it as the
+current one. There is no automatic removal of existing tags and no paid
+classification call.
 
 After CV extraction/grounding, Go selects the employer and supplies the broad
 industry review suggestion. Python extracts evidence and fills missing contact

@@ -3,7 +3,8 @@ import { api, ApiError, type Candidate, type Schemas, unwrap } from "../api/clie
 import { candidateKey, candidatesKey } from "../api/keys";
 import { keepSaved } from "../api/keepSaved";
 
-type Change = Pick<Schemas["CandidateUpdate"], "availability" | "workAuthorization" | "specialization" | "skills" | "certifications" | "industrySelections" | "industry">;
+type Change = Pick<Schemas["CandidateUpdate"], "availability" | "workAuthorization" | "specialization" | "skills" | "certifications" | "industrySelections" | "industry"
+  | "tags" | "source">;
 
 /**
  * This page's own saves of each candidate: the version a save started from,

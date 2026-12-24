@@ -22,21 +22,14 @@ export const categoryLabel = (item: Category, items: Category[]) => {
 const searchable = (s: string) => s.toLocaleLowerCase().replace(/[‐‑‒–—−]/g, "-").replace(/\s*[-/]\s*/g, " ").replace(/\s+/g, " ").trim();
 export const categoryMatches = (item: Category, search: string) => searchable([item.label, ...item.aliases].join(" ")).includes(searchable(search));
 
-/** The approved hierarchy browser. All recognition and save validation run in Go. */
-export function IndustryPicker({ value, legacy, onChange, candidate, sourceChanged = false, required = false }: {
+/** The approved hierarchy browser, on the company form and for a candidate added by hand (on their page: QuickIndustries). Save validation runs in Go. */
+export function IndustryPicker({ value, legacy, onChange, required = false }: {
   value?: IndustryChoices; legacy: string; onChange: (value: IndustryChoices, label: string) => void; required?: boolean;
-  candidate?: { id: string; version: number; currentCompany?: string | null; experience?: unknown[] }; sourceChanged?: boolean;
 }) {
   const query = useIndustries();
   const [parent, setParent] = useState("");
   const [search, setSearch] = useState("");
-  const [employer, setEmployer] = useState<number | undefined>();
   const fav = useFavourites().of("industry");
-  const suggestion = useQuery({ queryKey: ["industry-suggestion", candidate?.id, candidate?.version, employer], enabled: !!candidate && (!!candidate.currentCompany || !!candidate.experience?.length) && !sourceChanged,
-    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/industry-suggestion", {
-      params: { path: { candidateId: candidate?.id ?? "" }, query: employer === undefined ? {} : { employerIndex: employer } },
-    })),
-  });
   const data = query.data;
   // A role that may not read the company's lists fills in the rest of the form: said plainly, not as a failure to retry.
   const refused = refusedText(query.error);
@@ -56,22 +49,9 @@ export function IndustryPicker({ value, legacy, onChange, candidate, sourceChang
     const ids = choices.ids.includes(id) ? choices.ids.filter((i) => i !== id) : [...choices.ids, id];
     change(ids, choices.primaryId === id ? ids[0] : choices.primaryId ?? ids[0]);
   };
-  const s = suggestion.data;
-  const ready = s?.status === "ready" && s.categoryId && s.candidateVersion === candidate?.version && s.catalogueVersion === data.version;
-  const suggested = items.find((i) => i.id === s?.categoryId);
   return <section className="industry-picker full" aria-label="Industries and subindustries">
     <h3>Industries &amp; subindustries{required && " *"}</h3>
     <ErrorMessage error={query.error} />
-    {candidate && !sourceChanged && <div className="industry-suggestion">
-      {s && s.employers.length > 1 && <label className="field">Employer<select value={employer ?? s.employerIndex ?? ""} onChange={(e) => { setEmployer(e.target.value === "" ? undefined : Number(e.target.value)); }}>
-        <option value="">Choose employer</option>{s.employers.map((j) => <option key={j.index} value={j.index}>{j.name} · {j.title}{j.current ? " · Current" : ""}</option>)}
-      </select></label>}
-      {ready && suggested ? <><div><small>Suggested from employer</small><strong>{categoryLabel(suggested, items)}</strong><span className="muted">{s.reason}</span></div>
-        <button type="button" className="secondary" onClick={() => { change([...new Set([...choices.ids, suggested.id])], suggested.id); }}>Add as current</button></>
-        : <span className="muted">{suggestion.isFetching ? "Checking employer…" : s?.reason ?? "Choose industries manually."}</span>}
-      <ErrorMessage error={suggestion.error} />
-    </div>}
-    {sourceChanged && <p className="muted">Save the employer changes to refresh its suggestion. Manual selection is available.</p>}
     {choices.ids.length === 0 && legacy && <p className="muted">Existing industry: {legacy}</p>}
     <div className="industry-selections">{choices.ids.map((id) => {
       const item = items.find((i) => i.id === id);
