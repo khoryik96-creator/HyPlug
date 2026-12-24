@@ -3,7 +3,7 @@ import { focusManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
-import { ok, RECRUITER, renderWithClient, sentBody, testMe } from "../test-utils";
+import { failure, ok, RECRUITER, renderWithClient, sentBody, testMe } from "../test-utils";
 import { ApplicationOffers, OfferForm, OfferItem } from "./Offers";
 
 afterEach(() => {
@@ -117,6 +117,33 @@ describe("offers", () => {
     expect(await screen.findByRole("button", { name: "Make offer" })).toBeTruthy();
     expect(sentBody(post)).toEqual({ version: 2, step: "withdraw" });
     expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByText(/MYR 9,000.00/)).toBeNull();
+  });
+
+  it("after a teammate's change, their version is read: Remove and Save work on it, and one they removed is gone", async () => {
+    const theirs = offer({ version: 3, terms: "Medical and dental" });
+    let items = [offer()];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? me : { items }))) as never);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const stale = failure("CONFLICT_STALE_VERSION", "This offer was changed by someone else. Reload it and try again.", undefined, 409);
+    const post = vi.spyOn(api, "POST").mockImplementation((() => { items = [theirs]; return Promise.resolve(stale); }) as never);
+    const patch = vi.spyOn(api, "PATCH").mockImplementation((() => { items = [offer({ version: 4, status: "withdrawn" })]; return Promise.resolve(stale); }) as never);
+    renderWithClient(<ApplicationOffers applicationId="appl_1" stage="offer" permissions={[...manage]} />);
+    const edit = async () => { fireEvent.click(await screen.findByRole("button", { name: "Edit offer" })); };
+    const reload = async () => { fireEvent.click(await screen.findByRole("button", { name: /Reload their version/ })); };
+    await edit();
+    fireEvent.click(screen.getByRole("button", { name: "Remove offer" }));
+    await reload();
+    expect(await screen.findByText("Medical and dental"), "the card shows their terms").toBeTruthy();
+    await edit();
+    fireEvent.click(screen.getByRole("button", { name: "Remove offer" }));
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+    expect(sentBody(post, 1), "on their version").toEqual({ version: 3, step: "withdraw" });
+    await screen.findByRole("button", { name: /Reload their version/ });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(sentBody(patch)).toMatchObject({ version: 3 }); });
+    await reload(); // they removed it meanwhile
+    expect(await screen.findByRole("button", { name: "Make offer" })).toBeTruthy();
     expect(screen.queryByText(/MYR 9,000.00/)).toBeNull();
   });
 

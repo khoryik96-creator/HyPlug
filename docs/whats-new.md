@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.261.7
 
 - An offer on a candidate's job is just the figure for your own reference: Mark as sent and Withdraw are gone. The pencil changes it, also on one marked as sent before. Entered on the wrong person? Press the pencil, then Remove offer.
-- An offer with an Answer by day now comes up in Today from 2 days before without being marked as sent, and on the job's board. It goes once the candidate is placed, rejected or withdrawn, or the job is filled or closed.
+- An offer with an Answer by day now comes up in Today from 2 days before without being marked as sent, and on the job's board. It goes once the candidate is placed, rejected or withdrawn on that job, or the job is filled or closed.
 
 ## 1.261.0
 

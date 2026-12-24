@@ -102,9 +102,9 @@ function PickName({ props, a, title, shown }: { props: Shared; a: Application; t
   );
 }
 
-/** The day their offer is to be answered by, while they are still in the running. */
+/** The day their offer is to be answered by, while they are still in the running, on a job not filled or closed. */
 const offerDay = (a: Application, upcoming?: Upcoming) =>
-  ["placed", "rejected", "withdrawn"].includes(a.stage) ? undefined : upcoming?.offerExpiresOn;
+  ["placed", "rejected", "withdrawn"].includes(a.stage) || a.jobStatus === "filled" || a.jobStatus === "closed" ? undefined : upcoming?.offerExpiresOn;
 
 /** What matters about them in their stage: the interview's time, the offer's deadline, how they came. */
 function Info({ a, upcoming, now }: { a: Application; upcoming?: Upcoming; now: number }) {
