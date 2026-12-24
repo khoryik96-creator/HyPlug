@@ -159,7 +159,10 @@ Notes:
   With it comes the fast English reader (1.261.0: NVIDIA's Parakeet, and a
   small model for Malay and Chinese words said in between): 0.7 GB more in the
   image, and about 1.5 GB of memory while it is in use. Nothing is to be set or
-  installed: an update brings it. `HP_AI_DICTATION_PARAKEET=off` in
+  installed: an update brings it. An update that changes the worker's packages
+  downloads all its models again (about 3 GB, while the app goes on serving),
+  and waits a few minutes when the site they come from is busy or the
+  connection breaks. `HP_AI_DICTATION_PARAKEET=off` in
   `deploy/.env` leaves it off (Whisper then reads everything, more slowly).
   On a 4 GB server put `HP_AI_DICTATION_MODEL=small` in `deploy/.env` (about
   0.5 GB, weaker with accents); the next update builds the image with it.

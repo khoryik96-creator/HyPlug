@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.261.0
 
-- English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Malay and Chinese words said in between are written as said, not translated. Calls set to BM or 中 can still take minutes. Check salaries and names in your first few.
+- English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.
 - The red bar says how much of the call is still to be read ("About 3 minutes of the call left to read"). You can open other pages of HyPlug meanwhile, or press Save on a call page and it saves once the call is read.
 
 ## 1.260.1

@@ -4352,19 +4352,24 @@ sourcers, hiring managers): speak instead of typing.
   Malaysian STT, Apache 2.0, 50 MB) reads each piece too, in half of
   Parakeet's time, and where it hears Malay, Mandarin or Cantonese that
   stretch is taken from it ("I tak pergi kerja then went back"); a piece
-  mostly Malay or Chinese is taken from it whole. Never over a figure Parakeet
-  is sure of, nor a name. On public recordings of mixed speech, one Malay word
-  in twenty and one Mandarin word in twelve still became English nobody said,
-  where Parakeet alone turned about one in three; Cantonese is weaker (one in
-  three). Where the small model is missing or fails, a piece Parakeet is
+  mostly Malay or Chinese is taken from it whole. The small model is weak with
+  numbers, English and names: a number Parakeet heard is never lost or cut for
+  its, nor a name, nor the English said while it wrote nothing. On public
+  recordings of mixed speech, one Malay word in sixteen and one Mandarin word
+  in twelve still became English nobody said, where Parakeet alone turned
+  about one in three and Whisper one in six and one in four; Cantonese is
+  weaker (two in five, Whisper one in five). A piece either made hardly
+  anything of and, where the small model is missing or fails, one Parakeet is
   unsure of (another language, music, a far voice) goes to Whisper on a line
   of its own and is read again; one Whisper has not begun within a minute
-  keeps Parakeet's words. Numbers Parakeet writes in words become figures
-  ("twenty six thousand" as 26,000, never a currency nobody said; what may be
-  two numbers stays in words), and a ringgit it misheard ("ringgi", "RN
-  8,500") is put right. It is checked with a known clip as the worker starts;
-  where it reads it wrong, breaks three times in a row, or is turned off
-  (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads everything as before.
+  keeps the words there are. Numbers in words become figures ("twenty six
+  thousand" as 26,000, "three thousand five" as 3,500, as it is said here;
+  what may be two numbers stays in words), a "$" nobody said goes, and a
+  ringgit misheard ("ringgi", "RN 8,500") is put right. Both are checked with a
+  known clip as the worker starts; a check a busy server did not finish is
+  made again later. Where Parakeet reads it wrong, breaks three times in a
+  row, or is turned off (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads
+  everything as before.
   Calls set to BM or 中 are still read by Whisper alone: one or two at
   once keep up; three at once, or two on a busy server, are done some minutes
   after End (worked out for the owner's server: about 2 to 8 minutes, more
