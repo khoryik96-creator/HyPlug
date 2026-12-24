@@ -52,14 +52,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress (owner's ask: "while call is recording clicking save, shud help me to auto end the call recording and save it")
 - Next: build, review, fixes, then with today's other small patches.
 
-### Recorded calls: figures in the notes can no longer be mixed up (1.261.11, patch)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/call-figures (on top of claude/ai-answers-read)
-- Touches: ai/src/hiringplug_ai/jobs/dictation_sort.py (placeholders sent as codes in no order, a check that asks once more), its prompts and tests
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: in progress (found by the owner's AI test: in 2 of 24 answers the AI counted the hidden figures itself)
-- Next: build, two reviews, then today's small patches go into one pull request (branch claude/small-fixes-24dec, joined there one by one), one CI run, then the server at once.
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
