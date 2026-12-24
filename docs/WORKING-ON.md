@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola: a double click on the chat folds it to its small bar (provisional 1.261.15, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-double-click
+- Touches: web/src/components/bola/BolaChat.tsx, bolaLook.css, a new hook beside them, web/src/help/topicsBola.ts
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's ask: "double clicking bola chatbox to minimize it")
+- Next: build, a look by somebody else, then with today's other small patches or right after them.
+
 ### Industries as one compact box on every form (provisional 1.261.14, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/industry-one-box (on top of claude/small-fixes-24dec)
