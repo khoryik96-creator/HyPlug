@@ -4,12 +4,12 @@ Go hides each number of a call or a note behind a placeholder, in the order of
 the text: ⟨1⟩ ⟨2⟩ ⟨3⟩... Now and then the AI counted them itself instead of
 copying them, and after the first one it left out every amount in the notes was
 a wrong one, with nothing to show it. So the AI gets codes in no order instead,
-⟨r4⟩ ⟨b8⟩ ⟨j2⟩, made just before asking; in its answer each is Go's placeholder
+⟨r93⟩ ⟨z45⟩ ⟨f23⟩, made just before asking; in its answer each is Go's placeholder
 again. A code nobody gave comes back as ⟨0⟩, a number no text has: Go refuses it.
 
 The second look (Fit): a figure's line in the notes shares a word with what was
-said round that figure. Measured on made-up calls, 9 of 10 figures and more did
-in the good answers (all but one of 316), 1 of 4 in the two that counted. The
+said round that figure. Measured on made-up calls, 8 of 10 figures and more did
+in the good answers (all but one of 406), 1 of 5 in the two that counted. The
 words are compared here and never logged."""
 
 from __future__ import annotations
@@ -20,10 +20,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import product
 
-# A code is a letter and digits, none that is taken for another (l and 1, o and 0, s and 5), for a
-# unit (k, m) or for "times" (x). The prompts' examples, ⟨a0⟩ and ⟨a9⟩, are codes no text gets.
+# A code is a letter and two digits or more, none that is taken for another (l and 1, o and 0, s and
+# 5), for a unit (k, m) or for "times" (x). The prompts' examples, ⟨a0⟩ and ⟨a9⟩, are codes no text gets.
 LETTERS = "bfjnrtvz"
 DIGITS = "23456789"
+# The letter checks the digits (_code), moved on so before each: a plain sum gave 26 and 62 the same one.
+_ON = (0, 2, 4, 6, 3, 1, 7, 5)
 
 _PLACEHOLDER = re.compile(r"⟨([0-9]{1,3})⟩")
 # A code as the AI may write it: < > and the brackets of a Chinese text do for ⟨ ⟩, as does the first
@@ -34,15 +36,16 @@ _CODE = re.compile(
 )
 # Whatever else stands in ⟨ ⟩: a code the AI was not sure of (⟨j?⟩) or made up.
 _NO_CODE = re.compile(r"⟨(?![0-9]{1,3}⟩)[^⟨⟩]*⟩")
-# One that lost its brackets ("RM r4k"): never guessed.
-_BARE = re.compile(r"(?<![a-z0-9])([a-z][0-9]{1,4})(?=(?:[kKmM]|[ap]m|st|nd|rd|th)?(?![A-Za-z0-9]))")
+# Digits outside a code's brackets that may be a code's ("RM r93k", "RM 93k").
+_BARE = re.compile(rf"(?<![0-9.,⟨])[{DIGITS}]{{2,4}}(?![0-9]|[.,][0-9])")
 
 ENOUGH = 6  # fewer figures say nothing about an answer
-GOOD, BAD = 0.8, 0.6  # the share beside their words: below, the AI is asked again; no better, not used
+GOOD = 0.8  # the share beside their words: below, the AI is asked again, and failing that not used
 
 # Characters to each side of a figure, in what was said and in the notes: wider was no kinder to the
-# good answers measured, and let more of the spoiled ones through.
-SAID_AROUND, NOTED_AROUND = 60, 50
+# good answers measured, and let more of the spoiled ones through. They end at the figure beside it,
+# but not before AT_LEAST: in "basic 6,200 and transport 300" each would have the other's words too.
+SAID_AROUND, NOTED_AROUND, AT_LEAST = 60, 50, 25
 _FIVE = 5  # "increment" and "increased" are one word: the first letters are compared
 _CHINESE = r"\u3400-\u9fff"
 _WORD = re.compile(rf"[^\W\d_{_CHINESE}]{{3,}}")
@@ -65,23 +68,18 @@ class Fit:
     """How the figures of an answer stand to what was said."""
 
     figures: int  # in the notes
-    lost: int  # codes nobody gave, or without their brackets
+    lost: int  # codes nobody gave or not written as codes; numbers left out that had to come back
     compared: int  # figures whose line has a word that was said at all
     beside: int  # of these, the ones beside words they were said with
 
     @property
     def share(self) -> float:
-        return self.beside / self.compared if self.compared else 1.0
-
-    @property
-    def doubtful(self) -> bool:
-        """The AI is asked once more."""
-        return self.lost > 0 or (self.compared >= ENOUGH and self.share < GOOD)
+        return self.beside / self.compared if self.compared else 0.0
 
     @property
     def wrong(self) -> bool:
-        """The notes are not used."""
-        return self.lost > 0 or (self.compared >= ENOUGH and self.share <= BAD)
+        """The AI is asked once more; failing that the notes are not used."""
+        return self.lost > 0 or (self.compared >= ENOUGH and self.share < GOOD)
 
     def better_than(self, other: Fit) -> bool:
         """The better of two answers to one text. An answer with less than half of the other's figures
@@ -110,27 +108,49 @@ class Hidden:
         found = _CODE.sub(lambda m: f"⟨{self._number_of.get(''.join(m[1].split()).lower(), 0)}⟩", answer)
         return _NO_CODE.sub(lambda m: m[0] if m[0] in self.text else "⟨0⟩", found)
 
-    def fit(self, notes: str) -> Fit:
-        """How the figures of the AI's notes (placeholders again) stand to what was said."""
-        figures = compared = beside = 0
-        lost = sum(m[1] in self._number_of for m in _BARE.finditer(notes))
-        for line in notes.splitlines():
-            for number, words in _figures(_spaced(line), NOTED_AROUND):
+    def fit(self, notes: str, *, every: bool = False) -> Fit:
+        """How the figures of the AI's notes (placeholders again) stand to what was said; `every`: each
+        number of the text has to come back, as Go wants it for a person's own notes."""
+        figures = lost = compared = beside = 0
+        back: set[int] = set()
+        for line in map(_spaced, notes.splitlines()):
+            lost += sum(self._is_code(line, m) for m in _BARE.finditer(line))
+            for number, words in _figures(line, NOTED_AROUND):
                 figures += 1
                 lost += number == 0
                 compared += bool(words & self._said)
                 beside += bool(words & self._round.get(number, set()))
+                back.add(number)
+        if every:
+            lost += len(self._round.keys() - back)
         return Fit(figures=figures, lost=lost, compared=compared, beside=beside)
+
+    def _is_code(self, line: str, bare: re.Match[str]) -> bool:
+        """Whether digits in the notes are a code's: its letter stands before them, or words that were
+        said with its number stand round them. If not, the AI wrote a number said in words as digits."""
+        code = _code(bare[0])
+        if code not in self._number_of:
+            return False
+        before, after = line[max(0, bare.start() - NOTED_AROUND) : bare.start()], line[bare.end() :]
+        words = _words(before) | _words(after[:NOTED_AROUND])
+        return before.lower().endswith(code[0]) or bool(words & self._round[self._number_of[code]])
 
 
 def codes(figures: int) -> list[str]:
-    """So many codes, always the same ones, in no order and all of one length. The letter is a check on
-    the digits: a code with a character wrong, missing or too many is nobody's, never another figure's."""
-    digits = next(n for n in (1, 2, 3, 4) if len(DIGITS) ** n >= figures)
-    every = (
-        LETTERS[sum(map(int, more)) % len(LETTERS)] + "".join(more) for more in product(DIGITS, repeat=digits)
-    )
-    return sorted(every, key=lambda code: hashlib.sha224(code.encode()).digest())[:figures]
+    """So many codes, always the same ones, in no order and all of one length."""
+    digits = next(n for n in (2, 3, 4) if len(DIGITS) ** n >= figures)
+    every = ("".join(more) for more in product(DIGITS, repeat=digits))
+    mixed = sorted(every, key=lambda more: hashlib.blake2b(more.encode()).digest())
+    return [_code(more) for more in mixed[:figures]]
+
+
+def _code(digits: str) -> str:
+    """The one code with these digits. Its letter is a check on them: with a character wrong, missing
+    or too many, or two digits changed over, it is nobody's, never another figure's."""
+    check = 0
+    for digit in digits:
+        check = _ON[check] ^ DIGITS.index(digit)
+    return LETTERS[check] + digits
 
 
 def _spaced(text: str) -> str:
@@ -144,7 +164,12 @@ def _words(text: str) -> set[str]:
 
 
 def _figures(text: str, around: int) -> Iterator[tuple[int, set[str]]]:
-    """Each figure of a spaced text with the words round it."""
-    for m in _PLACEHOLDER.finditer(text):
-        before, after = text[max(0, m.start() - around) : m.start()], text[m.end() : m.end() + around]
-        yield int(m[1]), _words(before) | _words(after)
+    """Each figure of a spaced text with the words round it, up to the figures beside it."""
+    found = list(_PLACEHOLDER.finditer(text))
+    for i, m in enumerate(found):
+        start, end = max(0, m.start() - around), m.end() + around
+        if i > 0:
+            start = max(start, min(found[i - 1].end(), m.start() - AT_LEAST))
+        if i + 1 < len(found):
+            end = min(end, max(found[i + 1].start(), m.end() + AT_LEAST))
+        yield int(m[1]), _words(text[start : m.start()]) | _words(text[m.end() : end])

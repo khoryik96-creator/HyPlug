@@ -16,10 +16,11 @@ a short answer with what it answers, 1.215.1).
 
 Every line the AI wrote is kept, wherever it wrote it (dictation_sort_answer.py).
 
-With the AI off, its limit used, or failing (1.195.0), a call's notes are
-sorted roughly instead, on this server and free: each sentence, as said, in
-the section nearest in meaning (meaning/rough_sort.py). A note still needs
-the AI, as does any sort when the meaning model is not installed."""
+With the AI off, its limit used, failing or giving no answer of use (1.195.0),
+a call's notes are sorted roughly instead, on this server and free: each
+sentence, as said, in the section nearest in meaning (meaning/rough_sort.py).
+A note still needs the AI, as does any sort when the meaning model is not
+installed."""
 
 from __future__ import annotations
 
@@ -55,8 +56,8 @@ ANSWER = (
 # What the AI is told of the hidden figures; the codes in the examples are ones no text gets.
 CODES = (
     "Codes such as ⟨a0⟩ stand for numbers (salaries, fees, dates, times, notice): copy each code you use "
-    "exactly, every letter and digit, with the words it was said with. The codes have no order; never "
-    "write a figure yourself.\n"
+    "exactly, every letter and digit, with the words it was said with. The codes have no order and their "
+    "digits say nothing about the numbers; never write a figure yourself.\n"
 )
 
 SYSTEM = (
@@ -67,7 +68,7 @@ SYSTEM = (
     "section it answers, in the recruiter's own words: never add, summarise, reword or translate, and "
     'leave nothing out. A part that answers no section goes to "other". Codes such as ⟨a0⟩ stand for '
     "numbers: keep every code exactly as written, every letter and digit, with the words it was said with. "
-    "The codes have no order.\n" + SHORTHAND + ANSWER
+    "The codes have no order and their digits say nothing about the numbers.\n" + SHORTHAND + ANSWER
 )
 
 # The most a call's notes may be, all sections together: a screening call's notes (and a
@@ -168,9 +169,10 @@ AI_OFF = "Sorting the notes needs the AI, which is off or has used its limit: yo
 # In the words Go has for a number lost or made up (sort_domain.go).
 LOST = "The AI did not keep every number in the notes: nothing was sorted, the notes stay as spoken."
 
-# The AI is asked again only when its first answer took no longer than this, so that both are in time
-# for the page: it waits 2 or 3 minutes for the notes, 6 for those of a long text.
-AGAIN_WITHIN, AGAIN_WITHIN_LONG = 60.0, 180.0
+# The AI is asked again only when its first answer took no longer than this: then a second one that takes
+# all its time (90 seconds, 300 for a long text) still comes while the page waits (2 minutes, 6 for a long
+# text).
+AGAIN_WITHIN, AGAIN_WITHIN_LONG = 30.0, 60.0
 
 
 @dataclass
@@ -202,6 +204,7 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
     """The AI's notes: asked once more when their figures do not fit what was said, the better answer kept."""
     hidden = Hidden(payload.text)
     asked = payload.model_copy(update={"text": hidden.text})
+    own = not (is_call(payload) or is_note(payload))  # a person's own notes: Go wants every number back
 
     def answer() -> Notes:
         try:
@@ -213,12 +216,13 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
         boxes, rest = placed(answer_of(done.text), payload.sections)
         sections = [DictationSortedText(key=box.key, text=hidden.back(box.text)) for box in boxes]
         other = hidden.back(rest) if rest is not None else None
-        return Notes(sections, other, hidden.fit("\n".join([*(s.text for s in sections), other or ""])))
+        notes = "\n".join([*(s.text for s in sections), other or ""])
+        return Notes(sections, other, hidden.fit(notes, every=own))
 
     began = time.monotonic()
     first = answer()
     in_time = time.monotonic() - began <= (AGAIN_WITHIN_LONG if is_long(payload) else AGAIN_WITHIN)
-    if not (first.fit.doubtful and in_time):
+    if not (first.fit.wrong and in_time):
         return first
     deps.keep_alive()  # a second answer may take its whole time: the job is still this worker's
     try:
@@ -252,7 +256,7 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
         error = "The AI's answer could not be read: the notes stay as spoken."
     rough = False
     if error is not None and not is_note(payload) and payload.sections:
-        # The AI off, its limit used, or it failed: sorted roughly by meaning,
+        # The AI off, its limit used, or no answer of use: sorted roughly by meaning,
         # on this server, when the meaning model is here (else why stays).
         roughly = sort_roughly(payload, deps)
         if roughly is not None:
@@ -268,7 +272,7 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
             # How many figures the AI's notes had and the share beside their words: never which.
             "answers": spent.answers,
             "figures": fit.figures if fit else None,
-            "figures_fit": round(fit.share, 2) if fit else None,
+            "figures_fit": round(fit.share, 2) if fit and fit.compared else None,
         },
     )
     return [

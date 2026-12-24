@@ -94,7 +94,7 @@ def test_the_notes_are_sorted_into_the_sections_asked_for() -> None:
     assert "never add, summarise, reword or translate" in system
     assert "- rfl: RFL" in user
     sent = user.split("Notes:\n")[1]
-    assert re.sub(r"⟨[a-z]\d⟩", "#", sent) == re.sub(r"⟨\d⟩", "#", NOTES), "a code for each number"
+    assert re.sub(r"⟨[a-z]\d+⟩", "#", sent) == re.sub(r"⟨\d⟩", "#", NOTES), "a code for each number"
     assert not re.search(r"⟨\d", user), "nothing the AI could go on counting"
 
 
@@ -235,7 +235,7 @@ def test_own_notes_are_still_moved_word_for_word() -> None:
     )
     answer(
         dictation_sort.run(
-            job(),
+            job().model_copy(update={"text": "Has a cat."}),
             Deps(
                 download=lambda u, n: b"",
                 ocr=None,
@@ -276,5 +276,5 @@ def test_a_note_said_aloud_is_written_as_notes_without_sections() -> None:
     assert "the recruiter's own open questions and things to do" in system  # a note's questions are kept
     assert "small talk and questions" not in system
     assert "never write a figure yourself" in system
-    assert re.fullmatch(r"Said:\nuh so spoke to siti at acme, they want ⟨[a-z]\d⟩ CVs by friday", user)
+    assert re.fullmatch(r"Said:\nuh so spoke to siti at acme, they want ⟨[a-z]\d+⟩ CVs by friday", user)
     assert "Sections" not in user

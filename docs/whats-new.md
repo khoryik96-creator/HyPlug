@@ -21,8 +21,8 @@ number is not the top one here.
 
 ## 1.261.8
 
-- In a call full of figures the AI now and then counted them wrongly and put amounts in the wrong place, such as the car allowance where the salary belongs. It can no longer do that, and HyPlug checks that the amounts in its notes stand beside the words they were said with.
-- When they do not, the AI is asked once more; failing that, the call is sorted roughly or your note stays as you said it. What to check: the amounts in notes made from long calls before this update, against the full call.
+- In a call full of figures the AI now and then counted them itself and put amounts in the wrong place, such as a year where the salary belongs. It can no longer count them, and HyPlug checks that the amounts in its notes stand beside the words they were said with.
+- When they do not, the AI is asked once more; failing that, the call is sorted roughly or your note stays as you said it. What to check: amounts said one after the other, such as salary and car allowance, before you save; and the amounts in notes of long calls made before this update.
 
 ## 1.260.5
 

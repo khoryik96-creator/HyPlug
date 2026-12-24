@@ -9,7 +9,7 @@ import logging
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from itertools import count, pairwise, product
+from itertools import combinations, count, pairwise, product
 from types import SimpleNamespace
 
 import pytest
@@ -74,7 +74,7 @@ Way = Callable[[str, str], str]
 
 
 def counted(notes: str, asked: str) -> str:
-    """As the real AI did it in 2 of 30 whole calls: its figures 1, 2, 3 as it wrote them."""
+    """As the real AI did it in 2 of 24 whole calls: its figures 1, 2, 3 as it wrote them."""
     n = count(1)
     return re.sub(r"⟨\d+⟩", lambda m: f"⟨{next(n)}⟩", notes)
 
@@ -86,13 +86,22 @@ def in_order(notes: str, asked: str) -> str:
 
 
 def partly(notes: str, asked: str) -> str:
-    """Four of the call's 13 figures in the wrong place: doubtful, but not useless."""
+    """Four of the call's 13 figures in the wrong place."""
     wrong = {"3": "10", "4": "11", "14": "6", "15": "7"}
     return copied(re.sub(r"⟨(\d+)⟩", lambda m: f"⟨{wrong.get(m[1], m[1])}⟩", notes), asked)
 
 
 def bare(notes: str, asked: str) -> str:
     return re.sub("[⟨⟩]", "", copied(notes, asked))
+
+
+def digits_alone(notes: str, asked: str) -> str:
+    """The digits of the codes taken for the numbers, as the real AI did it in 1 of 136 answers."""
+    return re.sub(r"⟨[a-z](\d+)⟩", r"\1", copied(notes, asked))
+
+
+def one_left_out(notes: str, asked: str) -> str:
+    return copied(notes.replace(", ⟨4⟩ days leave left", ""), asked)
 
 
 def example(notes: str, asked: str) -> str:
@@ -145,11 +154,9 @@ def boxes_of(got: DictationSortedJob) -> dict[str, str]:
     return {**{s.key: s.text for s in got.sections}, "other": got.other or ""}
 
 
-@pytest.mark.parametrize(
-    ("kind", "way"),
-    [("call", counted), ("note", counted), ("notes", counted), ("call", in_order), ("note", in_order)],
-)
-def test_an_ai_that_counts_the_figures_is_asked_again(kind: str, way: Way) -> None:
+@pytest.mark.parametrize("way", [counted, in_order, digits_alone])
+@pytest.mark.parametrize("kind", ["call", "note", "notes"])
+def test_an_ai_that_does_not_copy_the_figures_is_asked_again(kind: str, way: Way) -> None:
     """Before 1.261.8 the notes of this call read "Basic salary 30, car allowance 2019"."""
     got, ai = sort(kind, way, copied)
     assert (got.error, got.rough) == (None, None)
@@ -168,7 +175,7 @@ def test_the_notes_read_as_the_call_was_said() -> None:
     assert "A factory in Ipoh offered 9,900 by mouth; answer by the 28th" in read
 
 
-@pytest.mark.parametrize("way", [counted, in_order, bare, example])
+@pytest.mark.parametrize("way", [counted, in_order, partly, digits_alone, bare, example])
 @pytest.mark.parametrize("kind", ["call", "note"])
 def test_wrong_twice_no_notes_of_the_ais_are_used(kind: str, way: Way) -> None:
     got, ai = sort(kind, way)
@@ -195,25 +202,37 @@ def test_an_answer_that_copies_is_asked_for_once() -> None:
 
 
 def test_every_number_of_a_persons_own_notes_comes_back() -> None:
-    got, _ = sort("notes", copied)
-    assert sorted(int(n) for n in re.findall(r"⟨(\d+)⟩", " ".join(boxes_of(got).values()))) == [*range(1, 9)]
-    assert "Hopes for 7,500 with a regional role." in put_back(boxes_of(got)["lf"], OWNS)
+    """Go refuses them otherwise: an answer that left one out is asked for again, and never used."""
+    for ways in ([copied], [one_left_out, copied]):
+        got, ai = sort("notes", *ways)
+        assert (len(ai.asked), boxes_of(got)) == (len(ways), MOVED)
+        assert put_back(boxes_of(got)["lf"], OWNS) == "Hopes for 7,500 with a regional role."
+    assert sort("notes", one_left_out)[0].error == dictation_sort.LOST
+    assert sort("notes", one_left_out, meaning=Stand())[0].rough
 
 
-@pytest.mark.parametrize("second", [down, garbled, cut_off, bare])
-def test_the_first_answer_stands_when_asking_again_gives_nothing_better(second: Way) -> None:
-    got, ai = sort("call", partly, second)
-    assert len(ai.asked) == 2
-    assert got.error is None
-    assert "Basic salary ⟨6⟩" in boxes_of(got)["current_salary"]
+@pytest.mark.parametrize("second", [down, garbled, cut_off, bare, partly])
+@pytest.mark.parametrize("first", [in_order, partly])
+def test_notes_in_doubt_are_never_used_for_want_of_better_ones(first: Way, second: Way) -> None:
+    got, ai = sort("call", first, second)
+    assert (len(ai.asked), got.error, got.sections) == (2, dictation_sort.LOST, [])
     assert got.inputTokens == (1000 if second is down else 2000), "an answer of no use is paid for as well"
-    lost, _ = sort("call", in_order, second)
-    assert (lost.error, lost.sections) == (dictation_sort.LOST, [])
 
 
-def test_the_better_answer_is_used() -> None:
-    assert boxes_of(sort("call", in_order, partly)[0])["rfl"] == NOTED["rfl"]
-    assert boxes_of(sort("call", partly, copied)[0]) == NOTED
+@pytest.mark.parametrize(
+    ("fit", "wrong"),
+    [
+        ((10, 0, 10, 8), False),
+        ((10, 0, 10, 7), True),
+        ((60, 1, 60, 60), True),
+        ((6, 0, 6, 4), True),
+        ((6, 0, 5, 0), False),
+    ],
+)
+def test_eight_of_ten_figures_beside_their_words_are_enough(
+    fit: tuple[int, int, int, int], wrong: bool
+) -> None:
+    assert Fit(*fit).wrong is wrong
 
 
 @pytest.mark.parametrize(
@@ -226,16 +245,20 @@ def test_the_better_answer_is_used() -> None:
         ((1, 1, 1, 0), (1, 0, 1, 1), True),
         ((60, 0, 60, 45), (20, 0, 20, 20), False),
         ((1, 1, 1, 0), (0, 0, 0, 0), False),
+        ((9, 0, 9, 7), (8, 0, 0, 0), False),
     ],
 )
 def test_the_better_of_two_answers(
     first: tuple[int, int, int, int], second: tuple[int, int, int, int], better: bool
 ) -> None:
-    """The higher share, but never one with a figure lost, nor one that left most of the notes out."""
+    """The higher share, but never one with a figure lost, one that left most of the notes out, or one
+    whose figures cannot be compared at all (in another language)."""
     assert Fit(*second).better_than(Fit(*first)) is better
 
 
-@pytest.mark.parametrize(("kind", "seconds", "asks"), [("call", 170, 2), ("call", 190, 1), ("note", 70, 1)])
+@pytest.mark.parametrize(
+    ("kind", "seconds", "asks"), [("call", 55, 2), ("call", 65, 1), ("note", 25, 2), ("note", 35, 1)]
+)
 def test_the_ai_is_asked_again_only_while_the_page_still_waits(
     monkeypatch: pytest.MonkeyPatch, kind: str, seconds: float, asks: int
 ) -> None:
@@ -269,11 +292,14 @@ def test_the_log_has_how_many_figures_and_the_share_alone(caplog: pytest.LogCapt
     with caplog.at_level(logging.INFO, logger=dictation_sort.__name__):
         sort("call", partly, copied)
         sort("call", partly)
+        ai = StandIn(reply({"other": "- Grundgehalt ⟨1⟩"}), [copied])
+        dictation_sort.run(asked_with("call", "Basic ⟨1⟩."), deps(ai))
     said = [{k: v for k, v in r.__dict__.items() if k not in plain} for r in caplog.records]
     known = {"sort_id": SORT, "sections": 4, "call": True, "rough": False, "ok": True}
     assert said == [
         {**known, "answers": 2, "figures": 13, "figures_fit": 1.0},
-        {**known, "answers": 2, "figures": 13, "figures_fit": 0.69},
+        {**known, "answers": 2, "figures": 13, "figures_fit": 0.69, "sections": 0, "ok": False},
+        {**known, "answers": 1, "figures": 1, "figures_fit": None, "sections": 0},
     ]
 
 
@@ -307,7 +333,11 @@ def test_a_code_with_a_character_wrong_is_nobodys(many: int) -> None:
         wrong = {code[:i] + c + code[i + 1 :] for i in range(len(code)) for c in LETTERS + DIGITS + "a01lsx"}
         missing = {code[:i] + code[i + 1 :] for i in range(len(code))}
         twice = {code[:i] + code[i] + code[i:] for i in range(len(code))}
-        assert not (wrong - {code} | missing | twice) & given
+        over = {
+            code[:i] + code[j] + code[i + 1 : j] + code[i] + code[j + 1 :]
+            for i, j in combinations(range(1, len(code)), 2)
+        }
+        assert not (wrong | missing | twice | over) - {code} & given
 
 
 def test_the_examples_in_the_prompts_are_never_a_figure() -> None:
@@ -320,6 +350,7 @@ def test_the_examples_in_the_prompts_are_never_a_figure() -> None:
         assert not re.search(r"⟨\d", system), "nothing to count on from"
         assert "have no order" in system
         assert "every letter and digit" in system
+        assert "their digits say nothing about the numbers" in system
         assert "with the words it was said with" in system
 
 
@@ -342,16 +373,35 @@ def test_a_code_in_other_brackets_or_in_capitals_is_understood(written: str) -> 
 
 
 @pytest.mark.parametrize(
-    "written", ["{}", "RM {}k", "RM{}", "({})", "[{}]", "at {}pm", "\u85aa\u6c34{}\u5143", "⟨{}"]
+    "written",
+    ["{}", "RM {}k", "RM{}", "({})", "[{}]", "at {}pm", "{}km", "{}months", "\u85aa\u6c34{}\u5143", "⟨{}"],
 )
 def test_a_code_without_its_brackets_is_never_guessed(written: str) -> None:
     text = Hidden("Basic ⟨1⟩, car ⟨2⟩.")
-    line = written.format(figures(text.text)[1].strip("⟨⟩"))
-    assert text.back(line) == line
-    assert text.fit(line).lost == 1, "the AI is asked again"
+    code = figures(text.text)[1].strip("⟨⟩")
+    for line in (written.format(code), written.format(code.upper())):
+        assert text.back(line) == line
+        assert text.fit(line).lost == 1, "the AI is asked again"
 
 
-@pytest.mark.parametrize("written", ["⟨j?⟩", "⟨⟩", "⟨amount⟩", "⟨r4, b8⟩", "⟨r4 or b8⟩"])
+def test_digits_are_a_codes_only_beside_the_words_of_its_number() -> None:
+    text = Hidden(CALL)
+    year = figures(text.text)[2].strip("⟨⟩")[1:]
+    assert text.fit(f"- Finance manager since {year}").lost == 1
+    assert text.fit(f"- Finance manager, {year}k").lost == 1
+    said_in_words = (
+        f"- Swims {year} minutes\n- Finance manager for 3 years, 1,{year} people, {year}.5 or 2.{year}"
+    )
+    assert text.fit(said_in_words).lost == 0, "three years is no code: one has two digits or more"
+
+
+def test_a_note_of_one_figure_never_has_a_codes_digits_in_its_place() -> None:
+    ai = StandIn(reply({"other": "- Basic ⟨1⟩k"}), [digits_alone, copied])
+    got = answer(dictation_sort.run(asked_with("note", "Basic is ⟨1⟩k."), deps(ai)))
+    assert (len(ai.asked), got.other) == (2, "- Basic ⟨1⟩k")
+
+
+@pytest.mark.parametrize("written", ["⟨j?⟩", "⟨⟩", "⟨amount⟩", "⟨r93, z45⟩", "⟨r93 or z45⟩", "⟨6⟩", "<6>"])
 def test_a_code_the_ai_was_not_sure_of_is_asked_for_again(written: str) -> None:
     """The real AI wrote "but has only ⟨j?⟩" once: until 1.261.8 the notes would have shown just that."""
     text = Hidden(CALL)
@@ -360,9 +410,9 @@ def test_a_code_the_ai_was_not_sure_of_is_asked_for_again(written: str) -> None:
     assert text.fit(back).lost == 1
 
 
-@pytest.mark.parametrize("own", ["<b>", "a < b > c", "BMW X5", "B2B", "b2b", "f2f", "N95"])
+@pytest.mark.parametrize("own", ["<b>", "a < b > c", "BMW X5", "B2B", "b2b", "f2f", "N95", "Q3", "F16"])
 def test_words_that_look_like_a_code_are_none(own: str) -> None:
-    text = Hidden(CALL)
+    text = Hidden(" ".join(f"⟨{n}⟩" for n in range(1, 65)))  # every code of two digits
     assert text.back(own) == own
     assert text.fit(own).lost == 0
 
@@ -402,17 +452,23 @@ def test_figures_in_malay_and_chinese_notes_stand_beside_their_words(said: str, 
     text = Hidden(said)
     right = text.fit(notes)
     assert (right.figures, right.compared, right.beside) == (12, 12, 12)
-    assert text.fit(counted(notes, "")).doubtful, "the AI is asked again"
+    assert text.fit(counted(notes, "")).wrong, "the AI is asked again"
     assert text.back(copied(notes, text.text)) == notes
+
+
+def test_two_figures_said_together_share_the_words_round_them() -> None:
+    text = Hidden("I expect ⟨1⟩ to ⟨2⟩. Then we moved to Klang, that was in ⟨3⟩.")
+    assert text.fit("- Expects ⟨1⟩ to ⟨2⟩").beside == 2
+    assert text.fit("- Expects ⟨3⟩").beside == 0, "no further than the figure before it"
 
 
 def test_fewer_than_six_figures_are_not_judged() -> None:
     lines = "- Interviews\n" + "\n".join(f"- Klang ⟨{n}⟩" for n in (14, 13, 12, 11, 10))
     fit = Hidden(CALL).fit(lines)
-    assert (fit.compared, fit.beside, fit.doubtful) == (5, 0, False)
+    assert (fit.compared, fit.beside, fit.wrong) == (5, 0, False)
     assert Hidden(CALL).fit(lines + "\n- Klang ⟨9⟩").wrong
 
 
 def test_a_line_that_says_nothing_of_the_call_is_not_held_against_it() -> None:
     fit = Hidden(CALL).fit("\n".join(f"- Vergütung ⟨{n}⟩\n- ⟨{n}⟩" for n in range(1, 16)))
-    assert (fit.figures, fit.compared, fit.doubtful) == (30, 0, False)
+    assert (fit.figures, fit.compared, fit.wrong) == (30, 0, False)
