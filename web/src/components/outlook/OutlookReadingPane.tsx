@@ -15,6 +15,7 @@ import { OutlookMeetingCard } from "./OutlookMeetingCard";
 import { OutlookMessageFrame } from "./OutlookMessageFrame";
 import type { OutlookProfile } from "./OutlookProfileMail";
 import { EmailReactions } from "./EmailReactions";
+import { usePaneBox } from "./usePaneBox";
 
 type Message = Schemas["OutlookMessage"];
 type Folder = Schemas["OutlookMailFolder"];
@@ -73,6 +74,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
   const [reply, setReply] = useState("");
   const [mode, setMode] = useState<"reply" | "replyAll" | null>(null);
   const [notice, setNotice] = useState("");
+  const { root: more, open: moreOpen, setOpen: setMoreOpen } = usePaneBox<HTMLDetailsElement>();
   const draftsReady = folders.some((folder) => folder.kind === "drafts");
   const params = { path: { messageId: message.id } };
   const body = useQuery(outlookBodyQuery(message.id));
@@ -156,9 +158,10 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
           <IconButton label="Reply" icon={<ReplyIcon />} disabled={responding} onClick={() => { startReply(false); }} />
           <IconButton label="Reply all" icon={<ReplyAllIcon />} disabled={responding} onClick={() => { startReply(true); }} />
           {draftsReady && <IconButton label="Forward" icon={<ForwardIcon />} disabled={responding} onClick={forward} />}
-          <details className="outlook-more">
-            <summary className="icon-action" aria-label="More actions" data-tip="More actions"><MoreIcon /></summary>
-            <div className="outlook-move-menu" role="menu" aria-label="More actions">
+          <details ref={more} className="outlook-more" open={moreOpen} onToggle={(e) => { setMoreOpen(e.currentTarget.open); }}>
+            <summary className="icon-action" aria-label="More actions" data-tip={moreOpen ? undefined : "More actions"}
+              onClick={(e) => { e.preventDefault(); setMoreOpen(!moreOpen); }}><MoreIcon /></summary>
+            <div className="outlook-move-menu" role="menu" aria-label="More actions" onClick={() => { setMoreOpen(false); }}>
               <button type="button" role="menuitem" onClick={onThread}><ConversationIcon /> Show the conversation</button>
               {message.webUrl && <a role="menuitem" href={message.webUrl} target="_blank" rel="noreferrer noopener"><OutlookIcon /> Open in Outlook</a>}
             </div>

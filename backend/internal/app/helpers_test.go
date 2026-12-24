@@ -91,7 +91,7 @@ func newLoggedTestApp(t *testing.T, logs io.Writer, overrides ...map[string]stri
 	t.Helper()
 	env := map[string]string{
 		"HP_ENV":                   config.EnvTest,
-		"HP_DATABASE_URL":          testutil.Current.AppURL,
+		"HP_DATABASE_URL":          testutil.Current.AppURL + "&pool_max_conns=4", // many test apps run at once
 		"HP_AUTH_JWT_SECRET":       testutil.JWTSecret,
 		"HP_FILES_DIR":             filesDir,
 		"HP_JOBADDER_TRANSFER_DIR": transferDir,

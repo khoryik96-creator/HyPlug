@@ -1,4 +1,4 @@
-"""What the AI is told to make a fix from, and its answer read (1.207.0; recipes and working pages 1.255.0).
+"""What the AI is told to make a fix from, and its answer read (1.207.0; recipes and working pages 1.264.0).
 
 The page the read failed on as an outline (long lists folded), the places that find nothing now with what each
 finds and expects, how each looked where the read worked, and the places still found there to start from. Only
@@ -9,13 +9,13 @@ companion clicks is never named.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from bs4 import Tag
 
 from ..contracts import CompanionSampleNode
+from ..providers.answers import read_object
 from . import companion_fix_kinds as kinds
 from . import companion_fix_table as table
 from .companion_fix_expect import Value
@@ -48,7 +48,8 @@ A candidate is one of:
   {{"is": css}}, {{"not": css}}, {{"inside": css}}, {{"outside": css}} or {{"has": css}} keeps those that are,
   are not, are in, are not in or hold one; {{"keep": "visible"}};
   {{"text": ["company size"]}} keeps those whose whole text is one of these words of LinkedIn's (lower case),
-  {{"textStarts": [...]}} those beginning with one; never a person's or company's word;
+  {{"textStarts": [...]}} those beginning with one, {{"label": [...]}} those whose whole
+  aria-label is one; never a person's or company's word;
   {{"named": true}} keeps those with a word that is not LinkedIn's; {{"links": "in"}} ("company", "jobs")
   those that are, hold or are in such a link; {{"outer": true}} those in no other kept; {{"nth": 0}} one (-1:
   the last).
@@ -226,12 +227,8 @@ def prompt(
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The fixes in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    got = json.loads(m.group())
-    fixes = got.get("fixes") if isinstance(got, dict) else None
+    """The fixes in the AI's answer."""
+    fixes = read_object(text, "fixes").get("fixes")
     if not isinstance(fixes, dict):
         raise TypeError("no fixes")
     return fixes

@@ -28,7 +28,15 @@ func (h *HTTP) SearchJobadderPeople(ctx context.Context, req api.SearchJobadderP
 	if req.Params.Show != nil {
 		show = string(*req.Params.Show)
 	}
-	found, next, err := h.svc.List(ctx, authz.MustFromContext(ctx), q, show, after, limit)
+	p := authz.MustFromContext(ctx)
+	var found []Shown
+	var next *int
+	var err error
+	if req.Params.CandidateId != nil {
+		found, err = h.svc.RecordsOf(ctx, p, *req.Params.CandidateId)
+	} else {
+		found, next, err = h.svc.List(ctx, p, q, show, after, limit)
+	}
 	if err != nil {
 		return nil, err
 	}

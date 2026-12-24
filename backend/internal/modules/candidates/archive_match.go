@@ -4,9 +4,10 @@ package candidates
 // (1.205.0), before anyone brings them in: the one duplicate check's rules,
 // a page of them at a time (three queries, whatever the page's size). The
 // same email (either of a candidate's two) or LinkedIn profile is the same
-// person; the same phone number is when the names agree too, and only a
-// possible match when they do not. Only candidates the user may see are
-// named (row-level security); nothing is locked or written.
+// person unless the name is clearly another; the same phone number is when
+// the names agree. Any of them with another name is only a possible match.
+// Only candidates the user may see are named (row-level security); nothing is
+// locked or written.
 
 import (
 	"context"
@@ -19,17 +20,17 @@ import (
 
 // Looking is someone of an archive, as the check reads them.
 type Looking struct {
-	FirstName, LastName string
-	Emails              []string // any case
-	Phones              []string // any common format; read in the agency's country
-	LinkedinProfile     string   // app_linkedin_profile's key ("" none)
+	Name            string   // as far as it is a person's ("" not)
+	Emails          []string // any case
+	Phones          []string // any common format; read in the agency's country
+	LinkedinProfile string   // app_linkedin_profile's key ("" none)
 }
 
 // ArchiveMatch is the candidate someone already is (ID "" for no one).
 type ArchiveMatch struct {
 	ID, Name string
 	By       string // ByEmail, ByLinkedin or ByPhone
-	Possible bool   // only the same phone, with another name
+	Possible bool   // they have another name
 }
 
 type known struct{ id, first, last string }
@@ -94,34 +95,40 @@ func (m *Module) ArchiveMatches(ctx context.Context, tx pgx.Tx, people []Looking
 	return out, nil
 }
 
-// archiveMatch is who one person is, by the rules' order: email, LinkedIn,
-// phone and name, then phone alone (possible).
+// archiveMatch is who one person is, by the rules' order (whoArchived):
+// email, LinkedIn, phone; else whoever has one of them and another name
+// (possible).
 func (s *Service) archiveMatch(p Looking, byEmail, byProfile map[string]known, byPhone map[string][]known) ArchiveMatch {
-	named := func(k known, by string, possible bool) ArchiveMatch {
-		return ArchiveMatch{ID: k.id, Name: FullName(Profile{FirstName: k.first, LastName: k.last}), By: by, Possible: possible}
+	var possible ArchiveMatch
+	is := func(k known, by string) (ArchiveMatch, bool) {
+		m := ArchiveMatch{ID: k.id, Name: FullName(Profile{FirstName: k.first, LastName: k.last}), By: by}
+		if theirs := knownAs(k.first, k.last); SameName(p.Name, theirs) || (by != ByPhone && !AnotherName(p.Name, theirs)) {
+			return m, true
+		}
+		if possible.ID == "" {
+			possible = m
+			possible.Possible = true
+		}
+		return m, false
 	}
 	for _, e := range lowerEmails(p.Emails) {
 		if k, ok := byEmail[e]; ok {
-			return named(k, ByEmail, false)
+			if m, ok := is(k, ByEmail); ok {
+				return m
+			}
 		}
 	}
 	if k, ok := byProfile[p.LinkedinProfile]; ok && p.LinkedinProfile != "" {
-		return named(k, ByLinkedin, false)
+		if m, ok := is(k, ByLinkedin); ok {
+			return m
+		}
 	}
-	name := FullName(Profile{FirstName: p.FirstName, LastName: p.LastName})
-	var possible *known
 	for _, ph := range s.readPhones(p.Phones) {
 		for _, k := range byPhone[ph] {
-			if SameName(name, k.first+" "+k.last) {
-				return named(k, ByPhone, false)
-			}
-			if possible == nil {
-				possible = &k
+			if m, ok := is(k, ByPhone); ok {
+				return m
 			}
 		}
 	}
-	if possible != nil {
-		return named(*possible, ByPhone, true)
-	}
-	return ArchiveMatch{}
+	return possible
 }

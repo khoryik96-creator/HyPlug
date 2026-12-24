@@ -1,6 +1,6 @@
 package app_test
 
-// LinkedIn healing (1.255.0): what holds HyPlug back (the agency's choice, a
+// LinkedIn healing (1.264.0): what holds HyPlug back (the agency's choice, a
 // fix not sure enough, a place only an owner may change, older companions),
 // what it never serves, and the pages it keeps.
 
@@ -272,7 +272,7 @@ func TestAReportWithEveryFieldACompanionSendsIsTakenWhole(t *testing.T) {
 	assert.Equal(t, []string{"failed", "rescued", "worked"}, kinds, "each page is kept")
 }
 
-// Before 1.255.0 a fix could change what the companion clicks (the messages'
+// Before 1.264.0 a fix could change what the companion clicks (the messages'
 // Download button): such a fix is no longer served, and is set aside.
 func TestAnEarlierFixOfWhatTheCompanionClicksIsNoLongerUsed(t *testing.T) {
 	t.Parallel()

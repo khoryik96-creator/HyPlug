@@ -88,7 +88,12 @@ func TestAFixMayOnlyGiveAPlaceWhatTheCompanionTakes(t *testing.T) {
 
 func TestFixPlacesAreThoseTheReadLookedForButNeverWhatIsClickedOrAbsentByDesign(t *testing.T) {
 	f := serversFile(t)
-	assert.Equal(t, []string{"hr.card"}, FixPlaces(f, "people_search", []string{"access.captcha", "hr.card", "hr.toolbar", "unknown.place"}))
+	assert.Equal(t, []string{"job.workspace"}, FixPlaces(f, "job_ad", []string{"access.captcha", "job.verified", "job.workspace", "unknown.place"}))
+	inside := FixPlaces(f, "job_ad", []string{"job.panel", "access.captcha"})
+	for _, key := range []string{"job.panel", "job.title", "job.company", "job.location", "job.description"} {
+		assert.Contains(t, inside, key, "the panel is gone: what is read in it was never looked for")
+	}
+	assert.NotContains(t, inside, "job.about", "found elsewhere, and not looked for")
 	all := FixPlaces(f, "people_search", nil)
 	assert.Contains(t, all, "hr.person.link", "an older companion's sample says none: the read's own")
 	assert.NotContains(t, all, "hr.toolbar")

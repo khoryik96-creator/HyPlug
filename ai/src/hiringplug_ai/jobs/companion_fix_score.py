@@ -1,4 +1,4 @@
-"""Candidates for a broken place, tried on every page sample and scored (1.255.0).
+"""Candidates for a broken place, tried on every page sample and scored (1.264.0).
 
 - A page the read failed or was rescued on passes when the value finds the right kind of thing there
   (companion_fix_expect), and on a rescued one what the rescue read.
@@ -16,10 +16,8 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
 from typing import Any
 
 from bs4 import Tag
@@ -32,121 +30,25 @@ from .companion_fix_expect import (
     Read,
     Value,
     agrees,
+    asked,
     by_selectors,
+    names_another,
+    outermost,
     problem,
     read_value,
     says_the_same,
 )
-from .companion_fix_page import MAX_LIST, Page, norm, readable, real
+from .companion_fix_page import MAX_LIST, Page, norm
+from .companion_fix_scored import Fact, Scored, labels_of, unusable
 
-HIGH, MEDIUM = "high", "medium"
 MIXED = 4  # the best candidates tried together, when none is right on every page
+TOO_LITTLE = "it found a part of the page holding far less than where the read worked"
+NO_LINK = "it found a part of each result, not the result with its link"
+OTHER_LINK = "it found the link to something else"
+OTHER_LINE = "it found another line of each result"
+MORE = "the page has more results than it found"
+OUTSIDE = "it found it outside the part of the page it is looked for in"
 OTHER_FACTS = "it found other facts than their labels say"
-ONLY_A_SAMPLE = "it looked for a word or number only the page sample has"
-TELLS = frozenset(
-    {"labels", "link", "date", "starts"}
-)  # what a place expects that a wrong thing would not pass
-
-STABLE = re.compile(r"\[\s*(?:data-|componentkey|aria-|role|id\b|placeholder|name\b|href)", re.IGNORECASE)
-_CLASS = re.compile(r"\.(-?[A-Za-z_][\w-]*)")
-
-
-def generated(selector: str) -> bool:
-    """Whether it stands on a class name LinkedIn's build makes up ("b9rkva"): its next release changes it."""
-    plain = re.sub(r"\[[^\]]*\]", "", selector)
-    return any(
-        (re.search(r"\d", c) and re.search("[A-Za-z]", c) and not re.search("[-_]", c))
-        or (len(c) <= 8 and not re.search("[-_]", c) and not re.search("[aeiou]", c.lower()))
-        or re.search(r"(?:^|[-_])(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{5,}$", c)
-        for c in _CLASS.findall(plain)
-    )
-
-
-def stability(value: Value) -> float:
-    """How likely it is to outlive LinkedIn's next change: words and named marks, not places in a list."""
-    score = 0.0
-    for r in value.get("recipes", ()):
-        steps = [*r["steps"], *r.get("value", ())]
-        score += 6 * any("text" in s or "textStarts" in s for s in steps) - len(steps)
-        score -= 3 * sum(s.get("nth", 0) not in (0, -1) for s in steps)
-    sels = [
-        *value.get("selectors", ()),
-        *(s for r in value.get("recipes", ()) for s in recipe.selectors_in(r)),
-    ]
-    for s in sels:
-        score += 5 * bool(STABLE.search(s)) - 15 * generated(s)
-        score -= 3 * s.count(":nth-") + len(re.findall(r"[ >+~]+", re.sub(r"\[[^\]]*\]", "", s).strip()))
-    return score / max(1, len(value.get("recipes", ())) or len(sels))
-
-
-@dataclass(frozen=True)
-class Fact:
-    """What a label's value looks like in a sample: LinkedIn's words in it, whether it is a web address."""
-
-    words: frozenset[str]
-    address: bool
-
-    @classmethod
-    def of(cls, value: Tag) -> Fact:
-        words = norm(value).split()
-        return cls(frozenset(w for w in words if w in table.WORDS), len(words) == 1 and "#" in words[0])
-
-    def common(self, other: Fact) -> Fact:
-        return Fact(self.words & other.words, self.address and other.address)
-
-
-@dataclass
-class Scored:
-    """A candidate tried on every page: what would be served (value), how it did, and what was wrong."""
-
-    key: str
-    value: Value
-    new: list[Any]  # its new selectors or recipes
-    source: str  # ai or seed
-    results: list[dict[str, Any]] = field(default_factory=list)
-    problems: Counter[str] = field(default_factory=Counter)
-    refused: str = ""  # why it may never be proposed
-    primary: bool | None = None  # right on the page the fix was asked for (None: not said)
-    found: int = 0
-    confirmed: int = 0  # pages where it finds, by itself, what was read there
-
-    def tried(self, *, passed: bool, worked: bool) -> int:
-        return sum(r["passed"] is passed and (r["kind"] == "worked") is worked for r in self.results)
-
-    @property
-    def fits(self) -> bool:
-        """Whether it may be proposed: right on the page asked for and most that fail, never harmful."""
-        right, wrong = self.tried(passed=True, worked=False), self.tried(passed=False, worked=False)
-        bad = self.refused or self.primary is False or self.tried(passed=False, worked=True)
-        return not bad and right > 0 and right >= wrong
-
-    @property
-    def confidence(self) -> str:
-        parts = [s for p in self.new for s in (recipe.selectors_in(p) if isinstance(p, dict) else [p])]
-        sure = (
-            self.fits
-            and self.tried(passed=True, worked=False) >= 2
-            and not self.tried(passed=False, worked=False)
-            and self.tried(passed=True, worked=True) > 0
-            and (self.confirmed > 0 or TELLS & set(table.place(self.key).get("expect", {})))
-            and not any(generated(s) for s in parts)
-        )
-        return HIGH if sure else MEDIUM
-
-    def why(self) -> str:
-        """What was wrong with it, in plain words."""
-        return self.refused or next((w for w, _ in self.problems.most_common(1)), "no page could say")
-
-    @property
-    def rank(self) -> tuple[bool, bool, float]:
-        right, wrong = self.tried(passed=True, worked=False), self.tried(passed=False, worked=False)
-        share = right / max(1, right + wrong)
-        size = sum(len(str(p)) for p in self.new)
-        points = 100 * share + 10 * min(self.confirmed, 3) + stability(self._mine()) - size / 50
-        return self.fits, self.confidence == HIGH, points
-
-    def _mine(self) -> Value:
-        return {next(iter(self.value)): self.new}
 
 
 class Readings:
@@ -156,15 +58,48 @@ class Readings:
         self.pages = pages
         self.current = current
         self._cards: dict[tuple[str, str], list[Tag]] = {}
-        self._places: dict[tuple[str, str], list[Tag]] = {}
+        self._distrust()
+        # Places inside one that is gone: the read never came to look for them there.
+        self._hidden = {
+            (page.id, key)
+            for page in pages
+            for key in table.PLACES
+            if page.kind != "worked" and not page.looked(key) and self._in_a_gone_one(page, key)
+        }
+
+    def _distrust(self) -> None:
+        """Forgets what a rescue read that does not say what the read asked for ({{company}}), as the pages it
+        worked on do: another company's name, standing first on the page."""
+        for page in self.pages:
+            if page.kind == "rescued":
+                page.found = {k: v for k, v in page.found.items() if not self.another(page, k, page.truth(k))}
+
+    def another(self, page: Page, key: str, els: Sequence[Tag]) -> bool:
+        """Whether what was found is someone else's: not the company asked for, which it said where the read
+        worked and which the page names elsewhere."""
+        place = table.place(key)
+        if place.get("mode") != "first" or place.get("scope") or key in kinds.PARENTS:
+            return False
+        read = [el for p in self.pages if p.kind == "worked" for el in p.truth(key)[:1]]
+        return names_another(els, asked(read), page)
+
+    def _in_a_gone_one(self, page: Page, key: str) -> bool:
+        scope = str(table.place(key).get("scope") or "")
+        if not scope or scope not in self.current:
+            return False
+        return (page.looked(scope) and self.works(page, scope) is False) or self._in_a_gone_one(page, scope)
+
+    def looked(self, page: Page, key: str) -> bool:
+        """Whether the read looked for the place there, or would have in one that is gone."""
+        return page.looked(key) or (page.id, key) in self._hidden
 
     def selectors(self, key: str) -> list[str]:
         return [s for v in self.current.get(key, ()) for s in v.get("selectors", ())]
 
     def cards(self, page: Page, key: str) -> list[Tag] | None:
-        """The results a place is looked for in, as the pages read them now (None: it is in none)."""
+        """The results a place is looked for in, as the pages read them now (None: in none, or not said)."""
         scope = str(table.place(key).get("scope") or "")
-        if key not in kinds.PARENTS and not scope:
+        if key not in kinds.PARENTS and scope not in self.current:
             return None
         parents = kinds.PARENTS.get(key) or (scope,)
         at = (page.id, parents[0])
@@ -180,6 +115,9 @@ class Readings:
         for v in values:
             within = cards if v.get("recipes") or key in kinds.PARENTS else None
             got = read_value(page, key, v, within, self.selectors(key))
+            if got.right and cards and v.get("selectors") and key not in kinds.PARENTS:
+                inside = [el for el in got.els if any(p is c for p in el.parents for c in cards)]
+                got = Read(inside, len(inside), "" if inside else OUTSIDE)
             if got.right:
                 return got
             wrong = got if wrong.nothing else wrong
@@ -195,28 +133,53 @@ class Readings:
                 {"recipes": [r for r in v["recipes"] if r not in generic]} if v.get("recipes") else v
                 for v in values
             ]
-        return self.read(page, key, values)
+        got = self.read(page, key, values)
+        if page.kind != "worked" and got.right and self.another(page, key, got.els):
+            return Read(got.els, got.count, ELSE)
+        return got
 
     def _blind(self, page: Page, key: str, values: Iterable[Value]) -> bool:
         """Whether the page cannot say: the values' steps start from a result, and it has none."""
-        return self.cards(page, key) == [] and any(v.get("recipes") for v in values)
+        return self.cards(page, key) == [] and (
+            key not in kinds.PARENTS or any(v.get("recipes") for v in values)
+        )
 
     def works(self, page: Page, key: str) -> bool | None:
         """Whether the place is still found there; None when the page cannot say (cut, or no results)."""
-        if self._blind(page, key, self.current.get(key, ())):
+        values = self.current.get(key, ())
+        if self._blind(page, key, values) and any(v.get("recipes") for v in values):
             return None
         got = self.now(page, key)
-        if got.right:
-            return True
+        if got.right or got.wrong == ELSE:
+            return got.right and not self._unread(page, key, got.els)
         old = self.selectors(key)
         if any(not problem(key, el, old) for el in page.select(old) or ()):
             return True
         return None if page.cut and got.nothing else False
 
+    def _unread(self, page: Page, key: str, found: Sequence[Tag]) -> bool:
+        """Whether a page the read failed on shows more results than the place (or its like) finds there: more
+        links to what each result linked to where it worked, outside those found, than there are of them."""
+        if page.kind != "failed" or kinds.kind_of(key) != "card":
+            return False
+        like = kinds.alike(key)
+        cards = [*found, *(el for k in like for el in (self.now(page, k).els or page.seen(k)))]
+        into = {id(p) for card in cards for p in (card, *card.find_all(True))}
+        return any(
+            len([a for a in page.main_links() if id(a) not in into and recipe.links_to(a, kind)]) > len(cards)
+            for kind in self._linked(key)
+        )
+
+    def _linked(self, key: str) -> list[str]:
+        """The kinds of LinkedIn page that everything the place found where the read worked is a link to."""
+        read = [el for p in self.pages if p.kind == "worked" for el in self._truth(p, key)]
+        said = recipe.holds_link if kinds.kind_of(key) == "card" else recipe.links_to
+        return [kind for kind in recipe.LINKS if read and all(said(el, kind) for el in read)]
+
     def broken(self, key: str) -> bool:
         """Whether a fix should be made for the place: gone from the page asked for, or from most that fail;
         not one that the read does without on every page it worked on."""
-        failing = [p for p in self.pages if p.kind != "worked" and p.looked(key)]
+        failing = [p for p in self.pages if p.kind != "worked" and self.looked(p, key)]
         gone = [p for p in failing if self.works(p, key) is False]
         if not gone or not (gone[0].primary or 2 * len(gone) > len(failing)):
             return False
@@ -250,11 +213,11 @@ class Readings:
             got = by_selectors(page, key, [selector], cards, old)
             truth = self._truth(page, key)
             if page.kind == "worked":
-                if got.right and truth and not agrees(key, got.els, truth):
+                if got.right and truth and not self._agrees(page, key, got.els, truth):
                     return ELSE
             elif got.right and (not truth or agrees(key, got.els, truth)):
                 helps = True
-            elif not got.nothing and page.looked(key):
+            elif not got.nothing and self.looked(page, key):
                 return got.wrong or ELSE
         return "" if helps else Read().wrong
 
@@ -269,7 +232,7 @@ class Readings:
                 problems[why] += 1
             else:
                 keep.append(s)
-        failing = [p for p in self.pages if p.kind != "worked" and p.looked(key)]
+        failing = [p for p in self.pages if p.kind != "worked" and self.looked(p, key)]
 
         def reads(s: str) -> list[Read]:
             return [by_selectors(p, key, [s], (), old) for p in failing]
@@ -316,15 +279,17 @@ class Readings:
 
     def _on(self, page: Page, key: str, value: Value) -> tuple[bool | None, int, str]:
         """How a value does on a page: passed (None: the page cannot say), how many, what was wrong."""
-        if self._blind(page, key, [value]) or not page.looked(key):
+        if self._blind(page, key, [value]) or not self.looked(page, key):
             return None, 0, ""
         truth, alone = self._truth(page, key), self.read(page, key, [value])
         if page.kind != "worked":
             now = self.now(page, key)
+            if now.right and self._unread(page, key, now.els):
+                now = Read(now.els, now.count, MORE)
             truth = truth or (now.els if now.right else [])
             if alone.nothing and (page.cut or (now.right and value.get("recipes"))):
                 return None, 0, ""
-            if alone.right and (else_ := self._else(key, alone.els, truth)):
+            if alone.right and (else_ := self._else(page, key, alone.els, truth)):
                 return False, alone.count, else_
             # Still found there without it: nothing to learn, as long as it does no harm.
             return None if alone.right and now.right else alone.right, alone.count, alone.wrong
@@ -332,8 +297,16 @@ class Readings:
             return None, 0, ""
         after = self._after(key, value)
         got = self.read(page, key, [value, *after]) if after else alone
-        same = got.right and agrees(key, got.els, truth)
+        same = got.right and self._agrees(page, key, got.els, truth)
         return same, got.count, "" if same else ELSE
+
+    def _agrees(self, page: Page, key: str, els: Sequence[Tag], truth: Sequence[Tag]) -> bool:
+        """Whether it finds on a page that worked what was read there, or with it the results its like found
+        (two places find a people search's cards, each its own part of them)."""
+        if agrees(key, els, truth):
+            return True
+        alike = [el for k in kinds.alike(key) for el in page.truth(k)]
+        return bool(alike) and agrees(key, els, list({id(el): el for el in (*truth, *alike)}.values()))
 
     def _facts(self, key: str) -> dict[str, Fact]:
         """What each label's value looked like on the pages the facts were read on."""
@@ -341,15 +314,75 @@ class Readings:
         for page in self.pages:
             truth = self._truth(page, key)
             for label, value in zip(truth[::2], truth[1::2], strict=False):
-                got, name = Fact.of(value), norm(label)
+                got, name = Fact.of(value), recipe.label_of(label, labels_of(key))
                 out[name] = out[name].common(got) if name in out else got
         return out
 
-    def _else(self, key: str, els: Sequence[Tag], truth: Sequence[Tag]) -> str:
+    def _else(self, page: Page, key: str, els: Sequence[Tag], truth: Sequence[Tag]) -> str:
         """Why what a value found where the read failed is not what the place finds ("": it is)."""
-        if truth and not agrees(key, els, truth):
+        if (truth and not agrees(key, els, truth)) or self.another(page, key, els):
             return ELSE
+        if kinds.kind_of(key) == "region" and self._too_little(key, els):
+            return TOO_LITTLE
+        if other := self._other_link(key, els):
+            return other
+        if self._another_line(page, key, els):
+            return OTHER_LINE
+        if self._unread(page, key, els):
+            return MORE
         return OTHER_FACTS if self._mixed_up(key, els) else ""
+
+    def _too_little(self, key: str, els: Sequence[Tag]) -> bool:
+        """Whether a part of the page holds far less than the place did where the read worked: none of the
+        words of LinkedIn's it had on every page and not half as much, or, with none to tell, hardly any."""
+        read = [
+            part
+            for p in self.pages
+            if p.kind == "worked" and (part := outermost(key, self._truth(p, key))[:1])
+        ]
+        if not read:
+            return False
+        most = max(len(norm(el).split()) for el in els)
+        least = min(len(norm(part[0]).split()) for part in read)
+        said = set[str].intersection(
+            *({t for el in part[0].find_all(True) if table.phrase(t := norm(el))} for part in read)
+        )
+        if said:
+            held = {norm(d) for el in els for d in (el, *el.find_all(True))}
+            return not said & held and 2 * most < least
+        return 5 * most < least
+
+    def _other_link(self, key: str, els: Sequence[Tag]) -> str:
+        """Why what was found is not what holds the place's links: a line of a result taken for the result it
+        is in, or an employer's link for the job's ("": it is; a link LinkedIn took away is no other one)."""
+        want = self._linked(key)
+        if kinds.kind_of(key) == "card":
+            return "" if all(recipe.holds_link(el, kind) for kind in want for el in els) else NO_LINK
+        others = [kind for kind in recipe.LINKS if kind not in want]
+        for el in els if want else ():
+            if not any(recipe.links_to(el, k) for k in want) and any(recipe.links_to(el, k) for k in others):
+                return OTHER_LINK
+        return ""
+
+    def _another_line(self, page: Page, key: str, els: Sequence[Tag]) -> bool:
+        """Whether a line of each result is another of its lines (its town for its company): it holds a link
+        that only that other one had where the read worked, or none, where each result still shows the
+        place's own link in words elsewhere."""
+        group = kinds.PARENTS.get(key)
+        if not group or not any(self._truth(p, key) for p in self.pages if p.kind == "worked"):
+            return False
+        mine = self._linked(key)
+        theirs = {kind for k, g in kinds.PARENTS.items() if g == group for kind in self._linked(k)}
+        inside = {id(d) for el in els for d in (el, *el.find_all(True))}
+        held = [d for el in els for d in (el, *el.find_all(True)) if d.name == "a"]
+        if any(recipe.links_to(a, kind) for kind in theirs.difference(mine) for a in held):
+            return True
+        elsewhere = [a for a in page.main_links() if id(a) not in inside and norm(a)]
+        return any(
+            not any(recipe.links_to(el, kind) for el in els)
+            and sum(recipe.links_to(a, kind) for a in elsewhere) >= len(els)
+            for kind in mine
+        )
 
     def _mixed_up(self, key: str, els: Sequence[Tag]) -> bool:
         """Whether a label got another's value (the next one's, say): a company size without "employees", an
@@ -358,8 +391,9 @@ class Readings:
             return False
         known = self._facts(key)
         for label, value in zip(els[::2], els[1::2], strict=False):
-            got, mine = Fact.of(value), known.get(norm(label))
-            others = {w for name, fact in known.items() if name != norm(label) for w in fact.words}
+            said = recipe.label_of(label, labels_of(key))
+            got, mine = Fact.of(value), known.get(said)
+            others = {w for name, fact in known.items() if name != said for w in fact.words}
             if mine and (not mine.words <= got.words or (mine.address and not got.address)):
                 return True
             if got.words & (others - (mine.words if mine else set())):
@@ -373,7 +407,7 @@ class Readings:
         read = 0
         for page in self.pages:
             truth = self._truth(page, key)
-            if self._blind(page, key, [mine]) or not page.looked(key):
+            if self._blind(page, key, [mine]) or not self.looked(page, key):
                 continue
             got = self.read(page, key, [mine])
             if got.right:
@@ -396,26 +430,3 @@ class Readings:
             both = self.score(top.key, new, "ai" if "ai" in (top.source, other.source) else "seed")
             top = max(top, both, key=lambda c: c.rank)
         return top if top.fits else None
-
-
-def _bad_recipe(key: str, given: object) -> str:
-    why = recipe.valid(given, pairs=table.place(key).get("mode") == "pairs")
-    if why or not isinstance(given, dict):
-        return f"its steps break the rules ({why})"
-    return "" if all(real(s) for s in recipe.selectors_in(given)) else ONLY_A_SAMPLE
-
-
-def unusable(key: str, new: Sequence[Any]) -> str:
-    """Why the companion would not take a candidate for the place at all ("": it would)."""
-    mode = table.place(key).get("mode", "all")
-    if not new or table.pinned(key):
-        return "it was no list of selectors or recipes"
-    if isinstance(new[0], dict):
-        if mode not in ("first", "pairs") or len(new) > recipe.MAX_RECIPES:
-            return "it gave steps for a place found by selectors only"
-        return next((why for r in new if (why := _bad_recipe(key, r))), "")
-    if mode == "pairs":
-        return "it gave selectors for a place read by its labels"
-    if not all(readable(s) for s in new):
-        return "it gave a selector the companion does not take"
-    return "" if all(real(s) for s in new) else ONLY_A_SAMPLE

@@ -102,8 +102,12 @@ func claimAIJobOfKind(t *testing.T, conn *pgx.Conn, tenantID string, kind api.Jo
 	claimLock.Lock()
 	defer claimLock.Unlock()
 	ctx := context.Background()
+	// Only the one claimed goes to the front. The tenant's others of this kind
+	// left there too would be claimed first by another test, which puts them
+	// back; a look at what still waits in that moment finds nothing.
 	tag, err := testutil.Current.Admin.Exec(ctx, `UPDATE job SET run_after = now() - interval '1 hour', priority = 1
-		WHERE queue = 'ai' AND status = 'pending' AND kind = $1 AND tenant_id = $2`, string(kind), tenantID)
+		WHERE id = (SELECT id FROM job WHERE queue = 'ai' AND status = 'pending' AND kind = $1 AND tenant_id = $2
+			ORDER BY priority, run_after, id LIMIT 1)`, string(kind), tenantID)
 	require.NoError(t, err)
 	if tag.RowsAffected() == 0 {
 		return claimedJob{}, false

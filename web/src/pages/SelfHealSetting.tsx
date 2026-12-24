@@ -1,4 +1,4 @@
-// Settings › LinkedIn companion › "When LinkedIn changes a page" (1.255.0):
+// Settings › LinkedIn companion › "When LinkedIn changes a page" (1.264.0):
 // how far HyPlug goes by itself, chosen by an owner or admin. By default it
 // tries a sure fix by itself and keeps it only when the reads work again.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

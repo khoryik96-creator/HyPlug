@@ -1,4 +1,4 @@
-"""Candidates made without the AI (1.255.0). Which element a place's thing is:
+"""Candidates made without the AI (1.264.0). Which element a place's thing is:
 
 - on a page a generic recipe rescued, or one the read worked on: the one its sample says was read;
 - on a page the read failed on: the one that says what was read on those others (the company the read asked
@@ -26,7 +26,7 @@ from . import companion_fix_recipe as recipe
 from . import companion_fix_table as table
 from .companion_fix_expect import ASIDE, says_the_same
 from .companion_fix_page import Page, norm, readable, real
-from .companion_fix_score import generated
+from .companion_fix_scored import generated
 
 MOST = 24  # candidates tried for a place (the best few are kept by their score)
 MOST_ALIKE = 14  # of them, made from the pages the read failed on
@@ -116,6 +116,14 @@ def _known(key: str) -> list[str]:
     return labels
 
 
+def _inside(label: Tag, value: Tag, known: list[str]) -> Iterator[Candidate]:
+    """How to read parts labelled only for a screen reader, each holding its value."""
+    for find in dict.fromkeys([_quoted("role", str(label.get("role") or "")) or label.name, label.name]):
+        head = [{"find": f"{find}[aria-label]"}, {"label": known}, VISIBLE, {"outside": ASIDE}]
+        way = [{"find": value.name}, VISIBLE, {"nth": 0}]
+        yield [{"v": 1, "from": "main", "steps": head, "value": way}]
+
+
 def _ways(label: str, value: str, known: list[str]) -> Iterator[Candidate]:
     """How to read labels and their values, drawn as these elements."""
     head = [{"find": label}, {"text": known}, VISIBLE, {"outside": ASIDE}]
@@ -123,6 +131,7 @@ def _ways(label: str, value: str, known: list[str]) -> Iterator[Candidate]:
         [{"next": value}],
         [{"part": 3}, {"next": value}, {"nth": 0}],
         [{"part": 3}, {"next": "*"}, {"find": value}, VISIBLE, {"nth": 0}],
+        [{"part": 4}, {"next": "*"}, {"find": value}, VISIBLE, {"nth": 0}],
     ):
         yield [{"v": 1, "from": "main", "steps": head, "value": way}]
 
@@ -133,6 +142,9 @@ def _pairs(page: Page, key: str) -> Iterator[Candidate]:
     for label, value in zip(truth[::2], truth[1::2], strict=False):
         if norm(label) in known:
             yield from _ways(label.name, value.name, known)
+            return
+        if recipe.labelled(label) in known:
+            yield from _inside(label, value, known)
             return
 
 
@@ -160,6 +172,11 @@ def _labelled(page: Page, key: str) -> Iterator[Candidate]:
             drawn[label.name, value.name] += 1
     for (label_tag, value_tag), _ in drawn.most_common(2):
         yield from _ways(label_tag, value_tag, known)
+    for value in said:
+        around = next((p for p in _around(value, None) if recipe.labelled(p) in known), None)
+        if around is not None:
+            yield from _inside(around, value, known)
+            return
 
 
 def _alike(page: Page, read: Sequence[Tag]) -> list[Tag]:

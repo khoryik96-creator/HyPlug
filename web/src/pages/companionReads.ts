@@ -40,7 +40,7 @@ const PART: Record<string, string> = {
   facts: "facts (industry, size, website)",
 };
 
-/** Places read by steps (1.255.0) whose own parts say little. */
+/** Places read by steps (1.264.0) whose own parts say little. */
 const WHOLE: Record<string, string> = {
   "hr.person.first": "Find HR first line of a result", "hr.person.link": "Find HR link to the person's profile",
   "hr.person.name": "Find HR person's name", "hr.person.title": "Find HR person's title", "hr.person.place": "Find HR person's place",

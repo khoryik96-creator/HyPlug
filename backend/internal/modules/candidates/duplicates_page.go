@@ -36,7 +36,7 @@ type DuplicatePair struct {
 }
 
 // Duplicates returns the pairs of candidates the user may see who look like
-// one person (CandidateDuplicatePairs), newest first.
+// one person (CandidateDuplicatePairs), the surest first.
 func (s *Service) Duplicates(ctx context.Context, p authz.Principal) ([]DuplicatePair, error) {
 	out := []DuplicatePair{}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {

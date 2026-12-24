@@ -1,6 +1,6 @@
 package companion
 
-// What each place on LinkedIn's pages is (1.255.0), beside where it is: the
+// What each place on LinkedIn's pages is (1.264.0), beside where it is: the
 // same data as the companion's linkedinplaces.js, shipped in
 // pagelocations.json (places, recipes and reads; a test on the companion's
 // side keeps them equal). It says which places a fix may change, and which
@@ -170,19 +170,33 @@ func (f PageLocations) CheckValue(key string, v PlaceValue) string {
 
 // FixPlaces are the places a fix may change for a read: those its samples say
 // it looked for among the read's own (all of the read's own when none says),
-// never one that chooses what the companion clicks, nor one that may well be
+// and those found inside one it looked for (a panel LinkedIn renamed hides
+// that it renamed the name in it too: the read never came to look), never one that chooses what the companion clicks, nor one that may well be
 // absent on a page that works; in the file's order. A read whose sample
 // looked for none of its own places has none: LinkedIn changed something only
 // the companion's code can follow.
 func FixPlaces(file PageLocations, read string, looked []string) []string {
 	var out []string
 	for _, k := range file.Reads[read] {
-		if file.Pinned(k) || file.Places[k].Optional || (len(looked) > 0 && !slices.Contains(looked, k)) || slices.Contains(out, k) {
+		if file.Pinned(k) || file.Places[k].Optional || (len(looked) > 0 && !file.within(k, looked)) || slices.Contains(out, k) {
 			continue
 		}
 		out = append(out, k)
 	}
 	return out[:min(len(out), maxSampleKeys)]
+}
+
+// within reports whether a place is one of these or found inside one of them.
+func (f PageLocations) within(key string, these []string) bool {
+	for range len(f.Places) { // never round and round, whatever the file says
+		if slices.Contains(these, key) {
+			return true
+		}
+		if key = f.Places[key].Scope; key == "" {
+			return false
+		}
+	}
+	return false
 }
 
 // FixableReads are the reads with a place a fix may change, in order: those

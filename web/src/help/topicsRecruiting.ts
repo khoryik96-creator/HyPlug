@@ -4,6 +4,7 @@
 import type { HelpTopic } from "./help";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
+import { PROFILE_HELP } from "./topicsProfile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
   {
@@ -129,23 +130,17 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
   {
     id: "candidate-page",
     title: "A candidate's page and CVs",
-    summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call notice period interview job description jd beside",
+    summary: "Status, work rights, details and tags, CVs, reading details from a CV, formatted and blind CVs.",
+    words: "profile details tag tags source industry industries specialization skill skills certification certifications edit profile cv files format formatted blind cv studio alignment justified paragraphs summary compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage screening call update call record recording end notice period interview job description jd beside",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
-      {
-        heading: "The card",
-        points: [
-          "The banner is coloured by the candidate's status: looking out, passive, not looking or placed. Click a status to change it. The stripe on the right shows their work rights (Local, PR, Spousal / RP-T, Needs pass, Not known); click to change.",
-          "Under the name: the jobs they are on now (job · client, stage, days in it, red after 14, the next interview booked), two at most (+ more opens Jobs; a job opens its pipeline), then the last contact: what, when and by whom.",
-          "Click an email or phone number to copy it. A second email or number goes in Alternate email and Alternate phone. Notes and activity are right under the banner.",
-        ],
-      },
+      ...PROFILE_HELP,
       {
         heading: "Notes and calls",
         needs: ["notes:read"],
         points: [
+          "While you record a call (Record call), press Save once: it ends the recording, reads the last words, saves the call and opens the profile.",
           "Edit (the pencil on a note in Notes and activity) changes a saved note or call in place: a call opens in the sections it was written in, with the colleagues who joined a meeting or interview; a note is edited where it is. Your own, or anyone's for an owner or admin.",
           "Its date and kind stay as logged, so the dashboard and reports count it as before: editing never adds a call. A whole recorded call and WhatsApp messages brought in cannot be edited.",
           "The note then says who edited it and when (\"Edited 9 Dec by Aisyah\"); the record's Activity says what was edited, never the words. If someone else saved it while you were editing, you are asked to reload first.",
@@ -265,8 +260,8 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
   {
     id: "offers-placements",
     title: "Offers, placements and invoices",
-    summary: "Make an offer, record the placement and its fee, and send the invoice.",
-    words: "offer approve approval placement placed fee invoice billing guarantee replacement retainer paid overdue po terms of business sst",
+    summary: "Keep the offered salary on record, record the placement and its fee, and send the invoice.",
+    words: "offer remove withdraw approve approval placement placed fee invoice billing guarantee replacement retainer paid overdue po terms of business sst",
     needs: ["offers:read", "placements:read"],
     links: [{ label: "Placements", href: "#/placements" }, { label: "Invoicing", href: "#/invoicing" }],
     sections: [
@@ -274,9 +269,9 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "Offers",
         needs: ["offers:read"],
         points: [
-          "On a candidate's job (from submitted on), Make offer drafts the salary, start date, the day to answer by and other terms.",
-          "Recruiters ask for approval; owners, admins and hiring managers approve it or send it back. Offers waiting for their approval show in their Dashboard's Today list.",
-          "Then mark it sent, and accepted or declined.",
+          "On a candidate's job (from submitted on), Make offer keeps the salary, start date, the day to answer by and other terms, as your agency's own record: HyPlug sends it to nobody. The pencil changes it; Remove offer, in the same form, takes away one entered on the wrong person.",
+          "An offer needs nobody's approval. One that was already waiting for it can still be approved or sent back by owners, admins and hiring managers, from their Dashboard's Today list; changing it with the pencil ends the wait.",
+          "An offer with an Answer by day shows in your Today list from 2 days before, until the candidate is placed, rejected or withdrawn. When they accept, press Record placement.",
         ],
       },
       {

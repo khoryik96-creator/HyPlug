@@ -19,8 +19,10 @@ export const TOOL_TOPICS: HelpTopic[] = [
         heading: "Companies",
         needs: ["companies:read"],
         points: [
-          "Companies › Add company. Find on LinkedIn fills it in with the LinkedIn companion; when LinkedIn is slow or finds nothing, Fill it in by hand takes you to the first empty box. \"Fill in from website\" on its page reads its website for the details.",
+          "Companies › Add company. Find on LinkedIn fills it in with the LinkedIn companion; when LinkedIn is slow or finds nothing, Fill it in by hand takes you to the first empty box. A company added without its LinkedIn page has Find on LinkedIn too, in Edit company: it fills only the empty boxes. \"Fill in from website\" on its page reads its website for the details.",
+          "Industries (Add company, or the pencil on its page): press the box and pick from your favourites, press an industry for its subindustries, or type part of a name. With several, press one's name for Make current; × takes it out.",
           "A company's page has its contacts, jobs, terms of business (fee rates by salary), benefits and documents.",
+          "In the Companies list, each company's initials are in a circle of its category's colour (Signed client, Prospective client, Unknown…); in Contacts, each contact's in their role's (HR, Hiring manager…).",
           "Each company has an owner: whoever added it, shown under Companies on its page and changeable there by anyone who may edit it (or Nobody).",
           "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates, No owner or Former teammates (someone who has left keeps what they owned until it is given to someone else). It works with every other filter and the export.",
         ],
@@ -166,7 +168,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
       {
         heading: "The bell",
         points: [
-          "The bell in the top bar lists what needs you: new applicants on your jobs, tasks due today or overdue, offers waiting for your approval and your interviews today and tomorrow.",
+          "The bell in the top bar lists what needs you: new applicants on your jobs, tasks due today or overdue and your interviews today and tomorrow.",
           "It also says when a CV you uploaded (any way) became a profile, and when a job you made from a job description is created.",
           "Tag a teammate in a note by typing @ and picking their name (on a candidate, contact, company or job): they get \"X mentioned you in a note on Y\", which opens that note. Only teammates who can see the record are offered; with Sensitive ticked, only those who may read sensitive notes.",
           "A red number shows what is new since you last opened it. Each item opens the candidate.",
@@ -195,9 +197,9 @@ export const TOOL_TOPICS: HelpTopic[] = [
         needs: ["pipeline:read"],
         points: [
           "The Today list (five rows at a time: scroll inside it for the rest) and your open jobs with how many are at each stage.",
-          "Today: your own agenda and work, best first, in one list: offers about to lapse on your jobs or that you sent, the client's answers on your shortlist links, new applicants on your jobs, your interviews, offers and emails waiting for your approval, a client or candidates gone quiet, notes that tag you, your tasks and the follow-ups of the leads you follow up. A teammate's work is on their list, not yours. Filter it by Candidates, Clients, Approvals or Tasks.",
+          "Today: your own agenda and work, best first, in one list: offers to be answered within 2 days, on your jobs or that you made, the client's answers on your shortlist links, new applicants on your jobs, your interviews, emails waiting for your approval, a client or candidates gone quiet, notes that tag you, your tasks and the follow-ups of the leads you follow up. A teammate's work is on their list, not yours. Filter it by Candidates, Clients, Approvals or Tasks.",
           "Each row has one main button (Call copies their number, Tell and Send chaser open the email with a message drafted, the others open the record) and may have Later (later today, tomorrow or next week), Stop (no more chasers for it) or Not a fit. Nothing is sent until you send it from the email.",
-          "Done is on every row: it takes the row off your own list only (an offer still waits for your approval, a candidate stays where they are) but ticks a task off and counts a lead's follow-up as sent. The row is back only if something new happens to it. Done today lists what you did, and Archive, beside the filters, the last 30 days by day; Put back returns a row.",
+          "Done is on every row: it takes the row off your own list only (an email still waits for your approval, a candidate stays where they are) but ticks a task off and counts a lead's follow-up as sent. The row is back only if something new happens to it. Done today lists what you did, and Archive, beside the filters, the last 30 days by day; Put back returns a row.",
           "Drag a block by its handle to put it where you want it; \"Reset order\" puts them back. Click a number in the open jobs to open that job at that stage.",
           "Click a number in Your activity (candidate and client calls, client meetings, internal interviews, CVs sent, interviews, placements) to see what is behind it, right under it: who, which job, when and how. Click it again to close.",
         ],

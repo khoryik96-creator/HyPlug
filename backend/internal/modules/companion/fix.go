@@ -1,6 +1,6 @@
 package companion
 
-// A fix (1.207.0; healing 1.255.0): asked for by an owner or admin, or by
+// A fix (1.207.0; healing 1.264.0): asked for by an owner or admin, or by
 // HyPlug itself when a read keeps failing (heal.go), from the read's page
 // samples; made on the AI worker (companion.suggest_fix) from what the pages
 // it was rescued on and worked on show and, when that is not enough, by the

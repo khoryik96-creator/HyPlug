@@ -1,7 +1,7 @@
 package companion
 
 // Applying, dismissing and undoing a fix (1.207.0), by an owner or admin, and
-// (1.255.0) keeping or stopping one being tried: an applied fix's places are
+// (1.264.0) keeping or stopping one being tried: an applied fix's places are
 // served to the agency's companions over the server's file (a later fix of
 // the same place takes it over), until it is undone. Audited with the places
 // and counts only.

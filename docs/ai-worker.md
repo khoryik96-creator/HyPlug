@@ -12,6 +12,8 @@ ai/src/hiringplug_ai/
   jobs/              one module per job kind (extract_text.py, parse_cv.py)
   extraction/        reading documents: sniff, pdf, ocr, image, docx_reader, zipsafety, text, limits
   parsing/           reading profile details out of CV text: layout, dates, contacts, history, skills
+  dictation/         reading speech into words: the readers, their checks, numbers as figures
+  model_files.py     downloads the models' pinned files (setup and the image), trying again when it must
   contracts.py       GENERATED models from contracts/openapi.yaml
 ```
 
@@ -592,9 +594,9 @@ CV scoring does, a 0-100 rating with a note on each of six dimensions (skills,
 experience, industry, education, leadership, keywords; CV Studio's own names
 are understood too) and up to 3 strengths and gaps. It only reads the
 answer into the contract's shape (unknown verdicts and ratings skipped, scores
-such as "85/100" read and held to 0-100, values clipped,
-code fences and chatter around the JSON tolerated); an answer that is not the
-JSON asked for becomes a readable error, with its tokens still counted.
+such as "85/100" read and held to 0-100, values clipped); an answer that is
+not the JSON asked for (`providers/answers.py`, below) becomes a readable
+error, with its tokens still counted.
 
 Go trusts none of it (`matching/domain.go`): a requirement must quote the job
 text and a met or partly verdict must quote the CV (`platform/quote`, the
@@ -718,13 +720,101 @@ OpenAI-compatible chat API, international endpoint, thinking off). A job without
 servers): `HP_AI_PROVIDER` (off / openai_compatible), `HP_AI_PROVIDER_URL`,
 `HP_AI_PROVIDER_KEY` (never logged or printed), `HP_AI_MODEL`,
 `HP_AI_TIMEOUT_SECONDS` (`HP_AI_LONG_TIMEOUT_SECONDS` for CV Studio's whole-CV
-answers). `aiprovider.check` sends a provider a tiny request
+answers).
+
+DeepSeek renamed its fast model to `deepseek-flash` and takes the older names
+only for now, so both ways to it send the new name for an older one that a
+company saved or `HP_AI_MODEL` still has (`DEEPSEEK_RETIRED` in
+`providers/__init__.py`, 1.261.10); another server's own names are left alone.
+
+**An answer asked for as JSON** is read by one reader for every job,
+`providers/answers.py` (`read_object`, 1.261.10; `cvstudio.answer_json` is the
+same one, giving nothing instead of an error). It reads the object whatever
+stands around it: words before (a "{" in them too), a code fence, a line
+break written as it is inside a value, and a bracket too many at the end or
+more keys after it, which one of the models writes now and then on short
+answers. It never guesses: an answer cut off, not closed, broken inside,
+closed in the middle of a list, or given twice in different words is an
+error, and the job does what it does without an answer. So is one whose
+bracket too many may have closed an inner part early (half a CV looked like a
+whole one): the rest of that part then stands under names the job did not ask
+for, where it does not look. So each job names every key its prompt asks for,
+first the one its answer is known by, which no object inside the answer has. A
+job never reads an AI's JSON in a way of its own;
+`ai/tests/test_job_answers.py` puts every such job through the same shapes:
+add a new one to its table.
+
+`aiprovider.check` sends a provider a tiny request
 when a company saves a key and reports back as `aiprovider.checked`, with the
 check's own `checkId`, who asked (`askedBy`) and the tokens it used: Go counts
 them in the company's AI use (`provider_check`), once per check. Paid
 requests are sent again only on 429/529; provider error texts (which can echo
 part of a key) are replaced by fixed messages. See
 [features.md](features.md#35-ai-assistant-sidebar--off-until-an-ai-provider-is-set-up).
+
+## Reading speech (built: `dictation.transcribe`, `dictation.whisper`)
+
+A piece of speech (the 🎤, a recorded call) is read on this server by the
+fast reader or by Whisper, each on job slots of its own that run ahead of the worker's other
+work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
+[features.md](features.md) (*How it is read*).
+
+1. **`dictation.transcribe`** is every recording's first job. English is read
+   by the fast reader (`dictation/parakeet.py`: NVIDIA's Parakeet TDT 0.6b v2
+   in 8-bit ONNX on the worker's own ONNX Runtime, 3 threads, one recording at
+   a time): silences are left out by the speech finder (`speech.py`, the same
+   Silero model and margins as Whisper's), numbers it wrote in words become
+   figures (`figures.py`: only what is surely one number, none added; "three
+   thousand five" is 3,500), and the answer says how sure it is (`sure_of`:
+   how likely its words were, hardly a word in two seconds of speech, marks
+   instead of words). A small model (Scicom's Tiny Malaysian STT Transducer
+   v6) reads the same speech right after, and `mixed.py` puts its Malay and
+   Chinese words where they were said: a pure rule on the words, times and
+   likelihoods of both (`mixed_words.py`), with the numbers, which the small
+   model is weak with, by rules of their own (`mixed_numbers.py`). The words
+   it goes by are in `malay_words.py`, the towns of Malaysia and Singapore in
+   `places.py`: a number the English reader made of a part of a town's name
+   goes with it, one said beside it stays, and so does what the English
+   reader was surer of than the small one of the town (`mixed_places.py`). A rude word
+   (`rude_words.py`) only one of the two heard is not written: the other's
+   words for that moment stand, or "…" where it heard nothing, or "can" for
+   what may have been "can't" (`mixed_rude.py`). What the two read together is taken as
+   sure, so Whisper is not asked, unless they made hardly anything of the
+   speech, or the English one nothing at all.
+2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on
+   unread, English the fast reader broke on or made hardly anything of and,
+   only where the small model is missing or failed, English it was unsure of,
+   with the words it heard and until when a second reading may begin
+   (`readAgainBy`, a minute; then its words stand). Those second readings run
+   a step ahead of Malay and Chinese (`FollowUp.later`): they wait a minute at
+   most. The follow-up is queued as the first job completes, so a restart in
+   between loses nothing; one that fails for good keeps the words the fast
+   reader heard (Go: `dictations/jobs.go`, `whisperDead`).
+3. **`dictation.transcribed`** gives Go the words, the reader (`parakeet`,
+   `whisper`, `both`) and the seconds of work, which Settings › System adds up
+   (`dictation_speed()`: counts and times of every company, never whose).
+
+All are pinned by their SHA-256 (`fetch.py`; `fetch_parakeet.py`, the small
+one in `malaysian/` inside Parakeet's folder, each licence beside its model)
+and part of the image, so a server without internet needs nothing else.
+`model_files.py` downloads them as the image is built, several gigabytes when
+the lists or `uv.lock` changed: a busy answer (429, 5xx), a broken connection
+or a timeout is tried again after longer and longer pauses, a file with
+another SHA-256 never.
+
+Before its first use each reads a known clip in a process of its own
+(`check.py`, `parakeet.py`): a processor one goes wrong on is found before
+anyone's words are. A check of the fast readers that did not finish in two
+minutes (a busy server) says nothing about them: Whisper reads meanwhile and
+they are checked again after 1, 5 and then every 30 minutes, with more time
+(`Parakeet.check_again`); one that read wrong or stopped is off until the
+worker restarts. Without the small model Parakeet reads English alone. With
+the fast reader missing, turned off (`HP_AI_DICTATION_PARAKEET=off`), failing
+its check or breaking three times in a row, Whisper reads everything. With
+Whisper not usable, English goes on being read. Whisper's settings and
+whisper.cpp are in features.md; two of its readings run side by side from 7
+CPUs on (`cpp.py`: `readings_at_once`), 3 CPUs each on 8. Log lines hold
+lengths, times and the reader, never words.
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 
@@ -843,10 +933,49 @@ points ahead of the next, and only for a model read with the same meaning
 model (`model.WEIGHTS`, so a new one never mixes readings). The suggestion
 holds the outcome alone, for its asker, for an hour.
 
+**The AI's sort keeps every line it wrote** (`jobs/dictation_sort_answer.py`,
+1.261.10): these are a recruiter's notes, so a line in the wrong box is better
+than a line lost. `dictation.sort` reads its answer more loosely than the
+other jobs do: "other" written inside the sections, a section given as a list
+of points or called by its name on the page, a section of the AI's own, a key
+written twice, a point that lost its key, keys after the end or an answer in
+two halves are all kept, in their box when it is clear and else in Other
+notes. An answer cut off or broken is still an error. Go checks the numbers in
+Other notes as in every box (`Restore`), so nothing made up gets in.
+
+**The AI cannot count the hidden numbers** (`jobs/dictation_sort_figures.py`,
+1.261.11): Go hides them as ⟨1⟩, ⟨2⟩, ⟨3⟩ in the order of the text, and in 2 of
+24 answers for a whole call the AI counted them itself instead of copying
+them: after the first one it left out, every amount in the notes was a wrong
+one, with nothing to show it. The worker therefore asks with codes in no order
+(⟨r93⟩, ⟨z45⟩, ⟨f23⟩), all of one length, for as many numbers as Go can put back
+(999), and turns them into Go's placeholders again in the answer. The letter
+checks the digits after it, so a code with a character wrong, or two digits
+changed over, is nobody's. What nobody gave becomes ⟨0⟩, which Go refuses;
+other brackets, capitals and spaces are understood. A code without its
+brackets is not guessed, it counts as lost; so do its digits alone beside the
+words said with its number, for once the AI took them for the number itself
+("the 93rd" for ⟨r93⟩). The examples in the prompts are codes no text gets.
+
+Then each number's line in the notes is held against the words said round that
+number, as far as the numbers beside it. When a code was lost, a number of a
+person's own notes did not come back (Go wants them all), or fewer than 80 in
+100 (of six numbers or more) stand beside their words, the AI is asked once
+more, unless the first answer took over half a minute, one minute for a long
+text: the page would not wait for both. If the second is no better than that,
+neither is used: call notes are sorted roughly (below), a note stays as said.
+Both answers' tokens are counted. The log has how many numbers there were and
+the share, never the words.
+
+What this does not see: two numbers side by side that the AI swapped; numbers
+in the wrong places where there are fewer than six, in a part of a long call,
+or in notes in another language than the call; and some of those in short
+notes full of numbers. There only the codes guard them.
+
 **The rough sort without the AI** (`meaning/rough_sort.py`): when
 `dictation.sort` for call notes cannot ask the AI (Go sends `rough` when the
 AI is off or its allowance used; the worker also falls back when the provider
-fails or answers with an error), the notes are cut into sentences (full stops,
+fails or its answer is of no use), the notes are cut into sentences (full stops,
 question marks, Chinese and Japanese stops, lines; a long run cut at a comma
 near 300 characters) and each goes, word for word, to the section whose
 anchors are nearest in meaning: its label and description, and for the
@@ -856,10 +985,10 @@ instruction in front), the sentences as said. Below a likeness of 0.12 (small
 talk is near 0, an answer 0.2 or more) a sentence goes to Other notes, unless it follows a
 question, when it goes with that question's section (as does any answer of
 three words or fewer). Hidden numbers are read as "a number" and put back by
-Go as usual. The result says `rough`; Go records no AI use for it and the box
-says it is a rough sort to check. With no meaning model the job answers why
-it could not sort, as before. A note said aloud (not a call) still needs the
-AI.
+Go as usual. The result says `rough`; Go records no AI use for it (only that
+of an answer of no use before it) and the box says it is a rough sort to check.
+With no meaning model the job answers why it could not sort, as before. A note
+said aloud (not a call) still needs the AI.
 
 ## A full call's summary (built: `call_summary.write`, 1.203.0)
 
@@ -926,11 +1055,12 @@ after), `no_safe_fix` or `failed`; Go
 the fix for the owner to apply or dismiss. Logs and the audit log hold keys
 and counts, never the sample's words.
 
-**Since 1.255.0** the job carries several pages (up to 5 the read failed on, 3
+**Since 1.264.0** the job carries several pages (up to 5 the read failed on, 3
 it only coped with, 3 it worked on, those with the elements each place
 found), the places the read owns with what they use now, and whether the AI
 may be asked (`aiReady`). HyPlug also queues it by itself when a read keeps
-failing (`domain_heal.go` HealDue). The worker's parts:
+failing, or once a week when it only copes or is unsure (`domain_heal.go`
+HealDue). The worker's parts:
 
 | File (`jobs/`) | What it does |
 |---|---|
@@ -939,8 +1069,9 @@ failing (`domain_heal.go` HealDue). The worker's parts:
 | `companion_fix_page.py` | a sample as a tree, and which selectors may be offered (none of a class name a build made up) |
 | `companion_fix_recipe.py` | runs **find recipes** as the companion's `findrecipe.js` does (the same cases: `testdata/recipecases.json`) |
 | `companion_fix_seed.py` | candidates without the AI: the element a rescued or working page's read found; on a failing page, the one that says the same (the company asked for, LinkedIn's own words) or each known label and the words after it; found again by its lasting marks |
-| `companion_fix_expect.py`, `companion_fix_kinds.py` | what each place must find: its kind, how many, inside which card, and on a page that worked the same elements as then |
-| `companion_fix_score.py` | scores a candidate over every page: one wrong find on a page that worked refuses it; **high** confidence needs every failing page right and a working page unchanged |
+| `companion_fix_expect.py`, `companion_fix_kinds.py` | what each place must find: its kind, how many, inside which card, a link itself and not what stands in it, and on a page that worked the same elements as then |
+| `companion_fix_score.py` | tries a candidate on every page: one wrong find on a page that worked refuses it; on one that failed, so does another company's name, a page with more results than it found, a line of a result for the result, the wrong kind of link, far less than the part held before, or anything outside the panel or card the place is in; a page only a rescue read counts for nothing when it gave another company's name; a place inside one that is gone is fixed after it |
+| `companion_fix_scored.py` | one candidate's outcome: whether the companion would take it, how likely it is to last, and its confidence (**high** needs every failing page right and a working page unchanged) |
 | `companion_fix_prompt.py` | what the AI is asked: the places gone, trimmed pages, and the form of its answer (selectors or recipes) |
 
 What may be a value of a place at all (selectors or recipes, how many, for
@@ -1009,7 +1140,7 @@ it again); a 403 (the link expired, or was signed by another server) raises
 are given up at once (`job_give_up`). A 404 or 410 from anything else (a
 wrong `HP_INTERNAL_BASE_URL`), 5xx and network errors are retried. No
 message carries the signed link. A link opens its file only while the job
-carrying it waits or runs (a done, failed or held job's link answers 403).
+carrying it runs (the link of a waiting, done, failed or held job answers 403).
 When an AI job is dead, the database tells the Go
 worker (`background_job.ended`), which ends what it was for: a document's
 reading or PDF copy (see architecture.md, Background jobs). One whose link

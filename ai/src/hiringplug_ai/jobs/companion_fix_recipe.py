@@ -1,4 +1,4 @@
-"""Find recipes on the AI worker (1.255.0): a place on LinkedIn's page described as a few steps, checked and
+"""Find recipes on the AI worker (1.264.0): a place on LinkedIn's page described as a few steps, checked and
 tried on a page sample by the same rules as the companion's (findrecipe.js) and the server's
 (domain_recipe.go); testdata/recipecases.json holds the cases all three pass.
 
@@ -31,7 +31,7 @@ SIBLINGS = 3
 SKIP = "skip"  # a newer recipe this version cannot read
 
 SELECTOR_OPS = ("find", "up", "next", "prev", "is", "not", "inside", "outside", "has")
-OPS = (*SELECTOR_OPS, "part", "keep", "text", "textStarts", "named", "links", "outer", "nth")
+OPS = (*SELECTOR_OPS, "part", "keep", "text", "textStarts", "label", "named", "links", "outer", "nth")
 LINKS = {"in": "/in/", "company": "/company/", "jobs": "/jobs/"}
 
 Recipe = dict[str, Any]
@@ -49,7 +49,7 @@ def _phrases(op: str, value: object) -> str:
 
 def _value_problem(op: str, value: object) -> str:
     """Why a step without a selector breaks the rules, "" when it does not."""
-    if op in ("text", "textStarts"):
+    if op in ("text", "textStarts", "label"):
         return _phrases(op, value)
     good = {
         "part": _int(value, 1, 4),
@@ -125,6 +125,17 @@ def hidden(el: Tag) -> bool:
     return el.has_attr("hidden") or any(p.has_attr("hidden") for p in el.parents)
 
 
+def labelled(el: Tag) -> str:
+    """The name an element gives itself for a screen reader (its aria-label), as norm writes words."""
+    return " ".join(str(el.get("aria-label") or "").split()).lower()
+
+
+def label_of(el: Tag, known: Iterable[str]) -> str:
+    """What a label says: its words, or the name it gives itself when only that is a known label."""
+    said, name = norm(el), labelled(el)
+    return name if name in known and said not in known else said
+
+
 def named(words: str) -> bool:
     """Names something: 1 to 12 words, one of them at least not LinkedIn's own."""
     parts = words.split()
@@ -144,6 +155,11 @@ def links_to(el: Tag, kind: str) -> bool:
 
     around = el if el.name == "a" and el.has_attr("href") else el.find_parent("a", href=True)
     return (isinstance(around, Tag) and goes(around)) or any(goes(a) for a in el.select("a[href]"))
+
+
+def holds_link(el: Tag, kind: str) -> bool:
+    """Whether a link to that kind of LinkedIn page is inside the element (as in a result), not around it."""
+    return any(links_to(a, kind) for a in el.select("a[href]"))
 
 
 def starts(text: str, phrase: str) -> bool:
@@ -229,6 +245,7 @@ class _Run:
             "keep": lambda el: not hidden(el),
             "text": lambda el: len(norm(el)) <= 60 and norm(el) in value,
             "textStarts": lambda el: any(starts(norm(el), p) for p in value),
+            "label": lambda el: labelled(el) in value,
             "named": lambda el: named(text_of(el)),
             "links": lambda el: links_to(el, value),
             "outer": lambda el: not any(id(p) in ids for p in el.parents),

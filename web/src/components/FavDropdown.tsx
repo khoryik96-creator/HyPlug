@@ -1,10 +1,11 @@
 // A dropdown with a search box whose items can be starred: the person's
 // favourites sit on top, the rest below, and typing finds any item. Used for
-// adding an IT skill or certification, choosing a specialization and adding
-// a country. Only a pick counts: nothing is chosen while typing.
+// adding an IT skill, a certification, an industry or a country, and choosing
+// a specialization or a source. Only a pick counts: nothing is chosen while typing.
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { type Fav, frozen, splitFavourites, Star, StarFailed } from "./favourites";
+import { searchable } from "./searchable";
 
 export type FavChoice = {
   value: string;
@@ -15,8 +16,8 @@ export type FavChoice = {
 
 /** What Enter picks: the item of that very name, else the first that starts with what is typed, else the only one left. */
 function best(shown: FavChoice[], words: string): FavChoice | undefined {
-  const names = (c: FavChoice) => [c.label.toLowerCase(), ...(c.also?.split("|") ?? [])];
-  return shown.find((c) => names(c).includes(words)) ?? shown.find((c) => c.label.toLowerCase().startsWith(words)) ?? (shown.length === 1 ? shown[0] : undefined);
+  const names = (c: FavChoice) => [c.label, ...(c.also?.split("|") ?? [])].map(searchable);
+  return shown.find((c) => names(c).includes(words)) ?? shown.find((c) => searchable(c.label).startsWith(words)) ?? (shown.length === 1 ? shown[0] : undefined);
 }
 
 /** Moves a menu that opened past the window's right edge (a button at the end of a narrow row) back inside it.
@@ -67,8 +68,8 @@ export function FavDropdown({ text, choices, onPick, fav, noun, clear, disabled 
     return () => { document.removeEventListener("mousedown", away); };
   }, [open]);
   const pick = (v: string) => { onPick(v); close(); };
-  const words = filter.trim().toLowerCase();
-  const shown = choices.filter((c) => !words || c.label.toLowerCase().includes(words) || c.also?.includes(words));
+  const words = searchable(filter);
+  const shown = choices.filter((c) => !words || searchable(c.label).includes(words) || (c.also && searchable(c.also).includes(words)));
   const { top, rest } = splitFavourites(shown, (c) => c.value, frozen(fav, order));
   const row = (c: FavChoice) => (
     <li key={c.value} className="fav-row">

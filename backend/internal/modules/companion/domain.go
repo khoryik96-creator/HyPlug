@@ -22,7 +22,7 @@ func IsAction(a string) bool { return slices.Contains(Actions, a) }
 // PageLocations is where things are on LinkedIn's pages: each place's CSS
 // selectors, in the order they are tried (the companion's linkedinfind.js
 // has the same table built in, and uses this one only when it is newer), and
-// (1.255.0, domain_places.go) what each place is, the companion's own find
+// (1.264.0, domain_places.go) what each place is, the companion's own find
 // recipes for the places read by recipe, and the places each read owns.
 type PageLocations struct {
 	Version int                  `json:"version"`

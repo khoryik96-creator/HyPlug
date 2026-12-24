@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import json
-import re
 from dataclasses import dataclass
 
 from ..contracts import ParsedJob, ParsedProfile, SourcedText
 from ..parsing.location import reads_as_place
 from ..providers import Provider, ProviderError
+from ..providers.answers import UnreadableAnswerError, read_object
 from .ai_answers import earlier
 
 MAX_CV_CHARS = 12000
@@ -43,15 +42,11 @@ def core_found(p: ParsedProfile) -> bool:
 
 
 def _json(text: str) -> dict[str, object]:
-    clean = re.sub(r"```(?:json)?", "", text).strip()
-    start, end = clean.find("{"), clean.rfind("}")
-    if start < 0 or end <= start:
-        return {}
+    """The details in the AI's answer (none when it cannot be read: the rules' reading stands)."""
     try:
-        data = json.loads(clean[start : end + 1])
-    except ValueError:
+        return read_object(text, *FIELDS)
+    except UnreadableAnswerError:
         return {}
-    return data if isinstance(data, dict) else {}
 
 
 def _sourced(raw: object) -> SourcedText | None:

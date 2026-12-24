@@ -49,7 +49,7 @@
     'job.title': P(name, 'auto', 'all', {scope: 'job.panel', expect: {words: [1, 16], not: ['about the job']}}),
     'job.company': P(name, 'auto', 'all', {scope: 'job.panel'}),
     'job.location': P(line, 'auto', 'all', {scope: 'job.panel'}),
-    'job.description': P(region, 'auto', 'all', {most: 6}),
+    'job.description': P(region, 'auto', 'all', {scope: 'job.panel', most: 6}),
     'job.descriptionAnywhere': P(region, 'auto', 'all', {most: 6, optional: true}),
     'job.posted': P(any, 'auto', 'first', {scope: 'job.panel', optional: true}),
     'job.postedAgo': P(line, 'auto', 'all', {optional: true}),
@@ -62,9 +62,9 @@
     'jobs.pagination': P(region, 'pin', 'all', {most: 6}),
     'jobs.nextButton': P(control, 'pin', 'all'),
     'jobs.activePage': P(control, 'pin', 'all', {optional: true}),
-    'jobs.modernCard': P(card, 'auto', 'all', {most: 50}),
+    'jobs.modernCard': P(card, 'auto', 'all', {scope: 'jobs.list', most: 50}),
     'jobs.modernCardFor': P(card, 'owner', 'all', {optional: true}),
-    'jobs.card': P(card, 'auto', 'all', {most: 50}),
+    'jobs.card': P(card, 'auto', 'all', {scope: 'jobs.list', most: 50}),
     'jobs.cardTitle': P(name, 'auto', 'all', {scope: 'jobs.card', expect: {words: [1, 16], not: ['about the job']}}),
     'jobs.cardCompany': P(name, 'auto', 'all', {scope: 'jobs.card'}),
     'jobs.cardLocation': P(line, 'auto', 'all', {scope: 'jobs.card'}),
@@ -113,7 +113,7 @@
     'about.overview': P(any, 'auto', 'first', {fallbackFrom: 2, optional: true, expect: {aside: false}}),
     'experience.heading': P(line, 'auto', 'first', {fallbackFrom: 1}),
     'hr.person.first': P(line, 'owner', 'first', {scope: 'hr.card'}),
-    'hr.person.link': P(any, 'owner', 'first', {scope: 'hr.card', expect: {link: 'in'}}),
+    'hr.person.link': P(any, 'owner', 'first', {scope: 'hr.card', expect: {link: 'in', itself: true}}),
     'hr.person.name': P(name, 'owner', 'first', {scope: 'hr.card', expect: {words: [1, 10], named: true, line: true, not: ['connect', 'message', 'follow']}}),
     'hr.person.title': P(line, 'auto', 'first', {scope: 'hr.card', expect: {line: true}}),
     'hr.person.place': P(line, 'auto', 'first', {scope: 'hr.card', optional: true, expect: {line: true}}),
@@ -131,18 +131,20 @@
       R('main', [{find: 'h1, h2, [role="heading"]'}, {outside: ASIDE}, {keep: 'visible'}, {named: true}, {nth: 0}]),
     ],
     // The facts: the older page's list (dt, dd); the newer one's label paragraph with its value in the first paragraph
-    // of the part after the label's own (1.25.2); else any label-like element named as a fact, with what follows it.
+    // of the part after the label's own (1.25.2); else any label-like element named as a fact, with what follows it, or a part labelled so, with what it holds.
     'about.facts': [
       R('main', [{find: 'dl > dt'}], [{next: 'dd'}, {keep: 'visible'}]),
       R('main', [{find: 'p'}, {text: LABELS}, {keep: 'visible'}, {outside: ASIDE}], [{part: 3}, {next: '*'}, {find: 'p'}, {keep: 'visible'}, {nth: 0}]),
       R('main', [{find: 'dt, p, span, h3, [role="term"]'}, {text: LABELS}, {outside: ASIDE}, {keep: 'visible'}],
-        [{part: 3}, {next: 'dd, [role="definition"], p, a, span'}, {keep: 'visible'}, {nth: 0}]),
+        [{part: 4}, {next: 'dd, [role="definition"], p, a, span'}, {keep: 'visible'}, {nth: 0}]),
+      R('main', [{find: 'div[aria-label], li[aria-label], dd[aria-label]'}, {label: LABELS}, {outside: ASIDE}, {keep: 'visible'}],
+        [{find: 'dd, p, span, a'}, {keep: 'visible'}, {nth: 0}]),
     ],
     // The overview: a section headed "Overview" (older page), else the first paragraph of the part after that heading.
     'about.overview': [
       R('main', [{find: 'section > h2'}, {text: ['overview']}, {up: 'section', max: 1}, {find: 'p'}, {nth: 0}]),
       R('main', [{find: 'h2'}, {text: ['overview']}, {outside: ASIDE}, {part: 3}, {next: '*'}, {find: 'p'}, {keep: 'visible'}, {nth: 0}]),
-      R('main', [{find: 'h2, h3, [role="heading"]'}, {text: ['overview']}, {outside: ASIDE}, {part: 3}, {next: '*'}, {find: 'p, span'},
+      R('main', [{find: 'h2, h3, [role="heading"]'}, {text: ['overview']}, {outside: ASIDE}, {part: 4}, {next: '*'}, {find: 'p, span'},
         {keep: 'visible'}, {nth: 0}]),
     ],
     // A company's People page: its heading (the company's name), in the newer page's top card (1.25.3) or the older one's.

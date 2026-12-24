@@ -35,6 +35,8 @@ type ReadSummary struct {
 	Read, CompanionVersion string
 	Worked, Failed         int
 	Rescued, Doubted       int // of worked: by the companion's own fallback only; with a value that did not look right
+	RecentWorked           int // of these, today and yesterday
+	RecentFailed           int
 	LastFailedAt           *time.Time
 	Outline                json.RawMessage // nil: none kept
 	SampleAt               *time.Time      // nil: no page sample kept
@@ -62,14 +64,15 @@ type Report struct {
 	Reads            []ReadCount
 	OutlineRead      string
 	Outline          []OutlineNode
-	Samples          []Sample    // private page samples (1.207.0; those it was rescued on or worked on, 1.255.0)
-	Fixes            []FixReport // how the served fixes did (1.255.0)
+	Samples          []Sample    // private page samples (1.207.0; those it was rescued on or worked on, 1.264.0)
+	Fixes            []FixReport // how the served fixes did (1.264.0)
 }
 
 // Heal is what a companion from 1.26.0 heals with: the applied fixes, the one
 // being tried, and the reads HyPlug would like a working page of.
 type Heal struct {
 	FileVersion int
+	Find        map[string][]string // the file's own places, while those served beside it have the fixes over them (nil: they are the same)
 	Fixed       []ServedFix
 	TrialID     string // "": none
 	TrialUntil  time.Time
@@ -102,7 +105,9 @@ func (s *Service) PageLocations(ctx context.Context, p authz.Principal) (PageLoc
 			return err
 		}
 		served = Served(s.file, overrides)
-		heal, err = s.healing(ctx, tx, overrides)
+		if heal, err = s.healing(ctx, tx, overrides); served.Version != s.file.Version {
+			heal.Find = s.file.Find
+		}
 		return err
 	})
 	return served, heal, off, err
@@ -204,7 +209,8 @@ func (s *Service) overview(ctx context.Context, tx pgx.Tx) (Overview, error) {
 	out.Reads = make([]ReadSummary, len(reads))
 	for i, r := range reads {
 		out.Reads[i] = ReadSummary{Read: r.Read, CompanionVersion: r.CompanionVersion, Worked: int(r.Worked),
-			Failed: int(r.Failed), Rescued: int(r.Rescued), Doubted: int(r.Doubted), LastFailedAt: r.LastFailedAt, Outline: r.Outline, SampleAt: r.SampleAt}
+			Failed: int(r.Failed), Rescued: int(r.Rescued), Doubted: int(r.Doubted), RecentWorked: int(r.RecentWorked), RecentFailed: int(r.RecentFailed),
+			LastFailedAt: r.LastFailedAt, Outline: r.Outline, SampleAt: r.SampleAt}
 	}
 	out.Fixes, err = recentFixes(ctx, q)
 	return out, err
@@ -300,7 +306,7 @@ func (s *Service) ReportReads(ctx context.Context, p authz.Principal, r Report) 
 	if err != nil {
 		return err
 	}
-	if len(r.Fixes) > 0 || slices.ContainsFunc(reads, func(c ReadCount) bool { return c.Failed > 0 }) {
+	if len(r.Fixes) > 0 || slices.ContainsFunc(reads, func(c ReadCount) bool { return c.Failed > 0 || c.Rescued > 0 || c.Doubted > 0 }) {
 		if err := s.Heal(ctx, p.TenantID); err != nil { // the report is kept either way; the hourly round looks again
 			logx.From(ctx).Warn("companion healing failed", "error", err)
 		}

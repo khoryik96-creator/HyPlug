@@ -2,15 +2,20 @@
 // back while the person still speaks (no one else hears it): a piece ends at
 // a pause once it is PIECE_MIN_MS long, or at PIECE_MAX_MS whatever is said.
 // The next piece starts just before the last one stops, on the same sound, so
-// no word falls between them. The speech model reads in 30-second windows: a
-// short piece costs as much reading as a long one. So while pieces wait to be
-// read (a slow or busy server), they grow (BUSY_MIN_MS to BUSY_MAX_MS) and
+// no word falls between them. A call's pieces are a little longer than the
+// mic's (someone watches for the mic's words; a call's read better with more
+// said around them, and with fewer cuts). Whisper reads in 30-second windows:
+// a short piece costs as much reading as a long one. So while pieces wait to
+// be read (a slow or busy server), they grow (BUSY_MIN_MS to BUSY_MAX_MS) and
 // the reading keeps up instead of falling behind.
 
-/** A piece ends at the first pause after this long… */
+/** How long pieces are: one ends at the first pause after min, and at max whatever is said. */
+export type PieceLengths = { min: number; max: number };
+/** Words said into the mic. */
 export const PIECE_MIN_MS = 8_000;
-/** …and at this long whatever is said. */
 export const PIECE_MAX_MS = 15_000;
+/** A recorded call. */
+export const CALL_PIECES: PieceLengths = { min: 12_000, max: 20_000 };
 /** While earlier pieces wait to be read: a pause after this long… */
 export const BUSY_MIN_MS = 20_000;
 /** …and at most this long, within one of the speech model's 30-second windows. */
@@ -51,18 +56,19 @@ export type Recording = {
 
 /**
  * Records stream in pieces: onStart(index) as each begins, onPiece(blob,
- * index) when it ends (pieces end in order). level, when the sound can be
+ * index, ms: how long it is) when it ends (pieces end in order). level, when the sound can be
  * heard, lets a piece end at a pause. onEnded: the sound ended by itself
  * (told a moment later, never during this call).
  */
-export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, busy, onStart, onPiece, onEnded }: {
+export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, lengths = { min: PIECE_MIN_MS, max: PIECE_MAX_MS }, busy, onStart, onPiece, onEnded }: {
   type?: string;
   bitsPerSecond?: number;
   level: (() => number) | null;
+  lengths?: PieceLengths;
   /** Whether earlier pieces still wait to be read: the next ones grow. */
   busy?: () => boolean;
   onStart?: (index: number) => void;
-  onPiece: (blob: Blob, index: number) => void;
+  onPiece: (blob: Blob, index: number, ms: number) => void;
   onEnded?: () => void;
 }): Recording {
   let next = 0;
@@ -83,12 +89,13 @@ export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, 
   const begin = () => {
     const index = next;
     const chunks: Blob[] = [];
+    const began = Date.now();
     let r: MediaRecorder;
     try {
       r = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), ...(bitsPerSecond ? { audioBitsPerSecond: bitsPerSecond } : {}) });
       r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
       r.onstop = () => {
-        onPiece(new Blob(chunks, { type: r.mimeType || type || "audio/webm" }), index);
+        onPiece(new Blob(chunks, { type: r.mimeType || type || "audio/webm" }), index, Date.now() - began);
         if (current === r) ended(); // stopped by itself, not cut or stopped here
       };
       r.start();
@@ -102,7 +109,7 @@ export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, 
     onStart?.(index);
     const before = current;
     current = r;
-    startedAt = Date.now();
+    startedAt = began;
     quietSince = 0;
     if (before && before.state !== "inactive") before.stop();
   };
@@ -113,7 +120,7 @@ export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, 
     const long = now - startedAt;
     if (level && level() < QUIET) quietSince ||= now;
     else quietSince = 0;
-    const [min, max] = busy?.() ? [BUSY_MIN_MS, BUSY_MAX_MS] : [PIECE_MIN_MS, PIECE_MAX_MS];
+    const [min, max] = busy?.() ? [BUSY_MIN_MS, BUSY_MAX_MS] : [lengths.min, lengths.max];
     if (long >= max || (long >= min && quietSince > 0 && now - quietSince >= PAUSE_MS)) begin();
   }, LOOK_EVERY_MS);
   begin();

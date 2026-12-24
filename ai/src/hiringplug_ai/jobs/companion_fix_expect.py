@@ -1,4 +1,4 @@
-"""Whether what a place's value finds on a page sample is right (1.255.0): each element its kind of thing
+"""Whether what a place's value finds on a page sample is right (1.264.0): each element its kind of thing
 (companion_fix_kinds) and what the place expects of it (the table's expect: words, a link, named, never the
 side column), and all of them together. The same rules the companion checks as it reads (findcheck.js), so a
 fix that passes here is one it takes; each says in plain words what was wrong.
@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 import soupsieve
@@ -46,6 +47,7 @@ WRONG_TOGETHER = {
     "card": "it found results inside one another",
     "region": "it found too many parts of the page, or one inside another",
 }
+OTHER_COMPANY = "it found another company's facts, beside this one's"
 OUTSIDE_CARDS = "it found something outside the results, or two in one result"
 LINK_WORDS = {"in": "it found no link to a profile", "company": "it found no link to a company page"}
 
@@ -74,7 +76,10 @@ def _expected(expect: dict[str, Any], el: Tag) -> str:
         (not expect.get("line") or kinds.a_line(el), WRONG_KIND["line"]),
         (not expect.get("named") or recipe.named(text), "it found only LinkedIn's own words, not a name"),
         (plain not in expect.get("not", ()), "it found LinkedIn's own words, not what the page is about"),
-        (not link or recipe.links_to(el, link), LINK_WORDS.get(link, "it found no link to a job")),
+        (
+            not link or (recipe.links_to(el, link) and (not expect.get("itself") or el.name == "a")),
+            LINK_WORDS.get(link, "it found no link to a job"),
+        ),
         (not expect.get("date") or DATE_RANGE.fullmatch(text), "it found no dates"),
         (
             starts is None or any(recipe.starts(plain, p) for p in starts),
@@ -135,6 +140,8 @@ def by_selectors(
     els = page.select(selectors)
     if els is None:
         return Read(wrong="a selector no browser reads")
+    if page.kind == "worked":
+        els = outermost(key, els)  # its older markup may nest them, and was read right
     return _all_right(key, els, len(page.nodes), cards, old)
 
 
@@ -149,12 +156,47 @@ def _first_right(page: Page, key: str, recipes: Iterable[dict[str, Any]], scope:
     return wrong
 
 
+def _shared(a: Tag, b: Tag) -> int:
+    """How deep the smallest part of the page holding both is."""
+    around = {id(p) for p in (b, *b.parents)}
+    part = next((p for p in (a, *a.parents) if id(p) in around), None)
+    return len(list(part.parents)) if part is not None else 0
+
+
+def _home(page: Page) -> Tag | None:
+    """The first part of the page's own column that names the company the read asked for."""
+    main = page.soup.select_one("main") or page.soup
+    names = [s.parent for s in main.find_all(string=table.ASKED) if s.parent is not None]
+    return next((el for el in names if soupsieve.closest(ASIDE, el) is None and not recipe.hidden(el)), None)
+
+
+def _others(page: Page, home: Tag, els: Sequence[Tag], known: Iterable[str]) -> bool:
+    """Whether a label found is another company's: the same one stands nearer to the company asked for."""
+    drawn = [
+        el
+        for el in page.soup.find_all(True)
+        if (el.string or el.has_attr("aria-label"))
+        and recipe.label_of(el, known) in known
+        and soupsieve.closest(ASIDE, el) is None
+        and not recipe.hidden(el)
+    ]
+    return any(
+        recipe.label_of(other, known) == recipe.label_of(el, known)
+        and _shared(home, other) > _shared(home, el)
+        for el in els
+        for other in drawn
+    )
+
+
 def _pairs(page: Page, key: str, recipes: Iterable[dict[str, Any]], scope: Tag) -> Read:
     labels = table.place(key).get("expect", {}).get("labels", {})
     known, els, wrong = set[str](), list[Tag](), ""
+    home = _home(page)
     for r in recipes:
-        for label in recipe.run(page, r, scope):
-            name = norm(label)
+        # Of a label shown twice, the one nearer to the company asked for, as the companion reads it.
+        found = recipe.run(page, r, scope)
+        for label in sorted(found, key=lambda el: -_shared(home, el)) if home is not None else found:
+            name = recipe.label_of(label, labels.get("set", ()))
             if name in known or (labels and name not in labels["set"]):
                 continue
             value = recipe.value(page, r, label, scope)
@@ -164,6 +206,8 @@ def _pairs(page: Page, key: str, recipes: Iterable[dict[str, Any]], scope: Tag) 
                 els += [label, value]
             wrong = wrong or why
     if len(known) >= max(1, labels.get("min", 1)):
+        if home is not None and _others(page, home, els[::2], labels.get("set", ())):
+            return Read(els, len(known), OTHER_COMPANY)
         return Read(els, len(known), _whole(key, len(known)))
     return Read(els, len(known), wrong or NOTHING)
 
@@ -207,6 +251,11 @@ def asked(els: Iterable[Tag]) -> set[str]:
     return set.intersection(*said) if said else set()
 
 
+def names_another(els: Sequence[Tag], want: set[str], page: Page) -> bool:
+    """Whether what was found is not what the read asked for (want), though the page says that elsewhere."""
+    return bool(want and els) and not want <= asked(els[:1]) and want <= asked([page.soup])
+
+
 def says_the_same(el: Tag, read: Sequence[Tag]) -> bool:
     """Whether it says what these said: the company asked for, and nothing they never held (the first words of
     a text about the company are written otherwise than its name)."""
@@ -222,10 +271,25 @@ def _same(a: Tag, b: Tag) -> bool:
     return related and norm(a) == norm(b)
 
 
+def outermost(key: str, els: Sequence[Tag]) -> list[Tag]:
+    """Results or parts drawn one inside the other (a list item and the box it holds): the outer ones, as the
+    readers take them. One holding two that stand side by side is the list of them: left as found."""
+    if kinds.kind_of(key) not in ("card", "region"):
+        return list(els)
+    ids = {id(el) for el in els}
+    outer = [el for el in els if not any(id(p) in ids for p in el.parents)]
+    for box in outer:
+        inside = [el for el in els if any(p is box for p in el.parents)]
+        if any(not any(p is a for p in b.parents) for a, b in pairwise(inside)):
+            return list(els)
+    return outer
+
+
 def agrees(key: str, found: Sequence[Tag], truth: Sequence[Tag]) -> bool:
     """Whether it found what was read on that page: nothing else, and most of it."""
     if not found:
         return False
+    truth = outermost(key, truth)
     if table.place(key).get("mode") == "first" and key not in kinds.PARENTS:
         return any(_same(found[0], t) for t in truth)
     if len(truth) < 40 and not all(any(_same(el, t) for t in truth) for el in found):

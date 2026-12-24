@@ -132,6 +132,10 @@ x-error-codes:
     module: candidates
     status: 409
     description: 'Another candidate with the same name already has this phone number (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them.'
+  CANDIDATE_IN_BIN:
+    module: candidates
+    status: 409
+    description: 'This person is in HyPlug''s Bin, so no second candidate is made of them from the JobAdder archive: restore them there first.'
   CANDIDATE_MERGE_CHANGED:
     module: candidates
     status: 409
@@ -164,7 +168,7 @@ x-error-codes:
   COMPANION_FIX_AI_OFF:
     module: companion
     status: 409
-    description: Not returned since 1.255.0 (with the AI off a fix is made from the rescued and working pages alone); kept for older apps.
+    description: Not returned since 1.264.0 (with the AI off a fix is made from the rescued and working pages alone); kept for older apps.
   COMPANION_FIX_DECIDED:
     module: companion
     status: 409
@@ -305,6 +309,18 @@ x-error-codes:
     module: jobadder
     status: 409
     description: 'This JobAdder person is in HyPlug already (brought in before). details: candidateId.'
+  JOBADDER_BRING_ALL_BUSY:
+    module: jobadder
+    status: 409
+    description: 'Everyone is being brought in already: a run is waiting, running or paused. details: runId.'
+  JOBADDER_BRING_ALL_DISK_FULL:
+    module: jobadder
+    status: 507
+    description: 'The server has too little free space to bring everyone in: their résumés are copied. details: needBytes, freeBytes, keepFreeBytes.'
+  JOBADDER_BRING_ALL_ENDED:
+    module: jobadder
+    status: 409
+    description: 'This run has ended (done or stopped): it cannot be paused, gone on with or stopped.'
   JOBADDER_CONTACTS_NOT_SORTED:
     module: jobadder
     status: 422
@@ -324,7 +340,7 @@ x-error-codes:
   JOBADDER_TRANSFER_BUSY:
     module: jobadder
     status: 409
-    description: 'A JobAdder import, sorting or release is queued or running: wait for it to finish.'
+    description: 'A JobAdder import, sorting or release is queued or running: wait for it to finish. For Bring into HyPlug: people are being imported just now, and their notes or résumés may not be in yet.'
   JOBADDER_TRANSFER_DISK_FULL:
     module: jobadder
     status: 507
@@ -2228,7 +2244,7 @@ paths:
       tags: [candidates]
       summary: Possible duplicates among all candidates, in pairs (1.192.0)
       description: >
-        Candidates › Possible duplicates: pairs of candidates you may see that look like one person, newest first (at most 200), each with why: the same phone, email or LinkedIn profile, the same name or one at least 60% alike (as /similar), and the pairs the duplicate check put on the list to review (the same phone with another name: via says how the newer one came in). A pair someone said is not the same person never comes back.
+        Candidates › Possible duplicates: pairs of candidates you may see that look like one person (at most 200), each with why, the surest first and each kind newest first: the same phone, email or LinkedIn profile (also the pairs the duplicate check put on the list to review, the same phone or email with another name: via says how the newer one came in), the same name, and one at least 60% alike (as /similar). A pair someone said is not the same person never comes back.
 
       x-permission: candidates:merge
       responses:
@@ -4759,7 +4775,7 @@ paths:
       tags: ["dictations"]
       summary: Sort a call's notes (what was said, in any order) into its sections with the AI
       description: >
-        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or the provider fails, a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
+        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or it gives no answer that can be used (none at all, or its numbers mixed up twice), a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
 
       x-permission: dictations:create
       requestBody:
@@ -8819,13 +8835,17 @@ paths:
       tags: ["jobadder"]
       summary: Archive people (everyone, or a search by name, email or phone), the most recently active first
       description: >
-        Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email or LinkedIn profile, or the same phone and a name that agrees (inHyplug), or only the same phone, with another name (a possible match). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
+        Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email, LinkedIn profile or phone and a name that agrees (inHyplug), or one of them with another name (a possible match). With candidateId: only the records that someone in HyPlug came from, on their CV tab (1.262.0). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
 
       x-permission: candidates:read
       parameters:
         - name: q
           in: query
           schema: {type: string, maxLength: 200}
+        - name: candidateId
+          in: query
+          description: "Only the records brought into HyPlug as this candidate (none when they did not come from JobAdder); q and show are not used."
+          schema: {$ref: '#/components/schemas/CandidateId'}
         - name: show
           in: query
           schema: {type: string, enum: [all, new, in_hyplug, possible], default: all}
@@ -8912,6 +8932,11 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: People are being imported just now (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
         '422':
           description: No one to bring in (JOBADDER_NOTHING_TO_BRING).
           content:
@@ -8937,6 +8962,171 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/jobadder/bring-all:
+    get:
+      operationId: getJobadderBringAll
+      tags: ["jobadder"]
+      summary: Bring in all's run (the one under way, else the last), for every owner and admin
+      description: >
+        Quick, to ask every few seconds: the counters kept as each person is done, whoever started it and on whichever screen. A run left waiting with no job (which nothing but a fault does) is queued again here.
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringAll'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: startJobadderBringAll
+      tags: ["jobadder"]
+      summary: Bring everyone left in the archive into HyPlug, in the background
+      description: >
+        Everyone not in HyPlug yet, the most recently active in JobAdder first, each exactly as Bring into HyPlug brings one (joined when here already, else made and owned by the user; their JobAdder duplicates, notes, résumés and accepted CV fixes with them), in a transaction of their own, as the user. One refused is kept with why and not tried again in this run. It runs after everyone's own work, no more than one person at a time, and goes on by itself after a restart; the free rules read the CVs (no paid AI), and no webhook is sent per person. One run at a time a company. There is no undo for it. Refused while a JobAdder import, sorting or release is queued or running; an import started later is waited for.
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: A run is under way already (JOBADDER_BRING_ALL_BUSY), or an import is (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: No one to bring in (JOBADDER_NOTHING_TO_BRING).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '507':
+          description: Too little free space (JOBADDER_BRING_ALL_DISK_FULL).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/plan:
+    get:
+      operationId: planJobadderBringAll
+      tags: ["jobadder"]
+      summary: What Bring in all would do now, to say before starting it
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringAllPlan'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/bring-all/{runId}/pause:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    post:
+      operationId: pauseJobadderBringAll
+      tags: ["jobadder"]
+      summary: Pause Bring in all (the person being done is finished first)
+      description: Any owner or admin may. One paused already stays so.
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: Paused
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: It has ended (JOBADDER_BRING_ALL_ENDED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/{runId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    post:
+      operationId: resumeJobadderBringAll
+      tags: ["jobadder"]
+      summary: Go on with a paused Bring in all, as the user from here on
+      description: >
+        Whoever presses Go on is who the rest are brought in as (runsAs), and who owns the candidates made from here on. One waiting or running already stays as it is. Refused with too little free space (JOBADDER_BRING_ALL_DISK_FULL), and while an import, sorting or release is queued or running (JOBADDER_TRANSFER_BUSY).
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: Queued again
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: It has ended (JOBADDER_BRING_ALL_ENDED), or an import is under way (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '507':
+          description: Too little free space (JOBADDER_BRING_ALL_DISK_FULL).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/{runId}/stop:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    post:
+      operationId: stopJobadderBringAll
+      tags: ["jobadder"]
+      summary: Stop Bring in all for good (those brought in stay; the rest stay in the archive)
+      description: >
+        Any owner or admin may, also while it is paused. A new run may be started afterwards: it brings in whoever is left, those refused before too. One stopped already stays so.
+
+      x-permission: jobadder.bring_all:manage
+      responses:
+        '200':
+          description: Stopped
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRun'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: It is done (JOBADDER_BRING_ALL_ENDED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/bring-all/{runId}/refused:
+    parameters:
+      - $ref: '#/components/parameters/JobadderBringRunIdPath'
+    get:
+      operationId: listJobadderBringAllRefused
+      tags: ["jobadder"]
+      summary: Who a Bring in all did not bring in, and why (a page at a time, in the order met)
+      x-permission: jobadder.bring_all:manage
+      parameters:
+        - name: after
+          in: query
+          description: "The last page's next: go on after it."
+          schema: {type: string, pattern: '^jbx_[0-9a-hjkmnp-tv-z]{26}$'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderBringRefusedList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/jobadder/people/{personId}/bring:
     parameters:
       - $ref: '#/components/parameters/JobadderPersonIdPath'
@@ -8945,7 +9135,7 @@ paths:
       tags: ["jobadder"]
       summary: Bring an archive person into HyPlug (the one duplicate check)
       description: >
-        Someone already here (the same email or LinkedIn profile, or the same phone and a name that agrees) is joined when the user may change them: only their empty fields are filled from the archive (nothing they have is changed). Otherwise a new candidate is made, owned by the user. Either way the archive's notes are added as notes and its files as CVs while the profile has room (the rest stay on the archive page); pay is not copied (it stays in the archive, for those who may see it). Nothing is emailed, no automation or reminder starts. The archive row then opens the live candidate. Someone already here whom the user may not change is refused (CANDIDATE_DUPLICATE_*, naming them when the user may see them).
+        Someone already here (the same email or LinkedIn profile and no clearly different name, or the same phone and a name that agrees) is joined when the user may change them: only their empty fields are filled from the archive (nothing they have is changed). Otherwise a new candidate is made, owned by the user; one whose email or phone is a candidate's with another name goes on Possible duplicates with them (an email stays that candidate's alone). Either way the archive's notes are added as notes and its résumés as CVs, the newest first while the profile has room, each in the place its date in JobAdder gives it (the rest stay on the archive page); pay is not copied (it stays in the archive, for those who may see it). Their other JobAdder records come with them: what this one lacks is filled from those. Nothing is emailed, no automation or reminder starts. The archive row then opens the live candidate. Someone already here whom the user may not change is refused (CANDIDATE_DUPLICATE_*, naming them when the user may see them), as is someone in HyPlug's Bin (CANDIDATE_IN_BIN), and anyone while people are being imported (JOBADDER_TRANSFER_BUSY).
 
       x-permission: candidates:create
       responses:
@@ -11544,6 +11734,12 @@ paths:
       parameters:
         - {name: applicationId, in: query, required: false, schema: {$ref: '#/components/schemas/ApplicationId'}}
         - {name: status, in: query, required: false, schema: {$ref: '#/components/schemas/OfferStatus'}}
+        - name: answerFrom
+          in: query
+          description: >
+            Only offers still open (draft, waiting for approval, approved or sent) to be answered by this day or a later one.
+
+          schema: {type: string, format: date}
         - name: includeSalary
           in: query
           description: >
@@ -11565,7 +11761,7 @@ paths:
     post:
       operationId: createOffer
       tags: [offers]
-      summary: Draft an offer for an application (moves it to the offer stage)
+      summary: Make an offer for an application, as a draft (moves it to the offer stage)
       description: "`salary` needs offers.salary:update."
       x-permission: offers:manage
       requestBody:
@@ -11590,9 +11786,9 @@ paths:
     patch:
       operationId: updateOffer
       tags: [offers]
-      summary: Change an offer's terms (an offer waiting for approval or approved goes back to draft)
+      summary: Change an offer's terms (one waiting for approval, approved or sent is a draft again)
       description: >
-        Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
+        An accepted, declined or withdrawn offer cannot be changed. Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
 
       x-permission: offers:manage
       requestBody:
@@ -11620,7 +11816,7 @@ paths:
       tags: [offers]
       summary: Move an offer on (ask for approval, send, record the answer, withdraw)
       description: >
-        Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
+        withdraw is Remove offer on HyPlug's pages. send only marks the offer as sent: HyPlug sends nothing. Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
 
       x-permission: offers:manage
       requestBody:
@@ -13984,6 +14180,7 @@ components:
         - interviews:feedback
         - interviews:read
         - interviews:schedule
+        - jobadder.bring_all:manage
         - jobadder.cv_check:manage
         - jobadder.transfer:manage
         - jobadder.transfer:send
@@ -14067,6 +14264,7 @@ components:
         - CANDIDATE_DUPLICATE_EMAIL
         - CANDIDATE_DUPLICATE_LINKEDIN
         - CANDIDATE_DUPLICATE_PHONE
+        - CANDIDATE_IN_BIN
         - CANDIDATE_MERGE_CHANGED
         - CAREERS_ADDRESS_TAKEN
         - CAREERS_TOO_MANY_APPLICATIONS
@@ -14110,6 +14308,9 @@ components:
         - INTERVIEW_PREP_NOT_WRITTEN
         - INTERVIEW_PREP_TOO_LITTLE
         - JOBADDER_ALREADY_BROUGHT
+        - JOBADDER_BRING_ALL_BUSY
+        - JOBADDER_BRING_ALL_DISK_FULL
+        - JOBADDER_BRING_ALL_ENDED
         - JOBADDER_CONTACTS_NOT_SORTED
         - JOBADDER_NOTHING_TO_BRING
         - JOBADDER_NOT_WAITING
@@ -14256,6 +14457,7 @@ components:
         - dictation.sorted
         - dictation.transcribe
         - dictation.transcribed
+        - dictation.whisper
         - document.cv_parsed
         - document.cv_rechecked
         - document.extract_text
@@ -14282,6 +14484,7 @@ components:
         - jd.render_pdf
         - job.jd_read
         - job.read_jd
+        - jobadder.bring_all
         - jobadder.bring_batch
         - jobadder.cv_extract
         - jobadder.cv_extracted
@@ -14414,7 +14617,7 @@ components:
       additionalProperties: false
       required: [model]
       properties:
-        model: {type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus'}
+        model: {type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-flash, claude-opus-5-5, gpt-5.5, qwen-plus'}
         apiKey:
           type: string
           minLength: 1
@@ -16703,6 +16906,12 @@ components:
         noteId:
           allOf: [{$ref: '#/components/schemas/NoteId'}]
           nullable: true
+        transcriptNoteId:
+          description: >
+            The call's full call (a recorded call's words, a transcript note), when one was kept with it: Notes and activity shows it under the call's note. Absent or null when none.
+
+          allOf: [{$ref: '#/components/schemas/NoteId'}]
+          nullable: true
         salaryRecorded: {type: boolean, description: The call set the candidate's salary.}
         createdAt: {type: string, format: date-time}
     ScreeningCallList:
@@ -16717,7 +16926,7 @@ components:
     CandidateDuplicateReason:
       type: string
       description: >
-        Why two candidates may be one: same_phone (either of their numbers), same_email (either of their emails, any case), same_linkedin (the same profile however written), same_name (the same once case, accents and spaces are set aside), similar_name (at least 60% alike).
+        Why two candidates may be one: same_phone (either of their numbers), same_email (either of their emails, any case, or the one JobAdder has for them), same_linkedin (the same profile however written), same_name (the same once case, accents and spaces are set aside), similar_name (at least 60% alike).
 
       enum: [same_phone, same_email, same_linkedin, same_name, similar_name]
     CandidateDuplicateSide:
@@ -16746,7 +16955,7 @@ components:
         via:
           type: string
           nullable: true
-          description: "On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
+          description: "On the list to review (the same phone, or JobAdder's same email, and another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
     CandidateDuplicatePairs:
       type: object
       required: [items]
@@ -17852,12 +18061,19 @@ components:
     CompanionHeal:
       type: object
       description: >
-        Healing (1.255.0, for a companion from 1.26.0; an older one ignores it): the fixes applied for the agency, the one being tried, and the reads HyPlug would like a sample of a working page of. A fix is used only over the value it was made for (base) and never for a place that chooses what the companion clicks, types in or scrolls.
+        Healing (1.264.0, for a companion from 1.26.0; an older one ignores it): the fixes applied for the agency, the one being tried, and the reads HyPlug would like a sample of a working page of. A fix is used only over the value it was made for (base) and never for a place that chooses what the companion clicks, types in or scrolls.
 
       required: [v, fileVersion, fixed, baseline]
       properties:
         v: {type: integer, minimum: 1, description: "This format: 1."}
         fileVersion: {type: integer, minimum: 1, maximum: 1000000, description: "The server's own file's version (without fixes)."}
+        find:
+          type: object
+          description: The file's own selectors, sent only while find above has the applied fixes laid over it; a companion that heals reads from these.
+          additionalProperties:
+            type: array
+            items: {type: string, maxLength: 300}
+            maxItems: 12
         fixed:
           type: array
           maxItems: 100
@@ -17958,6 +18174,12 @@ components:
           minItems: 1
           maxItems: 8
           items: {$ref: '#/components/schemas/CompanionFindPhrase'}
+        label:
+          type: array
+          description: The name an element gives itself for a screen reader (its aria-label) is one of these.
+          minItems: 1
+          maxItems: 8
+          items: {$ref: '#/components/schemas/CompanionFindPhrase'}
         named: {type: boolean}
         outer: {type: boolean}
         links: {$ref: '#/components/schemas/CompanionFindLink'}
@@ -18005,7 +18227,7 @@ components:
         offAt: {type: string, format: date-time, nullable: true, description: When it was turned off (null while on).}
     CompanionReadCount:
       type: object
-      required: [read, companionVersion, worked, failed, rescued, doubted]
+      required: [read, companionVersion, worked, failed, rescued, doubted, recentWorked, recentFailed]
       properties:
         read: {type: string, description: "What was read: profile, experience, company_about, people_search, job_search, job_ad…"}
         companionVersion: {type: string}
@@ -18013,6 +18235,8 @@ components:
         failed: {type: integer}
         rescued: {type: integer, description: "Of those that worked, how many only by the companion's own fallback (it coped with a changed page)."}
         doubted: {type: integer, description: "Of those that worked, how many whose value did not look right (shown as unsure)."}
+        recentWorked: {type: integer, description: "Of those, today and yesterday (what HyPlug heals from): is it failing now."}
+        recentFailed: {type: integer}
         lastFailedAt: {type: string, format: date-time, nullable: true}
         sampleAt:
           type: string
@@ -18170,7 +18394,7 @@ components:
       properties:
         read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
         worked: {type: integer, minimum: 0, maximum: 1000000000}
-        failed: {type: integer, minimum: 0, maximum: 1000000000}
+        failed: {type: integer, minimum: 0, maximum: 1000000000, description: "Failed with the fix, or gave a value that did not look right."}
         fellBack: {type: integer, minimum: 0, maximum: 1000000000, description: "Wrong with the fix, right the companion's own way. A page that did not need the fix counts in none of these."}
     CompanionPageSample:
       type: object
@@ -18334,12 +18558,12 @@ components:
         nodes:
           type: array
           maxItems: 1500
-          description: The page sample (no personal words); the primary one of samples, kept for a worker before 1.255.0.
+          description: The page sample (no personal words); the primary one of samples, kept for a worker before 1.264.0.
           items: {$ref: '#/components/schemas/CompanionSampleNode'}
         samples:
           type: array
           maxItems: 8
-          description: The pages the fix is made from and checked on (1.255.0; none, only nodes is).
+          description: The pages the fix is made from and checked on (1.264.0; none, only nodes is).
           items: {$ref: '#/components/schemas/CompanionFixSample'}
         recipePlaces:
           type: array
@@ -19584,6 +19808,39 @@ components:
           description: >
             When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.
 
+    DictationWhisperJob:
+      type: object
+      additionalProperties: false
+      required: [dictationId, downloadUrl, contentType, language, hints, maxSeconds]
+      properties:
+        dictationId: {$ref: '#/components/schemas/DictationId'}
+        downloadUrl:
+          type: string
+          description: Short-lived signed URL to download the recording from.
+        contentType: {type: string}
+        language: {$ref: '#/components/schemas/DictationLanguage'}
+        hints: {type: string, maxLength: 600}
+        maxSeconds: {type: integer}
+        readBy:
+          type: string
+          format: date-time
+          description: When the sender stops waiting for the words (as in DictationTranscribeJob).
+        text:
+          type: string
+          maxLength: 20000
+          description: The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).
+        readAgainBy:
+          type: string
+          format: date-time
+          description: "A second reading not begun by then is not made: the words heard (text) stand."
+        seconds: {type: number, minimum: 0, description: "How long the recording is, once the fast reader opened it."}
+        readSeconds: {type: number, minimum: 0, description: "How long the fast reader worked on it."}
+    DictationReader:
+      type: string
+      description: >
+        What read a recording: parakeet (the fast English reader), whisper, or both (the fast reader was unsure, and Whisper read it again).
+
+      enum: [parakeet, whisper, both]
     DictationTranscribedJob:
       type: object
       additionalProperties: false
@@ -19606,6 +19863,11 @@ components:
           description: >
             Failed for a passing reason (reached after its sender stopped waiting, the speech reader busy or restarting), not because of the recording: it is kept, so it can be read again.
 
+        reader: {$ref: '#/components/schemas/DictationReader'}
+        readSeconds:
+          type: number
+          minimum: 0
+          description: How long reading it took (its turn's wait left out).
     DictationRetryRequest:
       type: object
       additionalProperties: false
@@ -19651,7 +19913,7 @@ components:
       required: [key, text]
       properties:
         key: {type: string, maxLength: 100}
-        text: {type: string, maxLength: 100000, description: "In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000)."}
+        text: {type: string, maxLength: 100000, description: "In the speaker's words or short notes: every line the AI wrote; a rough sort keeps every word, up to the call's 100,000."}
     DictationSortStatus:
       type: string
       enum: [sorting, done, failed]
@@ -23046,11 +23308,11 @@ components:
       properties:
         candidateId: {$ref: '#/components/schemas/CandidateId'}
         candidateName: {type: string}
-        by: {type: string, enum: [email, linkedin, phone], description: "The same email, LinkedIn profile, or phone (and, unless possible, a name that agrees)."}
-        possible: {type: boolean, description: "Only the same phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."}
+        by: {type: string, enum: [email, linkedin, phone], description: "The same email or LinkedIn profile (and, unless possible, no clearly different name), or phone (and, unless possible, a name that agrees)."}
+        possible: {type: boolean, description: "The same email, LinkedIn profile or phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."}
     JobadderAlike:
       type: object
-      description: "The same person kept twice in JobAdder (another id): the same email or LinkedIn profile, or the same phone and a name that agrees."
+      description: "The same person kept twice in JobAdder (another id): the same email or LinkedIn profile and no clearly different name, or the same phone and a name that agrees."
       required: [id, jobadderId, fullName, by, candidateId]
       properties:
         id: {$ref: '#/components/schemas/JobadderPersonId'}
@@ -23200,6 +23462,121 @@ components:
       required: [batchId]
       properties:
         batchId: {type: string}
+    JobadderBringAllJob:
+      type: object
+      additionalProperties: false
+      required: [runId]
+      properties:
+        runId: {type: string}
+    JobadderBringRunStatus:
+      type: string
+      enum: [queued, running, paused, stopped, done]
+      description: "queued: about to start or go on; paused: by someone, or by itself (pausedWhy); stopped: ended by someone; done: no one left but those refused."
+    JobadderBringPausedWhy:
+      type: string
+      enum: [person, access, failures, disk, database, scanner, import, died]
+      description: >
+        Why a run is paused. person: someone pressed Pause; access: whoever it ran as can no longer sign in, or may no longer bring people in (another admin can go on with it, as themselves); failures: many people in a row could not be brought in; disk: the server's disk is nearly full; database: the database could not write; scanner: the virus scanner stayed away; import: an import stopped before everyone's notes and files were in; died: its job stopped on every try.
+
+    JobadderBringRun:
+      type: object
+      required: [id, status, people, total, made, joined, refused, left, filesAdded, resumesLeft, toReview, cvsWaiting, startedBy, runsAs, owners, startedAt, updatedAt, waitingFor, perMinute, minutesLeft, pausedWhy, pausedMessage, pausedBy, pausedAt, endedAt, endedBy]
+      properties:
+        id: {type: string}
+        status: {$ref: '#/components/schemas/JobadderBringRunStatus'}
+        people: {type: integer, description: "How many were left in the archive when it started."}
+        total: {type: integer, description: "Of how many: those done and those left (made + joined + refused + left). It follows people brought in by hand, or added by an import, meanwhile."}
+        made: {type: integer, description: "New candidates."}
+        joined: {type: integer, description: "Joined to a candidate here already, or to one of their JobAdder duplicates brought in with them."}
+        refused: {type: integer, description: "Not brought in, and why is kept (the refused list)."}
+        left: {type: integer}
+        filesAdded: {type: integer, description: "Résumés kept as CVs so far."}
+        resumesLeft: {type: integer, description: "Résumés that stay on the archive page of the people brought in: older than the ones a profile has room for, too large, or not a file HyPlug takes."}
+        toReview: {type: integer, description: "Of the new candidates, those put on Possible duplicates: the email or phone is a candidate's with another name."}
+        cvsWaiting: {type: integer, description: "CVs that came with an import still to be read by the free rules (this run's, and any before it)."}
+        startedBy: {$ref: '#/components/schemas/JobadderBringPerson'}
+        runsAs: {$ref: '#/components/schemas/JobadderBringPerson'}
+        owners:
+          type: array
+          description: "Who owns the new candidates and how many each, the most first (whoever it ran as when each was made)."
+          items: {$ref: '#/components/schemas/JobadderBringOwner'}
+        startedAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time, description: "When a person was last done, or its status changed."}
+        waitingFor:
+          type: string
+          nullable: true
+          enum: [batch, scanner, import]
+          description: "While running: stepping aside for a colleague's batch of 200 (batch), or waiting for the virus scanner (scanner) or for an import that is writing people, notes and files (import); null when none."
+        perMinute: {type: integer, nullable: true, description: "How many it does a minute, from its own last minutes (null until known, and once it ended)."}
+        minutesLeft: {type: integer, nullable: true, description: "About how long is left at that pace (null when paused, ended or not known yet)."}
+        pausedWhy: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringPausedWhy'}]}
+        pausedMessage: {type: string, nullable: true, description: "Why it is paused, to show as it is."}
+        pausedBy: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringPerson'}], description: "Who paused it (null: by itself)."}
+        pausedAt: {type: string, format: date-time, nullable: true}
+        endedAt: {type: string, format: date-time, nullable: true}
+        endedBy: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringPerson'}], description: "Who stopped it (null: it is done, or not ended)."}
+    JobadderBringPerson:
+      type: object
+      required: [id, name, you]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        you: {type: boolean, description: "It is the user asking."}
+    JobadderBringOwner:
+      type: object
+      required: [person, made]
+      properties:
+        person: {$ref: '#/components/schemas/JobadderBringPerson'}
+        made: {type: integer}
+    JobadderBringAll:
+      type: object
+      required: [run]
+      properties:
+        run: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderBringRun'}], description: "The run under way, else the last one; null: never run."}
+    JobadderBringAllPlan:
+      type: object
+      required: [people, withResume, files, filesBytes, notChecked, checking, fixesWaiting, ownerName, perMinute, minutes, cvMinutes, needBytes, freeBytes, keepFreeBytes, enoughRoom, backupBytes, backupsKept, enoughForBackup, importRunning, importUnfinished]
+      properties:
+        people: {type: integer, description: "How many are left in the archive: all of them are brought in."}
+        withResume: {type: integer, description: "Of them, those with a résumé HyPlug can take."}
+        files: {type: integer, description: "Their résumés: as many of each person's as a profile has room for (other files stay on the archive page)."}
+        filesBytes: {type: integer, format: int64, description: "How large those are, at most."}
+        notChecked: {type: integer, description: "People with a résumé the Archive CV check has not read: brought in with JobAdder's own values."}
+        checking: {type: integer, description: "People whose résumé the Archive CV check is reading now."}
+        fixesWaiting: {type: integer, description: "People with a fix of the Archive CV check still to decide on: brought in without it."}
+        ownerName: {type: string, description: "Who will own the candidates made: the user."}
+        perMinute: {type: integer, description: "People a minute: the last run's own pace, else a careful guess (more was measured)."}
+        minutes: {type: integer, description: "About how long it takes."}
+        cvMinutes: {type: integer, description: "About how long reading the CVs of all of them takes, beside bringing them in and after it: only then are they found by what their CV says."}
+        needBytes: {type: integer, format: int64, description: "About how much disk they take: their résumés copied, a PDF copy of each Word file, and the database."}
+        freeBytes: {type: integer, format: int64, nullable: true, description: "Free space where the files are kept (null: the server cannot tell)."}
+        keepFreeBytes: {type: integer, format: int64, description: "What has to stay free: a run pauses by itself below it."}
+        enoughRoom: {type: boolean, description: "False: starting is refused (JOBADDER_BRING_ALL_DISK_FULL)."}
+        backupBytes: {type: integer, format: int64, description: "About how much more the nightly backups take once all that are kept hold these people: each new file once, and the database's growth in each of them."}
+        backupsKept: {type: integer, description: "How many nightly backups the server keeps (HP_BACKUP_KEEP)."}
+        enoughForBackup: {type: boolean, description: "False: the disk also holds the backups and has no room for that; a nightly backup would fail."}
+        importRunning: {type: boolean, description: "An import, sorting or release of JobAdder's data is queued or under way: starting is refused until it is done (JOBADDER_TRANSFER_BUSY)."}
+        importUnfinished: {type: boolean, description: "The last import stopped before everyone's notes and files were in: some people may be without theirs until it is run again."}
+    JobadderBringRefused:
+      type: object
+      required: [id, personId, fullName, failed, code, message, candidateId, at]
+      properties:
+        id: {type: string}
+        personId: {$ref: '#/components/schemas/JobadderPersonId'}
+        fullName: {type: string}
+        failed: {type: boolean, description: "Something went wrong with them (it was tried twice), rather than HyPlug's rules refusing them."}
+        code: {type: string, description: "The error code Bring into HyPlug would answer with."}
+        message: {type: string, description: "Why, to show as it is."}
+        candidateId: {nullable: true, allOf: [{$ref: '#/components/schemas/CandidateId'}], description: "The candidate in the way, if there is one; or who they are now, when they were brought in since."}
+        at: {type: string, format: date-time}
+    JobadderBringRefusedList:
+      type: object
+      required: [items, next]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/JobadderBringRefused'}
+        next: {type: string, nullable: true, description: "after for the next page (null: no more)."}
     JobadderBrought:
       type: object
       required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft, alsoBrought]
@@ -23213,7 +23590,7 @@ components:
           items: {type: string}
         notesAdded: {type: integer}
         filesAdded: {type: integer}
-        filesLeft: {type: integer, description: "Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)."}
+        filesLeft: {type: integer, description: "Files that stayed on the archive page (the profile had no room for the older ones, or HyPlug does not take the kind)."}
         alsoBrought: {type: integer, description: "Their other JobAdder records brought in with them (their notes and files too), as the same candidate."}
     JobadderCvField:
       type: string
@@ -26192,9 +26569,9 @@ components:
           items: {$ref: '#/components/schemas/ActivityEntry'}
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, security, linkedin_fix]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, jobadder_brought, security, linkedin_fix]
       description: >
-        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
+        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for whoever started it, or went on with it (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
 
     Notification:
       type: object
@@ -26267,7 +26644,7 @@ components:
     OfferStatus:
       type: string
       description: >
-        draft → pending_approval → approved → sent → accepted or declined; approvers send a draft straight away; withdrawn at any point before the answer.
+        draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft (1.261.7).
 
       enum: [draft, pending_approval, approved, sent, accepted, declined, withdrawn]
     OfferRestrictedField:
@@ -28037,7 +28414,7 @@ components:
         userId: {type: string}
     ServerChecks:
       type: object
-      required: [version, processes, files, freeBytes, totalBytes, problems]
+      required: [version, processes, files, freeBytes, totalBytes, speech, problems]
       properties:
         version: {type: string, description: "The version of HyPlug the API runs (the VERSION file)."}
         processes:
@@ -28051,10 +28428,33 @@ components:
           description: "null: the API wrote, read back and removed a file in the files folder. Else why it could not."
         freeBytes: {type: integer, format: int64, nullable: true, description: "Free space on the files' disk (null: unknown)."}
         totalBytes: {type: integer, format: int64, nullable: true}
+        speech:
+          description: How fast recordings (calls, the mic) were read into words in the last hour, every company's; null when it is not known.
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/SpeechSpeed'}]
         problems:
           type: array
           description: What the alert emails (HP_ALERT_EMAIL) report now; empty when all is well.
           items: {type: string}
+    SpeechSpeed:
+      type: object
+      description: Counts and times only, never what was said or whose recording it was.
+      required: [behind, pieces, waiting, wordsAfterSeconds, slowestSeconds, parakeetPieces, parakeetTimesFaster, whisperPieces, whisperTimesFaster, readAgain, englishByWhisper]
+      properties:
+        behind:
+          type: boolean
+          description: >-
+            Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute.
+        pieces: {type: integer, description: "Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds)."}
+        waiting: {type: integer, description: "Recordings waiting to be read for over 90 seconds now."}
+        wordsAfterSeconds: {type: number, nullable: true, description: "How long after it was sent a recording's words came back, usually (the middle one); null when none was read."}
+        slowestSeconds: {type: number, nullable: true, description: "The same for the slowest (95 in 100 came back sooner)."}
+        parakeetPieces: {type: integer, description: "Read by the fast English reader (NVIDIA Parakeet) alone."}
+        parakeetTimesFaster: {type: number, nullable: true, description: "Seconds of speech it read per second of work."}
+        whisperPieces: {type: integer, description: "Read by Whisper alone."}
+        whisperTimesFaster: {type: number, nullable: true}
+        readAgain: {type: integer, description: "Read by both: the fast reader was unsure, and Whisper read it again."}
+        englishByWhisper: {type: integer, description: "English among whisperPieces: the fast reader is off, or failed."}
     ServerProcess:
       type: object
       required: [name, instance, state, version, startedAt, seenAt]
@@ -28592,7 +28992,7 @@ components:
       type: string
       enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet, mention, task, feedback_due, automation_approval, lead_follow_up, possible_match]
       description: >
-        Only your own work, of what you may see (1.196.4). offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
+        Only your own work, of what you may see (1.196.4). offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver; not once the candidate is placed, rejected or withdrawn, or the job filled or closed (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
 
     TodayCategory:
       type: string
@@ -28935,6 +29335,11 @@ components:
       in: path
       required: true
       schema: {$ref: '#/components/schemas/JobadderPersonId'}
+    JobadderBringRunIdPath:
+      name: runId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^jba_[0-9a-hjkmnp-tv-z]{26}$'}
     JobOrderIdPath:
       name: jobId
       in: path
@@ -29327,6 +29732,11 @@ x-permissions:
     description: Schedule, reschedule, cancel and complete interviews; see all feedback.
     sensitive: false
     roles: [owner, admin, recruiter]
+  jobadder.bring_all:manage:
+    module: jobadder
+    description: 'Bring everyone left in the JobAdder archive into HyPlug in one run (1.262.0): see it, start it, pause it, go on and stop it (bringing people in needs candidates:create too).'
+    sensitive: false
+    roles: [owner, admin]
   jobadder.cv_check:manage:
     module: jobadder
     description: 'Read the JobAdder archive''s résumés with HyPlug''s CV reader before anyone is brought in, and review what they fix (1.206.0): JobAdder''s names, titles, employers and locations set beside the CV''s.'
@@ -29469,12 +29879,12 @@ x-permissions:
     roles: [owner, admin, recruiter]
   offers:approve:
     module: offers
-    description: Approve offers (or send them back), and send offers without asking.
+    description: Approve the offers that wait for approval, or send them back. Since 1.261.7 only an outside program asks for one.
     sensitive: false
     roles: [owner, admin, hiring_manager]
   offers:manage:
     module: offers
-    description: Make and change offers, ask for approval, send them and record the answer.
+    description: Make, change and remove offers.
     sensitive: false
     roles: [owner, admin, recruiter]
   offers:read:
@@ -29937,7 +30347,7 @@ x-jobs:
     payload: DictationSortJob
     priority: high
     description: |
-      Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker). Rough (the AI off, its limit used, or the provider failing): each sentence goes, as said, to the section nearest in meaning (the meaning model on this server), the rest to other; no AI provider is asked.
+      Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker). Rough (the AI off, its limit used, or no answer that can be used): each sentence goes, as said, to the section nearest in meaning (the meaning model on this server), the rest to other; no AI provider is asked.
   dictation.sorted:
     module: dictations
     queue: core
@@ -29949,7 +30359,8 @@ x-jobs:
     queue: ai
     payload: DictationTranscribeJob
     priority: high
-    description: Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job).
+    description: |
+      Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job): English with the fast reader, Parakeet, when it is in use, and the Malay and Chinese words said in between with a small model beside it; what they do not read goes on to Whisper's own line (dictation.whisper).
   dictation.transcribed:
     module: dictations
     queue: core
@@ -29957,6 +30368,13 @@ x-jobs:
     priority: high
     description: |
       Keep the text read from a recording for the person who spoke, and delete the recording (Go worker); kept instead when it failed for a passing reason (`temporary`), so it can be read again.
+  dictation.whisper:
+    module: dictations
+    queue: ai
+    payload: DictationWhisperJob
+    priority: high
+    description: |
+      Read a recording with Whisper (Python AI worker, slots of its own, so it never holds up the fast reader): Malay and Chinese, English the fast reader broke on and, only where the small model for Malay and Chinese words is not in use, English it was unsure of (the words it heard stand when Whisper does not get to it in time, or makes nothing out).
   document.cv_parsed:
     module: documents
     queue: core
@@ -30114,6 +30532,12 @@ x-jobs:
     payload: JobReadJdJob
     priority: high
     description: Read the text of an uploaded job description (Python AI worker).
+  jobadder.bring_all:
+    module: jobadder
+    queue: core
+    payload: JobadderBringAllJob
+    priority: lowest
+    description: 'Bring everyone left in the archive into HyPlug (1.262.0), the most recently active first, one at a time as the owner or admin who started it (or pressed Go on): a short slice, then the same job again after whatever else waits; it steps aside for anyone''s own work, and while an import writes people, notes and files (Go worker).'
   jobadder.bring_batch:
     module: jobadder
     queue: core
@@ -30323,13 +30747,13 @@ x-modules:
   - name: companies
     description: Companies you recruit for or want to win as clients, and their details.
   - name: companion
-    description: 'What HyPlug keeps for its LinkedIn companion (1.187.0). Page locations: where things are on LinkedIn''s pages, a file shipped with the server (pagelocations.json), so when LinkedIn changes a page, updating the server fixes every companion with no new companion and no Chrome Web Store review; the companion uses it only when it is newer than its own. Off switches: owners and admins may turn a companion action off for everyone in the agency (Connect + note, Add to HyPlug, Import CV on WhatsApp Web, LinkedIn messages, Save this job ad); the companion then says it was turned off. How the companion''s reads went: counts only, by read and companion version, a day at a time (kept 30 days), and on a failure the page''s outline (tag names, ids and classes, how deep: never text, names or links); the server''s alert email says when a read keeps failing. The companion holds no sign-in: HyPlug''s open tab asks with its own. Early warning (1.207.0): a failed read sends a private page sample (the page''s elements and LinkedIn''s own words, every other word as its shape; never a name, title, message or link to someone), checked again here and kept 30 days, the newest per read and companion version. Healing (1.255.0, companion 1.26.0): a small pool of such samples (14 days: pages a read failed on, was rescued on, and worked on) is what a fix is made from and checked on. A fix is new selectors or find recipes (a few steps from where to start) for places of the read, made from what the rescued and working pages show and, when that is not enough, by the agency''s AI; it must find the right kind of thing on the failed pages and leave the working pages read as they were. When a read keeps failing, HyPlug asks for one by itself (the agency''s choice: try it, only suggest it, or nothing), tries a sure one with the agency''s companions, keeps it when the read works again and takes it back when it does not; an owner or admin may keep, stop, apply or undo any fix. Fixes are data that can only find elements: never code, never for the places that choose what the companion clicks, types in or scrolls (those stay its own).'
+    description: 'What HyPlug keeps for its LinkedIn companion (1.187.0). Page locations: where things are on LinkedIn''s pages, a file shipped with the server (pagelocations.json), so when LinkedIn changes a page, updating the server fixes every companion with no new companion and no Chrome Web Store review; the companion uses it only when it is newer than its own. Off switches: owners and admins may turn a companion action off for everyone in the agency (Connect + note, Add to HyPlug, Import CV on WhatsApp Web, LinkedIn messages, Save this job ad); the companion then says it was turned off. How the companion''s reads went: counts only, by read and companion version, a day at a time (kept 30 days), and on a failure the page''s outline (tag names, ids and classes, how deep: never text, names or links); the server''s alert email says when a read keeps failing. The companion holds no sign-in: HyPlug''s open tab asks with its own. Early warning (1.207.0): a failed read sends a private page sample (the page''s elements and LinkedIn''s own words, every other word as its shape; never a name, title, message or link to someone), checked again here and kept 30 days, the newest per read and companion version. Healing (1.264.0, companion 1.26.0): a small pool of such samples (14 days: pages a read failed on, was rescued on, and worked on) is what a fix is made from and checked on. A fix is new selectors or find recipes (a few steps from where to start) for places of the read, made from what the rescued and working pages show and, when that is not enough, by the agency''s AI; it must find the right kind of thing on the failed pages and leave the working pages read as they were. When a read keeps failing, HyPlug asks for one by itself (the agency''s choice: try it, only suggest it, or nothing), tries a sure one with the agency''s companions, keeps it when the read works again and takes it back when it does not; an owner or admin may keep, stop, apply or undo any fix. Fixes are data that can only find elements: never code, never for the places that choose what the companion clicks, types in or scrolls (those stay its own).'
   - name: contacts
     description: People at companies, each with a checked email address.
   - name: cvformats
     description: 'Formatted CVs: the candidate''s profile, work history and education filled into a Word template (the built-in standard one, or the company''s own), with contact details hidden unless asked and salary only when asked by someone who may see it. Or CV Studio''s way: one of the candidate''s own CVs read by the AI and laid out by CV Studio''s rules and renderer (studio CVs). The result is saved as the candidate''s formatted CV (and compared with the original like any formatted CV).'
   - name: dictations
-    description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by a speech model on the company''s own server (Whisper, in the Python AI worker), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
+    description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by a speech model on the company''s own server (NVIDIA Parakeet for English, Whisper for the rest, in the Python AI worker), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
   - name: documents
     description: 'Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and formatted CVs, and reference files (a referee''s letter, form or email kept with a reference check, 1.158.0). Uploading a CV queues text extraction in the Python AI worker.'
   - name: emails
@@ -30365,7 +30789,7 @@ x-modules:
   - name: notifications
     description: 'What needs you, in one place: new applicants on your jobs, your tasks due today or overdue, offers waiting for your approval, and your interviews today and tomorrow. Worked out from the records when asked (nothing is copied); each user''s "seen up to" time marks what is new. An optional morning email sends the same list at 8:00 agency time.'
   - name: offers
-    description: 'An offer on an application: salary, start date, when it expires and other terms. Those who may approve offers send them straight away; others ask for approval first, and someone else approves (or sends it back). Then the offer is sent and the candidate accepts or declines. Making an offer moves the application to the offer stage.'
+    description: 'The agency''s own record of what a candidate is offered for a job: salary, start date, the day to answer by and other terms. HyPlug sends it to nobody. Making an offer moves the application to the offer stage; it can be changed or removed until it is answered. Asking for approval, marking an offer as sent and recording the answer are steps for outside programs: HyPlug''s pages ask for no approval and mark none as sent (1.261.7), and only take the decision or the answer on those marked before.'
   - name: pipeline
     description: Candidates on jobs (applications) and their stages.
   - name: placements
@@ -30385,4 +30809,4 @@ x-modules:
   - name: shortlists
     description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with any one of their CVs (one HyPlug made, blind or with the name, one edited in HyPlug, or one uploaded, their own included), and gets a link to send the client (copied, or emailed to the job''s hiring contact). Before the link is made the recruiter is told what each CV itself shows: the name, email, phone, LinkedIn profile or salary (listClientCvs). The client needs no account: the link opens a page with only those candidates and CVs. The page itself never has the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links. A salary in a note, or in a CV made with it, counts as a salary shown when the link is made. The client approves or rejects each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
   - name: today
-    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item), and their Archive (1.259.0): what they finished in the last 30 days, by ids and numbers alone, its words made from the records when shown, as the person may see them then. Done is on every row and takes it off that person''s list only: it approves, closes, records and moves nothing. A row about something that goes on is back when something new happens to it (someone else waits, the interview is moved, approval is asked for again), never for the same facts. Tasks ticked off anywhere are in the Archive too, read from the automations module. After 30 days an entry is deleted from the Archive, and only there: the row stays off the list and a task keeps its own record.'
+    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you made, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item), and their Archive (1.259.0): what they finished in the last 30 days, by ids and numbers alone, its words made from the records when shown, as the person may see them then. Done is on every row and takes it off that person''s list only: it approves, closes, records and moves nothing. A row about something that goes on is back when something new happens to it (someone else waits, the interview is moved, approval is asked for again), never for the same facts. Tasks ticked off anywhere are in the Archive too, read from the automations module. After 30 days an entry is deleted from the Archive, and only there: the row stays off the list and a task keeps its own record.'

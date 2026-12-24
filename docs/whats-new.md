@@ -29,6 +29,79 @@ number is not the top one here.
 - When LinkedIn changes a page and the companion can no longer read it, HyPlug finds a fix by itself, tries it with your team's companions and keeps it only if reads work again. Owners and admins are told in the bell, can press Undo, and choose how far it goes in Settings › LinkedIn companion.
 - Update the companion to 1.26.0 to get this. It also checks what it read first, so a company is never saved as "Overview", and reads company pages and Find HR's results even when LinkedIn redraws them. A fix changes only where it looks, never what it clicks or sends.
 
+## 1.263.0
+
+- Notes have no Kind to choose any more. A candidate's call opens with small tabs: Summary, Salary details and Full call (the whole call now sits under its call, not in a row of its own), and the Screening calls box above the notes is gone.
+- Contacts show their initials in a circle of their role's colour (HR, Hiring manager), and companies in their category's (Signed client, Prospective client, Unknown), as candidates do by status.
+
+## 1.262.0
+
+- Owners and admins: Bring in everyone (Import, then The archive) brings everyone left in the JobAdder archive into HyPlug in the background, with their notes and newest four CVs, and no paid AI. Whoever is here already is joined; those who only share an email or phone go on Possible duplicates.
+- Pause, go on or stop it at any time; it goes on by itself after a server update, and those not brought in are listed with why. What to check: do the Archive CV check first, and try 200 people before everyone.
+
+## 1.261.17
+
+- Industries take one line in every form now: press the box and pick from your favourites, or open an industry for its subindustries, or type (banking, f&b, packaging). Names are short, Banking instead of Financial Services / FSI – Banking; rest the mouse on one for the full name.
+- What to check: edit a client. With several industries, press one's name for Make current, × takes it out. + Add on a candidate's Details opens the same list and stays open, so you can pick several; the star keeps one at the top for you.
+
+## 1.261.16
+
+- A job on a candidate's Jobs tab is much shorter: its buttons stand together beside "Move to…", and the offer is one line with its pencil and Record placement.
+- To check: open somebody at Offer and somebody at an interview. Every button is still there and does what it did; forms open under the row they belong to.
+
+## 1.261.15
+
+- Double-click Bola's chat to fold it to its small bar at the bottom: on its top, or on any empty place in it. One click on the bar opens it again, with what you were typing still there. A double-click on a word still picks the word, so you can copy it.
+
+## 1.261.12
+
+- Press Save while a call is still being recorded and HyPlug does the rest: the recording ends, its last words are read, the call is saved and the profile opens. You no longer press End first. Enter in a box never ends a call.
+- If nothing was heard, or the AI could not sort the notes when the full call is not kept, the page stays, says why, and tells you if saving now would leave the call out. What to check: record a short call, press Save once, and see it under Activity.
+
+## 1.261.11
+
+- In a call full of figures the AI now and then counted them itself and put amounts in the wrong place, such as a year where the salary belongs. It can no longer count them, and HyPlug checks that the amounts in its notes stand beside the words they were said with.
+- When they do not, the AI is asked once more; failing that, the call is sorted roughly or your note stays as you said it. What to check: amounts said one after the other, such as salary and car allowance, before you save; and the amounts in notes of long calls made before this update.
+
+## 1.261.10
+
+- Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.
+- When the AI sorts your notes into the boxes, whatever it wrote that fits no box now goes to Other notes. Until now such a line could be left out without a word.
+
+## 1.261.9
+
+- Outlook: in the docked mail panel, the box behind an imported CV's green tick was cut off, with only the last word of the candidate's name to read. It now shows whole at any width, for the last file too and on a phone. So do Move to, More actions, the reactions and the names of the small buttons.
+- Pressing anywhere else, or Escape, closes these boxes. What to check: dock your mail, open an email whose CV you imported and press the tick; the whole name shows, and pressing it opens the candidate.
+
+## 1.261.8
+
+- A client added without its LinkedIn page can now be found on LinkedIn: press Edit company and Find on LinkedIn is at the top, with its name in it. Pick the right one and its page goes in, with size, about, city, country and website where they are empty. Nothing you have is replaced.
+- To check: open a client with no LinkedIn, press Edit company, then Find, pick it and Save. Nothing is kept until Save. A company that has its page keeps Update from LinkedIn. It needs the LinkedIn companion in your browser.
+
+## 1.261.7
+
+- An offer on a candidate's job is just the figure for your own reference: Mark as sent, Withdraw and Ask for approval are gone (one already waiting can still be approved). The pencil changes it, also on one marked as sent before. Entered on the wrong person? Press the pencil, then Remove offer.
+- An offer with an Answer by day now comes up in Today from 2 days before without being marked as sent, and on the job's board. It goes once the candidate is placed, rejected or withdrawn on that job, or the job is filled or closed.
+
+## 1.261.6
+
+- Edit profile on a candidate is short now: name, contact details, work authorization, notice period, current title, company and location. Industries, specialization, source, IT skills, certifications and tags are changed on the Details tab, one press each, saved at once.
+- On Details, + Add beside Tags takes a new tag or one used before, and Source is picked from your list. Press an industry's name to make it the current one; a dashed chip is their employer's industry, one press adds it. What to check: change a tag and the source of one candidate.
+
+## 1.261.5
+
+- Recorded English calls write towns in Singapore and Malaysia as they were said, such as Tampines, Yishun, Ang Mo Kio and Nilai, and no longer make a number out of a part of the name.
+- A rude word that HyPlug only misheard no longer gets into the text. Where it cannot tell what was said instead, it writes "…" for you to fill in. What to check: the towns in your next few calls.
+
+## 1.261.2
+
+- Everything you wait for stays quick while a big JobAdder import runs, even with 100,000 CVs in line: the words of a recorded call, a CV you drop in, a question to Bola, emails and searches. Before, each of them slowed down as the line grew.
+
+## 1.261.0
+
+- English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Most Malay and Mandarin words in between stay as said; Cantonese is often misheard. BM and 中 calls can still take minutes. Check salaries and names in your first few.
+- The red bar says how much of the call is still to be read ("About 3 minutes of the call left to read"). You can open other pages of HyPlug meanwhile, or press Save on a call page and it saves once the call is read.
+
 ## 1.260.1
 
 - Connect + fill note could say LinkedIn was "still showing another person" on the right person's profile and never stop, for example after opening Contact info. It now goes by the profile itself, finds a Connect at the foot of the top card, and presses nothing when it is not sure who is showing.

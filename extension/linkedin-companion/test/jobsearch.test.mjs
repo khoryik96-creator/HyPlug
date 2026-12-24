@@ -309,12 +309,12 @@ test('a list LinkedIn still shows as loading when its run ends counts as one fai
   const tab = (await c.send('jobSearchBegin', {operation_id: OP, query: 'finance manager', location: 'Malaysia', max_pages: 2})).result.tab_id;
   assert.equal((await c.send('jobSearchRead', {operation_id: OP, tab_id: tab, method: 'readJobSearch'})).result.loading, true);
   await settle(10);
-  const shown = c.counts().job_search || {worked: 0, failed: 0}; // the search's own steps (its place shown...)
+  const shown = {worked: 0, failed: 0};
+  assert.deepEqual(c.counts(), {}, "the search's own steps (its place shown...) are no reads of its list");
   assert.equal((await c.send('jobSearchRead', {operation_id: OP, tab_id: tab, method: 'readJobSearch'})).result.loading, true);
   assert.equal((await c.send('jobSearchRead', {operation_id: OP, tab_id: tab, method: 'readJobSearch'})).result.loading, true);
   await settle(10);
   assert.deepEqual(c.counts().job_search || {worked: 0, failed: 0}, shown, 'loading on its own is no read yet, worked or failed');
-  assert.equal(shown.failed, 0);
   await c.send('jobSearchEnd', {operation_id: OP});
   assert.deepEqual(c.counts().job_search, {worked: shown.worked, failed: 1}, 'still loading at the end: one failed read');
   assert.equal(c.b.calls.sampled.length, 1);
@@ -323,11 +323,10 @@ test('a list LinkedIn still shows as loading when its run ends counts as one fai
   const t2 = (await drew.send('jobSearchBegin', {operation_id: OP, query: 'finance manager', location: 'Malaysia', max_pages: 2})).result.tab_id;
   await drew.send('jobSearchRead', {operation_id: OP, tab_id: t2, method: 'readJobSearch'});
   await settle(10);
-  const started = drew.counts().job_search || {worked: 0, failed: 0};
   wait = false;
   assert.equal((await drew.send('jobSearchRead', {operation_id: OP, tab_id: t2, method: 'readJobSearch'})).result.jobs.length, 1);
   await drew.send('jobSearchEnd', {operation_id: OP});
-  assert.deepEqual(drew.counts().job_search, {worked: started.worked + 1, failed: 0});
+  assert.deepEqual(drew.counts().job_search, {worked: 1, failed: 0});
   assert.equal(drew.b.calls.sampled.length, 0);
 });
 
@@ -380,6 +379,12 @@ test("an ad read from its card only counts as worked, and doubted, with the page
   assert.deepEqual(c.counts(), {job_ad: {worked: 2, failed: 0, doubted: 2}});
   assert.equal(c.b.calls.sampled.length, 1, 'one sample a day');
   assert.deepEqual(plain(c.b.context.hyplugPageLocations.healCounts().samples).map(s => [s.read, s.kind]), [['job_ad', 'failed']]);
+  // The ad was never read: a fix tried for it is not credited with the card's summary.
+  const tried = counted({card: true, heal: {}, took: () => USED});
+  await settle(20);
+  tried.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
+  assert.equal((await tried.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).result.from_card, true);
+  assert.deepEqual(plain(tried.b.context.hyplugPageLocations.healCounts().fixes), {[FIX]: {reads: {job_ad: {worked: 0, failed: 1, fellBack: 0}}}});
   const full = counted();
   full.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
   await full.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'});

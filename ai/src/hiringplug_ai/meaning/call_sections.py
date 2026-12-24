@@ -82,9 +82,20 @@ SAID["np"] = SAID["notice_period"]
 # where meaning alone mixes them up ("Expects around ⟨1⟩ a month" reads near
 # a month's notice; "Currently drawing ⟨1⟩ basic" near an expected salary).
 # A sentence with one of them is nudged towards that field (rough_sort.CUE);
-# a salary's words count only in a sentence with a number in it.
+# a salary's words count only in a sentence with a number in it. The Malay
+# ones are said in English calls too.
 CUES: dict[str, tuple[str, ...]] = {
-    "current_salary": ("current salary", "drawing", "drawn", "earning", "earns", "earn", "basic", "paid"),
+    "current_salary": (
+        "current salary",
+        "drawing",
+        "drawn",
+        "earning",
+        "earns",
+        "earn",
+        "basic",
+        "paid",
+        "gaji",
+    ),
     "expected_salary": (
         "expect",
         "expects",
@@ -94,9 +105,10 @@ CUES: dict[str, tuple[str, ...]] = {
         "asking",
         "hoping",
         "hopes",
+        "minta",
     ),
-    "notice_period": ("notice",),
-    "np": ("notice",),
+    "notice_period": ("notice", "notis"),
+    "np": ("notice", "notis"),
 }
 # The fields whose words count only with a number said.
 WITH_A_NUMBER = frozenset({"current_salary", "expected_salary"})

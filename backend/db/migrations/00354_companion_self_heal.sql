@@ -1,5 +1,5 @@
 -- +goose Up
--- LinkedIn companion healing (1.255.0, companion 1.26.0). A small pool of
+-- LinkedIn companion healing (1.264.0, companion 1.26.0). A small pool of
 -- private page samples (pages a read failed on, was rescued on by the
 -- companion's own fallback, and worked on; each checked by the server before
 -- it is kept, 14 days) is what a fix is made from and checked on. A fix may
@@ -13,7 +13,8 @@
 -- Committed migrations are never edited (CI enforces this): add a new file.
 ALTER TABLE companion_read
   ADD COLUMN rescued integer NOT NULL DEFAULT 0 CHECK (rescued >= 0),
-  ADD COLUMN doubted integer NOT NULL DEFAULT 0 CHECK (doubted >= 0);
+  ADD COLUMN doubted integer NOT NULL DEFAULT 0 CHECK (doubted >= 0),
+  ADD COLUMN last_unsure_at timestamptz; -- when a read last worked only by the companion's own fallback, or gave a value that did not look right
 
 CREATE TABLE companion_heal_sample (
   id                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -57,7 +58,7 @@ ALTER TABLE companion_fix ADD CONSTRAINT companion_fix_trial_check
 CREATE UNIQUE INDEX companion_fix_one_trial_idx ON companion_fix (tenant_id) WHERE status = 'trial';
 
 -- An applied fix's place: selectors, or find recipes; and the value it was
--- made for (null: applied before 1.255.0, the server's file as it was then).
+-- made for (null: applied before 1.264.0, the server's file as it was then).
 ALTER TABLE companion_page_override
   ADD COLUMN recipes jsonb CHECK (recipes IS NULL OR (jsonb_typeof(recipes) = 'array' AND jsonb_array_length(recipes) BETWEEN 1 AND 4)),
   ADD COLUMN base    jsonb CHECK (base IS NULL OR jsonb_typeof(base) = 'object');
@@ -100,8 +101,19 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 -- +goose StatementEnd
 
+-- Whether a read goes wrong too often (domain_heal.go, FailingRead): it failed 3 times or more, at least one time in 5
+-- (LinkedIn often changes a page for some people first), or most of its reads failed or worked
+-- only by the companion's own fallback, or with a value that did not look right (unsure).
+-- +goose StatementBegin
+CREATE FUNCTION companion_read_goes_wrong(worked bigint, failed bigint, unsure bigint)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT (failed >= 3 AND failed * 5 >= worked + failed) OR (failed + unsure >= 3 AND (failed + unsure) * 2 > worked + failed)
+$$;
+-- +goose StatementEnd
+
 -- For the worker's hourly round: the agencies with something to heal or look
--- at (a read that keeps failing, a fix being tried, an applied one). Ids only.
+-- at (a read that goes wrong too often, a fix being tried, an applied one). Ids only.
 -- +goose StatementBegin
 CREATE FUNCTION companion_heal_due()
 RETURNS TABLE (tenant_id text)
@@ -112,28 +124,34 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   UNION
   SELECT r.tenant_id FROM companion_read r WHERE r.day >= current_date - 1
    GROUP BY r.tenant_id, r.read, r.companion_version
-  HAVING sum(r.failed) >= 3 AND sum(r.failed) * 5 >= sum(r.worked) + sum(r.failed)
+  HAVING companion_read_goes_wrong(sum(r.worked), sum(r.failed), sum(r.rescued) + sum(r.doubted))
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION companion_heal_due() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION companion_heal_due() TO hiringplug_app;
 
--- For the server's alert email: what became of HyPlug's own fixes since then,
--- by read, across every agency (counts only, no agency's data): kept, stopped
+-- For the server's alert email: the reads whose own fixes of HyPlug's need
+-- someone, across every agency (counts only, no agency's data): stopped
 -- (tried, or in use and undone because it stopped working, the reason
--- p_stopped), or one for a developer.
+-- p_stopped), or one for a developer (also once its card was put away), since
+-- then and as long as the read goes wrong with no newer fix in use.
 -- +goose StatementBegin
 CREATE FUNCTION companion_heal_outcomes(p_since interval, p_stopped text)
 RETURNS TABLE (read text, outcome text, agencies integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT x.read, x.outcome, count(DISTINCT x.tenant_id)::integer
     FROM (SELECT f.tenant_id, f.read,
-                 CASE WHEN f.status = 'applied' THEN 'kept' WHEN f.status = 'no_fix' THEN 'developer' ELSE 'stopped' END AS outcome
+                 CASE WHEN f.status IN ('no_fix', 'dismissed') THEN 'developer' ELSE 'stopped' END AS outcome
             FROM companion_fix f
-           WHERE coalesce(f.decided_at, f.asked_at) >= now() - p_since
-             AND ((f.origin = 'auto' AND f.status = 'no_fix')
-                  OR (f.decided_by = 'system' AND (f.status = 'rolled_back' OR (f.status = 'undone' AND f.reason = p_stopped)
-                                                   OR (f.origin = 'auto' AND f.status = 'applied'))))) AS x
+           WHERE ((f.origin = 'auto' AND (f.status = 'no_fix' OR (f.status = 'dismissed' AND f.changes = '[]')))
+                  OR (f.decided_by = 'system' AND (f.status = 'rolled_back' OR (f.status = 'undone' AND f.reason = p_stopped))))
+             AND NOT EXISTS (SELECT 1 FROM companion_fix n WHERE n.tenant_id = f.tenant_id AND n.read = f.read
+                                AND n.asked_at > f.asked_at AND n.status IN ('ready', 'trial', 'applied'))
+             AND ((f.status <> 'dismissed' AND coalesce(f.decided_at, f.asked_at) >= now() - p_since)
+                  OR EXISTS (SELECT 1 FROM companion_read r
+                              WHERE r.tenant_id = f.tenant_id AND r.read = f.read AND r.day >= current_date - 1
+                              GROUP BY r.companion_version
+                             HAVING companion_read_goes_wrong(sum(r.worked), sum(r.failed), sum(r.rescued) + sum(r.doubted))))) AS x
    GROUP BY x.read, x.outcome
    ORDER BY x.read, x.outcome
 $$;
@@ -146,7 +164,7 @@ ALTER TABLE notification_state DROP CONSTRAINT notification_state_muted_kinds_ch
 ALTER TABLE notification_state ADD CONSTRAINT notification_state_muted_kinds_check
   CHECK (muted_kinds <@ ARRAY['applicant', 'task', 'offer_approval', 'interview', 'cv_formatted', 'profile_created', 'job_created',
                               'company_created', 'client_answer', 'ai_limit', 'stale_records', 'mention', 'blind_ad', 'ad_published',
-                              'security', 'linkedin_fix']);
+                              'jobadder_brought', 'security', 'linkedin_fix']);
 
 -- +goose Down
 UPDATE notification_state SET muted_kinds = array_remove(muted_kinds, 'linkedin_fix');
@@ -154,9 +172,10 @@ ALTER TABLE notification_state DROP CONSTRAINT notification_state_muted_kinds_ch
 ALTER TABLE notification_state ADD CONSTRAINT notification_state_muted_kinds_check
   CHECK (muted_kinds <@ ARRAY['applicant', 'task', 'offer_approval', 'interview', 'cv_formatted', 'profile_created', 'job_created',
                               'company_created', 'client_answer', 'ai_limit', 'stale_records', 'mention', 'blind_ad', 'ad_published',
-                              'security']);
+                              'jobadder_brought', 'security']);
 DROP FUNCTION IF EXISTS companion_heal_outcomes(interval, text);
 DROP FUNCTION IF EXISTS companion_heal_due();
+DROP FUNCTION IF EXISTS companion_read_goes_wrong(bigint, bigint, bigint);
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION companion_forget_old_reads()
 RETURNS integer
@@ -169,7 +188,7 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 -- +goose StatementEnd
 DROP TABLE IF EXISTS companion_heal_setting;
--- Before 1.255.0 a place held selectors only: a fix with recipes cannot stay applied.
+-- Before 1.264.0 a place held selectors only: a fix with recipes cannot stay applied.
 DELETE FROM companion_page_override WHERE recipes IS NOT NULL;
 ALTER TABLE companion_page_override DROP CONSTRAINT companion_page_override_value_check;
 ALTER TABLE companion_page_override ADD CONSTRAINT companion_page_override_selectors_check CHECK (cardinality(selectors) BETWEEN 1 AND 12);
@@ -184,4 +203,4 @@ ALTER TABLE companion_fix ADD CONSTRAINT companion_fix_status_check
 ALTER TABLE companion_fix DROP COLUMN origin, DROP COLUMN confidence, DROP COLUMN note, DROP COLUMN evidence,
   DROP COLUMN outcome, DROP COLUMN trial_started_at, DROP COLUMN trial_ends_at;
 DROP TABLE IF EXISTS companion_heal_sample;
-ALTER TABLE companion_read DROP COLUMN rescued, DROP COLUMN doubted;
+ALTER TABLE companion_read DROP COLUMN rescued, DROP COLUMN doubted, DROP COLUMN last_unsure_at;

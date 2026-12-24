@@ -99,7 +99,7 @@ class _Reader:
         self._spent(done)
         if done.cut_off:
             raise CutOffError(done)
-        return answer_json(done.text)
+        return answer_json(done.text, "benefits", "grades", "preOffer", "notPlaced", "seen")
 
     def _spent(self, done: Completion) -> None:
         """What a call cost counts whatever its answer is worth: one cut off is the dearest there is."""

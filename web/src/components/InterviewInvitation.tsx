@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { splitLocation } from "./calendar/meeting";
 import { ErrorMessage } from "./ErrorMessage";
+import { InPlace, Opened, type Place } from "./Place";
 
 type Interview = Schemas["Interview"];
 type Invitation = Schemas["InterviewInvitation"];
@@ -15,7 +16,7 @@ const responses: Record<NonNullable<Invitation["candidateResponse"]>, string> = 
   not_responded: "Awaiting response", accepted: "Accepted", tentative: "Tentative", declined: "Declined",
 };
 
-export function InterviewInvitation({ interview }: { interview: Interview }) {
+export function InterviewInvitation({ interview, buttonAt }: { interview: Interview; buttonAt?: Place }) {
   const [open, setOpen] = useState(false);
   const [teams, setTeams] = useState(() => { const w = splitLocation(interview.location); return w.online === "teams" && !w.link; }); // chosen when it was scheduled
   const [minutes, setMinutes] = useState(15);
@@ -57,13 +58,13 @@ export function InterviewInvitation({ interview }: { interview: Interview }) {
   });
   const row = invite.data;
   return <>
-    <div className="row">
+    <InPlace at={buttonAt}><div className="row">
       <button type="button" className="link" aria-expanded={open} onClick={() => { setOpen(!open); }}>Outlook invitation</button>
       {row && row.status !== "none" && <span className="small muted" role="status">{labels[row.status]}</span>}
       {row?.candidateResponse && row.status !== "cancelled" && <span className="badge">{responses[row.candidateResponse]}</span>}
       {row?.joinUrl && <a href={row.joinUrl} target="_blank" rel="noreferrer">Join Teams</a>}
-    </div>
-    {open && <section className="panel" aria-label="Outlook invitation">
+    </div></InPlace>
+    {open && <Opened><section className="panel" aria-label="Outlook invitation">
       {invite.isPending && <p className="muted">Loading Outlook invitation…</p>}
       <ErrorMessage error={invite.error ?? send.error ?? reminder.error} />
       {row?.issue && <p className="small muted">{row.issue}</p>}
@@ -92,6 +93,6 @@ export function InterviewInvitation({ interview }: { interview: Interview }) {
         </button></div>
       </form>}
       {row?.status === "none" && !row.canSend && !row.issue && <p className="small muted">No Outlook invitation sent.</p>}
-    </section>}
+    </section></Opened>}
   </>;
 }

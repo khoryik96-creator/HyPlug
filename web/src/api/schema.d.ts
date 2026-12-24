@@ -1093,7 +1093,7 @@ export interface paths {
         };
         /**
          * Possible duplicates among all candidates, in pairs (1.192.0)
-         * @description Candidates › Possible duplicates: pairs of candidates you may see that look like one person, newest first (at most 200), each with why: the same phone, email or LinkedIn profile, the same name or one at least 60% alike (as /similar), and the pairs the duplicate check put on the list to review (the same phone with another name: via says how the newer one came in). A pair someone said is not the same person never comes back.
+         * @description Candidates › Possible duplicates: pairs of candidates you may see that look like one person (at most 200), each with why, the surest first and each kind newest first: the same phone, email or LinkedIn profile (also the pairs the duplicate check put on the list to review, the same phone or email with another name: via says how the newer one came in), the same name, and one at least 60% alike (as /similar). A pair someone said is not the same person never comes back.
          */
         get: operations["listCandidateDuplicates"];
         put?: never;
@@ -2871,7 +2871,7 @@ export interface paths {
         put?: never;
         /**
          * Sort a call's notes (what was said, in any order) into its sections with the AI
-         * @description The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or the provider fails, a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
+         * @description The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or it gives no answer that can be used (none at all, or its numbers mixed up twice), a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
          */
         post: operations["sortDictatedNotes"];
         delete?: never;
@@ -5380,7 +5380,7 @@ export interface paths {
         };
         /**
          * Archive people (everyone, or a search by name, email or phone), the most recently active first
-         * @description Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email or LinkedIn profile, or the same phone and a name that agrees (inHyplug), or only the same phone, with another name (a possible match). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
+         * @description Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email, LinkedIn profile or phone and a name that agrees (inHyplug), or one of them with another name (a possible match). With candidateId: only the records that someone in HyPlug came from, on their CV tab (1.262.0). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
          */
         get: operations["searchJobadderPeople"];
         put?: never;
@@ -5472,6 +5472,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobadder/bring-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bring in all's run (the one under way, else the last), for every owner and admin
+         * @description Quick, to ask every few seconds: the counters kept as each person is done, whoever started it and on whichever screen. A run left waiting with no job (which nothing but a fault does) is queued again here.
+         */
+        get: operations["getJobadderBringAll"];
+        put?: never;
+        /**
+         * Bring everyone left in the archive into HyPlug, in the background
+         * @description Everyone not in HyPlug yet, the most recently active in JobAdder first, each exactly as Bring into HyPlug brings one (joined when here already, else made and owned by the user; their JobAdder duplicates, notes, résumés and accepted CV fixes with them), in a transaction of their own, as the user. One refused is kept with why and not tried again in this run. It runs after everyone's own work, no more than one person at a time, and goes on by itself after a restart; the free rules read the CVs (no paid AI), and no webhook is sent per person. One run at a time a company. There is no undo for it. Refused while a JobAdder import, sorting or release is queued or running; an import started later is waited for.
+         */
+        post: operations["startJobadderBringAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/bring-all/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What Bring in all would do now, to say before starting it */
+        get: operations["planJobadderBringAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/bring-all/{runId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Bring in all (the person being done is finished first)
+         * @description Any owner or admin may. One paused already stays so.
+         */
+        post: operations["pauseJobadderBringAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/bring-all/{runId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go on with a paused Bring in all, as the user from here on
+         * @description Whoever presses Go on is who the rest are brought in as (runsAs), and who owns the candidates made from here on. One waiting or running already stays as it is. Refused with too little free space (JOBADDER_BRING_ALL_DISK_FULL), and while an import, sorting or release is queued or running (JOBADDER_TRANSFER_BUSY).
+         */
+        post: operations["resumeJobadderBringAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/bring-all/{runId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Bring in all for good (those brought in stay; the rest stay in the archive)
+         * @description Any owner or admin may, also while it is paused. A new run may be started afterwards: it brings in whoever is left, those refused before too. One stopped already stays so.
+         */
+        post: operations["stopJobadderBringAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/bring-all/{runId}/refused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        /** Who a Bring in all did not bring in, and why (a page at a time, in the order met) */
+        get: operations["listJobadderBringAllRefused"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobadder/people/{personId}/bring": {
         parameters: {
             query?: never;
@@ -5485,7 +5611,7 @@ export interface paths {
         put?: never;
         /**
          * Bring an archive person into HyPlug (the one duplicate check)
-         * @description Someone already here (the same email or LinkedIn profile, or the same phone and a name that agrees) is joined when the user may change them: only their empty fields are filled from the archive (nothing they have is changed). Otherwise a new candidate is made, owned by the user. Either way the archive's notes are added as notes and its files as CVs while the profile has room (the rest stay on the archive page); pay is not copied (it stays in the archive, for those who may see it). Nothing is emailed, no automation or reminder starts. The archive row then opens the live candidate. Someone already here whom the user may not change is refused (CANDIDATE_DUPLICATE_*, naming them when the user may see them).
+         * @description Someone already here (the same email or LinkedIn profile and no clearly different name, or the same phone and a name that agrees) is joined when the user may change them: only their empty fields are filled from the archive (nothing they have is changed). Otherwise a new candidate is made, owned by the user; one whose email or phone is a candidate's with another name goes on Possible duplicates with them (an email stays that candidate's alone). Either way the archive's notes are added as notes and its résumés as CVs, the newest first while the profile has room, each in the place its date in JobAdder gives it (the rest stay on the archive page); pay is not copied (it stays in the archive, for those who may see it). Their other JobAdder records come with them: what this one lacks is filled from those. Nothing is emailed, no automation or reminder starts. The archive row then opens the live candidate. Someone already here whom the user may not change is refused (CANDIDATE_DUPLICATE_*, naming them when the user may see them), as is someone in HyPlug's Bin (CANDIDATE_IN_BIN), and anyone while people are being imported (JOBADDER_TRANSFER_BUSY).
          */
         post: operations["bringJobadderPerson"];
         delete?: never;
@@ -7379,7 +7505,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draft an offer for an application (moves it to the offer stage)
+         * Make an offer for an application, as a draft (moves it to the offer stage)
          * @description `salary` needs offers.salary:update.
          */
         post: operations["createOffer"];
@@ -7405,8 +7531,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change an offer's terms (an offer waiting for approval or approved goes back to draft)
-         * @description Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
+         * Change an offer's terms (one waiting for approval, approved or sent is a draft again)
+         * @description An accepted, declined or withdrawn offer cannot be changed. Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
          */
         patch: operations["updateOffer"];
         trace?: never;
@@ -7424,7 +7550,7 @@ export interface paths {
         put?: never;
         /**
          * Move an offer on (ask for approval, send, record the answer, withdraw)
-         * @description Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
+         * @description withdraw is Remove offer on HyPlug's pages. send only marks the offer as sent: HyPlug sends nothing. Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
          */
         post: operations["stepOffer"];
         delete?: never;
@@ -8932,11 +9058,11 @@ export interface components {
         /** @enum {string} */
         Role: "owner" | "admin" | "recruiter" | "sourcer" | "hiring_manager" | "viewer";
         /** @enum {string} */
-        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
+        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.bring_all:manage" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANION_SELF_HEAL_CHANGED" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_IN_BIN" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANION_SELF_HEAL_CHANGED" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_BRING_ALL_BUSY" | "JOBADDER_BRING_ALL_DISK_FULL" | "JOBADDER_BRING_ALL_ENDED" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.contact_check" | "cv.contacts_found" | "cv.find_contacts" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.contact_check" | "cv.contacts_found" | "cv.find_contacts" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "dictation.whisper" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_all" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -9022,7 +9148,7 @@ export interface components {
             provider: components["schemas"]["AiProviderChoice"];
         };
         AiProviderInput: {
-            /** @description e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus */
+            /** @description e.g. deepseek-flash, claude-opus-5-5, gpt-5.5, qwen-plus */
             model: string;
             /** @description Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT). */
             apiKey?: string;
@@ -10680,6 +10806,8 @@ export interface components {
             calledBy: components["schemas"]["UserId"];
             calledByName: string | null;
             noteId: components["schemas"]["NoteId"] | null;
+            /** @description The call's full call (a recorded call's words, a transcript note), when one was kept with it: Notes and activity shows it under the call's note. Absent or null when none. */
+            transcriptNoteId?: components["schemas"]["NoteId"] | null;
             /** @description The call set the candidate's salary. */
             salaryRecorded: boolean;
             /** Format: date-time */
@@ -10691,7 +10819,7 @@ export interface components {
         /** @example cmg_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CandidateMergeId: string;
         /**
-         * @description Why two candidates may be one: same_phone (either of their numbers), same_email (either of their emails, any case), same_linkedin (the same profile however written), same_name (the same once case, accents and spaces are set aside), similar_name (at least 60% alike).
+         * @description Why two candidates may be one: same_phone (either of their numbers), same_email (either of their emails, any case, or the one JobAdder has for them), same_linkedin (the same profile however written), same_name (the same once case, accents and spaces are set aside), similar_name (at least 60% alike).
          * @enum {string}
          */
         CandidateDuplicateReason: "same_phone" | "same_email" | "same_linkedin" | "same_name" | "similar_name";
@@ -10715,7 +10843,7 @@ export interface components {
             a: components["schemas"]["CandidateDuplicateSide"];
             b: components["schemas"]["CandidateDuplicateSide"];
             reasons: components["schemas"]["CandidateDuplicateReason"][];
-            /** @description On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder). */
+            /** @description On the list to review (the same phone, or JobAdder's same email, and another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder). */
             via: string | null;
         };
         CandidateDuplicatePairs: {
@@ -11594,12 +11722,16 @@ export interface components {
             off: components["schemas"]["CompanionAction"][];
             heal?: components["schemas"]["CompanionHeal"];
         };
-        /** @description Healing (1.255.0, for a companion from 1.26.0; an older one ignores it): the fixes applied for the agency, the one being tried, and the reads HyPlug would like a sample of a working page of. A fix is used only over the value it was made for (base) and never for a place that chooses what the companion clicks, types in or scrolls. */
+        /** @description Healing (1.264.0, for a companion from 1.26.0; an older one ignores it): the fixes applied for the agency, the one being tried, and the reads HyPlug would like a sample of a working page of. A fix is used only over the value it was made for (base) and never for a place that chooses what the companion clicks, types in or scrolls. */
         CompanionHeal: {
             /** @description This format: 1. */
             v: number;
             /** @description The server's own file's version (without fixes). */
             fileVersion: number;
+            /** @description The file's own selectors, sent only while find above has the applied fixes laid over it; a companion that heals reads from these. */
+            find?: {
+                [key: string]: string[];
+            };
             fixed: components["schemas"]["CompanionServedFix"][];
             trial?: components["schemas"]["CompanionServedTrial"];
             baseline: string[];
@@ -11654,6 +11786,8 @@ export interface components {
             keep?: "visible";
             text?: components["schemas"]["CompanionFindPhrase"][];
             textStarts?: components["schemas"]["CompanionFindPhrase"][];
+            /** @description The name an element gives itself for a screen reader (its aria-label) is one of these. */
+            label?: components["schemas"]["CompanionFindPhrase"][];
             named?: boolean;
             outer?: boolean;
             links?: components["schemas"]["CompanionFindLink"];
@@ -11702,6 +11836,9 @@ export interface components {
             rescued: number;
             /** @description Of those that worked, how many whose value did not look right (shown as unsure). */
             doubted: number;
+            /** @description Of those, today and yesterday (what HyPlug heals from): is it failing now. */
+            recentWorked: number;
+            recentFailed: number;
             /** Format: date-time */
             lastFailedAt?: string | null;
             /**
@@ -11790,6 +11927,7 @@ export interface components {
         CompanionFixReadCount: {
             read: string;
             worked: number;
+            /** @description Failed with the fix, or gave a value that did not look right. */
             failed: number;
             /** @description Wrong with the fix, right the companion's own way. A page that did not need the fix counts in none of these. */
             fellBack: number;
@@ -11926,9 +12064,9 @@ export interface components {
             read: string;
             /** @description The places the read looks for that a fix may change, with their selectors now (those absent on most pages left out). */
             places: components["schemas"]["CompanionFixPlace"][];
-            /** @description The page sample (no personal words); the primary one of samples, kept for a worker before 1.255.0. */
+            /** @description The page sample (no personal words); the primary one of samples, kept for a worker before 1.264.0. */
             nodes: components["schemas"]["CompanionSampleNode"][];
-            /** @description The pages the fix is made from and checked on (1.255.0; none, only nodes is). */
+            /** @description The pages the fix is made from and checked on (1.264.0; none, only nodes is). */
             samples?: components["schemas"]["CompanionFixSample"][];
             /** @description The places found by recipes, with those in use (a place also in places tries its recipes first). */
             recipePlaces?: components["schemas"]["CompanionFixRecipePlace"][];
@@ -12897,6 +13035,36 @@ export interface components {
              */
             readBy?: string;
         };
+        DictationWhisperJob: {
+            dictationId: components["schemas"]["DictationId"];
+            /** @description Short-lived signed URL to download the recording from. */
+            downloadUrl: string;
+            contentType: string;
+            language: components["schemas"]["DictationLanguage"];
+            hints: string;
+            maxSeconds: number;
+            /**
+             * Format: date-time
+             * @description When the sender stops waiting for the words (as in DictationTranscribeJob).
+             */
+            readBy?: string;
+            /** @description The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed). */
+            text?: string;
+            /**
+             * Format: date-time
+             * @description A second reading not begun by then is not made: the words heard (text) stand.
+             */
+            readAgainBy?: string;
+            /** @description How long the recording is, once the fast reader opened it. */
+            seconds?: number;
+            /** @description How long the fast reader worked on it. */
+            readSeconds?: number;
+        };
+        /**
+         * @description What read a recording: parakeet (the fast English reader), whisper, or both (the fast reader was unsure, and Whisper read it again).
+         * @enum {string}
+         */
+        DictationReader: "parakeet" | "whisper" | "both";
         DictationTranscribedJob: {
             dictationId: components["schemas"]["DictationId"];
             text: string | null;
@@ -12904,6 +13072,9 @@ export interface components {
             seconds: number | null;
             /** @description Failed for a passing reason (reached after its sender stopped waiting, the speech reader busy or restarting), not because of the recording: it is kept, so it can be read again. */
             temporary?: boolean;
+            reader?: components["schemas"]["DictationReader"];
+            /** @description How long reading it took (its turn's wait left out). */
+            readSeconds?: number;
         };
         DictationRetryRequest: {
             /** @description How long the sender waits for the words this time (180 when not given), as when it was sent. */
@@ -12932,7 +13103,7 @@ export interface components {
         };
         DictationSortedText: {
             key: string;
-            /** @description In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000). */
+            /** @description In the speaker's words or short notes: every line the AI wrote; a rough sort keeps every word, up to the call's 100,000. */
             text: string;
         };
         /** @enum {string} */
@@ -15137,14 +15308,14 @@ export interface components {
             candidateId: components["schemas"]["CandidateId"];
             candidateName: string;
             /**
-             * @description The same email, LinkedIn profile, or phone (and, unless possible, a name that agrees).
+             * @description The same email or LinkedIn profile (and, unless possible, no clearly different name), or phone (and, unless possible, a name that agrees).
              * @enum {string}
              */
             by: "email" | "linkedin" | "phone";
-            /** @description Only the same phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates). */
+            /** @description The same email, LinkedIn profile or phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates). */
             possible: boolean;
         };
-        /** @description The same person kept twice in JobAdder (another id): the same email or LinkedIn profile, or the same phone and a name that agrees. */
+        /** @description The same person kept twice in JobAdder (another id): the same email or LinkedIn profile and no clearly different name, or the same phone and a name that agrees. */
         JobadderAlike: {
             id: components["schemas"]["JobadderPersonId"];
             jobadderId: string;
@@ -15284,6 +15455,164 @@ export interface components {
         JobadderBringBatchJob: {
             batchId: string;
         };
+        JobadderBringAllJob: {
+            runId: string;
+        };
+        /**
+         * @description queued: about to start or go on; paused: by someone, or by itself (pausedWhy); stopped: ended by someone; done: no one left but those refused.
+         * @enum {string}
+         */
+        JobadderBringRunStatus: "queued" | "running" | "paused" | "stopped" | "done";
+        /**
+         * @description Why a run is paused. person: someone pressed Pause; access: whoever it ran as can no longer sign in, or may no longer bring people in (another admin can go on with it, as themselves); failures: many people in a row could not be brought in; disk: the server's disk is nearly full; database: the database could not write; scanner: the virus scanner stayed away; import: an import stopped before everyone's notes and files were in; died: its job stopped on every try.
+         * @enum {string}
+         */
+        JobadderBringPausedWhy: "person" | "access" | "failures" | "disk" | "database" | "scanner" | "import" | "died";
+        JobadderBringRun: {
+            id: string;
+            status: components["schemas"]["JobadderBringRunStatus"];
+            /** @description How many were left in the archive when it started. */
+            people: number;
+            /** @description Of how many: those done and those left (made + joined + refused + left). It follows people brought in by hand, or added by an import, meanwhile. */
+            total: number;
+            /** @description New candidates. */
+            made: number;
+            /** @description Joined to a candidate here already, or to one of their JobAdder duplicates brought in with them. */
+            joined: number;
+            /** @description Not brought in, and why is kept (the refused list). */
+            refused: number;
+            left: number;
+            /** @description Résumés kept as CVs so far. */
+            filesAdded: number;
+            /** @description Résumés that stay on the archive page of the people brought in: older than the ones a profile has room for, too large, or not a file HyPlug takes. */
+            resumesLeft: number;
+            /** @description Of the new candidates, those put on Possible duplicates: the email or phone is a candidate's with another name. */
+            toReview: number;
+            /** @description CVs that came with an import still to be read by the free rules (this run's, and any before it). */
+            cvsWaiting: number;
+            startedBy: components["schemas"]["JobadderBringPerson"];
+            runsAs: components["schemas"]["JobadderBringPerson"];
+            /** @description Who owns the new candidates and how many each, the most first (whoever it ran as when each was made). */
+            owners: components["schemas"]["JobadderBringOwner"][];
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When a person was last done, or its status changed.
+             */
+            updatedAt: string;
+            /**
+             * @description While running: stepping aside for a colleague's batch of 200 (batch), or waiting for the virus scanner (scanner) or for an import that is writing people, notes and files (import); null when none.
+             * @enum {string|null}
+             */
+            waitingFor: "batch" | "scanner" | "import" | null;
+            /** @description How many it does a minute, from its own last minutes (null until known, and once it ended). */
+            perMinute: number | null;
+            /** @description About how long is left at that pace (null when paused, ended or not known yet). */
+            minutesLeft: number | null;
+            pausedWhy: components["schemas"]["JobadderBringPausedWhy"] | null;
+            /** @description Why it is paused, to show as it is. */
+            pausedMessage: string | null;
+            /** @description Who paused it (null: by itself). */
+            pausedBy: components["schemas"]["JobadderBringPerson"] | null;
+            /** Format: date-time */
+            pausedAt: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** @description Who stopped it (null: it is done, or not ended). */
+            endedBy: components["schemas"]["JobadderBringPerson"] | null;
+        };
+        JobadderBringPerson: {
+            id: string;
+            name: string;
+            /** @description It is the user asking. */
+            you: boolean;
+        };
+        JobadderBringOwner: {
+            person: components["schemas"]["JobadderBringPerson"];
+            made: number;
+        };
+        JobadderBringAll: {
+            /** @description The run under way, else the last one; null: never run. */
+            run: components["schemas"]["JobadderBringRun"] | null;
+        };
+        JobadderBringAllPlan: {
+            /** @description How many are left in the archive: all of them are brought in. */
+            people: number;
+            /** @description Of them, those with a résumé HyPlug can take. */
+            withResume: number;
+            /** @description Their résumés: as many of each person's as a profile has room for (other files stay on the archive page). */
+            files: number;
+            /**
+             * Format: int64
+             * @description How large those are, at most.
+             */
+            filesBytes: number;
+            /** @description People with a résumé the Archive CV check has not read: brought in with JobAdder's own values. */
+            notChecked: number;
+            /** @description People whose résumé the Archive CV check is reading now. */
+            checking: number;
+            /** @description People with a fix of the Archive CV check still to decide on: brought in without it. */
+            fixesWaiting: number;
+            /** @description Who will own the candidates made: the user. */
+            ownerName: string;
+            /** @description People a minute: the last run's own pace, else a careful guess (more was measured). */
+            perMinute: number;
+            /** @description About how long it takes. */
+            minutes: number;
+            /** @description About how long reading the CVs of all of them takes, beside bringing them in and after it: only then are they found by what their CV says. */
+            cvMinutes: number;
+            /**
+             * Format: int64
+             * @description About how much disk they take: their résumés copied, a PDF copy of each Word file, and the database.
+             */
+            needBytes: number;
+            /**
+             * Format: int64
+             * @description Free space where the files are kept (null: the server cannot tell).
+             */
+            freeBytes: number | null;
+            /**
+             * Format: int64
+             * @description What has to stay free: a run pauses by itself below it.
+             */
+            keepFreeBytes: number;
+            /** @description False: starting is refused (JOBADDER_BRING_ALL_DISK_FULL). */
+            enoughRoom: boolean;
+            /**
+             * Format: int64
+             * @description About how much more the nightly backups take once all that are kept hold these people: each new file once, and the database's growth in each of them.
+             */
+            backupBytes: number;
+            /** @description How many nightly backups the server keeps (HP_BACKUP_KEEP). */
+            backupsKept: number;
+            /** @description False: the disk also holds the backups and has no room for that; a nightly backup would fail. */
+            enoughForBackup: boolean;
+            /** @description An import, sorting or release of JobAdder's data is queued or under way: starting is refused until it is done (JOBADDER_TRANSFER_BUSY). */
+            importRunning: boolean;
+            /** @description The last import stopped before everyone's notes and files were in: some people may be without theirs until it is run again. */
+            importUnfinished: boolean;
+        };
+        JobadderBringRefused: {
+            id: string;
+            personId: components["schemas"]["JobadderPersonId"];
+            fullName: string;
+            /** @description Something went wrong with them (it was tried twice), rather than HyPlug's rules refusing them. */
+            failed: boolean;
+            /** @description The error code Bring into HyPlug would answer with. */
+            code: string;
+            /** @description Why, to show as it is. */
+            message: string;
+            /** @description The candidate in the way, if there is one; or who they are now, when they were brought in since. */
+            candidateId: components["schemas"]["CandidateId"] | null;
+            /** Format: date-time */
+            at: string;
+        };
+        JobadderBringRefusedList: {
+            items: components["schemas"]["JobadderBringRefused"][];
+            /** @description after for the next page (null: no more). */
+            next: string | null;
+        };
         JobadderBrought: {
             candidateId: components["schemas"]["CandidateId"];
             /** @description They were here already: joined, not made. */
@@ -15294,7 +15623,7 @@ export interface components {
             filled: string[];
             notesAdded: number;
             filesAdded: number;
-            /** @description Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind). */
+            /** @description Files that stayed on the archive page (the profile had no room for the older ones, or HyPlug does not take the kind). */
             filesLeft: number;
             /** @description Their other JobAdder records brought in with them (their notes and files too), as the same candidate. */
             alsoBrought: number;
@@ -17721,10 +18050,10 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for whoever started it, or went on with it (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
          * @enum {string}
          */
-        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "company_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published" | "security" | "linkedin_fix";
+        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "company_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published" | "jobadder_brought" | "security" | "linkedin_fix";
         Notification: {
             /** @description The kind and record it is about, e.g. task:tsk_..., stable while it shows. */
             id: string;
@@ -17786,7 +18115,7 @@ export interface components {
         /** @example ofr_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         OfferId: string;
         /**
-         * @description draft → pending_approval → approved → sent → accepted or declined; approvers send a draft straight away; withdrawn at any point before the answer.
+         * @description draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft (1.261.7).
          * @enum {string}
          */
         OfferStatus: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "declined" | "withdrawn";
@@ -19278,8 +19607,34 @@ export interface components {
             freeBytes: number | null;
             /** Format: int64 */
             totalBytes: number | null;
+            /** @description How fast recordings (calls, the mic) were read into words in the last hour, every company's; null when it is not known. */
+            speech: components["schemas"]["SpeechSpeed"] | null;
             /** @description What the alert emails (HP_ALERT_EMAIL) report now; empty when all is well. */
             problems: string[];
+        };
+        /** @description Counts and times only, never what was said or whose recording it was. */
+        SpeechSpeed: {
+            /** @description Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute. */
+            behind: boolean;
+            /** @description Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds). */
+            pieces: number;
+            /** @description Recordings waiting to be read for over 90 seconds now. */
+            waiting: number;
+            /** @description How long after it was sent a recording's words came back, usually (the middle one); null when none was read. */
+            wordsAfterSeconds: number | null;
+            /** @description The same for the slowest (95 in 100 came back sooner). */
+            slowestSeconds: number | null;
+            /** @description Read by the fast English reader (NVIDIA Parakeet) alone. */
+            parakeetPieces: number;
+            /** @description Seconds of speech it read per second of work. */
+            parakeetTimesFaster: number | null;
+            /** @description Read by Whisper alone. */
+            whisperPieces: number;
+            whisperTimesFaster: number | null;
+            /** @description Read by both: the fast reader was unsure, and Whisper read it again. */
+            readAgain: number;
+            /** @description English among whisperPieces: the fast reader is off, or failed. */
+            englishByWhisper: number;
         };
         ServerProcess: {
             /** @enum {string} */
@@ -19751,7 +20106,7 @@ export interface components {
         /** @description A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names. */
         TodayKey: string;
         /**
-         * @description Only your own work, of what you may see (1.196.4). offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
+         * @description Only your own work, of what you may see (1.196.4). offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver; not once the candidate is placed, rejected or withdrawn, or the job filled or closed (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
          * @enum {string}
          */
         TodayKind: "offer_ends" | "client_answer" | "new_applicant" | "interview" | "offer_approval" | "client_quiet" | "no_feedback" | "interview_quiet" | "mention" | "task" | "feedback_due" | "automation_approval" | "lead_follow_up" | "possible_match";
@@ -20399,6 +20754,7 @@ export interface components {
         WebhookIdPath: components["schemas"]["WebhookId"];
         InterviewIdPath: components["schemas"]["InterviewId"];
         JobadderPersonIdPath: components["schemas"]["JobadderPersonId"];
+        JobadderBringRunIdPath: string;
         JobOrderIdPath: components["schemas"]["JobOrderId"];
         JobAdIdPath: components["schemas"]["JobAdId"];
         LeadSearchIdPath: components["schemas"]["LeadSearchId"];
@@ -30711,6 +31067,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                /** @description Only the records brought into HyPlug as this candidate (none when they did not come from JobAdder); q and show are not used. */
+                candidateId?: components["schemas"]["CandidateId"];
                 show?: "all" | "new" | "in_hyplug" | "possible";
                 /** @description How many of the archive's people (in this list's order) were read already: the last page's next. */
                 after?: number;
@@ -30813,6 +31171,15 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description People are being imported just now (JOBADDER_TRANSFER_BUSY). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description No one to bring in (JOBADDER_NOTHING_TO_BRING). */
             422: {
                 headers: {
@@ -30842,6 +31209,239 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobadderBringBatch"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getJobadderBringAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderBringAll"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    startJobadderBringAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderBringRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description A run is under way already (JOBADDER_BRING_ALL_BUSY), or an import is (JOBADDER_TRANSFER_BUSY). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No one to bring in (JOBADDER_NOTHING_TO_BRING). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too little free space (JOBADDER_BRING_ALL_DISK_FULL). */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    planJobadderBringAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderBringAllPlan"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pauseJobadderBringAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderBringRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description It has ended (JOBADDER_BRING_ALL_ENDED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resumeJobadderBringAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderBringRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description It has ended (JOBADDER_BRING_ALL_ENDED), or an import is under way (JOBADDER_TRANSFER_BUSY). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too little free space (JOBADDER_BRING_ALL_DISK_FULL). */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    stopJobadderBringAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderBringRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description It is done (JOBADDER_BRING_ALL_ENDED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listJobadderBringAllRefused: {
+        parameters: {
+            query?: {
+                /** @description The last page's next: go on after it. */
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                runId: components["parameters"]["JobadderBringRunIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderBringRefusedList"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -34270,6 +34870,8 @@ export interface operations {
             query?: {
                 applicationId?: components["schemas"]["ApplicationId"];
                 status?: components["schemas"]["OfferStatus"];
+                /** @description Only offers still open (draft, waiting for approval, approved or sent) to be answered by this day or a later one. */
+                answerFrom?: string;
                 /** @description Return the salaries offered (only with offers.salary:read). Ask only when they are shown: each list with salaries is counted in the log of who was shown a salary. Without it every salary is null. */
                 includeSalary?: boolean;
             };

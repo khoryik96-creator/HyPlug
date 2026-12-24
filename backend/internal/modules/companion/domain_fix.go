@@ -1,6 +1,6 @@
 package companion
 
-// A fix (1.207.0; healing 1.255.0): new selectors or find recipes for the
+// A fix (1.207.0; healing 1.264.0): new selectors or find recipes for the
 // places a read no longer finds, made by the AI worker from the read's page
 // samples and checked on each, checked again here by the companion's own
 // rules. Applied (by an owner or admin, or by HyPlug after a trial that
@@ -150,7 +150,7 @@ func FixChanges(file PageLocations, places []string, inUse func(key string) Plac
 type Override struct {
 	Key, FixID string
 	Value      PlaceValue
-	Base       *PlaceValue // the file's value it was made for (nil: applied before 1.255.0, the file's as it is)
+	Base       *PlaceValue // the file's value it was made for (nil: applied before 1.264.0, the file's as it is)
 }
 
 // Usable reports whether an applied fix's place is still served: the file has

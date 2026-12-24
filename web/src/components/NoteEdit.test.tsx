@@ -157,15 +157,16 @@ describe("editing a call", () => {
     expect(within(reader).queryByLabelText("RFL")).toBeNull();
   });
 
-  it("opens a screening call's notes to edit from the calls on top", async () => {
+  it("opens a screening call's notes to edit from the reader, which opens on the call (no box of calls on top)", async () => {
     const screening = noteOf({ id: "note_01scr", kind: "screening", body: "RFL: wants regional scope" });
     const other = noteOf({ body: "Prefers hybrid work", createdAt: "2026-12-03T09:00:00Z" });
     serve([other, screening], [{ id: "scl_1", calledOn: "2026-12-02", calledBy: ME, calledByName: "Aina Zulkifli", noteId: screening.id,
       salaryRecorded: false, createdAt: "2026-12-02T09:00:00Z" }]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
-    const calls = await screen.findByRole("region", { name: "Screening calls" });
-    fireEvent.click(await within(calls).findByRole("button", { name: "Edit the call's notes" }));
-    const reader = screen.getByRole("article", { name: "Note" });
+    expect(screen.queryByRole("region", { name: "Screening calls" })).toBeNull();
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(reader.textContent).toContain("wants regional scope");
+    fireEvent.click(await within(reader).findByRole("button", { name: "Edit" }));
     const form = await within(reader).findByRole("form", { name: "Edit the screening" });
     expect(within(form).getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("wants regional scope");
   });

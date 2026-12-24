@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "about": "What the LinkedIn companion and HyPlug's server (and AI worker) must agree on (1.255.0, companion 1.26.0): values = what a fix may give a place, checked by domain_places.go CheckValue, linkedinfind.js validHeal and companion_fix_score.py unusable; report = a companion's report with every field it may have, taken by the real API and compared with the companion's own. Made-up pages only.",
+  "about": "What the LinkedIn companion and HyPlug's server (and AI worker) must agree on (1.264.0, companion 1.26.0): values = what a fix may give a place, checked by domain_places.go CheckValue, linkedinfind.js validHeal and companion_fix_score.py unusable; report = a companion's report with every field it may have, taken by the real API and compared with the companion's own. Made-up pages only.",
   "values": [
     {"name": "selectors for a list of cards", "key": "hr.card", "value": {"selectors": ["[role=listitem]"]}, "ok": true},
     {"name": "12 selectors", "key": "jobs.card", "value": {"selectors": ["li.card-0", "li.card-1", "li.card-2", "li.card-3", "li.card-4", "li.card-5", "li.card-6", "li.card-7", "li.card-8", "li.card-9", "li.card-10", "li.card-11"]}, "ok": true},

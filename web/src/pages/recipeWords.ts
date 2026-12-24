@@ -1,4 +1,4 @@
-// A find recipe (1.255.0) in plain words, for the owner or developer looking
+// A find recipe (1.264.0) in plain words, for the owner or developer looking
 // at a suggested fix: "In the page's main part: paragraphs, saying "industry"
 // or "website", shown on the page; its value: ...". Each selector is a part of
 // its own, so the page shows it as code.
@@ -36,6 +36,7 @@ function step(s: Step): RecipePart[] {
   if (s.has !== undefined) return ["holding", { css: s.has }];
   if (s.text !== undefined) return [`saying ${quoted(s.text)}`];
   if (s.textStarts !== undefined) return [`beginning with ${quoted(s.textStarts)}`];
+  if (s.label !== undefined) return [`labelled ${quoted(s.label)}`];
   if (s.links !== undefined) return [`linking to ${LINK[s.links]}`];
   if (s.nth !== undefined) return [which(s.nth)];
   if (s.keep !== undefined) return ["shown on the page"];

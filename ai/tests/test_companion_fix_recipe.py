@@ -13,7 +13,7 @@ from hiringplug_ai.contracts import CompanionFindRecipe, CompanionSampleNode
 from hiringplug_ai.jobs import companion_fix_recipe as recipe
 from hiringplug_ai.jobs import companion_fix_table as table
 from hiringplug_ai.jobs.companion_fix_page import Page, allowed, real
-from hiringplug_ai.jobs.companion_fix_score import ONLY_A_SAMPLE, unusable
+from hiringplug_ai.jobs.companion_fix_scored import ONLY_A_SAMPLE, unusable
 
 ROOT = Path(__file__).parents[2]
 SERVER = ROOT / "backend/internal/modules/companion"

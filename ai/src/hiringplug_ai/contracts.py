@@ -82,6 +82,7 @@ class Permission(StrEnum):
     interviews_feedback = "interviews:feedback"
     interviews_read = "interviews:read"
     interviews_schedule = "interviews:schedule"
+    jobadder_bring_all_manage = "jobadder.bring_all:manage"
     jobadder_cv_check_manage = "jobadder.cv_check:manage"
     jobadder_transfer_manage = "jobadder.transfer:manage"
     jobadder_transfer_send = "jobadder.transfer:send"
@@ -165,6 +166,7 @@ class ErrorCode(StrEnum):
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
     CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
     CANDIDATE_DUPLICATE_PHONE = "CANDIDATE_DUPLICATE_PHONE"
+    CANDIDATE_IN_BIN = "CANDIDATE_IN_BIN"
     CANDIDATE_MERGE_CHANGED = "CANDIDATE_MERGE_CHANGED"
     CAREERS_ADDRESS_TAKEN = "CAREERS_ADDRESS_TAKEN"
     CAREERS_TOO_MANY_APPLICATIONS = "CAREERS_TOO_MANY_APPLICATIONS"
@@ -208,6 +210,9 @@ class ErrorCode(StrEnum):
     INTERVIEW_PREP_NOT_WRITTEN = "INTERVIEW_PREP_NOT_WRITTEN"
     INTERVIEW_PREP_TOO_LITTLE = "INTERVIEW_PREP_TOO_LITTLE"
     JOBADDER_ALREADY_BROUGHT = "JOBADDER_ALREADY_BROUGHT"
+    JOBADDER_BRING_ALL_BUSY = "JOBADDER_BRING_ALL_BUSY"
+    JOBADDER_BRING_ALL_DISK_FULL = "JOBADDER_BRING_ALL_DISK_FULL"
+    JOBADDER_BRING_ALL_ENDED = "JOBADDER_BRING_ALL_ENDED"
     JOBADDER_CONTACTS_NOT_SORTED = "JOBADDER_CONTACTS_NOT_SORTED"
     JOBADDER_NOTHING_TO_BRING = "JOBADDER_NOTHING_TO_BRING"
     JOBADDER_NOT_WAITING = "JOBADDER_NOT_WAITING"
@@ -354,6 +359,7 @@ class JobKind(StrEnum):
     dictation_sorted = "dictation.sorted"
     dictation_transcribe = "dictation.transcribe"
     dictation_transcribed = "dictation.transcribed"
+    dictation_whisper = "dictation.whisper"
     document_cv_parsed = "document.cv_parsed"
     document_cv_rechecked = "document.cv_rechecked"
     document_extract_text = "document.extract_text"
@@ -380,6 +386,7 @@ class JobKind(StrEnum):
     jd_render_pdf = "jd.render_pdf"
     job_jd_read = "job.jd_read"
     job_read_jd = "job.read_jd"
+    jobadder_bring_all = "jobadder.bring_all"
     jobadder_bring_batch = "jobadder.bring_batch"
     jobadder_cv_extract = "jobadder.cv_extract"
     jobadder_cv_extracted = "jobadder.cv_extracted"
@@ -534,7 +541,7 @@ class AiProviderInput(BaseModel):
     model: Annotated[
         str,
         Field(
-            description="e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus",
+            description="e.g. deepseek-flash, claude-opus-5-5, gpt-5.5, qwen-plus",
             max_length=100,
             min_length=1,
         ),
@@ -2389,7 +2396,7 @@ class CandidateDuplicatePair(BaseModel):
     via: Annotated[
         str | None,
         Field(
-            description="On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
+            description="On the list to review (the same phone, or JobAdder's same email, and another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
         ),
     ]
 
@@ -3293,6 +3300,15 @@ FindAdditionalProperty = TypeAliasType(
 )
 
 
+class FindAdditionalProperty1Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+FindAdditionalProperty1 = TypeAliasType(
+    "FindAdditionalProperty1", Annotated[list[FindAdditionalProperty1Item], Field(max_length=12)]
+)
+
+
 class BaselineItem(RootModel[str]):
     root: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
 
@@ -3464,7 +3480,12 @@ class CompanionFixReadCount(BaseModel):
     )
     read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
     worked: Annotated[int, Field(ge=0, le=1000000000)]
-    failed: Annotated[int, Field(ge=0, le=1000000000)]
+    failed: Annotated[
+        int,
+        Field(
+            description="Failed with the fix, or gave a value that did not look right.", ge=0, le=1000000000
+        ),
+    ]
     fellBack: Annotated[
         int,
         Field(
@@ -4477,6 +4498,45 @@ class DictationTranscribeJob(BaseModel):
     ] = None
 
 
+class DictationWhisperJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dictationId: DictationId
+    downloadUrl: Annotated[str, Field(description="Short-lived signed URL to download the recording from.")]
+    contentType: str
+    language: DictationLanguage
+    hints: Annotated[str, Field(max_length=600)]
+    maxSeconds: int
+    readBy: Annotated[
+        AwareDatetime | None,
+        Field(description="When the sender stops waiting for the words (as in DictationTranscribeJob)."),
+    ] = None
+    text: Annotated[
+        str | None,
+        Field(
+            description="The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).",
+            max_length=20000,
+        ),
+    ] = None
+    readAgainBy: Annotated[
+        AwareDatetime | None,
+        Field(description="A second reading not begun by then is not made: the words heard (text) stand."),
+    ] = None
+    seconds: Annotated[
+        float | None, Field(description="How long the recording is, once the fast reader opened it.", ge=0.0)
+    ] = None
+    readSeconds: Annotated[
+        float | None, Field(description="How long the fast reader worked on it.", ge=0.0)
+    ] = None
+
+
+class DictationReader(StrEnum):
+    parakeet = "parakeet"
+    whisper = "whisper"
+    both = "both"
+
+
 class DictationTranscribedJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4490,6 +4550,10 @@ class DictationTranscribedJob(BaseModel):
         Field(
             description="Failed for a passing reason (reached after its sender stopped waiting, the speech reader busy or restarting), not because of the recording: it is kept, so it can be read again.\n"
         ),
+    ] = None
+    reader: DictationReader | None = None
+    readSeconds: Annotated[
+        float | None, Field(description="How long reading it took (its turn's wait left out).", ge=0.0)
     ] = None
 
 
@@ -4569,7 +4633,7 @@ class DictationSortedText(BaseModel):
     text: Annotated[
         str,
         Field(
-            description="In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000).",
+            description="In the speaker's words or short notes: every line the AI wrote; a rough sort keeps every word, up to the call's 100,000.",
             max_length=100000,
         ),
     ]
@@ -7291,13 +7355,13 @@ class JobadderMatch(BaseModel):
     by: Annotated[
         By,
         Field(
-            description="The same email, LinkedIn profile, or phone (and, unless possible, a name that agrees)."
+            description="The same email or LinkedIn profile (and, unless possible, no clearly different name), or phone (and, unless possible, a name that agrees)."
         ),
     ]
     possible: Annotated[
         bool,
         Field(
-            description="Only the same phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."
+            description="The same email, LinkedIn profile or phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."
         ),
     ]
 
@@ -7487,6 +7551,156 @@ class JobadderBringBatchJob(BaseModel):
     batchId: str
 
 
+class JobadderBringAllJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runId: str
+
+
+class JobadderBringRunStatus(StrEnum):
+    queued = "queued"
+    running = "running"
+    paused = "paused"
+    stopped = "stopped"
+    done = "done"
+
+
+class JobadderBringPausedWhy(StrEnum):
+    person = "person"
+    access = "access"
+    failures = "failures"
+    disk = "disk"
+    database = "database"
+    scanner = "scanner"
+    import_ = "import"
+    died = "died"
+
+
+class WaitingFor(StrEnum):
+    batch = "batch"
+    scanner = "scanner"
+    import_ = "import"
+
+
+class JobadderBringPerson(BaseModel):
+    id: str
+    name: str
+    you: Annotated[bool, Field(description="It is the user asking.")]
+
+
+class JobadderBringOwner(BaseModel):
+    person: JobadderBringPerson
+    made: int
+
+
+class JobadderBringAllPlan(BaseModel):
+    people: Annotated[int, Field(description="How many are left in the archive: all of them are brought in.")]
+    withResume: Annotated[int, Field(description="Of them, those with a résumé HyPlug can take.")]
+    files: Annotated[
+        int,
+        Field(
+            description="Their résumés: as many of each person's as a profile has room for (other files stay on the archive page)."
+        ),
+    ]
+    filesBytes: Annotated[int, Field(description="How large those are, at most.")]
+    notChecked: Annotated[
+        int,
+        Field(
+            description="People with a résumé the Archive CV check has not read: brought in with JobAdder's own values."
+        ),
+    ]
+    checking: Annotated[int, Field(description="People whose résumé the Archive CV check is reading now.")]
+    fixesWaiting: Annotated[
+        int,
+        Field(
+            description="People with a fix of the Archive CV check still to decide on: brought in without it."
+        ),
+    ]
+    ownerName: Annotated[str, Field(description="Who will own the candidates made: the user.")]
+    perMinute: Annotated[
+        int,
+        Field(
+            description="People a minute: the last run's own pace, else a careful guess (more was measured)."
+        ),
+    ]
+    minutes: Annotated[int, Field(description="About how long it takes.")]
+    cvMinutes: Annotated[
+        int,
+        Field(
+            description="About how long reading the CVs of all of them takes, beside bringing them in and after it: only then are they found by what their CV says."
+        ),
+    ]
+    needBytes: Annotated[
+        int,
+        Field(
+            description="About how much disk they take: their résumés copied, a PDF copy of each Word file, and the database."
+        ),
+    ]
+    freeBytes: Annotated[
+        int | None, Field(description="Free space where the files are kept (null: the server cannot tell).")
+    ]
+    keepFreeBytes: Annotated[
+        int, Field(description="What has to stay free: a run pauses by itself below it.")
+    ]
+    enoughRoom: Annotated[
+        bool, Field(description="False: starting is refused (JOBADDER_BRING_ALL_DISK_FULL).")
+    ]
+    backupBytes: Annotated[
+        int,
+        Field(
+            description="About how much more the nightly backups take once all that are kept hold these people: each new file once, and the database's growth in each of them."
+        ),
+    ]
+    backupsKept: Annotated[
+        int, Field(description="How many nightly backups the server keeps (HP_BACKUP_KEEP).")
+    ]
+    enoughForBackup: Annotated[
+        bool,
+        Field(
+            description="False: the disk also holds the backups and has no room for that; a nightly backup would fail."
+        ),
+    ]
+    importRunning: Annotated[
+        bool,
+        Field(
+            description="An import, sorting or release of JobAdder's data is queued or under way: starting is refused until it is done (JOBADDER_TRANSFER_BUSY)."
+        ),
+    ]
+    importUnfinished: Annotated[
+        bool,
+        Field(
+            description="The last import stopped before everyone's notes and files were in: some people may be without theirs until it is run again."
+        ),
+    ]
+
+
+class JobadderBringRefused(BaseModel):
+    id: str
+    personId: JobadderPersonId
+    fullName: str
+    failed: Annotated[
+        bool,
+        Field(
+            description="Something went wrong with them (it was tried twice), rather than HyPlug's rules refusing them."
+        ),
+    ]
+    code: Annotated[str, Field(description="The error code Bring into HyPlug would answer with.")]
+    message: Annotated[str, Field(description="Why, to show as it is.")]
+    candidateId: Annotated[
+        CandidateId | None,
+        Field(
+            description="The candidate in the way, if there is one; or who they are now, when they were brought in since."
+        ),
+    ]
+    at: AwareDatetime
+
+
+class JobadderBringRefusedList(BaseModel):
+    items: list[JobadderBringRefused]
+    next: Annotated[str | None, Field(description="after for the next page (null: no more).")]
+
+
 class JobadderBrought(BaseModel):
     candidateId: CandidateId
     joined: Annotated[bool, Field(description="They were here already: joined, not made.")]
@@ -7502,7 +7716,7 @@ class JobadderBrought(BaseModel):
     filesLeft: Annotated[
         int,
         Field(
-            description="Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)."
+            description="Files that stayed on the archive page (the profile had no room for the older ones, or HyPlug does not take the kind)."
         ),
     ]
     alsoBrought: Annotated[
@@ -10340,6 +10554,7 @@ class NotificationKind(StrEnum):
     mention = "mention"
     blind_ad = "blind_ad"
     ad_published = "ad_published"
+    jobadder_brought = "jobadder_brought"
     security = "security"
     linkedin_fix = "linkedin_fix"
 
@@ -11968,6 +12183,45 @@ class SchedulingRefreshCalendarJob(BaseModel):
     userId: str
 
 
+class SpeechSpeed(BaseModel):
+    behind: Annotated[
+        bool,
+        Field(
+            description="Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute."
+        ),
+    ]
+    pieces: Annotated[
+        int,
+        Field(
+            description="Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds)."
+        ),
+    ]
+    waiting: Annotated[int, Field(description="Recordings waiting to be read for over 90 seconds now.")]
+    wordsAfterSeconds: Annotated[
+        float | None,
+        Field(
+            description="How long after it was sent a recording's words came back, usually (the middle one); null when none was read."
+        ),
+    ]
+    slowestSeconds: Annotated[
+        float | None, Field(description="The same for the slowest (95 in 100 came back sooner).")
+    ]
+    parakeetPieces: Annotated[
+        int, Field(description="Read by the fast English reader (NVIDIA Parakeet) alone.")
+    ]
+    parakeetTimesFaster: Annotated[
+        float | None, Field(description="Seconds of speech it read per second of work.")
+    ]
+    whisperPieces: Annotated[int, Field(description="Read by Whisper alone.")]
+    whisperTimesFaster: Annotated[float | None, Field(...)]
+    readAgain: Annotated[
+        int, Field(description="Read by both: the fast reader was unsure, and Whisper read it again.")
+    ]
+    englishByWhisper: Annotated[
+        int, Field(description="English among whisperPieces: the fast reader is off, or failed.")
+    ]
+
+
 class Name(StrEnum):
     worker = "worker"
     ai_worker = "ai-worker"
@@ -13561,6 +13815,12 @@ class ScreeningCallSummary(BaseModel):
     calledBy: UserId
     calledByName: Annotated[str | None, Field(...)]
     noteId: Annotated[NoteId | None, Field(...)]
+    transcriptNoteId: Annotated[
+        NoteId | None,
+        Field(
+            description="The call's full call (a recorded call's words, a transcript note), when one was kept with it: Notes and activity shows it under the call's note. Absent or null when none.\n"
+        ),
+    ] = None
     salaryRecorded: Annotated[bool, Field(description="The call set the candidate's salary.")]
     createdAt: AwareDatetime
 
@@ -13937,6 +14197,14 @@ class CompanionFindStep(BaseModel):
     keep: Keep | None = None
     text: Annotated[list[CompanionFindPhrase] | None, Field(max_length=8, min_length=1)] = None
     textStarts: Annotated[list[CompanionFindPhrase] | None, Field(max_length=8, min_length=1)] = None
+    label: Annotated[
+        list[CompanionFindPhrase] | None,
+        Field(
+            description="The name an element gives itself for a screen reader (its aria-label) is one of these.",
+            max_length=8,
+            min_length=1,
+        ),
+    ] = None
     named: bool | None = None
     outer: bool | None = None
     links: CompanionFindLink | None = None
@@ -13962,6 +14230,10 @@ class CompanionReadCount(BaseModel):
         int,
         Field(description="Of those that worked, how many whose value did not look right (shown as unsure)."),
     ]
+    recentWorked: Annotated[
+        int, Field(description="Of those, today and yesterday (what HyPlug heals from): is it failing now.")
+    ]
+    recentFailed: int
     lastFailedAt: AwareDatetime | None = None
     sampleAt: Annotated[
         AwareDatetime | None,
@@ -15054,6 +15326,88 @@ class Interview(BaseModel):
 
 class InterviewList(BaseModel):
     items: list[Interview]
+
+
+class JobadderBringRun(BaseModel):
+    id: str
+    status: JobadderBringRunStatus
+    people: Annotated[int, Field(description="How many were left in the archive when it started.")]
+    total: Annotated[
+        int,
+        Field(
+            description="Of how many: those done and those left (made + joined + refused + left). It follows people brought in by hand, or added by an import, meanwhile."
+        ),
+    ]
+    made: Annotated[int, Field(description="New candidates.")]
+    joined: Annotated[
+        int,
+        Field(
+            description="Joined to a candidate here already, or to one of their JobAdder duplicates brought in with them."
+        ),
+    ]
+    refused: Annotated[int, Field(description="Not brought in, and why is kept (the refused list).")]
+    left: int
+    filesAdded: Annotated[int, Field(description="Résumés kept as CVs so far.")]
+    resumesLeft: Annotated[
+        int,
+        Field(
+            description="Résumés that stay on the archive page of the people brought in: older than the ones a profile has room for, too large, or not a file HyPlug takes."
+        ),
+    ]
+    toReview: Annotated[
+        int,
+        Field(
+            description="Of the new candidates, those put on Possible duplicates: the email or phone is a candidate's with another name."
+        ),
+    ]
+    cvsWaiting: Annotated[
+        int,
+        Field(
+            description="CVs that came with an import still to be read by the free rules (this run's, and any before it)."
+        ),
+    ]
+    startedBy: JobadderBringPerson
+    runsAs: JobadderBringPerson
+    owners: Annotated[
+        list[JobadderBringOwner],
+        Field(
+            description="Who owns the new candidates and how many each, the most first (whoever it ran as when each was made)."
+        ),
+    ]
+    startedAt: AwareDatetime
+    updatedAt: Annotated[
+        AwareDatetime, Field(description="When a person was last done, or its status changed.")
+    ]
+    waitingFor: Annotated[
+        WaitingFor | None,
+        Field(
+            description="While running: stepping aside for a colleague's batch of 200 (batch), or waiting for the virus scanner (scanner) or for an import that is writing people, notes and files (import); null when none."
+        ),
+    ]
+    perMinute: Annotated[
+        int | None,
+        Field(
+            description="How many it does a minute, from its own last minutes (null until known, and once it ended)."
+        ),
+    ]
+    minutesLeft: Annotated[
+        int | None,
+        Field(description="About how long is left at that pace (null when paused, ended or not known yet)."),
+    ]
+    pausedWhy: Annotated[JobadderBringPausedWhy | None, Field(...)]
+    pausedMessage: Annotated[str | None, Field(description="Why it is paused, to show as it is.")]
+    pausedBy: Annotated[JobadderBringPerson | None, Field(description="Who paused it (null: by itself).")]
+    pausedAt: Annotated[AwareDatetime | None, Field(...)]
+    endedAt: Annotated[AwareDatetime | None, Field(...)]
+    endedBy: Annotated[
+        JobadderBringPerson | None, Field(description="Who stopped it (null: it is done, or not ended).")
+    ]
+
+
+class JobadderBringAll(BaseModel):
+    run: Annotated[
+        JobadderBringRun | None, Field(description="The run under way, else the last one; null: never run.")
+    ]
 
 
 class JobadderCvAi(BaseModel):
@@ -16313,6 +16667,12 @@ class ServerChecks(BaseModel):
     ]
     freeBytes: Annotated[int | None, Field(description="Free space on the files' disk (null: unknown).")]
     totalBytes: Annotated[int | None, Field(...)]
+    speech: Annotated[
+        SpeechSpeed | None,
+        Field(
+            description="How fast recordings (calls, the mic) were read into words in the last hour, every company's; null when it is not known."
+        ),
+    ]
     problems: Annotated[
         list[str],
         Field(description="What the alert emails (HP_ALERT_EMAIL) report now; empty when all is well."),
@@ -16720,14 +17080,14 @@ class CompanionSuggestFixJob(BaseModel):
     nodes: Annotated[
         list[CompanionSampleNode],
         Field(
-            description="The page sample (no personal words); the primary one of samples, kept for a worker before 1.255.0.",
+            description="The page sample (no personal words); the primary one of samples, kept for a worker before 1.264.0.",
             max_length=1500,
         ),
     ]
     samples: Annotated[
         list[CompanionFixSample] | None,
         Field(
-            description="The pages the fix is made from and checked on (1.255.0; none, only nodes is).",
+            description="The pages the fix is made from and checked on (1.264.0; none, only nodes is).",
             max_length=8,
         ),
     ] = None
@@ -17687,6 +18047,12 @@ class CompanionHeal(BaseModel):
     fileVersion: Annotated[
         int, Field(description="The server's own file's version (without fixes).", ge=1, le=1000000)
     ]
+    find: Annotated[
+        dict[str, FindAdditionalProperty1] | None,
+        Field(
+            description="The file's own selectors, sent only while find above has the applied fixes laid over it; a companion that heals reads from these."
+        ),
+    ] = None
     fixed: Annotated[list[CompanionServedFix], Field(max_length=100)]
     trial: CompanionServedTrial | None = None
     baseline: Annotated[list[BaselineItem], Field(max_length=10)]

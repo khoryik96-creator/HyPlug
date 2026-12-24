@@ -89,6 +89,36 @@ test('a fix made for HyPlug\'s newer file is used over it; one made for the comp
   assert.deepEqual(t.find['company.cardSubtitle'], ['.newer-line'], 'the newer file stands where the fix is stale');
 });
 
+test('the server\'s newer file with its fixes laid over it: the fixes, their trial and the file\'s pinned places are all used', async () => {
+  const c = companion({heal: {}});
+  await settle(20);
+  const H = c.heal(), F = c.b.context.HyplugFind, until = new Date(Date.now() + 3600e3).toISOString();
+  const file = {'company.cardName': ['.newer-name a'], 'hr.toolbar': ['.newer-bar'], 'company.cardSubtitle': ['.newer-line']};
+  const value = {selectors: ['[data-test-fixed]']}, base = {selectors: file['company.cardName']};
+  const heal = plain(F.validHeal({heal: {v: 1, fileVersion: 2, find: file, baseline: [], fixed: [fixOf('company.cardName', FIX, value, base)],
+    trial: {id: TRIAL, until, fixed: [fixOf('company.cardName', TFIX, {selectors: ['.tried']}, base)]}}}));
+  assert.deepEqual(heal.find, file);
+  // find as it is served to an older companion: the fix already in it, its version over 1000.
+  const t = plain(H.effective({version: 1002, find: {...file, 'company.cardName': value.selectors}, heal}));
+  assert.deepEqual([t.served['company.cardName'].fix, t.served['company.cardName'].under.fix], [TFIX, FIX], 'told apart from the file, so counted and taken back');
+  assert.deepEqual(t.find['company.cardName'], ['.newer-name a']);
+  assert.deepEqual(t.find['hr.toolbar'], ['.newer-bar'], 'a developer\'s file moves a pinned place whatever fixes are applied');
+  assert.equal('find' in plain(F.validHeal({heal: {v: 1, fileVersion: 2, find: {'hr.toolbar': ['<b>']}, fixed: [], baseline: []}})), false, 'one that breaks a rule is no file');
+});
+
+test('a doubted value counts against a fix it was read with, and three in a row drop a trial', async () => {
+  const until = new Date(Date.now() + 3600e3).toISOString();
+  const c = companion({heal: {trial: {id: TRIAL, until, fixed: [fixOf('about.overview', TFIX)]}}});
+  await settle(20);
+  const note = how => c.pages().note('company_about', true, null, {doubted: true, took: {fixes: {[TFIX]: how}, rescued: false, served: false}});
+  await note('fellBack');
+  assert.deepEqual(plain(c.pages().healCounts().fixes), {}, 'not read with it: nothing of it');
+  for (let i = 0; i < 3; i++) await note('used');
+  const {reads} = plain(c.pages().healCounts().fixes)[TFIX] || {reads: c.told.flatMap(r => r.fixes).find(f => f.fix === TFIX).reads};
+  assert.equal(JSON.stringify(reads).includes('"worked":0'), true);
+  assert.ok(c.heal().local().dropped[TRIAL], 'dropped as three failures drop it');
+});
+
 test('a tab told to use the companion\'s own places keeps them when HyPlug\'s table changes meanwhile, until it is given one', async () => {
   const stored = {hyplugFindTable: {find: {'company.cardName': ['.served-name']}, served: {}}}, heard = [];
   const F = bundlePage('<main></main>', {before: w => {

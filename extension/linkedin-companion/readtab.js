@@ -58,8 +58,11 @@ async function injectCompany(tabId, func, args, message) {
   return injectReader(tabId, 'company.js', () => !!globalThis.HiringplugCompany && !!globalThis.HyplugFind, func, args, message);
 }
 
-const NOTHING_TAKEN = Object.freeze({fixes: {}, rescued: false, served: false});
-/** How the read in a tab found its places since it was last asked (HyplugFind.take): {fixes, rescued, served}. */
+const NOTHING_TAKEN = Object.freeze({fixes: {}, rescued: false, served: false, unsure: []});
+/**
+ * How the read in a tab found its places since it was last asked (HyplugFind.take): {fixes, rescued, served, unsure},
+ * unsure: the places found only by a generic recipe or a fix being tried.
+ */
 async function takeFind(tabId) {
   try {
     const [r] = await chrome.scripting.executeScript({target: {tabId}, func: function takeFind() { return globalThis.HyplugFind?.take?.() || null; }});
@@ -67,7 +70,8 @@ async function takeFind(tabId) {
     if (!t || typeof t !== 'object') return NOTHING_TAKEN;
     const fixes = t.fixes && typeof t.fixes === 'object' && !Array.isArray(t.fixes) ? t.fixes : {};
     return {fixes: Object.fromEntries(Object.entries(fixes).filter(([, s]) => s === 'used' || s === 'fellBack').slice(0, 40)),
-      rescued: t.rescued === true, served: t.served === true};
+      rescued: t.rescued === true, served: t.served === true,
+      unsure: Object.entries(t.tiers || {}).filter(([, tier]) => tier === 'fallback' || tier === 'trial').map(([key]) => key).slice(0, 60)};
   } catch { return NOTHING_TAKEN; }
 }
 
@@ -95,9 +99,10 @@ async function sampled(op, tabId, kind, sampleKind) {
  * fixes or a generic recipe and does not look right; not counted yet: the caller reads again or counts it failed).
  */
 async function checkedRead(op, tabId, kind, value, took) {
-  const why = globalThis.hyplugReadChecks.right(kind, value);
+  const pages = globalThis.hyplugPageLocations;
+  const why = globalThis.hyplugReadChecks.right(kind, value, op?.asked, took.unsure);
   if (why && (took.served || took.rescued)) return null;
-  const pages = globalThis.hyplugPageLocations, sampleKind = why ? 'doubted' : took.rescued ? 'rescued' : 'worked';
+  const sampleKind = why ? 'doubted' : took.rescued ? 'rescued' : 'worked';
   // HyPlug checks its next fixes on the pages a read worked on: never one read with a fix it is only trying.
   const sample = !why && pages.trying(took) ? null : await sampled(op, tabId, kind, sampleKind);
   await pages.note(kind, true, sample, {took, rescued: took.rescued, doubted: !!why});
@@ -119,7 +124,7 @@ async function fellBack(op, tabId, kind, read, took) {
     return again.rescued && v && !v.loading && !settled(v) ? {loading: true} : v;
   }, () => !!op?.cancelled);
   if (!value) return null;
-  const why = globalThis.hyplugReadChecks.right(kind, value);
+  const why = globalThis.hyplugReadChecks.right(kind, value, op?.asked, again.unsure);
   if (why && again.rescued) return null;
   const sample = why ? await sampled(op, tabId, kind, 'doubted') : null;
   await globalThis.hyplugPageLocations.note(kind, true, sample, {took, result: 'fellBack', rescued: again.rescued, doubted: !!why});
@@ -143,6 +148,20 @@ async function agreedRead(op, tabId, kind, spec, value, took, again) {
   if (whose.by === 'today') return {value: await checkedRead(op, tabId, kind, whose.value, took)};
   await secondRead(op, tabId, kind, took);
   return {value: whose.value};
+}
+
+/**
+ * A read that relied on HyPlug's fixes and gave nothing where nothing may be so (op.nothing: a profile with no current
+ * role): read again with the companion's own, whose find counts as fallen back to, then the second way. None finding any, the page has
+ * none: worked, and it says nothing of the fixes (nor is it a page to check the next ones on).
+ */
+async function nothingRead(op, tabId, kind, value, read, took) {
+  const own = await fellBack(op, tabId, kind, async id => { const v = await read(id); return op.nothing(v) ? {loading: true} : v; }, took).catch(() => null);
+  if (own) return own;
+  const other = op.second ? await globalThis.hyplugSecondWay.rescuer(kind, op.second).after(tabId, value).catch(() => null) : null;
+  if (other && !op.cancelled) { await secondRead(op, tabId, kind, took); return other; }
+  await globalThis.hyplugPageLocations.note(kind, true, null, {rescued: took.rescued});
+  return value;
 }
 
 // Opens url in a background tab of ours and polls read until it answers;
@@ -192,6 +211,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
           }
           // A part of the read that broke (currentRoles) counts it as failed, whatever it gave.
           if (op.readFailed) { await pages.note(kind, false, await sampled(op, tab.id, kind, 'failed'), {took}); return value; }
+          if (took.served && op.nothing?.(value)) return await nothingRead(op, tab.id, kind, value, read, took);
           const good = await agreedRead(op, tab.id, kind, op.second, value, took, () => read(tab.id).then(answered, () => null));
           if (op.cancelled) throw safeError('The check was stopped. Nothing more was saved.');
           if (good.value) return good.value;

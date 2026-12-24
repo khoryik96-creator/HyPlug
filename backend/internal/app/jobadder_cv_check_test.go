@@ -134,7 +134,7 @@ func TestTheArchivesResumesAreReadSortedReviewedAndUsedWhenBroughtIn(t *testing.
 	assert.Equal(t, api.JobadderCvReadQueued{Queued: 3, NoResume: 1}, a.readArchiveCVs(owner, map[string]any{}))
 	assert.Equal(t, api.JobadderCvReadQueued{AlreadyRead: 3, NoResume: 1}, a.readArchiveCVs(owner, map[string]any{}), "never read twice unless asked")
 	check, _ := a.cvCheck(owner)
-	assert.Equal(t, api.JobadderCvCheck{People: 4, WithResume: 4, Reading: 3, Groups: []api.JobadderCvGroup{}}, check)
+	assert.Equal(t, api.JobadderCvCheck{People: 4, WithResume: 3, Reading: 3, Groups: []api.JobadderCvGroup{}}, check, "a cover letter is no résumé")
 
 	// Priya's PDF: its text taken out by the AI worker first.
 	extract := claimAIJobWhere(t, conn, "personId", priya)

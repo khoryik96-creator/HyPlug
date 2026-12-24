@@ -1,4 +1,4 @@
-"""The LinkedIn companion's page locations and LinkedIn's own words, as HyPlug's server has them (1.255.0).
+"""The LinkedIn companion's page locations and LinkedIn's own words, as HyPlug's server has them (1.264.0).
 
 companion_pagelocations.json and companion_samplewords.json are copies of the server's
 (backend/internal/modules/companion/, a test keeps them equal; the AI worker's image holds only its own):

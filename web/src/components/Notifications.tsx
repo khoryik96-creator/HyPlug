@@ -39,6 +39,7 @@ export const KINDS: { kind: Kind; label: string; short: string; permission: Perm
   { kind: "mention", label: "Notes that tag you with @ (candidates, contacts, companies, jobs)", short: "Mention", permission: "notes:read" },
   { kind: "blind_ad", label: "Blind ads the AI wrote for you, ready or not written", short: "Blind ad", permission: "jobs:read" },
   { kind: "ad_published", label: "Ads on the careers page: ones you published, or on jobs you own", short: "Ad live", permission: "jobs:read" },
+  { kind: "jobadder_brought", label: "The JobAdder archive you brought in: done, or paused", short: "JobAdder", permission: "jobadder.bring_all:manage" },
   { kind: "security", label: "Security: repeated failed sign-ins, role changes, new API keys, two-step turned off, big exports", short: "Security",
     permission: "auditlog:read" },
   { kind: "linkedin_fix", label: "LinkedIn companion: a fix HyPlug tried by itself was kept or stopped, waits for you, or needs a developer", short: "LinkedIn",

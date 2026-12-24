@@ -24,7 +24,7 @@ test('each operation finds what it says, in the page\'s order (the shared cases)
   const run = cases.cases.filter(c => c.expected);
   assert.ok(run.length >= 35, 'the shared cases cover every operation');
   const ops = new Set(run.flatMap(c => [...c.recipe.steps, ...(c.recipe.value || [])].map(s => Object.keys(s).find(k => k !== 'max'))));
-  eq([...ops].sort(), ['find', 'has', 'inside', 'is', 'keep', 'links', 'named', 'next', 'not', 'nth', 'outer', 'outside', 'part', 'prev', 'text', 'textStarts', 'up']);
+  eq([...ops].sort(), ['find', 'has', 'inside', 'is', 'keep', 'label', 'links', 'named', 'next', 'not', 'nth', 'outer', 'outside', 'part', 'prev', 'text', 'textStarts', 'up']);
   for (const c of run) {
     const {window, els} = fromSample(c.nodes);
     const H = window.HyplugRecipe;
@@ -164,4 +164,16 @@ test('the recipe engine and the places only find: no click, typing, scrolling, m
       eq(allowed, [], `${file}: ${re}`);
     }
   }
+});
+
+test('who a card is about is its link itself, never a part drawn inside it', () => {
+  const {HyplugCheck: check, document} = page(`<body><main><div role="listitem"><a href="/in/dana-lim/"><div><span>Dana Lim</span></div></a></div></main></body>`);
+  assert.equal(check.ok('hr.person.link', [document.querySelector('a')]), true);
+  assert.equal(check.ok('hr.person.link', [document.querySelector('span')]), false);
+  assert.equal(check.ok('hr.person.link', [document.querySelector('a > div')]), false);
+});
+
+test('a list item of words alone is a line (a job card\'s town); one that holds a card is not', () => {
+  const {HyplugCheck: check, document} = page('<body><main><ul><li>Shah Alam, Selangor</li><li><div>Shah Alam, Selangor</div></li></ul></main></body>');
+  assert.deepEqual([...document.querySelectorAll('li')].map(el => check.fits('jobs.cardLocation', el)), [true, false]);
 });

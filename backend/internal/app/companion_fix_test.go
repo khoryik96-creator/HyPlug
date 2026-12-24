@@ -200,7 +200,8 @@ func TestAnOwnerAppliesTheAIsCheckedFixAndEveryCompanionOfTheAgencyGetsItUntilUn
 	for i, p := range asked.Places {
 		keys[i] = p.Key
 	}
-	assert.Equal(t, []string{"hr.card"}, keys, "the places the read looked for, not those absent by design or that the companion clicks in")
+	assert.Equal(t, []string{"hr.card", "hr.cardName", "hr.cardTitle", "hr.cardPlace"}, keys,
+		"the places the read looked for and those inside them, not those absent by design or that the companion clicks in")
 	assert.Len(t, asked.Nodes, 24)
 	require.NotNil(t, asked.UseAi)
 	assert.True(t, *asked.UseAi)
@@ -234,6 +235,9 @@ func TestAnOwnerAppliesTheAIsCheckedFixAndEveryCompanionOfTheAgencyGetsItUntilUn
 	assert.Equal(t, file.Find["hr.toolbar"], served.Find["hr.toolbar"])
 	require.NotNil(t, served.Heal, "a companion from 1.26.0 reads the fixes themselves")
 	assert.Equal(t, file.Version, served.Heal.FileVersion)
+	assert.Nil(t, file.Heal.Find, "without a fix the file is what is served")
+	require.NotNil(t, served.Heal.Find, "what the fixes are laid over, as find has them in it")
+	assert.Equal(t, file.Find, *served.Heal.Find)
 	require.Len(t, served.Heal.Fixed, 1)
 	assert.Equal(t, fix.Id, served.Heal.Fixed[0].Fix)
 	assert.Equal(t, card, *served.Heal.Fixed[0].Value.Selectors)

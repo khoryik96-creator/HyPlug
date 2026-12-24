@@ -1,4 +1,4 @@
-// A call recorded into a note of kind Call (any record): written in a minute
+// A call recorded into a note (any record), which is then kept as a call: written in a minute
 // at a time after what the note had, then, on End, only the call's words are
 // written as short notes; a call that heard nothing, or fills the note, says so.
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -57,11 +57,13 @@ function server(minutes: string[]) {
 }
 
 const note = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" });
+/** The kind the note was saved as (undefined until it is). */
+const savedKind = (post: { mock: { calls: unknown[][] } }) =>
+  (post.mock.calls.find((c) => c[0] === "/v1/notes")?.[1] as { body?: { kind?: string } } | undefined)?.body?.kind;
 
 /** A call note with `before` in it, the call recorded for a minute. */
 async function recordAMinute(before = "") {
   renderWithClient(<Timeline subjectType="company" subjectId="cmp_1" permissions={MAY} />);
-  fireEvent.change(screen.getByRole("combobox", { name: "Kind" }), { target: { value: "call" } });
   if (before) fireEvent.change(note(), { target: { value: before } });
   fireEvent.click(screen.getByRole("button", { name: "Record call" }));
   await screen.findByRole("button", { name: "End" });
@@ -99,6 +101,8 @@ describe("a call recorded into a note", () => {
     await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
     expect(sentBody(post)).toEqual({ text: "They want two CVs by Friday. Interviews next week.", sections: [], kind: "note" });
     expect(note().value).toBe(`Called Siti.\n${NOTES}`);
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(savedKind(post)).toBe("call"); }); // no Kind to choose: a note with a recorded call is kept as a call
   }, 20000);
 
   it("offers Record call again once the call is written, and the next recording goes after it", async () => {
@@ -134,6 +138,10 @@ describe("a call recorded into a note", () => {
     fireEvent.click(screen.getByRole("button", { name: "End" }));
     expect((await screen.findByRole("alert", {}, { timeout: 8000 })).textContent).toContain(NOTHING_HEARD);
     expect(post).not.toHaveBeenCalledWith("/v1/dictations/sorts", expect.anything());
+    // Nothing heard, nothing recorded: what is typed next is a note, never counted as a call.
+    fireEvent.change(note(), { target: { value: "Left a voicemail." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(savedKind(post)).toBe("general"); });
   }, 20000);
 
   it("says the recording ended when the note is as long as it may be", async () => {

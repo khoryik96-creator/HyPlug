@@ -12,7 +12,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const now = new Date().toISOString();
 const failing: Schemas["CompanionReadCount"] = {
-  read: "people_search", companionVersion: "1.23.0", worked: 1, failed: 9, rescued: 0, doubted: 0, lastFailedAt: now, sampleAt: now, outline: null,
+  read: "people_search", companionVersion: "1.23.0", worked: 1, failed: 9, rescued: 0, doubted: 0, recentWorked: 0, recentFailed: 0,
+  lastFailedAt: now, sampleAt: now, outline: null,
 };
 const fix = (status: Schemas["CompanionFixStatus"], more: Partial<Schemas["CompanionFix"]> = {}): Schemas["CompanionFix"] => ({
   id: "cfx_01hzz0000000000000000000ab", read: "people_search", companionVersion: "1.23.0", status, reason: null, origin: "owner",
@@ -121,6 +122,14 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     });
   });
 
+  it("shows a read that began to fail today though a week of good reads came before it", async () => {
+    const read = { ...failing, worked: 202, failed: 30, recentWorked: 2, recentFailed: 30 };
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([], [read])));
+    renderWithClient(<LinkedInChanged latest="1.23.0" />);
+    expect(await screen.findByText(/^30 of the 32 reads since yesterday failed/)).toBeTruthy();
+    expect(changedReads(overview([], [{ ...read, recentWorked: 170 }]))).toEqual([]); // one slow page among many
+  });
+
   it("offers Undo once applied, even when the read works again", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("applied")], [{ ...failing, worked: 30, failed: 0, sampleAt: null }])));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(fix("undone")));
@@ -227,11 +236,11 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     const all = recipeWords({
       v: 1, from: "scope",
       steps: [{ find: "span" }, { up: "li" }, { next: "div" }, { part: 1 }, { is: "p" }, { not: ".x" }, { inside: "main" }, { outside: "aside" }, { has: "a" },
-        { textStarts: ["Current"] }, { links: "company" }, { keep: "visible" }, { named: true }, { outer: true }, { nth: -1 }, { nth: 2 }],
+        { textStarts: ["Current"] }, { label: ["industry"] }, { links: "company" }, { keep: "visible" }, { named: true }, { outer: true }, { nth: -1 }, { nth: 2 }],
       value: [{ find: "p" }],
     }).map((p) => (typeof p === "string" ? p : `<${p.css}>`)).join("");
     expect(all).toBe("In each result: find <span>, go up to <li>, go on to the next <div>, take the part around it, that is <p>, that is not <.x>"
-      + ", inside <main>, not inside <aside>, holding <a>, beginning with “Current”, linking to a company page, shown on the page"
+      + ", inside <main>, not inside <aside>, holding <a>, beginning with “Current”, labelled “industry”, linking to a company page, shown on the page"
       + ", naming something (not only LinkedIn's words), the outermost ones, the last one, number 3; its value: find <p>.");
   });
 

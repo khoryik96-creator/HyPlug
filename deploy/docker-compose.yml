@@ -117,6 +117,7 @@ services:
     environment:
       <<: *backend-env
       HP_BACKUP_DIR: /backups # Settings > Backups: list, download, delete
+      HP_BACKUP_KEEP: ${HP_BACKUP_KEEP:-14} # the room Bring in everyone (JobAdder) needs in them
     ports: ["127.0.0.1:8080:8080"] # this machine only: people use the web app, which reaches the API itself
     volumes: [files:/data/files, jobadder-transfer:/data/jobadder-transfer, ../backups:/backups]
     # "office": the Word-like editor's own network (it fetches CVs from the
@@ -152,13 +153,16 @@ services:
     # processor when it is busy: someone waits for their words. Inside it,
     # its other work runs below dictation's (worker.py: NICE_*).
     cpu_shares: 4096
-    # The speech model, the meaning model, LibreOffice and CV Studio's renderer:
-    # about 3.5 GB in use; 7 GB at peak with two people speaking at once in full
+    # The speech models, the meaning model, LibreOffice and CV Studio's renderer:
+    # about 3.5 GB in use (reading English and Malay calls at the same time,
+    # 2.9 GB); 7 GB at peak with two people speaking at once in full
     # precision (a processor whose 8-bit maths goes wrong, as on an AMD server).
     mem_limit: ${HP_MEM_AI_WORKER:-12g}
     environment:
       HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-10}
-      # Recordings read at the same time (people speaking at once): 0.5 GB each.
+      # The fast readers of English calls beside Whisper (on, or off).
+      HP_AI_DICTATION_PARAKEET: ${HP_AI_DICTATION_PARAKEET:-on}
+      # Recordings Whisper reads at the same time (people speaking at once): 0.5 GB each.
       HP_AI_DICTATION_READERS: ${HP_AI_DICTATION_READERS:-2}
       HP_AI_DATABASE_URL: postgres://hp_ai:${HP_DB_AI_PASSWORD:-hp_ai_dev}@postgres:5432/hiringplug?sslmode=disable
       HP_AI_OCR_LANGUAGES: eng

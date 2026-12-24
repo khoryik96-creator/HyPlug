@@ -16,6 +16,7 @@
 //	import*.go      hp jobadder-import (internal/export reads MigratorX's export)
 //	service.go      use cases: one transaction each, rules + storage + audit
 //	bring.go        Bring into HyPlug (bring_group.go: with JobAdder's own duplicates; bring_batch.go: many at once)
+//	bring_all*.go   Bring in all (1.262.0): everyone left in the archive, in one run in the background
 //	holding.go      hp jobadder-import -archive-only's hold and hp jobadder-release
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
@@ -54,6 +55,7 @@ type Files interface {
 // Incoming is an archive person as the candidates module takes them.
 type Incoming struct {
 	FirstName, LastName                                                         string
+	KnownName                                                                   string // as far as it is a person's (knownName): what the duplicate check compares
 	Email, Phone, AltPhone, LinkedinURL, CurrentTitle, CurrentCompany, Location *string
 }
 
@@ -63,38 +65,43 @@ type Brought struct {
 	Joined      bool
 	By          string // email, linkedin or phone ("" when made)
 	Filled      []string
+	Flagged     bool // made, and put on Possible duplicates with a candidate of another name
 }
 
 // Looking is an archive person as the duplicate check reads them, to say
 // who they already are in HyPlug before anyone brings them in.
 type Looking struct {
-	FirstName, LastName string
-	Emails, Phones      []string
-	LinkedinProfile     string // app_linkedin_profile's key ("" none)
+	Name            string // as far as it is a person's (knownName)
+	Emails, Phones  []string
+	LinkedinProfile string // app_linkedin_profile's key ("" none)
 }
 
 // Match is the candidate an archive person already is (CandidateID "" for
-// no one): by email, linkedin or phone; Possible when only the phone is
-// the same, with another name.
+// no one): by email, linkedin or phone; Possible when they have another
+// name.
 type Match struct {
 	CandidateID, CandidateName, By string
 	Possible                       bool
 }
 
 // Candidates brings someone in through the one duplicate check, in the
-// caller's transaction (the candidates module); InHyPlug says who each of
-// some people already is by the same rules (only candidates the user may
-// see), and SameName whether two names are one person's, as the check
-// reads them.
+// caller's transaction (the candidates module), with what their other
+// JobAdder records add; InHyPlug says who each of some people already is by
+// the same rules (only candidates the user may see), SameName whether two
+// names are one person's, as the check reads them, AnotherName whether two
+// with one address have clearly different ones, and WhoIs what tells who a
+// candidate is (also one in the Bin, in the Bin's own transaction).
 type Candidates interface {
-	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming) (Brought, error)
+	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming, others ...Incoming) (Brought, error)
 	InHyPlug(ctx context.Context, tx pgx.Tx, people []Looking) ([]Match, error)
 	SameName(a, b string) bool
+	AnotherName(a, b string) bool
+	WhoIs(ctx context.Context, tx pgx.Tx, candidateID string) (Looking, error)
 }
 
 // Users acts for a user who started a bulk Bring into HyPlug (the identity
 // module): false when they can no longer sign in. UserNames are who changed
-// the Waiting list, also those who have left.
+// the Waiting list or started a Bring in all, also those who have left.
 type Users interface {
 	PrincipalFor(ctx context.Context, tx pgx.Tx, userID string) (authz.Principal, bool, error)
 	UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
@@ -110,15 +117,29 @@ type Notes interface {
 // Documents keeps a CV for a candidate in the caller's transaction (the
 // documents module): documentID is "" when the profile has no room for it
 // or HyPlug does not take its kind; undo removes a file kept, if the
-// transaction rolls back. The free rules alone read it (1.254.15); known is
-// what the paid AI answered about it in the archive, given back. GiveAnswers
-// is for what it answers after they were brought in: that CV is read again
-// with it, and nothing is asked anew. waited: someone waits for this one (its
-// person was brought in on their own), so it is read with people's own work,
-// not after the rest of the import.
+// transaction rolls back. The free rules alone read it (1.254.15). GiveAnswers
+// is for what the paid AI answers after they were brought in: that CV is read
+// again with it, and nothing is asked anew. ImportedWaiting is how many
+// imported CVs the free rules have still to read.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte, known Answered, waited bool) (documentID string, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (documentID string, undo func(), err error)
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
+	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
+}
+
+// CVIn is a résumé of the archive, to be one of a candidate's CVs. It comes
+// among them by its date in JobAdder (Dated; nil: behind them all), and
+// behind the one added before it (Behind: that document; ""): one from an
+// archive never passes for their newest over one a recruiter uploaded since.
+type CVIn struct {
+	FileName string
+	Data     []byte
+	Dated    *time.Time
+	Behind   string
+	Known    Answered // what the paid AI answered about it in the archive, given back
+	// Waited: its person was brought in on their own, so someone waits for
+	// it: it is read with people's own work, not after the rest of the import.
+	Waited bool
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and
@@ -283,10 +304,17 @@ type Deps struct {
 	Emails EmailChecks
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).
 	MaxCVBytes int64
+	// CVsKept is how many CVs of their own a candidate's profile has room for.
+	CVsKept int
 	// TransferDir is where exports sent from MigratorX are kept
 	// (HP_JOBADDER_TRANSFER_DIR, 1.250.0; "": Send to HyPlug is off). Not
 	// the file store: it is not backed up.
 	TransferDir string
+	// FilesDir and BackupDir are where uploads and backups are kept
+	// (HP_FILES_DIR; HP_BACKUP_DIR, "" when not known here): the room Bring in all needs.
+	FilesDir, BackupDir string
+	// BackupsKept is how many nightly backups are kept (HP_BACKUP_KEEP).
+	BackupsKept int
 	// MaxUploadBytes is HP_MAX_UPLOAD_BYTES: a piece of a file sent is within it.
 	MaxUploadBytes int64
 	// PublicURL is where people reach HyPlug (HP_PUBLIC_URL): the address MigratorX sends to.
@@ -304,9 +332,12 @@ type Module struct {
 
 // New wires the module.
 func New(pool *pgxpool.Pool, files Files, deps Deps) *Module {
-	svc := &Service{pool: pool, files: files, deps: deps}
+	svc := &Service{pool: pool, files: files, deps: deps, bringAll: bringAllLimits()}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
+
+// LimitBringAll changes how Bring in all goes about it (tests).
+func (m *Module) LimitBringAll(change func(*BringAllLimits)) { change(&m.service.bringAll) }
 
 // Import runs hp jobadder-import.
 func (m *Module) Import(ctx context.Context, opts ImportOptions) (ImportCounts, error) {
@@ -330,12 +361,13 @@ func (m *Module) Clear(ctx context.Context, opts ClearOptions) (Cleared, error) 
 	return m.service.Clear(ctx, opts)
 }
 
-// OutsideJobHandlers runs bulk Bring into HyPlug and Send to HyPlug's runs
+// OutsideJobHandlers runs bulk Bring into HyPlug, Bring in all and Send to HyPlug's runs
 // on the core queue, with no queue transaction open (each person, and each
 // batch of an import, in a transaction of its own).
 func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 	return jobqueue.OutsideHandlers{
 		api.JobKindJobadderBringBatch:  m.service.runBatch,
+		api.JobKindJobadderBringAll:    m.service.runBringAll,
 		api.JobKindJobadderTransferRun: m.service.runTransfer,
 	}
 }
@@ -385,10 +417,12 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 // DeadJobHandlers end a bulk Bring into HyPlug whose job failed for good
 // (an error on every try): failed, those done so far staying done, so its
 // page stops waiting for it. And they mark a résumé's reading failed when
-// its job is given up (the CV check), and a Send to HyPlug run failed.
+// its job is given up (the CV check), and a Send to HyPlug run failed. Bring
+// in all's is paused, to go on with.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
 		api.JobKindJobadderBringBatch:  m.service.batchDied,
+		api.JobKindJobadderBringAll:    m.service.bringAllDied,
 		api.JobKindJobadderCvExtract:   m.service.cvJobDied,
 		api.JobKindJobadderCvRead:      m.service.cvJobDied,
 		api.JobKindJobadderTransferRun: m.service.transferDied,

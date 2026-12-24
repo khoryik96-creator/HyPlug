@@ -11,10 +11,10 @@
  *   element_fits (the same lists), with its link rule: a place whose own
  *   selectors all end on a profile or company link keeps finding such links.
  * - element(key, el): fits, and what the place expects of each element
- *   (expect: words, line, named, not, link, date, starts, aside); whole(key,
+ *   (expect: words, line, named, not, link, itself, date, starts, aside); whole(key,
  *   found): of all of them together (count, labels); ok(key, found).
  * - The text helpers the recipes use too (findrecipe.js): text, norm,
- *   visible, named, linksTo. Reads the page only.
+ *   labelled, visible, named, linksTo. Reads the page only.
  * - Runs in LinkedIn tabs with the readers, in the worker (readchecks.js uses
  *   the date rule) and in tests.
  */
@@ -42,6 +42,8 @@
   const text = el => compact(el?.innerText ?? el?.textContent ?? '');
   /** Its words to compare with a phrase: lower case, a filter's caret (▾) left off. */
   const norm = el => text(el).toLowerCase().replace(/[\u25be\u25bc\u23f7]+$/u, '').trim();
+  /** The name it gives itself for a screen reader (its aria-label), as norm writes words. */
+  const labelled = el => compact(el?.getAttribute?.('aria-label')).toLowerCase();
   const tag = el => String(el?.tagName || '').toLowerCase();
   const role = el => String(el?.getAttribute?.('role') || '');
   /** Shown: drawn (it has boxes) and not hidden. */
@@ -69,8 +71,10 @@
   }
 
   const words = el => compact(el?.textContent).split(' ').filter(Boolean).length;
+  // A list item holding words and nothing else is a line (LinkedIn's town of a job card is one).
+  const onlyWords = el => tag(el) === 'li' && !role(el) && !el.children.length;
   function aLine(el, most) {
-    if (BLOCKS.has(tag(el)) || BLOCK_ROLES.has(role(el)) || el.querySelector(PRESSABLE) || el.querySelector(NOT_IN_A_LINE)) return false;
+    if ((BLOCKS.has(tag(el)) && !onlyWords(el)) || BLOCK_ROLES.has(role(el)) || el.querySelector(PRESSABLE) || el.querySelector(NOT_IN_A_LINE)) return false;
     const lines = [...el.querySelectorAll('*')].filter(d => LINES.has(tag(d))).length + (LINES.has(tag(el)) ? 1 : 0);
     const n = words(el);
     return lines <= 1 && n >= 1 && n <= most;
@@ -137,7 +141,7 @@
     if (e.line && !aLine(el, MOST_WORDS.line)) return false;
     if (e.named && !named(t)) return false;
     if (e.not && e.not.includes(n)) return false;
-    if (e.link && !linksTo(el, e.link)) return false;
+    if (e.link && !(linksTo(el, e.link) && (!e.itself || tag(el) === 'a'))) return false; // itself: the link, not a part of it
     if (e.date && !DATE_RANGE.test(t)) return false;
     if (e.starts && !e.starts.some(p => starts(n, p))) return false;
     if (e.aside === false && el.closest(ASIDE)) return false;
@@ -168,5 +172,5 @@
     return els.every(el => element(key, el)) && whole(key, list);
   }
 
-  globalThis.HyplugCheck = {fits, element, whole, ok, text, norm, visible, named, linksTo, starts, DATE_RANGE, ASIDE, linkOf};
+  globalThis.HyplugCheck = {fits, element, whole, ok, text, norm, labelled, visible, named, linksTo, starts, DATE_RANGE, ASIDE, linkOf};
 })();

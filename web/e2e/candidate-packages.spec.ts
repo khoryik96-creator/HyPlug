@@ -38,7 +38,7 @@ test("selects several candidates in contact, candidate and job emails, preservin
  const shot=async(name:string)=>{
   const dir=process.env.HP_UI_SCREENSHOT_DIR;if(!dir)return;mkdirSync(dir,{recursive:true});
   const target=name==="screening-notes"?page.getByRole("form",{name:"Screening call",exact:true})
-   :name==="salary-call-history"?page.getByRole("region",{name:"Screening calls",exact:true})
+   :name==="salary-call-history"?page.getByRole("region",{name:"Notes and activity",exact:true}).getByRole("article",{name:"Note",exact:true})
    :name==="candidate-salary"||name==="edit-salary"?page.getByRole("region",{name:"Salary",exact:true})
    :(name==="job-client-email" || name==="invalid-fields")?page.getByRole("region",{name:"Email client",exact:true})
    :page.getByRole("form",{name:"Write email",exact:true});
@@ -50,7 +50,7 @@ test("selects several candidates in contact, candidate and job emails, preservin
  if(process.env.HP_UI_SCREENSHOT_DIR)await page.getByRole("region",{name:"Salary calculation",exact:true}).screenshot({path:`${process.env.HP_UI_SCREENSHOT_DIR}/settings.png`,style:".topbar {visibility:hidden !important;}"});
  await page.goto(`/#/candidates/${first.id}/screening`);
  await expect(page.getByLabel("Salary notes",{exact:true})).toHaveValue("Original salary discussion — retained");
- await expect(page.getByRole("region",{name:"Industries and subindustries"})).toHaveCount(0);
+ await expect(page.getByRole("combobox",{name:/^Industries/})).toHaveCount(0);
  await page.getByLabel("Salary notes",{exact:true}).fill("Updated discussion: prefers fixed pay");await shot("screening-notes");
  await page.getByRole("button",{name:"Save the call",exact:true}).click();await expect(page).toHaveURL(new RegExp(`#/candidates/${first.id}$`));
  // Saved on the server (a failure below is then the page's copy, not the save: CI once showed the old notes here).
@@ -58,7 +58,10 @@ test("selects several candidates in contact, candidate and job emails, preservin
  await page.getByRole("tab",{name:"Salary",exact:true}).click();await page.getByRole("region",{name:"Salary",exact:true}).scrollIntoViewIfNeeded();await shot("candidate-salary");
  await page.getByRole("button",{name:"Edit salary",exact:true}).click();await expect(page.getByLabel("Salary notes",{exact:true})).toHaveValue("Updated discussion: prefers fixed pay");await shot("edit-salary");await page.getByRole("button",{name:"Cancel",exact:true}).click();
  await page.getByRole("tab",{name:"Activity",exact:true}).click();
- const calls=page.getByRole("region",{name:"Screening calls",exact:true});await calls.locator("details").last().locator("summary").click();await expect(calls).toContainText("Original salary discussion — retained");await calls.scrollIntoViewIfNeeded();await shot("salary-call-history");
+ // The calls are rows among the notes (no Screening calls box since the owner's ask of 24 Dec 2026): the older one read with its salary.
+ const activity=page.getByRole("region",{name:"Notes and activity",exact:true});await activity.getByRole("list",{name:"Notes and changes",exact:true}).getByRole("button").filter({hasText:/^Screening/}).last().click();
+ const callRead=activity.getByRole("article",{name:"Note",exact:true});const salaryTab=callRead.getByRole("tab",{name:"Salary details",exact:true});if(await salaryTab.count()>0)await salaryTab.click();
+ await expect(callRead).toContainText("Original salary discussion — retained");await callRead.scrollIntoViewIfNeeded();await shot("salary-call-history");
  await page.goto(`/#/contacts/${contact.id}`);await page.getByRole("button",{name:"Email",exact:true}).click();
  await page.getByText("Candidates and CVs (0)",{exact:true}).click();
  const editor=page.getByRole("textbox",{name:"Message",exact:true});await editor.fill("Dear Aisha, please review these candidates.");

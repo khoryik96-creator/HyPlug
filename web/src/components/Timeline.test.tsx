@@ -5,7 +5,7 @@ import { api, type ActivityEntry, type Note } from "../api/client";
 import { Dashboard } from "../pages/Dashboard";
 import { layOutActivity, ok, renderWithClient, sentBody } from "../test-utils";
 import { describe as sentence } from "./activityText";
-import { SCREENING_TEMPLATE, Timeline } from "./Timeline";
+import { Timeline } from "./Timeline";
 import { shortWhen } from "./when";
 
 const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
@@ -83,7 +83,7 @@ describe("timeline", () => {
     expect(screen.queryByRole("form", { name: "Add a note" })).toBeNull();
   });
 
-  it("keeps the latest screening call on top, filters by kind, searches, and reads the note chosen", async () => {
+  it("reads the latest screening call first, with no box of calls on top; filters by kind, searches, and reads the note chosen", async () => {
     const older = { ...note, id: "note_old", body: "RFL: restructuring\nLF: stable MNC", createdAt: "2026-10-21T09:00:00Z", authorName: "Hafiz" };
     const latest = { ...note, id: "note_new", body: "Call on 8 Nov 2026 by Aina\n\nRFL: wants regional scope\nLF: logistics, hybrid", createdAt: "2026-11-09T09:00:00Z", authorName: "Hafiz" };
     const long = { ...note, id: "note_long", kind: "general" as const, body: `Client feedback: ${"strong on hub operations. ".repeat(12)}Wants a second round.` };
@@ -92,17 +92,19 @@ describe("timeline", () => {
       { id: "scl_1", calledOn: "2026-10-21", calledBy: "usr_2", calledByName: "Hafiz", noteId: "note_old", salaryRecorded: false, createdAt: "2026-10-21T09:00:00Z" },
     ]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes.activity:read", "candidates:read"]} />);
-    // The latest screening call is the open card on top; the reader starts on the newest other note.
-    const pinned = await screen.findByLabelText("Latest call");
-    expect(pinned.textContent).toContain("8 Nov 2026 · Aina"); // when it was, not when it was logged
-    expect(pinned.textContent).toContain("Salary updated");
+    // No Screening calls box on top any more (the owner's ask, 24 Dec 2026): the reader starts on the latest call.
     const reader = await screen.findByRole("article", { name: "Note" });
-    expect(reader.textContent).toContain("Wants a second round."); // all of it, not folded
-    expect(reader.textContent).not.toContain("wants regional scope"); // not the call already on top
+    expect(reader.textContent).toContain("wants regional scope");
+    expect(reader.textContent).toContain("Call on Sunday 8 November 2026"); // when it was, not when it was logged
+    expect(screen.queryByRole("region", { name: /Screening calls|Salary updates/ })).toBeNull();
+    expect(screen.queryByLabelText("Latest call")).toBeNull();
+    expect(within(reader).queryByRole("tablist"), "no salary for this role, no full call: nothing beside its notes").toBeNull();
 
     const list = screen.getByRole("list", { name: "Notes and changes" });
+    fireEvent.click(within(list).getByText(/Client feedback/));
+    expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Wants a second round."); // all of it, not folded
     fireEvent.click(within(list).getByText(/restructuring/));
-    expect(reader.textContent).toContain("stable MNC");
+    expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("stable MNC");
     expect(within(list).getByRole("button", { pressed: true }).textContent).toContain("restructuring");
 
     fireEvent.click(screen.getByRole("button", { name: /^Calls/ }));
@@ -117,17 +119,25 @@ describe("timeline", () => {
     expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Client feedback"); // the one left
   });
 
-  it("has an update call a salary was given on on top too, for who sees salaries, and the reader on the note before it (1.257.0)", async () => {
+  it("reads an update call's salary in its Salary details tab, for who sees salaries (1.257.0, as tabs since)", async () => {
     const updated = { ...note, id: "note_upd", kind: "update_call" as const, body: "Next steps: Monday", createdAt: "2026-12-23T09:00:00Z" };
     const salarySnapshot = { currentSalary: null, expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month" }, salaryNotes: null };
     mockReads(0, [updated, note], [{ id: "scl_3", kind: "update_call", calledOn: "2026-12-23", calledBy: "usr_1", calledByName: "Aina", noteId: "note_upd", salaryRecorded: true, createdAt: "2026-12-23T09:00:00Z", salarySnapshot }]);
     const view = renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "candidates:read", "candidates.compensation:read"]} />);
-    expect((await screen.findByLabelText("Latest call")).textContent).toMatch(/23 Dec 2026 · Update call · Aina.*Monday.*RM 11,000/);
-    expect((await screen.findByRole("article", { name: "Note" })).textContent).toContain("Strong IFRS.");
-    // Without salaries it is a call like any other: nothing on top, the call in the reader.
+    const reader = await screen.findByRole("article", { name: "Note" });
+    await within(reader).findByRole("tab", { name: "Salary details" });
+    expect(within(reader).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Summary", "Salary details"]);
+    expect(reader.textContent).toContain("Monday"); // Summary first
+    expect(reader.textContent).not.toContain("RM 11,000");
+    fireEvent.click(within(reader).getByRole("tab", { name: "Salary details" }));
+    expect(within(reader).getByRole("tabpanel").textContent).toMatch(/Salary updated by this call.*RM 11,000/);
+    expect(reader.textContent).not.toContain("Monday");
+    // Without salaries it is a call like any other: its notes, no tabs.
     view.rerender(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "candidates:read"]} />);
-    expect(screen.queryByLabelText("Latest call")).toBeNull();
-    expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Monday");
+    const plain = screen.getByRole("article", { name: "Note" });
+    expect(within(plain).queryByRole("tablist")).toBeNull();
+    expect(plain.textContent).toContain("Monday");
+    expect(plain.textContent).not.toContain("RM 11,000");
   });
 
   it("reads a call logged later, or by someone else, as made by its caller on its day (review of 1.136.0)", async () => {
@@ -179,11 +189,8 @@ describe("timeline", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Calls/ }));
     const list = screen.getByRole("list", { name: "Notes and changes" });
     expect(within(list).queryByText("Prefers email.")).toBeNull();
-    // Written on their own page with their sections: not offered as a kind of plain note.
-    const kinds = Array.from(within(screen.getByRole("form", { name: "Add a note" })).getByLabelText<HTMLSelectElement>("Kind").options).map((o) => o.value);
-    expect(kinds).not.toContain("bd_call");
-    expect(kinds).not.toContain("update_call");
-    expect(kinds).not.toContain("client_meeting");
+    // No Kind to choose on a note (the calls with their sections are written on their own pages).
+    expect(within(screen.getByRole("form", { name: "Add a note" })).queryByLabelText("Kind")).toBeNull();
   });
 
   it("keeps a contact's client meeting among the calls (1.145.0)", async () => {
@@ -234,16 +241,16 @@ describe("timeline", () => {
     expect(await screen.findByText(/2 sensitive notes are hidden for your role/)).toBeTruthy();
   });
 
-  it("starts a screening note with the questions, and saves it", async () => {
+  it("adds a note with no Kind to choose: a note, as written", async () => {
     mockReads();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(note));
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes.sensitive:read"]} />);
-    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "screening" } });
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Note").value).toBe(SCREENING_TEMPLATE);
+    expect(screen.queryByLabelText("Kind")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Prefers hybrid, two days in the office." } });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Add note" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({ subjectType: "candidate", subjectId, kind: "screening", body: SCREENING_TEMPLATE, sensitive: true });
+    expect(sentBody(post)).toEqual({ subjectType: "candidate", subjectId, kind: "general", body: "Prefers hybrid, two days in the office.", sensitive: true });
   });
 });
 
@@ -269,11 +276,3 @@ describe("dashboard", () => {
 
 });
 
-it("shows protected call history even when the call had no general note", async()=>{
- mockReads(0,[],[{id:"scl_salary",calledOn:"2026-11-08",calledBy:"usr_1",calledByName:"Aina",noteId:null,salaryRecorded:true,createdAt:"2026-11-08T10:00:00Z",salarySnapshot:{currentSalary:null,expectedSalary:null,salaryNotes:"Recorded salary discussion"}}]);
- const view=renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["candidates:read","candidates.compensation:read"]}/>);
- // The call's card is on top of Notes and activity, open, with the salary given on it.
- expect(await screen.findByText("Recorded salary discussion")).toBeTruthy();
- view.rerender(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["candidates:read"]}/>);
- expect(screen.getByLabelText("Latest call")).toBeTruthy();expect(screen.queryByText("Recorded salary discussion")).toBeNull();
-});

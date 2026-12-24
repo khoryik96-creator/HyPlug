@@ -283,5 +283,18 @@ test('the fix of 19 December 2026 (the card-wide link as the name) is refused wh
   const other = healedPage({served: asRecipe});
   const card2 = other.document.querySelector('[role="listitem"]');
   assert.equal(other.HyplugFind.one(card2, 'hr.cardName'), null);
-  assert.deepEqual(plainData(other.HyplugFind.take()).fixes, {[FIX]: 'used'});
+  assert.deepEqual(plainData(other.HyplugFind.take()).fixes, {[FIX]: 'fellBack'}, 'it found nothing right: never counted as used');
+});
+
+test('cards LinkedIn wrapped another way, only the first of them found: the read says there are more people (never silently one)', () => {
+  const wrapped = [...modernCards, modernCard('eva-example', 'Eva Example', 'HR Manager at Contoh Verify', 'Penang, Malaysia')]
+    .map(c => `<div${c.includes('FirstResult') ? ' componentkey="SearchResults_FirstResult_people"' : ''}><div><div>${c.replace(' componentkey="SearchResults_FirstResult_people"', '')}</div></div></div>`);
+  const read = window => window.SourcerReader.readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition,recruiter,hr');
+  const few = read(healedPage({cards: wrapped}));
+  assert.equal(few.people.length, 1);
+  assert.equal(few.partial, true);
+  assert.equal(read(healedPage()).partial, undefined, 'every card read: nothing to say');
+  // Mutual connections linked in older cards are no results of their own.
+  const links = n => `<p>${Array.from({length: n}, (_, i) => `<a href="https://www.linkedin.com/in/friend-${i}">Friend ${i}</a>`).join(', ')} and 3 other mutual connections</p>`;
+  assert.equal(read(healedPage({cards: [...modernCards, `<div>${links(9)}</div>`]})).partial, undefined);
 });

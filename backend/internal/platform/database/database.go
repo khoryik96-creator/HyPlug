@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -23,7 +24,21 @@ import (
 
 // Connect opens a connection pool and checks the database is reachable.
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, url)
+	return ConnectAtLeast(ctx, url, 0)
+}
+
+// ConnectAtLeast is Connect with a pool that may open at least n connections
+// (pgx allows one per processor, 4 at least). An address that says how many
+// itself (pool_max_conns) is taken at its word.
+func ConnectAtLeast(ctx context.Context, url string, n int32) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	if !strings.Contains(url, "pool_max_conns") {
+		cfg.MaxConns = max(cfg.MaxConns, n)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}

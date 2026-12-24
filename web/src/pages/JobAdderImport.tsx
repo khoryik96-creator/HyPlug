@@ -130,6 +130,7 @@ export function JobAdderImport() {
           <section className="panel" aria-label="Make it live">
             <h3>Make it live</h3>
             <NoPaidAi />
+            <p className="small">People come in from the <a href="#/jobadder">JobAdder archive</a>: some of them, or everyone at once.</p>
             <MakeLive holding={t.holding} busy={running || start.isPending} onStart={(run) => { start.mutate(run); }} />
             <ErrorMessage error={start.error ?? drop.error} />
           </section>

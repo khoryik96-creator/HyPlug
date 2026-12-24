@@ -143,12 +143,12 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Country of residence | ISO country code; not known is shown as **NA**. Read from a CV: "Country of residence: ..." (any country), else the country in their address (any country it ends in), else Malaysian place names near the top (Kuala Lumpur, Selangor, KL, ...), else their phone's country code, any country's (`+65` → SG, `+966` → SA, `012-...` → MY), else a "Country: ..." among their own details (never a job's, a project's or a certificate's). Unlike Kano's check, an employer's "Sdn Bhd" or an address further down the CV says nothing about where they live |
 | Work authorization | `local`; `expat_eligible` with basis `rp_t` (Residence Pass-Talent), `permanent_resident`, `spouse_visa` or `other`; `requires_visa`. The basis is required exactly when the status is `expat_eligible` (checked in Go and again by the database). |
 | Notice period | Value and unit (days, weeks, months); 0 means immediate |
-| Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in profile editing or during a screening call. Go suggests the employer’s business using saved company selections and explicit employer-name rules; ambiguous employers are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
-| Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, with labels already in use suggested. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
+| Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in the candidate's Details (or when adding them by hand). Go suggests the employer’s business using saved company selections and explicit employer-name rules; for ambiguous employers nothing is suggested and they are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
+| Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, or picked from those already in use. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
 | Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with a `candidate.word_renamed` entry in their history (not a webhook event, so a rename sends no webhook per candidate), and in everyone's ★ favourites; the save first asks "Rename “Golang” to “Go” on 1,240 candidates?", or changes the word in the list only (the new word added, the old one removed, candidates keep theirs); the list's `settings.list_changed` entry records how many candidates and favourites each rename changed, counted over the whole company even when the admin's role sees only their own candidates; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list, and the server refuses a word that is not in it (ignoring case) unless the candidate already has it; a CV's skills are offered only when in the IT skills list. Two saves of one list at once wait for each other, and a page opened before a colleague's change (any change: a word added, renamed, hidden or reordered) is refused and offers to reload the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
-| Editing in Details | Specialization, industries, IT skills and certifications are changed right in a candidate's Details (no Edit profile): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
+| Editing in Details | Specialization, industries, IT skills, certifications, tags and source are changed right in a candidate's Details, not in **Edit profile** (since 1.261.6 it has only their name, contact details, nationality, residence, work authorization, notice period, current title, company and location): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Tags: **+ Add** opens a box to type one (Enter or a comma adds it, and the box stays for the next) or pick one used before; Escape closes it. Industries: pressing another one's name makes it the current one, and their employer's industry, when HyPlug knows it and it is not theirs yet, is a dashed chip ("+ Banking", the full name as its tip) that adds it as the current one. Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
 | Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). Favourites carry a version: a star saved from older favourites (another tab, or from before a word was renamed in Settings) is refused instead of undoing that change. |
-| Current title and company, location, source | Source: the company's list (Settings), picked as **icons side by side**: JobStreet, LinkedIn, referral, careers page, direct, other, and the company's own (shown by initials) |
+| Current title and company, location, source | Source: the company's list (Settings), JobStreet, LinkedIn, referral, careers page, direct, other and the company's own: a dropdown in the candidate's Details, **icons side by side** (the company's own shown by initials) when adding someone by hand or importing CVs |
 | **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. One in another currency also shows about how much it is in ringgit ("≈ RM 15,928", Bank Negara Malaysia's rate of the day on hover). **Sensitive:** see [access control](access-control.md). |
 
 **The candidate's page** opens with a banner coloured by their status (the
@@ -458,11 +458,15 @@ kept candidate has none), and it is hidden, in one transaction. If both were
 on the same job, the kept candidate's application stays.
 
 **Candidates › Possible duplicates** ✅ (1.192.0, `candidates:merge`): every
-pair of candidates who look like one person, newest first, side by side with
-why: the same phone (either number), email (either, any case) or LinkedIn
-profile, the same name, a name at least 60% alike (as a candidate's page
-warns), and the pairs the duplicate check put on the list to review (with how
-the newer one came in). What matches is marked on both sides. **Merge into
+pair of candidates who look like one person, side by side with why: the same
+phone (either number), email (either, any case) or LinkedIn profile, the same
+name, a name at least 60% alike (as a candidate's page warns), and the pairs
+the duplicate check put on the list to review (with how the newer one came
+in; "same email in JobAdder" for someone brought in from the archive without
+the email this one has, 1.262.0). It shows 200 at a time, the surest first (a
+shared phone, email or profile, then the same name, then a name alike;
+1.262.0, as thousands brought in at once would bury them), each kind newest
+first. What matches is marked on both sides. **Merge into
 this one** on the one to keep merges the other into them (the merge above);
 **Not the same person** takes the pair off the list for good
 (`candidate_not_duplicate`). A number, email or name shared by more than five
@@ -514,11 +518,16 @@ the whole record as extracted. **Bring into HyPlug** (`candidates:create`)
 runs the one duplicate check: the candidate already here (the same email or
 LinkedIn, or phone with a name that agrees) is joined, only their empty
 fields filled (a role that may not change candidates is refused, naming
-them); otherwise a new candidate is made (a phone
-with another name puts the two on Possible duplicates). Their notes come over
+them); otherwise a new candidate is made. Someone with the email, LinkedIn or
+phone of a candidate with clearly another name (a family's, an office's or a
+made-up address) is a candidate of their own, without that email, and the two
+are put on Possible duplicates (1.262.0; an email or LinkedIn joined them
+before). Someone in the Bin is refused, saying so. Their notes come over
 as notes (the first line says "From JobAdder", what kind, who and the day
-written; dated the day they are brought in) and their résumés as CVs while
-the profile has room (other files stay on the archive page; JobAdder's pay is
+written; dated the day they are brought in) and their newest résumés, by
+JobAdder's dates, as CVs while the profile has room for four, behind the CVs
+added here that are newer (other files stay on the archive page, which the
+candidate's CV tab links to; JobAdder's pay is
 not copied); the archive page then says "Brought into
 HyPlug on …" with a link, and the candidate's history says who brought them
 in. A person is brought in once. JobAdder's dates never send an email or start
@@ -599,12 +608,26 @@ brought in yet, most recently active first, searchable by name, email or
 phone, with the filters **Not in HyPlug yet**, **Already in HyPlug** and
 **Possible match**. Each person (there and on their page) says **Already in
 HyPlug (same email / LinkedIn profile / phone and name)** with a link to the
-candidate, or **Possible match** (same phone, another name), and **Also in
+candidate, or **Possible match** (one of them, another name), and **Also in
 JobAdder ×N** when JobAdder kept them more than once; their page lists those
 records ("Also in JobAdder as"), and bringing one in brings them all in as
 one candidate. Those with `candidates:create` bring in the people ticked, or
 all matching (up to 200), in the background, with a summary of those made,
-joined and refused (and why). Whoever runs the server can import with
+joined and refused (and why). **Bring in everyone** (owners and admins, 1.262.0)
+brings everyone left in the archive in with one press, on the same page
+(Import, then The archive). It first asks, with how many, how long, the room
+it takes on the disk and in all the backups kept, résumés not checked yet and
+fixes still to decide on (with the way to the Archive CV check), who will own
+them, what happens to people deleted from HyPlug, and that there is no undo
+for all at once; then the page shows every owner
+and admin how far it is, with Pause, Go on and Stop, the time left, those
+not brought in with why, how many are on Possible duplicates, how many CVs
+did not come along, and who owns how many of the new candidates. Everyone
+else sees nothing of it. It cannot start while a JobAdder import goes on, and
+waits for one that starts meanwhile. It goes on after a
+restart, never gets in the way of other work, uses no paid AI, sends no
+webhook, and tells whoever started it with the bell when it ends or pauses
+([how](jobadder-migration.md)). Whoever runs the server can import with
 `-archive-only` (companies, contacts, jobs, placements and invoices held in
 the archive until `hp jobadder-release`) and remove what never went live with
 `hp jobadder-clear` (`-dry-run` first, then `-yes`).
@@ -920,7 +943,8 @@ forms no longer show "How did it end?", Call back's "Remind me on" or the
 suggestion, at the owner's call ("not helpful"). A call saved with an outcome
 before keeps it: its tag shows on the timeline and in the note reader, and
 editing the note leaves it as it is. What it was: a screening call, an update
-call and a plain call (Kind *Call* on Add a note) with a candidate, and a
+call and a plain call (a note with Record call; Add a note had a Kind until
+24 Dec 2026) with a candidate, and a
 business development call or an update call with a client's contact, offer
 "How did it end? (optional)": Interested · Not now · Not interested · Call
 back · No answer · Voicemail (one tap chooses, again takes it off; arrow keys
@@ -1219,7 +1243,8 @@ the panel takes the whole width).
   (only the last four characters), never logged or audited, and opened only by
   the AI worker. The calls follow CV Studio's provider layer: Claude and
   DeepSeek through the Messages API (DeepSeek's Anthropic-compatible endpoint,
-  thinking off), ChatGPT through the Responses API, Qwen through Model
+  thinking off, its model by the name it has now, `deepseek-flash`, whichever
+  older one is saved: 1.261.10), ChatGPT through the Responses API, Qwen through Model
   Studio's OpenAI-compatible chat API (the international endpoint in
   Singapore, thinking off; keys from its international console); a request is sent again
   only on 429/529 (the provider did no work), never after an error that might
@@ -1397,10 +1422,11 @@ does, and while the chat is open the chat stands in for the ball (it is back
 where it rested when the chat closes or folds down). Dropped back on the top
 bar, or coming to rest over it, it goes home. With reduced motion set on the
 computer it does not fly: it rests where it is let go.
-The chat can be **minimised** (1.214.0): it folds into a small bar at the
-bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
-double-click on the ball; an answer that comes in meanwhile shows as "New
-answer" on the bar.
+The chat can be **minimised** (1.214.0), with its button or a double-click on
+its top or any empty place in it (1.261.15; one on a message's words picks a
+word, to copy it): it folds into a small bar at the bottom, as a LinkedIn chat does,
+and opens again with a click on the bar or a double-click on the ball; an
+answer that comes in meanwhile shows as "New answer" on the bar.
 Bola **answers as in a chat** (1.220.3): the answer first, in one to three
 sentences or up to five short points, about 100 words at most (the
 companion's side panel too); more only when asked ("in detail", "explain",
@@ -2191,6 +2217,14 @@ for each of their jobs, with **Score fit** / **Score again**.
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
   company already has is named and blocks saving.
+  **Edit company** has the same search (1.261.8) while the company has no
+  LinkedIn page, or once its page is emptied, with the company's name in it.
+  The page picked is read by itself and fills only the boxes still empty,
+  never the name; a line says what was filled in and what LinkedIn says
+  otherwise and was left (**Update from LinkedIn** replaces that). Picking
+  another, or taking the page out, takes along what the first filled in. When
+  LinkedIn finds nothing, fails or is slow, the way on is **Paste its page**;
+  without the companion one quiet line says how to set it up.
 - **When LinkedIn cannot do it, by hand** ✅ (1.254.4): wherever LinkedIn
   helps to add someone or something (Add company and its quick form on a job
   or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
@@ -2443,7 +2477,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   pressed or opened beyond before. Tried on made-up pages redrawn some 30
   ways (`extension/linkedin-companion/test/drill`). Not read so: job results
   LinkedIn numbers without a link, and pages not in English.
-- **LinkedIn reads heal by themselves** ✅ (1.255.0, companion 1.26.0): the
+- **LinkedIn reads heal by themselves** ✅ (1.264.0, companion 1.26.0): the
   companion finds places on a page in more than one way (**find recipes**:
   "the paragraph saying Industry, then the first paragraph of the part after
   it"), checks that what it found is the right kind of thing (never a company
@@ -2455,8 +2489,12 @@ for each of their jobs, with **Score fit** / **Score again**.
   first), on 2 different pages, HyPlug makes a fix by itself: from the private
   samples of the pages it failed on and of pages it still worked on, first
   without the AI, then with the agency's (*LinkedIn fixes*, 3 asks a day at
-  most). Every candidate is scored on all those pages: it must find the right
-  thing where the read failed and the same thing as before where it worked.
+  most). A read that never fails but keeps coping or giving something unsure
+  is looked at the same way, once a week. Every candidate is scored on all
+  those pages: it must find the right thing where the read failed (never
+  another company's name, one result of several or the wrong link) and the
+  same thing as before where it worked; what is inside something gone, which
+  the read never came to look for, is fixed with it.
   **When LinkedIn changes a page** in the same settings says how far HyPlug
   goes (its own permission, audited):
   - *Try a fix by itself* (the default): a sure fix (right on 2 or more failed
@@ -2468,17 +2506,18 @@ for each of their jobs, with **Score fit** / **Score again**.
     it. Two taken back in a week pause that read for a week, and one an owner
     or admin said no to is not tried again by itself for a month.
   - *Only suggest a fix*: made and checked, applied by an owner or admin.
-  - *Do nothing until I ask*: as before 1.255.0.
+  - *Do nothing until I ask*: as before 1.264.0.
   The panel shows each fix with its **checks** ("Right on all 3 pages the
   read failed on from 2 people · 2 pages it worked on read the same"), and
   **Keep it now** / **Stop** during a trial, **Apply** / **Dismiss** when it waits (and why it
   does), **Undo** once kept. Owners and admins are told in the bell when a fix
   was kept, taken back, waits for them or needs a developer, and the server's
-  alert email says so too. An applied fix the companions keep falling back
+  alert email names a read for as long as it goes wrong with a developer needed
+  or the fixes taken back (a fix kept is no problem, and not in it). An applied fix the companions keep falling back
   from is undone by itself. A fix is **data that only finds elements**, checked
   by the server and again by the companion: never code, an address to open, or
   one of the places that say what the companion clicks, types in or scrolls
-  to (fixes of those made before 1.255.0 are no longer used). A companion
+  to (fixes of those made before 1.264.0 are no longer used). A companion
   before 1.26.0 gets the applied selectors as before and no trial.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
@@ -3330,7 +3369,8 @@ the ad you are viewing, and AI-suggested titles.
   for 30 days, hidden everywhere at once by the database (lists, searches,
   counts, the pipeline), where it can be restored; then it is deleted for good
   with its CVs, notes, pipeline entries and what the AI assistant said about
-  it (and its applications). Deleting a company asks about its
+  it (and its applications), and a candidate from the JobAdder archive too,
+  however they came into HyPlug (1.262.0). Deleting a company asks about its
   contacts and jobs: move them to another company you choose, or delete them
   with it. A record with a placement is never deleted (placements and invoices
   are money records). Deleting, restoring and the final deletion are recorded
@@ -3357,7 +3397,8 @@ the ad you are viewing, and AI-suggested titles.
   candidate's status, Looking out, Passive, Placed or Not looking, as on their
   page; grey when not set), the candidate's current
   title, days in the stage (amber after 7, red after 14), their next
-  interview and a sent offer's last day to answer. **Choose: All | None**
+  interview, else the day their offer is to be answered by (from today on; not on a job
+  filled or closed). **Choose: All | None**
   picks the whole board; a column's count picks that column.
 - **One email to many, each their own copy** ✅: tick candidates (the
   candidates list), or contacts (the contacts list, or a
@@ -3583,18 +3624,36 @@ answers on a page of their own (module `shortlists`, permission
 
 ## Offers ✅
 
-On a candidate's job (from submitted on), **Make offer** drafts an offer:
-salary, start date, the day to answer by, and other terms (benefits,
-probation, notice). It moves the application to the offer stage. Recruiters
-**ask for approval**; owners, admins and hiring managers approve it or send it
-back with a note, but never their own request, and see the salary to do so.
-Approvers can also send a draft straight away (sending is their approval).
-Changing an offer waiting for approval or approved sends it back to draft.
-Then the offer is marked sent, and accepted or declined; any offer not yet
-answered can be withdrawn, and a declined or withdrawn one can be followed by a
-new one (one open offer per application). The salary is protected like other
+An offer is the agency's own record of the figure, for reference: HyPlug sends
+it to nobody. On a candidate's job (from submitted on), **Make offer** keeps
+the salary, start date, the day to answer by, and other terms (benefits,
+probation, notice), and moves the application to the offer stage. The pencil
+changes it; **Remove offer** in the same form (it asks once) takes away one
+entered on the wrong person, and **Make offer** is there again (one open offer
+per application). Nothing follows it: accepted is **Record placement**, turned
+down is moving them to Withdrawn or Rejected.
+
+Mark as sent, Withdraw and Ask for approval went from the card in 1.261.7 (the
+owner's call): nobody has to approve a figure kept for reference. An offer
+marked as sent before keeps its Sent badge, **Accepted** and **Declined** until
+it is answered. One already waiting for approval keeps its badge until an
+owner, admin or hiring manager approves it or sends it back with a note (never
+their own request; they see the salary to do so). Both can be changed too, and
+are then a plain figure again. Accepted, declined and removed ones cannot be
+changed. The API keeps every step (request approval, send, accept, decline,
+withdraw) and the webhook events that go with them, for outside programs.
+
+The card of a job on the Jobs tab is one row when there is nothing more to
+tell (1.261.16): the job and client, the fit with **Why 82%?**, the stage,
+**Move to…**, then its buttons, always in one order (email client, score fit,
+make offer, schedule interview). The offer is one line under it: the figure,
+its status, the pencil, its other buttons and **Record placement**, then its
+terms and who approved it. Without an offer, Record placement ends the first
+row. Forms, reasons and errors open under the row they belong to.
+
+The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
-in the audit log). Approvers see the offers waiting for them in their
+in the audit log). Approvers see an offer still waiting for them in their
 dashboard's Today list (1.191.0; no salary there).
 
 ## Placements and fees ✅
@@ -3958,17 +4017,30 @@ top), **work authorization**, and **work status** (1.72.0: Unknown, Looking
 out, Passive, Not looking, Placed, as buttons in the card's colours; needs
 `candidates.status:update`, as on the card). The source is not asked on the
 call (Import and the profile set it). A **Save** at the top, beside the call's
-title (1.222.0), does just what *Save the call* at the end does (pressed while
-recording, it lights End first), so a call is saved right after the recording
-stops without scrolling down; every call and meeting written up in sections
+title (1.222.0), does just what *Save the call* at the end does, so a call is
+saved without scrolling down; every call and meeting written up in sections
 (an update call, a business development call, a client meeting, a reference
-check, an internal interview) has one at its top too. **A call is saved once, then
+check, an internal interview) has one at its top too. **Pressed while the call is recorded, Save ends it** (1.261.12):
+the recording stops as with *End*, its last words are read, the call is saved
+and the profile opens, from the one press (the buttons say so: *Ends the
+recording and saves the call*). Whoever keeps the full call has it saved
+unsorted; without it (a role that cannot keep it, or *Keep the full call*
+unticked) the words are sorted into the boxes first, by themselves. Nothing
+heard, sorted only roughly or not at all: the page stays, says why, in view,
+and Save works again. A call neither kept nor sorted is left out by the next
+save: that is said, there and beside the button, and with nothing in the boxes
+Save stays off until it is sorted again or something is filled in. Nothing
+heard in a recording after another: the ones before it are saved by the next
+press. While Record call is still starting (the microphone not allowed yet),
+Save waits. Enter in a box never ends a call: it does nothing while
+one is recorded. **A call is saved once, then
 left** (1.253.18), whichever call it is: from the press of Save until the page
-is left both Save buttons are off and say what goes on (*End the call first*,
-*Ending the call…*, *Sorting the call…*, *Saving…*), so a second click or
+is left both Save buttons are off and say what goes on
+(*Ending the call…*, *Sorting the call…*, *Saving…*), so a second click or
 Enter does nothing. Saved, the main profile of the candidate (or the contact's
 page) opens at once, at its top, and says so in a line there (*Update call
-saved. It is under Activity.*); the call page is given up (its record's tab,
+saved. It is under Activity.*), with how many parts of the recording could not
+be written down, if any; the call page is given up (its record's tab,
 the browser's Back, and docking the mail or calendar lead to the profile, never
 to an emptied call). Someone who
 went to another page meanwhile stays there, and finds the line when they next
@@ -4103,15 +4175,20 @@ sourcers, hiring managers): speak instead of typing.
   "ES: ..." lines, never into the current salary breakdown or the expected
   salary, which the recruiter fills in: 1.212.2) and the notice period
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
-  reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
-  back on the server; an answer that lost or invented a number is not used
-  (the notes stay as spoken). **Without the AI** (off, the month's or the
-  feature's limit used, or the provider failing) call notes are still sorted,
+  reaches the AI**: every number is sent as a code in no order (⟨r93⟩, ⟨z45⟩), so
+  that the AI cannot count them itself, and put back on the server (1.261.11).
+  When the numbers do not stand beside the words they were said with, the AI
+  is asked once more; an answer that still mixed them up, lost or invented one
+  is not used (sorted roughly instead, below, or the notes stay as spoken).
+  Whatever the AI wrote that fits no box goes to
+  Other notes, never dropped (1.261.10). **Without the AI** (off, the month's or the
+  feature's limit used, or no answer of use) call notes are still sorted,
   roughly and free (1.195.0): the meaning model in the AI worker puts each
   sentence, word for word as said, in the box nearest in meaning (a short
   answer goes with its question; the rest to Other notes; numbers read only as
   "a number"), and the box says it is a rough sort to check ("Roughly sorted
-  without the AI … Check each box"). Not counted in AI usage; the words are
+  without the AI … Check each box"). Not counted in AI usage (an answer of no
+  use before it is); the words are
   never logged. Where the meaning model is not installed, the box says why
   they were not sorted, as before. Notes not sorted (not asked, or no sort at all) are saved
   with Other notes, and the box says so ("Not sorted
@@ -4189,10 +4266,13 @@ sourcers, hiring managers): speak instead of typing.
   in the call notes (recorded, spoken or typed: nothing is overwritten), and the
   full call kept holds every recording, in order, its minutes added up (up to
   95,000 characters in all; then it says to save and record the rest in a new
-  call). Recordings not sorted yet are sorted together; Save pressed during the
-  next recording ends it and saves them all in the one note, as for one. Its words changed in the call notes
-  while it was recorded: they are sorted into the boxes first, then the call saves by itself (1.253.18; not when the
-  AI could not sort them: then you check the boxes and press Save). **Sort into the boxes**, pressed when
+  call). Recordings not sorted yet are sorted together; **Save**
+  pressed during a recording, the first or a later one, ends it and saves the
+  call, all its recordings in the one note, with nothing else to press
+  (1.261.12). Its words changed in the call notes while it was recorded, or
+  the full call not kept: they are sorted into the boxes first, then the call
+  saves by itself (not when the AI could not sort them all: then you check the
+  boxes and press Save). **Sort into the boxes**, pressed when
   ready, then takes the call out of the box and sorts it into **full notes per section**
   (1.215.1: every specific said, one point a line, a short answer kept with
   what it answers, all the notes within about 8,000 characters so the call
@@ -4204,9 +4284,13 @@ sourcers, hiring managers): speak instead of typing.
   *Keep the full call* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
   it); it is sent to the AI again only to be summarised, without its salary
-  (below). Save waits until the call has
-  ended and been sorted (or the call notes emptied: a kept full call keeps it, otherwise the call is left out); the red bar says what it waits on and for how long
-  (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). Going to
+  (below). After *End*, Save waits until the call has
+  been sorted (or the call notes emptied: a kept full call keeps it, otherwise the call is left out); the red bar says what it waits on and for how long
+  (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). It also says how much is left (1.261.0):
+  while recording once a minute or more waits (*About 2 minutes of the call
+  still to be read*), and after End (*About 3 minutes of the call left to
+  read*), with, after ten seconds, that other pages of HyPlug may be opened
+  meanwhile and that Save, pressed now, saves once the call is read. Going to
   another page of HyPlug (another mini tab) while a call is recorded, read
   or sorted, or before a recorded call is saved, keeps its page behind
   (1.70.0): the call goes on, the record's tab is marked red, and turns
@@ -4345,18 +4429,20 @@ sourcers, hiring managers): speak instead of typing.
   tab), and clears once the other side is heard.
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
-  8 seconds long (at 15 seconds whatever is said), so the words come into the
+  8 seconds long (at 15 seconds whatever is said; a recorded call's from 12 to
+  20 seconds, 1.261.0: fewer cuts in the middle of a sentence), so the words come into the
   box about 10 to 20 seconds behind the speaker, not all at the end (in an
   email window, when you stop: the email is written from all of it); stopping
   leaves only the last piece to read. What the 🎤 heard is tidied once,
   whole, after it stops; in the call notes it is written in and waits for
   **Sort into the boxes**, like a recorded call (1.105.0). Each sort counts in
-  Settings › AI usage. The speech model reads any piece in about the
+  Settings › AI usage. Whisper reads any piece in about the
   same time, so while pieces wait to be read (a busy server) they grow, up to
-  28 seconds, and the reading keeps up; the red bar says how many wait. The
+  28 seconds, and the reading keeps up; the red bar says how much of the call
+  is still to be read once it is a minute (1.261.0). The
   next piece starts on the same sound before the last one ends: no word falls
-  between them. A piece that is not back 20 seconds after a later one was
-  read is passed over (1.75.1): the words after it come in, and its own words
+  between them. A piece that is not back 90 seconds after a later one was
+  read (1.75.1; 20 seconds until 1.261.0, which a second reading may take) is passed over: the words after it come in, and its own words
   are added when they come, so one stuck piece no longer holds back the rest
   of a call. A piece with nothing said in it (a pause) is simply empty, not
   *could not be written*; the 🎤 says *Nothing was heard* only when nothing at
@@ -4368,17 +4454,68 @@ sourcers, hiring managers): speak instead of typing.
   waits for any more (a slow server, an abandoned call) never holds up new
   words, and its pieces no longer pile up in Settings › System as *link
   expired*.
-- **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
-  the AI worker on the company's own server, on its own slot (never behind CV
-  formatting). The recording never goes to an AI provider and is deleted as
-  soon as it is read (a recorded call's part not read in time is kept to read
-  again, an hour at most); the text is kept only for its speaker to fetch, an
-  hour.
+- **How it is read**: by speech models run by the AI worker on the
+  company's own server, each on slots of its own (never behind CV
+  formatting): English by NVIDIA's Parakeet (TDT 0.6b v2, licensed CC BY 4.0),
+  with a small model beside it for the Malay and Chinese words said in
+  between; Malay and Chinese by OpenAI's Whisper (MIT licensed). The recording
+  never goes to an AI provider and is deleted as soon as it is read (a
+  recorded call's part not read in time is kept to read again, an hour at
+  most); the text is kept only for its speaker to fetch, an hour.
   English unless **EN / BM / 中** says otherwise (remembered in the browser):
   the language is told to the model, so an accent is not taken for another
-  language. About as long as the speech to read (an 11-second clip: 5–7
-  seconds on 4 CPUs). The model is loaded as the AI worker starts (1.76.1);
-  on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
+  language.
+  **English calls are read as they are spoken (1.261.0**; the owner: "reading
+  audio calls, can take a while, i spoke to someone for about 20-30min, its
+  been 14 min now, still processing"): Whisper needs most of the server's CPUs
+  for about as long as someone speaks, so with two or more calls at once, or a
+  busy server, it fell minutes behind. Parakeet reads English with a twelfth
+  to a twentieth of that work, and with fewer mistakes on English as spoken in
+  Asia (18 words in 100 wrong where Whisper had 23, on public recordings of
+  Singaporean, Indian, Chinese, Indonesian, Vietnamese and Filipino speakers
+  sent through a phone call's sound).
+  **Malay and Chinese words said in an English call stay as said** (the owner:
+  "calls are meant to be in english, but sometimes theres accent, and they
+  throw in words like malay words from time to time"; "just keep the ori"):
+  Parakeet knows only English and turns them into English words
+  nobody said. So a small model trained on Malaysian speech (Scicom's Tiny
+  Malaysian STT, Apache 2.0, 50 MB) reads each piece too, in half of
+  Parakeet's time, and where it hears Malay, Mandarin or Cantonese that
+  stretch is taken from it ("I tak pergi kerja then went back"); a piece
+  mostly Malay or Chinese is taken from it whole. The small model is weak with
+  numbers, English and names: a number Parakeet heard is never lost or cut for
+  its, nor a name, nor the English said while it wrote nothing. Towns of
+  Malaysia and Singapore are taken from the small model too, unless Parakeet
+  was clearly surer of what it heard, and a number Parakeet made of a part of
+  the name goes with it. A rude word only one of
+  the two heard is not written: the other's words stand there, or "…". On public
+  recordings of mixed speech, one Malay word in sixteen and one Mandarin word
+  in twelve still became English nobody said, where Parakeet alone turned
+  about one in three and Whisper one in six and one in four; Cantonese is
+  weaker (two in five, Whisper one in five). A piece either made hardly
+  anything of and, where the small model is missing or fails, one Parakeet is
+  unsure of (another language, music, a far voice) goes to Whisper on a line
+  of its own and is read again; one Whisper has not begun within a minute
+  keeps the words there are. Numbers in words become figures ("twenty six
+  thousand" as 26,000, "three thousand five" as 3,500, as it is said here;
+  what may be two numbers stays in words), a "$" nobody said goes, and a
+  ringgit misheard ("ringgi", "RN 8,500") is put right. Both are checked with a
+  known clip as the worker starts; a check a busy server did not finish is
+  made again later. Where Parakeet reads it wrong, breaks three times in a
+  row, or is turned off (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads
+  everything as before.
+  Calls set to BM or 中 are still read by Whisper alone: one or two at
+  once keep up; three at once, or two on a busy server, are done some minutes
+  after End (worked out for the owner's server: about 2 to 8 minutes, more
+  when three meet a busy server).
+  **How fast speech is read** is in Settings › System (*Speech reading*, the
+  agency that runs the server): how many pieces the last hour had, how long
+  after their words came, by which reader. *Falling behind* (a piece waiting
+  over 90 seconds, or of the last hour's the slowest of ten and more, or the
+  usual one of five and more, over a minute) is also in the server's alert
+  email. Counts and times only, never who spoke or what was said.
+  The reader is loaded as the AI worker starts (1.76.1; with Parakeet in use,
+  Whisper only when first needed); on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
   1440 in docker-compose.prod.yml), on a laptop 10 minutes.
   **Checked on the server's processor first (1.76.1)**: on an 8-CPU AMD server
   the speech code's own choice of arithmetic gave wrong numbers, so the model
@@ -4408,8 +4545,11 @@ sourcers, hiring managers): speak instead of typing.
   wider than AVX2. On an Intel processor they come after Intel MKL; on any
   other, first; when one reads the clip right and fast enough, the other is
   read too and the faster kept. Each recording is read by whisper-cli in a
-  process of its own, one at a time with every CPU (the soonest done first;
-  nothing held in memory between readings). The recording reaches it in
+  process of its own (nothing held in memory between readings): two at once
+  from 7 CPUs on, sharing them (3 CPUs each on 8; 1.261.0, until then one at a
+  time with every CPU: two people's pieces are done sooner side by side, as
+  whisper.cpp gains little past 3), one at a time with fewer; its speech
+  finder takes one CPU, not 4 (`deploy/whisper-cpp.sh`). The recording reaches it in
   memory, never on disk, and it is given none of the worker's settings (keys,
   passwords). Silences are skipped by Silero's speech finder (nothing made up
   in them) with faster-whisper's margins (speech split only at a 2-second
@@ -4433,7 +4573,8 @@ sourcers, hiring managers): speak instead of typing.
   every CPU while another program was busy, unchanged with one left free); on
   the owner's 8 AMD CPUs it read at 1.46 seconds per second of speech before.
   **Several recordings are read at once (1.76.2)**: `HP_AI_DICTATION_READERS`
-  (2 unless set, 1 to 8) dictation slots, each reading with all the CPUs, so
+  (2 unless set, 1 to 8) dictation slots, each reading with all the CPUs (not
+  with whisper.cpp, above), so
   one person alone is read as fast as with one reader and people speaking at
   once do not wait on each other (measured on 4 CPUs: 3.7 s a piece alone,
   4.2 s with two readers; busy, 4.3 s a piece with one and 3.7 s with two).
@@ -4552,9 +4693,11 @@ that goes by the current salary, "10% more", follows a change of it, and goes
 by the figure shown, not by its wording). Saved,
 the profile says what was updated ("The profile's notice period and salary are
 updated."), and Activity says it without the values. For roles that see
-salaries, the update calls a salary was given on are listed on top of Activity
-with the screening calls (*Screening calls and salary updates*), and the call
-notes beside a CV show it under the call; the *Last screening call* beside the
+salaries, the salary given on a screening or update call is read in its note's
+*Salary details* tab in Activity (a call with nothing written is a row of its
+own there; the *Screening calls and salary updates* box on top of Activity was
+taken away at the owner's ask, 24 Dec 2026), and the call notes beside a CV
+show it under the call; the *Last screening call* beside the
 form says when a later update call has changed the salary. A candidate changed
 meanwhile, and a draft brought back after a reload, are taken as on the
 screening call; the form also follows their newer notice period and salary
@@ -4712,8 +4855,8 @@ scrolled sideways.
   salary; automatic emails and invoices; the system), what a person just
   typed in (saving a salary, creating an offer or a placement, or a change
   that set its salary), what never carries the salary: lists that do not ask
-  for it (offers sent on the dashboard and pipeline, checking whether an
-  offer is open, the placements dashboard), an offer or placement sent back
+  for it (offers to be answered soon, on the dashboard and pipeline, checking
+  whether an offer is open, the placements dashboard), an offer or placement sent back
   after a change that did not set its salary (moving it on, approving it,
   choosing who is invoiced, sending the invoice), opening the email composer
   or choosing a shortlist's candidates, an invoice's status read while
@@ -4875,8 +5018,10 @@ up is on their list, not yours, even when you may see it (row-level security
 says what you may see, not whose work it is). The approvals asked of you are
 yours. In order:
 
-- an offer that lapses within 2 days on a job you own, or that you made,
-  asked approval for or sent as its approver (**Call**);
+- an offer whose Answer by day is within 2 days, on a job you own, or that you
+  made, asked approval for or sent as its approver (**Call**). It need not be
+  marked as sent (1.261.7), and is off the list once the candidate is placed,
+  rejected or withdrawn, or the job filled or closed;
 - a client's answer on a shortlist link (approved or rejected, with their
   comment) until the candidate is moved or an interview is arranged
   (**Tell**);
@@ -4938,7 +5083,8 @@ is set). The same facts never bring a done row back; something new does:
 | A task | it is opened again (Undo, its own page) |
 | Follow up (a lead) | its next follow-up is due |
 | Possible match | Bola finds someone else for the job |
-| Offer ends, New applicant | never: an offer sent cannot be changed, and one applies once |
+| Offer ends | its Answer by day is changed |
+| New applicant | never: one applies once |
 
 What counts is what the list showed you: something that came up since you
 opened the page still brings the row back. Rows marked done before 1.259.0
@@ -5341,8 +5487,9 @@ just as it stopped, a restart, which is not a problem and is forgotten after
 a week) and on the same version as the rest of HyPlug ("Old version":
 restart it after an update), whether the API can save and open files in the
 files folder (it writes, reads back and removes a small file, and opens one
-stored file in each company's folder), the disk's free space, and what the
-alert emails report now. The checks that read every job or touch the files
+stored file in each company's folder), the disk's free space, how fast
+recorded speech is read (*Speech reading*, 1.261.0: under *How it is read*),
+and what the alert emails report now. The checks that read every job or touch the files
 are kept for 30 seconds (the page asks every 10). **Forget this worker**
 takes a stopped one removed for good off the list, so it stops alerting
 (audited). "Not seen" is a worker that never reported: not running on this
@@ -5530,8 +5677,11 @@ database. ✅ **Named roles** (1.62.0): owners add roles of their own ("Junior r
 
 ### Industry catalogue and recognition
 
-Candidates and companies share a two-column industry/subindustry browser, with
-multiple selections and one current sector. Settings > Industries manages the
+Companies, and a candidate added by hand, choose in one box with a chip for
+each choice and one list under it (favourites, then the industries, each
+opening its subindustries; or typing); **+ Add** on a candidate's Details tab
+opens the same list. Both take multiple selections and one current sector, by
+short names (Banking, not Financial Services / FSI – Banking). Settings > Industries manages the
 10/81 starting taxonomy, aliases, moves, retirement and replacement before used
 categories are deleted. Go recognises the selected employer's business, keeps
 manual tags, and leaves unclear cases open for manual selection. See
@@ -5875,3 +6025,30 @@ Use **New message** or **Drafts** in Outlook Mail to edit a personal draft or
 queue it for immediate or scheduled send. **Scheduled** shows send status,
 lets the owner cancel pending delivery, and opens the reviewed draft for edits
 or rescheduling. Outlook changes after scheduling require a fresh review.
+
+
+## Notes without Kind, a call's parts as tabs, coloured circles for contacts and companies
+
+At the owner's ask ("kind dropdown not necessary"; "move full call to under
+screening call note, create like a mini tab ... summary, and salary details";
+"a circle ... for contacts ... hr or hiring manager ... same for companies"):
+
+- **Add a note** has no *Kind*: a note is a note, and one a call was recorded
+  into (*Record call*, offered on every note) is kept as a call. The calls with
+  their sections (screening, update, business development, client meeting,
+  internal interview) are written on their own pages, as before.
+- **Notes and activity** has no *Screening calls* box on top; the reader opens
+  on the latest call. A candidate's recorded call is read with small tabs:
+  *Summary* (its notes), *Salary details* (the salary given on that call, for
+  roles that see salaries, with "Salary updated by this call" when it set the
+  profile's) and *Full call* (the whole call as recorded, with its summary and
+  its own Delete). The full call is no longer a row of its own: the call's row
+  says "+ full call", searching for words only the full call has finds the call
+  open on that tab, and a link to the full call (the bell) opens it there. A
+  call with a salary given and nothing written is a row of its own. The calls
+  list names each call's full call (`transcriptNoteId`).
+- The **contacts** list shows each contact's initials in a disc of their role's
+  colour (HR, Hiring manager...: the Role chip's colour), and the **companies**
+  list each company's in its category's (Signed client, Prospective client,
+  Unknown...), as candidates' discs show their status (`ColourDisc`). A
+  company's initials skip its legal ending ("Microlink Solutions Berhad" is MS).

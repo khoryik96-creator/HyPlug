@@ -49,6 +49,9 @@ func TestSummaryTextHidesPaySaidAnyWay(t *testing.T) {
 		"I am on 750 BHD.":                     "I am on [amount removed].",
 		"I get 850 rand a day.":                "I get [number] rand a day.",
 		"I get 45 kroner an hour.":             "I get [number] kroner an hour.",
+		// Malay and Chinese said in an English call.
+		"我的薪水 now 二十五. Notis 十二个月.":                 "我的薪水 now [number]. Notis 十二个月.",
+		"My gaji is lapan ribu, expecting 一万二 lah.": "My gaji is [amount removed], expecting [amount removed] lah.",
 		// CNY is Chinese New Year here, and RS232 a cable: what is said with them stays.
 		"I can start after CNY 2027. I manage a team of 12 and 4 plants.": "I can start after CNY 2027. I manage a team of 12 and 4 plants.",
 		"Before CNY we closed 14 audits with 6 staff.":                    "Before CNY we closed 14 audits with 6 staff.",
@@ -63,6 +66,7 @@ func TestSummaryTextHidesPaySaidAnyWay(t *testing.T) {
 func TestSummaryTextTakesOutContactDetailsSaidInWords(t *testing.T) {
 	got := notes.SummaryText("Email me at nurul dot test at gmail dot com, or call zero one two three four five six seven eight nine. " +
 		"I have two or three offers, at five dot thirty I'm free. Not the best at least. My notice is 1 month.")
+	assert.Equal(t, "Call [phone removed], or [phone removed], 谢谢.", notes.SummaryText("Call kosong satu dua tiga empat lima enam tujuh lapan, or 零一二三四五六七八, 谢谢."))
 	assert.Equal(t, "Email me at [email removed], or call [phone removed]. I have two or three offers, at five dot thirty I'm free. Not the best at least. My notice is 1 month.", got)
 }
 

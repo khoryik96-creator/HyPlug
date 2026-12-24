@@ -238,6 +238,7 @@ function shownRoles(list) {
 // So does a page drawn with no company name where the reader looks (changed, 1.25.3): LinkedIn changed it.
 async function companyId(op, args) {
   if (!companyRe.test(args.company_url || '')) throw safeError("Add the company's LinkedIn page in HyPlug first.");
+  op.asked = companyAsked(args.company_url);
   let since = 0;
   op.second = {read: 'company_people', args: {url: args.company_url}}; // the second way of reading it (secondway.js)
   const value = await withTab(op, args.company_url + 'people/', async tabId => {
@@ -273,6 +274,7 @@ async function profile(op, args) {
   if (!name) throw safeError('LinkedIn showed no name on this profile.');
   if (op.cancelled) throw safeError('The check was stopped. Nothing more was saved.');
   op.second = {read: 'experience', args: {url: args.url, left: ''}, empty: v => !v.roles?.length};
+  op.nothing = v => !v?.roles?.length; // none found with one of HyPlug's fixes: the companion's own way looks too (readtab.js)
   const {roles} = await withTab(op, args.url + '/details/experience/', async tabId => {
     const found = await currentRoles(tabId, args.url, '', op);
     // The Experience page can draw its roles after the page loads: wait a little for them.

@@ -46,8 +46,9 @@ import (
 type Sources interface {
 	// YourJobs is the open jobs the user owns (at most 100).
 	YourJobs(ctx context.Context, tx pgx.Tx, userID string) ([]string, error)
-	// LapsingOffers is the offers sent that lapse on a day from from to to
-	// (days), all the user may see, with who made, asked for or sent each.
+	// LapsingOffers is the offers still open, sent or not, to be answered by a
+	// day from from to to (days), all the user may see, with who made, asked
+	// for or sent each.
 	LapsingOffers(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Offer, error)
 	// OffersToApprove is the offers waiting for an approval the user did not ask for.
 	OffersToApprove(ctx context.Context, tx pgx.Tx, userID string) ([]Offer, error)
@@ -127,7 +128,8 @@ type Named struct{ ID, Name string }
 type Offer struct {
 	ID, ApplicationID string
 	Due               time.Time  // the day it lapses (midnight UTC)
-	At                *time.Time // sent, or sent for approval
+	Made              time.Time  // when it was made (one that lapses)
+	At                *time.Time // sent, or sent for approval (nil: never sent)
 	// By is who made it, asked for its approval or sent it as its approver
 	// (a lapsing offer: whose it is, besides the job's owner).
 	By []string
@@ -227,6 +229,7 @@ type Job struct {
 	ID, Title, CompanyID, Company string
 	ContactID                     string // the hiring contact, "" for none
 	OwnerID                       string // the recruiter it belongs to, "" for none
+	Ended                         bool   // filled or closed
 }
 
 // Contact is a client's contact, for a chaser.

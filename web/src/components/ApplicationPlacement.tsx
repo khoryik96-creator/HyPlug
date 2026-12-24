@@ -6,6 +6,7 @@ import { applicationPlacementKey } from "../api/keys";
 import { PAY_PERIOD, PLACEMENT_JOB_TYPE, PLACEMENT_STATUS, REPLACEMENT, formatDay, formatMoney } from "../labels";
 import { EditIcon, IconButton } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { InPlace, type Place } from "./Place";
 import { PlacementForm } from "./PlacementForm";
 import { PlacementInvoice } from "./PlacementInvoicing";
 import { billingTimeline, feeNote, invoiceBadge, monthsLong, todayISO, trimZeros } from "./placementTimeline";
@@ -14,18 +15,20 @@ type Placement = Schemas["Placement"];
 
 const queued = (list: Placement[] | undefined) => list?.some((p) => p.invoicing.deliveryStatus === "queued") ?? false;
 
+/** An application's placement with its agreed salary (asked for, so counted as shown: read when it is opened, not again when the window gets focus). */
+export const usePlacementOnce = (applicationId: string, enabled: boolean) => useQuery({
+  queryKey: applicationPlacementKey(applicationId),
+  queryFn: async () => unwrap(await api.GET("/v1/placements", { params: { query: { applicationId, includeSalary: true } } })).items,
+  refetchOnWindowFocus: false,
+  enabled,
+});
+
 /**
- * An application's placement with its agreed salary (asked for, so counted as shown: read when it is
- * opened, not again when the window gets focus). While its invoice is queued for email, where it stands
+ * An application's placement as it stands now. While its invoice is queued for email, where it stands
  * is read every 5 seconds without the salary, which is kept from the first read.
  */
 export function useApplicationPlacement(applicationId: string, enabled: boolean) {
-  const full = useQuery({
-    queryKey: applicationPlacementKey(applicationId),
-    queryFn: async () => unwrap(await api.GET("/v1/placements", { params: { query: { applicationId, includeSalary: true } } })).items,
-    refetchOnWindowFocus: false,
-    enabled,
-  });
+  const full = usePlacementOnce(applicationId, enabled);
   const status = useQuery({
     queryKey: [...applicationPlacementKey(applicationId), "status"],
     queryFn: async () => unwrap(await api.GET("/v1/placements", { params: { query: { applicationId } } })).items,
@@ -41,8 +44,8 @@ export function useApplicationPlacement(applicationId: string, enabled: boolean)
   return { ...full, data };
 }
 
-/** An application's placement, or recording one (offer and placed stages). */
-export function ApplicationPlacement({ applicationId, stage, permissions }: { applicationId: string; stage: string; permissions: Permission[] }) {
+/** An application's placement, or recording one (offer and placed stages). buttonAt: the card's place for Record placement. */
+export function ApplicationPlacement({ applicationId, stage, permissions, buttonAt }: { applicationId: string; stage: string; permissions: Permission[]; buttonAt?: Place }) {
   const [editing, setEditing] = useState(false);
   const canManage = permissions.includes("placements:manage");
   const list = useApplicationPlacement(applicationId, stage === "offer" || stage === "placed");
@@ -53,12 +56,12 @@ export function ApplicationPlacement({ applicationId, stage, permissions }: { ap
   }
   if (!placement) {
     return (
-      <div className="placement">
+      <>
         <ErrorMessage error={list.error} />
         {canManage && list.isSuccess && (
-          <button type="button" className="small-button" onClick={() => { setEditing(true); }}>Record placement</button>
+          <InPlace at={buttonAt}><button type="button" className="small-button" onClick={() => { setEditing(true); }}>Record placement</button></InPlace>
         )}
-      </div>
+      </>
     );
   }
   return <PlacementCard p={placement} permissions={permissions} onEdit={canManage ? () => { setEditing(true); } : undefined} />;

@@ -18,6 +18,7 @@ func TestDefaultsAreUsableForDevelopment(t *testing.T) {
 	assert.Equal(t, "Asia/Kuala_Lumpur", c.TimeZone.String())
 	assert.EqualValues(t, 10<<20, c.MaxUploadBytes)
 	assert.Equal(t, 4, c.WorkerConcurrency)
+	assert.Equal(t, 14, c.BackupKeep, "as many nightly backups as hp backup keeps")
 }
 
 func TestEveryProblemIsReportedAtOnce(t *testing.T) {
@@ -28,9 +29,10 @@ func TestEveryProblemIsReportedAtOnce(t *testing.T) {
 		"HP_AUTH_JWT_SECRET":    "short",
 		"HP_TIME_ZONE":          "Mars/Base",
 		"HP_WORKER_CONCURRENCY": "0",
+		"HP_BACKUP_KEEP":        "0",
 	}))
 	require.Error(t, err)
-	for _, want := range []string{"HP_ENV", "HP_LOG_LEVEL", "HP_MAX_UPLOAD_BYTES", "HP_AUTH_JWT_SECRET", "HP_DATABASE_URL", "HP_TIME_ZONE", "HP_WORKER_CONCURRENCY"} {
+	for _, want := range []string{"HP_ENV", "HP_LOG_LEVEL", "HP_MAX_UPLOAD_BYTES", "HP_AUTH_JWT_SECRET", "HP_DATABASE_URL", "HP_TIME_ZONE", "HP_WORKER_CONCURRENCY", "HP_BACKUP_KEEP"} {
 		assert.Contains(t, err.Error(), want)
 	}
 }

@@ -175,7 +175,7 @@
   // twice at most (1.187.0); each read is counted for HyPlug, worked or failed (pagelocations.js).
   // A list that broke or does not look right with HyPlug's fixes is read again with the companion's own (1.26.0, readtab.js).
   async function run(tabId, method, values) {
-    const pages = globalThis.hyplugPageLocations, reads = globalThis.hyplugReadTab, list = method === 'readJobSearch';
+    const reads = globalThis.hyplugReadTab, list = method === 'readJobSearch';
     for (let tries = 0; ; tries++) {
       let out;
       try { out = await runOnce(tabId, method, values); } catch (e) {
@@ -202,8 +202,7 @@
         await failedRead('job_search', tabId, took);
         throw safeError(READ_FAILED);
       }
-      if (out !== REFRESH && out?.loading !== true) void pages.note('job_search', true);
-      return out;
+      return out; // its place shown, a scroll, the next page: steps of the search, not reads of its list
     }
   }
   const SEARCH = {read: 'job_search', args: {}};
@@ -442,7 +441,8 @@
         const full = await again(took);
         if (full) return full;
         const sample = (await pages.wants('job_ad', 'doubted')) ? await pages.sampleOf(tabId, {}, 'failed') : null;
-        await pages.note('job_ad', true, sample, {took, doubted: true});
+        // The ad itself was not found: whatever fix was in use for it did not help.
+        await pages.note('job_ad', true, sample, {took, doubted: true, result: 'failed'});
         return {...read, description: '', truncated: false, from_card: true};
       }
       await pause(350);

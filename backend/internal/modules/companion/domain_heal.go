@@ -1,6 +1,6 @@
 package companion
 
-// Healing by itself (1.255.0): when a read keeps failing HyPlug asks for a
+// Healing by itself (1.264.0): when a read keeps failing HyPlug asks for a
 // fix, tries a sure one with the agency's companions, keeps it when the read
 // works again and takes it back when it does not. These are the rules, on
 // plain values; heal.go carries them out.
@@ -27,6 +27,7 @@ const (
 const (
 	healFailures   = 3                  // a read failed this often today and yesterday,
 	healShare      = 5                  // at least one read in so many (LinkedIn often changes a page for some people first),
+	healUnsure     = 3                  // or it failed, was rescued or doubted this often, and mostly,
 	healRecent     = 2 * time.Hour      // the last time within this,
 	healPages      = 2                  // and this many different pages show it (kept in the last day)
 	healAskEvery   = 24 * time.Hour     // one ask a day for a read, and none within a day of one taken back
@@ -196,13 +197,28 @@ func SaidNoTo(changes, refused []FixChange) bool {
 	})
 }
 
-// FailingRead is a read that failed lately: today's and yesterday's counts,
-// when last, and how many different pages show it.
+// FailingRead is a read that failed lately, or was not sure: today's and
+// yesterday's counts (Unsure: of those that worked, how many only by the
+// companion's own fallback or with a value that did not look right), when
+// last, and how many different pages show it.
 type FailingRead struct {
 	Read           string
 	Worked, Failed int
-	LastFailedAt   time.Time
+	Unsure         int
+	LastAt         time.Time
 	Pages          int
+}
+
+func (r FailingRead) failing() bool {
+	return r.Failed >= healFailures && r.Failed*healShare >= r.Worked+r.Failed
+}
+
+// unsure reports whether most reads needed the companion's own fallback, or
+// gave a value that did not look right: LinkedIn changed the page, though they
+// still work.
+func (r FailingRead) unsure() bool {
+	wrong := r.Failed + r.Unsure
+	return wrong >= healUnsure && wrong*2 > r.Worked+r.Failed
 }
 
 // FixBrief is what the rules need of a fix.
@@ -210,7 +226,14 @@ type FixBrief struct {
 	Read, Origin, Status string
 	AskedAt              time.Time
 	DecidedAt            *time.Time
-	ByOwner              bool // an owner or admin decided it (not one a newer fix they applied replaced)
+	ByOwner              bool // an owner or admin said no to it (SaidNo)
+}
+
+// SaidNo reports whether what an owner or admin decided of a fix is a no to
+// it: one a newer fix they applied replaced is none, nor is putting away the
+// card that says no fix could be made (nothing to say no to).
+func SaidNo(status, reason string, places int) bool {
+	return reason != ReasonReplaced && (status != FixDismissed || places > 0)
 }
 
 func (f FixBrief) decidedWithin(d time.Duration, now time.Time) bool {
@@ -218,11 +241,16 @@ func (f FixBrief) decidedWithin(d time.Duration, now time.Time) bool {
 }
 
 // HealDue reports whether HyPlug asks for a fix of a failing read by itself:
-// it keeps failing, on more than one page, and nothing is being done about
+// it keeps failing (or mostly works only by the companion's own
+// fallback, or doubtfully), on more than one page, and nothing is being done about
 // it, was just tried, or was said no to. The agency's choice is checked first.
 func HealDue(r FailingRead, fixes []FixBrief, now time.Time) bool {
-	if r.Failed < healFailures || r.Failed*healShare < r.Worked+r.Failed || now.Sub(r.LastFailedAt) > healRecent || r.Pages < healPages {
+	if (!r.failing() && !r.unsure()) || now.Sub(r.LastAt) > healRecent || r.Pages < healPages {
 		return false
+	}
+	every := healAskEvery
+	if !r.failing() {
+		every = healPause // it still works: no hurry
 	}
 	asked := 0
 	for _, f := range fixes {
@@ -234,7 +262,7 @@ func HealDue(r FailingRead, fixes []FixBrief, now time.Time) bool {
 			continue
 		}
 		switch {
-		case lately, f.Status == FixSuggesting, f.Status == FixTrial, f.Status == FixReady:
+		case f.Origin == OriginAuto && now.Sub(f.AskedAt) < every, f.Status == FixSuggesting, f.Status == FixTrial, f.Status == FixReady:
 			return false
 		case f.Status == FixRolledBack && f.decidedWithin(healAskEvery, now):
 			return false
@@ -425,14 +453,11 @@ const (
 )
 
 // HealedText is the alert email's line on the fixes of a read HyPlug made by
-// itself (companion_heal_outcomes' outcomes).
+// itself (companion_heal_outcomes' outcomes). One it kept is no problem: only
+// the bell says so.
 func HealedText(read, outcome string, agencies int) string {
 	at := companiesText(agencies)
-	switch outcome {
-	case FixKept:
-		return "LinkedIn companion: an automatic fix of the " + ReadText(read) + " read was kept at " + at +
-			". Consider putting it in linkedinplaces.js and pagelocations.json for everyone."
-	case FixStopped:
+	if outcome == FixStopped {
 		return "LinkedIn companion: an automatic fix of the " + ReadText(read) + " read did not work and was taken back at " + at + "."
 	}
 	return "LinkedIn companion: no fix could be made of the " + ReadText(read) + " read at " + at + ": a developer should look at its page sample."

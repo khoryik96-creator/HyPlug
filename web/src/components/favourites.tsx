@@ -162,14 +162,14 @@ export function CountryList({ id, fav }: { id: string; fav?: Fav }) {
   return <datalist id={id}>{[...g.top, ...g.rest].map((c) => <option key={c} value={c}>{countryName(c)}</option>)}</datalist>;
 }
 
-/** The star beside an item: on, it is a favourite. */
-export function Star({ fav, value, label }: { fav: Fav; value: string; label: string }) {
+/** The star beside an item: on, it is a favourite. inList: in a list moved through with the arrow keys (the industries), which says itself what a star does. */
+export function Star({ fav, value, label, inList }: { fav: Fav; value: string; label: string; inList?: { lit: boolean; onPress: () => void } }) {
   if (!fav.ready) return null;
   const on = fav.has(value);
   return (
-    <button type="button" className={`fav-star${on ? " on" : ""}`} aria-pressed={on}
+    <button type="button" className={`fav-star${on ? " on" : ""}${inList?.lit ? " lit" : ""}`} aria-pressed={on} {...(inList ? { tabIndex: -1, "aria-hidden": true } : {})}
       aria-label={on ? `Remove ${label} from your favourites` : `Keep ${label} at the top (favourite)`}
       title={on ? "Your favourite: click to remove" : "Keep at the top for you"}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); fav.toggle(value); }}>{on ? "★" : "☆"}</button>
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (inList) inList.onPress(); else fav.toggle(value); }}>{on ? "★" : "☆"}</button>
   );
 }

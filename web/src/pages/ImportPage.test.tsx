@@ -266,3 +266,11 @@ describe("importing from Excel", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("the way to the JobAdder archive (1.262.0)", () => {
+  it("is on Import for those who may check its CVs", () => {
+    renderWithClient(<ImportPage permissions={["candidates:create", "jobadder.cv_check:manage"]} />);
+    const panel = screen.getByRole("region", { name: "JobAdder archive" });
+    expect(within(panel).getByRole("link", { name: "The archive" }).getAttribute("href")).toBe("#/jobadder");
+  });
+});

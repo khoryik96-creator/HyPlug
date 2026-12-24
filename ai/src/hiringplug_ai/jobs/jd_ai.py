@@ -51,6 +51,7 @@ _PAY_COLUMNS = re.compile(rf"(?i)(?:[\s()|/:-]|{CURRENCY}|minimum|maximum|min|ma
 _SPACES = re.compile(r"\s+")
 _TYPES = {"full_time", "part_time", "contract", "temporary", "internship"}
 _ARRANGEMENTS = {"onsite", "hybrid", "remote"}
+_KEYS = ("title", "companyName", "location", "country", "workType", "workArrangement", "openings")
 
 
 @dataclass
@@ -140,5 +141,5 @@ def read(text: str, ai: Provider) -> Read:
     except ProviderError:
         return Read(None, 0)
     tokens = done.input_tokens + done.output_tokens
-    answer = answer_json(done.text)
+    answer = answer_json(done.text, *_KEYS)
     return Read(details(answer, plain) if answer else None, tokens)

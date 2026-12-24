@@ -1,6 +1,6 @@
 package companion
 
-// Trying a fix (1.255.0): the agency's companions use it for a while (served
+// Trying a fix (1.264.0): the agency's companions use it for a while (served
 // as heal.trial, each falls back to its own way when it finds nothing right),
 // and how their reads go decides: kept, taken back, or left for an owner or
 // admin. One at a time in an agency.

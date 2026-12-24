@@ -106,6 +106,60 @@ test('a good fix is not held against a page still drawing: only the poll that re
   assert.deepEqual(plain(c.pages.healCounts().fixes), {[FIX]: {reads: {company_about: {worked: 1, failed: 0, fellBack: 0}}}});
 });
 
+const COLUMN = `<div class="k3v9x1"><div><h2>Bluewater Logistics</h2></div><div>${row('Industry', '<p>Maritime Transportation</p>')}</div></div>`;
+
+test('with the top card gone, another company\'s column first on the page is never read as the company asked for: failed, nothing given', async () => {
+  const renamed = TOP.replace('pages.topCard', 'org.headerCard');
+  const c = companion({html: () => about(renamed).replace('<main>', `<main>${COLUMN}`)});
+  assert.match(String((await c.read()).error), /could not read for sure/);
+  await settle(20);
+  assert.deepEqual(c.told.at(-1).reads, [{read: 'company_about', worked: 0, failed: 1}]);
+  // Only its own name to find: read, rescued.
+  const alone = companion({html: () => about(renamed)});
+  assert.deepEqual(values(await alone.read()), READ);
+});
+
+test('a trial that finds nothing on a page nothing else reads either is never counted as worked, nor is one the page did not need', async () => {
+  const until = hours(1);
+  const none = {trial: {id: TRIAL, until, fixed: [fixOf('about.overview', recipe({find: '[data-test-id="org-text"]'}), TRIAL)]}};
+  const bare = about().replace(/<div><h2>Overview<\/h2><\/div>/, '');
+  const c = companion({html: () => bare, heal: none});
+  assert.equal(values(await c.read()).about, '');
+  assert.deepEqual(plain(c.pages.healCounts().fixes), {}, 'it found nothing: no credit');
+  // The same heading as the companion's own finds.
+  const same = {trial: {id: TRIAL, until, fixed: [fixOf('about.name', recipe({find: '#top h2'}), TRIAL)]}};
+  const d = companion({heal: same});
+  assert.deepEqual(values(await d.read()), READ);
+  assert.deepEqual(plain(d.pages.healCounts().fixes), {}, 'not needed: no credit');
+});
+
+const PROFILE = 'https://www.linkedin.com/in/dana-lim';
+const role = (cls, slug, name, title, dates) => `<div ${cls}><a href="https://www.linkedin.com/company/${slug}/"><p>${title}</p><p>${name} · Full-time</p><p>${dates}</p></a></div>`;
+const roles = `<div componentkey="x-ExperienceDetailsSection">${role('componentkey="entity-collection-item-1"', 'northwind-trading', 'Northwind Trading', 'HR Lead', 'Sep 2025 - Present · 3 mos')}</div>`;
+const profileOf = async (key, selectors, main = roles) => {
+  const c = companion({html: url => (/details\/experience/.test(url) ? `<!doctype html><main>${main}<div class="odd"><p>Interests</p></div></main>`
+    : '<!doctype html><title>Dana Lim | LinkedIn</title><main><section class="profile-topcard"><h1>Dana Lim</h1><p>HR Lead at Northwind Trading, Kuala Lumpur, Malaysia</p></section></main>'),
+  heal: {fixed: [{key, fix: FIX, base: {selectors: plain(page('<main></main>').HyplugFind.DEFAULTS[key])}, value: {selectors}}]}});
+  await settle(20);
+  return {c, got: plain(await c.b.send({action: 'profile', args: {operation_id: op, url: PROFILE}}))};
+};
+
+test('a fix for Experience that finds no role never costs the person their current one: the companion\'s own way reads it', async () => {
+  // Finding nothing on the page at all, it is passed over at once.
+  const gone = await profileOf('experience.card', ['[data-test-role]']);
+  assert.deepEqual(gone.got.result?.roles.map(r => [r.company_name, r.title]), [['Northwind Trading', 'HR Lead']], JSON.stringify(gone.got));
+  assert.deepEqual(plain(gone.c.pages.healCounts().fixes), {}, 'and says nothing of it');
+  // Finding something else, it is fallen back from.
+  const wrong = await profileOf('experience.details', ['.odd']);
+  assert.deepEqual(wrong.got.result?.roles.map(r => r.company_name), ['Northwind Trading']);
+  assert.deepEqual(plain(wrong.c.pages.healCounts().fixes)[FIX].reads.experience, {worked: 0, failed: 0, fellBack: 1});
+  // No current role either way: none, and nothing said of the fix.
+  const left = await profileOf('experience.details', ['.odd'], roles.replace('Present', 'Nov 2025'));
+  assert.deepEqual(left.got.result.roles, []);
+  assert.deepEqual(plain(left.c.pages.counts().reads).experience, {worked: 1, failed: 0});
+  assert.deepEqual(plain(left.c.pages.healCounts().fixes), {});
+});
+
 test('a failed page\'s sample, from the page itself: what each place found, no company\'s name or address', async () => {
   const link = '<a href="https://www.linkedin.com/company/bluewater-logistics/">Bluewater Logistics</a>';
   const c = companion({html: () => about('', INFO + link).replace(/<h2>Overview<\/h2>/, '')});
@@ -116,4 +170,19 @@ test('a failed page\'s sample, from the page itself: what each place found, no c
   assert.equal(sample.nodes[sample.found['about.facts'][0]].text, 'Industry');
   assert.ok(sample.nodes.some(n => n.attrs?.href === 'https://www.linkedin.com/company/*'));
   assert.doesNotMatch(JSON.stringify(sample), /bluewater|contoh|logistik|selangor/i);
+});
+
+test('a page of a company\'s people is sampled with the company asked for marked, so another\'s name is never taken for it', async () => {
+  const people = 'https://www.linkedin.com/search/results/people/?currentCompany=%5B%2212345%22%5D&origin=COMPANY_PAGE_CANNED_SEARCH';
+  const html = `<!doctype html><main><section class="org-top-card"><h1 class="org-top-card-summary__title">Contoh Logistik Sdn Bhd</h1>
+    <div class="org-top-card-summary-info-list"><a href="${people}">51-200 employees</a></div></section>
+    <aside><h2>Bluewater Logistics</h2></aside></main>`;
+  const c = companion({html: () => html, heal: {baseline: ['company_people']}});
+  await settle(20);
+  const got = plain(await c.b.send({action: 'companyId', args: {operation_id: op, company_url: ABOUT_URL}}));
+  assert.deepEqual([got.error, got.result?.company_id, got.result?.company_name], [undefined, '12345', 'Contoh Logistik Sdn Bhd']);
+  await settle(20);
+  const {nodes} = [...plain(c.pages.healCounts().samples), ...c.told.flatMap(t => t.samples || [])].find(s => s.read === 'company_people');
+  assert.equal(nodes.find(n => n.tag === 'h1').text, '{{company}} Aa·3 Aa·3');
+  assert.equal(nodes.find(n => n.tag === 'h2').text, 'Aa·9 Aa·9');
 });

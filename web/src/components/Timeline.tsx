@@ -8,22 +8,22 @@ import { JOINABLE, myUserId } from "./AttendeePicker";
 import { EditIcon, IconButton, TrashIcon } from "./ActionIcons";
 import { DeleteNote } from "./DeleteNote";
 import { ErrorMessage } from "./ErrorMessage";
-import { ScreeningCalls } from "./ScreeningCalls";
 import { hashParam } from "../hashQuery";
 import { NoteAttendees } from "./NoteAttendees";
 import { NoteEdit } from "./NoteEdit";
 import { lacks, mayDelete, mayEdit, refusedTip } from "./noteEditing";
 import { NoteForm } from "./NoteForm";
-import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
+import { callPartsOf } from "./callParts";
+import { startTab } from "./CallTabs";
+import { CallReader, CallRow, ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import { mergeAction, useUndoableMerges } from "./UndoMerge";
-import { listedCalls, useCandidateCalls } from "./useCandidateCalls";
+import { useCandidateCalls } from "./useCandidateCalls";
 import "./activity.css";
 
 type Subject = Schemas["NoteSubjectType"];
 
-export { SCREENING_TEMPLATE } from "./NoteForm";
-
 type Note = Schemas["Note"];
+type Call = Schemas["ScreeningCallSummary"];
 type Filter = "all" | "calls" | "references" | "notes" | "changes";
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "calls", label: "Calls" }, { key: "references", label: "Reference checks" },
@@ -44,7 +44,9 @@ const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "c
  * Notes on a record and what changed on it (1.116.0): a list, newest first,
  * filtered by kind and searchable, beside a reader showing the chosen note in
  * full (the latest call to start with). Changes are grey lines in the list.
- * A candidate's screening calls, and the salary given on an update call, stay on top, the latest open.
+ * A candidate's recorded call is read with its parts as tabs: its notes, the
+ * salary given on it and its full call (no longer a box of screening calls on
+ * top, nor the full call a row of its own: the owner's ask, 24 Dec 2026).
  */
 export function Timeline({ subjectType, subjectId, permissions }: { subjectType: Subject; subjectId: string; permissions: Permission[] }) {
   const canWrite = permissions.includes("notes:create");
@@ -82,29 +84,34 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
     queryFn: async () => unwrap(await api.GET("/v1/activity", { params: { query: { entityType: subjectType, entityId: subjectId } } })),
     enabled: permissions.includes("notes.activity:read"),
   });
-  // A candidate's calls say when each was and who made it (logged later, or by someone else).
+  // A candidate's calls: the salary given on each and its full call, beside the call's note.
   const calls = useCandidateCalls(subjectId, subjectType === "candidate");
-  const onTopCalls = listedCalls(calls.data, permissions.includes("candidates.compensation:read"));
   // A merge into this candidate can be undone for 30 days (1.192.0), from its line here.
   const merges = useUndoableMerges(subjectId, subjectType === "candidate" && permissions.includes("candidates:merge"));
 
   const allNotes = notes.data?.items ?? [];
+  const { parts, under, alone } = callPartsOf(calls.data, allNotes, permissions.includes("candidates.compensation:read"));
   const linkedThere = linked !== "" && allNotes.some((n) => n.id === linked);
+  const linkedRow = under.get(linked) ?? linked; // a linked full call: the call it is under
   // A linked note is read at once: with the reader beside the list its row is brought into view;
   // with the reader under the list, the reader is.
   useEffect(() => {
     if (!linkedThere) return;
-    const under = stacked(list.current, reader.current);
-    const el = under ? reader.current : document.getElementById(`note-${linked}`);
-    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: under ? "start" : "center" });
-  }, [linked, linkedThere]);
-  const hasCalls = onTopCalls.length > 0;
+    const below = stacked(list.current, reader.current);
+    const el = below ? reader.current : document.getElementById(`note-${linkedRow}`);
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: below ? "start" : "center" });
+  }, [linkedRow, linkedThere]);
 
+  // A full call kept under its call is no row of its own (searching finds the call by its words).
   const items = [
-    ...allNotes.map((n) => ({ key: n.id, at: n.createdAt, note: n, text: null as string | null, who: n.authorName, kind: filterOf(n), action: null as ReactNode })),
+    ...allNotes.filter((n) => !under.has(n.id)).map((n) => ({ key: n.id, at: n.createdAt, note: n, call: null as Call | null, text: null as string | null,
+      who: n.authorName, kind: filterOf(n), action: null as ReactNode, also: parts.get(n.id)?.transcript?.body ?? "" })),
+    // A call with only a salary given on it (no note, no full call): a row of its own, among the calls.
+    ...alone.map((c) => ({ key: c.id, at: c.createdAt, note: null, call: c, text: null, who: c.calledByName ?? "", kind: "calls", action: null,
+      also: "salary" })),
     ...(activity.data?.items ?? []).flatMap((a) => {
       const text = describe(a);
-      return text ? [{ key: a.id, at: a.at, note: null, text, who: actorOf(a), kind: "changes", action: mergeAction(a, merges.data) }] : [];
+      return text ? [{ key: a.id, at: a.at, note: null, call: null, text, who: actorOf(a), kind: "changes", action: mergeAction(a, merges.data), also: "" }] : [];
     }),
   ].sort((x, y) => y.at.localeCompare(x.at));
   const counts = Object.fromEntries(FILTERS.map((f) => [f.key, f.key === "all" ? items.length : items.filter((i) => i.kind === f.key).length])) as Record<Filter, number>;
@@ -112,15 +119,19 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
   const shown = items.filter((i) => {
     if (filter !== "all" && i.kind !== filter) return false;
     if (!q) return true;
-    return `${i.note?.body ?? i.text ?? ""} ${i.who}`.toLowerCase().includes(q);
+    return `${i.note?.body ?? i.text ?? ""} ${i.also} ${i.who}`.toLowerCase().includes(q);
   });
   const shownNotes = shown.flatMap((i) => (i.note ? [i.note] : []));
-  // The note read: the one chosen (or linked) while it is in the list; else the latest call, but not the
-  // one already open on top (a candidate's), else the newest note.
-  const onTop = onTopCalls[0]?.noteId;
-  const chosen = shownNotes.find((n) => n.id === chosenId)
-    ?? (hasCalls ? shownNotes.find((n) => n.id !== onTop) : shownNotes.find(isCall))
-    ?? shownNotes[0];
+  const shownCalls = shown.flatMap((i) => (i.call ? [i.call] : []));
+  // The note read: the one chosen (or linked) while it is in the list (a full call: the call it is under, on
+  // its Full call tab); else the latest call, else the newest note.
+  const pick = under.get(chosenId) ?? chosenId;
+  const chosenCall = shownCalls.find((c) => c.id === pick);
+  const chosen = chosenCall ? undefined : shownNotes.find((n) => n.id === pick) ?? shownNotes.find(isCall) ?? shownNotes[0];
+  const readsCall = chosenCall ?? (chosen ? undefined : shownCalls[0]);
+  const chosenParts = chosen ? parts.get(chosen.id) : undefined;
+  const tab = chosen ? startTab(chosenParts, chosen.body, { linkedFull: pick !== chosenId && chosen.id === pick, found: q }) : "summary";
+  const full = chosenParts?.transcript;
   const choose = (id: string) => {
     setChosenId(id);
     if (id !== editing) setEditing(null);
@@ -138,12 +149,6 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
       {notes.data && notes.data.hiddenSensitive > 0 && (
         <p className="muted">🔒 {String(notes.data.hiddenSensitive)} sensitive note{notes.data.hiddenSensitive === 1 ? " is" : "s are"} hidden for your role.</p>
       )}
-      {hasCalls && <ScreeningCalls candidateId={subjectId} permissions={permissions}
-        onEdit={(n) => {
-          setFilter("all"); setSearch(""); setChosenId(n.id); setEditing(n.id);
-          const el = reader.current; // the form opens in the reader below: brought into view
-          if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
-        }} />}
       {items.length > 0 && (
         <div className="timeline-tools">
           <div className="activity-filters" role="group" aria-label="Show">
@@ -158,14 +163,18 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
         </div>
       )}
       {items.length === 0 ? <p className="muted">Nothing yet.</p> : (
-        <div className={`activity-split${shownNotes.length === 0 ? " no-reader" : ""}`}>
+        <div className={`activity-split${shownNotes.length + shownCalls.length === 0 ? " no-reader" : ""}`}>
           <ul ref={list} className="activity-list" aria-label="Notes and changes">
             {shown.map((i) => i.note
-              ? <NoteRow key={i.key} note={i.note} chosen={i.note.id === chosen?.id} linked={i.key === linked} onChoose={() => { choose(i.key); }} />
+              ? <NoteRow key={i.key} note={i.note} chosen={i.note.id === chosen?.id} linked={i.key === linkedRow} onChoose={() => { choose(i.key); }}
+                withFullCall={!!parts.get(i.key)?.transcript} />
+              : i.call ? <CallRow key={i.key} call={i.call} chosen={i.call.id === readsCall?.id} onChoose={() => { choose(i.key); }} />
               : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} action={i.action} />)}
             {shown.length === 0 && <li className="activity-empty muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
           </ul>
-          {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")} found={q} permissions={permissions}
+          {readsCall && <div ref={reader} className="activity-reader-wrap"><CallReader call={readsCall} /></div>}
+          {!readsCall && shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")} found={q} permissions={permissions}
+            call={chosenParts} tab={tab} fullCallActions={full && mayDelete(full, meId, permissions) ? <DeleteNote key={full.id} note={full} label="Delete the full call" tip="Delete the full call (the call's notes stay)" onDeleted={() => { setChosenId(chosen?.id ?? ""); }} /> : undefined}
             joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
             editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={doneEditing} permissions={permissions} /> : undefined}
             actions={chosen && noteActions({ note: chosen, me: meId, permissions, editing: editing === chosen.id,

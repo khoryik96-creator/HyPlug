@@ -48,6 +48,27 @@ var freeKinds = map[api.JobKind]bool{
 	api.JobKindCvReaderFeatures: true, api.JobKindCvReaderFit: true,
 }
 
+// A claim moves only the job it takes to the front of the line. The others of
+// its kind, left there too, were taken for a moment by the next test's claim,
+// and work, looking then, thought all was done.
+func TestAClaimLeavesTheOthersInTheirPlace(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	candidate := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	for _, tag := range []string{"first", "second", "third"} {
+		uploadCV(t, a, token, candidate.Id, tag)
+	}
+	_, ok := claimAIJobOfKind(t, aiConnFor(t), tenant.ID, api.JobKindDocumentExtractText)
+	require.True(t, ok)
+	var waiting, inFront int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT count(*), count(*) FILTER (WHERE run_after < now() - interval '30 minutes')
+		FROM job WHERE tenant_id = $1 AND kind = $2 AND status = 'pending'`, tenant.ID, string(api.JobKindDocumentExtractText)).Scan(&waiting, &inFront))
+	assert.Equal(t, 2, waiting)
+	assert.Zero(t, inFront, "another test's claim would take these first")
+}
+
 // work does the company's core and AI jobs until none is left.
 func (w *countingAI) work() {
 	w.t.Helper()

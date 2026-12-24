@@ -38,11 +38,15 @@ func Page(ctx context.Context, tx pgx.Tx, f Filter, after *After, limit int) (en
 	if after != nil {
 		afterAt, afterID = &after.At, after.ID
 	}
+	which := `(cardinality($2::text[]) = 0 AND cardinality($3::text[]) = 0) OR action = ANY ($2)
+		       OR EXISTS (SELECT 1 FROM unnest($3::text[]) AS k (kind) WHERE starts_with(action, k.kind || '.'))`
+	if len(f.Actions) > 0 && len(f.ActionKinds) == 0 { // by audit_log_action_time_idx: the bell asks this of a week in which 80,000 people may have come in
+		which = `action = ANY ($2::text[]) AND cardinality($3::text[]) = 0`
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT id, actor_id, action, entity_type, entity_id, changes, created_at FROM audit_log
 		WHERE ($1::text IS NULL OR actor_id = $1)
-		  AND ((cardinality($2::text[]) = 0 AND cardinality($3::text[]) = 0) OR action = ANY ($2)
-		       OR EXISTS (SELECT 1 FROM unnest($3::text[]) AS k (kind) WHERE starts_with(action, k.kind || '.')))
+		  AND (`+which+`)
 		  AND ($4::text IS NULL OR entity_type = $4)
 		  AND ($5::text IS NULL OR entity_id = $5)
 		  AND ($6::timestamptz IS NULL OR created_at >= $6)

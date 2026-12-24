@@ -21,7 +21,7 @@ def answer(finish: str = "stop") -> httpx.Response:
     return httpx.Response(
         200,
         json={
-            "model": "deepseek-v4-flash",
+            "model": "deepseek-flash",
             "choices": [
                 {"message": {"role": "assistant", "content": '{"benefits": ['}, "finish_reason": finish}
             ],
@@ -34,7 +34,7 @@ def test_deepseeks_thinking_is_turned_off_for_the_servers_own_provider() -> None
     # Thinking on by default, DeepSeek spent all 4,000 tokens reasoning and the reading failed.
     replies = Replies(answer())
     OpenAICompatible(
-        "https://api.deepseek.com/v1", KEY, "deepseek-v4-flash", transport=httpx.MockTransport(replies)
+        "https://api.deepseek.com/v1", KEY, "deepseek-flash", transport=httpx.MockTransport(replies)
     ).complete("s", "u", max_tokens=8000)
     body = json.loads(replies.seen[0].content)
     assert body["thinking"] == {"type": "disabled"}
@@ -77,7 +77,7 @@ def test_the_tokens_read_from_cache_are_counted() -> None:
                 "id": "msg_1",
                 "type": "message",
                 "role": "assistant",
-                "model": "deepseek-v4-flash",
+                "model": "deepseek-flash",
                 "content": [{"type": "text", "text": "{}"}],
                 "stop_reason": "end_turn",
                 "stop_sequence": None,

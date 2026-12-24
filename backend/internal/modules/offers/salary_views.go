@@ -2,8 +2,8 @@ package offers
 
 // Who was shown a salary (salaryview): an offer's salary is counted where
 // it is shown - a list that asked for salaries (an application's offers, the
-// offers waiting for approval). Lists that do not show it (offers sent, on
-// the dashboard and the pipeline; checking whether an offer is open) do not
+// offers waiting for approval). Lists that do not show it (offers to be
+// answered soon, on the dashboard and the pipeline; checking whether an offer is open) do not
 // ask, and get none.
 
 import (

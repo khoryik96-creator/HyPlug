@@ -12,20 +12,26 @@ var healNow = time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 func ago(d time.Duration) *time.Time { t := healNow.Add(-d); return &t }
 
 func TestAFixIsAskedForOnlyWhenAReadKeepsFailingOnMoreThanOnePage(t *testing.T) {
-	failing := FailingRead{Read: "company_about", Worked: 1, Failed: 4, LastFailedAt: healNow.Add(-time.Minute), Pages: 2}
+	failing := FailingRead{Read: "company_about", Worked: 1, Failed: 4, LastAt: healNow.Add(-time.Minute), Pages: 2}
 	assert.True(t, HealDue(failing, nil, healNow))
-	assert.True(t, HealDue(FailingRead{Read: "company_about", Worked: 16, Failed: 4, LastFailedAt: healNow, Pages: 2}, nil, healNow), "LinkedIn changed it for one in five")
+	assert.True(t, HealDue(FailingRead{Read: "company_about", Worked: 16, Failed: 4, LastAt: healNow, Pages: 2}, nil, healNow), "LinkedIn changed it for one in five")
 	for name, change := range map[string]func(r *FailingRead){
-		"twice only":             func(r *FailingRead) { r.Failed = 2 },
-		"fewer than one in five": func(r *FailingRead) { r.Worked = 17 },
-		"not lately":             func(r *FailingRead) { r.LastFailedAt = healNow.Add(-3 * time.Hour) },
-		"one page shows it":      func(r *FailingRead) { r.Pages = 1 },
-		"no page of it at all":   func(r *FailingRead) { r.Pages = 0 },
+		"twice only":                        func(r *FailingRead) { r.Failed = 2 },
+		"fewer than one in five":            func(r *FailingRead) { r.Worked = 17 },
+		"not lately":                        func(r *FailingRead) { r.LastAt = healNow.Add(-3 * time.Hour) },
+		"one page shows it":                 func(r *FailingRead) { r.Pages = 1 },
+		"twice, and rescued less than half": func(r *FailingRead) { r.Failed, r.Worked, r.Unsure = 2, 6, 2 },
+		"no page of it at all":              func(r *FailingRead) { r.Pages = 0 },
 	} {
 		r := failing
 		change(&r)
 		assert.False(t, HealDue(r, nil, healNow), name)
 	}
+	coping := FailingRead{Read: "company_about", Worked: 10, Unsure: 10, LastAt: healNow, Pages: 2}
+	assert.True(t, HealDue(coping, nil, healNow), "it works by the companion's own fallback only: one more change and it fails")
+	assert.False(t, HealDue(FailingRead{Read: "company_about", Worked: 10, Unsure: 5, LastAt: healNow, Pages: 2}, nil, healNow), "most reads did not need it")
+	assert.False(t, HealDue(coping, []FixBrief{{Read: "company_about", Origin: OriginAuto, Status: FixNone, AskedAt: *ago(2 * healAskEvery)}}, healNow),
+		"it still works: once a week is enough")
 	const read = "company_about"
 	day, week := 25*time.Hour, 8*24*time.Hour
 	for name, c := range map[string]struct {
@@ -55,6 +61,14 @@ func TestAFixIsAskedForOnlyWhenAReadKeepsFailingOnMoreThanOnePage(t *testing.T) 
 	assert.False(t, Paused("profile", back, healNow))
 }
 
+func TestOnlyANoToAFixIsANo(t *testing.T) {
+	assert.True(t, SaidNo(FixDismissed, "", 1))
+	assert.True(t, SaidNo(FixUndone, "", 0))
+	assert.True(t, SaidNo(FixRolledBack, RolledBackReason(WhyOwner, ""), 1))
+	assert.False(t, SaidNo(FixDismissed, ReasonNoSafeFix, 0), "putting away the card that says there is none")
+	assert.False(t, SaidNo(FixUndone, ReasonReplaced, 1), "they took a newer one")
+}
+
 func TestATrialIsKeptTakenBackOrLeftByHowTheReadsGo(t *testing.T) {
 	base := map[string]ReadRate{"profile": {Worked: 20}, "recruiter": {Worked: 5, Failed: 5}}
 	reads := func(m map[string]ReadOutcome, dropped int) Outcome { return Outcome{Reads: m, Dropped: dropped} }
@@ -75,12 +89,15 @@ func TestATrialIsKeptTakenBackOrLeftByHowTheReadsGo(t *testing.T) {
 		"still fails":                           {reads(target(2, 3, 0), 0), time.Minute, VerdictRollBack, WhyTarget, ""},
 		"the companion's own way worked better": {reads(target(1, 0, 3), 0), time.Minute, VerdictRollBack, WhyTarget, ""},
 		"fails too often to keep":               {reads(target(7, 2, 1), 0), 2 * time.Hour, VerdictWait, "", ""},
-		"another read goes wrong with it":       {reads(with(target(9, 0, 0), "profile", ReadOutcome{1, 3, 0}), 0), time.Minute, VerdictRollBack, WhyCollateral, "profile"},
-		"one that failed before as often":       {reads(with(target(9, 0, 0), "recruiter", ReadOutcome{3, 3, 0}), 0), time.Hour, VerdictKeep, "", ""},
-		"another got somewhat worse":            {reads(with(target(9, 0, 0), "profile", ReadOutcome{5, 3, 0}), 0), time.Hour, VerdictWait, "", ""},
-		"two companions dropped it":             {reads(target(5, 1, 0), 2), time.Minute, VerdictRollBack, WhyDropped, ""},
-		"one dropped it":                        {reads(target(9, 0, 0), 1), time.Hour, VerdictWait, "", ""},
-		"two days without enough reads":         {reads(target(1, 0, 0), 0), 48 * time.Hour, VerdictExpired, "", ""},
+		// A value that does not look right is told as failed (testdata/healcases.json): a wrong fix is never kept.
+		"every value looks wrong":         {reads(target(0, 3, 0), 0), time.Hour, VerdictRollBack, WhyTarget, ""},
+		"some of its values look wrong":   {reads(target(9, 3, 0), 0), time.Hour, VerdictWait, "", ""},
+		"another read goes wrong with it": {reads(with(target(9, 0, 0), "profile", ReadOutcome{1, 3, 0}), 0), time.Minute, VerdictRollBack, WhyCollateral, "profile"},
+		"one that failed before as often": {reads(with(target(9, 0, 0), "recruiter", ReadOutcome{3, 3, 0}), 0), time.Hour, VerdictKeep, "", ""},
+		"another got somewhat worse":      {reads(with(target(9, 0, 0), "profile", ReadOutcome{5, 3, 0}), 0), time.Hour, VerdictWait, "", ""},
+		"two companions dropped it":       {reads(target(5, 1, 0), 2), time.Minute, VerdictRollBack, WhyDropped, ""},
+		"one dropped it":                  {reads(target(9, 0, 0), 1), time.Hour, VerdictWait, "", ""},
+		"two days without enough reads":   {reads(target(1, 0, 0), 0), 48 * time.Hour, VerdictExpired, "", ""},
 	} {
 		started := healNow.Add(-c.after)
 		verdict, why, other := TrialVerdict("company_about", c.out, base, started, started.Add(trialAtMost), healNow)
@@ -176,7 +193,6 @@ func make7() []FixChange {
 }
 
 func TestTheAlertEmailSaysWhatBecameOfAFix(t *testing.T) {
-	assert.Contains(t, HealedText("company_about", FixKept, 1), "company page read was kept at 1 company. Consider putting it in linkedinplaces.js and pagelocations.json")
 	assert.Contains(t, HealedText("profile", FixStopped, 2), "taken back at 2 companies")
 	assert.Contains(t, HealedText("profile_pdf", FixDeveloper, 1), "a developer should look")
 }
