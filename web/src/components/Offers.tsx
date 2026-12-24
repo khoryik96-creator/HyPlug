@@ -8,7 +8,7 @@ import { CheckIcon, CloseIcon, EditIcon, FlagIcon, IconButton, OfferIcon, UndoIc
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { CURRENCIES, fieldErrors } from "./forms";
-import { IconPlace, InPlace, type Place } from "./Place";
+import { IconPlace, InPlace, Opened, type Place } from "./Place";
 import { SaveError } from "./SaveError";
 
 type Offer = Schemas["Offer"];
@@ -51,7 +51,7 @@ export function ApplicationOffers({ applicationId, stage, permissions, buttonAt,
         <div className="offers">
           <ErrorMessage error={list.error} />
           {current && <OfferItem offer={current} permissions={permissions} endRef={endRef} />}
-          {making && <OfferForm applicationId={applicationId} permissions={permissions} onDone={() => { setMaking(false); }} />}
+          {making && <Opened><OfferForm applicationId={applicationId} permissions={permissions} onDone={() => { setMaking(false); }} /></Opened>}
         </div>
       )}
     </>
@@ -98,42 +98,56 @@ export function OfferItem({ offer: o, permissions, showCandidate = false, endRef
     <button type="button" className={className} disabled={step.isPending || decide.isPending} onClick={onClick}>{icon} {label}</button>
   );
   const salary = salaryText(o);
-  // One line: the figure, its status, its buttons, then what else there is to say, as far as there is room.
+  const facts = [
+    salary ?? (o.restrictedFields.includes("salary") ? null : "no salary yet"),
+    o.startDate && `starts ${formatDay(o.startDate)}`,
+    o.expiresOn && `answer by ${formatDay(o.expiresOn)}`,
+  ].filter(Boolean);
+  const last = facts.pop();
+  // One line: the figure, its status, its buttons, then what else there is to say. Where it does not fit, its
+  // last words go to the next line with the buttons, so no button stands away from the text.
   return (
     <article className="offer" aria-label={`Offer to ${o.candidateName}`}>
-      <div className="offer-text">
-        <strong>Offer</strong>{showCandidate && <> to <a href={`#/candidates/${o.candidateId}`}>{o.candidateName}</a> for {o.jobTitle}</>}{" "}
-        <span className="muted">
-          {salary ?? (o.restrictedFields.includes("salary") ? "" : "no salary yet")}
-          {o.startDate && <> · <span className="nowrap">starts {formatDay(o.startDate)}</span></>}
-          {o.expiresOn && <> · <span className="nowrap">answer by {formatDay(o.expiresOn)}</span></>}
-        </span>
-        {o.status !== "draft" && <>{" "}<span className={`badge ${o.status}`}>{OFFER_STATUS[o.status]}</span></>}
+      <strong>Offer</strong>{showCandidate && <> to <a href={`#/candidates/${o.candidateId}`}>{o.candidateName}</a> for {o.jobTitle}</>}{" "}
+      {facts.map((f) => <span key={f} className="muted"><span className="nowrap">{f}</span> · </span>)}
+      <div className="offer-end">
+        {(last ?? o.status !== "draft") && (
+          <div>
+            {last && <span className="muted nowrap">{last}</span>}
+            {o.status !== "draft" && <>{" "}<span className={`badge ${o.status}`}>{OFFER_STATUS[o.status]}</span></>}
+          </div>
+        )}
+        <div className="offer-buttons">
+          {editing ? <IconPlace /> : (
+            <>
+              {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && (
+                <IconButton label="Edit offer" icon={<EditIcon />} className="icon-outline" disabled={step.isPending || decide.isPending} onClick={() => { setEditing(true); }} />
+              )}
+              {manage && o.status === "draft" && !approver && button("Ask for approval", <FlagIcon />, () => { step.mutate("request_approval"); })}
+              {manage && o.status === "sent" && (
+                <>
+                  {button("Accepted", <CheckIcon />, () => { step.mutate("accept"); }, "doc-btn good")}
+                  {button("Declined", <CloseIcon />, () => { step.mutate("decline"); })}
+                </>
+              )}
+            </>
+          )}
+          {endRef && <div className="part-place" ref={endRef} />}
+        </div>
       </div>
-      {editing ? <IconPlace /> : (
+      {!editing && (
         <>
-          {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && (
-            <IconButton label="Edit offer" icon={<EditIcon />} className="icon-outline" disabled={step.isPending || decide.isPending} onClick={() => { setEditing(true); }} />
+          {o.terms && <p className="muted small">{o.terms}</p>}
+          {o.status === "pending_approval" && o.requestedByName && <p className="muted small">Approval asked by {o.requestedByName}.</p>}
+          {o.decidedByName && o.status !== "pending_approval" && (
+            <p className="muted small">
+              {o.status === "draft" ? "Sent back" : "Approved"} by {o.decidedByName}{o.decisionNote && <>: {o.decisionNote}</>}
+            </p>
           )}
-          {manage && o.status === "draft" && !approver && button("Ask for approval", <FlagIcon />, () => { step.mutate("request_approval"); })}
-          {manage && o.status === "sent" && (
-            <div className="offer-answer">
-              {button("Accepted", <CheckIcon />, () => { step.mutate("accept"); }, "doc-btn good")}
-              {button("Declined", <CloseIcon />, () => { step.mutate("decline"); })}
-            </div>
-          )}
+          {o.status === "accepted" && <p className="small">Accepted. Record the placement when the start is confirmed.</p>}
         </>
       )}
-      {endRef && <div className="part-place" ref={endRef} />}
-      {o.terms && <p className="muted small">{o.terms}</p>}
-      {o.status === "pending_approval" && o.requestedByName && <p className="muted small">Approval asked by {o.requestedByName}.</p>}
-      {o.decidedByName && o.status !== "pending_approval" && (
-        <p className="muted small">
-          {o.status === "draft" ? "Sent back" : "Approved"} by {o.decidedByName}{o.decisionNote && <>: {o.decisionNote}</>}
-        </p>
-      )}
-      {o.status === "accepted" && <p className="small">Accepted. Record the placement when the start is confirmed.</p>}
-      {editing ? <OfferForm applicationId={o.applicationId} offer={o} permissions={permissions} onDone={() => { setEditing(false); }} /> : (
+      {editing ? <Opened><OfferForm applicationId={o.applicationId} offer={o} permissions={permissions} onDone={() => { setEditing(false); }} /></Opened> : (
         <>
           {approver && o.status === "pending_approval" && o.requestedBy !== me.data?.user.id && (
             <div className="offer-decision" role="group" aria-label="Your decision">

@@ -829,6 +829,7 @@ fieldset.invoicing .check { display: block; }
 .app-card { border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 0.9rem; background: #fff; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
 /* The first row: what and where, the fit, the stage, then every lone button in one line, which goes under the title as a whole when there is no room beside it. */
 .app-card-head { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+.app-card-head.settling > :not(.app-card-title) { visibility: hidden; }
 .app-card-title { flex: 1 1 11rem; display: flex; flex-direction: column; min-width: 0; }
 .app-card-title > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-card-title a { font-weight: 650; }
@@ -845,32 +846,33 @@ fieldset.invoicing .check { display: block; }
 .app-card-body .interviews { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
 .app-card-body .interview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 .interview-with { gap: 0.2rem 0.75rem; }
-.interview-with .doc-btn { min-height: 0; }
-/* The offer: its figure and its buttons on one line, what else there is to say after them or right under. */
-.offers { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
-.offer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
-.offer > * { min-width: 0; }
-.offer-text { max-width: calc(100% - 36px - 0.6rem); font-size: 0.93rem; } /* the pencil stays beside it */
-@container (min-width: 24rem) { /* and Record placement */
-  .offer:has(> .part-place > button):not(:has(> .doc-btn, > .offer-answer)) > .offer-text { max-width: calc(100% - 12.5rem); }
-}
-.offer-answer, .offer-decision { display: flex; align-items: center; gap: 0.4rem; }
+@media (pointer: fine) and (min-width: 641px) { .interview-with .doc-btn { min-height: 0; } } /* a finger keeps its 40 px */
+/* The offer (an article: a stage badge is also ".offer"): one flowing line. Its last words, status and buttons keep together and go to the next line together; the terms after them if there is room. */
+.offers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+article.offer { font-size: 0.93rem; min-width: 0; }
+.offer-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; max-width: 100%; margin-right: 0.6rem; }
+.offer-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.offers article.offer > p { display: inline-block; max-width: 100%; margin-right: 0.6rem; }
+.offers article.offer > :is(.opened, .offer-decision, .error) { margin-top: 0.4rem; }
+.offer-decision { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .offer-decision input { flex: 0 1 14rem; min-width: 0; }
-.offer-decision button { flex: none; }
-.offer > :is(form, .error) { flex-basis: 100%; }
-@container (max-width: 24rem) { /* a phone: more than the pencil stands together under it */
-  .offer:has(> .doc-btn, > .offer-answer, > .part-place > button) > .offer-text { max-width: none; flex-basis: 100%; }
-  .offer > .icon-place { display: none; }
-  .offer > .offer-decision { flex-wrap: wrap; }
-  .offer-decision > input { flex-basis: 100%; }
-}
+.opened { min-width: 0; scroll-margin: 7.5rem 0 0.5rem; border-radius: 12px; } /* clear of the top bar and the open-records strip when brought into view */
+.opened:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 640px) {
   .app-card-head { gap: 0.4rem 0.6rem; }
+  .opened { scroll-margin-top: 12rem; }
+  .offer-buttons > .icon-place { display: none; } /* the buttons start a line of their own here: no hole before them */
   .app-card-title { flex-basis: 8rem; }
   .app-card-title a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .app-card-head:has(.application-fit) .app-card-stage { flex-flow: row wrap; gap: 0.15rem 0.5rem; }
   .app-card-actions > select { flex: 1 1 6rem; min-width: 6rem; }
   .app-card-actions > .close-form { flex-basis: 100%; }
+}
+@media (max-width: 380px) { /* a small phone: Move to and four icons still in one line */
+  .app-card { padding-inline: 0.6rem; }
+  .app-card-actions { gap: 0.25rem; }
+  .app-card-body .interview { padding-inline: 0.5rem 0; }
+  .app-card-actions > select { flex-basis: 5rem; min-width: 5rem; padding-inline: 0.45rem 1.3rem; background-position: right 0.35rem center; }
 }
 
 /* A placement on a candidate's job. */

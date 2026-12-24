@@ -15,18 +15,20 @@ type Placement = Schemas["Placement"];
 
 const queued = (list: Placement[] | undefined) => list?.some((p) => p.invoicing.deliveryStatus === "queued") ?? false;
 
+/** An application's placement with its agreed salary (asked for, so counted as shown: read when it is opened, not again when the window gets focus). */
+export const usePlacementOnce = (applicationId: string, enabled: boolean) => useQuery({
+  queryKey: applicationPlacementKey(applicationId),
+  queryFn: async () => unwrap(await api.GET("/v1/placements", { params: { query: { applicationId, includeSalary: true } } })).items,
+  refetchOnWindowFocus: false,
+  enabled,
+});
+
 /**
- * An application's placement with its agreed salary (asked for, so counted as shown: read when it is
- * opened, not again when the window gets focus). While its invoice is queued for email, where it stands
+ * An application's placement as it stands now. While its invoice is queued for email, where it stands
  * is read every 5 seconds without the salary, which is kept from the first read.
  */
 export function useApplicationPlacement(applicationId: string, enabled: boolean) {
-  const full = useQuery({
-    queryKey: applicationPlacementKey(applicationId),
-    queryFn: async () => unwrap(await api.GET("/v1/placements", { params: { query: { applicationId, includeSalary: true } } })).items,
-    refetchOnWindowFocus: false,
-    enabled,
-  });
+  const full = usePlacementOnce(applicationId, enabled);
   const status = useQuery({
     queryKey: [...applicationPlacementKey(applicationId), "status"],
     queryFn: async () => unwrap(await api.GET("/v1/placements", { params: { query: { applicationId } } })).items,

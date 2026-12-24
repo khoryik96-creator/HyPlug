@@ -77,6 +77,32 @@ describe("a candidate's job card", () => {
     expect(c.get.mock.calls.filter((call) => (call as unknown[])[0] === "/v1/offers"), "read once").toHaveLength(1);
   });
 
+  it("at Offer, shows the first row's buttons only once it is known which they are, and then keeps them", async () => {
+    const settling = () => document.querySelector(".app-card-head.settling") !== null;
+    const c = card("offer", {}, { held: true });
+    await c.load("placements");
+    expect(settling(), "no offer read yet: Make offer and Record placement may still come").toBe(true);
+    await c.load("offers");
+    expect(settling()).toBe(false);
+    expect(names(c.row()).slice(-3)).toEqual(["Make offer", "Schedule interview", "Record placement"]);
+    cleanup();
+
+    const d = card("offer", {}, { held: true });
+    await d.load("offers");
+    expect(settling(), "no offer: Record placement ends this row, once the placements are read").toBe(true);
+    await d.load("placements");
+    expect(settling()).toBe(false);
+    cleanup();
+
+    const e = card("offer", { offers: ok({ items: [offer()] }) }, { held: true });
+    await e.load("offers");
+    expect(settling(), "with an offer, Record placement goes to its line: nothing more comes here").toBe(false);
+    cleanup();
+
+    card("interview", {}, { held: true });
+    expect(settling(), "elsewhere every icon has its place from the start").toBe(false);
+  });
+
   it("with no offer, has Record placement last in the first row", async () => {
     const c = card("offer");
     await screen.findByRole("button", { name: "Record placement" });
@@ -97,6 +123,33 @@ describe("a candidate's job card", () => {
     expect(within(d.body()).getByRole("form", { name: "Make offer" })).toBeTruthy();
     expect(within(d.row()).queryByRole("form")).toBeNull();
     expect(icons(d.row())).toEqual(["Email client", "Score fit", null, "Schedule interview"]);
+  });
+
+  it("leads the keyboard into what a button opened, not through the buttons between", async () => {
+    const interview: Schemas["Interview"] = {
+      id: "iv_1", version: 1, applicationId: app("interview").id, candidateId: app("interview").candidateId, candidateName: "Dana Lim",
+      jobId: app("interview").jobId, jobTitle: "Accountant", title: "First interview", startsAt: "2026-12-27T02:30:00Z", durationMinutes: 60, mode: "video",
+      location: null, status: "completed", instructions: null, interviewers: [{ userId: "usr_01jbz6w0m0k8q9x2r3s4t5v6w1", name: "Mei Tan" }], feedback: [], feedbackHidden: 0, myFeedbackDue: false,
+      createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
+    } as unknown as Schemas["Interview"];
+    const inside = (css: string) => { 
+      expect(document.activeElement, "not lost to the page").not.toBe(document.body);
+      expect(document.activeElement?.querySelector(css), css).toBeTruthy();
+    };
+    card("interview", { interviews: ok({ items: [interview] }) });
+    await screen.findByRole("article", { name: "First interview with Dana Lim" });
+    expect(document.activeElement, "nothing takes the focus on its own").toBe(document.body);
+    fireEvent.click(screen.getByRole("button", { name: "Schedule interview" }));
+    inside(".interview-compose");
+    fireEvent.click(await screen.findByRole("button", { name: "Make offer" }));
+    inside("form[aria-label='Make offer']");
+    cleanup();
+
+    card("offer", { offers: ok({ items: [offer({ terms: "Medical for the family", status: "approved", decidedByName: "Mei Tan" })] }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit offer" }));
+    inside("form[aria-label='Change offer']");
+    expect(screen.getAllByText("Medical for the family"), "its terms stand once, in the form").toHaveLength(1);
+    expect(screen.queryByText(/Approved by/)).toBeNull();
   });
 
   it("shows the fit in the first row, and its reasons under it once asked", async () => {

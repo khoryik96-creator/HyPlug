@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { splitLocation } from "./calendar/meeting";
 import { ErrorMessage } from "./ErrorMessage";
-import { InPlace, type Place } from "./Place";
+import { InPlace, Opened, type Place } from "./Place";
 
 type Interview = Schemas["Interview"];
 type Invitation = Schemas["InterviewInvitation"];
@@ -64,7 +64,7 @@ export function InterviewInvitation({ interview, buttonAt }: { interview: Interv
       {row?.candidateResponse && row.status !== "cancelled" && <span className="badge">{responses[row.candidateResponse]}</span>}
       {row?.joinUrl && <a href={row.joinUrl} target="_blank" rel="noreferrer">Join Teams</a>}
     </div></InPlace>
-    {open && <section className="panel" aria-label="Outlook invitation">
+    {open && <Opened><section className="panel" aria-label="Outlook invitation">
       {invite.isPending && <p className="muted">Loading Outlook invitation…</p>}
       <ErrorMessage error={invite.error ?? send.error ?? reminder.error} />
       {row?.issue && <p className="small muted">{row.issue}</p>}
@@ -93,6 +93,6 @@ export function InterviewInvitation({ interview, buttonAt }: { interview: Interv
         </button></div>
       </form>}
       {row?.status === "none" && !row.canSend && !row.issue && <p className="small muted">No Outlook invitation sent.</p>}
-    </section>}
+    </section></Opened>}
   </>;
 }

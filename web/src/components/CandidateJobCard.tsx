@@ -4,7 +4,7 @@ import type { Application, Permission, Schemas } from "../api/client";
 import { CLOSE_REASON } from "../labels";
 import { IconButton, MailIcon } from "./ActionIcons";
 import { MoveMenu, timeInStage } from "./ApplicationCard";
-import { ApplicationPlacement } from "./ApplicationPlacement";
+import { ApplicationPlacement, usePlacementOnce } from "./ApplicationPlacement";
 import { ApplicationFit } from "./Fit";
 import { ApplicationInterviews } from "./Interviews";
 import { ApplicationOffers, useApplicationOffers } from "./Offers";
@@ -30,9 +30,14 @@ export function CandidateJobCard({ app: a, columns, cats, candidateName, canUpda
   // Record placement ends the offer's line; with no offer, the first row (once that is known, so it never moves).
   const offers = useApplicationOffers(a.id, a.stage, permissions.includes("offers:read"));
   const recordAt = offers.current ? offerEnd : offers.loading ? null : rowEnd;
+  // At Offer and Placed the first row's buttons depend on both: it is shown once they are read, not moved under the pointer. Once shown it stays.
+  const ending = a.stage === "offer" || a.stage === "placed";
+  const placements = usePlacementOnce(a.id, ending && permissions.includes("placements:read"));
+  const [settled, setSettled] = useState(false);
+  if (!settled && !(ending && (offers.loading || (!offers.current && placements.isLoading)))) setSettled(true);
   return (
     <li className="app-card">
-      <div className="app-card-head">
+      <div className={settled ? "app-card-head" : "app-card-head settling"}>
         <div className="app-card-title">
           <a href={`#/jobs/${a.jobId}`}>{a.jobTitle}</a>
           <span className="muted small">{a.companyName}</span>

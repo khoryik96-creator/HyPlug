@@ -10,7 +10,7 @@ import { EmailComposer } from "./EmailComposer";
 import { ErrorMessage } from "./ErrorMessage";
 import { InterviewForm } from "./InterviewForm";
 import { InterviewInvitation } from "./InterviewInvitation";
-import { IconPlace, InPlace, type Place } from "./Place";
+import { IconPlace, InPlace, Opened, type Place } from "./Place";
 import { ServiceMark } from "./calendar/Composer";
 import { joinOf, SHORT_LABEL, TEAMS_LOCATION } from "./calendar/meeting";
 
@@ -35,7 +35,9 @@ export function ApplicationInterviews({ applicationId, candidateId, candidateNam
         <div className="interviews">
           <ErrorMessage error={list.error} />
           {list.data?.map((iv) => <InterviewItem key={iv.id} interview={iv} permissions={permissions} />)}
-          {scheduling && <InterviewForm applicationId={applicationId} candidateId={candidateId} candidateName={candidateName} permissions={permissions} onDone={() => { setScheduling(false); }} />}
+          {scheduling && (
+            <Opened><InterviewForm applicationId={applicationId} candidateId={candidateId} candidateName={candidateName} permissions={permissions} onDone={() => { setScheduling(false); }} /></Opened>
+          )}
         </div>
       )}
     </>
@@ -116,6 +118,7 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
 
 function FeedbackForm({ interview, current, onSaved, buttonAt }: { interview: Interview; current: Interview["feedback"][number] | undefined; onSaved: () => Promise<void>; buttonAt: Place }) {
   const [open, setOpen] = useState(!current);
+  const [asked, setAsked] = useState(false); // opened with its button, not because the feedback is due
   const [recommendation, setRecommendation] = useState<Schemas["Recommendation"] | "">(current?.recommendation ?? "");
   const [comments, setComments] = useState(current?.comments ?? "");
   const save = useMutation({
@@ -130,8 +133,8 @@ function FeedbackForm({ interview, current, onSaved, buttonAt }: { interview: In
       setOpen(false);
     },
   });
-  if (!open) return <InPlace at={buttonAt}><button type="button" className="doc-btn" onClick={() => { setOpen(true); }}><EditIcon /> Edit my feedback</button></InPlace>;
-  return (
+  if (!open) return <InPlace at={buttonAt}><button type="button" className="doc-btn" onClick={() => { setAsked(true); setOpen(true); }}><EditIcon /> Edit my feedback</button></InPlace>;
+  const form = (
     <form className="feedback" aria-label="Your feedback" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <fieldset className="row">
         <legend>Your recommendation</legend>
@@ -144,4 +147,5 @@ function FeedbackForm({ interview, current, onSaved, buttonAt }: { interview: In
       <ErrorMessage error={save.error} />
     </form>
   );
+  return asked ? <Opened>{form}</Opened> : form;
 }
