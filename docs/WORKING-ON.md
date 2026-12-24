@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### An offer on a candidate is the figure kept for reference (provisional 1.261.7, patch)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/offer-figure-only
+- Touches: web/src/components/Offers.tsx, offers module (changing an offer marked as sent, the Today row for offers that end), today module, help and docs on offers
+- Started: 24 Dec 2026    Last update: 24 Dec 2026
+- State: in progress (owner's picture: Mark as sent and Withdraw are not needed)
+- Next: build, review, fixes, then with today's other small patches.
+
 ### Recorded calls: figures in the notes can no longer be mixed up (provisional 1.261.6, patch)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/call-figures (on top of claude/ai-answers-read)
