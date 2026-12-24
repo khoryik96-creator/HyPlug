@@ -221,7 +221,8 @@ func TestWhatsAppTemplatesAreEachPersonsOwn(t *testing.T) {
 			"deletes":              a.request(http.MethodDelete, path, other.token, nil),
 		} {
 			assert.Equal(t, http.StatusNotFound, res.Status, "%s %s someone else's: %s", other.who, did, res.Body)
-			assert.NotContains(t, string(res.Body), "ffer", "nothing about it is said")
+			// Its name, not part of a word: the answer's request id is letters by chance, and once held "ffer".
+			assert.NotContains(t, strings.ToLower(string(res.Body)), "offer follow up", "nothing about it is said")
 		}
 	}
 	assert.Equal(t, recruiters, a.myWhatsAppTemplates(recruiter)["Offer follow up"], "as it was")
