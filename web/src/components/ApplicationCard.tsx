@@ -56,7 +56,7 @@ export function MoveMenu({ app, onMove, busy, columns }: {
         }}
       >
         <select aria-label="Reason (optional)" value={reason} onChange={(e) => { setReason(e.target.value as typeof reason); }}>
-          <option value="">Why {closing}? (optional)</option>
+          <option value="">Reason (optional)</option>
           {keysOf(CLOSE_REASON).map((r) => <option key={r} value={r}>{CLOSE_REASON[r]}</option>)}
         </select>
         <input aria-label="Note (optional)" placeholder="Note (optional)" value={note} onChange={(e) => { setNote(e.target.value); }} />
@@ -148,7 +148,7 @@ export function MoveChosen({ apps, onMove, busy, columns }: {
       <form className="close-form row" aria-label={`${STAGE[closing]}: why?`}
         onSubmit={(e) => { e.preventDefault(); onMove({ stage: closing, ...(reason ? { reason } : {}), reasonNote: note }); reset(); }}>
         <select aria-label="Reason (optional)" value={reason} onChange={(e) => { setReason(e.target.value as typeof reason); }}>
-          <option value="">Why {closing}? (optional)</option>
+          <option value="">Reason (optional)</option>
           {keysOf(CLOSE_REASON).map((r) => <option key={r} value={r}>{CLOSE_REASON[r]}</option>)}
         </select>
         <input aria-label="Note (optional)" placeholder="Note (optional)" value={note} onChange={(e) => { setNote(e.target.value); }} />

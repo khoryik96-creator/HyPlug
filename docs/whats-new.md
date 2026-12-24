@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.264.0
+
+- Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A). Both are remembered.
+- Rejecting or withdrawing a candidate in a job's pipeline no longer needs a reason: pick one only when you want to.
+
 ## 1.263.0
 
 - Notes have no Kind to choose any more. A candidate's call opens with small tabs: Summary, Salary details and Full call (the whole call now sits under its call, not in a row of its own), and the Screening calls box above the notes is gone.
