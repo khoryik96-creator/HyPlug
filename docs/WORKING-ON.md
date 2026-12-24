@@ -68,14 +68,6 @@ How to write an entry (newest at the top, one per task):
 - State: built, green; paused until the recorded calls leave room
 - Next: second and final tester, fixes, review, PR after the self-healing one.
 
-### Recorded calls read faster (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/faster-calls
-- Touches: ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py, worker.py's dictation slots, web/src/components/dictation (waiting words), deploy/ai.Dockerfile and compose settings for speech
-- Started: 22 Dec 2026    Last update: 24 Dec 2026
-- State: in progress, the owner put it first (23 Dec): built, reviewed and retested, last fixes under way
-- Next: PR, merge, server on 24 Dec after hours; provisional 1.261.0, migration 00351.
-
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/companion-self-heal
