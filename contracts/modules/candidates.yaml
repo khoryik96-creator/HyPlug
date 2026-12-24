@@ -1423,7 +1423,7 @@ components:
           type: integer
           minimum: 1
           description: The candidate's version you loaded.
-        notes: { type: string, maxLength: 10000, description: "What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused." }
+        notes: { type: string, maxLength: 30000, description: "What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused." }
         sensitive: { type: boolean, description: Make the note sensitive (needs notes.sensitive:read). Defaults to false. }
         outcome:
           allOf: [{ $ref: '#/components/schemas/CallOutcome' }]

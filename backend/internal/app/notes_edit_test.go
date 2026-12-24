@@ -128,7 +128,7 @@ func TestWhoMayEditANoteAndWhichNotes(t *testing.T) {
 		body["version"] = edited.Version
 		assert.Equal(t, http.StatusBadRequest, a.editNote(admin.Token, n.Id, body).Status, "%v", body)
 	}
-	for _, body := range []string{"   ", fmt.Sprintf("%0*d", 10001, 0)} {
+	for _, body := range []string{"   ", fmt.Sprintf("%0*d", 30201, 0)} {
 		res = a.editNote(admin.Token, n.Id, map[string]any{"version": edited.Version, "body": body})
 		require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
 		assert.Equal(t, []string{"body"}, fieldNames(t, res.Error()))

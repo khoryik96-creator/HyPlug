@@ -4183,7 +4183,7 @@ sourcers, hiring managers): speak instead of typing.
   noted with what it answers (1.215.1), never the question alone. Every number and amount said in words is hidden from the AI (the
   call notes' sort, kind *note*); without the AI the words stay as said. A
   call note may hold up to 100,000 characters (a whole call the AI could not
-  shorten); other notes 10,000. Counted in Settings › AI usage as *Call notes
+  shorten); other notes 30,000. Counted in Settings › AI usage as *Call notes
   sorted* (`dictations:create`).
 - **Record the call, both sides** (1.66.0, in the same call box): for a call on
   this computer (WhatsApp, Teams, Zoom, Google Meet). **● Record call** asks

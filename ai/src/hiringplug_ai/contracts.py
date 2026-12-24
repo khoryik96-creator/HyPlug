@@ -10169,7 +10169,7 @@ class NoteUpdate(BaseModel):
     body: Annotated[
         str | None,
         Field(
-            description="What it says now (at most 10,000 characters; a call note 100,000). Absent: unchanged.",
+            description="What it says now (at most 30,000 characters; a call note 100,000). Absent: unchanged.",
             max_length=100000,
             min_length=1,
         ),
@@ -10238,7 +10238,7 @@ class NoteCreate(BaseModel):
     body: Annotated[
         str,
         Field(
-            description="At most 10,000 characters; a call note 100,000 (a call recorded into it).",
+            description="At most 30,000 characters; a call note 100,000 (a call recorded into it).",
             max_length=100000,
             min_length=1,
         ),
@@ -13638,7 +13638,7 @@ class ScreeningCallInput(BaseModel):
         str | None,
         Field(
             description="What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused.",
-            max_length=10000,
+            max_length=30000,
         ),
     ] = None
     sensitive: Annotated[

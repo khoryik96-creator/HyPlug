@@ -26,6 +26,10 @@ import (
 type Notes interface {
 	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool,
 		outcome string, reminders []time.Time) (string, error)
+	// CallForSummary is a whole call's text for its summary: made before the
+	// transaction that keeps both (AddCall), as a long call takes it a moment.
+	CallForSummary(transcript string) string
+	AddCall(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, body, forSummary string) (string, error)
 	// SavedUnder reports whether the caller has a call kept as a note alone under a save key.
 	SavedUnder(ctx context.Context, tx pgx.Tx, saveKey string) (bool, error)
 }
@@ -60,6 +64,7 @@ type Screening struct {
 	Salary     *SalaryInput
 	CalledOn   *time.Time // nil: today
 	CalledBy   *string    // nil: whoever records it
+	forSummary string     // the transcript's text for its summary (Notes.CallForSummary)
 }
 
 // ScreeningResult is the candidate after the call.
@@ -166,6 +171,9 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		var errs apperr.FieldErrors
 		errs.Add("calledOn", "cannot be in the future")
 		return ScreeningResult{}, errs.Err()
+	}
+	if in.Transcript != "" && s.notes != nil {
+		in.forSummary = s.notes.CallForSummary(in.Transcript)
 	}
 	var out ScreeningResult
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -303,7 +311,7 @@ func (s *Service) noteCall(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 		out.NoteID = &noteID
 	}
 	if in.Transcript != "" { // the whole call, beside its notes (sensitive: salary talk is in it)
-		noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "transcript", header+in.Transcript, true, "", nil)
+		noteID, err := s.notes.AddCall(ctx, tx, p, "candidate", id, header+in.Transcript, in.forSummary)
 		if err != nil {
 			return err
 		}

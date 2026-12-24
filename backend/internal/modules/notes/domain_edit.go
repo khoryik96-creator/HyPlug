@@ -74,7 +74,7 @@ func CheckEdit(kind string, body *string, mentions, attendees *[]string) apperr.
 		case n == 0:
 			errs.Add("body", "is required")
 		case utf8.RuneCountInString(*body) > MaxBody(kind):
-			errs.Add("body", fmt.Sprintf("is too long (at most %d characters)", MaxBody(kind)))
+			errs.Add("body", fmt.Sprintf("is too long (at most %d characters)", maxWritten(kind)))
 		}
 	}
 	if mentions != nil && len(*mentions) > MaxMentions {

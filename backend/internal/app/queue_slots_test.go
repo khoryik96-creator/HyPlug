@@ -31,5 +31,5 @@ func TestTheWorkerKeepsASlotAndConnectionsForWhatSomeoneWaitsFor(t *testing.T) {
 	var most int
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 		`SELECT current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int`).Scan(&most))
-	assert.Less(t, 2*b.deps.Pool.Config().MaxConns+44+5+3, int32(most), "the API's, the Go worker's and the AI worker's most, Outlook's and a backup's fit PostgreSQL's")
+	assert.Less(t, 2*b.deps.Pool.Config().MaxConns+47+5+3, int32(most), "the API's, the Go worker's and the AI worker's most, Outlook's and a backup's fit PostgreSQL's")
 }

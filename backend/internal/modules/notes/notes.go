@@ -112,6 +112,21 @@ func (m *Module) AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subj
 	return n.ID, err
 }
 
+// CallForSummary is a whole call's text for its summary, for AddCall: to be
+// made before the caller's transaction (callForSummary says why).
+func (m *Module) CallForSummary(transcript string) string {
+	return m.service.callForSummary(transcript)
+}
+
+// AddCall keeps a whole call as recorded (body: its transcript, under the
+// line saying who made it) as its own sensitive note for p in the caller's
+// transaction, and asks for its summary from forSummary (CallForSummary of
+// the transcript; "" is made here). It returns the note's id.
+func (m *Module) AddCall(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, body, forSummary string) (string, error) {
+	n, err := m.service.createIn(ctx, tx, p, Draft{SubjectType: subjectType, SubjectID: subjectID, Kind: KindTranscript, Body: body, forSummary: forSummary})
+	return n.ID, err
+}
+
 // SavedUnder reports whether the caller has a call kept as a note under a
 // save key (save_once.go), in the caller's transaction.
 func (m *Module) SavedUnder(ctx context.Context, tx pgx.Tx, saveKey string) (bool, error) {

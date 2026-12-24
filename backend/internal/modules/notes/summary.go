@@ -50,21 +50,35 @@ func (s *Service) aiOn(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, err
 	return s.ai.Access(ctx, tx)
 }
 
+// callForSummary is a whole call as the AI that summarises it reads it
+// (SummaryText); "" when none does here. It is made before the transaction
+// that saves the call: a long one takes a tenth of a second of processor,
+// and a transaction holds one of the server's few database connections.
+func (s *Service) callForSummary(call string) string {
+	if s.ai == nil || call == "" {
+		return ""
+	}
+	return SummaryText(call)
+}
+
 // summarizeNew asks for a full call's summary as it is saved, in its
 // transaction, and returns it as it now is: when no AI provider is set up,
-// nothing is asked (it says so).
-func (s *Service) summarizeNew(ctx context.Context, tx pgx.Tx, n Note) (Summary, error) {
+// nothing is asked (it says so). text is callForSummary's; "" is made here.
+func (s *Service) summarizeNew(ctx context.Context, tx pgx.Tx, n Note, text string) (Summary, error) {
 	access, on, err := s.aiOn(ctx, tx)
 	if err != nil || !on {
 		return SummaryOf("", nil, "", false), err
 	}
-	return s.askSummary(ctx, tx, n, access)
+	if text == "" {
+		text = SummaryText(n.Body)
+	}
+	return s.askSummary(ctx, tx, n, text, access)
 }
 
-// askSummary queues the AI's summary of a full call, unless one is being
-// written or written already; it returns the summary as it now is.
-func (s *Service) askSummary(ctx context.Context, tx pgx.Tx, n Note, access *api.AiAccess) (Summary, error) {
-	text := SummaryText(n.Body)
+// askSummary queues the AI's summary of a full call (text: as the AI reads
+// it), unless one is being written or written already; it returns the
+// summary as it now is.
+func (s *Service) askSummary(ctx context.Context, tx pgx.Tx, n Note, text string, access *api.AiAccess) (Summary, error) {
 	if text == "" {
 		return Summary{Status: SummaryNone}, nil
 	}
@@ -103,7 +117,7 @@ func (s *Service) Summarize(ctx context.Context, p authz.Principal, noteID strin
 		if !on {
 			return apperr.New(api.ErrorCodeCALLSUMMARYAIOFF, "Summarising the call needs the AI, and no AI provider is set up (Settings › AI provider).")
 		}
-		out, err = s.askSummary(ctx, tx, n, access)
+		out, err = s.askSummary(ctx, tx, n, SummaryText(n.Body), access)
 		return err
 	})
 	return out, err

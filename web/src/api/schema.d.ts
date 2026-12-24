@@ -17661,7 +17661,7 @@ export interface components {
         NoteUpdate: {
             /** @description The note's version as read. */
             version: number;
-            /** @description What it says now (at most 10,000 characters; a call note 100,000). Absent: unchanged. */
+            /** @description What it says now (at most 30,000 characters; a call note 100,000). Absent: unchanged. */
             body?: string;
             /** @description Everyone tagged with @ in it now, replacing the list before (absent: unchanged). Each newly tagged must be an active teammate who may read the note, as when writing one. */
             mentions?: components["schemas"]["UserId"][];
@@ -17698,7 +17698,7 @@ export interface components {
             subjectId: string;
             /** @description Defaults to general. */
             kind?: components["schemas"]["NoteKind"];
-            /** @description At most 10,000 characters; a call note 100,000 (a call recorded into it). */
+            /** @description At most 30,000 characters; a call note 100,000 (a call recorded into it). */
             body: string;
             /** @description Needs notes.sensitive:read. Defaults to false. */
             sensitive?: boolean;

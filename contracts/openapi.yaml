@@ -16789,7 +16789,7 @@ components:
           type: integer
           minimum: 1
           description: The candidate's version you loaded.
-        notes: {type: string, maxLength: 10000, description: "What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused."}
+        notes: {type: string, maxLength: 30000, description: "What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused."}
         sensitive: {type: boolean, description: 'Make the note sensitive (needs notes.sensitive:read). Defaults to false.'}
         outcome:
           allOf: [{$ref: '#/components/schemas/CallOutcome'}]
@@ -25970,7 +25970,7 @@ components:
       required: [version]
       properties:
         version: {type: integer, description: The note's version as read.}
-        body: {type: string, minLength: 1, maxLength: 100000, description: "What it says now (at most 10,000 characters; a call note 100,000). Absent: unchanged."}
+        body: {type: string, minLength: 1, maxLength: 100000, description: "What it says now (at most 30,000 characters; a call note 100,000). Absent: unchanged."}
         mentions:
           type: array
           maxItems: 20
@@ -26043,7 +26043,7 @@ components:
         kind:
           allOf: [{$ref: '#/components/schemas/NoteKind'}]
           description: Defaults to general.
-        body: {type: string, minLength: 1, maxLength: 100000, description: "At most 10,000 characters; a call note 100,000 (a call recorded into it)."}
+        body: {type: string, minLength: 1, maxLength: 100000, description: "At most 30,000 characters; a call note 100,000 (a call recorded into it)."}
         sensitive: {type: boolean, description: 'Needs notes.sensitive:read. Defaults to false.'}
         transcript:
           type: string
@@ -29793,7 +29793,7 @@ x-jobs:
     module: notes
     queue: ai
     payload: CallSummaryWriteJob
-    priority: normal
+    priority: high
     description: |
       Summarise a full call (a whole call as recorded) in short points under fixed headings with the company's AI (Python AI worker). Salary, money and amounts were taken out of the call before it was queued, so none reaches the AI; contact details too. Counted in the AI usage as call_notes.
   call_summary.written:
