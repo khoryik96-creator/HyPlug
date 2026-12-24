@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola's tutorials: the review of 1.266.0 fixed, and the missing how-tos (1.267.0)
-- Who: Claude (account B), session "brave-thompson"
-- Branch: claude/brave-thompson-k08hlg
-- Touches: web/src/components/bola (guide/ and how the chat asks for it), web/src/help/topicsBola.ts, web/e2e/bola-shows.spec.ts
-- Started: 24 Dec 2026    Last update: 24 Dec 2026
-- State: built and tested, waiting for CI; takes 1.267.0 if it merges first, else the next free minor
-- Next: merge when green, then one server update (approved by the owner)
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
