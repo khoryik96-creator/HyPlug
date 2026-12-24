@@ -13545,6 +13545,12 @@ class ScreeningCallSummary(BaseModel):
     calledBy: UserId
     calledByName: Annotated[str | None, Field(...)]
     noteId: Annotated[NoteId | None, Field(...)]
+    transcriptNoteId: Annotated[
+        NoteId | None,
+        Field(
+            description="The call's full call (a recorded call's words, a transcript note), when one was kept with it: Notes and activity shows it under the call's note. Absent or null when none.\n"
+        ),
+    ] = None
     salaryRecorded: Annotated[bool, Field(description="The call set the candidate's salary.")]
     createdAt: AwareDatetime
 

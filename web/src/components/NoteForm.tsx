@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { notesKey } from "../api/keys";
-import { keysOf, NOTE_KIND } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
@@ -21,25 +20,14 @@ import { MAX_REMINDERS } from "./noteDates";
 
 type Subject = Schemas["NoteSubjectType"];
 
-/** Questions to start a screening note with; edit them freely. */
-export const SCREENING_TEMPLATE = [
-  "Current role and reason for leaving:",
-  "Notice period and availability:",
-  "Current and expected salary:",
-  "Work authorization:",
-  "Key skills for this role:",
-  "Concerns:",
-].join("\n");
-
-/** Kinds written on their own page (the calls with their sections) or kept by a call: not offered here. */
-const ON_THEIR_OWN_PAGE = new Set<Schemas["NoteKind"]>(["transcript", "bd_call", "update_call", "internal_interview", "client_meeting"]);
-
 /**
  * Add a note: typed, or said aloud (the 🎤) and written by the AI as short
- * notes (Undo puts back the words as said); a call (kind Call) can be
- * recorded, both sides, into the note and written the same way. Typing @
- * tags a teammate: they are told in their bell when the note is saved.
- * Typing /date picks a day to be reminded of the note (1.131.0).
+ * notes (Undo puts back the words as said); Record call records a call, both
+ * sides, into the note, which is then kept as a call. Typing @ tags a
+ * teammate: they are told in their bell when the note is saved. Typing /date
+ * picks a day to be reminded of the note (1.131.0). No Kind to choose (the
+ * owner found it not needed): a note is a note, a recorded one a call, and the
+ * calls with their sections are written on their own pages.
  */
 export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean }) {
   const queryClient = useQueryClient();
@@ -88,6 +76,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
     },
     onSuccess: (_note, sent) => {
       setBody("");
+      setKind("general"); // the next note is a note again, a call only when recorded
       setSensitive(false);
       setRecorded(false);
       spoken.reset();
@@ -110,21 +99,11 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
       adding.current = true;
       save.mutate(reminders.length > 0 ? { reminders } : {});
     }}>
-      <Field label="Kind">
-        <select value={kind} disabled={busy} onChange={(e) => {
-          const k = e.target.value as Schemas["NoteKind"];
-          setKind(k);
-          if (k === "screening" && body.trim() === "") setBody(SCREENING_TEMPLATE);
-        }}>
-          {/* A full call is kept from a recorded call, never written here. */}
-          {keysOf(NOTE_KIND).filter((k) => !ON_THEIR_OWN_PAGE.has(k)).map((k) => <option key={k} value={k}>{NOTE_KIND[k]}</option>)}
-        </select>
-      </Field>
       <div className="full">
         {recording && <RecordingBar state={rec.state} seconds={rec.seconds} left={rec.left} lost={rec.lost} onEnd={rec.end} onStopWaiting={rec.stopWaiting} />}
         <div className="mention-box">
           <Field label="Note" error={errors.body}>
-            <DictationTextarea required={!ended.outcome} rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
+            <DictationTextarea required={!ended.outcome} rows={recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
               placeholder={dates.offered ? "Type @ to tag a teammate, /date for a reminder" : "Type @ to tag a teammate"} {...boxProps}
               dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
           </Field>
@@ -154,9 +133,9 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
             <input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive (only roles that see salaries)
           </label>
         )}
-        {canSpeak && kind === "call" && !busy && canRecordCall() && (
+        {canSpeak && !busy && canRecordCall() && (
           <RecordCallButton starting={rec.state === "starting"} onStart={(withCallSound) => {
-            callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(withCallSound);
+            setKind("call"); callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(withCallSound);
           }} />
         )}
       </div>
