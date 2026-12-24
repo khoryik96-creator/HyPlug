@@ -21,11 +21,11 @@ wrong, the recording is read again with full 32-bit arithmetic (twice the
 memory, slower), which is then kept for this worker's life.
 
 When the check chose whisper.cpp (cpp.py: the same model, its own maths),
-each recording is read by it in a process of its own, one at a time with all
-the processor's threads but one, left to the rest of the server (nothing is
-held between readings). Should its
-answer go wrong, or it stop, while the known clip no longer reads right
-either, the check is made again without it."""
+each recording is read by it in a process of its own (nothing is held between
+readings), as many at once as the processor has three threads for, up to
+readers, one CPU left to the rest of the server. Should its answer go wrong,
+or it stop, while the known clip no longer reads right either, the check is
+made again without it."""
 
 from __future__ import annotations
 
@@ -41,11 +41,11 @@ from pathlib import Path
 from typing import Any
 
 from . import check
-from .audio import SAMPLE_RATE, decode
+from .audio import SAMPLE_RATE, decode, opened
 from .check import NOT_ON_THIS_PROCESSOR, Choice
 from .cpp import CODE as CPP_CODE
 from .cpp import COMPUTE as CPP_COMPUTE
-from .cpp import Cpp, CppError, cpus, reading_threads
+from .cpp import Cpp, CppError, cpus
 
 log = logging.getLogger(__name__)
 
@@ -155,15 +155,9 @@ class Engine:
             self._get_ready()  # before the model is loaded: CTranslate2 takes its settings as it starts
         if not self.usable:
             return Reading(None, None, NOT_ON_THIS_PROCESSOR)
-        try:
-            audio = self._decode(data)
-        except Exception:  # not a recording the decoder can play
-            log.info("recording could not be decoded", exc_info=True)
-            return Reading(None, None, "The recording could not be played: record it again.")
-        seconds = round(len(audio) / SAMPLE_RATE, 1)
-        if seconds > max_seconds:
-            long = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
-            return Reading(None, seconds, long)
+        audio, seconds, why = opened(data, max_seconds, self._decode)
+        if why is not None:
+            return Reading(None, seconds, why)
         text, why = self._heard(audio, language, hints, alive, too_late)
         if why is not None:
             return Reading(None, seconds, why)
@@ -251,12 +245,14 @@ class Engine:
             self.compute = choice.compute
         log.info("speech model settings chosen", extra={"setting": choice.name, "compute": choice.compute})
 
-    def warm(self) -> None:
-        """Gets ready and loads the model before the first recording (the worker's start)."""
+    def warm(self, *, load: bool = True) -> None:
+        """Gets ready and loads the model before the first recording (the
+        worker's start). load False: it reads few recordings (the fast reader
+        takes the English ones), so its memory is taken when first needed."""
         try:
             with self._lock:
                 self._get_ready()
-                if self.usable and self._model is None and self.cpp_code is None:
+                if load and self.usable and self._model is None and self.cpp_code is None:
                     started = self._clock()
                     self._model = self._load(self.folder, self.threads, self.compute)
                     self._used = self._clock()
@@ -270,9 +266,11 @@ class Engine:
             self.ready.set()
 
     def _limit(self) -> int:
-        """How many recordings are read at once: in full arithmetic, and with
-        whisper.cpp (all the threads but one each, the soonest done first), one."""
-        return 1 if self.compute in (SAFE_COMPUTE, CPP_COMPUTE) else max(1, self.readers)
+        """How many recordings are read at once: in full arithmetic one; with
+        whisper.cpp, as many as the processor has threads for (cpp.at_once)."""
+        if self.compute == CPP_COMPUTE and self.cpp is not None:
+            return self.cpp.at_once(self.threads)
+        return 1 if self.compute == SAFE_COMPUTE else max(1, self.readers)
 
     def _in_use(self, alive: Callable[[], None], too_late: Callable[[], bool]) -> tuple[Any, str, str | None]:
         """The model (loaded when it is not) and its arithmetic once it is this
@@ -311,7 +309,7 @@ class Engine:
         model, compute, code = self._in_use(alive, too_late)
         try:
             if code is not None and self.cpp is not None:
-                threads = reading_threads(self.threads)
+                threads = self.cpp.threads(self.threads)
                 return self.cpp.read(audio, language, hints, alive, threads=threads, code=code), compute
             segments, _ = model.transcribe(
                 audio,
@@ -337,11 +335,6 @@ class Engine:
             self._model = None
         log.info("dictation model let go (idle)")
         return True
-
-    def watch(self, stop: threading.Event, every: float = 30.0) -> None:
-        """Lets the model go when idle, until stop is set (a daemon thread)."""
-        while not stop.wait(every):
-            self.let_go_if_idle()
 
 
 def installed(folder: Path) -> bool:

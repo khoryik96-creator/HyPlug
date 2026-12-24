@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -35,10 +37,12 @@ func TestAStoredFileThatCannotBeOpenedIsNotReportedMissing(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM job WHERE queue = 'ai' AND tenant_id = $1`, tenant.ID)
 	})
-	var link string
-	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT payload->>'downloadUrl' FROM job
-		WHERE kind = 'document.extract_text' AND payload->>'documentId' = $1`, doc.Id).Scan(&link))
-	u, err := url.Parse(link)
+	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(ctx) }()
+	var payload api.DocumentExtractTextJob
+	require.NoError(t, json.Unmarshal(claimAIJobFor(t, conn, doc.Id).Payload, &payload)) // a link opens for the worker that has its job
+	u, err := url.Parse(payload.DownloadUrl)
 	require.NoError(t, err)
 
 	stored := storedFile(t, doc.Id)

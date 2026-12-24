@@ -43,6 +43,7 @@ from ..contracts import (
     CvRenderStudioJob,
     DictationSortJob,
     DictationTranscribeJob,
+    DictationWhisperJob,
     DocumentExtractTextJob,
     DocumentParseCvJob,
     DocumentRecheckCvJob,
@@ -63,6 +64,7 @@ from ..contracts import (
     TalentWriteSearchJob,
 )
 from ..dictation.engine import Engine as DictationEngine
+from ..dictation.parakeet import Parakeet
 from ..extraction import Limits, OcrEngine
 from ..meaning.model import MeaningModel
 from ..paid_switch import PAID_PAUSED, PaidAIPausedError
@@ -80,6 +82,7 @@ from . import (
     company_industry,
     dictation_sort,
     dictation_transcribe,
+    dictation_whisper,
     extract_text,
     find_contacts,
     format_studio,
@@ -297,6 +300,8 @@ class Deps:
     meaning: Callable[[], MeaningModel | None] = lambda: None
     # Dictation's speech model (loaded on first use); None when not installed.
     dictation: Callable[[], DictationEngine | None] = lambda: None
+    # Its fast English reader; None when it is off or not installed.
+    parakeet: Callable[[], Parakeet | None] = lambda: None
     # Whether the server's paid AI is paused (paid_switch.PaidSwitch.paused).
     paid_paused: Callable[[], bool] = lambda: False
     # Which of a company's AI limits is reached for a feature
@@ -379,6 +384,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.meaning_read_candidates: Handler(MeaningReadCandidatesJob, meaning_read.run_candidates),
     JobKind.meaning_read_query: Handler(MeaningReadQueryJob, meaning_read.run_query),
     JobKind.dictation_transcribe: Handler(DictationTranscribeJob, dictation_transcribe.run),
+    JobKind.dictation_whisper: Handler(DictationWhisperJob, dictation_whisper.run),
     JobKind.dictation_sort: Handler(DictationSortJob, dictation_sort.run),
     JobKind.talent_write_search: Handler(TalentWriteSearchJob, talent_write_search.run),
     JobKind.lead_titles_suggest: Handler(LeadTitlesSuggestJob, lead_titles.run),
@@ -398,6 +404,8 @@ HANDLERS: dict[JobKind, Handler] = {
 # a minute or two: it runs on the other slots, never holding up a search.
 MEANING_KINDS = (JobKind.meaning_read_query, JobKind.call_outcome_suggest, JobKind.meaning_read_candidates)
 
-# The jobs the worker's own dictation slot takes: someone waits for their
+# The jobs the worker's own dictation slots take: someone waits for their
 # words, so a recording never waits behind CV formatting on the other slots.
-DICTATION_KINDS = (JobKind.dictation_transcribe,)
+# What the fast English reader hands on is Whisper's own, in slots of its own.
+WHISPER_KINDS = (JobKind.dictation_whisper,)
+DICTATION_KINDS = (JobKind.dictation_transcribe, *WHISPER_KINDS)

@@ -2,7 +2,7 @@
 (providers/answers.py), checked through its own run(): a bracket too many, more
 keys or words around it and a line break as it is change nothing, and an answer
 cut off is no answer. Each job used to read it in its own way, and one bracket
-too many threw the whole answer away (1.260.5). Wherever that bracket stands,
+too many threw the whole answer away (1.261.10). Wherever that bracket stands,
 nobody gets a part of the answer as if it were all. A fake AI; made-up people."""
 
 from __future__ import annotations

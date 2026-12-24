@@ -90,7 +90,7 @@ NO_STREAMING = frozenset({400, 404, 405, 422, 501})
 DEEPSEEK_HOSTS = frozenset({"api.deepseek.com"})
 
 # DeepSeek renamed its fast model: it still takes the older names, but only
-# for now (1.260.5). A company's saved setting and HP_AI_MODEL may have one, so
+# for now (1.261.10). A company's saved setting and HP_AI_MODEL may have one, so
 # the new name is sent for them, or every AI feature would stop that day.
 DEEPSEEK_RETIRED = dict.fromkeys(
     ("deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-chat", "deepseek-reasoner"),

@@ -1220,7 +1220,7 @@ the panel takes the whole width).
   the AI worker. The calls follow CV Studio's provider layer: Claude and
   DeepSeek through the Messages API (DeepSeek's Anthropic-compatible endpoint,
   thinking off, its model by the name it has now, `deepseek-flash`, whichever
-  older one is saved: 1.260.5), ChatGPT through the Responses API, Qwen through Model
+  older one is saved: 1.261.10), ChatGPT through the Responses API, Qwen through Model
   Studio's OpenAI-compatible chat API (the international endpoint in
   Singapore, thinking off; keys from its international console); a request is sent again
   only on 429/529 (the provider did no work), never after an error that might
@@ -4057,7 +4057,7 @@ sourcers, hiring managers): speak instead of typing.
   reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
   back on the server; an answer that lost or invented a number is not used
   (the notes stay as spoken). Whatever the AI wrote that fits no box goes to
-  Other notes, never dropped (1.260.5). **Without the AI** (off, the month's or the
+  Other notes, never dropped (1.261.10). **Without the AI** (off, the month's or the
   feature's limit used, or the provider failing) call notes are still sorted,
   roughly and free (1.195.0): the meaning model in the AI worker puts each
   sentence, word for word as said, in the box nearest in meaning (a short
@@ -4158,7 +4158,11 @@ sourcers, hiring managers): speak instead of typing.
   it); it is sent to the AI again only to be summarised, without its salary
   (below). Save waits until the call has
   ended and been sorted (or the call notes emptied: a kept full call keeps it, otherwise the call is left out); the red bar says what it waits on and for how long
-  (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). Going to
+  (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). It also says how much is left (1.261.0):
+  while recording once a minute or more waits (*About 2 minutes of the call
+  still to be read*), and after End (*About 3 minutes of the call left to
+  read*), with, after ten seconds, that other pages of HyPlug may be opened
+  meanwhile and that Save, pressed now, saves once the call is read. Going to
   another page of HyPlug (another mini tab) while a call is recorded, read
   or sorted, or before a recorded call is saved, keeps its page behind
   (1.70.0): the call goes on, the record's tab is marked red, and turns
@@ -4297,18 +4301,20 @@ sourcers, hiring managers): speak instead of typing.
   tab), and clears once the other side is heard.
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
-  8 seconds long (at 15 seconds whatever is said), so the words come into the
+  8 seconds long (at 15 seconds whatever is said; a recorded call's from 12 to
+  20 seconds, 1.261.0: fewer cuts in the middle of a sentence), so the words come into the
   box about 10 to 20 seconds behind the speaker, not all at the end (in an
   email window, when you stop: the email is written from all of it); stopping
   leaves only the last piece to read. What the 🎤 heard is tidied once,
   whole, after it stops; in the call notes it is written in and waits for
   **Sort into the boxes**, like a recorded call (1.105.0). Each sort counts in
-  Settings › AI usage. The speech model reads any piece in about the
+  Settings › AI usage. Whisper reads any piece in about the
   same time, so while pieces wait to be read (a busy server) they grow, up to
-  28 seconds, and the reading keeps up; the red bar says how many wait. The
+  28 seconds, and the reading keeps up; the red bar says how much of the call
+  is still to be read once it is a minute (1.261.0). The
   next piece starts on the same sound before the last one ends: no word falls
-  between them. A piece that is not back 20 seconds after a later one was
-  read is passed over (1.75.1): the words after it come in, and its own words
+  between them. A piece that is not back 90 seconds after a later one was
+  read (1.75.1; 20 seconds until 1.261.0, which a second reading may take) is passed over: the words after it come in, and its own words
   are added when they come, so one stuck piece no longer holds back the rest
   of a call. A piece with nothing said in it (a pause) is simply empty, not
   *could not be written*; the 🎤 says *Nothing was heard* only when nothing at
@@ -4320,17 +4326,68 @@ sourcers, hiring managers): speak instead of typing.
   waits for any more (a slow server, an abandoned call) never holds up new
   words, and its pieces no longer pile up in Settings › System as *link
   expired*.
-- **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
-  the AI worker on the company's own server, on its own slot (never behind CV
-  formatting). The recording never goes to an AI provider and is deleted as
-  soon as it is read (a recorded call's part not read in time is kept to read
-  again, an hour at most); the text is kept only for its speaker to fetch, an
-  hour.
+- **How it is read**: by speech models run by the AI worker on the
+  company's own server, each on slots of its own (never behind CV
+  formatting): English by NVIDIA's Parakeet (TDT 0.6b v2, licensed CC BY 4.0),
+  with a small model beside it for the Malay and Chinese words said in
+  between; Malay and Chinese by OpenAI's Whisper (MIT licensed). The recording
+  never goes to an AI provider and is deleted as soon as it is read (a
+  recorded call's part not read in time is kept to read again, an hour at
+  most); the text is kept only for its speaker to fetch, an hour.
   English unless **EN / BM / 中** says otherwise (remembered in the browser):
   the language is told to the model, so an accent is not taken for another
-  language. About as long as the speech to read (an 11-second clip: 5–7
-  seconds on 4 CPUs). The model is loaded as the AI worker starts (1.76.1);
-  on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
+  language.
+  **English calls are read as they are spoken (1.261.0**; the owner: "reading
+  audio calls, can take a while, i spoke to someone for about 20-30min, its
+  been 14 min now, still processing"): Whisper needs most of the server's CPUs
+  for about as long as someone speaks, so with two or more calls at once, or a
+  busy server, it fell minutes behind. Parakeet reads English with a twelfth
+  to a twentieth of that work, and with fewer mistakes on English as spoken in
+  Asia (18 words in 100 wrong where Whisper had 23, on public recordings of
+  Singaporean, Indian, Chinese, Indonesian, Vietnamese and Filipino speakers
+  sent through a phone call's sound).
+  **Malay and Chinese words said in an English call stay as said** (the owner:
+  "calls are meant to be in english, but sometimes theres accent, and they
+  throw in words like malay words from time to time"; "just keep the ori"):
+  Parakeet knows only English and turns them into English words
+  nobody said. So a small model trained on Malaysian speech (Scicom's Tiny
+  Malaysian STT, Apache 2.0, 50 MB) reads each piece too, in half of
+  Parakeet's time, and where it hears Malay, Mandarin or Cantonese that
+  stretch is taken from it ("I tak pergi kerja then went back"); a piece
+  mostly Malay or Chinese is taken from it whole. The small model is weak with
+  numbers, English and names: a number Parakeet heard is never lost or cut for
+  its, nor a name, nor the English said while it wrote nothing. Towns of
+  Malaysia and Singapore are taken from the small model too, unless Parakeet
+  was clearly surer of what it heard, and a number Parakeet made of a part of
+  the name goes with it. A rude word only one of
+  the two heard is not written: the other's words stand there, or "…". On public
+  recordings of mixed speech, one Malay word in sixteen and one Mandarin word
+  in twelve still became English nobody said, where Parakeet alone turned
+  about one in three and Whisper one in six and one in four; Cantonese is
+  weaker (two in five, Whisper one in five). A piece either made hardly
+  anything of and, where the small model is missing or fails, one Parakeet is
+  unsure of (another language, music, a far voice) goes to Whisper on a line
+  of its own and is read again; one Whisper has not begun within a minute
+  keeps the words there are. Numbers in words become figures ("twenty six
+  thousand" as 26,000, "three thousand five" as 3,500, as it is said here;
+  what may be two numbers stays in words), a "$" nobody said goes, and a
+  ringgit misheard ("ringgi", "RN 8,500") is put right. Both are checked with a
+  known clip as the worker starts; a check a busy server did not finish is
+  made again later. Where Parakeet reads it wrong, breaks three times in a
+  row, or is turned off (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads
+  everything as before.
+  Calls set to BM or 中 are still read by Whisper alone: one or two at
+  once keep up; three at once, or two on a busy server, are done some minutes
+  after End (worked out for the owner's server: about 2 to 8 minutes, more
+  when three meet a busy server).
+  **How fast speech is read** is in Settings › System (*Speech reading*, the
+  agency that runs the server): how many pieces the last hour had, how long
+  after their words came, by which reader. *Falling behind* (a piece waiting
+  over 90 seconds, or of the last hour's the slowest of ten and more, or the
+  usual one of five and more, over a minute) is also in the server's alert
+  email. Counts and times only, never who spoke or what was said.
+  The reader is loaded as the AI worker starts (1.76.1; with Parakeet in use,
+  Whisper only when first needed); on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
   1440 in docker-compose.prod.yml), on a laptop 10 minutes.
   **Checked on the server's processor first (1.76.1)**: on an 8-CPU AMD server
   the speech code's own choice of arithmetic gave wrong numbers, so the model
@@ -4360,8 +4417,11 @@ sourcers, hiring managers): speak instead of typing.
   wider than AVX2. On an Intel processor they come after Intel MKL; on any
   other, first; when one reads the clip right and fast enough, the other is
   read too and the faster kept. Each recording is read by whisper-cli in a
-  process of its own, one at a time with every CPU (the soonest done first;
-  nothing held in memory between readings). The recording reaches it in
+  process of its own (nothing held in memory between readings): two at once
+  from 7 CPUs on, sharing them (3 CPUs each on 8; 1.261.0, until then one at a
+  time with every CPU: two people's pieces are done sooner side by side, as
+  whisper.cpp gains little past 3), one at a time with fewer; its speech
+  finder takes one CPU, not 4 (`deploy/whisper-cpp.sh`). The recording reaches it in
   memory, never on disk, and it is given none of the worker's settings (keys,
   passwords). Silences are skipped by Silero's speech finder (nothing made up
   in them) with faster-whisper's margins (speech split only at a 2-second
@@ -4385,7 +4445,8 @@ sourcers, hiring managers): speak instead of typing.
   every CPU while another program was busy, unchanged with one left free); on
   the owner's 8 AMD CPUs it read at 1.46 seconds per second of speech before.
   **Several recordings are read at once (1.76.2)**: `HP_AI_DICTATION_READERS`
-  (2 unless set, 1 to 8) dictation slots, each reading with all the CPUs, so
+  (2 unless set, 1 to 8) dictation slots, each reading with all the CPUs (not
+  with whisper.cpp, above), so
   one person alone is read as fast as with one reader and people speaking at
   once do not wait on each other (measured on 4 CPUs: 3.7 s a piece alone,
   4.2 s with two readers; busy, 4.3 s a piece with one and 3.7 s with two).
@@ -5293,8 +5354,9 @@ just as it stopped, a restart, which is not a problem and is forgotten after
 a week) and on the same version as the rest of HyPlug ("Old version":
 restart it after an update), whether the API can save and open files in the
 files folder (it writes, reads back and removes a small file, and opens one
-stored file in each company's folder), the disk's free space, and what the
-alert emails report now. The checks that read every job or touch the files
+stored file in each company's folder), the disk's free space, how fast
+recorded speech is read (*Speech reading*, 1.261.0: under *How it is read*),
+and what the alert emails report now. The checks that read every job or touch the files
 are kept for 30 seconds (the page asks every 10). **Forget this worker**
 takes a stopped one removed for good off the list, so it stops alerting
 (audited). "Not seen" is a worker that never reported: not running on this

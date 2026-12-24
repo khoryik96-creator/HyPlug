@@ -1,4 +1,4 @@
-"""The JSON object in an AI's answer, read the same way for every job (1.260.5).
+"""The JSON object in an AI's answer, read the same way for every job (1.261.10).
 
 Asked for JSON only, an AI still puts words or a code fence around it, breaks
 a line inside a value, and now and then closes it with a bracket too many,

@@ -144,17 +144,28 @@ type Worker struct {
 	// Concurrency is how many jobs run at once (1 when zero): a slow job (a
 	// webhook to a slow server) does not hold up the others.
 	Concurrency int
+	// Urgent is how many slots more take only what someone waits for on
+	// screen (RankHigh): with every other slot busy for minutes (people being
+	// brought in from an archive), the words of a call never wait for one.
+	// None for a worker of one company (Tenant).
+	Urgent int
+	lowest int // the least urgent rank this slot takes (0: any)
 }
 
 var errLeaseLost = errors.New("lease lost: another worker took this job")
 
-// Run processes jobs until ctx is cancelled, Concurrency at a time.
+// Run processes jobs until ctx is cancelled, Concurrency at a time and
+// Urgent more of the most urgent.
 func (w *Worker) Run(ctx context.Context) error {
 	if err := w.checkHandlers(); err != nil {
 		return err
 	}
-	n := max(w.Concurrency, 1)
-	w.Logger.Info("worker started", "queue", w.Queue, "worker_id", w.ID, "concurrency", n)
+	general := max(w.Concurrency, 1)
+	n := general
+	if w.Tenant == "" {
+		n += w.Urgent
+	}
+	w.Logger.Info("worker started", "queue", w.Queue, "worker_id", w.ID, "concurrency", general, "urgent", n-general)
 	wakes := make([]chan struct{}, n)
 	for i := range wakes {
 		wakes[i] = make(chan struct{}, 1)
@@ -165,6 +176,9 @@ func (w *Worker) Run(ctx context.Context) error {
 		slot := *w
 		if n > 1 {
 			slot.ID = fmt.Sprintf("%s/%d", w.ID, i+1) // each slot holds its own leases
+		}
+		if i >= general {
+			slot.lowest = RankHigh
 		}
 		wg.Go(func() { slot.loop(ctx, wakes[i]) })
 	}
@@ -272,6 +286,7 @@ func (w *Worker) complete(ctx context.Context, tx pgx.Tx, job Job) error {
 
 const (
 	claimAny       = `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts, request_id, priority FROM job_claim($1, $2, $3)`
+	claimUrgent    = `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts, request_id, priority FROM job_claim_except_kinds($1, $2, $3, '{}', $4)`
 	claimForTenant = `SELECT id, tenant_id, queue, kind, payload, attempts, max_attempts, request_id, priority FROM job_claim_for_tenant($1, $2, $3, $4)`
 )
 
@@ -280,8 +295,11 @@ func (w *Worker) claim(ctx context.Context) (Job, bool, error) {
 	var kind string
 	var reqID *string
 	query, args := claimAny, []any{w.Queue, w.ID, int(w.Lease.Seconds())}
-	if w.Tenant != "" {
+	switch {
+	case w.Tenant != "":
 		query, args = claimForTenant, append(args, w.Tenant)
+	case w.lowest > 0:
+		query, args = claimUrgent, append(args, w.lowest)
 	}
 	err := w.Pool.QueryRow(ctx, query, args...).Scan(&j.ID, &j.TenantID, &j.Queue, &kind, &j.Payload, &j.Attempts, &j.MaxAttempts, &reqID, &j.Rank)
 	if database.IsNoRows(err) {

@@ -5,9 +5,9 @@ x-module:
   description: >
     Dictation: a person speaks instead of typing (a screening or reference
     call's notes, an email) and gets the text back to edit. The recording is
-    read by a speech model on the company's own server (Whisper, in the
-    Python AI worker), never sent to an AI provider, and deleted as soon as
-    it is read. The text is kept only briefly (an hour), for the person who
+    read by a speech model on the company's own server (NVIDIA Parakeet for
+    English, Whisper for the rest, in the Python AI worker), never sent to an
+    AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who
     spoke to fetch; it goes wherever they put it.
   permissions:
     dictations:create:
@@ -28,7 +28,23 @@ x-module:
       queue: ai
       payload: DictationTranscribeJob
       priority: high
-      description: Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job).
+      description: >
+        Read a recording into text with the speech model on the server (Python
+        AI worker, its own slot so nobody waits behind a long AI job): English
+        with the fast reader, Parakeet, when it is in use, and the Malay and
+        Chinese words said in between with a small model beside it; what they
+        do not read goes on to Whisper's own line (dictation.whisper).
+    dictation.whisper:
+      queue: ai
+      payload: DictationWhisperJob
+      priority: high
+      description: >
+        Read a recording with Whisper (Python AI worker, slots of its own, so
+        it never holds up the fast reader): Malay and Chinese, English the
+        fast reader broke on and, only where the small model for Malay and
+        Chinese words is not in use, English it was unsure of (the words it
+        heard stand when Whisper does not get to it in time, or makes nothing
+        out).
     dictation.transcribed:
       queue: core
       payload: DictationTranscribedJob
@@ -291,6 +307,39 @@ components:
             When the sender stops waiting for the words: a recording reached
             after this is not read (it fails at once, without being fetched),
             so a backlog nobody waits for never holds up new recordings.
+    DictationWhisperJob:
+      type: object
+      additionalProperties: false
+      required: [dictationId, downloadUrl, contentType, language, hints, maxSeconds]
+      properties:
+        dictationId: { $ref: '#/components/schemas/DictationId' }
+        downloadUrl:
+          type: string
+          description: Short-lived signed URL to download the recording from.
+        contentType: { type: string }
+        language: { $ref: '#/components/schemas/DictationLanguage' }
+        hints: { type: string, maxLength: 600 }
+        maxSeconds: { type: integer }
+        readBy:
+          type: string
+          format: date-time
+          description: When the sender stops waiting for the words (as in DictationTranscribeJob).
+        text:
+          type: string
+          maxLength: 20000
+          description: The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).
+        readAgainBy:
+          type: string
+          format: date-time
+          description: "A second reading not begun by then is not made: the words heard (text) stand."
+        seconds: { type: number, minimum: 0, description: "How long the recording is, once the fast reader opened it." }
+        readSeconds: { type: number, minimum: 0, description: "How long the fast reader worked on it." }
+    DictationReader:
+      type: string
+      description: >
+        What read a recording: parakeet (the fast English reader), whisper, or
+        both (the fast reader was unsure, and Whisper read it again).
+      enum: [parakeet, whisper, both]
     DictationTranscribedJob:
       type: object
       additionalProperties: false
@@ -314,6 +363,11 @@ components:
             Failed for a passing reason (reached after its sender stopped
             waiting, the speech reader busy or restarting), not because of
             the recording: it is kept, so it can be read again.
+        reader: { $ref: '#/components/schemas/DictationReader' }
+        readSeconds:
+          type: number
+          minimum: 0
+          description: How long reading it took (its turn's wait left out).
     DictationRetryRequest:
       type: object
       additionalProperties: false

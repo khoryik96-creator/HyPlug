@@ -93,7 +93,7 @@ describe("AI provider settings", () => {
     expect(within(card).getByText(/so no key is checked/)).toBeTruthy();
   });
 
-  // DeepSeek renamed its model (1.260.5): the AI worker sends the new name for an older one that is saved.
+  // DeepSeek renamed its model (1.261.10): the AI worker sends the new name for an older one that is saved.
   it("starts DeepSeek with the name its model has now, and finds nothing wrong with an older one that is saved", async () => {
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok(state()));
     renderWithClient(<AiProvider />);

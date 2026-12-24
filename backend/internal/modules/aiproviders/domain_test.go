@@ -78,7 +78,7 @@ func TestCheckInput(t *testing.T) {
 	}
 }
 
-// DeepSeek renamed its model (1.260.5): new keys start with the name it has now.
+// DeepSeek renamed its model (1.261.10): new keys start with the name it has now.
 // A company that saved an older one can go on saving it: the AI worker sends
 // the new name for it (providers/messages.py).
 func TestDeepSeeksModelGoesByTheNameItHasNow(t *testing.T) {

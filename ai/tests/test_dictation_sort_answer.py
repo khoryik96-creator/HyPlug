@@ -1,5 +1,5 @@
 """What the AI wrote for dictation.sort is never dropped in silence
-(dictation_sort_answer.py, 1.260.5): these are a recruiter's notes, and a line
+(dictation_sort_answer.py, 1.261.10): these are a recruiter's notes, and a line
 in the wrong box is better than a line lost. Made-up calls and people."""
 
 from __future__ import annotations

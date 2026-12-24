@@ -1,4 +1,4 @@
-"""DeepSeek renamed its fast model (1.260.5): an older name, saved for a
+"""DeepSeek renamed its fast model (1.261.10): an older name, saved for a
 company in Settings > AI provider or set for the server (HP_AI_MODEL), is sent
 as the name it has now, before the day the old one stops. Fake transports only."""
 

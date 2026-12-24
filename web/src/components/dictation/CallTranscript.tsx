@@ -281,8 +281,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
 
   return (
     <div className="call-transcript full">
-      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} callOut={endNow ? (alone ? "save" : "sort") : null}
-        onStopWaiting={rec.stopWaiting} />}
+      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} left={rec.left} lost={rec.lost} onEnd={rec.end} callOut={endNow ? (alone ? "save" : "sort") : null}
+        saveWaits={alone} onStopWaiting={rec.stopWaiting} />}
       {call && callSorted !== null && !recording && ( // said until the call is saved
         <p className="call-sorted" role="status">
           <CheckIcon /> {callSorted}-min call sorted into the boxes. Check, then save.

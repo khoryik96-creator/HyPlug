@@ -1,4 +1,4 @@
-"""The AI's answer to dictation.sort, every line it wrote kept (1.260.5).
+"""The AI's answer to dictation.sort, every line it wrote kept (1.261.10).
 
 Losing a line of a recruiter's notes is worse than finding it in the wrong
 box. So what stands where nobody asked for it is kept: "other" written inside
