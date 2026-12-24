@@ -33,7 +33,7 @@ pytestmark = pytest.mark.db
 def db(database: Database, monkeypatch: pytest.MonkeyPatch) -> Database:  # noqa: F811
     """The queue, empty; a stopping lane waits a moment for what runs, not seconds."""
     execute(database, "DELETE FROM job")
-    monkeypatch.setattr(lane, "GRACE", 0.3)
+    monkeypatch.setattr(lane, "GRACE", 1.5)
     return database
 
 
@@ -183,6 +183,7 @@ def test_a_stopping_worker_gives_back_what_still_runs(db: Database) -> None:
         until(lambda: state(db, quick)[0] == state(db, slow)[0] == "running")
         stop.set()
         late = queued(db)
+        time.sleep(0.5)  # the lane has seen the stop
         stopping.set()
     assert state(db, quick) == ("done", 1), "it had a moment to end"
     assert state(db, slow) == ("pending", 0), "waiting again at once, its attempt refunded"

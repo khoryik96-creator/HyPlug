@@ -99,10 +99,11 @@ class Shared(Queue):
                 # An earlier try was in after all: the connection was lost before it could say so.
                 log.info("a job's result was in already", extra={"job_id": job.id})
             except psycopg.OperationalError:
-                until = until or time.monotonic() + HAND_IN
+                if until is None:  # said once, not at every try
+                    until = time.monotonic() + HAND_IN
+                    log.warning("a job's result could not be handed in; trying on", extra={"job_id": job.id})
                 if time.monotonic() > until:
                     raise
-                log.warning("a job's result could not be handed in; trying again", extra={"job_id": job.id})
                 time.sleep(PAUSE)
                 continue
             return
@@ -214,8 +215,8 @@ class Lane:
         for job in list(self.running.values()):
             try:
                 self.shared.renew(job, self.lease)
-            except LeaseLostError:  # another worker's now: its thread learns so when it is done
-                log.warning("a job of the lane was lost", extra={"job_id": job.id})
+            except LeaseLostError:  # done this moment, or another worker's now: its thread says which
+                log.info("a job of the lane is not its own any more", extra={"job_id": job.id})
 
     def _let_go(self) -> None:
         """Waits a little for what still runs, then gives it back: its attempt

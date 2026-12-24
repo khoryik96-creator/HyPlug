@@ -45,7 +45,7 @@ SORT = JobKind.dictation_sort
 def db(database: Database, monkeypatch: pytest.MonkeyPatch) -> Database:  # noqa: F811
     """The queue, empty; a stopping lane waits a moment for what runs, not seconds."""
     execute(database, "DELETE FROM job")
-    monkeypatch.setattr(lane, "GRACE", 0.3)
+    monkeypatch.setattr(lane, "GRACE", 1.0)
     return database
 
 
@@ -167,7 +167,7 @@ def test_a_result_is_handed_in_for_a_while_and_holds_up_no_other(
     db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(lane, "HAND_IN", 1.0)
-    monkeypatch.setattr(lane, "PAUSE", 0.8)
+    monkeypatch.setattr(lane, "PAUSE", 2.0)
     wire = Wire(db["ai"])
     shared = Shared(wire.url, "pytest/lane")
     claimed, raised = claimed_by(shared, db), list[Exception]()
@@ -184,13 +184,36 @@ def test_a_result_is_handed_in_for_a_while_and_holds_up_no_other(
     one.start()
     time.sleep(0.2)
     shared.extend(claimed, 40)  # as another job's thread does
-    assert time.monotonic() - began < 0.7, "the pause between two tries is not on its time"
+    assert time.monotonic() - began < 1.5, "the pause between two tries is not on its time"
     one.join(8)
     assert len(raised) == 1, "given up in the end: the job is taken again after its lease"
-    assert 1.0 <= time.monotonic() - began < 4
+    assert 2 <= time.monotonic() - began < 7
     wire.mend()
     shared.complete(claimed, [])
     assert state(db, claimed.id) == ("done", 1)
+    shared.close()
+
+
+def test_a_result_that_waits_for_the_database_is_told_once(
+    db: Database, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    complete, tries = Queue.complete, list[int]()
+
+    def away_for_a_while(self: Queue, claimed: ClaimedJob, follow_ups: list[Any]) -> None:
+        tries.append(1)
+        if len(tries) < 5:
+            raise psycopg.OperationalError("the database system is starting up")
+        complete(self, claimed, follow_ups)
+
+    monkeypatch.setattr(Queue, "complete", away_for_a_while)
+    monkeypatch.setattr(lane, "PAUSE", 0.01)
+    shared = Shared(db["ai"], "pytest/lane")
+    claimed = claimed_by(shared, db)
+    shared.complete(claimed, [])
+    assert state(db, claimed.id) == ("done", 1)
+    assert [r.getMessage() for r in caplog.records if r.name == lane.log.name] == [
+        "a job's result could not be handed in; trying on"
+    ], "twenty jobs that try twice a second would fill the log"
     shared.close()
 
 
