@@ -1,9 +1,10 @@
 package companion
 
-// A failed page's private sample (1.207.0): checked (CheckSample), kept as
-// the newest per read and companion version for 30 days, never logged, and
-// audited with its counts only. Owners and admins copy it for a developer
-// (GET /v1/companion/samples/{read}) and have the AI suggest a fix from it.
+// Private page samples (1.207.0): checked (CheckSample), a failed one kept
+// as the newest per read and companion version for 30 days, never logged,
+// and audited with its counts only. Owners and admins copy it for a developer
+// (GET /v1/companion/samples/{read}); fixes are made from it and the read's
+// others (sample_pool.go).
 
 import (
 	"context"
@@ -30,36 +31,38 @@ type KeptSample struct {
 }
 
 // checkedSample is a sample a companion sent when it holds only what a
-// sample keeps, with only the places the server's file knows; nil otherwise
-// (said in the log by why, never what it held).
-func (s *Service) checkedSample(ctx context.Context, in *Sample) *Sample {
-	if in == nil {
+// sample keeps, with only the places the server's file knows and the
+// companies' own page names masked; nil otherwise (said in the log by why,
+// never what it held).
+func (s *Service) checkedSample(ctx context.Context, in Sample) *Sample {
+	if !readName.MatchString(in.Read) {
 		return nil
 	}
-	DropCodedIDs(in.Nodes) // an older companion's (before 1.23.3): kept without them
+	DropCodedIDs(in.Nodes)     // an older companion's (before 1.23.3): kept without them
+	MaskCompanySlugs(in.Nodes) // and (before 1.26.0) without a client's page name
 	if err := CheckSample(in.Nodes); err != nil {
 		logx.From(ctx).Warn("companion page sample refused", "read", in.Read, "why", err.Error())
 		return nil
 	}
-	out := Sample{Read: in.Read, Nodes: in.Nodes, Cut: in.Cut}
+	out := Sample{Read: in.Read, Nodes: in.Nodes, Cut: in.Cut, Kind: in.Kind, Found: FoundIn(in.Found, len(in.Nodes), s.file.Known)}
+	if out.Kind != SampleRescued && out.Kind != SampleWorked {
+		out.Kind = SampleFailed
+	}
 	for _, k := range in.Keys {
-		if _, ok := s.file.Find[k]; ok && !slices.Contains(out.Keys, k) && len(out.Keys) < maxSampleKeys {
+		if s.file.Known(k) && !slices.Contains(out.Keys, k) && len(out.Keys) < maxSampleKeys {
 			out.Keys = append(out.Keys, k)
 		}
 	}
 	return &out
 }
 
-// keepSample keeps a checked sample as the newest of its read and version.
+// keepSample keeps a checked failed sample as the newest of its read and version.
 func keepSample(ctx context.Context, tx pgx.Tx, version string, sample Sample) error {
 	nodes, err := json.Marshal(sample.Nodes)
 	if err != nil {
 		return err
 	}
-	keys := sample.Keys
-	if keys == nil {
-		keys = []string{}
-	}
+	keys := append([]string{}, sample.Keys...)
 	if err := store.New(tx).KeepSample(ctx, store.KeepSampleParams{Read: sample.Read, CompanionVersion: version,
 		Nodes: nodes, Keys: keys, Cut: sample.Cut}); err != nil {
 		return err
@@ -87,6 +90,6 @@ func sampleIn(ctx context.Context, tx pgx.Tx, read, version string) (KeptSample,
 	if err != nil {
 		return KeptSample{}, err
 	}
-	out := KeptSample{Sample: Sample{Read: row.Read, Keys: row.Keys, Cut: row.Cut}, CompanionVersion: row.CompanionVersion, KeptAt: row.KeptAt}
+	out := KeptSample{Sample: Sample{Read: row.Read, Keys: row.Keys, Cut: row.Cut, Kind: SampleFailed}, CompanionVersion: row.CompanionVersion, KeptAt: row.KeptAt}
 	return out, json.Unmarshal(row.Nodes, &out.Nodes)
 }

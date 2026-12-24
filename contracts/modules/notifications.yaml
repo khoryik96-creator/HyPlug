@@ -75,7 +75,7 @@ components:
   schemas:
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, jobadder_brought, security]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, jobadder_brought, security, linkedin_fix]
       description: >
         applicant: someone applied to a job you own (last 7 days);
         task: a task of yours due today or overdue;
@@ -99,7 +99,9 @@ components:
         security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days):
         5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed,
         what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more
-        records exported at once.
+        records exported at once;
+        linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin,
+        or needs a developer (with companion.actions:manage; last 7 days).
     Notification:
       type: object
       required: [id, kind, title, detail, href, at, new]

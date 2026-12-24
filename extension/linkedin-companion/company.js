@@ -13,6 +13,9 @@
   // Where things are on LinkedIn's pages: FIND (linkedinfind.js, put in before this; 1.187.0).
   const css = key => globalThis.HyplugFind.css(key);
   const one = (scope, key) => globalThis.HyplugFind.one(scope, key);
+  // About's name, facts and overview are places read by recipe (1.26.0, linkedinplaces.js), which HyPlug can heal; the
+  // recipes and their checks are put in with this (worker.js). Without them (an older copy in the tab) the code reads.
+  const recipes = () => !!globalThis.HyplugRecipe && !!globalThis.HyplugPlaces && !!globalThis.HyplugFind.first;
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
@@ -103,21 +106,35 @@
     return text([...(part?.nextElementSibling?.querySelectorAll('p') || [])].find(visible));
   }
 
+  // The facts by recipe: each label LinkedIn shows (Industry...) and the first value its recipe finds after it.
+  // Of two such lists (another company's facts in a column of their own), those nearest near: the company's name, or its overview.
+  function aboutFacts(main, near) {
+    if (!recipes()) return facts(main);
+    const out = {};
+    for (const {label, value} of globalThis.HyplugFind.pairs(main, 'about.facts', near)) {
+      if (aboutLabels.has(label) && !(label in out) && text(value)) out[label] = text(value);
+    }
+    return out;
+  }
+
   function readAbout(expectedURL) {
     const main = document.querySelector('main') || document.body;
-    const known = facts(main);
+    const heading = recipes() ? globalThis.HyplugFind.first(main, 'about.name') : nameHeading(main);
+    const overview = recipes() ? globalThis.HyplugFind.first(main, 'about.overview') : null;
+    const known = aboutFacts(main, heading || overview);
     const problem = issue(!Object.keys(known).length);
     if (problem) return {blocked: problem};
     // Another company (or a renamed page) is never read as this one; LinkedIn's
     // addresses ignore case, so neither does the comparison.
     if (companyURL(location.href).toLowerCase() !== expectedURL.toLowerCase() || !/^\/company\/[^/]+\/about\/?$/.test(location.pathname) ||
         !sameCompany(expectedURL)) return {failed: true};
-    const heading = nameHeading(main);
     if (!heading || !Object.keys(known).length) return {loading: true};
-    const about = overviewText(main);
+    const about = recipes() ? text(overview) : overviewText(main);
     const clip = (v, n) => compact(v).slice(0, n);
+    // The page's own title naming the same company: said, for a name unlike its address (readchecks.js).
+    const name = text(heading), titled = !!name && compact(document.title).toLowerCase().includes(name.toLowerCase());
     return {
-      name: clip(text(heading), 200),
+      name: clip(name, 200), ...(titled ? {titled} : {}),
       industry: clip(known.industry || known.industries, 200),
       size: clip(known['company size'], 100),
       website: clip(known.website, 300),

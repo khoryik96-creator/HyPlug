@@ -43,11 +43,3 @@ How to write an entry (newest at the top, one per task):
 - State: built; what the first blind testers found is being fixed, new unseen pages are being drawn for the last test
 - Next: run the unseen pages, review, fixes, PR after the self-healing one.
 
-### LinkedIn companion heals itself smarter (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/companion-self-heal
-- Touches: extension/linkedin-companion (linkedinfind.js, pagesample.js, pagelocations.js, readers), companion module (fixes, samples, page locations), ai companion_fix job, Settings › LinkedIn companion
-- Started: 22 Dec 2026    Last update: 24 Dec 2026
-- State: pull request 262 (1.264.0, companion 1.26.0, migration 00354), green; a last look and a rehearsal of the update are running
-- Next: what the last look finds, merge, server update tonight (24 Dec); then the companion's version goes to the Chrome Web Store by itself.
-

@@ -109,3 +109,20 @@ test("a More whose menu has no Save to PDF: the profile's next More is tried aft
   assert.equal(w.HiringplugPdf.saveToPdf(url).clicked, true);
   assert.deepEqual(log.filter((l) => l !== 'pointer'), ['first', 'second', 'pdf']);
 });
+
+test('what is pressed is always the companion\'s own: a table or a fix moving More, Save to PDF or the page\'s other parts changes nothing (1.26.0)', () => {
+  const moved = {'pdf.clickable': ['.nothing-here'], 'pdf.menuItem': ['.nothing-here'], 'pdf.elsewhere': ['main', 'section']};
+  const viaTable = [];
+  const w = profile(viaTable);
+  w.HyplugFind.use({...w.HyplugFind.DEFAULTS, ...moved}); // a developer's table that moved them
+  w.HiringplugPdf.saveToPdf(url);
+  w.HiringplugPdf.saveToPdf(url);
+  assert.deepEqual(viaTable, ['more', 'pdf']);
+  const viaFix = [];
+  const f = profile(viaFix);
+  const fix = 'cfx_01jf8z3k4m5n6p7q8r9s0t1v2w';
+  f.HyplugFind.use(f.HyplugFind.DEFAULTS, {served: Object.fromEntries(Object.entries(moved).map(([key, selectors]) => [key, {fix, tier: 'fixed', value: {selectors}}]))});
+  f.HiringplugPdf.saveToPdf(url);
+  f.HiringplugPdf.saveToPdf(url);
+  assert.deepEqual(viaFix, ['more', 'pdf']);
+});

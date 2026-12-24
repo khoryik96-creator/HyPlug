@@ -9,6 +9,7 @@ import {test} from 'node:test';
 import vm from 'node:vm';
 
 import {app, browser, plain} from './browser.mjs';
+import {settle} from './page.mjs';
 
 const OP = 'a'.repeat(32);
 const SEARCH = 'https://www.linkedin.com/jobs/search/?keywords=finance+manager&location=Malaysia';
@@ -276,4 +277,116 @@ test("Read ad on a search whose ad has not drawn beside it keeps no text: the ca
   assert.equal(read.role, 'Finance Manager');
   assert.equal(read.description, '', 'not "Finance Manager Maju Foods Bhd Kuala Lumpur"');
   assert.equal(c.asked.length, 24, 'it waited for the ad to draw (24 looks)');
+});
+
+// ---- 1.26.0: how a job search's reads count for HyPlug.
+const FIX = 'cfx_01jf8z3k4m5n6p7q8r9s0t1v2w';
+/** A companion whose search list answers loading while shown(), else its jobs; heal: HyPlug's heal block, if any. */
+function counted({loading = () => false, rows = [job('4011111111')], card = false, heal, took, own = null} = {}) { // own: what the companion's own places read
+  const b = browser({fast: true, took, sample: {v: 1, nodes: [{tag: 'main', depth: 0}], keys: ['jobs.list'], cut: false},
+    hyplug: (tabId, ask) => (ask.step === 'pageLocations' ? {version: 1, find: {}, off: [], ...(heal ? {heal: {v: 1, fileVersion: 1, fixed: [], baseline: [], ...heal}} : {})} : undefined),
+    page: (tab, args) => {
+      const [method] = args;
+      if (method === 'jobSearchContext') return {value: {location: 'Malaysia'}};
+      const alone = b.calls.builtin.length > 0; // told to use the companion's own places only
+      if (alone && own && method === 'readJobSearch') return own();
+      if (alone && own && String(method).startsWith('https://')) return own();
+      if (method === 'readJobSearch') {
+        return {value: loading() ? {url: tab.url, jobs: [], page: 1, signature: '', hasNext: false, atBottom: false, empty: false, loading: true}
+          : {url: tab.url, jobs: rows, page: 1, signature: rows.map(r => r.url).join('|'), hasNext: true, atBottom: false, empty: false, loading: false}};
+      }
+      if (typeof method === 'string' && method.startsWith('https://')) return {value: card ? {...job('4011111111'), from_card: true} : job('4011111111', {description: 'About the job\n\nLead the close.'})};
+      return {failed: 'layout'};
+    }});
+  const send = (action, args = {}) => b.send({action, args}).then(plain);
+  const counts = () => plain(b.context.hyplugPageLocations.counts().reads);
+  return {b, send, counts};
+}
+
+test('a list LinkedIn still shows as loading when its run ends counts as one failed read, with its sample; one that then drew counts as worked', async () => {
+  let wait = true;
+  const c = counted({loading: () => wait});
+  const tab = (await c.send('jobSearchBegin', {operation_id: OP, query: 'finance manager', location: 'Malaysia', max_pages: 2})).result.tab_id;
+  assert.equal((await c.send('jobSearchRead', {operation_id: OP, tab_id: tab, method: 'readJobSearch'})).result.loading, true);
+  await settle(10);
+  const shown = {worked: 0, failed: 0};
+  assert.deepEqual(c.counts(), {}, "the search's own steps (its place shown...) are no reads of its list");
+  assert.equal((await c.send('jobSearchRead', {operation_id: OP, tab_id: tab, method: 'readJobSearch'})).result.loading, true);
+  assert.equal((await c.send('jobSearchRead', {operation_id: OP, tab_id: tab, method: 'readJobSearch'})).result.loading, true);
+  await settle(10);
+  assert.deepEqual(c.counts().job_search || {worked: 0, failed: 0}, shown, 'loading on its own is no read yet, worked or failed');
+  await c.send('jobSearchEnd', {operation_id: OP});
+  assert.deepEqual(c.counts().job_search, {worked: shown.worked, failed: 1}, 'still loading at the end: one failed read');
+  assert.equal(c.b.calls.sampled.length, 1);
+
+  const drew = counted({loading: () => wait});
+  const t2 = (await drew.send('jobSearchBegin', {operation_id: OP, query: 'finance manager', location: 'Malaysia', max_pages: 2})).result.tab_id;
+  await drew.send('jobSearchRead', {operation_id: OP, tab_id: t2, method: 'readJobSearch'});
+  await settle(10);
+  wait = false;
+  assert.equal((await drew.send('jobSearchRead', {operation_id: OP, tab_id: t2, method: 'readJobSearch'})).result.jobs.length, 1);
+  await drew.send('jobSearchEnd', {operation_id: OP});
+  assert.deepEqual(drew.counts().job_search, {worked: 1, failed: 0});
+  assert.equal(drew.b.calls.sampled.length, 0);
+});
+
+const USED = {fixes: {[FIX]: 'used'}, rescued: false, served: true};
+const wrongList = own => {
+  let c = null;
+  c = counted({rows: [job('4011111111', {role: 'About the job'})], own, heal: {}, took: () => (c.b.calls.builtin.length ? {fixes: {}} : USED)});
+  return c;
+};
+const startRead = async c => {
+  await settle(20);
+  const tab = (await c.send('jobSearchBegin', {operation_id: OP, query: 'finance manager', location: 'Malaysia', max_pages: 2})).result.tab_id;
+  return c.send('jobSearchRead', {operation_id: OP, tab_id: tab, method: 'readJobSearch'});
+};
+
+test('a list a fix made wrong (a job titled "About the job") is read again with the companion\'s own places: its jobs come back', async () => {
+  const c = wrongList(() => ({value: {url: SEARCH, jobs: [job('4011111111')], page: 1, signature: 'x', hasNext: false, atBottom: false, empty: false, loading: false}}));
+  assert.deepEqual((await startRead(c)).result.jobs.map(j => j.role), [job('4011111111').role]);
+  assert.equal(c.b.calls.builtin.length, 1);
+  assert.equal(c.counts().job_search.failed, 0);
+  assert.deepEqual(plain(c.b.context.hyplugPageLocations.healCounts().fixes), {[FIX]: {reads: {job_search: {worked: 0, failed: 0, fellBack: 1}}}});
+  assert.ok(c.b.context.hyplugHeal.local().suspended[FIX] > Date.now(), 'the fix is left out here for a day');
+});
+
+test('a list wrong with a fix, and broken with the companion\'s own too, gives nothing and counts failed, with its sample', async () => {
+  const c = wrongList(() => ({failed: 'layout'}));
+  assert.match((await startRead(c)).error, /could not/);
+  assert.equal(c.counts().job_search.failed, 1);
+  assert.equal(c.b.calls.sampled.length, 1, 'with its sample');
+  assert.deepEqual(plain(c.b.context.hyplugPageLocations.healCounts().fixes), {[FIX]: {reads: {job_search: {worked: 0, failed: 1, fellBack: 0}}}});
+});
+
+test('an ad a fix made wrong is read again with the companion\'s own places, its text too', async () => {
+  let c = null;
+  c = counted({card: true, heal: {}, took: () => (c.b.calls.builtin.length ? {fixes: {}} : USED), own: () => ({value: job('4011111111', {description: 'About the job\n\nLead the close.'})})});
+  await settle(20);
+  c.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
+  const got = (await c.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).result;
+  assert.equal(got.from_card, undefined, 'the ad itself, not its card');
+  assert.match(got.description, /Lead the close/);
+  assert.deepEqual(c.counts(), {job_ad: {worked: 1, failed: 0}});
+});
+
+test("an ad read from its card only counts as worked, and doubted, with the page's sample once a day for a HyPlug that heals", async () => {
+  const c = counted({card: true, heal: {}});
+  await settle(20);
+  c.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
+  assert.equal((await c.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).result.from_card, true);
+  assert.equal((await c.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).result.from_card, true);
+  assert.deepEqual(c.counts(), {job_ad: {worked: 2, failed: 0, doubted: 2}});
+  assert.equal(c.b.calls.sampled.length, 1, 'one sample a day');
+  assert.deepEqual(plain(c.b.context.hyplugPageLocations.healCounts().samples).map(s => [s.read, s.kind]), [['job_ad', 'failed']]);
+  // The ad was never read: a fix tried for it is not credited with the card's summary.
+  const tried = counted({card: true, heal: {}, took: () => USED});
+  await settle(20);
+  tried.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
+  assert.equal((await tried.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).result.from_card, true);
+  assert.deepEqual(plain(tried.b.context.hyplugPageLocations.healCounts().fixes), {[FIX]: {reads: {job_ad: {worked: 0, failed: 1, fellBack: 0}}}});
+  const full = counted();
+  full.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
+  await full.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'});
+  assert.deepEqual(full.counts(), {job_ad: {worked: 1, failed: 0}}, 'the ad itself: worked, nothing doubted');
 });
