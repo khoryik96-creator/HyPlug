@@ -23,7 +23,9 @@ function laidOut(width: number, height: number, parts: Record<string, Rect>) {
 
 beforeEach(() => {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const [left, top, width, height] = Object.entries(rects).find(([selector]) => this.matches(selector))?.[1] ?? [0, 0, 0, 0];
+    const [left, top, width, full] = Object.entries(rects).find(([selector]) => this.matches(selector))?.[1] ?? [0, 0, 0, 0];
+    const most = this instanceof HTMLElement ? /([\d.]+)px/.exec(this.style.maxHeight)?.[1] : undefined;
+    const height = Math.min(full, Number(most ?? Infinity)); // no higher than it may be
     return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) };
   });
 });
@@ -131,6 +133,22 @@ it("places a box again when what it says grows while it is open", () => {
   rerender(<Import says="This file could not be read as a CV." />);
   const box = screen.getByText("This file could not be read as a CV.");
   expect([box.style.top, box.style.bottom], "no room below any more").toEqual(["auto", "108px"]);
+  expect(box.style.maxHeight, "whole, not as high as the room it had").toBe("");
+});
+
+it("scrolls inside a box that is higher than any room there is, and keeps it there as it is drawn again", () => {
+  function List() {
+    const { root, open, setOpen } = usePaneBox<HTMLDivElement>();
+    return <div ref={root}><button type="button" onClick={() => { setOpen(!open); }}>Folders</button>{open && <p>All the folders</p>}</div>;
+  }
+  laidOut(1361, 480, { button: [1311, 267, 26, 26], p: [0, 0, 325, 330] });
+  const { rerender } = render(<List />);
+  fireEvent.click(screen.getByRole("button"));
+  for (let drawn = 0; drawn < 3; drawn++) {
+    const { top, bottom, maxHeight } = screen.getByText("All the folders").style;
+    expect({ top, bottom, maxHeight }).toEqual({ top: "auto", bottom: "217px", maxHeight: "199px" });
+    rerender(<List />);
+  }
 });
 
 it("opens Move to whole beside a short list, its last message's too, and shuts it on a press elsewhere", () => {

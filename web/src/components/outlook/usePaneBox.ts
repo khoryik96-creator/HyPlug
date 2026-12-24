@@ -21,9 +21,9 @@ function place(button: Element, box: HTMLElement) {
   let x = by.left + width + EDGE <= (around[0]?.right ?? 0) ? by.left : by.right - width;
   for (const { left, right } of around) x = Math.max(left + EDGE, Math.min(x, right - EDGE - width));
   const below = window.innerHeight - EDGE - by.bottom - GAP, above = by.top - GAP - TOP;
-  const up = height > below && above > below;
+  const up = height > below && above > below, room = up ? above : below;
   Object.assign(box.style, {
-    left: px(x), maxHeight: `min(22rem, ${px(up ? above : below)})`,
+    left: px(x), maxHeight: height > room - 1 ? px(room) : "", // only when it does not fit: a box with more to say is measured again
     top: up ? "auto" : px(by.bottom + GAP), bottom: up ? px(window.innerHeight - by.top + GAP) : "auto",
   });
 }

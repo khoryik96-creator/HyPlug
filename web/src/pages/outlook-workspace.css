@@ -264,7 +264,7 @@ summary.icon-action.disabled { opacity: .45; cursor: default; }
 .outlook-import.imported { color: #15803d; } /* made a while ago: the tick only, no green outline */
 .outlook-import.failed { border-color: #ef4444; color: #b91c1c; }
 .outlook-import-panel {
-  position: fixed; z-index: 30; box-sizing: border-box; width: 17.5rem; overflow: auto; display: grid; gap: .4rem; padding: .55rem .7rem;
+  position: fixed; z-index: 30; box-sizing: border-box; width: 17.5rem; max-height: 22rem; overflow: auto; display: grid; gap: .4rem; padding: .55rem .7rem;
   background: var(--surface, #fff); border: 1px solid var(--line, #ded8eb); border-radius: 10px; box-shadow: 0 8px 24px rgba(29, 21, 48, .14); font-size: .88rem;
 }
 .outlook-import-panel button { justify-self: start; }
