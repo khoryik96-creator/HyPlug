@@ -44,6 +44,11 @@ const broken = (r: Read) => Boolean(r.sampleAt) && (often(r.failed, r.worked) ||
 
 const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.";
 
+/** How often it failed: in the week, or since yesterday when only that says something is wrong. */
+const failedOften = (r: Read) => (often(r.failed, r.worked) || !often(r.recentFailed, r.recentWorked)
+  ? `${String(r.failed)} of the last ${String(r.worked + r.failed)} reads failed`
+  : `${String(r.recentFailed)} of the ${String(r.recentWorked + r.recentFailed)} reads since yesterday failed`);
+
 interface Changed { read: string; version: string; count?: Read; fixes: Fix[] }
 
 /** When it last failed, or a fix for it was last asked for. */
@@ -149,7 +154,7 @@ function ChangedRead({ changed, newest = false }: { changed: Changed; newest?: b
       </h4>
       {count && (
         <p className="small">
-          {count.failed} of the last {count.worked + count.failed} reads failed
+          {failedOften(count)}
           {count.lastFailedAt && <>, the last on {formatWhen(count.lastFailedAt)}</>}
           {count.sampleAt && <>; page sample kept <span title={formatWhen(count.sampleAt)}>{timeAgo(count.sampleAt)}</span></>}.
         </p>

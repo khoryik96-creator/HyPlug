@@ -122,9 +122,11 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     });
   });
 
-  it("shows a read that began to fail today though a week of good reads came before it", () => {
-    const read = { ...failing, worked: 200, failed: 30, recentWorked: 0, recentFailed: 30 };
-    expect(changedReads(overview([], [read])).map((c) => c.read)).toEqual(["people_search"]);
+  it("shows a read that began to fail today though a week of good reads came before it", async () => {
+    const read = { ...failing, worked: 202, failed: 30, recentWorked: 2, recentFailed: 30 };
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([], [read])));
+    renderWithClient(<LinkedInChanged latest="1.23.0" />);
+    expect(await screen.findByText(/^30 of the 32 reads since yesterday failed/)).toBeTruthy();
     expect(changedReads(overview([], [{ ...read, recentWorked: 170 }]))).toEqual([]); // one slow page among many
   });
 

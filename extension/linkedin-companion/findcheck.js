@@ -71,8 +71,10 @@
   }
 
   const words = el => compact(el?.textContent).split(' ').filter(Boolean).length;
+  // A list item holding words and nothing else is a line (LinkedIn's town of a job card is one).
+  const onlyWords = el => tag(el) === 'li' && !role(el) && !el.children.length;
   function aLine(el, most) {
-    if (BLOCKS.has(tag(el)) || BLOCK_ROLES.has(role(el)) || el.querySelector(PRESSABLE) || el.querySelector(NOT_IN_A_LINE)) return false;
+    if ((BLOCKS.has(tag(el)) && !onlyWords(el)) || BLOCK_ROLES.has(role(el)) || el.querySelector(PRESSABLE) || el.querySelector(NOT_IN_A_LINE)) return false;
     const lines = [...el.querySelectorAll('*')].filter(d => LINES.has(tag(d))).length + (LINES.has(tag(el)) ? 1 : 0);
     const n = words(el);
     return lines <= 1 && n >= 1 && n <= most;

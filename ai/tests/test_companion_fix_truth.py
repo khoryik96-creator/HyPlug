@@ -8,6 +8,7 @@ import json
 from typing import Any
 
 import pytest
+from bs4 import BeautifulSoup
 
 from hiringplug_ai.contracts import CompanionFixOutcome, CompanionFixSuggestedJob, CompanionSuggestFixJob
 from hiringplug_ai.jobs import companion_fix, companion_fix_kinds
@@ -308,3 +309,12 @@ def test_an_employers_link_is_not_the_jobs() -> None:
     got, ai = fixed(pages, keys, wrong, wrong, read="job_search")
     assert ".firm_a81" not in json.dumps([[s.root for s in p.selectors or []] for p in got.proposals])
     assert "the link to something else" in ai.calls[1][1]
+
+
+def test_a_list_item_of_words_alone_is_a_line_and_one_holding_a_card_is_not() -> None:
+    soup = BeautifulSoup(
+        "<ul><li>Shah Alam, Selangor</li><li><div>Shah Alam, Selangor</div></li></ul>", "lxml"
+    )
+    town, card = soup.find_all("li")
+    assert companion_fix_kinds.a_line(town)
+    assert not companion_fix_kinds.a_line(card)

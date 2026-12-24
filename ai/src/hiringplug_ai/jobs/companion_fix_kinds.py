@@ -108,9 +108,14 @@ def _words(el: Tag) -> int:
     return len(el.get_text(" ", strip=True).split())
 
 
+def _only_words(el: Tag) -> bool:
+    """A list item holding words and nothing else is a line (LinkedIn's town of a job card is one)."""
+    return el.name == "li" and not _role(el) and el.find(True) is None
+
+
 def a_line(el: Tag, most: int = MOST_WORDS["line"]) -> bool:
     if (
-        el.name in BLOCKS
+        (el.name in BLOCKS and not _only_words(el))
         or _role(el) in BLOCK_ROLES
         or el.select_one(PRESSABLE)
         or el.select_one(NOT_IN_A_LINE)

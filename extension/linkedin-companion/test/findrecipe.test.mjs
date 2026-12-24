@@ -172,3 +172,8 @@ test('who a card is about is its link itself, never a part drawn inside it', () 
   assert.equal(check.ok('hr.person.link', [document.querySelector('span')]), false);
   assert.equal(check.ok('hr.person.link', [document.querySelector('a > div')]), false);
 });
+
+test('a list item of words alone is a line (a job card\'s town); one that holds a card is not', () => {
+  const {HyplugCheck: check, document} = page('<body><main><ul><li>Shah Alam, Selangor</li><li><div>Shah Alam, Selangor</div></li></ul></main></body>');
+  assert.deepEqual([...document.querySelectorAll('li')].map(el => check.fits('jobs.cardLocation', el)), [true, false]);
+});
