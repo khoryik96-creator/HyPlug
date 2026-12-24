@@ -1,0 +1,56 @@
+// Bola's tutorials (1.266.0): what a step is. Bola flies, as a ball leaving
+// sparkles, to each thing a step names, says what it is, and goes on.
+import type { Permission } from "../../../api/client";
+
+export type TargetRole = "button" | "link" | "tab" | "box" | "tick" | "list" | "fold" | "setting" | "record";
+
+/**
+ * setting: a part of a Settings page, by its address there (as Settings' own search finds it); record: the first of a
+ * list, by how its address begins. The rest by their words.
+ *
+ * Something on the screen, found as a person finds it: by what it is and the
+ * words on it (its accessible name), so a tutorial needs no mark in the page.
+ * More than one name: the first that is there ("Format CV", "Format again").
+ * `near`: only inside this part of the page.
+ */
+export type Target = { role: TargetRole; name: string | readonly string[]; near?: string };
+
+export type Step = {
+  /** What Bola says there. */
+  say: string;
+  /** What Bola flies to; none: the middle of the screen. */
+  at?: Target;
+  /** Bola opens it by itself and goes on. Only for what opens something (a page, a tab, a form), never what sends, saves or deletes. */
+  press?: true;
+  /** Passed by when it is not there: some screens ask one more thing than others. */
+  maybe?: true;
+  /** The person opens a record of their choice; Bola waits for its page, then goes on. */
+  pick?: RecordKind;
+  /** The page this step leads to: passed by when it is open already. */
+  opens?: string;
+  /** Said when it is not on the page. */
+  missing?: string;
+};
+
+export type RecordKind = "candidate" | "job" | "company" | "contact";
+
+export type Tour = {
+  id: string;
+  /** As in "How to …", shown in the chat. */
+  title: string;
+  steps: Step[];
+  /** "Open the calendar": the way there without stopping to read each step, and Bola goes home by itself. */
+  quick?: true;
+};
+
+/** A tutorial as written (tours.ts): where it happens, what it answers, and who can do it. */
+export type WrittenTour = Tour & {
+  /** The record's page or the list page it happens on; none: wherever they are. */
+  on?: RecordKind | `#/${string}`;
+  /** Needed to do it (all of them). */
+  needs?: readonly Permission[];
+  /** Every group has a word (or words) in the question. */
+  words: readonly (readonly string[])[];
+  /** Any of these in the question: it asks something else. */
+  not?: readonly string[];
+};

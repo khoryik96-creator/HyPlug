@@ -1,0 +1,53 @@
+/* Bola's tutorials (1.266.0): the page dims but for what is shown, the ball
+   flies over it with sparkles, and its words stand beside. Only the words
+   can be pressed; the page underneath works as always. */
+.bola-guide {
+  position: fixed; inset: 0; z-index: 70; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: hidden; pointer-events: none;
+}
+.bola-guide-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The light: everything outside it is dimmed by its own shadow. Off a target it is out of sight, and all is dimmed a little. */
+.bola-guide-light {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; border-radius: 12px; opacity: 1;
+  box-shadow: 0 0 0 200vmax rgba(24, 18, 43, 0.22);
+  transition: box-shadow 0.25s ease, opacity 0.3s ease;
+}
+.bola-guide-light.on {
+  outline: 2px solid #9b7cf0; outline-offset: 1px;
+  box-shadow: 0 0 0 200vmax rgba(24, 18, 43, 0.4), 0 0 22px 6px rgba(139, 108, 255, 0.55);
+  animation: bola-guide-glow 1.8s ease-in-out infinite;
+}
+.bola-guide-light.off { opacity: 0; }
+@keyframes bola-guide-glow { 50% { outline-color: #ff7ad9; } }
+
+.bola-guide-ball { position: absolute; left: 0; top: 0; will-change: transform; filter: drop-shadow(0 0 12px rgba(139, 108, 255, 0.85)); }
+.bola-guide-ball .bola-orb { display: block; width: 100%; height: 100%; }
+.bola-guide-ball::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #8b6cff; opacity: 0; }
+.bola-guide-ball.pressing::after { animation: bola-guide-press 1.2s ease-out infinite; }
+@keyframes bola-guide-press { 0% { transform: scale(0.9); opacity: 0.9; } 100% { transform: scale(2.1); opacity: 0; } }
+
+.bola-guide-words {
+  position: absolute; width: min(340px, calc(100vw - 24px)); box-sizing: border-box; padding: 0.8rem 0.95rem 0.7rem; pointer-events: none; opacity: 0;
+  background: var(--surface); color: var(--text); border-radius: 16px; border: 1px solid rgba(139, 108, 255, 0.45);
+  box-shadow: 0 18px 50px rgba(30, 14, 80, 0.35); transition: opacity 0.18s ease;
+}
+.bola-guide-words.shown { opacity: 1; pointer-events: auto; }
+.bola-guide-words:not(.shown) { visibility: hidden; }
+.bola-guide-title { display: flex; justify-content: space-between; gap: 0.8rem; margin: 0 0 0.3rem; font-size: 0.78rem; color: var(--muted); }
+.bola-guide-title strong { color: #6a48d7; }
+.bola-guide-say { margin: 0; font-size: 0.95rem; line-height: 1.45; }
+.bola-guide-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 0.9rem; margin-top: 0.65rem; }
+.bola-guide-buttons > :first-child { margin-right: auto; }
+
+/* The ball is out: its place in the bar is kept, empty. */
+.bola-ball.away { visibility: hidden; }
+
+/* In the chat: what was shown, in words, to read or see again. */
+.bola-shown ol { margin: 0.3rem 0 0.5rem; padding-left: 1.2rem; }
+.bola-shown .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+.bola-show-me { margin-top: 0.45rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bola-guide-light, .bola-guide-words { transition: none; }
+  .bola-guide-light.on, .bola-guide-ball.pressing::after { animation: none; }
+}
