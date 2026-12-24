@@ -135,7 +135,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
         ...(ended.outcome ? { outcome: ended.outcome } : {}), ...(ended.reminders.length > 0 ? { reminders: ended.reminders } : {}),
       },
       // Saved with what it asks, the server names what was updated, or that the whole call is kept, when nothing was written.
-      body: asks ? notes || ended.label : body, asked: asks?.asked, attendees: joinable ? attendees : [],
+      body: asks ? notes || ended.label : body, asked: asks?.asked, attendees: joinable ? attendees : [], lost: call?.lost,
     } : null),
     send: async ({ call: sent, body: said, asked, attendees: joined }) => {
       if (asks && asked) return asks.send({ ...sent, notes: said }, asked);
@@ -148,12 +148,12 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       void queryClient.invalidateQueries({ queryKey: activityKey(subjectType, subjectId) });
       if (joinable) void queryClient.invalidateQueries({ queryKey: ["reports"] }); // the dashboards of who joined
     },
-    saved: ({ line, query = "" }, { call: sent }) => {
+    saved: ({ line, query = "" }, { call: sent, lost }) => {
       forget(); letGoCall(); letGoTyped(); // saved: not brought back, nor kept for
       if (sent.reminders?.length) void queryClient.invalidateQueries({ queryKey: ["tasks"] }); // Call back's reminder
       return {
         record: `#/${subjectType === "candidate" ? "candidates" : "contacts"}/${subjectId}`,
-        line: `${label} saved${sent.transcript ? ", with the full call (a sensitive note)" : ""}. It is under Activity.${line}`, query,
+        line: `${label} saved${sent.transcript ? ", with the full call (a sensitive note)" : ""}. It is under Activity.${line}`, query, lost,
       };
     },
   });
@@ -161,8 +161,8 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   if (!permissions.includes("notes:create")) return <p className="muted">Your role may not write notes.</p>;
   const saveOff = save.off || (!body && !asks?.toSave && !callGoesOn(busy));
   return (
-    <form ref={form} className="panel form-grid" aria-label={label} onSubmit={(e) => { e.preventDefault(); save.press(); }}>
-      <CallSaveTop label={saveLabel} disabled={saveOff} doing={save.doing} />
+    <form ref={form} className="panel form-grid" aria-label={label} {...save.form}>
+      <CallSaveTop label={saveLabel} tip={save.tip} disabled={saveOff} doing={save.doing} />
       {restored && !empty && <p className="muted small full" role="status">{RESTORED}</p>}
       {joinable && <AttendeePicker subjectType={subjectType} subjectId={subjectId} value={attendees} onChange={setAttendees} sensitive={sensitive} />}
       {dictate && (
@@ -181,7 +181,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       {asks?.fields(save.error)}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
-        <button type="submit" disabled={saveOff}>{save.doing ?? saveLabel}</button>
+        <button type="submit" title={save.tip ?? undefined} disabled={saveOff}>{save.doing ?? saveLabel}</button>
         {save.waits && <span className="muted small" role={save.ending ? "status" : undefined}>{save.waits}</span>}
       </div>
       <div ref={errorAt} className="full">{asks ? asks.problem(save.error, save.clearError) : <ErrorMessage error={save.error} />}</div>

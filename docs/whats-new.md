@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.12
+
+- Press Save while a call is still being recorded and HyPlug does the rest: the recording ends, its last words are read, the call is saved and the profile opens. You no longer press End first. Enter in a box never ends a call.
+- If nothing was heard, or the AI could not sort the notes when the full call is not kept, the page stays, says why, and Save works again. What to check: record a short call, press Save once, and see it under Activity.
+
 ## 1.261.10
 
 - Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.

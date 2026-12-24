@@ -1,7 +1,7 @@
 // Recording a call, both sides: the Record call button, with how to share the
 // call's sound behind (i) (before), the red bar with End (during), and the
 // whole call kept as a sensitive note beside the sorted boxes (after).
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { InfoIcon, LockIcon, RecordIcon, StopIcon } from "../ActionIcons";
 import { useCallShortcutKeys } from "./callShortcuts";
@@ -11,8 +11,8 @@ import type { CallRecordingState } from "./useCallRecording";
 /** How long the last minutes may take before Stop waiting is offered (a minute is read in under one, usually). */
 export const STOP_WAITING_AFTER_MS = 30 * 1000;
 
-/** A recorded call, kept whole (as a sensitive note) when keep is on. */
-export type KeptCall = { text: string; seconds: number; keep: boolean };
+/** A recorded call, kept whole (as a sensitive note) when keep is on; lost: its parts that could not be written down. */
+export type KeptCall = { text: string; seconds: number; keep: boolean; lost?: number };
 /** A recorded call's words in the call notes that are sorted before the call is saved: being recorded, or
  *  ended and waiting for Sort (kept in a draft through a reload, 1.145.0). */
 export type CallWaits = { seconds: number; words: string };
@@ -93,25 +93,16 @@ export function RecordCallButton({ onStart, starting }: { onStart: (withCallSoun
   );
 }
 
-export function RecordingBar({ state, seconds, left, lost, onEnd, onStopWaiting, saveWaits = false, callOut = null }: {
+export function RecordingBar({ state, seconds, left, lost, onEnd, onStopWaiting, saveWaits = false, savePressed = null }: {
   state: CallRecordingState; seconds: number;
   /** How much of the call is not read into words yet, in seconds. */
   left: number;
   lost: number; onEnd: () => void; onStopWaiting: () => void;
-  /** Save pressed while the call is read waits for it, then saves (a call's form, by a role that may keep the call). */
+  /** Save pressed while the call is read waits for it, then saves (a call's form). */
   saveWaits?: boolean;
-  /** Save was pressed while recording (1.126.0): brought into view, End lit red and ready to press;
-   *  then it saves, or (a whole call that may not be kept) is sorted first. */
-  callOut?: "save" | "sort" | null;
+  /** Save was pressed: the call saves by itself once it is read, or (not kept whole) once it is sorted too. */
+  savePressed?: "save" | "sort" | null;
 }) {
-  const endButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!callOut) return;
-    const end = endButton.current;
-    if (!end) return;
-    if (typeof end.scrollIntoView === "function") end.scrollIntoView({ block: "center", behavior: "smooth" });
-    end.focus({ preventScroll: true });
-  }, [callOut]);
   const finishing = state === "finishing";
   const reading = useElapsed(finishing); // the last minutes being read on the server
   const [slow, setSlow] = useState(false); // the last minutes are taking long: offer to stop waiting
@@ -125,21 +116,20 @@ export function RecordingBar({ state, seconds, left, lost, onEnd, onStopWaiting,
     lost > 0 && `${String(lost)} ${lost === 1 ? "part" : "parts"} could not be written`,
   ].filter(Boolean);
   return (
-    <div className={`recording-bar${finishing ? " reading" : ""}${callOut ? " call-out" : ""}`} role="status">
+    <div className={`recording-bar${finishing ? " reading" : ""}`} role="status">
       <span className="recording-dot" aria-hidden="true" />
       <span className="recording-what">
         <strong>{finishing ? `Reading the call… ${clock(reading)}` : `Recording · ${clock(seconds)}`}</strong>
         {notes.length > 0 && <span className="small">{notes.join(" · ")}</span>}
         {finishing && reading >= MEANWHILE_AFTER_S && (
           <span className="small">
-            You can open other pages of HyPlug meanwhile (keep this tab open){saveWaits && !callOut ? ", or press Save: it saves once the call is read" : ""}.
+            You can open other pages of HyPlug meanwhile (keep this tab open){saveWaits && !savePressed ? ", or press Save: it saves once the call is read" : ""}.
           </span>
         )}
       </span>
-      {callOut && !finishing && <span className="recording-call-out">{callOut === "save" ? "End the call to save it" : "End the call, then sort it"}</span>}
-      {callOut === "save" && finishing && <span className="recording-call-out">Saves once it is read</span>}
-      {!finishing && <button ref={endButton} type="button" className="recording-end"
-        title={callOut === "save" ? "End the call: then it is saved, the whole call kept" : "End the call: its words stay in the call notes until you sort them (or press its shortcut again)"}
+      {savePressed && finishing && <span className="recording-saves">{savePressed === "save" ? "Saves once it is read" : "Sorted and saved once it is read"}</span>}
+      {!finishing && <button type="button" className="recording-end"
+        title="End the call: its words stay in the call notes until you sort them (or press its shortcut again)"
         onClick={onEnd}><StopIcon /> End</button>}
       {finishing && slow && (
         <button type="button" className="recording-end" onClick={onStopWaiting} title="The minutes not written in yet are left out">

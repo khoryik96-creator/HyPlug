@@ -47,6 +47,7 @@ interface CallDraft extends Asked {
   notes: string;
   sensitive: boolean;
   salaryShown: boolean;
+  lost: number | undefined; // its parts that could not be written down
   transcript: string; // the whole recorded call, kept as its own sensitive note ("" for none)
   outcome?: Schemas["CallOutcome"] | null; // how it ended, on its note (1.195.0)
   reminders?: string[]; // Call back's day
@@ -115,7 +116,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     draft: (): CallDraft => {
       const outcome = canNote ? ended.outcome : null; // only an outcome tapped: its name is the note
       return { ...asked, notes: noteText || (outcome ? ended.label : ""), sensitive, salaryShown,
-        transcript: call?.keep ? call.text : "", outcome, reminders: outcome ? ended.reminders : [] };
+        transcript: call?.keep ? call.text : "", lost: call?.lost, outcome, reminders: outcome ? ended.reminders : [] };
     },
     send: async (draft: CallDraft) => {
       const problems = draft.salaryShown ? salaryProblems(draft.salary) : {};
@@ -139,7 +140,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       const keptSalary = sent && !res.salaryApplied; // a later call already set it
       const parts = [res.noteId ? "the notes" : "", res.transcriptNoteId ? "the full call (a sensitive note)" : ""].filter(Boolean);
       return {
-        record: `#/candidates/${candidate.id}`, query: keptSalary ? SALARY_KEPT : "",
+        record: `#/candidates/${candidate.id}`, lost: draft.lost, query: keptSalary ? SALARY_KEPT : "",
         line: `Screening call saved${parts.length > 0 ? `, with ${parts.join(" and ")}` : ""}. It is under Activity.`
           + (keptSalary ? " A later call already set the salary, so the profile keeps that salary." : ""),
       };
@@ -159,8 +160,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
 
   const errorAt = useSaveErrorInView(save.error);
   return (
-    <form ref={form} className="panel form-grid" aria-label="Screening call" onSubmit={(e) => { e.preventDefault(); save.press(); }}>
-      <CallSaveTop label="Save the call" disabled={save.off} doing={save.doing}><h3>Screening call</h3></CallSaveTop>
+    <form ref={form} className="panel form-grid" aria-label="Screening call" {...save.form}>
+      <CallSaveTop label="Save the call" tip={save.tip} disabled={save.off} doing={save.doing}><h3>Screening call</h3></CallSaveTop>
       <p className="full muted call-who">{formatDay(localToday())} · called by {me.data?.user.name ?? "you"}</p>
       {restored && !empty && <p className="full muted small" role="status">{RESTORED}</p>}
       {canNote && (
@@ -187,7 +188,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={set.set} patch={set.patch} errors={errors} />}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
-        <button type="submit" disabled={save.off}>{save.doing ?? "Save the call"}</button>
+        <button type="submit" title={save.tip ?? undefined} disabled={save.off}>{save.doing ?? "Save the call"}</button>
         {save.waits && <span className="muted small" role={save.ending ? "status" : undefined}>{save.waits}</span>}
       </div>
       <div ref={errorAt} className="full">

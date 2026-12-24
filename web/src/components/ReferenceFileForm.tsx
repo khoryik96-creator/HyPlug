@@ -53,7 +53,7 @@ export function ReferenceFileForm({ candidateId, beside }: { candidateId: string
   // The server's word on each field, beside it (a note too long with the referee's line says by how much).
   const errs = fieldErrors(save.error);
   return (
-    <form ref={form} className="panel form-grid" aria-label="Reference check from a file" onSubmit={(e) => { e.preventDefault(); save.press(); }}>
+    <form ref={form} className="panel form-grid" aria-label="Reference check from a file" {...save.form}>
       <p className="muted small full">
         The reference form, letter or email the referee sent. It is kept on the candidate&apos;s CV and files as a reference
         (never read as their CV), and saved as a sensitive reference check.

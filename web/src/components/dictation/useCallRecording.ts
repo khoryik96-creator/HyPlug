@@ -60,11 +60,11 @@ export function canRecordCall(): boolean {
 
 /**
  * onText gets each minute's words, in the call's order (true back: the call
- * is as long as it may be, end it); onDone the call's length in seconds once
- * the last minute is written in. shortcut: whether the companion's shortcut
+ * is as long as it may be, end it); onDone the call's length in seconds, and
+ * how many pieces could not be read, once the last minute is written in. shortcut: whether the companion's shortcut
  * may record here now (where Record call is offered), and what to do first.
  */
-export function useCallRecording(onText: (text: string) => boolean | undefined, onDone: (seconds: number) => void,
+export function useCallRecording(onText: (text: string) => boolean | undefined, onDone: (seconds: number, lost: number) => void,
   shortcut?: { offered: boolean; before?: () => void }) {
   const [state, setState] = useState<CallRecordingState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -116,7 +116,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     if (p.ending && p.next === p.sent && p.late.size === 0 && !gone.current) {
       p.ending = false;
       setState("idle");
-      handlers.current.onDone(p.seconds);
+      handlers.current.onDone(p.seconds, p.lost);
     }
     return full;
   };
@@ -164,7 +164,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       } else {
         p.texts.set(index, ""); // the rest of the call still comes in
         p.unread.delete(index);
-        if (shown() && blob.size > 0) setLost((n) => n + 1);
+        if (shown() && blob.size > 0) { p.lost += 1; setLost(p.lost); }
       }
     } finally {
       p.pending -= 1;
@@ -186,7 +186,8 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     for (const i of [...p.late, ...Array.from({ length: Math.max(0, p.sent - p.next) }, (_, k) => p.next + k)]) {
       if (!p.texts.has(i)) { p.texts.set(i, ""); missed += 1; }
     }
-    if (missed > 0) setLost((n) => n + missed);
+    p.lost += missed;
+    setLost(p.lost);
     flush();
   };
 
