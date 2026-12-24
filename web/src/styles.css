@@ -103,7 +103,6 @@ td.bar-col .bar { height: 0.9rem; border-radius: 4px; }
 .fit-reasons { list-style: none; padding: 0; margin: 0.25rem 0; }
 .fit-reasons li { padding: 0.25rem 0 0.25rem 0.5rem; border-left: 3px solid #e5e7eb; margin: 0.25rem 0; }
 .fit-reasons li.met { border-color: #22c55e; } .fit-reasons li.partly { border-color: #f59e0b; } .fit-reasons li.missing { border-color: #ef4444; }
-.application-fit { margin: 0.25rem 0 0.5rem 1rem; }
 .fit-panel { border: 1px solid #e5e7eb; border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .fit-panel h4 { margin: 0; }
 .privacy-requests { list-style: none; padding: 0; } .privacy-requests li { padding: 0.25rem 0; border-top: 1px solid #e5e7eb; }
@@ -799,7 +798,6 @@ fieldset.invoicing .check { display: block; }
 .btn-icon svg { width: 1rem; height: 1rem; flex: none; }
 .doc-btn.good { color: #15803d; }
 .doc-btn.good:hover { border-color: #15803d; color: #166534; background: #f0fdf4; }
-.offer-actions { flex-wrap: wrap; gap: 0.4rem; }
 .doc-btn.danger { color: #b91c1c; }
 .doc-btn.danger:hover { border-color: #b91c1c; color: #b91c1c; }
 
@@ -827,18 +825,53 @@ fieldset.invoicing .check { display: block; }
 .doc-btn:disabled:hover { border-color: var(--border, #d0d7de); color: inherit; }
 
 /* A candidate's jobs: one card each. */
-.app-cards { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.75rem; }
-.app-card { border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 0.9rem; background: #fff; display: grid; gap: 0.6rem; }
-.app-card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.4rem 1rem; align-items: center; }
-.app-card-title { display: flex; flex-direction: column; min-width: 0; }
-.app-card-title a { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-card-stage { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
-.app-card-actions { display: flex; gap: 0.4rem; align-items: center; }
+.app-cards { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.app-card { border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 0.9rem; background: #fff; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+/* The first row: what and where, the fit, the stage, then every lone button in one line, which goes under the title as a whole when there is no room beside it. */
+.app-card-head { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+.app-card-title { flex: 1 1 11rem; display: flex; flex-direction: column; min-width: 0; }
+.app-card-title > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-card-title a { font-weight: 650; }
+.app-card-stage, .app-card-head .application-fit { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
+.app-card-stage .badge.interview { margin: 0; border: 0; padding: 0.1rem 0.6rem; } /* not the .interview box */
+.app-card-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .app-card-actions select { font-size: 0.85rem; padding: 0.3rem 1.8rem 0.3rem 0.6rem; min-width: 8rem; }
-.app-card-body { display: grid; gap: 0.5rem; }
+/* A place in the card's rows a part of it puts its button in (Place.tsx), and one kept free for an icon. */
+.part-place { display: contents; }
+.icon-place { width: 36px; height: 36px; }
+.app-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 .app-card-body:empty { display: none; }
-.app-card-body .application-fit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
-@media (max-width: 640px) { .app-card-head { grid-template-columns: 1fr; } .app-card-stage { align-items: flex-start; flex-direction: row; } }
+.app-card-body :is(p, .panel, .interviews, .interview, .interview-compose, .placement-form) { margin: 0; }
+.app-card-body .interviews { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.app-card-body .interview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+.interview-with { gap: 0.2rem 0.75rem; }
+.interview-with .doc-btn { min-height: 0; }
+/* The offer: its figure and its buttons on one line, what else there is to say after them or right under. */
+.offers { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+.offer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
+.offer > * { min-width: 0; }
+.offer-text { max-width: calc(100% - 36px - 0.6rem); font-size: 0.93rem; } /* the pencil stays beside it */
+@container (min-width: 24rem) { /* and Record placement */
+  .offer:has(> .part-place > button):not(:has(> .doc-btn, > .offer-answer)) > .offer-text { max-width: calc(100% - 12.5rem); }
+}
+.offer-answer, .offer-decision { display: flex; align-items: center; gap: 0.4rem; }
+.offer-decision input { flex: 0 1 14rem; min-width: 0; }
+.offer-decision button { flex: none; }
+.offer > :is(form, .error) { flex-basis: 100%; }
+@container (max-width: 24rem) { /* a phone: more than the pencil stands together under it */
+  .offer:has(> .doc-btn, > .offer-answer, > .part-place > button) > .offer-text { max-width: none; flex-basis: 100%; }
+  .offer > .icon-place { display: none; }
+  .offer > .offer-decision { flex-wrap: wrap; }
+  .offer-decision > input { flex-basis: 100%; }
+}
+@media (max-width: 640px) {
+  .app-card-head { gap: 0.4rem 0.6rem; }
+  .app-card-title { flex-basis: 8rem; }
+  .app-card-title a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .app-card-head:has(.application-fit) .app-card-stage { flex-flow: row wrap; gap: 0.15rem 0.5rem; }
+  .app-card-actions > select { flex: 1 1 6rem; min-width: 6rem; }
+  .app-card-actions > .close-form { flex-basis: 100%; }
+}
 
 /* A placement on a candidate's job. */
 .placement-box { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 0.9rem 1rem; display: grid; gap: 0.9rem; }

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.13
+
+- A job on a candidate's Jobs tab is much shorter: its buttons stand together beside "Move to…", and the offer is one line with its pencil and Record placement.
+- To check: open somebody at Offer and somebody at an interview. Every button is still there and does what it did; forms open under the row they belong to.
+
 ## 1.261.10
 
 - Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.

@@ -10,13 +10,14 @@ import { EmailComposer } from "./EmailComposer";
 import { ErrorMessage } from "./ErrorMessage";
 import { InterviewForm } from "./InterviewForm";
 import { InterviewInvitation } from "./InterviewInvitation";
+import { IconPlace, InPlace, type Place } from "./Place";
 import { ServiceMark } from "./calendar/Composer";
 import { joinOf, SHORT_LABEL, TEAMS_LOCATION } from "./calendar/meeting";
 
 type Interview = Schemas["Interview"];
 
-/** An application's interviews, with scheduling for those who may. */
-export function ApplicationInterviews({ applicationId, candidateId, candidateName, closed, permissions }: { applicationId: string; candidateId?: string; candidateName?: string; closed: boolean; permissions: Permission[] }) {
+/** An application's interviews, with scheduling for those who may. buttonAt: the card's place for Schedule interview. */
+export function ApplicationInterviews({ applicationId, candidateId, candidateName, closed, permissions, buttonAt }: { applicationId: string; candidateId?: string; candidateName?: string; closed: boolean; permissions: Permission[]; buttonAt?: Place }) {
   const [scheduling, setScheduling] = useState(false);
   const list = useQuery({
     queryKey: applicationInterviewsKey(applicationId),
@@ -24,14 +25,20 @@ export function ApplicationInterviews({ applicationId, candidateId, candidateNam
   });
   const canSchedule = permissions.includes("interviews:schedule");
   return (
-    <div className="interviews">
-      <ErrorMessage error={list.error} />
-      {list.data?.map((iv) => <InterviewItem key={iv.id} interview={iv} permissions={permissions} />)}
-      {canSchedule && !closed && !scheduling && (
-        <IconButton label="Schedule interview" icon={<CalendarPlusIcon />} onClick={() => { setScheduling(true); }} />
+    <>
+      {canSchedule && !closed && (
+        <InPlace at={buttonAt}>
+          {scheduling ? <IconPlace /> : <IconButton label="Schedule interview" icon={<CalendarPlusIcon />} onClick={() => { setScheduling(true); }} />}
+        </InPlace>
       )}
-      {scheduling && <InterviewForm applicationId={applicationId} candidateId={candidateId} candidateName={candidateName} permissions={permissions} onDone={() => { setScheduling(false); }} />}
-    </div>
+      {(list.error || scheduling || (list.data?.length ?? 0) > 0) && (
+        <div className="interviews">
+          <ErrorMessage error={list.error} />
+          {list.data?.map((iv) => <InterviewItem key={iv.id} interview={iv} permissions={permissions} />)}
+          {scheduling && <InterviewForm applicationId={applicationId} candidateId={candidateId} candidateName={candidateName} permissions={permissions} onDone={() => { setScheduling(false); }} />}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -40,6 +47,7 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [beside, setBeside] = useState<HTMLElement | null>(null); // after its text: the invitation's and the feedback's buttons
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: interviewsKey });
@@ -68,7 +76,7 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
             {join ? <> · <a className="join-link" href={join.url} target="_blank" rel="noreferrer"><ServiceMark service={join.service} /> Join {SHORT_LABEL[join.service]}</a></>
               : iv.location && <> · {link ? <a href={iv.location} target="_blank" rel="noreferrer">join</a> : place}</>}
           </div>
-          <div className="muted">With {iv.interviewers.map((p) => p.name).join(", ")}</div>
+          <div className="row interview-with"><span className="muted">With {iv.interviewers.map((p) => p.name).join(", ")}</span><div className="part-place" ref={setBeside} /></div>
           {iv.outlookChangedAt && <div className="small muted">Changed in Outlook {formatWhen(iv.outlookChangedAt)}</div>}
         </div>
         <IconActions label={`${iv.title}: actions`}>
@@ -88,7 +96,7 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
         </IconActions>
       </div>
       <ErrorMessage error={setStatus.error} />
-      {(canSchedule || onPanel) && permissions.includes("calendars:use") && <InterviewInvitation interview={iv} />}
+      {(canSchedule || onPanel) && permissions.includes("calendars:use") && <InterviewInvitation interview={iv} buttonAt={beside} />}
       {emailing && (
         <EmailComposer permissions={permissions} candidateId={iv.candidateId} applicationId={iv.applicationId} interviewId={iv.id} template="Interview invitation"
           canManageTemplates={permissions.includes("emails.templates:manage")}
@@ -100,13 +108,13 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
       ))}
       {iv.feedbackHidden > 0 && <p className="muted">{iv.feedbackHidden} interviewer(s) gave feedback; you will see it once you give yours.</p>}
       {onPanel && permissions.includes("interviews:feedback") && iv.status !== "cancelled" && (iv.myFeedbackDue || mine) && (
-        <FeedbackForm interview={iv} current={mine} onSaved={refresh} />
+        <FeedbackForm interview={iv} current={mine} onSaved={refresh} buttonAt={beside} />
       )}
     </article>
   );
 }
 
-function FeedbackForm({ interview, current, onSaved }: { interview: Interview; current: Interview["feedback"][number] | undefined; onSaved: () => Promise<void> }) {
+function FeedbackForm({ interview, current, onSaved, buttonAt }: { interview: Interview; current: Interview["feedback"][number] | undefined; onSaved: () => Promise<void>; buttonAt: Place }) {
   const [open, setOpen] = useState(!current);
   const [recommendation, setRecommendation] = useState<Schemas["Recommendation"] | "">(current?.recommendation ?? "");
   const [comments, setComments] = useState(current?.comments ?? "");
@@ -122,7 +130,7 @@ function FeedbackForm({ interview, current, onSaved }: { interview: Interview; c
       setOpen(false);
     },
   });
-  if (!open) return <button type="button" className="doc-btn" onClick={() => { setOpen(true); }}><EditIcon /> Edit my feedback</button>;
+  if (!open) return <InPlace at={buttonAt}><button type="button" className="doc-btn" onClick={() => { setOpen(true); }}><EditIcon /> Edit my feedback</button></InPlace>;
   return (
     <form className="feedback" aria-label="Your feedback" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <fieldset className="row">

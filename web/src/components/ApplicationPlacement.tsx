@@ -6,6 +6,7 @@ import { applicationPlacementKey } from "../api/keys";
 import { PAY_PERIOD, PLACEMENT_JOB_TYPE, PLACEMENT_STATUS, REPLACEMENT, formatDay, formatMoney } from "../labels";
 import { EditIcon, IconButton } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { InPlace, type Place } from "./Place";
 import { PlacementForm } from "./PlacementForm";
 import { PlacementInvoice } from "./PlacementInvoicing";
 import { billingTimeline, feeNote, invoiceBadge, monthsLong, todayISO, trimZeros } from "./placementTimeline";
@@ -41,8 +42,8 @@ export function useApplicationPlacement(applicationId: string, enabled: boolean)
   return { ...full, data };
 }
 
-/** An application's placement, or recording one (offer and placed stages). */
-export function ApplicationPlacement({ applicationId, stage, permissions }: { applicationId: string; stage: string; permissions: Permission[] }) {
+/** An application's placement, or recording one (offer and placed stages). buttonAt: the card's place for Record placement. */
+export function ApplicationPlacement({ applicationId, stage, permissions, buttonAt }: { applicationId: string; stage: string; permissions: Permission[]; buttonAt?: Place }) {
   const [editing, setEditing] = useState(false);
   const canManage = permissions.includes("placements:manage");
   const list = useApplicationPlacement(applicationId, stage === "offer" || stage === "placed");
@@ -53,12 +54,12 @@ export function ApplicationPlacement({ applicationId, stage, permissions }: { ap
   }
   if (!placement) {
     return (
-      <div className="placement">
+      <>
         <ErrorMessage error={list.error} />
         {canManage && list.isSuccess && (
-          <button type="button" className="small-button" onClick={() => { setEditing(true); }}>Record placement</button>
+          <InPlace at={buttonAt}><button type="button" className="small-button" onClick={() => { setEditing(true); }}>Record placement</button></InPlace>
         )}
-      </div>
+      </>
     );
   }
   return <PlacementCard p={placement} permissions={permissions} onEdit={canManage ? () => { setEditing(true); } : undefined} />;

@@ -1,0 +1,65 @@
+import { type ReactNode, useState } from "react";
+
+import type { Application, Permission, Schemas } from "../api/client";
+import { CLOSE_REASON } from "../labels";
+import { IconButton, MailIcon } from "./ActionIcons";
+import { MoveMenu, timeInStage } from "./ApplicationCard";
+import { ApplicationPlacement } from "./ApplicationPlacement";
+import { ApplicationFit } from "./Fit";
+import { ApplicationInterviews } from "./Interviews";
+import { ApplicationOffers, useApplicationOffers } from "./Offers";
+import { type Column, stageLabel } from "./stages/columns";
+import type { MoveRequest } from "./useMoveApplication";
+
+/**
+ * One job a candidate is on. All its lone buttons stand in the first row, in the order of the places
+ * there, whichever part loads first; under it only what a part has to tell, its forms and its errors.
+ */
+export function CandidateJobCard({ app: a, columns, cats, candidateName, canUpdate, permissions, moving, onMove, onEmail, children }: {
+  app: Application; columns?: Column[]; cats?: Schemas["StageCategory"][]; candidateName?: string; canUpdate: boolean; permissions: Permission[];
+  moving: boolean; onMove: (m: MoveRequest) => void; onEmail: () => void;
+  /** What a move asks first, right under the first row. */
+  children?: ReactNode;
+}) {
+  const [fitAt, setFitAt] = useState<HTMLElement | null>(null);
+  const [scoreAt, setScoreAt] = useState<HTMLElement | null>(null);
+  const [offerAt, setOfferAt] = useState<HTMLElement | null>(null);
+  const [scheduleAt, setScheduleAt] = useState<HTMLElement | null>(null);
+  const [rowEnd, setRowEnd] = useState<HTMLElement | null>(null);
+  const [offerEnd, setOfferEnd] = useState<HTMLElement | null>(null);
+  // Record placement ends the offer's line; with no offer, the first row (once that is known, so it never moves).
+  const offers = useApplicationOffers(a.id, a.stage, permissions.includes("offers:read"));
+  const recordAt = offers.current ? offerEnd : offers.loading ? null : rowEnd;
+  return (
+    <li className="app-card">
+      <div className="app-card-head">
+        <div className="app-card-title">
+          <a href={`#/jobs/${a.jobId}`}>{a.jobTitle}</a>
+          <span className="muted small">{a.companyName}</span>
+        </div>
+        <div className="part-place" ref={setFitAt} />
+        <div className="app-card-stage">
+          <span className={`badge ${a.stage}`}>{stageLabel(a, columns, cats)}</span>
+          <span className="muted small">{a.reason ? CLOSE_REASON[a.reason] : `${timeInStage(a)} in this stage`}</span>
+        </div>
+        <div className="app-card-actions">
+          {canUpdate && <MoveMenu app={a} busy={moving} onMove={onMove} columns={columns} />}
+          {permissions.includes("emails:send") && <IconButton label="Email client" icon={<MailIcon />} onClick={onEmail} />}
+          <div className="part-place" ref={setScoreAt} />
+          <div className="part-place" ref={setOfferAt} />
+          <div className="part-place" ref={setScheduleAt} />
+          <div className="part-place" ref={setRowEnd} />
+        </div>
+      </div>
+      {children}
+      <div className="app-card-body">
+        {permissions.includes("matching:read") && <ApplicationFit applicationId={a.id} permissions={permissions} badgeAt={fitAt} buttonAt={scoreAt} />}
+        {permissions.includes("offers:read") && <ApplicationOffers applicationId={a.id} stage={a.stage} permissions={permissions} buttonAt={offerAt} endRef={setOfferEnd} />}
+        {permissions.includes("placements:read") && <ApplicationPlacement applicationId={a.id} stage={a.stage} permissions={permissions} buttonAt={recordAt} />}
+        {permissions.includes("interviews:read") && (
+          <ApplicationInterviews applicationId={a.id} candidateId={a.candidateId} candidateName={candidateName} closed={["rejected", "withdrawn", "placed"].includes(a.stage)} permissions={permissions} buttonAt={scheduleAt} />
+        )}
+      </div>
+    </li>
+  );
+}
