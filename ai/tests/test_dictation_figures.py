@@ -46,6 +46,17 @@ from hiringplug_ai.dictation.figures import figures
         ("between us. One hundred and fifty thousand", "between us. 150,000"),
         ("between jobs, one hundred and twenty thousand", "between jobs, 120,000"),
         ("two thousand and five hundred", "2,500"),
+        # A unit straight after a thousand is hundreds here, never 3,005.
+        ("My salary is three thousand five.", "My salary is 3,500."),
+        ("six thousand two a month", "6,200 a month"),
+        ("They offered four thousand eight but I said no", "They offered 4,800 but I said no"),
+        ("as high as one thousand five?", "as high as 1,500?"),
+        ("twenty two thousand five.", "22,500."),
+        ("only a thousand five", "only 1,500"),
+        ("between three thousand and four thousand five", "between 3,000 and 4,500"),
+        ("two million five", "2,500,000"),
+        ("two thousand seven a month", "2,700 a month"),  # so not a year
+        ("eight thousand and five", "8,005"),
     ],
 )
 def test_a_number_said_in_words_is_written_as_figures(said: str, written: str) -> None:
@@ -76,6 +87,14 @@ def test_a_number_said_in_words_is_written_as_figures(said: str, written: str) -
         "one hundred and fifty two hundred",  # 150, then 200: never 5,200
         "at one point five of us left",
         "half a million",
+        # 1,500 to 2,000; 8,000 and five months; 8,500 or 8,600; a year; 100,500 or 105,000.
+        "a thousand five to two thousand",
+        "eight thousand five months",
+        "eight thousand five or six hundred",
+        "eight thousand five, six hundred",
+        "three thousand five and four thousand six",
+        "since two thousand seven.",
+        "one hundred thousand five",
         "someone attended and often",
         "8 thousand, RM 8,500, 26 hundred",
         "",
@@ -83,6 +102,21 @@ def test_a_number_said_in_words_is_written_as_figures(said: str, written: str) -
 )
 def test_what_is_not_surely_one_number_stays_as_said(said: str) -> None:
     assert figures(said) == said
+
+
+@pytest.mark.parametrize(
+    ("its_own", "written"),
+    [
+        ("My salary now is 3,005.", "My salary now is three thousand five."),
+        ("My salary now is 3,0005", "My salary now is three thousand five"),
+        ("RM3,005 or RM 24,008 a month", "RM three thousand five or RM twenty four thousand eight a month"),
+        ("$4,008 a month", "four thousand eight dollars a month"),
+        ("$4,008 Singapore dollars", "four thousand eight Singapore dollars"),
+        ("3,050, 100,005, 1,250,005, 3,005.50 and 3005", "3,050, 100,005, 1,250,005, 3,005.50 and 3005"),
+    ],
+)
+def test_the_readers_own_3005_goes_back_to_the_words(its_own: str, written: str) -> None:
+    assert figures(its_own) == written
 
 
 def test_a_misheard_ringgit_is_put_right_and_never_added() -> None:
@@ -110,3 +144,5 @@ def test_a_number_the_piece_was_cut_in_stays_in_words() -> None:
     # Cut at a pause (the usual cut), or with words after it: the number is whole.
     assert figures("I asked for twenty six thousand.") == "I asked for 26,000."
     assert figures("Fifteen thousand is fine", cut_end=True) == "15,000 is fine"
+    # "three thousand five | hundred" too.
+    assert figures("I asked for three thousand five", cut_end=True) == "I asked for three thousand five"

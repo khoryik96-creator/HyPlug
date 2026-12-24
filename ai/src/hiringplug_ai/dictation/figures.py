@@ -3,6 +3,11 @@ three hundred and forty" as "26,340", "thirty four point six" as "34.6". The
 fast reader (parakeet.py) often writes them as they were said, where Whisper
 writes figures, and a salary is read (and hidden from the AI) best as one.
 
+A unit said straight after a thousand is hundreds here: "three thousand five"
+is 3,500. It is written so only where the number surely ends there ("three
+thousand five a month"), else left in words; 3,005 it never is, so the reader's
+own "3,005" goes back to the words.
+
 Only what is surely one number is changed. Left as said: numbers under ten,
 years said in pairs ("twenty twenty six"), times and digits read out ("ten
 thirty", "zero one two"), a range whose thousand is said once ("fifteen to
@@ -29,6 +34,8 @@ TENS = _from(2, "twenty thirty forty fifty sixty seventy eighty ninety", 10)
 SCALES = {"thousand": 1000, "million": 1_000_000, "billion": 1_000_000_000}
 DIGITS = {"zero": 0, "oh": 0, **UNITS}
 NUMBERS = {*UNITS, *TEENS, *TENS, *SCALES, "hundred", "zero"}
+_WORDS = {n: w for w, n in {**UNITS, **TEENS, **TENS}.items()}
+_WORDS |= {tens + n: f"{ten} {unit}" for ten, tens in TENS.items() for unit, n in UNITS.items()}
 # What may stand inside a number, never at its ends.
 INSIDE = {"and", "point", "oh"}
 MILLION = 1_000_000
@@ -45,6 +52,22 @@ _RANGE = re.compile(r"(?:[ \t]+(?:to|or)[ \t]+|[ \t]*[-,\u2013][ \t]*)", re.IGNO
 # Before the first number of "between … and …" (a currency may come first).
 _BETWEEN = re.compile(r"\bbetween[ \t]+(?:[A-Za-z]+[ \t]+)?$", re.IGNORECASE)
 _AND = re.compile(r"\band\b", re.IGNORECASE)
+# "three thousand five" with "hundred" after it, "two million five" with "hundred thousand".
+_HUNDREDS = {
+    "thousand": ("hundred",),
+    "million": ("hundred", "thousand"),
+    "billion": ("hundred", "million"),
+}
+# What follows where it surely ends there, not "eight thousand five months":
+# what pay is said with, or a mark, the end or a small word (not enough after
+# "two thousand five", which may be a year).
+_PAY = re.compile(
+    r"[ \t]+(?:(?:a|per|every|each)[ \t]+month|monthly|sebulan|ringgit|dollars?|basic|gross|nett?)\b",
+    re.IGNORECASE,
+)
+_ENDS = re.compile(r"[ \t]*(?:[.,;:?!](?!\d)|$)|[ \t]+(?:only|now|already|but|lah?)\b", re.IGNORECASE)
+# "three thousand five" as the reader itself writes it at times: "3,005", "3,0005".
+_ITS_OWN = re.compile(r"(?<![\d.,])(\$|RM ?|)([1-9]\d?),00?0([1-9])(?!\d|[.,]\d)")
 # How it writes a ringgit it does not know: none of them a word, and an "RN"
 # only before a figure as large as pay.
 _RINGGIT = re.compile(r"\b(r)ing(?:gi|git|got|gut|gid|it|ot)\b", re.IGNORECASE)
@@ -71,6 +94,8 @@ def figures(text: str, *, cut_start: bool = False, cut_end: bool = False) -> str
     on in the piece before or after it (left in words, both halves read right)."""
     runs = _runs(text)
     for run, after in itertools.zip_longest(runs, runs[1:]):
+        if _hundreds_left_out(text, run, after):
+            run.words.extend(_HUNDREDS[run.words[-2]])
         if not _apart(text, run):
             both_ends = _between(text, run, after)
             run.figure = _both(run.words) if both_ends else _figure(run.words)
@@ -79,10 +104,34 @@ def figures(text: str, *, cut_start: bool = False, cut_end: bool = False) -> str
     if runs and cut_end and not _WORD.search(text[runs[-1].end :]):
         runs[-1].figure = None
     _ranges(text, runs)
-    for run in reversed(runs):
-        if run.figure is not None:
-            text = text[: run.start] + run.figure + text[run.end :]
+    written = [(run.start, run.end, run.figure) for run in runs if run.figure is not None]
+    written += [(own.start(), own.end(), _in_words(text, own)) for own in _ITS_OWN.finditer(text)]
+    for start, end, as_figure in sorted(written, reverse=True):
+        text = text[:start] + as_figure + text[end:]
     return _RM.sub("RM", _RINGGIT.sub(r"\1inggit", text))
+
+
+def _hundreds_left_out(text: str, run: _Run, after: _Run | None) -> bool:
+    """Whether the run ends as "three thousand five" does, and surely says
+    3,500: not "one hundred thousand five" nor "eight thousand five, six hundred"."""
+    *before, scale, unit = ["", *run.words]
+    if scale not in SCALES or unit not in UNITS or "hundred" in before:
+        return False
+    if after is not None and _RANGE.fullmatch(text, run.end, after.start):
+        return False
+    if _PAY.match(text, run.end):
+        return True
+    year = run.words[:2] == ["two", "thousand"]
+    return not year and _ENDS.match(text, run.end) is not None
+
+
+def _in_words(text: str, own: re.Match[str]) -> str:
+    """The reader's own "3,005" as it was said, "three thousand five"."""
+    currency, thousands, unit = own.groups()
+    said = f"{_WORDS[int(thousands)]} thousand {_WORDS[int(unit)]}"
+    if currency == "$":
+        return said if "dollar" in text[own.end() : own.end() + 20].lower() else f"{said} dollars"
+    return f"RM {said}" if currency else said
 
 
 def _apart(text: str, run: _Run) -> bool:
@@ -197,11 +246,14 @@ def _decimal(words: Sequence[str], *, k: bool) -> str | None:
 
 
 def _whole(words: Sequence[str]) -> int | None:
-    """The whole number words say, all of them; None when they are not one number."""
+    """The whole number words say, all of them; None when they are not one
+    number, or not surely which ("three thousand five")."""
     total, i, last = 0, 0, 10**12
     while i < len(words):
         if total and words[i] == "and":
             i += 1
+        elif total and len(words) == i + 1 and words[i] in UNITS:
+            return None
         got = _below_thousand(words, i)
         if got is None:
             return None
