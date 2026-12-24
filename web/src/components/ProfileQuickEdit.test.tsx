@@ -114,7 +114,7 @@ describe("editing a profile's lists in place", () => {
   });
 });
 
-describe("tags (1.260.2)", () => {
+describe("tags (1.261.1)", () => {
   const typed = (value: string) => {
     fireEvent.change(screen.getByLabelText("A new tag, or one used before"), { target: { value } });
     fireEvent.keyDown(screen.getByLabelText("A new tag, or one used before"), { key: "Enter" });
@@ -149,7 +149,7 @@ describe("tags (1.260.2)", () => {
   });
 });
 
-describe("the source (1.260.2)", () => {
+describe("the source (1.261.1)", () => {
   it("is picked from Settings' list, or cleared, and saved at once", async () => {
     const patch = server();
     const { rerender } = renderWithClient(<QuickSource candidate={testCandidate({ version: 4, source: null })} canEdit />);
@@ -191,6 +191,10 @@ describe("industries", () => {
     await open("Add an industry");
     fireEvent.change(screen.getByLabelText("Find industries"), { target: { value: "sap" } });
     expect(optionsIn("All industries"), "SAP is one of its other words").toEqual(["Information Technology & Services / Tech – ERP/CRM/HCM/Application"]);
+    for (const value of ["fsi banking", "FSI - Banking", "services/fsi", "FSI – Banking"]) {
+      fireEvent.change(screen.getByLabelText("Find industries"), { target: { value } });
+      expect(optionsIn("All industries"), `${value}: whatever the dash`).toEqual(["Financial Services / FSI – Banking"]);
+    }
     fireEvent.change(screen.getByLabelText("Find industries"), { target: { value: "bank" } });
     fireEvent.click(screen.getByRole("button", { name: "Financial Services / FSI – Banking" }));
     await waitFor(() => {
@@ -199,7 +203,7 @@ describe("industries", () => {
     expect(timesAsked(), "no employer: nothing to suggest").toBe(0);
   });
 
-  it("makes another one the current one by pressing its name (1.260.2)", async () => {
+  it("makes another one the current one by pressing its name (1.261.1)", async () => {
     const patch = server();
     renderWithClient(<QuickIndustries canEdit candidate={candidate({ industrySelections: { catalogueVersion: 1, ids: ["industry_banking", "industry_education"], primaryId: "industry_education" } })} />);
     const name = await screen.findByRole("button", { name: "Make Financial Services / FSI – Banking the current industry" });
@@ -213,7 +217,7 @@ describe("industries", () => {
     });
   });
 
-  it("suggests their employer's as a dashed chip saying where it comes from, and adds it as the current one (1.260.2)", async () => {
+  it("suggests their employer's as a dashed chip saying where it comes from, and adds it as the current one (1.261.1)", async () => {
     const patch = server({ suggestion: ok(theirs()) });
     const { rerender } = renderWithClient(<QuickIndustries candidate={candidate()} canEdit />);
     const chip = await screen.findByRole("button", { name: suggested });

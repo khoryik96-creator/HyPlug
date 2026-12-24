@@ -1,5 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { useCalmRemovals } from "./calmRemovals";
 import { useUsedValues } from "./useUsedValues";
 
 /** The longest tag the API takes. */
@@ -22,6 +23,7 @@ export function LabelInput({ value, onChange, children }: { value: string[]; onC
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const open = at !== null;
+  const calm = useCalmRemovals();
   const add = (labels: string[]) => {
     const all = [...value];
     for (const label of labels.map(clean)) if (label !== "" && !has(all, label)) all.push(label);
@@ -45,7 +47,7 @@ export function LabelInput({ value, onChange, children }: { value: string[]; onC
     stops[stops.findIndex((s) => s === e.target) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
   };
   return (
-    <div className="quick-edit label-input">
+    <div className="quick-edit label-input" onClickCapture={calm}>
       {value.map((v) => (
         <span key={v} className="chip">{v}
           <button type="button" className="chip-x" aria-label={`Remove ${v}`} onClick={() => { onChange(value.filter((x) => x !== v)); }}>×</button>

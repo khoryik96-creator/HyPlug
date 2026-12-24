@@ -5,9 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { api, type Candidate, unwrap } from "../api/client";
+import { useCalmRemovals } from "./calmRemovals";
 import { ErrorMessage } from "./ErrorMessage";
 import { FavDropdown } from "./FavDropdown";
 import { useFavourites } from "./favourites";
+import { sameBody } from "./forms";
 import { type Category, categoryLabel, IndustrySummary, useIndustries } from "./IndustryPicker";
 import { Chips, LabelInput } from "./LabelInput";
 import { useCandidateUpdate } from "./useCandidateUpdate";
@@ -22,8 +24,8 @@ function useQuickSave(candidate: Candidate) {
     const t = window.setTimeout(() => { setSaved(0); }, 2400);
     return () => { window.clearTimeout(t); };
   }, [saved]);
-  const mutate = (change: Parameters<typeof save.mutate>[0], then: { saved?: (version: number) => void; failed?: () => void } = {}) => {
-    save.mutate(change, { onSuccess: (updated) => { setSaved(Date.now()); then.saved?.(updated.version); }, onError: () => { then.failed?.(); } });
+  const mutate = (change: Parameters<typeof save.mutate>[0], then: { saved?: (updated: Candidate) => void; failed?: () => void } = {}) => {
+    save.mutate(change, { onSuccess: (updated) => { setSaved(Date.now()); then.saved?.(updated); }, onError: () => { then.failed?.(); } });
   };
   const status = <>
     {saved > 0 && <span key={saved} className="quick-saved" role="status">✓ Saved</span>}
@@ -54,6 +56,7 @@ export function QuickWords({ candidate, canEdit, field }: { candidate: Candidate
   const fs = useFieldSettings();
   const favs = useFavourites();
   const save = useQuickSave(candidate);
+  const calm = useCalmRemovals();
   const words = candidate[field];
   if (!canEdit) return <Chips labels={words} />;
   const meta = field === "skills"
@@ -62,7 +65,7 @@ export function QuickWords({ candidate, canEdit, field }: { candidate: Candidate
   const has = (w: string) => words.some((x) => x.toLowerCase() === w.toLowerCase());
   const left = fs.options(meta.list).map((o) => o.label).filter((w) => !has(w));
   return (
-    <div className="quick-edit">
+    <div className="quick-edit" onClickCapture={calm}>
       {words.map((w) => (
         <span key={w} className="chip">{w}
           <button type="button" className="chip-x" aria-label={`Remove ${w}`} disabled={save.busy}
@@ -81,17 +84,26 @@ export function QuickWords({ candidate, canEdit, field }: { candidate: Candidate
   );
 }
 
+/** One change of tags: only what is added and taken off, so that a colleague's tags are never touched. */
+type Step = { add: string[]; off: string[] };
+const after = (tags: string[], steps: Step[]) => steps.reduce((now, { add, off }) =>
+  [...now.filter((t) => !off.includes(t)), ...add.filter((t) => !now.some((n) => n.toLowerCase() === t.toLowerCase()))], tags);
+
 /** Tags: chips with ×, and "+ Add" to type a new one or pick one used before. */
 export function QuickTags({ candidate, canEdit }: { candidate: Candidate; canEdit: boolean }) {
   const save = useQuickSave(candidate);
-  // As changed here, until the candidate shown has it (from that version on): several typed in a row each build on the one before.
-  const [mine, setMine] = useState<{ tags: string[]; from: number } | null>(null);
+  // Changed here, until the candidate shown has it (from that version on): several typed in a row each build on the one before.
+  const [mine, setMine] = useState<{ steps: Step[]; from: number } | null>(null);
   if (!canEdit) return <Chips labels={candidate.tags} />;
-  const change = (tags: string[]) => {
-    setMine({ tags, from: Infinity });
-    save.mutate({ tags }, { saved: (from) => { setMine({ tags, from }); }, failed: () => { setMine(null); } });
+  const unsaved = mine && candidate.version < mine.from ? mine.steps : [];
+  const shown = after(candidate.tags, unsaved);
+  const change = (to: string[]) => {
+    const steps = [...unsaved, { add: to.filter((t) => !shown.includes(t)), off: shown.filter((t) => !to.includes(t)) }];
+    setMine({ steps, from: Infinity });
+    save.mutate(({ tags }) => { const all = after(tags, steps); return sameBody(all, tags) ? null : { tags: all }; },
+      { saved: ({ version }) => { setMine({ steps, from: version }); }, failed: () => { setMine(null); } });
   };
-  return <LabelInput value={mine && candidate.version < mine.from ? mine.tags : candidate.tags} onChange={change}>{save.status}</LabelInput>;
+  return <LabelInput value={shown} onChange={change}>{save.status}</LabelInput>;
 }
 
 /** Where they came from: the Settings list, with one no longer in it kept until another is chosen. */
@@ -131,6 +143,7 @@ export function QuickIndustries({ candidate, canEdit }: { candidate: Candidate; 
   const industries = useIndustries();
   const favs = useFavourites();
   const save = useQuickSave(candidate);
+  const calm = useCalmRemovals();
   const data = industries.data;
   const suggestion = useEmployersIndustry(candidate, data?.version, canEdit);
   if (!canEdit || !data) return <IndustrySummary value={candidate.industrySelections} legacy={candidate.industry} />;
@@ -157,7 +170,7 @@ export function QuickIndustries({ candidate, canEdit }: { candidate: Candidate; 
   const employer = fits ? suggestion.employers.find((e) => e.index === suggestion.employerIndex)?.name : undefined;
   const addTheirs = theirs && `Add ${theirs.label} as the current industry: suggested from their employer${employer ? `, ${employer}` : ""}`;
   return (
-    <div className="quick-edit">
+    <div className="quick-edit" onClickCapture={calm}>
       {chosen.length === 0 && candidate.industry && <span className="muted">{candidate.industry}</span>}
       {chosen.map((id) => {
         const item = items.find((i) => i.id === id);

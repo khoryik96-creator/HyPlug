@@ -4,6 +4,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "./ErrorMessage";
 import { Star, useFavourites } from "./favourites";
 import { refusedText } from "./refused";
+import { searchable } from "./searchable";
 import "./industries.css";
 
 export type Category = Schemas["Industry"];
@@ -19,7 +20,6 @@ export const categoryLabel = (item: Category, items: Category[]) => {
   const parent = items.find((i) => i.id === item.parentId);
   return parent ? `${parent.label} / ${item.label}` : item.label;
 };
-const searchable = (s: string) => s.toLocaleLowerCase().replace(/[‐‑‒–—−]/g, "-").replace(/\s*[-/]\s*/g, " ").replace(/\s+/g, " ").trim();
 export const categoryMatches = (item: Category, search: string) => searchable([item.label, ...item.aliases].join(" ")).includes(searchable(search));
 
 /** The approved hierarchy browser, on the company form and for a candidate added by hand (on their page: QuickIndustries). Save validation runs in Go. */
