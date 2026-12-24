@@ -174,7 +174,7 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
           </ul>
           {readsCall && <div ref={reader} className="activity-reader-wrap"><CallReader call={readsCall} /></div>}
           {!readsCall && shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")} found={q} permissions={permissions}
-            call={chosenParts} tab={tab} fullCallActions={full && mayDelete(full, meId, permissions) ? <DeleteNote key={full.id} note={full} onDeleted={() => { setChosenId(chosen?.id ?? ""); }} /> : undefined}
+            call={chosenParts} tab={tab} fullCallActions={full && mayDelete(full, meId, permissions) ? <DeleteNote key={full.id} note={full} label="Delete the full call" tip="Delete the full call (the call's notes stay)" onDeleted={() => { setChosenId(chosen?.id ?? ""); }} /> : undefined}
             joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
             editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={doneEditing} permissions={permissions} /> : undefined}
             actions={chosen && noteActions({ note: chosen, me: meId, permissions, editing: editing === chosen.id,

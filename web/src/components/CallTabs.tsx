@@ -55,24 +55,26 @@ export function CallTabs({ noteId, parts, summary, summaryLabel = "Summary", sta
     document.getElementById(`${id(next.key)}-tab`)?.focus();
   };
   return (
-    <div className="call-tabs">
-      <div role="tablist" aria-label="The call" className="call-tablist" onKeyDown={onKey}>
+    <div className="note-call-tabs">
+      <div role="tablist" aria-label="The call" className="note-call-tablist" onKeyDown={onKey}>
         {tabs.map((x) => (
           <button key={x.key} type="button" role="tab" id={`${id(x.key)}-tab`} aria-selected={tab === x.key} aria-controls={id(x.key)}
             tabIndex={tab === x.key ? 0 : -1} onClick={() => { setChosen(x.key); }}>{x.label}</button>
         ))}
       </div>
-      <div role="tabpanel" id={id(tab)} aria-labelledby={`${id(tab)}-tab`} className="call-tabpanel">
+      <div role="tabpanel" id={id(tab)} aria-labelledby={`${id(tab)}-tab`} className="note-call-tabpanel">
         {tab === "summary" && summary}
         {tab === "salary" && parts.salary && <>
           {parts.salaryRecorded && <p className="muted small call-salary-set"><span className="badge placed">Salary updated</span> by this call</p>}
           <ScreeningSalarySnapshot value={parts.salary} />
         </>}
         {tab === "full" && t && <>
-          {fullCallActions && <div className="call-full-actions">{fullCallActions}</div>}
-          {t.body.length > FOLD_AT
-            ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={t.body} open={has(t.body, found)} /></div>
-            : <p className="pre activity-reader-body">{t.body}</p>}
+          <div className="note-call-full">
+            {t.body.length > FOLD_AT
+              ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={t.body} open={has(t.body, found)} /></div>
+              : <p className="pre activity-reader-body">{t.body}</p>}
+            {fullCallActions && <span className="note-call-full-actions">{fullCallActions}</span>}
+          </div>
           {t.summary && <CallSummary key={t.id} noteId={t.id} summary={t.summary} permissions={permissions} />}
         </>}
       </div>

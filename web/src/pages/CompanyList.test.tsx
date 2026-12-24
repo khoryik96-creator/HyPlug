@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type CompanySummary } from "../api/client";
 import { drawHeadings, ok, renderWithClient, testFieldSettings } from "../test-utils";
+import { companyInitials } from "../components/ColourDisc";
 import { CompanyList } from "./CompanyList";
 
 afterEach(() => {
@@ -131,4 +132,30 @@ it("keeps Possible duplicates with the view tools, off the search bar", async ()
   expect(dupes.getAttribute("href")).toBe("#/companies/duplicates");
   expect(dupes.closest(".list-top"), "not in the search bar's row, where it ran past the edge").toBeNull();
   expect(dupes.closest(".list-tools")).not.toBeNull();
+});
+
+it("shows each company's initials in a disc of its category's colour, beside its name", async () => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings())
+    : ok({ items: [{ ...company("comp_01jbz6w0m0k8q9x2r3s4t5v6a1", "Soft Space"), category: "signed_client" },
+      company("comp_01jbz6w0m0k8q9x2r3s4t5v6a2", "Microlink Solutions Berhad")], nextCursor: null }))) as never);
+  renderWithClient(<CompanyList canCreate={false} />);
+  const soft = (await screen.findByRole("link", { name: "Soft Space" })).closest("tr");
+  const micro = screen.getByRole("link", { name: "Microlink Solutions Berhad" }).closest("tr");
+  if (!soft || !micro) throw new Error("rows");
+  const signed = await within(soft).findByRole("img", { name: "Category: Signed client" });
+  expect(signed.textContent).toBe("SS");
+  expect(signed.getAttribute("style")).toContain("0 0 0 4px #16a34a"); // the Signed client chip's green
+  const unknown = within(micro).getByRole("img", { name: "Category: Unknown" });
+  expect(unknown.textContent).toBe("MS"); // its legal ending left out
+  expect(unknown.getAttribute("style")).toContain("0 0 0 4px #6b7280");
+});
+
+it("writes a company's initials from its first two words, its legal ending left out", () => {
+  expect(companyInitials("Soft Space")).toBe("SS");
+  expect(companyInitials("Binance")).toBe("B");
+  expect(companyInitials("Mettler-Toledo International, Inc")).toBe("MT");
+  expect(companyInitials("Maju Sdn. Bhd.")).toBe("M");
+  expect(companyInitials("A & B Holdings")).toBe("AB");
+  expect(companyInitials("Applecrumby®")).toBe("A");
+  expect(companyInitials("")).toBe("?");
 });

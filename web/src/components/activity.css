@@ -58,13 +58,15 @@
 .call-edited { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 2px 0 6px; }
 
 /* A recorded call's parts as small tabs in the reader (the owner's ask, 24 Dec 2026): Summary, Salary details, Full call. */
-.call-tablist { display: inline-flex; flex-wrap: wrap; gap: 2px; background: #f4f2fb; padding: 3px; border-radius: 10px; margin: 0 0 12px; }
-.call-tablist [role="tab"] { font: inherit; font-size: 0.82rem; font-weight: 500; border: 0; background: none; color: #5b5775; padding: 0.25rem 0.7rem; border-radius: 8px; cursor: pointer; }
-.call-tablist [role="tab"]:hover { color: var(--ink, #1b1830); }
-.call-tablist [role="tab"][aria-selected="true"] { background: #fff; color: var(--ink, #1b1830); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
-.call-tablist [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.call-tabpanel .call-salary { border-top: 0; margin-top: 0; padding-top: 0; }
+.note-call-tablist { display: inline-flex; flex-wrap: wrap; gap: 2px; background: #f4f2fb; padding: 3px; border-radius: 10px; margin: 0 0 12px; }
+.note-call-tablist [role="tab"] { font: inherit; font-size: 0.82rem; font-weight: 500; border: 0; background: none; color: #5b5775; padding: 0.25rem 0.7rem; border-radius: 8px; cursor: pointer; }
+.note-call-tablist [role="tab"]:hover { color: var(--ink, #1b1830); }
+.note-call-tablist [role="tab"][aria-selected="true"] { background: #fff; color: var(--ink, #1b1830); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.note-call-tablist [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.note-call-tabpanel .call-salary { border-top: 0; margin-top: 0; padding-top: 0; }
 .call-salary-set { margin: 0 0 6px; }
-.call-full-actions { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+.note-call-full { display: flex; gap: 10px; align-items: flex-start; }
+.note-call-full > .activity-reader-body { flex: 1; min-width: 0; padding-top: 4px; }
+.note-call-full-actions { flex: none; display: inline-flex; flex-direction: column; align-items: flex-end; }
 /* A call whose full call is under it, said in its row. */
 .activity-with { margin-left: 0.35rem; font-size: 0.75rem; color: #7c6fd0; }

@@ -23,7 +23,9 @@ const withFile = ({ file }: Schemas["Note"]) => {
   return file.available ? ` Its file, ${file.fileName}, is deleted from CV and files too.` : ` Its file, ${file.fileName}, is deleted from the Bin too if it is there.`;
 };
 
-export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDeleted: () => void }) {
+export function DeleteNote({ note, onDeleted, label = "Delete note", tip = "Delete this note" }: { note: Schemas["Note"]; onDeleted: () => void;
+  /** Its name and tip where another note's Delete is beside it (a call's full call, under the call's own). */
+  label?: string; tip?: string }) {
   const client = useQueryClient();
   const remove = useMutation({
     mutationFn: async () => { unwrap(await api.DELETE("/v1/notes/{noteId}", { params: { path: { noteId: note.id } } })); },
@@ -45,7 +47,7 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
   });
   return (
     <>
-      <IconButton label="Delete note" tip="Delete this note" icon={<TrashIcon />} danger disabled={remove.isPending}
+      <IconButton label={label} tip={tip} icon={<TrashIcon />} danger disabled={remove.isPending}
         onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)} It cannot be undone.`)) remove.mutate(); }} />
       <ErrorMessage error={remove.error} />
     </>
