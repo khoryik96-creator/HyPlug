@@ -59,7 +59,7 @@ func TestTheQuestionCountsOnlyResumesHyPlugTakes(t *testing.T) {
 	// The two read: the question does not go on asking for the check, which never reads the others' files.
 	a.readArchiveCVs(owner, map[string]any{})
 	assert.Equal(t, [2]int{0, 2}, [2]int{a.bringAllPlan(owner).NotChecked, a.bringAllPlan(owner).Checking})
-	for id, name := range map[string]string{"1": "Dana Lim", "5": "Kamal Idris"} {
+	for id, name := range map[string]string{"1": "Dana Lim", "5": "Siti Nadia Omar"} { // Kamal's names someone else
 		person, email := archivePerson(t, tenant.ID, id), "person"+id+"@example.test"
 		extract := claimAIJobWhere(t, conn, "personId", person)
 		answerAIJob(t, a, conn, extract, api.JobKindJobadderCvExtracted, api.JobadderCvExtractedJob{PersonId: person, RunKey: runKeyOf(t, extract.Payload),
@@ -68,7 +68,8 @@ func TestTheQuestionCountsOnlyResumesHyPlugTakes(t *testing.T) {
 		answerCVRead(t, a, conn, person, readProfile(name, email), 0)
 	}
 	plan = a.bringAllPlan(owner)
-	assert.Equal(t, [3]int{0, 0, 2}, [3]int{plan.NotChecked, plan.Checking, plan.FixesWaiting}, "their emails are waiting for a decision")
+	assert.Equal(t, [3]int{0, 0, 1}, [3]int{plan.NotChecked, plan.Checking, plan.FixesWaiting},
+		"Kamal's name waits for a decision; Dana's email, which JobAdder lacks, is taken from hers")
 
 	run := a.bringEveryone(tenant.ID, owner)
 	assert.Equal(t, [3]int{5, 5, 3}, [3]int{run.Made, run.FilesAdded, run.ResumesLeft}, "too large for a profile, or older than Kamal's newest four")
