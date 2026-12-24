@@ -11,6 +11,7 @@ import { downloadExport } from "../api/files";
 import { IconButton, PlusIcon } from "../components/ActionIcons";
 import { CompanyForm } from "../components/CompanyForm";
 import { chipStyle, UNKNOWN_CATEGORY } from "../components/companyCategory";
+import { ColourDisc, companyInitials } from "../components/ColourDisc";
 import { useDebounced } from "../components/useDebounced";
 import { BooleanSearchBox, ListSearchError, looksBoolean } from "../components/search/BooleanSearchBox";
 import { InFolders, useFolderView, useInFolders, WithFolders } from "../components/folders/FolderView";
@@ -173,7 +174,12 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
           {items?.map((c) => (
             <tr key={c.id} {...picking.rowProps(c.id)}>
               <td {...folders.drag(c.id, chosen)}>
-                <a href={`#/companies/${c.id}`}>{c.name}</a> <CountryTag country={c.country} /> <StaleTag touchedAt={c.touchedAt} />
+                {/* Its initials in its category's colour (Signed client, Prospective client...). */}
+                <span className="wa-who">
+                  <ColourDisc letters={companyInitials(c.name)} color={fs.color("company_category", c.category ?? UNKNOWN_CATEGORY)}
+                    said={`Category: ${fs.label("company_category", c.category ?? UNKNOWN_CATEGORY)}`} />
+                  <span><a href={`#/companies/${c.id}`}>{c.name}</a> <CountryTag country={c.country} /> <StaleTag touchedAt={c.touchedAt} /></span>
+                </span>
                 {chosen.has(c.id) && <span className="visually-hidden"> (chosen)</span>}
               </td>
               {columns.order.map((k) => <td key={k}>{CELLS[k].cell(c, fs)}</td>)}

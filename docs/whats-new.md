@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.263.0
+
+- Notes have no Kind to choose any more. A candidate's call opens with small tabs: Summary, Salary details and Full call (the whole call now sits under its call, not in a row of its own), and the Screening calls box above the notes is gone.
+- Contacts show their initials in a circle of their role's colour (HR, Hiring manager), and companies in their category's (Signed client, Prospective client, Unknown), as candidates do by status.
+
 ## 1.262.0
 
 - Owners and admins: Bring in everyone (Import, then The archive) brings everyone left in the JobAdder archive into HyPlug in the background, with their notes and newest four CVs, and no paid AI. Whoever is here already is joined; those who only share an email or phone go on Possible duplicates.

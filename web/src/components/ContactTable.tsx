@@ -4,6 +4,7 @@ import { StaleTag } from "./StaleTag";
 
 import type { ContactSummary } from "../api/client";
 import { formatWhen, linkedinDates, timeAgo } from "../labels";
+import { ColourDisc, initials } from "./ColourDisc";
 import { chipStyle } from "./companyCategory";
 import { roleColor, roleLabel } from "./contactRole";
 import { EmailCheckBadge } from "./EmailCheckBadge";
@@ -103,7 +104,11 @@ export function ContactTable({ contacts, showCompany = false, empty, picked, onP
           return (
           <tr key={c.id} {...pickProps} className={[pickProps?.className, bounces ? "bounces" : ""].filter(Boolean).join(" ") || undefined}>
             <td {...dragName?.(c.id)}>
-              <a href={`#/contacts/${c.id}`}>{c.fullName}</a> <StaleTag touchedAt={c.touchedAt} />
+              {/* Their initials in their role's colour (HR, Hiring manager...), as a candidate's in their status's. */}
+              <span className="wa-who">
+                <ColourDisc letters={initials(c.fullName)} color={roleColor(fs, c.role)} said={`Role: ${roleLabel(fs, c.role)}`} />
+                <span><a href={`#/contacts/${c.id}`}>{c.fullName}</a> <StaleTag touchedAt={c.touchedAt} /></span>
+              </span>
               {onPick && picked?.has(c.id) && <span className="visually-hidden"> (chosen)</span>}
             </td>
             {columns.order.map((k) => <td key={k}>{CELLS[k].cell(c, fs)}</td>)}

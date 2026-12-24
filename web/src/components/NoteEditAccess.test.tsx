@@ -24,21 +24,22 @@ const screening: Note = {
   id: "note_01scr", subjectType: "candidate", subjectId: candidateId, kind: "screening", body: "RFL: wants regional scope\nLF: payroll lead\n\nOpen to Penang",
   sensitive: false, authorId: ME, authorName: "Dana Lim", createdAt: "2026-12-02T09:00:00Z", mentions: [], attendees: [], version: 1,
 };
-const onTop = (note: Note) => [{ id: "scl_1", calledOn: "2026-12-02", calledBy: ME, calledByName: "Dana Lim", noteId: note.id, salaryRecorded: false, createdAt: "2026-12-02T09:00:00Z" }];
+const itsCall = (note: Note) => [{ id: "scl_1", calledOn: "2026-12-02", calledBy: ME, calledByName: "Dana Lim", noteId: note.id, salaryRecorded: false, createdAt: "2026-12-02T09:00:00Z" }];
 const refused = () => failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403);
 
 /** The notes and a candidate's calls; the company's call sections as `fields` answers. */
 function serve(notes: Note[], fields: unknown = ok(testFieldSettings())) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
     path === "/v1/settings/fields" ? fields : ok(path === "/v1/notes" ? { items: [...notes], hiddenSensitive: 0 }
-      : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: notes.some((n) => n.kind === "screening") ? onTop(notes[0] as Note) : [] } : { items: [] }),
+      : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: notes.some((n) => n.kind === "screening") ? itsCall(notes[0] as Note) : [] } : { items: [] }),
   )) as never);
 }
 
+/** The call's Edit, in the reader, which opens on the call (no box of calls on top since the owner's ask of 24 Dec 2026). */
 async function editTheCall() {
-  const calls = await screen.findByRole("region", { name: "Screening calls" });
-  fireEvent.click(await within(calls).findByRole("button", { name: "Edit the call's notes" }));
-  return screen.getByRole("article", { name: "Note" });
+  const reader = await screen.findByRole("article", { name: "Note" });
+  fireEvent.click(await within(reader).findByRole("button", { name: "Edit" }));
+  return reader;
 }
 
 beforeEach(() => { setToken(tokenOf(ME)); });
@@ -120,10 +121,8 @@ describe("a role without Edit notes", () => {
   it("is told plainly on their own screening call, with Edit greyed out, and never sees Loading…", async () => {
     serve([screening]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={NO_EDIT} />);
-    const calls = await screen.findByRole("region", { name: "Screening calls" });
-    expect(await within(calls).findByText(TIP)).toBeTruthy();
-    expect(within(calls).queryByRole("button", { name: "Edit the call's notes" })).toBeNull();
-    const reader = screen.getByRole("article", { name: "Note" });
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(reader.textContent).toContain("wants regional scope"); // the call, read first
     const edit = await within(reader).findByRole<HTMLButtonElement>("button", { name: "Edit" });
     expect(edit.disabled).toBe(true);
     expect(edit.title).toBe(TIP);

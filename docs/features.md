@@ -943,7 +943,8 @@ forms no longer show "How did it end?", Call back's "Remind me on" or the
 suggestion, at the owner's call ("not helpful"). A call saved with an outcome
 before keeps it: its tag shows on the timeline and in the note reader, and
 editing the note leaves it as it is. What it was: a screening call, an update
-call and a plain call (Kind *Call* on Add a note) with a candidate, and a
+call and a plain call (a note with Record call; Add a note had a Kind until
+24 Dec 2026) with a candidate, and a
 business development call or an update call with a client's contact, offer
 "How did it end? (optional)": Interested · Not now · Not interested · Call
 back · No answer · Voicemail (one tap chooses, again takes it off; arrow keys
@@ -4637,9 +4638,11 @@ that goes by the current salary, "10% more", follows a change of it, and goes
 by the figure shown, not by its wording). Saved,
 the profile says what was updated ("The profile's notice period and salary are
 updated."), and Activity says it without the values. For roles that see
-salaries, the update calls a salary was given on are listed on top of Activity
-with the screening calls (*Screening calls and salary updates*), and the call
-notes beside a CV show it under the call; the *Last screening call* beside the
+salaries, the salary given on a screening or update call is read in its note's
+*Salary details* tab in Activity (a call with nothing written is a row of its
+own there; the *Screening calls and salary updates* box on top of Activity was
+taken away at the owner's ask, 24 Dec 2026), and the call notes beside a CV
+show it under the call; the *Last screening call* beside the
 form says when a later update call has changed the salary. A candidate changed
 meanwhile, and a draft brought back after a reload, are taken as on the
 screening call; the form also follows their newer notice period and salary
@@ -5967,3 +5970,30 @@ Use **New message** or **Drafts** in Outlook Mail to edit a personal draft or
 queue it for immediate or scheduled send. **Scheduled** shows send status,
 lets the owner cancel pending delivery, and opens the reviewed draft for edits
 or rescheduling. Outlook changes after scheduling require a fresh review.
+
+
+## Notes without Kind, a call's parts as tabs, coloured circles for contacts and companies
+
+At the owner's ask ("kind dropdown not necessary"; "move full call to under
+screening call note, create like a mini tab ... summary, and salary details";
+"a circle ... for contacts ... hr or hiring manager ... same for companies"):
+
+- **Add a note** has no *Kind*: a note is a note, and one a call was recorded
+  into (*Record call*, offered on every note) is kept as a call. The calls with
+  their sections (screening, update, business development, client meeting,
+  internal interview) are written on their own pages, as before.
+- **Notes and activity** has no *Screening calls* box on top; the reader opens
+  on the latest call. A candidate's recorded call is read with small tabs:
+  *Summary* (its notes), *Salary details* (the salary given on that call, for
+  roles that see salaries, with "Salary updated by this call" when it set the
+  profile's) and *Full call* (the whole call as recorded, with its summary and
+  its own Delete). The full call is no longer a row of its own: the call's row
+  says "+ full call", searching for words only the full call has finds the call
+  open on that tab, and a link to the full call (the bell) opens it there. A
+  call with a salary given and nothing written is a row of its own. The calls
+  list names each call's full call (`transcriptNoteId`).
+- The **contacts** list shows each contact's initials in a disc of their role's
+  colour (HR, Hiring manager...: the Role chip's colour), and the **companies**
+  list each company's in its category's (Signed client, Prospective client,
+  Unknown...), as candidates' discs show their status (`ColourDisc`). A
+  company's initials skip its legal ending ("Microlink Solutions Berhad" is MS).

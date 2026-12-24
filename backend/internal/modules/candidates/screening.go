@@ -79,14 +79,16 @@ type ScreeningResult struct {
 
 // ScreeningCall is one screening or update call kept on a candidate.
 type ScreeningCall struct {
-	ID, Kind       string
-	CalledBy       string
-	CalledByName   *string
-	CalledOn       time.Time
-	NoteID         *string
-	SalaryRecorded bool
-	SalarySnapshot *api.ScreeningSalarySnapshot
-	CreatedAt      time.Time
+	ID, Kind     string
+	CalledBy     string
+	CalledByName *string
+	CalledOn     time.Time
+	NoteID       *string
+	// TranscriptNoteID is the call's full call (a recorded call's words), when one was kept with it.
+	TranscriptNoteID *string
+	SalaryRecorded   bool
+	SalarySnapshot   *api.ScreeningSalarySnapshot
+	CreatedAt        time.Time
 }
 
 // SalaryFollows reports whether a call on calledOn sets the salary, given the
@@ -366,7 +368,7 @@ func (s *Service) ScreeningCalls(ctx context.Context, p authz.Principal, id stri
 
 func callFromRow(r store.ScreeningCall, name *string) ScreeningCall {
 	return ScreeningCall{ID: r.ID, Kind: r.Kind, CalledBy: r.CalledBy, CalledByName: name, CalledOn: r.CalledOn.Time, NoteID: r.NoteID,
-		SalaryRecorded: r.SalaryRecorded, CreatedAt: r.CreatedAt}
+		TranscriptNoteID: r.TranscriptNoteID, SalaryRecorded: r.SalaryRecorded, CreatedAt: r.CreatedAt}
 }
 
 // ListScreeningCalls handles GET /v1/candidates/{candidateId}/screening-calls.
@@ -384,7 +386,8 @@ func (h *HTTP) ListScreeningCalls(ctx context.Context, req api.ListScreeningCall
 
 func callToAPI(c ScreeningCall) api.ScreeningCallSummary {
 	return api.ScreeningCallSummary{Id: c.ID, Kind: api.CandidateCallKind(c.Kind), CalledOn: openapi_types.Date{Time: c.CalledOn}, CalledBy: c.CalledBy, CalledByName: orNull(c.CalledByName),
-		NoteId: orNull(c.NoteID), SalaryRecorded: c.SalaryRecorded, CreatedAt: c.CreatedAt, SalarySnapshot: c.SalarySnapshot}
+		NoteId: orNull(c.NoteID), TranscriptNoteId: orNull(c.TranscriptNoteID), SalaryRecorded: c.SalaryRecorded, CreatedAt: c.CreatedAt,
+		SalarySnapshot: c.SalarySnapshot}
 }
 
 // RecordScreeningCall handles POST /v1/candidates/{candidateId}/screening-calls.

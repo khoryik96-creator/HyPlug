@@ -36,6 +36,7 @@ export const FEATURE_HELP: Record<string, readonly string[] | { none: string }> 
   "Calendar and Outlook": ["interviews-calendar"],
   "Expense claims": ["claims"],
   "Outlook Mail": ["emails"],
+  "Notes without Kind, a call's parts as tabs, coloured circles for contacts and companies": ["candidate-page", "companies-contacts"],
 };
 
 /** A heading as FEATURE_HELP keys it: without its number, ✅ or 🟡, version and "(off until …)". */

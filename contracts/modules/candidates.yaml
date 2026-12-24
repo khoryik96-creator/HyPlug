@@ -1506,6 +1506,12 @@ components:
         noteId:
           allOf: [{ $ref: '#/components/schemas/NoteId' }]
           nullable: true
+        transcriptNoteId:
+          description: >
+            The call's full call (a recorded call's words, a transcript note), when one was kept with it: Notes and
+            activity shows it under the call's note. Absent or null when none.
+          allOf: [{ $ref: '#/components/schemas/NoteId' }]
+          nullable: true
         salaryRecorded: { type: boolean, description: The call set the candidate's salary. }
         createdAt: { type: string, format: date-time }
     ScreeningCallList:

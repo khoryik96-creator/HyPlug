@@ -7,11 +7,13 @@ import type { Permission, Schemas } from "../api/client";
 import { NOTE_KIND } from "../labels";
 import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld, FOLD_AT, Folded, has } from "./callLines";
+import { type CallParts, type CallTab, CallTabs } from "./CallTabs";
 import { CallSummary } from "./CallSummary";
 import { OutcomeTag } from "./CallOutcome";
 import { NoteText } from "./MentionPicker";
 import { NoteFile } from "./NoteFile";
 import { editedLine } from "./noteEditing";
+import { ScreeningSalarySnapshot } from "./ScreeningSalarySnapshot";
 import { fullDay, fullWhen, shortWhen } from "./when";
 
 type Note = Schemas["Note"];
@@ -51,7 +53,9 @@ export function When({ at }: { at: string }) {
 }
 
 /** A note in the list: its kind, who wrote it (first name) and when, then the start of its words. */
-export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen: boolean; linked: boolean; onChoose: () => void }) {
+export function NoteRow({ note, chosen, linked, onChoose, withFullCall = false }: { note: Note; chosen: boolean; linked: boolean; onChoose: () => void;
+  /** Its full call is kept under it (a tab in the reader), not as a row of its own. */
+  withFullCall?: boolean }) {
   return (
     <li id={`note-${note.id}`} className={`activity-note${linked ? " linked" : ""}`}>
       <button type="button" className="activity-row" aria-pressed={chosen} onClick={onChoose}>
@@ -59,6 +63,7 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
         <span className="activity-row-text">
           <span className="activity-row-top">
             <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span><OutcomeTag outcome={note.outcome} /><ImportedTag note={note} />
+              {withFullCall && <span className="activity-with" title="Its full call is under it: Full call, when you open it"> + full call</span>}
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
                 {note.attendees.length > 0 && <>
                   <span aria-hidden="true" title={withNames(note.attendees)}> +{note.attendees.length}</span>
@@ -74,6 +79,47 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
   );
 }
 
+type Call = Schemas["ScreeningCallSummary"];
+const callKind = (c: Call): Kind => (c.kind === "update_call" ? "update_call" : "screening");
+
+/** A call with nothing written and no full call, kept for the salary given on it: a row like a note's. */
+export function CallRow({ call, chosen, onChoose }: { call: Call; chosen: boolean; onChoose: () => void }) {
+  const kind = callKind(call);
+  return (
+    <li id={`call-${call.id}`} className="activity-note">
+      <button type="button" className="activity-row" aria-pressed={chosen} onClick={onChoose}>
+        <KindIcon kind={kind} />
+        <span className="activity-row-text">
+          <span className="activity-row-top">
+            <span><span className={`activity-kind k-${kind}`}>{NOTE_KIND[kind]}</span>
+              <span className="activity-who"> · {(call.calledByName ?? "someone no longer here").split(" ")[0]}</span></span>
+            <When at={call.createdAt} />
+          </span>
+          <span className="activity-preview">{call.salaryRecorded ? "Salary updated · nothing else written" : "Salary given · nothing else written"}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** That call read: who made it and when, and the salary given on it. */
+export function CallReader({ call }: { call: Call }) {
+  const kind = callKind(call);
+  return (
+    <article className="activity-reader" aria-label="Note">
+      <header className="activity-reader-head">
+        <KindIcon kind={kind} />
+        <strong className={`activity-kind k-${kind}`}>{NOTE_KIND[kind]}</strong>
+        <span className="muted">by {call.calledByName ?? "someone no longer here"}</span>
+      </header>
+      <p className="activity-reader-when muted">Call on {fullDay(call.calledOn)}</p>
+      <p className="muted small">No notes were written on this call.</p>
+      {call.salaryRecorded && <p className="muted small call-salary-set"><span className="badge placed">Salary updated</span> by this call</p>}
+      {call.salarySnapshot && <ScreeningSalarySnapshot value={call.salarySnapshot} />}
+    </article>
+  );
+}
+
 /** A change to the record: one grey line, who did what and when. */
 export function ChangeRow({ who, text, at, action }: { who: string; text: string; at: string; /** e.g. Undo merge (1.192.0) */ action?: ReactNode }) {
   return (
@@ -85,8 +131,9 @@ export function ChangeRow({ who, text, at, action }: { who: string; text: string
   );
 }
 
-/** The chosen note in full: kind, who and the whole date, then all of it. */
-export function NoteReader({ note, actions, joined, editor, filesOpen = false, found = "", permissions = [] }: { note?: Note; actions?: ReactNode;
+/** The chosen note in full: kind, who and the whole date, then all of it; a recorded call's parts as tabs. */
+export function NoteReader({ note, actions, joined, editor, filesOpen = false, found = "", permissions = [], call, tab = "summary", fullCallActions }: {
+  note?: Note; actions?: ReactNode;
   /** Who joined a meeting or interview, changeable (its writer, an owner or admin); else just said. */
   joined?: ReactNode;
   /** The note being edited (1.156.0): the form in place of its words. */
@@ -96,7 +143,9 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
   /** What Activity is searched for (lower case): a fold holding it opens. */
   found?: string;
   /** What the viewer may do: a full call's Summarize (notes:create), and setting up an AI provider. */
-  permissions?: readonly Permission[] }) {
+  permissions?: readonly Permission[];
+  /** A recorded call's salary and full call: shown as tabs beside its notes (CallTabs). */
+  call?: CallParts; tab?: CallTab; fullCallActions?: ReactNode }) {
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
   // A call's questions and answers laid out; one that tags someone as written, so the tags show.
   const qa = isCall(note) && note.mentions.length === 0;
@@ -123,13 +172,22 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
       </p>
       {editor ?? <>
         {joined ?? (note.attendees.length > 0 && <p className="activity-reader-with">{withNames(note.attendees)}</p>)}
-        {qa ? <CallQA body={note.body} found={found} />
-          : note.kind === "transcript" && note.body.length > FOLD_AT ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={note.body} open={has(note.body, found)} /></div>
-            : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
-        {/* A full call's summary (1.203.0), below the call, shown without opening it. */}
-        {note.kind === "transcript" && note.summary && <CallSummary key={note.id} noteId={note.id} summary={note.summary} permissions={permissions} />}
+        {call ? <CallTabs key={`${note.id}:${tab}`} noteId={note.id} parts={call} start={tab} found={found} permissions={permissions}
+          fullCallActions={fullCallActions} summaryLabel={note.kind === "transcript" ? "Full call" : "Summary"} summary={<NoteBody note={note} qa={qa} found={found} permissions={permissions} />} />
+          : <NoteBody note={note} qa={qa} found={found} permissions={permissions} />}
         <NoteFile note={note} canOpen={filesOpen} />
       </>}
     </article>
   );
+}
+
+/** A note's own words as read: a call's questions and answers laid out, a long full call folded with its summary below. */
+function NoteBody({ note, qa, found, permissions }: { note: Note; qa: boolean; found: string; permissions: readonly Permission[] }) {
+  return <>
+    {qa ? <CallQA body={note.body} found={found} />
+      : note.kind === "transcript" && note.body.length > FOLD_AT ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={note.body} open={has(note.body, found)} /></div>
+        : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
+    {/* A full call's summary (1.203.0), below the call, shown without opening it. */}
+    {note.kind === "transcript" && note.summary && <CallSummary key={note.id} noteId={note.id} summary={note.summary} permissions={permissions} />}
+  </>;
 }

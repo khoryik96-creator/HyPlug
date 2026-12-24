@@ -10785,6 +10785,8 @@ export interface components {
             calledBy: components["schemas"]["UserId"];
             calledByName: string | null;
             noteId: components["schemas"]["NoteId"] | null;
+            /** @description The call's full call (a recorded call's words, a transcript note), when one was kept with it: Notes and activity shows it under the call's note. Absent or null when none. */
+            transcriptNoteId?: components["schemas"]["NoteId"] | null;
             /** @description The call set the candidate's salary. */
             salaryRecorded: boolean;
             /** Format: date-time */

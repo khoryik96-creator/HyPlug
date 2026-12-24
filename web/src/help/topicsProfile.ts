@@ -10,6 +10,7 @@ export const PROFILE_HELP: HelpSection[] = [
       "The banner is coloured by the candidate's status: looking out, passive, not looking or placed. Click a status to change it. The stripe on the right shows their work rights (Local, PR, Spousal / RP-T, Needs pass, Not known); click to change.",
       "Under the name: the jobs they are on now (job · client, stage, days in it, red after 14, the next interview booked), two at most (+ more opens Jobs; a job opens its pipeline), then the last contact: what, when and by whom.",
       "Click an email or phone number to copy it. A second email or number goes in Alternate email and Alternate phone. Notes and activity are right under the banner.",
+      "A note has no kind to choose: it is a note, and one you record a call into (Record call) is kept as a call. A call opens in Notes and activity with small tabs: Summary (its notes), Salary details (the salary given on it) and Full call (the whole call as recorded, with its summary).",
     ],
   },
   {
