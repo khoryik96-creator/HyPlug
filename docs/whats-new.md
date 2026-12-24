@@ -23,6 +23,11 @@ number is not the top one here.
 
 - Double-click Bola's chat to fold it to its small bar at the bottom: on its top, or on any empty place in it. One click on the bar opens it again, with what you were typing still there. A double-click on a word still picks the word, so you can copy it.
 
+## 1.261.13
+
+- A job on a candidate's Jobs tab is much shorter: its buttons stand together beside "Move to…", and the offer is one line with its pencil and Record placement.
+- To check: open somebody at Offer and somebody at an interview. Every button is still there and does what it did; forms open under the row they belong to.
+
 ## 1.261.12
 
 - Press Save while a call is still being recorded and HyPlug does the rest: the recording ends, its last words are read, the call is saved and the profile opens. You no longer press End first. Enter in a box never ends a call.

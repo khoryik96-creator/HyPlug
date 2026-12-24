@@ -3563,6 +3563,14 @@ are then a plain figure again. Accepted, declined and removed ones cannot be
 changed. The API keeps every step (request approval, send, accept, decline,
 withdraw) and the webhook events that go with them, for outside programs.
 
+The card of a job on the Jobs tab is one row when there is nothing more to
+tell (1.261.13): the job and client, the fit with **Why 82%?**, the stage,
+**Move to…**, then its buttons, always in one order (email client, score fit,
+make offer, schedule interview). The offer is one line under it: the figure,
+its status, the pencil, its other buttons and **Record placement**, then its
+terms and who approved it. Without an offer, Record placement ends the first
+row. Forms, reasons and errors open under the row they belong to.
+
 The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
 in the audit log). Approvers see an offer still waiting for them in their
