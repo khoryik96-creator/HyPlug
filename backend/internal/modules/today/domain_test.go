@@ -261,8 +261,8 @@ func TestOffersLapsingOnlyOnTheUsersJobsOrThatTheySent(t *testing.T) {
 	in := Inputs{
 		User: "usr_me",
 		Lapsing: []Offer{
-			{ID: "off_1", ApplicationID: "appl_1", Due: today.AddDate(0, 0, 1), At: &sent, By: []string{"usr_boss"}},
-			{ID: "off_2", ApplicationID: "appl_2", Due: today, By: []string{"usr_boss", "usr_me"}},
+			{ID: "off_1", ApplicationID: "appl_1", Due: today.AddDate(0, 0, 1), Made: sent.AddDate(0, 0, -2), At: &sent, By: []string{"usr_boss"}},
+			{ID: "off_2", ApplicationID: "appl_2", Due: today, Made: now.AddDate(0, 0, -3), By: []string{"usr_boss", "usr_me"}},
 			{ID: "off_3", ApplicationID: "appl_3", Due: today.AddDate(0, 0, 3), By: []string{"usr_me"}},
 			{ID: "off_4", ApplicationID: "appl_hidden", Due: today, By: []string{"usr_me"}},
 			{ID: "off_5", ApplicationID: "appl_5", Due: today, By: []string{"usr_boss"}},
@@ -284,12 +284,31 @@ func TestOffersLapsingOnlyOnTheUsersJobsOrThatTheySent(t *testing.T) {
 	assert.Equal(t, "Nurul Huda's offer for Finance Manager · Maju Foods ends tomorrow", text(rows[0].Title), "on their job, sent by their boss")
 	assert.Equal(t, "Sent 5 days ago, no answer yet", rows[0].Why)
 	assert.Equal(t, "Call Nurul", rows[0].Action.Label)
+	assert.Equal(t, sent, rows[0].At)
 	assert.Equal(t, "Wei Jie's offer for Auditor ends today", text(rows[1].Title), "on their boss's job, theirs")
+	assert.Equal(t, "Offer made 3 days ago", rows[1].Why, "never marked as sent: nothing says it was")
+	assert.Equal(t, now.AddDate(0, 0, -3), rows[1].At)
 
 	in.User = "usr_boss"
 	assert.Len(t, offerRows(in, now, kl), 4, "the boss's: on their job or theirs, wherever")
 	in.User = ""
 	assert.Empty(t, offerRows(in, now, kl), "nobody's list holds a job of nobody's")
+}
+
+// Nobody marks an offer accepted: once the candidate is placed or out of the
+// running, or the job has ended, its Answer by day is nobody's to chase.
+func TestOffersLapsingOnlyWhileThereIsSomethingToChase(t *testing.T) {
+	in := Inputs{User: "usr_me", Apps: map[string]Application{}, Jobs: map[string]Job{
+		"job_open": {ID: "job_open", OwnerID: "usr_me"}, "job_ended": {ID: "job_ended", OwnerID: "usr_me", Ended: true}}}
+	add := func(id, stage, job string) {
+		in.Lapsing = append(in.Lapsing, Offer{ID: id, ApplicationID: id, Due: Day(now, kl), Made: now})
+		in.Apps[id] = Application{ID: id, Stage: stage, JobID: job, CandidateName: "Mei Tan", FirstName: "Mei"}
+	}
+	for _, stage := range []string{"interview", "offer", "placed", "rejected", "withdrawn"} { // interview: moved back by hand
+		add(stage, stage, "job_open")
+	}
+	add("ended", "offer", "job_ended")
+	assert.Equal(t, []string{"offer_ends:interview", "offer_ends:offer"}, keys(offerRows(in, now, kl)))
 }
 
 // The emails waiting for an OK are the user's to approve when they must

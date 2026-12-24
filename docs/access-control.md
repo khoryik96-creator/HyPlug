@@ -340,8 +340,8 @@ details get their own permissions.
 | `claims:approve` (see everyone's claims and the team dashboard; approve, reject, mark paid) | ✓ | ✓ | | | | |
 | `claims.storage:manage` (connect the Google Drive, OneDrive or Dropbox receipts are uploaded to; the top folder; try failed uploads again) | ✓ | ✓ | | | | |
 | `offers:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `offers:manage` (make, change, ask for approval, send, record the answer) | ✓ | ✓ | ✓ | | | |
-| `offers:approve` (approve others' requests; send without asking) | ✓ | ✓ | | | ✓ | |
+| `offers:manage` (make, change and remove offers) | ✓ | ✓ | ✓ | | | |
+| `offers:approve` (approve the offers that wait for approval, or send them back; since 1.261.7 only an outside program asks for one) | ✓ | ✓ | | | ✓ | |
 | `offers.salary:read` | ✓ | ✓ | ✓ | | ✓ | |
 | `offers.salary:update` | ✓ | ✓ | ✓ | | | |
 | `integrations:manage` (API keys and webhooks; never with an API key) | ✓ | ✓ | | | | |

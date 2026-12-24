@@ -39,6 +39,7 @@ from ..contracts import (
     JobKind,
 )
 from ..providers import ProviderError
+from ..providers.answers import read_object
 from ..queue import FollowUp
 from . import companion_fix_kinds as kinds
 
@@ -163,12 +164,8 @@ def prompt(read: str, missing: dict[str, list[str]], nodes: Sequence[CompanionSa
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The fixes in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    got = json.loads(m.group())
-    fixes = got.get("fixes") if isinstance(got, dict) else None
+    """The fixes in the AI's answer."""
+    fixes = read_object(text, "fixes").get("fixes")
     if not isinstance(fixes, dict):
         raise TypeError("no fixes")
     return fixes
@@ -233,7 +230,7 @@ def run(payload: CompanionSuggestFixJob, deps: Deps) -> list[FollowUp]:
                         )
         except ProviderError as exc:
             error = str(exc)
-        except (ValueError, TypeError):  # JSONDecodeError is a ValueError
+        except (ValueError, TypeError):
             error = "its answer could not be read"
         if error:
             outcome = CompanionFixOutcome.failed

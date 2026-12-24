@@ -52,7 +52,8 @@ describe("moving to offer or placed asks for the details first", () => {
     await moveTo("offer");
     const again = await screen.findByRole("region", { name: "Offer for Siti Aisyah" });
     fireEvent.change(within(again).getByLabelText("Salary"), { target: { value: "12,000" } });
-    fireEvent.click(within(again).getByRole("button", { name: "Draft offer" }));
+    expect(within(again).queryByRole("button", { name: "Remove offer" })).toBeNull();
+    fireEvent.click(within(again).getByRole("button", { name: "Save offer" }));
     await waitFor(() => { expect(paths(post)).toEqual(["/v1/applications/{applicationId}/offers"]); });
     expect(sentBody(post)).toMatchObject({ salary: { amount: "12000", currency: "MYR", period: "month" } });
   });

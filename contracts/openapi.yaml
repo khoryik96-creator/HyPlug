@@ -11503,6 +11503,12 @@ paths:
       parameters:
         - {name: applicationId, in: query, required: false, schema: {$ref: '#/components/schemas/ApplicationId'}}
         - {name: status, in: query, required: false, schema: {$ref: '#/components/schemas/OfferStatus'}}
+        - name: answerFrom
+          in: query
+          description: >
+            Only offers still open (draft, waiting for approval, approved or sent) to be answered by this day or a later one.
+
+          schema: {type: string, format: date}
         - name: includeSalary
           in: query
           description: >
@@ -11524,7 +11530,7 @@ paths:
     post:
       operationId: createOffer
       tags: [offers]
-      summary: Draft an offer for an application (moves it to the offer stage)
+      summary: Make an offer for an application, as a draft (moves it to the offer stage)
       description: "`salary` needs offers.salary:update."
       x-permission: offers:manage
       requestBody:
@@ -11549,9 +11555,9 @@ paths:
     patch:
       operationId: updateOffer
       tags: [offers]
-      summary: Change an offer's terms (an offer waiting for approval or approved goes back to draft)
+      summary: Change an offer's terms (one waiting for approval, approved or sent is a draft again)
       description: >
-        Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
+        An accepted, declined or withdrawn offer cannot be changed. Fields left out stay as they are. `salary` needs offers.salary:update. The offer comes back with its salary only when this change set it (otherwise null: read it with GET /v1/offers and includeSalary).
 
       x-permission: offers:manage
       requestBody:
@@ -11579,7 +11585,7 @@ paths:
       tags: [offers]
       summary: Move an offer on (ask for approval, send, record the answer, withdraw)
       description: >
-        Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
+        withdraw is Remove offer on HyPlug's pages. send only marks the offer as sent: HyPlug sends nothing. Sending without approval needs offers:approve. The offer comes back without its salary (null: read it with GET /v1/offers and includeSalary).
 
       x-permission: offers:manage
       requestBody:
@@ -14373,7 +14379,7 @@ components:
       additionalProperties: false
       required: [model]
       properties:
-        model: {type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus'}
+        model: {type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-flash, claude-opus-5-5, gpt-5.5, qwen-plus'}
         apiKey:
           type: string
           minLength: 1
@@ -19335,7 +19341,7 @@ components:
       required: [key, text]
       properties:
         key: {type: string, maxLength: 100}
-        text: {type: string, maxLength: 100000, description: "In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000)."}
+        text: {type: string, maxLength: 100000, description: "In the speaker's words or short notes: every line the AI wrote; a rough sort keeps every word, up to the call's 100,000."}
     DictationSortStatus:
       type: string
       enum: [sorting, done, failed]
@@ -25951,7 +25957,7 @@ components:
     OfferStatus:
       type: string
       description: >
-        draft → pending_approval → approved → sent → accepted or declined; approvers send a draft straight away; withdrawn at any point before the answer.
+        draft → pending_approval → approved → sent → accepted or declined; approvers mark a draft as sent straight away; withdrawn (removed) at any point before the answer. On HyPlug's pages an offer stays a draft (1.261.7).
 
       enum: [draft, pending_approval, approved, sent, accepted, declined, withdrawn]
     OfferRestrictedField:
@@ -28299,7 +28305,7 @@ components:
       type: string
       enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet, mention, task, feedback_due, automation_approval, lead_follow_up, possible_match]
       description: >
-        Only your own work, of what you may see (1.196.4). offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
+        Only your own work, of what you may see (1.196.4). offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver; not once the candidate is placed, rejected or withdrawn, or the job filled or closed (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
 
     TodayCategory:
       type: string
@@ -29176,12 +29182,12 @@ x-permissions:
     roles: [owner, admin, recruiter]
   offers:approve:
     module: offers
-    description: Approve offers (or send them back), and send offers without asking.
+    description: Approve the offers that wait for approval, or send them back. Since 1.261.7 only an outside program asks for one.
     sensitive: false
     roles: [owner, admin, hiring_manager]
   offers:manage:
     module: offers
-    description: Make and change offers, ask for approval, send them and record the answer.
+    description: Make, change and remove offers.
     sensitive: false
     roles: [owner, admin, recruiter]
   offers:read:
@@ -30080,7 +30086,7 @@ x-modules:
   - name: notifications
     description: 'What needs you, in one place: new applicants on your jobs, your tasks due today or overdue, offers waiting for your approval, and your interviews today and tomorrow. Worked out from the records when asked (nothing is copied); each user''s "seen up to" time marks what is new. An optional morning email sends the same list at 8:00 agency time.'
   - name: offers
-    description: 'An offer on an application: salary, start date, when it expires and other terms. Those who may approve offers send them straight away; others ask for approval first, and someone else approves (or sends it back). Then the offer is sent and the candidate accepts or declines. Making an offer moves the application to the offer stage.'
+    description: 'The agency''s own record of what a candidate is offered for a job: salary, start date, the day to answer by and other terms. HyPlug sends it to nobody. Making an offer moves the application to the offer stage; it can be changed or removed until it is answered. Asking for approval, marking an offer as sent and recording the answer are steps for outside programs: HyPlug''s pages ask for no approval and mark none as sent (1.261.7), and only take the decision or the answer on those marked before.'
   - name: pipeline
     description: Candidates on jobs (applications) and their stages.
   - name: placements
@@ -30100,4 +30106,4 @@ x-modules:
   - name: shortlists
     description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with any one of their CVs (one HyPlug made, blind or with the name, one edited in HyPlug, or one uploaded, their own included), and gets a link to send the client (copied, or emailed to the job''s hiring contact). Before the link is made the recruiter is told what each CV itself shows: the name, email, phone, LinkedIn profile or salary (listClientCvs). The client needs no account: the link opens a page with only those candidates and CVs. The page itself never has the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links. A salary in a note, or in a CV made with it, counts as a salary shown when the link is made. The client approves or rejects each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
   - name: today
-    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item), and their Archive (1.259.0): what they finished in the last 30 days, by ids and numbers alone, its words made from the records when shown, as the person may see them then. Done is on every row and takes it off that person''s list only: it approves, closes, records and moves nothing. A row about something that goes on is back when something new happens to it (someone else waits, the interview is moved, approval is asked for again), never for the same facts. Tasks ticked off anywhere are in the Archive too, read from the automations module. After 30 days an entry is deleted from the Archive, and only there: the row stays off the list and a task keeps its own record.'
+    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you made, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item), and their Archive (1.259.0): what they finished in the last 30 days, by ids and numbers alone, its words made from the records when shown, as the person may see them then. Done is on every row and takes it off that person''s list only: it approves, closes, records and moves nothing. A row about something that goes on is back when something new happens to it (someone else waits, the interview is moved, approval is asked for again), never for the same facts. Tasks ticked off anywhere are in the Archive too, read from the automations module. After 30 days an entry is deleted from the Archive, and only there: the row stays off the list and a task keeps its own record.'

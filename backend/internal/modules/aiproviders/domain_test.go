@@ -3,11 +3,14 @@ package aiproviders
 import (
 	"bytes"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 )
 
 // The AI worker's tests open this very value (ai/tests/test_ai_providers.py), so the
@@ -38,19 +41,19 @@ func TestSealUsesAFreshNonceEachTime(t *testing.T) {
 
 func TestCheckInput(t *testing.T) {
 	key := "  sk-test-0000aaaa1111bbbb  "
-	model, k, problem, err := CheckInput("deepseek", " deepseek-v4-flash ", &key)
-	if err != nil || problem != "" || model != "deepseek-v4-flash" || *k != "sk-test-0000aaaa1111bbbb" {
+	model, k, problem, err := CheckInput("deepseek", " deepseek-flash ", &key)
+	if err != nil || problem != "" || model != "deepseek-flash" || *k != "sk-test-0000aaaa1111bbbb" {
 		t.Fatalf("got %q %q %q %v", model, *k, problem, err)
 	}
 	digits := "12345678901234567890123"
-	_, _, problem, err = CheckInput("deepseek", "deepseek-v4-flash", &digits)
+	_, _, problem, err = CheckInput("deepseek", "deepseek-flash", &digits)
 	if err != nil || !strings.Contains(problem, "DeepSeek") || strings.Contains(problem, digits) {
 		t.Fatalf("a key of digits gave %q %v", problem, err)
 	}
 	if _, _, _, err := CheckInput("openai", "bad model!", nil); err == nil {
 		t.Error("a bad model name was accepted")
 	}
-	for _, model := range []string{"deepseek-v4-flash", "claude-opus-5-5", "gpt-5.5", "qwen3-max-2026-01-23",
+	for _, model := range []string{"deepseek-flash", "claude-opus-5-5", "gpt-5.5", "qwen3-max-2026-01-23",
 		"ft:gpt-5.5:acme:task-classification-recommendationengine:Ab12Cd34", "org/some-task-model@20261201"} {
 		if _, _, _, err := CheckInput("openai", model, nil); err != nil {
 			t.Errorf("the model %q was refused: %v", model, err)
@@ -72,6 +75,25 @@ func TestCheckInput(t *testing.T) {
 	}
 	if _, _, problem, err := CheckInput("claude", "claude-opus-5-5", nil); err != nil || problem != "" {
 		t.Errorf("saving a model alone (keeping the key, whatever it is) failed: %q %v", problem, err)
+	}
+}
+
+// DeepSeek renamed its model (1.261.10): new keys start with the name it has now.
+// A company that saved an older one can go on saving it: the AI worker sends
+// the new name for it (providers/messages.py).
+func TestDeepSeeksModelGoesByTheNameItHasNow(t *testing.T) {
+	if DefaultModels["deepseek"] != "deepseek-flash" {
+		t.Errorf("DeepSeek starts with %q", DefaultModels["deepseek"])
+	}
+	for _, model := range []string{"deepseek-v4-flash", "deepseek-chat"} {
+		if got, _, problem, err := CheckInput("deepseek", model, nil); err != nil || problem != "" || got != model {
+			t.Errorf("the saved name %q gave %q %q %v", model, got, problem, err)
+		}
+	}
+	_, _, _, err := CheckInput("deepseek", "no such model", nil)
+	var said *apperr.Error
+	if !errors.As(err, &said) || !strings.Contains(fmt.Sprint(said.Details), "e.g. deepseek-flash") {
+		t.Errorf("the example is not the name it has now: %+v", said)
 	}
 }
 

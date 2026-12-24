@@ -9,13 +9,12 @@ facts out and takes money out of them before queueing the job)."""
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from typing import TYPE_CHECKING, Any
 
 from ..contracts import JobKind, LeadTitlesSuggestedJob, LeadTitlesSuggestJob
 from ..providers import ProviderError
+from ..providers.answers import read_object
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -56,14 +55,8 @@ def prompt(payload: LeadTitlesSuggestJob) -> str:
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The JSON object in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    got = json.loads(m.group())
-    if not isinstance(got, dict):
-        raise TypeError("not an object")
-    return got
+    """The JSON object in the AI's answer: the titles and the keywords."""
+    return read_object(text, "titles", "keywords")
 
 
 def texts(value: Any, longest: int) -> list[str]:
@@ -96,7 +89,7 @@ def run(payload: LeadTitlesSuggestJob, deps: Deps) -> list[FollowUp]:
             titles, keywords = texts(got.get("titles"), 100), texts(got.get("keywords"), 60)
     except ProviderError as exc:
         error = str(exc)
-    except (ValueError, TypeError):  # JSONDecodeError is a ValueError
+    except ValueError:
         error = "its answer could not be read"
     log.info(
         "lead titles suggested",

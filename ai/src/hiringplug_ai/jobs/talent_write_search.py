@@ -9,13 +9,12 @@ values and the lists, so whatever the AI writes, nothing else gets in."""
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from typing import TYPE_CHECKING, Any
 
 from ..contracts import JobKind, TalentSearchWrittenJob, TalentWriteSearchJob, TalentWrittenFilters
 from ..providers import ProviderError
+from ..providers.answers import read_object
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -66,12 +65,8 @@ def prompt(payload: TalentWriteSearchJob) -> str:
 
 
 def answer_of(text: str) -> dict[str, Any]:
-    """The JSON object in the AI's answer (inside a code fence or not)."""
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
-        raise ValueError("no JSON object")
-    got: dict[str, Any] = json.loads(m.group())  # it starts with "{": an object
-    return got
+    """The JSON object in the AI's answer: the boolean and the filters."""
+    return read_object(text, "boolean", "filters")
 
 
 def texts(value: Any, most: int, longest: int) -> list[str] | None:
@@ -127,7 +122,7 @@ def run(payload: TalentWriteSearchJob, deps: Deps) -> list[FollowUp]:
             filters = filters_of(got.get("filters"))
     except ProviderError as exc:
         error = str(exc)
-    except (ValueError, json.JSONDecodeError):
+    except ValueError:
         error = "its answer could not be read"
     log.info("search written", extra={"writing_id": payload.writingId.root, "ok": error is None})
     return [

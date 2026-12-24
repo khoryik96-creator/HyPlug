@@ -1521,6 +1521,9 @@ table.hr-people tbody tr.have td { color: var(--muted); }
 .company-linkedin-find .row { flex-wrap: nowrap; }
 @media (min-width: 64rem) { .form-grid > .company-linkedin-find { grid-column: span 2; } }
 .company-linkedin-find input.grow { flex: 1; min-width: 0; width: auto; }
+/* Edit company: the search on a row of its own, as wide as what it finds; one quiet line in its place without the companion, as tall as it, so the form stays put when the companion answers. */
+.form-grid > .company-linkedin-edit { grid-column: 1 / -1; box-sizing: border-box; max-width: 44rem; min-height: 4.25rem; margin: 0; }
+p.company-linkedin-edit { display: flex; align-items: center; }
 .company-linkedin-results { display: grid; gap: 0.35rem; max-width: 44rem; }
 .company-linkedin-results p { margin: 0; }
 .linkedin-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }

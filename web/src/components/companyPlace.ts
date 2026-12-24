@@ -28,6 +28,16 @@ function writtenUS(headquarters: string | null | undefined): boolean {
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
+ * What a headquarters names, beside the country kept. A place written the US way ("Austin, TX", "Atlanta, Georgia",
+ * "Washington, DC") is the United States only beside a US kept, typed or guessed: elsewhere the same letters are
+ * another country's ("Perth, WA", "Bogotá, D.C.", "Milano, MI").
+ */
+function placeBeside(kept: string, headquarters: string | null | undefined): Place {
+  const read = placeFrom(headquarters);
+  return kept.trim().toUpperCase() === "US" && writtenUS(headquarters) ? { ...read, country: "US" } : read;
+}
+
+/**
  * The city and country a form gets from LinkedIn's headquarters, or null when it names no place (both left as they
  * are). Each may be replaced when empty, or when `before` holds it: what an earlier read, or a guess (the country of a
  * lead's job location), put there; with `update` (Update from LinkedIn, a company in HyPlug) whenever LinkedIn names
@@ -38,12 +48,8 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
  * there goes too.
  */
 export function placeFill(now: Place, before: Partial<Place>, headquarters: string | null | undefined, update = false): Place | null {
-  const read = placeFrom(headquarters);
-  if (!read.city && !read.country) return null;
-  // A place written the US way ("Austin, TX", "Atlanta, Georgia", "Washington, DC") is the United States only beside a
-  // US kept, typed or guessed: elsewhere the same letters are another country's ("Perth, WA", "Bogotá, D.C.", "Milano, MI").
-  const keptUS = now.country.trim().toUpperCase() === "US";
-  const place = keptUS && writtenUS(headquarters) ? { ...read, country: "US" } : read;
+  const place = placeBeside(now.country, headquarters);
+  if (!place.city && !place.country) return null;
   const cityFree = (update && !!place.city) || !now.city.trim() || now.city === before.city;
   const cityTyped = !cityFree && !same(now.city, place.city); // a city of their own: its country stays with it
   const countryFree = (update && !!place.country) || !now.country.trim() || (!cityTyped && now.country === before.country);
@@ -56,6 +62,17 @@ export function placeFill(now: Place, before: Partial<Place>, headquarters: stri
   const earlier = !update && !!now.city.trim() && now.city === before.city; // put there by an earlier read
   const city = cityFree && !elsewhere ? place.city : earlier ? "" : now.city;
   return { city, country };
+}
+
+/**
+ * For a company in HyPlug whose page is picked (linkedin/companyPick.ts): the city and country to fill in (fill), only
+ * where they are empty and from one place, and what LinkedIn says (says). A city standing there that is not LinkedIn's
+ * gets no country from it either: never "Klang, Singapore".
+ */
+export function placeIfEmpty(now: Place, headquarters: string | null | undefined): { fill: Place; says: Place } {
+  const says = placeBeside(now.country, headquarters);
+  const elsewhere = !!now.city.trim() && !same(now.city, says.city);
+  return { fill: (elsewhere ? null : placeFill(now, {}, headquarters)) ?? now, says };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeFill, placeFrom } from "./companyPlace";
+import { placeFill, placeFrom, placeIfEmpty } from "./companyPlace";
 
 describe("a company's place from LinkedIn (1.240.0)", () => {
   it("is the headquarters' city and the country it names, a US state being the United States", () => {
@@ -86,5 +86,16 @@ describe("a company's place from LinkedIn (1.240.0)", () => {
       .toEqual({ city: "Petaling Jaya", country: "MY" });
     expect(placeFill({ city: "", country: "" }, {}, "Lyon, Auvergne-Rhône-Alpes", true)).toEqual({ city: "Lyon", country: "" });
     expect(placeFill({ city: "", country: "JP" }, {}, "Tokyo, Tokyo", true), "as before: its city filled in").toEqual({ city: "Tokyo", country: "JP" });
+  });
+
+  it("for a company in HyPlug whose page is picked, fills only what is empty, and only from one place", () => {
+    const fill = (city: string, country: string, hq: string) => placeIfEmpty({ city, country }, hq).fill;
+    expect(fill("", "", "Shah Alam, Selangor")).toEqual({ city: "Shah Alam", country: "MY" });
+    expect(fill("shah alam", "", "Shah Alam, Selangor"), "the same city: its country").toEqual({ city: "shah alam", country: "MY" });
+    expect(fill("Klang", "", "Singapore"), "never Klang, Singapore").toEqual({ city: "Klang", country: "" });
+    expect(fill("", "MY", "Tampa, Florida"), "never Tampa, Malaysia").toEqual({ city: "", country: "MY" });
+    expect(fill("", "MY", "Kuching, Sarawak")).toEqual({ city: "Kuching", country: "MY" });
+    expect(fill("Ipoh", "MY", "")).toEqual({ city: "Ipoh", country: "MY" });
+    expect(placeIfEmpty({ city: "Atlanta", country: "US" }, "Atlanta, Georgia").says, "beside the United States").toEqual({ city: "Atlanta", country: "US" });
   });
 });

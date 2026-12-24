@@ -143,12 +143,12 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Country of residence | ISO country code; not known is shown as **NA**. Read from a CV: "Country of residence: ..." (any country), else the country in their address (any country it ends in), else Malaysian place names near the top (Kuala Lumpur, Selangor, KL, ...), else their phone's country code, any country's (`+65` → SG, `+966` → SA, `012-...` → MY), else a "Country: ..." among their own details (never a job's, a project's or a certificate's). Unlike Kano's check, an employer's "Sdn Bhd" or an address further down the CV says nothing about where they live |
 | Work authorization | `local`; `expat_eligible` with basis `rp_t` (Residence Pass-Talent), `permanent_resident`, `spouse_visa` or `other`; `requires_visa`. The basis is required exactly when the status is `expat_eligible` (checked in Go and again by the database). |
 | Notice period | Value and unit (days, weeks, months); 0 means immediate |
-| Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in profile editing or during a screening call. Go suggests the employer’s business using saved company selections and explicit employer-name rules; ambiguous employers are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
-| Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, with labels already in use suggested. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
+| Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in the candidate's Details (or when adding them by hand). Go suggests the employer’s business using saved company selections and explicit employer-name rules; for ambiguous employers nothing is suggested and they are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
+| Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, or picked from those already in use. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
 | Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with a `candidate.word_renamed` entry in their history (not a webhook event, so a rename sends no webhook per candidate), and in everyone's ★ favourites; the save first asks "Rename “Golang” to “Go” on 1,240 candidates?", or changes the word in the list only (the new word added, the old one removed, candidates keep theirs); the list's `settings.list_changed` entry records how many candidates and favourites each rename changed, counted over the whole company even when the admin's role sees only their own candidates; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list, and the server refuses a word that is not in it (ignoring case) unless the candidate already has it; a CV's skills are offered only when in the IT skills list. Two saves of one list at once wait for each other, and a page opened before a colleague's change (any change: a word added, renamed, hidden or reordered) is refused and offers to reload the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
-| Editing in Details | Specialization, industries, IT skills and certifications are changed right in a candidate's Details (no Edit profile): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
+| Editing in Details | Specialization, industries, IT skills, certifications, tags and source are changed right in a candidate's Details, not in **Edit profile** (since 1.261.6 it has only their name, contact details, nationality, residence, work authorization, notice period, current title, company and location): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Tags: **+ Add** opens a box to type one (Enter or a comma adds it, and the box stays for the next) or pick one used before; Escape closes it. Industries: pressing another one's name makes it the current one, and their employer's industry, when HyPlug knows it and it is not theirs yet, is a dashed chip ("+ Financial Services / FSI – Banking") that adds it as the current one. Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
 | Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). Favourites carry a version: a star saved from older favourites (another tab, or from before a word was renamed in Settings) is refused instead of undoing that change. |
-| Current title and company, location, source | Source: the company's list (Settings), picked as **icons side by side**: JobStreet, LinkedIn, referral, careers page, direct, other, and the company's own (shown by initials) |
+| Current title and company, location, source | Source: the company's list (Settings), JobStreet, LinkedIn, referral, careers page, direct, other and the company's own: a dropdown in the candidate's Details, **icons side by side** (the company's own shown by initials) when adding someone by hand or importing CVs |
 | **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. One in another currency also shows about how much it is in ringgit ("≈ RM 15,928", Bank Negara Malaysia's rate of the day on hover). **Sensitive:** see [access control](access-control.md). |
 
 **The candidate's page** opens with a banner coloured by their status (the
@@ -1219,7 +1219,8 @@ the panel takes the whole width).
   (only the last four characters), never logged or audited, and opened only by
   the AI worker. The calls follow CV Studio's provider layer: Claude and
   DeepSeek through the Messages API (DeepSeek's Anthropic-compatible endpoint,
-  thinking off), ChatGPT through the Responses API, Qwen through Model
+  thinking off, its model by the name it has now, `deepseek-flash`, whichever
+  older one is saved: 1.261.10), ChatGPT through the Responses API, Qwen through Model
   Studio's OpenAI-compatible chat API (the international endpoint in
   Singapore, thinking off; keys from its international console); a request is sent again
   only on 429/529 (the provider did no work), never after an error that might
@@ -2191,6 +2192,14 @@ for each of their jobs, with **Score fit** / **Score again**.
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
   company already has is named and blocks saving.
+  **Edit company** has the same search (1.261.8) while the company has no
+  LinkedIn page, or once its page is emptied, with the company's name in it.
+  The page picked is read by itself and fills only the boxes still empty,
+  never the name; a line says what was filled in and what LinkedIn says
+  otherwise and was left (**Update from LinkedIn** replaces that). Picking
+  another, or taking the page out, takes along what the first filled in. When
+  LinkedIn finds nothing, fails or is slow, the way on is **Paste its page**;
+  without the companion one quiet line says how to set it up.
 - **When LinkedIn cannot do it, by hand** ✅ (1.254.4): wherever LinkedIn
   helps to add someone or something (Add company and its quick form on a job
   or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
@@ -3307,7 +3316,8 @@ the ad you are viewing, and AI-suggested titles.
   candidate's status, Looking out, Passive, Placed or Not looking, as on their
   page; grey when not set), the candidate's current
   title, days in the stage (amber after 7, red after 14), their next
-  interview and a sent offer's last day to answer. **Choose: All | None**
+  interview, else the day their offer is to be answered by (from today on; not on a job
+  filled or closed). **Choose: All | None**
   picks the whole board; a column's count picks that column.
 - **One email to many, each their own copy** ✅: tick candidates (the
   candidates list), or contacts (the contacts list, or a
@@ -3533,18 +3543,28 @@ answers on a page of their own (module `shortlists`, permission
 
 ## Offers ✅
 
-On a candidate's job (from submitted on), **Make offer** drafts an offer:
-salary, start date, the day to answer by, and other terms (benefits,
-probation, notice). It moves the application to the offer stage. Recruiters
-**ask for approval**; owners, admins and hiring managers approve it or send it
-back with a note, but never their own request, and see the salary to do so.
-Approvers can also send a draft straight away (sending is their approval).
-Changing an offer waiting for approval or approved sends it back to draft.
-Then the offer is marked sent, and accepted or declined; any offer not yet
-answered can be withdrawn, and a declined or withdrawn one can be followed by a
-new one (one open offer per application). The salary is protected like other
+An offer is the agency's own record of the figure, for reference: HyPlug sends
+it to nobody. On a candidate's job (from submitted on), **Make offer** keeps
+the salary, start date, the day to answer by, and other terms (benefits,
+probation, notice), and moves the application to the offer stage. The pencil
+changes it; **Remove offer** in the same form (it asks once) takes away one
+entered on the wrong person, and **Make offer** is there again (one open offer
+per application). Nothing follows it: accepted is **Record placement**, turned
+down is moving them to Withdrawn or Rejected.
+
+Mark as sent, Withdraw and Ask for approval went from the card in 1.261.7 (the
+owner's call): nobody has to approve a figure kept for reference. An offer
+marked as sent before keeps its Sent badge, **Accepted** and **Declined** until
+it is answered. One already waiting for approval keeps its badge until an
+owner, admin or hiring manager approves it or sends it back with a note (never
+their own request; they see the salary to do so). Both can be changed too, and
+are then a plain figure again. Accepted, declined and removed ones cannot be
+changed. The API keeps every step (request approval, send, accept, decline,
+withdraw) and the webhook events that go with them, for outside programs.
+
+The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
-in the audit log). Approvers see the offers waiting for them in their
+in the audit log). Approvers see an offer still waiting for them in their
 dashboard's Today list (1.191.0; no salary there).
 
 ## Placements and fees ✅
@@ -4055,7 +4075,8 @@ sourcers, hiring managers): speak instead of typing.
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
   reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
   back on the server; an answer that lost or invented a number is not used
-  (the notes stay as spoken). **Without the AI** (off, the month's or the
+  (the notes stay as spoken). Whatever the AI wrote that fits no box goes to
+  Other notes, never dropped (1.261.10). **Without the AI** (off, the month's or the
   feature's limit used, or the provider failing) call notes are still sorted,
   roughly and free (1.195.0): the meaning model in the AI worker puts each
   sentence, word for word as said, in the box nearest in meaning (a short
@@ -4723,8 +4744,8 @@ scrolled sideways.
   salary; automatic emails and invoices; the system), what a person just
   typed in (saving a salary, creating an offer or a placement, or a change
   that set its salary), what never carries the salary: lists that do not ask
-  for it (offers sent on the dashboard and pipeline, checking whether an
-  offer is open, the placements dashboard), an offer or placement sent back
+  for it (offers to be answered soon, on the dashboard and pipeline, checking
+  whether an offer is open, the placements dashboard), an offer or placement sent back
   after a change that did not set its salary (moving it on, approving it,
   choosing who is invoiced, sending the invoice), opening the email composer
   or choosing a shortlist's candidates, an invoice's status read while
@@ -4886,8 +4907,10 @@ up is on their list, not yours, even when you may see it (row-level security
 says what you may see, not whose work it is). The approvals asked of you are
 yours. In order:
 
-- an offer that lapses within 2 days on a job you own, or that you made,
-  asked approval for or sent as its approver (**Call**);
+- an offer whose Answer by day is within 2 days, on a job you own, or that you
+  made, asked approval for or sent as its approver (**Call**). It need not be
+  marked as sent (1.261.7), and is off the list once the candidate is placed,
+  rejected or withdrawn, or the job filled or closed;
 - a client's answer on a shortlist link (approved or rejected, with their
   comment) until the candidate is moved or an interview is arranged
   (**Tell**);
@@ -4949,7 +4972,8 @@ is set). The same facts never bring a done row back; something new does:
 | A task | it is opened again (Undo, its own page) |
 | Follow up (a lead) | its next follow-up is due |
 | Possible match | Bola finds someone else for the job |
-| Offer ends, New applicant | never: an offer sent cannot be changed, and one applies once |
+| Offer ends | its Answer by day is changed |
+| New applicant | never: one applies once |
 
 What counts is what the list showed you: something that came up since you
 opened the page still brings the row back. Rows marked done before 1.259.0
@@ -5542,8 +5566,9 @@ database. ✅ **Named roles** (1.62.0): owners add roles of their own ("Junior r
 
 ### Industry catalogue and recognition
 
-Candidates and companies share a two-column industry/subindustry browser, with
-multiple selections and one current sector. Settings > Industries manages the
+Companies, and a candidate added by hand, choose from a two-column
+industry/subindustry browser; a candidate's Details tab has a dropdown of the
+same catalogue. Both take multiple selections and one current sector. Settings > Industries manages the
 10/81 starting taxonomy, aliases, moves, retirement and replacement before used
 categories are deleted. Go recognises the selected employer's business, keeps
 manual tags, and leaves unclear cases open for manual selection. See

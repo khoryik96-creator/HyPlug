@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 
 import { api, type Contact, type JobOrder, unwrap } from "../api/client";
-import { contactsKey, jobKey, jobsKey } from "../api/keys";
+import { applicationsKey, contactsKey, jobKey, jobsKey } from "../api/keys";
 import { JOB_STATUS, keysOf } from "../labels";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { CompanyPicker, type PickedCompany } from "./CompanyPicker";
@@ -88,6 +88,7 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
       if (saved) {
         void keepSaved(queryClient, jobKey(saved.id), saved);
         void queryClient.invalidateQueries({ queryKey: jobsKey });
+        if (opened.id) void queryClient.invalidateQueries({ queryKey: applicationsKey }); // they carry their job's status and title (the board)
         if (lead && !opened.id) void queryClient.invalidateQueries({ queryKey: ["job-leads"] }); // the lead shows its job, as a client
         onSaved?.(saved);
       }

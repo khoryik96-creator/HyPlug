@@ -2,12 +2,11 @@
 // their unread counts (sub-folders indented), and per message the sender and
 // subject, unread ones bold with a bar, and beside the date its flag and
 // Move to.
-import { useRef } from "react";
-
 import type { Schemas } from "../../api/client";
 import { FlagIcon, MoveFolderIcon, PaperclipIcon } from "../ActionIcons";
 import { FolderIcon } from "./folderIcons";
 import type { CvImportState } from "./outlookCvImports";
+import { usePaneBox } from "./usePaneBox";
 
 type Message = Schemas["OutlookMessage"];
 type Folder = Schemas["OutlookMailFolder"];
@@ -59,17 +58,17 @@ export function OutlookFolderPane({ folders, active, onChoose }: { folders: Fold
 export function MoveMenu({ folders, current, disabled = false, onMove }: {
   folders: Folder[]; current?: string; disabled?: boolean; onMove: (folderId: string) => void;
 }) {
-  const menu = useRef<HTMLDetailsElement>(null);
+  const { root, open, setOpen } = usePaneBox<HTMLDetailsElement>();
   return (
-    <details ref={menu} className="outlook-move">
+    <details ref={root} className="outlook-move" open={open} onToggle={(e) => { setOpen(e.currentTarget.open); }}>
       <summary className={`icon-action${disabled ? " disabled" : ""}`} aria-label="Move to" aria-disabled={disabled}
-        data-tip={disabled ? undefined : "Move to"} title={disabled ? "Move to" : undefined} onClick={(e) => { if (disabled) e.preventDefault(); }}>
+        data-tip={disabled || open ? undefined : "Move to"} title={disabled ? "Move to" : undefined} onClick={(e) => { e.preventDefault(); if (!disabled) setOpen(!open); }}>
         <MoveFolderIcon />
       </summary>
       <div className="outlook-move-menu" role="menu" aria-label="Move to folder">
         {folderTree(folders).filter(({ folder }) => folder.id !== current && folder.kind !== "drafts").map(({ folder, depth }) => (
           <button type="button" role="menuitem" key={folder.id} style={depth ? { paddingLeft: `${String(0.8 + depth * 0.8)}rem` } : undefined}
-            onClick={() => { menu.current?.removeAttribute("open"); onMove(folder.id); }}>{folder.name}</button>
+            onClick={() => { setOpen(false); onMove(folder.id); }}>{folder.name}</button>
         ))}
       </div>
     </details>

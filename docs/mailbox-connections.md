@@ -325,7 +325,11 @@ message list (sender, subject and attachment mark; beside each date, its
 **Flag** and **Move to**), then the reading pane. The command bar above them
 holds **New mail**, then **Delete** (to Deleted Items), **Archive** and **Mark
 as read/unread** as icons named in tooltips; **Reply**, **Reply all** and
-**Forward** sit as icons beside the sender.
+**Forward** sit as icons beside the sender. The pane's small boxes (an
+imported CV's, **Move to**, **More actions**, the reactions) show whole however
+narrow the pane is: the pane and its list cut off what runs out of them, so
+`usePaneBox.ts` places each against the window, inside the pane, above its
+button near the lower edge (1.261.9). A press elsewhere or Escape closes one.
 
 New messages, replies and forwards are written with HyPlug's email tools:
 **templates** (use one: it goes above the quoted message, and fills the subject

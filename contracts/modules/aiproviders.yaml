@@ -244,7 +244,7 @@ components:
       additionalProperties: false
       required: [model]
       properties:
-        model: { type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus' }
+        model: { type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-flash, claude-opus-5-5, gpt-5.5, qwen-plus' }
         apiKey:
           type: string
           minLength: 1

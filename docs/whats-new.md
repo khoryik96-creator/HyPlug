@@ -19,6 +19,31 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.261.10
+
+- Short recorded calls no longer end up with rough notes, most of them under Other notes, because the AI's answer had one bracket too many. The same goes for CVs, scores, call summaries and searches written by the AI. An answer cut off half way is still never used.
+- When the AI sorts your notes into the boxes, whatever it wrote that fits no box now goes to Other notes. Until now such a line could be left out without a word.
+
+## 1.261.9
+
+- Outlook: in the docked mail panel, the box behind an imported CV's green tick was cut off, with only the last word of the candidate's name to read. It now shows whole at any width, for the last file too and on a phone. So do Move to, More actions, the reactions and the names of the small buttons.
+- Pressing anywhere else, or Escape, closes these boxes. What to check: dock your mail, open an email whose CV you imported and press the tick; the whole name shows, and pressing it opens the candidate.
+
+## 1.261.8
+
+- A client added without its LinkedIn page can now be found on LinkedIn: press Edit company and Find on LinkedIn is at the top, with its name in it. Pick the right one and its page goes in, with size, about, city, country and website where they are empty. Nothing you have is replaced.
+- To check: open a client with no LinkedIn, press Edit company, then Find, pick it and Save. Nothing is kept until Save. A company that has its page keeps Update from LinkedIn. It needs the LinkedIn companion in your browser.
+
+## 1.261.7
+
+- An offer on a candidate's job is just the figure for your own reference: Mark as sent, Withdraw and Ask for approval are gone (one already waiting can still be approved). The pencil changes it, also on one marked as sent before. Entered on the wrong person? Press the pencil, then Remove offer.
+- An offer with an Answer by day now comes up in Today from 2 days before without being marked as sent, and on the job's board. It goes once the candidate is placed, rejected or withdrawn on that job, or the job is filled or closed.
+
+## 1.261.6
+
+- Edit profile on a candidate is short now: name, contact details, work authorization, notice period, current title, company and location. Industries, specialization, source, IT skills, certifications and tags are changed on the Details tab, one press each, saved at once.
+- On Details, + Add beside Tags takes a new tag or one used before, and Source is picked from your list. Press an industry's name to make it the current one; a dashed chip is their employer's industry, one press adds it. What to check: change a tag and the source of one candidate.
+
 ## 1.261.5
 
 - Recorded English calls write towns in Singapore and Malaysia as they were said, such as Tampines, Yishun, Ang Mo Kio and Nilai, and no longer make a number out of a part of the name.

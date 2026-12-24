@@ -30,6 +30,11 @@ func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
 	assert.Equal(t, lost, problem, "the notice period's number went missing")
 	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k ⟨3⟩"}}, "notice ⟨2⟩ month", amounts, true)
 	assert.Equal(t, lost, problem, "a number the notes did not have")
+	// Whatever answers no section is kept in "other" (the AI worker's dictation_sort_answer.py): checked the same.
+	for _, everyNumber := range []bool{true, false} {
+		_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k, notice ⟨2⟩ month"}}, "leads ⟨7⟩ people", amounts, everyNumber)
+		assert.Equal(t, lost, problem, "a number the notes did not have, in other")
+	}
 }
 
 func TestTheLanguageIsEnglishUnlessChosen(t *testing.T) {

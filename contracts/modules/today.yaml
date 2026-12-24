@@ -13,7 +13,7 @@ x-module:
     with no feedback), each with a chaser drafted from a plain template.
     Nothing is sent from here: a chaser is a draft for the email composer.
     It holds only your own agenda and work (1.196.4), whatever your role:
-    your jobs, the offers on them or that you sent, your links, interviews,
+    your jobs, the offers on them or that you made, your links, interviews,
     tasks, notes that tag you and the leads you follow up, and the approvals
     asked of you; never a teammate's, even one you may see.
     This module keeps only each person's marks on the rows: done, later
@@ -157,8 +157,9 @@ components:
         mention, task, feedback_due, automation_approval, lead_follow_up, possible_match]
       description: >
         Only your own work, of what you may see (1.196.4).
-        offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for
-        or sent as its approver (offers:read);
+        offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that
+        you made, asked approval for or sent as its approver; not once the candidate is placed, rejected or withdrawn, or the
+        job filled or closed (offers:read);
         client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days,
         and nothing has moved since (shortlists:share);
         new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read);
