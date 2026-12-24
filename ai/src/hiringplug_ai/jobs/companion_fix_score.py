@@ -45,6 +45,7 @@ MIXED = 4  # the best candidates tried together, when none is right on every pag
 TOO_LITTLE = "it found a part of the page holding far less than where the read worked"
 NO_LINK = "it found a part of each result, not the result with its link"
 OTHER_LINK = "it found the link to something else"
+OTHER_LINE = "it found another line of each result"
 MORE = "the page has more results than it found"
 OUTSIDE = "it found it outside the part of the page it is looked for in"
 OTHER_FACTS = "it found other facts than their labels say"
@@ -325,6 +326,8 @@ class Readings:
             return TOO_LITTLE
         if other := self._other_link(key, els):
             return other
+        if self._another_line(page, key, els):
+            return OTHER_LINE
         if self._unread(page, key, els):
             return MORE
         return OTHER_FACTS if self._mixed_up(key, els) else ""
@@ -360,6 +363,26 @@ class Readings:
             if not any(recipe.links_to(el, k) for k in want) and any(recipe.links_to(el, k) for k in others):
                 return OTHER_LINK
         return ""
+
+    def _another_line(self, page: Page, key: str, els: Sequence[Tag]) -> bool:
+        """Whether a line of each result is another of its lines (its town for its company): it holds a link
+        that only that other one had where the read worked, or none, where each result still shows the
+        place's own link in words elsewhere."""
+        group = kinds.PARENTS.get(key)
+        if not group or not any(self._truth(p, key) for p in self.pages if p.kind == "worked"):
+            return False
+        mine = self._linked(key)
+        theirs = {kind for k, g in kinds.PARENTS.items() if g == group for kind in self._linked(k)}
+        inside = {id(d) for el in els for d in (el, *el.find_all(True))}
+        held = [d for el in els for d in (el, *el.find_all(True)) if d.name == "a"]
+        if any(recipe.links_to(a, kind) for kind in theirs.difference(mine) for a in held):
+            return True
+        elsewhere = [a for a in page.main_links() if id(a) not in inside and norm(a)]
+        return any(
+            not any(recipe.links_to(el, kind) for el in els)
+            and sum(recipe.links_to(a, kind) for a in elsewhere) >= len(els)
+            for kind in mine
+        )
 
     def _mixed_up(self, key: str, els: Sequence[Tag]) -> bool:
         """Whether a label got another's value (the next one's, say): a company size without "employees", an

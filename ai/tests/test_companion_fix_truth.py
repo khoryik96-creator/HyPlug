@@ -318,3 +318,65 @@ def test_a_list_item_of_words_alone_is_a_line_and_one_holding_a_card_is_not() ->
     town, card = soup.find_all("li")
     assert companion_fix_kinds.a_line(town)
     assert not companion_fix_kinds.a_line(card)
+
+
+def job_cards(new: bool, n: int) -> Nodes:
+    """A jobs search: each result a title, its company (a link) and its town (a plain list item)."""
+    was = (
+        "job-card-list__title--link",
+        "artdeco-entity-lockup__subtitle",
+        "job-card-container__metadata-item",
+    )
+    title, company, town = ("job-link_a81", "employer-line", "place-line") if new else was
+    out = [node("main", 0), node("ul", 1, class_="results-pane" if new else "jobs-search-results-list")]
+    for i in range(n):
+        out.append(node("li", 2, **({} if new else {"class_": "jobs-search-results__list-item"})))
+        out.append(node("div", 3, class_="job-row" if new else "job-card-container"))
+        out.append(node("a", 4, "Aa·7 Aa·7", href="https://www.linkedin.com/jobs/view/*", class_=title))
+        out += [node("div", 4, class_=company), node("a", 5, f"Aa·{8 + i % 2} Aa·9", href=COMPANY)]
+        out += [node("ul", 4), node("li", 5, "Aa·4 Aa·4, Aa·8", class_=town)]
+    return out
+
+
+def job_search(key: str, tried: str) -> Any:
+    lines = {"jobs.cardTitle": 4, "jobs.cardCompany": 5, "jobs.cardLocation": 8}
+    pages = [
+        sample("failed", job_cards(True, 3), "a", primary=True),
+        sample("failed", job_cards(True, 4), "b"),
+        *(
+            sample(
+                "worked",
+                job_cards(False, n),
+                f"w{n}",
+                found={k: [at + 7 * i for i in range(n)] for k, at in lines.items()},
+            )
+            for n in (2, 3)
+        ),
+    ]
+    places = [{"key": k, "selectors": table.FIND[k]} for k in ("jobs.card", *lines)]
+    fixing = companion_fix.Fixing(
+        CompanionSuggestFixJob.model_validate(
+            {
+                "fixId": FIX,
+                "read": "job_search",
+                "nodes": pages[0]["nodes"],
+                "samples": pages,
+                "places": places,
+            }
+        )
+    )
+    return fixing.readings.score(key, [tried], "ai")
+
+
+@pytest.mark.parametrize(
+    ("key", "right", "wrong"),
+    [
+        ("jobs.cardLocation", ".place-line", ".employer-line"),
+        ("jobs.cardCompany", ".employer-line", ".place-line"),
+    ],
+)
+def test_a_results_town_is_not_its_company_nor_its_company_its_town(key: str, right: str, wrong: str) -> None:
+    assert job_search(key, right).fits
+    tried = job_search(key, wrong)
+    assert not tried.fits
+    assert "another line of each result" in tried.why()
