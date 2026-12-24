@@ -5,14 +5,15 @@
  * yet each was a card's every word.
  *
  * - fits(key, el): one element is the place's kind (linkedinplaces.js): a
- *   name or line is one line of words, never the card or block around it; a
- *   card holds one result; a control is pressable and holds no other; a field
- *   takes typing. A JS port of the server's companion_fix_kinds.py
+ *   name or line is one line of words (a name of many words by its length),
+ *   never the card or block around it; a card holds one result; a control is
+ *   pressable and holds no other; a field takes typing. A JS port of the server's companion_fix_kinds.py
  *   element_fits (the same lists), with its link rule: a place whose own
  *   selectors all end on a profile or company link keeps finding such links.
  * - element(key, el): fits, and what the place expects of each element
- *   (expect: words, line, named, not, link, itself, date, starts, aside); whole(key,
- *   found): of all of them together (count, labels); ok(key, found).
+ *   (expect: words, chars, line, named, not, link, itself, date, starts,
+ *   aside); whole(key, found): of all of them together (count, labels);
+ *   ok(key, found).
  * - The text helpers the recipes use too (findrecipe.js): text, norm,
  *   labelled, visible, named, linksTo. Reads the page only.
  * - Runs in LinkedIn tabs with the readers, in the worker (readchecks.js uses
@@ -24,7 +25,8 @@
   const BLOCKS = new Set(['ul', 'ol', 'li', 'table', 'section', 'article', 'nav', 'aside', 'header', 'footer', 'main', 'form', 'dialog']);
   const BLOCK_ROLES = new Set(['list', 'listitem', 'dialog']);
   const LINES = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
-  const MOST_WORDS = {name: 16, line: 60};
+  // A name of more words than that is still one within LinkedIn's own limit for a company's: 100 characters.
+  const MOST_WORDS = {name: 16, line: 60}, NAME_CHARS = 100;
   const PRESS_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary']);
   const PRESS_ROLES = new Set(['button', 'link', 'menuitem', 'tab', 'option', 'checkbox', 'radio', 'switch']);
   const FIELD_TYPES = new Set(['', 'text', 'search', 'email', 'tel', 'url']);
@@ -73,11 +75,11 @@
   const words = el => compact(el?.textContent).split(' ').filter(Boolean).length;
   // A list item holding words and nothing else is a line (LinkedIn's town of a job card is one).
   const onlyWords = el => tag(el) === 'li' && !role(el) && !el.children.length;
-  function aLine(el, most) {
+  function aLine(el, most, chars = 0) {
     if ((BLOCKS.has(tag(el)) && !onlyWords(el)) || BLOCK_ROLES.has(role(el)) || el.querySelector(PRESSABLE) || el.querySelector(NOT_IN_A_LINE)) return false;
     const lines = [...el.querySelectorAll('*')].filter(d => LINES.has(tag(d))).length + (LINES.has(tag(el)) ? 1 : 0);
     const n = words(el);
-    return lines <= 1 && n >= 1 && n <= most;
+    return lines <= 1 && n >= 1 && (n <= most || compact(el.textContent).length <= chars);
   }
   const pressable = el => (PRESS_TAGS.has(tag(el)) || PRESS_ROLES.has(role(el)) || el.hasAttribute('tabindex')) && !el.querySelector(PRESSABLE);
   function aField(el) {
@@ -121,7 +123,7 @@
     const kind = places()[key]?.kind || 'any';
     const link = linkOf(key);
     if (link && !(tag(el) === 'a' && String(el.getAttribute('href') || '').includes(link))) return false;
-    if (kind in MOST_WORDS) return aLine(el, MOST_WORDS[kind]);
+    if (kind in MOST_WORDS) return aLine(el, MOST_WORDS[kind], kind === 'name' ? NAME_CHARS : 0);
     if (kind === 'card') return el.querySelectorAll('[role=listitem]').length < 2;
     if (kind === 'control') return pressable(el);
     if (kind === 'field') return aField(el);
@@ -138,6 +140,7 @@
     if (!e) return true;
     const t = text(el), n = norm(el);
     if (e.words && !within(t.split(' ').filter(Boolean).length, e.words)) return false;
+    if (e.chars && !within(t.length, e.chars)) return false;
     if (e.line && !aLine(el, MOST_WORDS.line)) return false;
     if (e.named && !named(t)) return false;
     if (e.not && e.not.includes(n)) return false;

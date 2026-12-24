@@ -11,13 +11,14 @@
   read as it was, no class name LinkedIn generates, and confirmed: it finds by itself what was read on a page
   that worked or was rescued, or the place has a check of its own that a wrong thing would not pass (its
   labels, a link, dates). A title and a place are both one line of text: only a page that was read can tell
-  them apart. The server decides again (domain_heal.go sure).
+  them apart. One that goes by a place in a list alone ("the first paragraph") is not confirmed by a page from
+  before the change: LinkedIn moves lines about too. The server decides again (domain_heal.go sure).
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from bs4 import Tag
@@ -25,20 +26,19 @@ from bs4 import Tag
 from . import companion_fix_kinds as kinds
 from . import companion_fix_recipe as recipe
 from . import companion_fix_table as table
+from . import companion_fix_tell as tell
 from .companion_fix_expect import (
     ELSE,
     Read,
     Value,
     agrees,
-    asked,
     by_selectors,
-    names_another,
     outermost,
     problem,
-    read_value,
     says_the_same,
 )
 from .companion_fix_page import MAX_LIST, Page, norm
+from .companion_fix_reading import Reading
 from .companion_fix_scored import Fact, Scored, labels_of, unusable
 
 MIXED = 4  # the best candidates tried together, when none is right on every page
@@ -46,164 +46,13 @@ TOO_LITTLE = "it found a part of the page holding far less than where the read w
 NO_LINK = "it found a part of each result, not the result with its link"
 OTHER_LINK = "it found the link to something else"
 OTHER_LINE = "it found another line of each result"
+ONLY_WORDS = "it found only LinkedIn's own words, not what the read needs"
 MORE = "the page has more results than it found"
-OUTSIDE = "it found it outside the part of the page it is looked for in"
 OTHER_FACTS = "it found other facts than their labels say"
 
 
-class Readings:
-    """The pages as the places' values in use read them, a fixed place's new value taking over."""
-
-    def __init__(self, pages: Sequence[Page], current: dict[str, list[Value]]) -> None:
-        self.pages = pages
-        self.current = current
-        self._cards: dict[tuple[str, str], list[Tag]] = {}
-        self._distrust()
-        # Places inside one that is gone: the read never came to look for them there.
-        self._hidden = {
-            (page.id, key)
-            for page in pages
-            for key in table.PLACES
-            if page.kind != "worked" and not page.looked(key) and self._in_a_gone_one(page, key)
-        }
-
-    def _distrust(self) -> None:
-        """Forgets what a rescue read that does not say what the read asked for ({{company}}), as the pages it
-        worked on do: another company's name, standing first on the page."""
-        for page in self.pages:
-            if page.kind == "rescued":
-                page.found = {k: v for k, v in page.found.items() if not self.another(page, k, page.truth(k))}
-
-    def another(self, page: Page, key: str, els: Sequence[Tag]) -> bool:
-        """Whether what was found is someone else's: not the company asked for, which it said where the read
-        worked and which the page names elsewhere."""
-        place = table.place(key)
-        if place.get("mode") != "first" or place.get("scope") or key in kinds.PARENTS:
-            return False
-        read = [el for p in self.pages if p.kind == "worked" for el in p.truth(key)[:1]]
-        return names_another(els, asked(read), page)
-
-    def _in_a_gone_one(self, page: Page, key: str) -> bool:
-        scope = str(table.place(key).get("scope") or "")
-        if not scope or scope not in self.current:
-            return False
-        return (page.looked(scope) and self.works(page, scope) is False) or self._in_a_gone_one(page, scope)
-
-    def looked(self, page: Page, key: str) -> bool:
-        """Whether the read looked for the place there, or would have in one that is gone."""
-        return page.looked(key) or (page.id, key) in self._hidden
-
-    def selectors(self, key: str) -> list[str]:
-        return [s for v in self.current.get(key, ()) for s in v.get("selectors", ())]
-
-    def cards(self, page: Page, key: str) -> list[Tag] | None:
-        """The results a place is looked for in, as the pages read them now (None: in none, or not said)."""
-        scope = str(table.place(key).get("scope") or "")
-        if key not in kinds.PARENTS and scope not in self.current:
-            return None
-        parents = kinds.PARENTS.get(key) or (scope,)
-        at = (page.id, parents[0])
-        if at not in self._cards:
-            read = {p: self.now(page, p).els for p in parents if self.now(page, p).right}
-            self._cards[at] = kinds.cards_for(key, read) if key in kinds.PARENTS else read.get(scope, [])
-        return self._cards[at]
-
-    def read(self, page: Page, key: str, values: Iterable[Value]) -> Read:
-        """What the first of the values finding it right finds; else what the first finding anything does."""
-        wrong = Read()
-        cards = self.cards(page, key) if key in table.PLACES else None
-        for v in values:
-            within = cards if v.get("recipes") or key in kinds.PARENTS else None
-            got = read_value(page, key, v, within, self.selectors(key))
-            if got.right and cards and v.get("selectors") and key not in kinds.PARENTS:
-                inside = [el for el in got.els if any(p is c for p in el.parents for c in cards)]
-                got = Read(inside, len(inside), "" if inside else OUTSIDE)
-            if got.right:
-                return got
-            wrong = got if wrong.nothing else wrong
-        return wrong
-
-    def now(self, page: Page, key: str) -> Read:
-        """What the values in use find; on a page only a rescue read, those without the rescue."""
-        values = self.current.get(key, [])
-        rescue = table.place(key).get("fallbackFrom")
-        if page.kind == "rescued" and rescue is not None and key in table.RECIPES:
-            generic = table.RECIPES[key][rescue:]
-            values = [
-                {"recipes": [r for r in v["recipes"] if r not in generic]} if v.get("recipes") else v
-                for v in values
-            ]
-        got = self.read(page, key, values)
-        if page.kind != "worked" and got.right and self.another(page, key, got.els):
-            return Read(got.els, got.count, ELSE)
-        return got
-
-    def _blind(self, page: Page, key: str, values: Iterable[Value]) -> bool:
-        """Whether the page cannot say: the values' steps start from a result, and it has none."""
-        return self.cards(page, key) == [] and (
-            key not in kinds.PARENTS or any(v.get("recipes") for v in values)
-        )
-
-    def works(self, page: Page, key: str) -> bool | None:
-        """Whether the place is still found there; None when the page cannot say (cut, or no results)."""
-        values = self.current.get(key, ())
-        if self._blind(page, key, values) and any(v.get("recipes") for v in values):
-            return None
-        got = self.now(page, key)
-        if got.right or got.wrong == ELSE:
-            return got.right and not self._unread(page, key, got.els)
-        old = self.selectors(key)
-        if any(not problem(key, el, old) for el in page.select(old) or ()):
-            return True
-        return None if page.cut and got.nothing else False
-
-    def _unread(self, page: Page, key: str, found: Sequence[Tag]) -> bool:
-        """Whether a page the read failed on shows more results than the place (or its like) finds there: more
-        links to what each result linked to where it worked, outside those found, than there are of them."""
-        if page.kind != "failed" or kinds.kind_of(key) != "card":
-            return False
-        like = kinds.alike(key)
-        cards = [*found, *(el for k in like for el in (self.now(page, k).els or page.seen(k)))]
-        into = {id(p) for card in cards for p in (card, *card.find_all(True))}
-        return any(
-            len([a for a in page.main_links() if id(a) not in into and recipe.links_to(a, kind)]) > len(cards)
-            for kind in self._linked(key)
-        )
-
-    def _linked(self, key: str) -> list[str]:
-        """The kinds of LinkedIn page that everything the place found where the read worked is a link to."""
-        read = [el for p in self.pages if p.kind == "worked" for el in self._truth(p, key)]
-        said = recipe.holds_link if kinds.kind_of(key) == "card" else recipe.links_to
-        return [kind for kind in recipe.LINKS if read and all(said(el, kind) for el in read)]
-
-    def broken(self, key: str) -> bool:
-        """Whether a fix should be made for the place: gone from the page asked for, or from most that fail;
-        not one that the read does without on every page it worked on."""
-        failing = [p for p in self.pages if p.kind != "worked" and self.looked(p, key)]
-        gone = [p for p in failing if self.works(p, key) is False]
-        if not gone or not (gone[0].primary or 2 * len(gone) > len(failing)):
-            return False
-        worked = [p for p in self.pages if p.kind == "worked"]
-        return not worked or any(p.truth(key) or self.works(p, key) for p in worked)
-
-    def _after(self, key: str, value: Value) -> list[Value]:
-        """The values in use the companion tries after a new one: its own recipes, whatever the new one is.
-        New selectors for a place read by selectors are served with those in use among them (_selectors)."""
-        return self.current.get(key, []) if value.get("recipes") or key in table.RECIPES else []
-
-    def take(self, key: str, value: Value) -> None:
-        """Reads with the place's new value from here on."""
-        self.current[key] = [value, *self._after(key, value)]
-        self._cards.clear()
-
-    # ---- candidates
-
-    def _truth(self, page: Page, key: str) -> list[Tag]:
-        """What was read on the page: as its sample says, else (where it worked) as the values in use read."""
-        if page.truth(key) or page.kind != "worked":
-            return page.truth(key)
-        now = self.read(page, key, self.current.get(key, ()))
-        return now.els if now.right else []
+class Readings(Reading):
+    """The pages, and a place's candidates tried on each."""
 
     def _dropped(self, key: str, selector: str) -> str:
         """Why a new selector is left out: nothing where the read fails, or the wrong thing anywhere."""
@@ -284,12 +133,12 @@ class Readings:
         truth, alone = self._truth(page, key), self.read(page, key, [value])
         if page.kind != "worked":
             now = self.now(page, key)
-            if now.right and self._unread(page, key, now.els):
+            if now.right and self._unread(page, key, now.els, self.current.get(key, ())):
                 now = Read(now.els, now.count, MORE)
             truth = truth or (now.els if now.right else [])
             if alone.nothing and (page.cut or (now.right and value.get("recipes"))):
                 return None, 0, ""
-            if alone.right and (else_ := self._else(page, key, alone.els, truth)):
+            if alone.right and (else_ := self._else(page, key, alone.els, truth, value)):
                 return False, alone.count, else_
             # Still found there without it: nothing to learn, as long as it does no harm.
             return None if alone.right and now.right else alone.right, alone.count, alone.wrong
@@ -318,21 +167,40 @@ class Readings:
                 out[name] = out[name].common(got) if name in out else got
         return out
 
-    def _else(self, page: Page, key: str, els: Sequence[Tag], truth: Sequence[Tag]) -> str:
+    def _else(self, page: Page, key: str, els: Sequence[Tag], truth: Sequence[Tag], value: Value) -> str:
         """Why what a value found where the read failed is not what the place finds ("": it is)."""
         if (truth and not agrees(key, els, truth)) or self.another(page, key, els):
             return ELSE
-        if kinds.kind_of(key) == "region" and self._too_little(key, els):
-            return TOO_LITTLE
-        if other := self._other_link(key, els):
-            return other
-        if self._another_line(page, key, els):
-            return OTHER_LINE
-        if self._unread(page, key, els):
-            return MORE
-        return OTHER_FACTS if self._mixed_up(key, els) else ""
+        checks: tuple[Callable[[], str], ...] = (
+            lambda: TOO_LITTLE if self._too_little(page, key, els, value) else "",
+            lambda: self._other_link(key, els),
+            lambda: self._other_line(page, key, els),
+            lambda: MORE if self._unread(page, key, els, [value]) else "",
+            lambda: OTHER_FACTS if self._mixed_up(key, els) else "",
+        )
+        return next(filter(None, (check() for check in checks)), "")
 
-    def _too_little(self, key: str, els: Sequence[Tag]) -> bool:
+    def _too_little(self, page: Page, key: str, els: Sequence[Tag], value: Value) -> bool:
+        """Whether a part of the page is a small one of what the place found where the read worked: far less
+        in it, and the rest standing elsewhere in the page's own column. A short page (a search with one
+        result, a job ad of a few lines) has no rest; nor is it too little when the same value finds enough on
+        another page the read failed on."""
+        if kinds.kind_of(key) != "region" or not self._small(key, els):
+            return False
+        for p in self.pages:
+            if p.kind != "worked" and p is not page:
+                got = self.read(p, key, [value])
+                if got.right and not self._small(key, got.els):
+                    return False
+        usual = [
+            tell.words_outside(p, truth)
+            for p in self.pages
+            if p.kind == "worked" and (truth := self._truth(p, key))
+        ]
+        held = max(len(norm(el).split()) for el in els)
+        return tell.words_outside(page, els) > max(held, *usual)
+
+    def _small(self, key: str, els: Sequence[Tag]) -> bool:
         """Whether a part of the page holds far less than the place did where the read worked: none of the
         words of LinkedIn's it had on every page and not half as much, or, with none to tell, hardly any."""
         read = [
@@ -364,10 +232,18 @@ class Readings:
                 return OTHER_LINK
         return ""
 
+    def _other_line(self, page: Page, key: str, els: Sequence[Tag]) -> str:
+        """Why a line found is not the one the place finds: another of its result's, or a badge of LinkedIn's
+        ("": it is)."""
+        if self._another_line(page, key, els):
+            return OTHER_LINE
+        mine, now = self._looks(key), [tell.looks(el) for el in els]
+        return ONLY_WORDS if kinds.kind_of(key) in kinds.MOST_WORDS and tell.only_linkedins(mine, now) else ""
+
     def _another_line(self, page: Page, key: str, els: Sequence[Tag]) -> bool:
         """Whether a line of each result is another of its lines (its town for its company): it holds a link
         that only that other one had where the read worked, or none, where each result still shows the
-        place's own link in words elsewhere."""
+        place's own link in words elsewhere; or it looks as the other one's lines did (a town's comma)."""
         group = kinds.PARENTS.get(key)
         if not group or not any(self._truth(p, key) for p in self.pages if p.kind == "worked"):
             return False
@@ -377,12 +253,25 @@ class Readings:
         held = [d for el in els for d in (el, *el.find_all(True)) if d.name == "a"]
         if any(recipe.links_to(a, kind) for kind in theirs.difference(mine) for a in held):
             return True
+        if kinds.kind_of(key) in kinds.MOST_WORDS:
+            cards = [
+                (el, next((c for c in self.cards(page, key) or () if c in el.parents), None)) for el in els
+            ]
+            beside = [tell.lines_beside(el, card) for el, card in cards if card is not None]
+            now = [tell.looks(el) for el in els]
+            others = [k for k, g in kinds.PARENTS.items() if g == group and k != key]
+            if any(tell.another_place(self._looks(key), self._looks(k), now, beside) for k in others):
+                return True
         elsewhere = [a for a in page.main_links() if id(a) not in inside and norm(a)]
         return any(
             not any(recipe.links_to(el, kind) for el in els)
             and sum(recipe.links_to(a, kind) for a in elsewhere) >= len(els)
             for kind in mine
         )
+
+    def _looks(self, key: str) -> list[frozenset[str]]:
+        """How the place's lines looked where the read worked."""
+        return [tell.looks(el) for p in self.pages if p.kind == "worked" for el in self._truth(p, key)]
 
     def _mixed_up(self, key: str, els: Sequence[Tag]) -> bool:
         """Whether a label got another's value (the next one's, say): a company size without "employees", an
@@ -402,12 +291,21 @@ class Readings:
 
     def _confirmed(self, key: str, mine: Value) -> int:
         """On how many pages the new part by itself finds what was read there, or on one the read failed on,
-        what says the same as was read on the others (the company asked for)."""
+        what says the same as was read on the others (the company asked for). A page from before the change
+        says nothing of a place in a list: what stood there may have moved."""
         others = [el for p in self.pages for el in self._truth(p, key)[:1]]
+        old = self.selectors(key)
+        moved = any(
+            tell.by_position(p, mine, lambda el: not problem(key, el, old), self.cards(p, key))
+            for p in self.pages
+            if p.kind != "worked" and self.looked(p, key)
+        )
         read = 0
         for page in self.pages:
             truth = self._truth(page, key)
             if self._blind(page, key, [mine]) or not self.looked(page, key):
+                continue
+            if moved and page.kind == "worked":
                 continue
             got = self.read(page, key, [mine])
             if got.right:

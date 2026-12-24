@@ -70,9 +70,11 @@ def problem(key: str, el: Tag, old: Sequence[str] = ()) -> str:
 def _expected(expect: dict[str, Any], el: Tag) -> str:
     text, plain = text_of(el), norm(el)
     low, high = expect.get("words", (0, 10**6))
+    least, most = expect.get("chars", (0, 10**6))
     link, starts = expect.get("link", ""), expect.get("starts")
     checks = (
         (low <= len(text.split()) <= high, "it found too many or too few words"),
+        (least <= kinds.chars(el) <= most, "it found more words than a name has"),
         (not expect.get("line") or kinds.a_line(el), WRONG_KIND["line"]),
         (not expect.get("named") or recipe.named(text), "it found only LinkedIn's own words, not a name"),
         (plain not in expect.get("not", ()), "it found LinkedIn's own words, not what the page is about"),
