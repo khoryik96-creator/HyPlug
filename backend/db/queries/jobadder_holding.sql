@@ -26,13 +26,15 @@ GROUP BY r.entity;
 -- with the whole record as extracted when its pay was kept apart; with
 -- live, the records of the kind made live instead (a release gives jobs
 -- the contacts it made live). Never those someone left out of Make live.
+-- chosen_run: only the records that run was asked to make live ("": all).
 -- name: JobadderHeldRecords :many
 SELECT r.id, r.jobadder_id, r.record, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
        r.edits, p.fields AS pay_fields, p.original AS pay_original
 FROM jobadder_record r LEFT JOIN jobadder_record_pay p ON p.record_id = r.id
 WHERE r.entity = @entity AND r.id > @after_id::text AND CASE WHEN @live::boolean THEN r.target_id IS NOT NULL AND r.left_out IS NULL
   ELSE (r.left_out = 'held' OR (@with_triaged::boolean AND r.left_out = 'triaged'))
-    AND r.set_aside_at IS NULL END
+    AND r.set_aside_at IS NULL
+    AND (@chosen_run::text = '' OR EXISTS (SELECT 1 FROM jobadder_transfer_run_record c WHERE c.run_id = @chosen_run::text AND c.record_id = r.id)) END
 ORDER BY r.id
 LIMIT @row_limit;
 

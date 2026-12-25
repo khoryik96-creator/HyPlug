@@ -12,7 +12,8 @@ export type View = Schemas["JobadderWaitingView"];
 export type Chosen = Pick<Schemas["JobadderWaitingChosen"], "ids" | "match">;
 export type Change = Schemas["JobadderWaitingChange"];
 
-const transferKey = ["jobadder", "transfer"] as const;
+/** The page: its codes, what it holds and its runs. */
+export const transferKey = ["jobadder", "transfer"] as const;
 /** The Waiting list's queries sit under the page's, so refreshing the page refreshes them. */
 export const waitingKey = [...transferKey, "waiting"] as const;
 

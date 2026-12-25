@@ -1,5 +1,5 @@
 // A page of the Waiting list (1.254.0): a row per record with its tick box,
-// what it shows, and leaving it out (or putting it back). A click on the row
+// what it shows, and making it live or leaving it out (or putting it back). A click on the row
 // opens it; on its tick box or button, only does that.
 import type { ReactNode } from "react";
 
@@ -47,11 +47,11 @@ const COLUMNS: Record<Entity, Column[]> = {
 };
 const FIRST_HEAD: Record<Entity, string> = { companies: "Company", contacts: "Contact", jobs: "Job", placements: "Candidate" };
 
-export function WaitingTable({ entity, view, items, selection, busy, running, onOpen, onAct }: {
+export function WaitingTable({ entity, view, items, selection, busy, running, onOpen, onAct, onMakeLive }: {
   entity: Entity; view: View; items: Item[]; selection: Selection;
   /** A change is on its way, or (running) a run is going: nothing can be changed. */
   busy: boolean; running: boolean;
-  onOpen: (it: Item) => void; onAct: (it: Item) => void;
+  onOpen: (it: Item) => void; onAct: (it: Item) => void; onMakeLive: (it: Item) => void;
 }) {
   const act = view === "left_out" ? "Put back" : "Leave out";
   const { page } = selection;
@@ -65,7 +65,7 @@ export function WaitingTable({ entity, view, items, selection, busy, running, on
           </th>
           <th>{FIRST_HEAD[entity]}</th>
           {COLUMNS[entity].map((c) => <th key={c.head}>{c.head}</th>)}
-          <th className="jobadder-waiting-act"><span className="visually-hidden">{act}</span></th>
+          <th className="jobadder-waiting-act"><span className="visually-hidden">{view === "waiting" ? "Make live or leave out" : act}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -83,6 +83,10 @@ export function WaitingTable({ entity, view, items, selection, busy, running, on
             </td>
             {COLUMNS[entity].map((c) => <td key={c.head} data-head={c.head}>{c.cell(it)}</td>)}
             <td className="jobadder-waiting-act" onClick={(e) => { e.stopPropagation(); }}>
+              {view === "waiting" && (
+                <button type="button" aria-label={`Make ${it.name} live`} disabled={busy || running || it.stays !== null}
+                  title={running ? RUN_GOING : it.stays !== null ? "It would stay in the archive" : undefined} onClick={() => { onMakeLive(it); }}>Make live</button>
+              )}
               <button type="button" aria-label={`${act} ${it.name}`} disabled={busy || running} title={running ? RUN_GOING : undefined}
                 onClick={() => { onAct(it); }}>{act}</button>
             </td>

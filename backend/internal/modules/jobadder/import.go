@@ -177,7 +177,8 @@ type importer struct {
 	// triage: the contacts' buckets a release makes live (1.226.0); nil: every contact.
 	// Contacts never scored are made live as before.
 	triage    map[string]bool
-	releasing bool // hp jobadder-release (a plain run keeps those left out by triage out)
+	releasing bool   // hp jobadder-release (a plain run keeps those left out by triage out)
+	chosenRun string // the run whose records alone a release makes live (00361); "": everything waiting
 	// nowLive are the JobAdder contacts this release made live: jobs an earlier one made
 	// live without them (kept back by triage, or left out) are given them (1.226.1).
 	nowLive      map[string]bool

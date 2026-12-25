@@ -80,6 +80,13 @@ export function change(over: { check?: Partial<Schemas["JobadderLeaveOutCheck"]>
     return Promise.resolve(over.put?.() ?? ok({ count, change: null }));
   }) as never);
 }
+const GOES: Schemas["JobadderWaitingCounts"] = { companies: 0, contacts: 0, jobs: 0, placements: 0 };
+export const goes = (over: Partial<typeof GOES>) => ({ ...GOES, ...over });
+/** Answers making some records live: what goes with them, then the run it starts. */
+export function making(check: Partial<Schemas["JobadderMakeLiveCheck"]>, start: () => unknown = () => ok({})) {
+  return vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path.endsWith("/make-live/check")
+    ? ok({ count: 1, goes: GOES, withAll: check.goes ?? GOES, stays: 0, ...check }) : start())) as never);
+}
 /** The bodies sent to one of the changes ("leave-out", "put-back", "leave-out/check"). */
 export const sent = (post: ReturnType<typeof change>, what: string) =>
   post.mock.calls.filter((c) => c[0] === `/v1/jobadder/transfer/waiting/${what}`).map((c) => (c[1] as { body: unknown }).body);

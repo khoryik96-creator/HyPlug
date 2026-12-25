@@ -31,6 +31,10 @@
 .jobadder-waiting-table .jobadder-waiting-act { width: 1px; cursor: default; position: sticky; right: 0; }
 .jobadder-waiting-table thead th.jobadder-waiting-act { z-index: 2; }
 .jobadder-waiting-act button { min-height: 32px; padding: 0.2rem 0.7rem; font-size: 0.82rem; white-space: nowrap; }
+.jobadder-waiting-table td.jobadder-waiting-act { white-space: nowrap; }
+.jobadder-waiting-act button + button { margin-left: 0.35rem; }
+.jobadder-make-live-all { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.jobadder-make-live-all input { margin-top: 0.2rem; }
 .badge.jobadder-edited { background: #e5e7eb; color: #374151; font-size: 0.72rem; }
 /* What is ticked, over the rows: in reach under the page's top bar as it scrolls. */
 .jobadder-waiting-picked.pick-bar.dark { position: sticky; top: var(--waiting-top, 4rem); z-index: 3; box-sizing: border-box; width: 100%; flex: none; }

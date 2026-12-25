@@ -5858,7 +5858,7 @@ export interface paths {
         put?: never;
         /**
          * Import the newest export sent, sort the archive's contacts, or make live what the archive holds, on the job queue
-         * @description import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact).
+         * @description import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact). release with chosen: only those records, with the companies, jobs and contacts they hang off that wait too; the rest goes on waiting, and so does what a later export brings while an import is held.
          */
         post: operations["startJobadderTransferRun"];
         delete?: never;
@@ -5995,6 +5995,23 @@ export interface paths {
         get: operations["getJobadderWaitingStaying"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/make-live/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What making only these waiting records live would bring into HyPlug (nothing is changed) */
+        post: operations["checkJobadderMakeLive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15979,6 +15996,8 @@ export interface components {
             status: components["schemas"]["JobadderTransferRunStatus"];
             /** @description A release's contact buckets (none: every contact). */
             buckets?: components["schemas"]["JobadderContactBucket"][];
+            /** @description A release of only some records: how many, with what they hang off (null: everything waiting). */
+            chosen?: number | null;
             /** @description The step it is on, in plain words ("Importing people…"). */
             progress: string;
             /** @description What it did: numbers only (as the audit trail has them), never a value. */
@@ -15997,6 +16016,7 @@ export interface components {
             action: components["schemas"]["JobadderTransferAction"];
             /** @description release only: the contacts' buckets made live (none: every contact). */
             buckets?: components["schemas"]["JobadderContactBucket"][];
+            chosen?: components["schemas"]["JobadderMakeLiveChosen"];
         };
         JobadderTransferRunJob: {
             runId: string;
@@ -16251,6 +16271,24 @@ export interface components {
             detail: string | null;
             /** @enum {string} */
             where: "waiting" | "hyplug";
+        };
+        /** @description A release of only some of what waits: either ids or match, without buckets. */
+        JobadderMakeLiveChosen: {
+            entity: components["schemas"]["JobadderWaitingEntity"];
+            ids?: components["schemas"]["JobadderRecordId"][];
+            match?: components["schemas"]["JobadderWaitingMatch"];
+            /** @description companies and jobs: also all that waits with them (contacts sorted as moved or dead only when chosen themselves). */
+            withAll?: boolean;
+        };
+        JobadderMakeLiveCheck: {
+            /** @description The records chosen. */
+            count: number;
+            /** @description What goes live: the records chosen, and the companies, jobs and contacts they hang off that wait too. */
+            goes: components["schemas"]["JobadderWaitingCounts"];
+            /** @description The same with all that waits with the companies or jobs chosen. */
+            withAll: components["schemas"]["JobadderWaitingCounts"];
+            /** @description Of the records chosen, those that stay in the archive as their company or job is left out. */
+            stays: number;
         };
         /** @description All that match, as the list shows them now: decided by HyPlug from the same search and bucket. */
         JobadderWaitingMatch: {
@@ -31978,7 +32016,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description A run is queued or running, or transfers are off on this server (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF). */
+            /** @description A run is queued or running, transfers are off on this server, or what was chosen is not as it was shown (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF, JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -32302,6 +32340,42 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    checkJobadderMakeLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderWaitingChosen"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderMakeLiveCheck"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description One is not waiting any more, or another number matches now (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     checkJobadderLeaveOut: {

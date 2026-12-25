@@ -17,12 +17,12 @@ import { BUCKET, BUCKETS } from "../components/jobadder/buckets";
 import { MakeLive } from "../components/jobadder/MakeLive";
 import { NoPaidAi } from "../components/jobadder/NoPaidAi";
 import { WaitingList } from "../components/jobadder/WaitingList";
+import { transferKey } from "../components/jobadder/waitingQuery";
 import { formatWhen } from "../labels";
 import { fileSize } from "./Backups";
 import "./jobadder-import.css";
 
 type Run = Schemas["JobadderTransferRun"];
-const transferKey = ["jobadder", "transfer"] as const;
 
 export const RUN_ACTION: Record<Schemas["JobadderTransferAction"], string> = {
   import: "Import", score_contacts: "Sort contacts", release: "Make live",

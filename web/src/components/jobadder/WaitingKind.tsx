@@ -1,7 +1,7 @@
 // One kind of the Waiting list (1.254.0): what waits and what was left out,
 // its search (name or email), contacts by bucket with why each is there,
 // which would stay in the archive, 50 a page, a record's details on a click,
-// and leaving out or putting back one, those ticked or all that match.
+// and making live, leaving out or putting back one, those ticked or all that match.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
@@ -11,6 +11,7 @@ import { useTabHidden } from "../tabHidden";
 import { useUnderBars } from "../useUnderBars";
 import { BUCKET, BUCKETS } from "./buckets";
 import { LeaveOutDialog } from "./LeaveOutDialog";
+import { MakeLiveDialog } from "./MakeLiveDialog";
 import type { Item } from "./WaitingBucket";
 import {
   type Chosen, countOf, type Entity, ENTITY_LABEL, ofView, usePutBack, type View, type WaitingFilter, waitingKey, waitingQuery,
@@ -26,6 +27,8 @@ const SEARCH_HINT: Record<Entity, string> = {
   jobs: "Search jobs by title or company", placements: "Search placements by candidate, job or company",
 };
 
+/** What is asked to be made live or left out, before it is. name: the one record pressed. */
+interface Asked { chosen: Chosen; count: number; name?: string }
 /** What the last change did, with its Undo (a leave-out's own id). */
 interface Said { text: string; undo: string | null }
 
@@ -38,7 +41,8 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
   const [view, setView] = useState<View>("waiting");
   const [after, setAfter] = useState(0);
   const [open, setOpen] = useState<Item | null>(null);
-  const [leaving, setLeaving] = useState<{ chosen: Chosen; count: number; name?: string } | null>(null);
+  const [leaving, setLeaving] = useState<Asked | null>(null);
+  const [making, setMaking] = useState<Asked | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
   const list = useQuery({ ...waitingQuery(entity, view, bucket, q, after), placeholderData: (before, of) => (ofView(of?.queryKey, view) ? before : undefined) });
   const l = list.data;
@@ -61,6 +65,7 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
     setSaid(now);
     setOpen(null);
     setLeaving(null);
+    setMaking(null);
     ticks.clear();
     const gone = new Set(of.ids);
     if (of.match) setAfter(0);
@@ -79,6 +84,7 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
     });
   };
   const leaveOut = (of: Chosen, count: number, name?: string) => { put.reset(); setLeaving({ chosen: of, count, ...(name ? { name } : {}) }); };
+  const makeLive = (it: Item) => { setMaking({ chosen: { ids: [it.id] }, count: 1, name: it.name }); };
   const act = (it: Item) => { if (it.leftOut) putBack({ entity, ids: [it.id] }); else leaveOut({ ids: [it.id] }, 1, it.name); };
 
   const plural = ENTITY_LABEL[entity].toLowerCase();
@@ -119,6 +125,7 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
       {said && <DoneLine said={said} busy={put.isPending || running} onUndo={(change) => { putBack({ change }); }} />}
       <ErrorMessage error={(list.error === saidAbove ? null : list.error) ?? (open ? null : put.error)} />
       <SelectionBar selection={ticks} matched={l?.matched ?? 0} view={view} busy={put.isPending || running || loading}
+        onMakeLive={() => { setMaking({ chosen: chosen(), count: ticks.all ? l?.matched ?? 0 : ticks.ids.size }); }}
         onAct={() => {
           if (view === "left_out") putBack({ entity, ...chosen() });
           else leaveOut(chosen(), ticks.all ? l?.matched ?? 0 : ticks.ids.size);
@@ -133,7 +140,7 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
         <>
           {/* Another page, bucket or search starts at its first row, not where the last one was scrolled to. */}
           <div key={`${view}|${bucket}|${after}|${q}`} className={loading ? "table-scroll loading" : "table-scroll"} aria-busy={loading}>
-            <WaitingTable entity={entity} view={view} items={l.items} selection={ticks} busy={put.isPending} running={running} onOpen={setOpen} onAct={act} />
+            <WaitingTable entity={entity} view={view} items={l.items} selection={ticks} busy={put.isPending} running={running} onOpen={setOpen} onAct={act} onMakeLive={makeLive} />
           </div>
           <div className="jobadder-waiting-pages">
             <span className="muted small" role="status">{loading ? "Loading…" : `${after + 1}–${after + l.items.length} of ${l.matched}`}</span>
@@ -142,7 +149,12 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
           </div>
         </>
       ))}
-      {open && <WaitingDetails item={open} running={running} busy={put.isPending} error={put.error} onClose={() => { put.reset(); setOpen(null); }} onLeaveOut={act} onPutBack={act} />}
+      {open && <WaitingDetails item={open} running={running} busy={put.isPending} error={put.error} onClose={() => { put.reset(); setOpen(null); }} onMakeLive={makeLive} onLeaveOut={act} onPutBack={act} />}
+      {making && (
+        <MakeLiveDialog entity={entity} {...making} running={running}
+          onClose={(refused) => { setMaking(null); if (refused) { ticks.clear(); setOpen(null); } }}
+          onStarted={(what) => { done({ text: `Going live: ${what}. Its progress shows under Runs, below.`, undo: null }, { ids: [] }); }} />
+      )}
       {leaving && (
         <LeaveOutDialog entity={entity} {...leaving} running={running}
           onClose={(refused) => { setLeaving(null); if (refused) { ticks.clear(); setOpen(null); } }}

@@ -1,8 +1,8 @@
 // A record of the Waiting list (1.254.0), opened from its row: what the list
 // shows, what was changed here, then every field of JobAdder's record in its
 // order. Never pay or fees, nor anything about a candidate deleted for good:
-// the server leaves them out. Edit changes what Make live writes; Leave out
-// keeps it in the archive.
+// the server leaves them out. Edit changes what Make live writes; Make live
+// brings it alone (with what it hangs off); Leave out keeps it in the archive.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -19,11 +19,11 @@ import "./archive.css";
 
 const KIND: Record<Item["entity"], string> = { companies: "Company", contacts: "Contact", jobs: "Job", placements: "Placement" };
 
-export function WaitingDetails({ item, running, busy, error, onClose, onLeaveOut, onPutBack }: {
+export function WaitingDetails({ item, running, busy, error, onClose, onMakeLive, onLeaveOut, onPutBack }: {
   item: Item; running: boolean;
   /** Putting it back: on its way, or why it was refused. */
   busy: boolean; error: unknown;
-  onClose: () => void; onLeaveOut: (it: Item) => void; onPutBack: (it: Item) => void;
+  onClose: () => void; onMakeLive: (it: Item) => void; onLeaveOut: (it: Item) => void; onPutBack: (it: Item) => void;
 }) {
   const client = useQueryClient();
   const detail = useQuery({
@@ -77,6 +77,7 @@ export function WaitingDetails({ item, running, busy, error, onClose, onLeaveOut
               <div className="row">
                 {it.leftOut ? <button type="button" disabled={busy || running} onClick={() => { onPutBack(it); }}>Put back</button> : (
                   <>
+                    <button type="button" className="primary" disabled={running || it.stays !== null} onClick={() => { onMakeLive(it); }}>Make live</button>
                     {d && d.editable.length > 0 && <button type="button" ref={edit} disabled={running} onClick={() => { setSaved(false); setEditing(true); }}>Edit</button>}
                     <button type="button" disabled={running} onClick={() => { onLeaveOut(it); }}>Leave out</button>
                   </>

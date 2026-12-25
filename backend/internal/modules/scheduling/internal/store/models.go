@@ -2286,6 +2286,13 @@ type JobadderTransferRun struct {
 	CreatedAt  time.Time
 	StartedAt  *time.Time
 	FinishedAt *time.Time
+	Chosen     *int32
+}
+
+type JobadderTransferRunRecord struct {
+	TenantID string
+	RunID    string
+	RecordID string
 }
 
 type LeadFollow struct {

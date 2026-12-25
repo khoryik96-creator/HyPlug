@@ -8063,6 +8063,12 @@ class JobadderTransferRun(BaseModel):
         list[JobadderContactBucket] | None,
         Field(description="A release's contact buckets (none: every contact)."),
     ] = None
+    chosen: Annotated[
+        int | None,
+        Field(
+            description="A release of only some records: how many, with what they hang off (null: everything waiting)."
+        ),
+    ] = None
     progress: Annotated[str, Field(description='The step it is on, in plain words ("Importing people…").')]
     summary: Annotated[
         dict[str, Any],
@@ -8072,19 +8078,6 @@ class JobadderTransferRun(BaseModel):
     createdAt: AwareDatetime
     startedAt: Annotated[AwareDatetime | None, Field(...)]
     finishedAt: Annotated[AwareDatetime | None, Field(...)]
-
-
-class JobadderTransferRunIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    action: JobadderTransferAction
-    buckets: Annotated[
-        list[JobadderContactBucket] | None,
-        Field(
-            description="release only: the contacts' buckets made live (none: every contact).", max_length=4
-        ),
-    ] = None
 
 
 class JobadderTransferRunJob(BaseModel):
@@ -8324,6 +8317,26 @@ class JobadderWaitingChoice(BaseModel):
         str | None, Field(description="To tell two apart: a company's website, a contact's position.")
     ]
     where: Where
+
+
+class JobadderMakeLiveCheck(BaseModel):
+    count: Annotated[int, Field(description="The records chosen.")]
+    goes: Annotated[
+        JobadderWaitingCounts,
+        Field(
+            description="What goes live: the records chosen, and the companies, jobs and contacts they hang off that wait too."
+        ),
+    ]
+    withAll: Annotated[
+        JobadderWaitingCounts,
+        Field(description="The same with all that waits with the companies or jobs chosen."),
+    ]
+    stays: Annotated[
+        int,
+        Field(
+            description="Of the records chosen, those that stay in the archive as their company or job is left out."
+        ),
+    ]
 
 
 class JobadderWaitingMatch(BaseModel):
@@ -15708,6 +15721,21 @@ class JobadderWaitingRecord(BaseModel):
     ]
 
 
+class JobadderMakeLiveChosen(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    entity: JobadderWaitingEntity
+    ids: Annotated[list[JobadderRecordId] | None, Field(max_length=500, min_length=1)] = None
+    match: JobadderWaitingMatch | None = None
+    withAll: Annotated[
+        bool | None,
+        Field(
+            description="companies and jobs: also all that waits with them (contacts sorted as moved or dead only when chosen themselves)."
+        ),
+    ] = None
+
+
 class BlindRewrite(BaseModel):
     id: BlindRewriteId
     adId: JobAdId
@@ -17727,6 +17755,20 @@ class JobadderCvReadDoneJob(BaseModel):
     runKey: Annotated[str | None, Field(max_length=200)] = None
     aiAnswers: Annotated[list[AiAnswer] | None, Field(max_length=20)] = None
     aiChecksSaved: Annotated[int | None, Field(ge=0, le=3)] = None
+
+
+class JobadderTransferRunIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    action: JobadderTransferAction
+    buckets: Annotated[
+        list[JobadderContactBucket] | None,
+        Field(
+            description="release only: the contacts' buckets made live (none: every contact).", max_length=4
+        ),
+    ] = None
+    chosen: JobadderMakeLiveChosen | None = None
 
 
 class JdFile(BaseModel):

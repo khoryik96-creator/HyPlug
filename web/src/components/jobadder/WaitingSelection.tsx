@@ -1,4 +1,4 @@
-// Ticking records of the Waiting list to leave out or put back together:
+// Ticking records of the Waiting list to make live, leave out or put back together:
 // one by one across pages, or all that match the search and bucket shown
 // (the server finds those itself, so 80,000 are never sent as ids).
 import { useState } from "react";
@@ -40,15 +40,17 @@ export function useTicks(page: string[]) {
 export type Selection = ReturnType<typeof useTicks>;
 
 /** What is ticked and what can be done with it, over the list once anything is ticked. */
-export function SelectionBar({ selection, matched, view, busy, onAct }: {
-  selection: Selection; matched: number; view: View; busy: boolean; onAct: () => void;
+export function SelectionBar({ selection, matched, view, busy, onAct, onMakeLive }: {
+  selection: Selection; matched: number; view: View; busy: boolean; onAct: () => void; onMakeLive: () => void;
 }) {
   const n = selection.ids.size;
+  const off = busy || (selection.all && matched === 0);
   if (!selection.any) return null;
   return (
     <div className="pick-bar dark jobadder-waiting-picked" role="group" aria-label="Ticked">
       <strong role="status">{selection.all ? `All ${matched} that match are selected` : `${n} selected`}</strong>
-      <button type="button" disabled={busy || (selection.all && matched === 0)} onClick={onAct}>{view === "left_out" ? "Put back" : "Leave out"}</button>
+      {view === "waiting" && <button type="button" className="primary" disabled={off} onClick={onMakeLive}>Make live</button>}
+      <button type="button" disabled={off} onClick={onAct}>{view === "left_out" ? "Put back" : "Leave out"}</button>
       {!selection.all && n >= MAX_TICKED && <span className="pick-warning small" role="alert">At most {MAX_TICKED} can be ticked one by one. Use Select all that match.</span>}
       <span className="pick-end">
         {!selection.all && matched > n && <button type="button" className="pick-all" onClick={selection.tickAll}>Select all {matched} that match</button>}
