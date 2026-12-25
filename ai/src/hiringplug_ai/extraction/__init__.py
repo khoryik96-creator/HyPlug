@@ -52,7 +52,7 @@ def extract(
             if grid
             else _add_links(extract_docx(data, limits), lambda: docx_links(data))
         ),
-        "doc": lambda: extract_doc(data, limits),
+        "doc": lambda: extract_doc(data, limits, grid=grid),
         "image": lambda: extract_image(data, limits, ocr, grid=grid),
     }
     read = readers.get(kind)

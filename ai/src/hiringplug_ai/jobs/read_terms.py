@@ -20,10 +20,12 @@ from typing import TYPE_CHECKING
 from ..contracts import CompanyReadTermsJob, CompanyTermsReadJob, JobKind
 from ..cvstudio import answer_json
 from ..download import DownloadError, FileTooLargeError, GiveUpError
+from ..extraction.pictures import pictures_text
 from ..providers import Completion, CutOffError, Provider, ProviderError
 from ..queue import FollowUp
-from .benefits_text import plain_of
+from .benefits_text import Plain, plain_of, split_text
 from .terms_answer import Read, reading
+from .terms_figures import percentages
 from .terms_prompt import SYSTEM, prompt
 
 if TYPE_CHECKING:
@@ -35,6 +37,8 @@ RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wir
 MAX_ANSWER_TOKENS = 3000
 MAX_CHARS = 48000  # about 15 pages: more than a fee agreement with its conditions
 EDGES = 6000  # of a longer one, always read: its start (the parties, the date) and its end (signatures)
+PIECE = 1200  # the size of the parts it is weighed in
+LEFT_OUT = "\n[...]\n"
 
 AI_OFF = "The AI is switched off in the AI worker, so Bola cannot read terms of business."
 NOT_JSON = "Bola could not make sense of the AI's answer. Try again."
@@ -52,18 +56,46 @@ _TERMS = re.compile(
     r"payable|days|months?|sign(?:ed|ature)|exclusiv\w*|yuran|kadar|gaji|jaminan|bayaran|hari|bulan)\b",
     re.IGNORECASE,
 )
+_ROW = re.compile(r"\d.*%|%.*\d")
+
+
+def _telling(piece: str) -> int:
+    """How much a piece of a long file says of fees and conditions; a line with a percentage and another
+    figure ("RM60,001 to RM120,000 | 20%") most."""
+    rows = sum(1 for line in piece.splitlines() if _ROW.search(line))
+    return len(_TERMS.findall(piece)) + 5 * rows
 
 
 def shortened(text: str) -> tuple[str, bool]:
     """The text as the AI is given it, and whether some of it was left out: of a very long file, its
-    start, its end and the paragraphs that say most about fees and conditions, in their order."""
+    start, its end and the parts that say most about fees and conditions, in their order, cut between
+    lines and never inside a table's row."""
     if len(text) <= MAX_CHARS:
         return text, False
-    start, middle, end = text[:EDGES], text[EDGES:-EDGES], text[-EDGES:]
-    pieces = [middle[i : i + 1200] for i in range(0, len(middle), 1200)]
-    room = (MAX_CHARS - 2 * EDGES) // 1200
-    telling = sorted(range(len(pieces)), key=lambda i: (-len(_TERMS.findall(pieces[i])), i))[:room]
-    return "".join([start, *(pieces[i] for i in sorted(telling)), end]), True
+    pieces = split_text(text, PIECE)
+    kept, room = {0, len(pieces) - 1}, MAX_CHARS - len(pieces[0]) - len(pieces[-1])
+    edges = [*range(1, EDGES // PIECE), *range(len(pieces) - EDGES // PIECE, len(pieces) - 1)]
+    telling = sorted(range(len(pieces)), key=lambda i: (-_telling(pieces[i]), i))
+    for i in [*edges, *telling]:
+        if i not in kept and len(pieces[i]) + len(LEFT_OUT) <= room:
+            kept.add(i)
+            room -= len(pieces[i]) + len(LEFT_OUT)
+    out = ""
+    for i in sorted(kept):
+        out += ("" if i == 0 else "\n" if i - 1 in kept else LEFT_OUT) + pieces[i]
+    return out, True
+
+
+def _with_pictures(plain: Plain, data: bytes, deps: Deps) -> Plain:
+    """A file with what its pictures say too, when they give a percentage its text does not have: the
+    rates are often pasted into a Word file as a picture of the table."""
+    if plain.pictured:
+        return plain
+    seen = pictures_text(data, deps.ocr, deps.limits)
+    if not {p for p, _ in percentages(seen)} - {p for p, _ in percentages(plain.text)}:
+        return plain
+    text = f"{plain.text}\n\nA picture in the document:\n{seen}".strip()
+    return Plain(text, pictured=True, warnings=plain.warnings)
 
 
 class _Asked:
@@ -102,12 +134,8 @@ def run(payload: CompanyReadTermsJob, deps: Deps) -> list[FollowUp]:
     error: str | None = None
     asked: _Asked | None = None
     try:
-        plain = plain_of(
-            payload.contentType,
-            deps.download(payload.downloadUrl, deps.max_download_bytes),
-            deps.ocr,
-            deps.limits,
-        )
+        data = deps.download(payload.downloadUrl, deps.max_download_bytes)
+        plain = _with_pictures(plain_of(payload.contentType, data, deps.ocr, deps.limits), data, deps)
         ai = deps.provider(payload.ai, long=True) if plain.error is None else None
         if plain.error is not None:
             error = plain.error
