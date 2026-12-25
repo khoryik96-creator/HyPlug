@@ -120,16 +120,18 @@ func ApplyEdits(entity string, record []byte, e Edits) ([]byte, error) {
 func applyEdit(o map[string]json.RawMessage, entity, field string, v Edit) {
 	switch entity + "." + field {
 	case "companies.website":
+		page := companyLinkedin(o)
 		put(o, v.Value, "website", "url", "webSite")
 		inside(o, "primaryAddress", func(a map[string]json.RawMessage) { put(a, nil, "url", "website") })
+		if page != nil && companyLinkedin(o) == nil { // JobAdder had it as the website: the company keeps it
+			choose(o, "linkedinUrl", page)
+		}
 	case "companies.phone":
 		put(o, v.Value, "phone")
 		inside(o, "primaryAddress", func(a map[string]json.RawMessage) { put(a, nil, "phone") })
 	case "companies.category", "companies.linkedinUrl", "companies.industry", "companies.size", "companies.address", "companies.city",
 		"companies.country", "companies.about":
-		chosen := orEmpty(object(o[hyplugMember]))
-		chosen[field] = raw(v.Value)
-		o[hyplugMember] = raw(chosen)
+		choose(o, field, v.Value)
 	case "contacts.position":
 		put(o, v.Value, "position", "title")
 	case "contacts.company", "jobs.company":
@@ -156,6 +158,13 @@ func applyEdit(o map[string]json.RawMessage, entity, field string, v Edit) {
 	default: // a contact's names, email and phones, a company's name, a job's location, a placement's dates and type
 		put(o, v.Value, field)
 	}
+}
+
+// choose keeps a company's field in the hyplug member (nil: emptied).
+func choose(o map[string]json.RawMessage, field string, value *string) {
+	chosen := orEmpty(object(o[hyplugMember]))
+	chosen[field] = raw(value)
+	o[hyplugMember] = raw(chosen)
 }
 
 // putCompanyName names a placement's company where ReadPlacement reads it:

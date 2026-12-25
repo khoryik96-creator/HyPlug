@@ -12,21 +12,20 @@ export function history(it: Item): string {
   return `${n(it.jobs, "job")} · ${n(it.placements, "placement")}`;
 }
 
-const IN_BIN: Record<Item["entity"], string> = {
-  companies: "it is in HyPlug’s Bin", contacts: "they or their company are in HyPlug’s Bin",
-  jobs: "its company or contact is in HyPlug’s Bin", placements: "its job, company or contact is in HyPlug’s Bin",
-};
-
-/** Why Make live would leave a record in the archive ("": it goes live). */
-export function stays(it: Item): string {
+/** Why Make live would leave a record in the archive ("": it goes live); many: said of several. */
+export function stays(it: Pick<Item, "entity" | "stays">, many = false): string {
+  const they = many || it.entity === "contacts";
+  const [has, its] = they ? ["they have", "their"] : ["it has", "its"];
   switch (it.stays) {
     case null: return "";
-    case "in_bin": return IN_BIN[it.entity];
-    case "no_company": return it.entity === "contacts" ? "they have no company that goes live" : "it has no company that goes live";
-    case "no_job": return "it has no job that goes live";
-    case "no_start_date": return "it has no start date";
-    case "company_left_out": return it.entity === "contacts" ? "their company is left out" : "its company is left out";
-    case "job_left_out": return "its job is left out";
+    case "in_bin": return `${{
+      companies: they ? "they are" : "it is", contacts: "they or their company are", jobs: `${its} company or contact is`, placements: `${its} job, company or contact is`,
+    }[it.entity]} in HyPlug’s Bin`;
+    case "no_company": return `${has} no company that goes live`;
+    case "no_job": return `${has} no job that goes live`;
+    case "no_start_date": return `${has} no start date`;
+    case "company_left_out": return `${its} company is left out`;
+    case "job_left_out": return `${its} job is left out`;
   }
 }
 

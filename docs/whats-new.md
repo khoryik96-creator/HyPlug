@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.271.1
+
+- JobAdder import: Make live now says exactly what goes into HyPlug, and why any you ticked would stay. Client tags are stricter: former clients, "Signed terms? No" and files such as an NDA or a lease no longer make a Signed client.
+- Find LinkedIn pages: one that could not be saved can be saved again, and a page a colleague chose meanwhile is kept. Before Make live, look once more at the categories under Companies in the Waiting list.
+
 ## 1.271.0
 
 - JobAdder import: tick only the companies, contacts or jobs you want and make just those live. Companies bring their files and are tagged Signed or VIP client. In Settings › JobAdder import, press Import again once for the files.

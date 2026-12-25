@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/jobaddertest"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -292,4 +293,65 @@ func TestClearingTheArchiveRemovesTheFilesOfCompaniesNotMadeLive(t *testing.T) {
 	assert.Zero(t, out.FilesNotRemoved)
 	assert.Equal(t, "3", adminText(t, `SELECT count(*)::text FROM jobadder_file WHERE tenant_id = $1 AND record_id IS NOT NULL`, tenant.ID), "Bluewater's went")
 	assert.Equal(t, "benefits Benefits 2024.pdf, terms Service agreement.pdf, other site.bin", documentsOf(t, id))
+}
+
+// Someone who may run the import but not read documents sees a waiting
+// company as the import will bring it: its category is of its files.
+func TestAWaitingCompanysFilesAreReadForWhoeverRunsTheImport(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin)
+	owner, admin := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleAdmin].Token
+	a.setRole(owner, "admin", map[string]any{"version": 0, "candidateScope": "all", "jobCandidates": true, "permissions": without(authz.PermissionsForRole(api.RoleAdmin),
+		api.PermissionDocumentsRead, api.PermissionDocumentsCreate, api.PermissionDocumentsDelete)}, http.StatusOK)
+	_, err := a.holdJobAdder(tenant.ID, clientsWithFiles(), false)
+	require.NoError(t, err)
+	l, r := a.waiting(admin, url.Values{"entity": {"companies"}, "category": {"signed_client"}})
+	require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
+	require.Len(t, l.Items, 1, "Bluewater, by its signed terms")
+	assert.Equal(t, "signed_client", l.Items[0].Category.MustGet())
+	assert.Equal(t, 1, l.Items[0].Files)
+	opened := a.opened(admin, waitingID(t, tenant.ID, "companies", "1002"))
+	for _, f := range opened.Editable {
+		if f.Field == "category" {
+			assert.Equal(t, "signed_client", f.Value.MustGet())
+		}
+	}
+}
+
+// JobAdder's "Unknown" is no category: HyPlug shows a company without one so.
+func TestAnUnknownJobAdderStatusGivesACompanyNoCategory(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	e := twoClients("https://northwind.example")
+	e.Detail("companies", "/companies/{companyId}", "/companies/1001", "1001", `{"companyId":1001,"name":"Northwind Trading Sdn Bhd","status":{"name":"Unknown"}}`)
+	_, err := a.holdJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	l, _ := a.waiting(admin, url.Values{"entity": {"companies"}, "category": {"none"}})
+	assert.Equal(t, 2, l.Matched)
+	a.makeLive(admin, tenant.ID, map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", "1001")}})
+	assert.True(t, a.company(admin, recordTarget(t, tenant.ID, "companies", "1001")).Category.IsNull())
+}
+
+// A duplicate thrown into the Bin does not hold a company back that HyPlug
+// has under its name, though the page is the duplicate's.
+func TestACompanyInHyplugIsMatchedBeforeADuplicateInTheBin(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	page := "https://www.linkedin.com/company/bluewater-logistics"
+	kept := a.createCompany(admin, map[string]any{"name": "Bluewater Logistics"})
+	duplicate := a.createCompany(admin, map[string]any{"name": "Bluewater (old)", "linkedinUrl": page})
+	res := a.bin(admin, map[string]any{"kind": "company", "id": duplicate.Id})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	e := twoClients("https://northwind.example")
+	e.Detail("companies", "/companies/{companyId}", "/companies/1002", "1002", `{"companyId":1002,"name":"Bluewater Logistics","social":{"linkedin":"`+page+`"}}`)
+	_, err := a.holdJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	assert.Empty(t, a.waitingStays(admin, "companies")["companies 1002"])
+	a.makeLive(admin, tenant.ID, map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", "1002")}})
+	assert.Equal(t, kept.Id, recordTarget(t, tenant.ID, "companies", "1002"))
 }

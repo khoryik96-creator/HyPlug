@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { Schemas } from "../../api/client";
 import { failure, renderWithClient } from "../../test-utils";
+import { whyTheyStay } from "./MakeLiveDialog";
 import { ARIF, bar, box, DANA, dialogsWork, goes, id, item, list, making, MEI, NORTHWIND, press, queries, serve } from "./waitingFixtures";
 import { WaitingList } from "./WaitingList";
 
@@ -72,16 +74,25 @@ describe("making only some waiting records live", () => {
     expect(runs(post)).toEqual([{ action: "release", chosen: { entity: "contacts", match: { matched: 55 }, withAll: false } }]);
   });
 
-  it("says what stays as its company is left out, and makes nothing live when that is all", async () => {
+  it("says why it stays, and makes nothing live when that is all", async () => {
     serve();
-    making({ stays: 1 });
+    making({ stays: 1, staysWhy: [{ why: "company_left_out", count: 1 }] });
     show();
     await press("Make Dana Lim live");
     const { dialog, yes } = await confirm("Make Dana Lim live?");
-    expect(within(dialog).getByText(/^It stays in the archive: what it belongs to is left out\./)).toBeTruthy();
+    expect(within(dialog).getByText("It stays in the archive: their company is left out. Put back what is left out first, under Left out.")).toBeTruthy();
     expect(yes.disabled).toBe(true);
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("counts those that stay by each reason", () => {
+    const why = (entity: "contacts" | "placements" | "companies", count: number, ...staysWhy: [Schemas["JobadderWaitingStays"], number][]) => whyTheyStay({ count, goes: goes({}), withAll: goes({}),
+      stays: staysWhy.reduce((n, [, c]) => n + c, 0), staysWhy: staysWhy.map(([w, c]) => ({ why: w, count: c })) }, entity);
+    expect(why("placements", 9, ["in_bin", 1], ["no_job", 3], ["no_start_date", 2]))
+      .toBe("6 of them stay in the archive: 3 as they have no job that goes live, 2 as they have no start date and 1 as its job, company or contact is in HyPlug’s Bin.");
+    expect(why("companies", 2, ["in_bin", 2])).toBe("They all stay in the archive: they are in HyPlug’s Bin.");
+    expect(why("contacts", 3, ["no_company", 1])).toBe("1 of them stays in the archive: they have no company that goes live.");
   });
 
   it("shows why it was refused, and has them ticked anew from the list as it is now", async () => {

@@ -28,21 +28,8 @@ type around struct {
 // lookAround gives a page's records the names they leave out, why any would
 // stay in the archive, and who left out those that are.
 func (s *Service) lookAround(ctx context.Context, tx pgx.Tx, q *store.Queries, items []Waiting) error {
-	a, err := readAround(ctx, q, items)
+	a, err := s.lookAhead(ctx, tx, q, items)
 	if err != nil {
-		return err
-	}
-	companies, err := s.deps.Clients.CompaniesNamed(ctx, tx, append(a.hyplugIDs(), targetsOf(a.companies)...))
-	if err != nil {
-		return err
-	}
-	for _, c := range companies {
-		a.inHyPlug[c.ID] = c
-	}
-	if a.liveJobs, err = s.deps.Jobs.JobsThere(ctx, tx, targetsOf(a.jobs)); err != nil {
-		return err
-	}
-	if err := s.markStays(ctx, tx, q, a, items); err != nil {
 		return err
 	}
 	for i := range items {
@@ -52,6 +39,26 @@ func (s *Service) lookAround(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 		return err
 	}
 	return s.nameWho(ctx, tx, items)
+}
+
+// lookAhead reads what is around some records, and says of each why it
+// would stay in the archive.
+func (s *Service) lookAhead(ctx context.Context, tx pgx.Tx, q *store.Queries, items []Waiting) (*around, error) {
+	a, err := readAround(ctx, q, items)
+	if err != nil {
+		return nil, err
+	}
+	companies, err := s.deps.Clients.CompaniesNamed(ctx, tx, append(a.hyplugIDs(), targetsOf(a.companies)...))
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range companies {
+		a.inHyPlug[c.ID] = c
+	}
+	if a.liveJobs, err = s.deps.Jobs.JobsThere(ctx, tx, targetsOf(a.jobs)); err != nil {
+		return nil, err
+	}
+	return a, s.markStays(ctx, tx, q, a, items)
 }
 
 // nameWho names who left the records out of Make live.

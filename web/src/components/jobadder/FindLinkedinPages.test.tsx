@@ -161,6 +161,61 @@ describe("finding waiting companies' LinkedIn pages", () => {
     expect(saves().map((b) => b.set?.map((s) => s.field))).toEqual([["linkedinUrl"], ["website", "linkedinUrl", "industry", "size"], ["linkedinUrl", "industry", "size"]]);
   });
 
+  it("keeps one that could not be saved chosen, says why, and saves it on asking again without reading its page twice", async () => {
+    const fake = linkedin({ "Bluewater Logistics": finds(BLUEWATER_FOUND), Harbour: finds({ ...HARBOUR, name: "Harbour" }), [BLUEWATER_FOUND.url]: { result: BLUEWATER_ABOUT }, [HARBOUR.url]: { result: BLUEWATER_ABOUT } });
+    let tries = 0;
+    const { saves } = hyplug([NO_PAGE, NO_PAGE_2], (_, recordId) => {
+      if (recordId === NO_PAGE_2.id) return failure("JOBADDER_NOT_WAITING", "This one is not waiting any more.", undefined, 409);
+      return ++tries === 1 ? failure("CONFLICT_STALE_VERSION", "Someone else changed this record. Open it again.", undefined, 409) : undefined;
+    });
+    show();
+    await press("Look up 2 companies");
+    await press("Save 2 pages");
+    const first = await row(NO_PAGE.name);
+    expect(await first.findByText("Not saved: someone else changed it just then.")).toBeTruthy();
+    expect(await (await row(NO_PAGE_2.name)).findByText("This one is not waiting any more.")).toBeTruthy();
+    expect(fake.calls().slice(2)).toEqual([BLUEWATER_FOUND.url, HARBOUR.url]);
+    expect(screen.getByRole("status").textContent).toContain("1 company could not be saved: its row says why, and Save tries again.");
+    await press("Save 1 page");
+    expect(await first.findByText(/^Saved: its LinkedIn page, website/)).toBeTruthy();
+    expect(first.queryByText(/^Not saved/)).toBeNull();
+    expect(saves()).toHaveLength(3);
+    expect(fake.calls(), "its page is read once").toHaveLength(4);
+  });
+
+  it("stops when HyPlug does not answer, keeping all that is chosen", async () => {
+    const fake = linkedin({ "Bluewater Logistics": finds(BLUEWATER_FOUND), Harbour: finds({ ...HARBOUR, name: "Harbour" }), [BLUEWATER_FOUND.url]: { result: BLUEWATER_ABOUT } });
+    hyplug([NO_PAGE, NO_PAGE_2], () => Promise.reject(new TypeError("Failed to fetch")));
+    show();
+    await press("Look up 2 companies");
+    await press("Save 2 pages");
+    expect((await screen.findByRole("alert")).textContent).toBe("HyPlug did not answer just now. What is chosen here is kept: press Save again in a moment.");
+    expect(screen.getByRole("button", { name: "Save 2 pages" })).toBeTruthy();
+    expect(fake.calls().slice(2), "the other's page is not read for nothing").toEqual([BLUEWATER_FOUND.url]);
+  });
+
+  it("leaves another page that someone put on it meanwhile", async () => {
+    linkedin({ "Bluewater Logistics": finds(BLUEWATER_FOUND), Harbour: finds({ ...HARBOUR, name: "Harbour" }), [BLUEWATER_FOUND.url]: { result: BLUEWATER_ABOUT }, [HARBOUR.url]: { result: BLUEWATER_ABOUT } });
+    const { get, saves } = hyplug([NO_PAGE, NO_PAGE_2]);
+    show();
+    await press("Look up 2 companies");
+    const asBefore = get.getMockImplementation() as unknown as (path: string, init: { params?: { path?: { recordId?: string } } }) => unknown;
+    const theirs = "https://www.linkedin.com/company/bluewater-group";
+    get.mockImplementation(((path: string, init: { params?: { path?: { recordId?: string } } }) => {
+      const recordId = init.params?.path?.recordId;
+      if (recordId === NO_PAGE.id) return Promise.resolve(ok(companyRecord(NO_PAGE, { linkedinUrl: theirs })));
+      if (recordId === NO_PAGE_2.id) return Promise.resolve(ok(companyRecord(NO_PAGE_2, { linkedinUrl: "https://my.linkedin.com/company/Harbour-Group" }))); // the same one
+      return asBefore(path, init);
+    }) as never);
+    await press("Save 2 pages");
+    const first = await row(NO_PAGE.name);
+    expect(await first.findByText(/^Someone chose another LinkedIn page for it meanwhile: it is left as it is\./)).toBeTruthy();
+    expect(first.getByRole("link", { name: "See that page" }).getAttribute("href")).toBe(theirs);
+    expect(await (await row(NO_PAGE_2.name)).findByText(/^Saved: /)).toBeTruthy();
+    expect(saves()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  });
+
   it("stops at once, leaving what was found to save", async () => {
     const fake = linkedin({ "Bluewater Logistics": finds(BLUEWATER_FOUND), Harbour: null });
     hyplug([NO_PAGE, NO_PAGE_2]);

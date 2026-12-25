@@ -218,12 +218,15 @@ func (jobadderClients) CheckCompany(in jobadder.CompanyIn) (jobadder.CompanyIn, 
 	return in, errs
 }
 
-// Categories are the agency's company categories (Settings).
+// Categories are the agency's company categories (Settings), without
+// Unknown: that is having none.
 func (j jobadderClients) Categories(ctx context.Context, tx pgx.Tx) ([]jobadder.Category, error) {
 	list, err := j.st.Choices(ctx, tx, "company_category")
-	out := make([]jobadder.Category, len(list))
-	for i, o := range list {
-		out[i] = jobadder.Category{Key: o.Key, Label: o.Label}
+	out := make([]jobadder.Category, 0, len(list))
+	for _, o := range list {
+		if o.Key != settings.UnknownCategory {
+			out = append(out, jobadder.Category{Key: o.Key, Label: o.Label})
+		}
 	}
 	return out, err
 }

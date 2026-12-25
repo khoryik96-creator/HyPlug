@@ -8363,6 +8363,11 @@ class JobadderWaitingChoice(BaseModel):
     where: Where
 
 
+class StaysWhyItem(BaseModel):
+    why: JobadderWaitingStays
+    count: int
+
+
 class JobadderMakeLiveCheck(BaseModel):
     count: Annotated[int, Field(description="The records chosen.")]
     goes: Annotated[
@@ -8375,11 +8380,9 @@ class JobadderMakeLiveCheck(BaseModel):
         JobadderWaitingCounts,
         Field(description="The same with all that waits with the companies or jobs chosen."),
     ]
-    stays: Annotated[
-        int,
-        Field(
-            description="Of the records chosen, those that stay in the archive as their company or job is left out."
-        ),
+    stays: Annotated[int, Field(description="Of the records chosen, those that stay in the archive.")]
+    staysWhy: Annotated[
+        list[StaysWhyItem], Field(description="Why they stay, as the Waiting list says it of each (1.271.1).")
     ]
 
 

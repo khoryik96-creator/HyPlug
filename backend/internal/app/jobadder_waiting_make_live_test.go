@@ -24,7 +24,17 @@ func (a *testApp) makeLiveCheck(token string, chosen map[string]any) api.Jobadde
 	require.Equal(a.t, http.StatusOK, r.Status, "%s", r.Body)
 	var c api.JobadderMakeLiveCheck
 	r.JSON(&c)
+	require.NotNil(a.t, c.StaysWhy)
 	return c
+}
+
+// staysWhy are the reasons the records chosen would stay, with how many.
+func staysWhy(c api.JobadderMakeLiveCheck) map[string]int {
+	out := map[string]int{}
+	for _, w := range c.StaysWhy {
+		out[string(w.Why)] = w.Count
+	}
+	return out
 }
 
 // makeLive makes only some records live, and returns the run once it ended.
@@ -48,8 +58,8 @@ func TestOnlyTheChosenJobAdderRecordsAreMadeLive(t *testing.T) {
 
 	// A contact: with their company, and nothing else of it.
 	arif := map[string]any{"entity": "contacts", "ids": []string{waitingID(t, tenant.ID, "contacts", "1102")}}
-	assert.Equal(t, api.JobadderMakeLiveCheck{Count: 1, Goes: api.JobadderWaitingCounts{Companies: 1, Contacts: 1},
-		WithAll: api.JobadderWaitingCounts{Companies: 1, Contacts: 1}}, a.makeLiveCheck(admin, arif))
+	got, two := a.makeLiveCheck(admin, arif), api.JobadderWaitingCounts{Companies: 1, Contacts: 1}
+	assert.Equal(t, []any{1, two, two, 0}, []any{got.Count, got.Goes, got.WithAll, got.Stays})
 	run := a.makeLive(admin, tenant.ID, arif)
 	assert.Equal(t, 2, run.Chosen.MustGet())
 	assert.Equal(t, "1|1|0|0|0", liveFromJobAdder(t, tenant.ID))
@@ -127,7 +137,9 @@ func TestChosenJobAdderRecordsThatStayOrAreGoneAreRefused(t *testing.T) {
 	a.leaveOut(admin, map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", "1001")}})
 	dana := waitingID(t, tenant.ID, "contacts", "1101")
 	chosen := map[string]any{"entity": "contacts", "ids": []string{dana}}
-	assert.Equal(t, api.JobadderMakeLiveCheck{Count: 1, Stays: 1}, a.makeLiveCheck(admin, chosen), "their company is left out")
+	got := a.makeLiveCheck(admin, chosen)
+	assert.Equal(t, []any{1, api.JobadderWaitingCounts{}, api.JobadderWaitingCounts{}, 1}, []any{got.Count, got.Goes, got.WithAll, got.Stays})
+	assert.Equal(t, map[string]int{"company_left_out": 1}, staysWhy(got))
 
 	runs := func(body map[string]any, token string) (int, string) {
 		r := a.request(http.MethodPost, "/v1/jobadder/transfer/runs", token, body)
@@ -157,4 +169,50 @@ func TestChosenJobAdderRecordsThatStayOrAreGoneAreRefused(t *testing.T) {
 		assert.Equal(t, c.code, code, name)
 	}
 	assert.Equal(t, "0|0|0|0|0", liveFromJobAdder(t, tenant.ID))
+}
+
+// The dialog counts what the release then does (1.271.1): what would stay for
+// any reason the Waiting list gives is not said to go live, and one that
+// stays brings nothing it hangs off with it.
+func TestMakingChosenJobAdderRecordsLiveIsSaidAsTheReleaseThenDoesIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.holdJobAdder(tenant.ID, a.withSomeInTheBin(admin), false)
+	require.NoError(t, err)
+	before := liveFromJobAdder(t, tenant.ID)
+
+	for name, c := range map[string]struct{ entity, id, why string }{
+		"a job whose contact is in the Bin":  {"jobs", "704", "in_bin"},
+		"a job of no company":                {"jobs", "702", "no_company"},
+		"a placement without its start date": {"placements", "802", "no_start_date"},
+		"a placement of no job":              {"placements", "803", "no_job"},
+		"a contact of no company":            {"contacts", "1102", "no_company"},
+	} {
+		chosen := map[string]any{"entity": c.entity, "ids": []string{waitingID(t, tenant.ID, c.entity, c.id)}}
+		got := a.makeLiveCheck(admin, chosen)
+		assert.Equal(t, []any{1, api.JobadderWaitingCounts{}, api.JobadderWaitingCounts{}, 1}, []any{got.Count, got.Goes, got.WithAll, got.Stays}, name)
+		assert.Equal(t, map[string]int{c.why: 1}, staysWhy(got), name)
+		r := a.request(http.MethodPost, "/v1/jobadder/transfer/runs", admin, map[string]any{"action": "release", "chosen": chosen})
+		assert.Equal(t, http.StatusConflict, r.Status, name)
+		assert.Contains(t, r.Error().Error.Message, "stay in the archive", name)
+	}
+	assert.Equal(t, before, liveFromJobAdder(t, tenant.ID))
+
+	all := map[string]any{"entity": "placements", "match": map[string]any{"matched": 6}}
+	got := a.makeLiveCheck(admin, all)
+	assert.Equal(t, api.JobadderWaitingCounts{Companies: 1, Contacts: 1, Jobs: 1, Placements: 1}, got.Goes, "the one that goes, with what it hangs off")
+	assert.Equal(t, map[string]int{"no_start_date": 1, "no_job": 3, "in_bin": 1}, staysWhy(got))
+	assert.Equal(t, 5, got.Stays)
+
+	jobs := map[string]any{"entity": "jobs", "match": map[string]any{"matched": 5}}
+	got = a.makeLiveCheck(admin, jobs)
+	assert.Equal(t, api.JobadderWaitingCounts{Companies: 2, Contacts: 1, Jobs: 2}, got.Goes, "a contact who stays is not brought by a job that goes")
+	assert.Equal(t, api.JobadderWaitingCounts{Companies: 2, Contacts: 1, Jobs: 2, Placements: 1}, got.WithAll)
+	jobs["withAll"] = true
+	run := a.makeLive(admin, tenant.ID, jobs)
+	assert.Equal(t, 6, run.Chosen.MustGet())
+	assert.Equal(t, "6", adminText(t, `SELECT count(*)::text FROM jobadder_record WHERE tenant_id = $1 AND target_id IS NOT NULL
+		AND entity IN ('companies', 'contacts', 'jobs', 'placements')`, tenant.ID), "all that was said to go live went")
 }
