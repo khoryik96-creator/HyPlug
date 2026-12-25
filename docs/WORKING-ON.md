@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Possible candidates learn from the AI's scores (next free minor at merge)
-- Who: Claude, session "brave-thompson"
-- Branch: claude/brave-thompson-k08hlg
-- Touches: matching module (possible candidates' order, a new weekly learning job, one migration) and its contract, what the meaning module hands back of its comparisons, web/src/components/possible, Settings > AI provider > Checking new CVs
-- Started: 25 Dec 2026    Last update: 25 Dec 2026
-- State: in progress: each company's order learned from its own AI scope checks only (never from what the team decides), used only when it beats today's order on jobs held out
-- Next: the learning, its check, the screens, review, merge
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
