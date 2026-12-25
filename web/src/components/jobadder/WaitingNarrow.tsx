@@ -36,7 +36,7 @@ export function ContactBuckets({ list, all, narrow, onNarrow }: Props) {
   }))} />;
 }
 
-/** Only the categories some go in with are shown (and the one chosen, once its last has gone live). */
+/** Each counts what choosing it would show, beside the other filter chosen. Only the categories some go in with are shown (and the one chosen, once its last has gone live). */
 export function CompanyFilters({ list, all, narrow, onNarrow }: Props) {
   const fs = useFieldSettings();
   const of = list?.companies;
@@ -47,7 +47,7 @@ export function CompanyFilters({ list, all, narrow, onNarrow }: Props) {
   return (
     <>
       <Chips label="Companies by category" chips={[
-        { id: "all", label: "All", count: all, on: !category, onPick: () => { onNarrow(page); } },
+        { id: "all", label: "All", count: linkedin && of ? counted.reduce((n, c) => n + c.count, 0) : all, on: !category, onPick: () => { onNarrow(page); } },
         ...shown.map((c) => ({
           id: c.category, label: c.category === NO_CATEGORY ? "No category" : fs.label("company_category", c.category), count: c.count, on: category === c.category,
           hint: c.category === NO_CATEGORY ? "Nothing in JobAdder says they are a client: they go in without a category" : "What they go into HyPlug with, read from their status, client fields or signed terms in JobAdder",

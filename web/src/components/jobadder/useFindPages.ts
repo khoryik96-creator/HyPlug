@@ -41,19 +41,26 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : "It could no
 
 const readRecord = async (recordId: string) => unwrap(await api.GET("/v1/jobadder/transfer/waiting/{recordId}", { params: { path: { recordId } } }));
 
-/** The next companies without a page: never one looked up already (seen). */
-async function nextOf(from: From, seen: ReadonlySet<string>): Promise<Item[]> {
-  if ("ids" in from) {
-    const records = await Promise.all(from.ids.filter((id) => !seen.has(id)).slice(0, AT_ONCE).map(readRecord));
-    return records.map((r) => r.item).filter((it) => !it.linkedinUrl);
-  }
+const keyOf = (from: From) => JSON.stringify("ids" in from ? [...from.ids].sort() : from);
+
+/** The next companies without a page, never one looked up already (seen), and whether they are the last. */
+async function nextOf(from: From, seen: ReadonlySet<string>): Promise<{ batch: Item[]; last: boolean }> {
   const out: Item[] = [];
-  for (let after: number | null = 0; after !== null && out.length < AT_ONCE;) {
+  if ("ids" in from) {
+    const left = from.ids.filter((id) => !seen.has(id));
+    while (left.length > 0 && out.length < AT_ONCE) {
+      const records = await Promise.all(left.splice(0, AT_ONCE - out.length).map(readRecord));
+      out.push(...records.map((r) => r.item).filter((it) => !it.linkedinUrl));
+    }
+    return { batch: out, last: left.length === 0 };
+  }
+  let after: number | null = 0;
+  while (after !== null && out.length < AT_ONCE) {
     const page = await waitingQuery("companies", "waiting", { ...from.narrow, linkedin: "none" }, from.q, after).queryFn({ signal: new AbortController().signal });
     out.push(...page.items.filter((it) => !seen.has(it.id)));
     after = page.next;
   }
-  return out.slice(0, AT_ONCE);
+  return { batch: out.slice(0, AT_ONCE), last: after === null && out.length <= AT_ONCE };
 }
 
 /** Puts a page on a waiting company, with what the page says for its empty fields (about null: LinkedIn did not show it). */
@@ -86,8 +93,8 @@ export function useFindPages(gap: () => Promise<void> = between) {
   /** Why LinkedIn stopped it, for the person to put right. */
   const [why, setWhy] = useState("");
   const [error, setError] = useState<unknown>(null);
-  /** Looked for more, and there were none left. */
-  const [noMore, setNoMore] = useState(false);
+  /** The ones asked for (keyOf) that have all been looked up. */
+  const [allOf, setAllOf] = useState("");
   const run = useRef({ stopped: true });
   const seen = useRef(new Set<string>());
   useEffect(() => () => { run.current.stopped = true; }, []);
@@ -116,10 +123,9 @@ export function useFindPages(gap: () => Promise<void> = between) {
   };
 
   const look = (from: From) => start("looking", async (stopped) => {
-    setNoMore(false);
-    const batch = await nextOf(from, seen.current);
+    const { batch, last } = await nextOf(from, seen.current);
     if (stopped()) return;
-    if (batch.length === 0) { setNoMore(true); return; }
+    if (batch.length === 0) { setAllOf(keyOf(from)); return; }
     // Those still to be saved stay, so that nothing chosen is lost by looking on.
     setRows((rs) => [...rs.filter((r) => r.state === "found" && r.pick), ...batch.map((item): Row => ({ item, state: "waiting", found: [], pick: "" }))]);
     let failed = 0;
@@ -141,6 +147,7 @@ export function useFindPages(gap: () => Promise<void> = between) {
         if (reason || ++failed >= GIVE_UP_AFTER) { setWhy(reason || "LinkedIn is not answering just now. Try again in a while."); return; }
       }
     }
+    if (last && batch.every((it) => seen.current.has(it.id))) setAllOf(keyOf(from)); // one LinkedIn could not do is tried again by looking on
   });
 
   const save = () => start("saving", async (stopped) => {
@@ -175,7 +182,7 @@ export function useFindPages(gap: () => Promise<void> = between) {
   });
 
   return {
-    rows, busy, why, error, noMore, look: (from: From) => { void look(from); }, save: () => { void save(); },
+    rows, busy, why, error, isAll: (from: From) => allOf === keyOf(from), look: (from: From) => { void look(from); }, save: () => { void save(); },
     stop: () => { stopAsking(); halt(); },
     /** Another page chosen for one of them, or none. */
     choose: (id: string, pick: string) => { put(id, { pick }); },

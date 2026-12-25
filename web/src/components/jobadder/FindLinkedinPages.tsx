@@ -39,14 +39,16 @@ export function FindLinkedinPages(props: Props) {
 function Finder({ left, narrow, q, ticked, running, gap, onClose }: Props & { onClose: () => void }) {
   const companion = useCompanion();
   const lacks = companionLacks(companion, SEARCH_NEEDS);
-  const { rows, busy, why, error, noMore, look, save, stop, choose } = useFindPages(gap);
+  const { rows, busy, why, error, isAll, look, save, stop, choose } = useFindPages(gap);
   const chosen = rows.filter((r) => r.state === "found" && r.pick);
   const undecided = rows.filter((r) => r.state === "found" && !r.pick).length;
   const saved = rows.filter((r) => r.state === "saved").length;
   const looked = rows.filter((r) => r.state !== "waiting" && r.state !== "looking").length;
   const from: From = ticked.length > 0 ? { ids: ticked } : { narrow, q };
-  const n = Math.min(AT_ONCE, ticked.length || left);
-  const lookWords = ticked.length > 0 ? `Look up ${ticked.length > AT_ONCE ? `${AT_ONCE} of the` : "the"} ${ticked.length} ticked` : rows.length > 0 ? "Look up more" : `Look up ${n === left ? countOf(n, "companies") : `the first ${n}`}`;
+  const noMore = isAll(from);
+  const n = Math.min(AT_ONCE, left);
+  const all = q ? `Look up those that match “${q}”` : n === left ? `Look up ${countOf(n, "companies")}` : `Look up the first ${n}`;
+  const lookWords = ticked.length > 0 ? `Look up ${ticked.length > AT_ONCE ? `${AT_ONCE} of the` : "the"} ${ticked.length} ticked` : rows.length > 0 ? "Look up more" : all;
   const close = () => {
     if (chosen.length > 0 && !window.confirm(`Close without saving ${chosen.length === 1 ? "the page" : `the ${chosen.length} pages`} chosen?`)) return;
     stop();

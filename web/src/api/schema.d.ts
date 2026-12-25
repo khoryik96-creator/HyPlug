@@ -16223,7 +16223,7 @@ export interface components {
             items: components["schemas"]["JobadderWaitingItem"][];
             /** @description How many of this kind match the search and bucket. */
             matched: number;
-            /** @description entity=companies only: how many of the view asked for go in with each category, and how many have no LinkedIn page. */
+            /** @description entity=companies only: how many of the view asked for go in with each category (of those without a LinkedIn page when only they are asked for), and how many have no LinkedIn page (of the category asked for). */
             companies: components["schemas"]["JobadderWaitingCompanies"] | null;
             /** @description The after that goes on from here (null at the end). */
             next: number | null;

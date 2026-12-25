@@ -32,7 +32,7 @@ type EditField struct {
 }
 
 var editFields = map[string][]EditField{
-	"companies": {{"name", true}, {"category", false}, {"website", false}, {"linkedinUrl", false}, {"phone", false}, {"industry", false}, {"size", false},
+	"companies": {{"name", true}, {"category", false}, {"website", false}, {"phone", false}, {"linkedinUrl", false}, {"industry", false}, {"size", false},
 		{"address", false}, {"city", false}, {"country", false}, {"about", false}},
 	"contacts": {{"firstName", true}, {"lastName", false}, {"position", false}, {"company", true}, {"email", false}, {"mobile", false},
 		{"phone", false}},

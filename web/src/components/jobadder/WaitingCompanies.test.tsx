@@ -32,7 +32,7 @@ describe("companies waiting", () => {
     const row = (await screen.findByRole("button", { name: SIGNED.name })).closest("tr") as HTMLElement;
     await within(row).findByText("Signed client");
     expect([...row.querySelectorAll("td[data-head]")].map((td) => `${td.getAttribute("data-head") ?? ""}: ${td.textContent}`)).toEqual([
-      "Category: Signed client", "LinkedIn page: northwind-trading", "Files: 3", "Industry and location: WholesalePetaling Jaya, Selangor", "Website and phone: https://www.northwind.example"]);
+      "Category and files: Signed client3 files", "LinkedIn page: northwind-trading", "Industry and location: WholesalePetaling Jaya, Selangor", "Website and phone: northwind.example"]);
     expect(within(row).getByRole("link", { name: "northwind-trading" }).getAttribute("href")).toBe("https://www.linkedin.com/company/northwind-trading/");
     const other = screen.getByRole("button", { name: NO_PAGE.name }).closest("tr") as HTMLElement;
     expect(within(other).getByText("VIP client")).toBeTruthy();
@@ -47,6 +47,7 @@ describe("companies waiting", () => {
     await waitFor(() => { expect(by.getAllByRole("button").map((b) => b.textContent)).toEqual(["All 2", "Signed client 4", "VIP client 1", "No category 20"]); });
     await press("Signed client 4");
     await press("No LinkedIn page 21");
+    await waitFor(() => { expect(by.getAllByRole("button")[0]?.textContent, "all of those without a page").toBe("All 25"); });
     await waitFor(() => { expect(queries(get)).toContainEqual({ entity: "companies", category: "signed_client", linkedin: "none" }); });
     await waitFor(() => { expect(screen.getByRole("table").parentElement?.getAttribute("aria-busy")).toBe("false"); });
     fireEvent.click(await box(`Select ${SIGNED.name}`));

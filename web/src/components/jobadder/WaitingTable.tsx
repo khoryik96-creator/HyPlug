@@ -12,6 +12,8 @@ import { type Entity, RUN_GOING, type View } from "./waitingQuery";
 import type { Selection } from "./WaitingSelection";
 
 const dash = (v: string | null | undefined) => v || "—";
+/** A website by its name alone ("northwind.example"). */
+const siteName = (url: string | null) => dash(url?.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""));
 const day = (at: string | null) => (at ? archiveDay(at) : "—");
 /** An email that may wrap after its @, not anywhere. */
 const breakable = (email: string | null) => {
@@ -32,11 +34,10 @@ const decoded = (slug: string | undefined) => { // LinkedIn writes some letters 
 type Column = { head: string; cell: (it: Item) => ReactNode };
 const COLUMNS: Record<Entity, Column[]> = {
   companies: [
-    { head: "Category", cell: (it) => <CategoryChip category={it.category} /> },
+    { head: "Category and files", cell: (it) => <><CategoryChip category={it.category} />{it.files > 0 && <><br /><span className="muted small">{it.files === 1 ? "1 file" : `${it.files} files`}</span></>}</> },
     { head: "LinkedIn page", cell: (it) => <LinkedinPage url={it.linkedinUrl} /> },
-    { head: "Files", cell: (it) => it.files || "—" },
     { head: "Industry and location", cell: (it) => <>{dash(it.industry)}{it.location && <><br /><span className="muted small">{it.location}</span></>}</> },
-    { head: "Website and phone", cell: (it) => <>{dash(it.website)}{it.phone && <><br /><span className="muted small">{it.phone}</span></>}</> },
+    { head: "Website and phone", cell: (it) => <>{siteName(it.website)}{it.phone && <><br /><span className="muted small">{it.phone}</span></>}</> },
   ],
   contacts: [
     { head: "Company", cell: (it) => dash(it.company) },

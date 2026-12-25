@@ -56,13 +56,13 @@ describe("finding waiting companies' LinkedIn pages", () => {
     const fake = linkedin({ "Bluewater Logistics": finds(BLUEWATER_FOUND, HARBOUR_2), Harbour: finds(HARBOUR, HARBOUR_2), [BLUEWATER_FOUND.url]: { result: BLUEWATER_ABOUT }, [HARBOUR.url]: { result: { ...BLUEWATER_ABOUT, company_url: HARBOUR.url, size: "", website: "", about: "" } } });
     const { get, saves } = hyplug([NO_PAGE, NO_PAGE_2]);
     show({ narrow: { category: "vip_client" }, q: "log" });
-    await press("Look up 2 companies");
+    await press("Look up those that match “log”");
     const first = await row(NO_PAGE.name);
     expect((await first.findByRole("button", { name: /^Bluewater Logistics/ })).getAttribute("aria-pressed")).toBe("true");
     expect(first.queryByRole("button", { name: /^Harbour Café/ }), "the others only on asking").toBeNull();
     const second = await row(NO_PAGE_2.name);
     expect(await second.findByText("Which one is it?")).toBeTruthy();
-    expect(await screen.findByText("1 company with nothing chosen: nothing is saved for it.")).toBeTruthy();
+    expect(await screen.findByText(/^1 company with nothing chosen: nothing is saved for it\. All of these have been looked up\.$/)).toBeTruthy();
     expect(fake.calls()).toEqual(["Bluewater Logistics", "Harbour"]);
     expect(queries(get)).toEqual([{ entity: "companies", category: "vip_client", linkedin: "none", q: "log" }]);
     expect(saves()).toEqual([]);
@@ -104,8 +104,8 @@ describe("finding waiting companies' LinkedIn pages", () => {
     expect(fake.calls().slice(2), "what was found is not looked up again").toEqual(["Harbour", "Contoh Holdings"]);
     expect(screen.queryByRole("alert")).toBeNull();
     expect((await row(NO_PAGE.name)).getByRole("button", { name: /^Bluewater Logistics/ }), "a page chosen is not lost by looking on").toBeTruthy();
-    await press("Look up more");
-    expect(await screen.findByText("All of these have been looked up.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent, "none is left to look up").toContain("All of these have been looked up.");
+    expect(screen.queryByRole("button", { name: "Look up more" })).toBeNull();
   });
 
   it("gives up after three in a row that LinkedIn could not do", async () => {
@@ -134,6 +134,19 @@ describe("finding waiting companies' LinkedIn pages", () => {
     show({ left: 60, ticked: [many[2]?.id ?? "", many[7]?.id ?? ""] });
     await press("Look up the 2 ticked");
     await waitFor(() => { expect(fake.calls().slice(60)).toEqual(["Company 3x", "Company 8x"]); });
+  });
+
+  it("goes past the ticked ones that have a page, and can look up others once those are done", async () => {
+    const many = Array.from({ length: 27 }, (_, i) => item({ id: id(String.fromCharCode(97 + Math.floor(i / 26)) + String.fromCharCode(97 + (i % 26))), entity: "companies", name: `Company ${String(i + 1)}x`, linkedinUrl: i < 26 ? HARBOUR.url : null }));
+    const fake = linkedin({ "Company 27x": finds() });
+    hyplug(many);
+    const view = renderWithClient(<FindLinkedinPages left={1} narrow={{}} q="" ticked={many.map((m) => m.id)} running={false} gap={() => Promise.resolve()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Find LinkedIn pages" }));
+    await press("Look up 25 of the 27 ticked");
+    expect(await screen.findByText("All of these have been looked up.")).toBeTruthy();
+    expect(fake.calls()).toEqual(["Company 27x"]);
+    view.rerender(<FindLinkedinPages left={1} narrow={{ category: "none" }} q="" ticked={[]} running={false} gap={() => Promise.resolve()} />);
+    expect(screen.getByRole("button", { name: "Look up more" }), "another list is not looked up yet").toBeTruthy();
   });
 
   it("saves the page alone when LinkedIn does not show its details, and without a detail HyPlug refuses", async () => {

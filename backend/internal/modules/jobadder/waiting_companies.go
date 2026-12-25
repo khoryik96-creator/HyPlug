@@ -37,7 +37,8 @@ func (f CompaniesFilter) refused(entity string) error {
 
 // CompanyCounts are how many of a view's companies go in with each category
 // (NoCategory: without one), in the agency's order, and how many have no
-// LinkedIn page.
+// LinkedIn page. Each is of those the other filter lets through: what
+// choosing it would show.
 type CompanyCounts struct {
 	Categories []CategoryCount
 	NoLinkedin int
@@ -75,11 +76,14 @@ func (s *Service) companiesIn(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 		if category == "" {
 			category = NoCategory
 		}
-		n[category]++
-		if c.LinkedinURL == nil {
+		inCategory, noPage := f.Category == "" || f.Category == category, c.LinkedinURL == nil
+		if !f.NoLinkedin || noPage {
+			n[category]++
+		}
+		if inCategory && noPage {
 			counts.NoLinkedin++
 		}
-		if (f.Category == "" || f.Category == category) && (!f.NoLinkedin || c.LinkedinURL == nil) {
+		if inCategory && (!f.NoLinkedin || noPage) {
 			passed = append(passed, r.ID)
 		}
 	}
