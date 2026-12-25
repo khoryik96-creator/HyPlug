@@ -168,7 +168,7 @@ through each module's own import function in the batch's transaction:
 - **Companies and contacts** are found among HyPlug's by the duplicate rules'
   exact keys only: a company by its website's address (its key, as the company
   search's), else its LinkedIn page (1.271.0), else its name in any case or
-  accents; a contact by their email in
+  accents (by its page or name, one in HyPlug before one in the Bin); a contact by their email in
   any case, else the same name words at the same company. Never a lookalike,
   never merged. A contact found is left exactly as it is, and a company found
   gets only its empty fields filled in and its files added (1.271.0, below);
@@ -689,8 +689,10 @@ all that match a search and filters, with how many the page showed) makes live
 those records and what they cannot go live without: a contact's company, a job's
 company and contact, a placement's job with that one's. `withAll` adds
 everything waiting with them (contacts in Moved on and Dead stay out unless
-chosen themselves). `POST .../waiting/make-live/check` counts both first, and
-those that would stay. The records are kept in `jobadder_transfer_run_record`
+chosen themselves). A record that would stay, by the same rules as the Waiting
+list's `stays`, is left out and brings nothing it hangs off with it.
+`POST .../waiting/make-live/check` counts both first, and those that would stay by
+why (`staysWhy`). The records are kept in `jobadder_transfer_run_record`
 while the run is queued or running (`waiting_make_live.go`), the release's steps
 read only those, and the hold goes on: everything else waits. A contact chosen
 need not be sorted into a bucket.
@@ -708,14 +710,18 @@ JobAdder knows of it, one transaction a company:
   and its address, city and country when what it has of them is the same place. The industry
   is matched by its name to the company's own list, with LinkedIn's names known,
   and no AI; one that matches none is kept as the hint text.
-- **Category.** `domain_company.go`: the one chosen on the Waiting list, else what
-  the record's status, type, tags and custom client fields say (VIP above signed,
-  signed above prospective; "former", "not a client" and the like never), else
+- **Category.** `domain_company_category.go`: the one chosen on the Waiting list, else
+  what the record's status, type, tags and custom client fields say, each tag or
+  choice by itself (VIP above signed, signed above prospective), else
   `signed_client` when a signed terms file is among its files (not a draft or a
-  template). "Active" alone says nothing. Only a category still in Settings is
-  used, and one already set in HyPlug stays.
+  template, nor another agreement: an NDA, a lease, an employment contract).
+  "Inactive", "former client" and the like take away signed and prospective,
+  whatever another field or a file says; "Signed terms? No" takes away signed
+  only. "Active" or "Unknown" alone says nothing. Only a category still in
+  Settings is used, and one already set in HyPlug stays.
 - **Files** go with the company's documents (`company_document`): terms, benefits,
-  or `other`, by JobAdder's own kind and the file's name. One of the same name and
+  or `other`, by JobAdder's own kind and the file's name ("Insurance terms of
+  business" is terms, "Medical benefits terms" benefits). One of the same name and
   size there already is not added again.
 
 Companies live from an import before 1.271.0 are caught up by the next import,
@@ -729,7 +735,9 @@ those up in the person's browser with the LinkedIn companion's own
 `companySearch`, one at a time with a pause and at most 25 at a go, stops when
 LinkedIn asks for a sign-in or shows a limit, and saves a page only once the
 person chose it: `companyAbout` then gives what JobAdder left empty, written as
-edits of the waiting record. The server never opens LinkedIn.
+edits of the waiting record. One that could not be saved stays chosen, for Save to
+try again; one that someone else put another page on meanwhile is left as it is.
+The server never opens LinkedIn.
 
 ### Changing the Waiting list before Make live
 

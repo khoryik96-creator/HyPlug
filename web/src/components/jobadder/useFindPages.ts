@@ -29,7 +29,11 @@ export interface Row {
   /** The page chosen for it ("": none). */
   pick: string;
   /** What came of it, in words. */
-  said?: string;
+  said?: string | undefined;
+  /** What the page chosen says, read already: one that could not be saved is not read again. */
+  about?: { of: string; says: LinkedinAbout } | undefined;
+  /** The page someone else put on it meanwhile, which stays. */
+  theirs?: string;
   /** Saved, and HyPlug has a company with that page (or name) already. */
   inHyplug?: WaitingRecord["inHyplug"];
 }
@@ -37,7 +41,6 @@ export interface Row {
 export type From = { ids: string[] } | { narrow: Narrow; q: string };
 
 const between = () => new Promise<void>((resolve) => { setTimeout(resolve, 2_500 + Math.random() * 2_500); });
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : "It could not be saved.");
 
 const readRecord = async (recordId: string) => unwrap(await api.GET("/v1/jobadder/transfer/waiting/{recordId}", { params: { path: { recordId } } }));
 
@@ -63,10 +66,16 @@ async function nextOf(from: From, seen: ReadonlySet<string>): Promise<{ batch: I
   return { batch: out.slice(0, AT_ONCE), last: after === null && out.length <= AT_ONCE };
 }
 
-/** Puts a page on a waiting company, with what the page says for its empty fields (about null: LinkedIn did not show it). */
-async function savePage(row: Row, about: LinkedinAbout | null): Promise<{ saved: WaitingRecord; laid: Laid }> {
+/** The company a LinkedIn page is of, however its address is written. */
+const pageOf = (url: string) => (/\/company\/([^/?#]+)/i.exec(url)?.[1] ?? url).toLowerCase();
+
+/** Puts a page on a waiting company, with what the page says for its empty fields (about null: LinkedIn did not show it).
+ *  One that someone else put another page on meanwhile is left as it is (theirs). */
+async function savePage(row: Row, about: LinkedinAbout | null): Promise<{ saved: WaitingRecord; laid: Laid } | { theirs: string }> {
   const record = await readRecord(row.item.id); // as it is now: someone may have typed in it meanwhile
   const opened = openForm(record.editable);
+  const theirs = opened.linkedinUrl?.text.trim() ?? "";
+  if (theirs && pageOf(theirs) !== pageOf(row.pick)) return { theirs };
   const filled = about ? fillFrom(record.editable, opened, about) : { form: opened, laid: {} };
   const send = async (form: Form) => {
     const body = editOf(record.editable, { ...form, linkedinUrl: { text: row.pick, pick: null, back: false } }, record.version);
@@ -104,7 +113,7 @@ export function useFindPages(gap: () => Promise<void> = between) {
   const halt = () => {
     run.current.stopped = true;
     setBusy("");
-    setRows((rs) => rs.filter((r) => r.state !== "waiting" && r.state !== "looking").map((r) => (r.state === "saving" ? { ...r, state: "found" } : r)));
+    setRows((rs) => rs.filter((r) => r.state !== "waiting" && r.state !== "looking").map((r) => (r.state === "saving" ? { ...r, state: "found", said: undefined } : r)));
   };
   /** Runs one of the two; whatever it was at when it ends is let go (halt). */
   const start = async (what: "looking" | "saving", work: (stopped: () => boolean) => Promise<void>) => {
@@ -152,15 +161,15 @@ export function useFindPages(gap: () => Promise<void> = between) {
 
   const save = () => start("saving", async (stopped) => {
     const chosen = rows.filter((r) => r.state === "found" && r.pick);
-    let saved = 0;
+    let changed = false; // the list shown is not as it is now
     try {
       for (const [i, row] of chosen.entries()) {
         if (i > 0) await gap();
         if (stopped()) return;
         put(row.item.id, { state: "saving", said: "Reading its LinkedIn page…" });
-        let about: LinkedinAbout | null = null;
+        let about = row.about?.of === row.pick ? row.about.says : null;
         try {
-          about = await ask<LinkedinAbout>("companyAbout", { company_url: row.pick });
+          about ??= await ask<LinkedinAbout>("companyAbout", { company_url: row.pick });
           if (!about || stopped()) return;
         } catch (e) {
           if (stopped()) return;
@@ -168,16 +177,20 @@ export function useFindPages(gap: () => Promise<void> = between) {
           if (reason) { setWhy(`${reason} What is chosen here is kept: press Save again after that.`); return; }
         }
         try {
-          const { saved: now, laid } = await savePage(row, about);
-          saved++;
-          put(row.item.id, { state: "saved", inHyplug: now.inHyplug, said: `Saved: ${laidWords(laid, ["its LinkedIn page"])}.${about ? "" : " LinkedIn did not show the page’s details just now."}` });
+          const now = await savePage(row, about);
+          changed = true;
+          if ("theirs" in now) { put(row.item.id, { state: "failed", theirs: now.theirs, said: "Someone chose another LinkedIn page for it meanwhile: it is left as it is." }); continue; }
+          put(row.item.id, { state: "saved", inHyplug: now.saved.inHyplug, said: `Saved: ${laidWords(now.laid, ["its LinkedIn page"])}.${about ? "" : " LinkedIn did not show the page’s details just now."}` });
         } catch (e) {
-          put(row.item.id, { state: "failed", said: messageOf(e) });
-          if (e instanceof ApiError && e.code === "JOBADDER_TRANSFER_BUSY") { setWhy(e.message); return; }
+          if (e instanceof ApiError && (e.code === "JOBADDER_NOT_WAITING" || e.code === "NOT_FOUND")) { put(row.item.id, { state: "failed", said: e.message }); continue; }
+          // Not saved, but still to be: its page stays chosen, for Save to try again.
+          const here = e instanceof ApiError && e.code !== "JOBADDER_TRANSFER_BUSY"; // about this one; else none of them can be saved now
+          put(row.item.id, { state: "found", said: here ? `Not saved: ${e.code === "CONFLICT_STALE_VERSION" ? "someone else changed it just then." : e.message}` : undefined, about: about ? { of: row.pick, says: about } : undefined });
+          if (!here) { setWhy(`${e instanceof ApiError ? e.message : "HyPlug did not answer just now."} What is chosen here is kept: press Save again in a moment.`); return; }
         }
       }
     } finally {
-      if (saved > 0) void reread(client);
+      if (changed) void reread(client);
     }
   });
 
@@ -185,6 +198,6 @@ export function useFindPages(gap: () => Promise<void> = between) {
     rows, busy, why, error, isAll: (from: From) => allOf === keyOf(from), look: (from: From) => { void look(from); }, save: () => { void save(); },
     stop: () => { stopAsking(); halt(); },
     /** Another page chosen for one of them, or none. */
-    choose: (id: string, pick: string) => { put(id, { pick }); },
+    choose: (id: string, pick: string) => { put(id, { pick, said: undefined }); },
   };
 }

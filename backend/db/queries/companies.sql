@@ -369,7 +369,7 @@ SELECT id, name, created_at FROM company
 -- LinkedIn page (1.271.0) or its name (any case or accents), never a
 -- lookalike. Binned ones too: one in the Bin is not used, and no other is
 -- made beside it (a company of its name would stop its restore). The website
--- first, then the page, then one not in the Bin, then the oldest.
+-- first; then one not in the Bin, its page before its name; then the oldest.
 -- name: MatchImportedCompany :one
 WITH found AS (
   SELECT id, 1 AS strength, binned_at FROM company WHERE sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text)
@@ -379,7 +379,7 @@ WITH found AS (
   SELECT id, 3, binned_at FROM company WHERE name_key = app_normalize_text(@name::text)
 )
 SELECT id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, (binned_at IS NOT NULL)::boolean AS binned
-FROM found ORDER BY strength, binned_at IS NULL DESC, id LIMIT 1;
+FROM found ORDER BY strength > 1, strength > 1 AND binned_at IS NOT NULL, strength, binned_at IS NOT NULL, id LIMIT 1;
 
 -- The same for a page of them at once (the Waiting list, 1.254.0): what
 -- MatchImportedCompany would find for each (their n from 1; none: no row; '':
@@ -399,7 +399,7 @@ WITH wanted AS MATERIALIZED (
   SELECT w.n, c.id, 3, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
 )
 SELECT DISTINCT ON (n) n::int AS n, id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, binned::boolean AS binned
-FROM found ORDER BY n, strength, binned, id;
+FROM found ORDER BY n, strength > 1, strength > 1 AND binned, strength, binned, id;
 
 -- Which of these companies are in the Bin (with app.show_binned on): the
 -- JobAdder import puts nothing on one.

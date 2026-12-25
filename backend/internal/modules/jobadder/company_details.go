@@ -42,7 +42,7 @@ func (im *importer) companyDetails(ctx context.Context) error {
 			for i, r := range rows {
 				ids[i] = r.ID
 			}
-			files, err = companyFilesOf(ctx, q, ids)
+			files, err = companyFilesOf(ctx, tx, ids)
 			return err
 		})
 		if err != nil {
@@ -60,9 +60,15 @@ func (im *importer) companyDetails(ctx context.Context) error {
 	}
 }
 
-// companyFilesOf are some companies' files, by their archive record.
-func companyFilesOf(ctx context.Context, q *store.Queries, recordIDs []string) (map[string][]store.JobadderCompanyFilesRow, error) {
-	rows, err := q.JobadderCompanyFiles(ctx, recordIDs)
+// companyFilesOf are some companies' files, by their archive record: read
+// as the import reads them, also for someone who may run it but not read
+// documents (a company's category is of its files).
+func companyFilesOf(ctx context.Context, tx pgx.Tx, recordIDs []string) (map[string][]store.JobadderCompanyFilesRow, error) {
+	var rows []store.JobadderCompanyFilesRow
+	err := asSystem(ctx, tx, func(q *store.Queries) (err error) {
+		rows, err = q.JobadderCompanyFiles(ctx, recordIDs)
+		return err
+	})
 	out := map[string][]store.JobadderCompanyFilesRow{}
 	for _, r := range rows {
 		out[r.RecordID] = append(out[r.RecordID], r)

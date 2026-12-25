@@ -2,6 +2,8 @@ package jobadder
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
@@ -70,7 +72,19 @@ func (h *HTTP) CheckJobadderMakeLive(ctx context.Context, req api.CheckJobadderM
 	if err != nil {
 		return nil, err
 	}
-	return api.CheckJobadderMakeLive200JSONResponse{Count: n.Count, Goes: waitingCounts(n.Goes), WithAll: waitingCounts(n.WithAll), Stays: n.Stays}, nil
+	out := api.CheckJobadderMakeLive200JSONResponse{Count: n.Count, Goes: waitingCounts(n.Goes), WithAll: waitingCounts(n.WithAll)}
+	out.StaysWhy = make([]struct {
+		Count int                      `json:"count"`
+		Why   api.JobadderWaitingStays `json:"why"`
+	}, 0, len(n.Stays))
+	for _, why := range slices.Sorted(maps.Keys(n.Stays)) {
+		out.Stays += n.Stays[why]
+		out.StaysWhy = append(out.StaysWhy, struct {
+			Count int                      `json:"count"`
+			Why   api.JobadderWaitingStays `json:"why"`
+		}{n.Stays[why], api.JobadderWaitingStays(why)})
+	}
+	return out, nil
 }
 
 // GetJobadderWaitingStaying handles GET /v1/jobadder/transfer/waiting/staying.

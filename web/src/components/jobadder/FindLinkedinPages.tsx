@@ -41,6 +41,7 @@ function Finder({ left, narrow, q, ticked, running, gap, onClose }: Props & { on
   const lacks = companionLacks(companion, SEARCH_NEEDS);
   const { rows, busy, why, error, isAll, look, save, stop, choose } = useFindPages(gap);
   const chosen = rows.filter((r) => r.state === "found" && r.pick);
+  const unsaved = chosen.filter((r) => r.said).length;
   const undecided = rows.filter((r) => r.state === "found" && !r.pick).length;
   const saved = rows.filter((r) => r.state === "saved").length;
   const looked = rows.filter((r) => r.state !== "waiting" && r.state !== "looking").length;
@@ -82,6 +83,7 @@ function Finder({ left, narrow, q, ticked, running, gap, onClose }: Props & { on
         <span className="muted small" role="status">
           {busy === "looking" && (rows.length === 0 ? "Starting…" : `Looking on LinkedIn: ${looked} of ${rows.length} done. You can go on working in another tab.`)}
           {busy === "saving" && `Saving: ${saved} done, ${chosen.length + rows.filter((r) => r.state === "saving").length} to go.`}
+          {!busy && unsaved > 0 && `${countOf(unsaved, "companies")} could not be saved: ${unsaved === 1 ? "its row says" : "their rows say"} why, and Save tries again. `}
           {!busy && undecided > 0 && `${countOf(undecided, "companies")} with nothing chosen: nothing is saved for ${undecided === 1 ? "it" : "them"}.`}
           {!busy && noMore && " All of these have been looked up."}
           {!busy && running && ` ${RUN_GOING}`}
@@ -110,12 +112,13 @@ function FoundRow({ row, also, busy, onChoose }: { row: Row; also: string[]; bus
         {state === "waiting" && <span className="muted small">Waiting…</span>}
         {state === "looking" && <span className="muted small">Looking on LinkedIn…</span>}
         {state === "none" && <span className="muted small">LinkedIn found no company by this name.</span>}
-        {(state === "failed" || state === "saving") && <span className={state === "failed" ? "warning small" : "muted small"}>{row.said}</span>}
+        {(state === "failed" || state === "saving") && <span className={state === "failed" ? "warning small" : "muted small"}>{row.said}{row.theirs && <> <a href={row.theirs} target="_blank" rel="noreferrer">See that page</a></>}</span>}
         {state === "saved" && (
           <span className="small">{row.said}{row.inHyplug && <> <a href={`#/companies/${row.inHyplug.id}`} target="_blank" rel="noreferrer">Already in HyPlug</a>: Make live fills in that one.</>}</span>
         )}
         {state === "found" && (
           <>
+            {row.said && <p className="warning small find-pages-ask">{row.said}</p>}
             {!pick && <p className="small find-pages-ask">Which one is it?</p>}
             <LinkedinFoundList found={one ? [one] : found} value={pick} disabled={busy} onPick={(c) => { setAll(true); onChoose(c.url === pick ? "" : c.url); }} />
             {one && <button type="button" className="link small" onClick={() => { setAll(true); }}>Another one? {found.length - 1} more</button>}

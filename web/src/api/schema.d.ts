@@ -16317,8 +16317,13 @@ export interface components {
             goes: components["schemas"]["JobadderWaitingCounts"];
             /** @description The same with all that waits with the companies or jobs chosen. */
             withAll: components["schemas"]["JobadderWaitingCounts"];
-            /** @description Of the records chosen, those that stay in the archive as their company or job is left out. */
+            /** @description Of the records chosen, those that stay in the archive. */
             stays: number;
+            /** @description Why they stay, as the Waiting list says it of each (1.271.1). */
+            staysWhy: {
+                why: components["schemas"]["JobadderWaitingStays"];
+                count: number;
+            }[];
         };
         /** @description All that match, as the list shows them now: decided by HyPlug from the same search and bucket. */
         JobadderWaitingMatch: {

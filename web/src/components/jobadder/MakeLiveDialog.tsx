@@ -8,6 +8,7 @@ import { useState } from "react";
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
 import { QuickAddDialog } from "../QuickAddDialog";
+import { stays } from "./WaitingBucket";
 import { type Chosen, countOf, ENTITIES, type Entity, inWords, ONE, reread, RUN_GOING, transferKey } from "./waitingQuery";
 
 type Check = Schemas["JobadderMakeLiveCheck"];
@@ -26,6 +27,16 @@ export const goesLive = (c: Counts) => (total(c) === 0 ? "" : `Goes into HyPlug:
 export function moreWithAll(c: Check): string {
   const more = Object.fromEntries(ENTITIES.map((e) => [e, c.withAll[e] - c.goes[e]])) as Counts;
   return total(more) > 0 ? inWords(more) : "";
+}
+
+/** Why some of those chosen stay in the archive, in a line. */
+export function whyTheyStay(c: Check, entity: Entity): string {
+  const whys = [...c.staysWhy].sort((a, b) => b.count - a.count);
+  const reasons = whys.length === 1 ? stays({ entity, stays: whys[0]?.why ?? null }, c.stays > 1)
+    : new Intl.ListFormat("en-GB", { type: "conjunction" }).format(whys.map((w) => `${w.count} as ${stays({ entity, stays: w.why }, w.count > 1)}`));
+  const who = c.stays < c.count ? `${c.stays} of them ${c.stays === 1 ? "stays" : "stay"}` : c.count === 1 ? "It stays" : "They all stay";
+  const leftOut = whys.some((w) => w.why === "company_left_out" || w.why === "job_left_out") ? " Put back what is left out first, under Left out." : "";
+  return `${who} in the archive: ${reasons}.${leftOut}`;
 }
 
 /** `name`: the record's own, when it is one that was pressed. */
@@ -75,10 +86,7 @@ export function MakeLiveDialog({ entity, chosen, count, name, running, onClose, 
               {entity === "companies" && <><br /><span className="muted small">Contacts sorted as Moved on or Dead are left waiting: choose them yourself if you want them.</span></>}</span>
           </label>
         )}
-        {c && c.stays > 0 && (
-          <p className="warning">{c.stays === c.count ? (it ? "It stays" : "They all stay") : `${c.stays} of them ${c.stays === 1 ? "stays" : "stay"}`} in the archive:
-            {" "}what {c.stays === 1 ? "it belongs" : "they belong"} to is left out. Put that back first, under Left out.</p>
-        )}
+        {c && c.stays > 0 && <p className="warning">{whyTheyStay(c, entity)}</p>}
         {goes && total(goes) > 0 && <p className="muted small">Everything else goes on waiting. Nothing is emailed or scheduled, and no paid AI is used.</p>}
         <ErrorMessage error={error} />
         {running && <p className="muted small">{RUN_GOING}</p>}

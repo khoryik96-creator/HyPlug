@@ -2,7 +2,7 @@ package jobadder
 
 // The Waiting list's companies (1.271.0): the category each goes into HyPlug
 // with, its LinkedIn page and its files, and listing those of one category
-// or without a page. A category is read by the rules of domain_company.go
+// or without a page. A category is read by the rules of domain_company_category.go
 // from the agency's own list, so it is worked out here, not in the database.
 
 import (
@@ -68,7 +68,7 @@ func (s *Service) companiesIn(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	files, err := companyFilesOf(ctx, q, ids)
+	files, err := companyFilesOf(ctx, tx, ids)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -125,7 +125,7 @@ func (s *Service) companiesAround(ctx context.Context, tx pgx.Tx, q *store.Queri
 	if err != nil {
 		return err
 	}
-	files, err := companyFilesOf(ctx, q, ids)
+	files, err := companyFilesOf(ctx, tx, ids)
 	if err != nil {
 		return err
 	}
@@ -159,7 +159,7 @@ func (s *Service) valuesOf(ctx context.Context, tx pgx.Tx, q *store.Queries, ent
 	if err != nil {
 		return nil, "", err
 	}
-	files, err := companyFilesOf(ctx, q, []string{id})
+	files, err := companyFilesOf(ctx, tx, []string{id})
 	if err != nil {
 		return nil, "", err
 	}

@@ -106,7 +106,7 @@ export const goes = (over: Partial<typeof GOES>) => ({ ...GOES, ...over });
 /** Answers making some records live: what goes with them, then the run it starts. */
 export function making(check: Partial<Schemas["JobadderMakeLiveCheck"]>, start: () => unknown = () => ok({})) {
   return vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path.endsWith("/make-live/check")
-    ? ok({ count: 1, goes: GOES, withAll: check.goes ?? GOES, stays: 0, ...check }) : start())) as never);
+    ? ok({ count: 1, goes: GOES, withAll: check.goes ?? GOES, stays: 0, staysWhy: [], ...check }) : start())) as never);
 }
 /** The bodies sent to one of the changes ("leave-out", "put-back", "leave-out/check"). */
 export const sent = (post: ReturnType<typeof change>, what: string) =>

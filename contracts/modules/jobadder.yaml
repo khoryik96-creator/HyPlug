@@ -2012,7 +2012,7 @@ components:
         withAll: { type: boolean, description: "companies and jobs: also all that waits with them (contacts sorted as moved or dead only when chosen themselves)." }
     JobadderMakeLiveCheck:
       type: object
-      required: [count, goes, withAll, stays]
+      required: [count, goes, withAll, stays, staysWhy]
       properties:
         count: { type: integer, description: "The records chosen." }
         goes:
@@ -2021,7 +2021,16 @@ components:
         withAll:
           description: "The same with all that waits with the companies or jobs chosen."
           allOf: [{ $ref: '#/components/schemas/JobadderWaitingCounts' }]
-        stays: { type: integer, description: "Of the records chosen, those that stay in the archive as their company or job is left out." }
+        stays: { type: integer, description: "Of the records chosen, those that stay in the archive." }
+        staysWhy:
+          type: array
+          description: "Why they stay, as the Waiting list says it of each (1.271.1)."
+          items:
+            type: object
+            required: [why, count]
+            properties:
+              why: { $ref: '#/components/schemas/JobadderWaitingStays' }
+              count: { type: integer }
     JobadderWaitingMatch:
       type: object
       description: "All that match, as the list shows them now: decided by HyPlug from the same search and bucket."

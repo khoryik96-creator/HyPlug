@@ -138,65 +138,46 @@ SELECT (SELECT count(*) FROM people)::int AS contacts,
        (SELECT count(*) FROM waiting w WHERE w.entity = 'placements' AND (w.job_ref IN (SELECT jobadder_id FROM jobless)) IS TRUE)::int AS placements,
        (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM jobless)) IS TRUE)::int AS invoices;
 
--- What goes live when these waiting records are made live by themselves:
--- they, and what they hang off that waits too (a placement's job, a job's
--- contact, a contact's or job's company). with_all: also all that waits with
--- the companies and jobs chosen (their contacts, jobs and placements). A
--- contact sorted as moved or dead comes only when chosen themselves. stays:
--- it would stay in the archive, as its company or job is left out.
--- name: JobadderMakeLiveWith :many
+-- These waiting records, and, with_all, all that waits with the companies
+-- and jobs among them (their contacts, jobs and placements): picked says
+-- which were asked for. A contact sorted as moved or dead comes only when
+-- asked for.
+-- name: JobadderWaitingWith :many
 WITH waiting AS MATERIALIZED (
   SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
   WHERE (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged')) AND r.set_aside_at IS NULL
 ), gone AS MATERIALIZED (
   SELECT h.record_id AS id FROM jobadder_contact_health h JOIN jobadder_record r ON r.id = h.record_id
-  WHERE h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead')
+  WHERE @with_all::boolean AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead')
 ), picked AS MATERIALIZED (
   SELECT w.* FROM waiting w WHERE w.id = ANY(@ids::text[])
 ), of AS MATERIALIZED (
   SELECT p.jobadder_id FROM picked p WHERE @with_all::boolean AND p.entity = 'companies'
 ), all_jobs AS MATERIALIZED (
   SELECT w.* FROM waiting w WHERE w.entity = 'jobs' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
-), all_contacts AS MATERIALIZED (
-  SELECT w.* FROM waiting w WHERE w.entity = 'contacts' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
+), found AS (
+  SELECT p.id FROM picked p
+  UNION
+  SELECT j.id FROM all_jobs j
+  UNION
+  SELECT w.id FROM waiting w WHERE w.entity = 'contacts' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
     AND NOT EXISTS (SELECT 1 FROM gone g WHERE g.id = w.id)
-), all_placements AS MATERIALIZED (
-  SELECT w.* FROM waiting w WHERE w.entity = 'placements' AND (w.company_ref IN (SELECT o.jobadder_id FROM of o)
+  UNION
+  SELECT w.id FROM waiting w WHERE w.entity = 'placements' AND (w.company_ref IN (SELECT o.jobadder_id FROM of o)
     OR w.job_ref IN (SELECT p.jobadder_id FROM picked p WHERE @with_all::boolean AND p.entity = 'jobs' UNION SELECT j.jobadder_id FROM all_jobs j))
-), first AS MATERIALIZED (
-  SELECT * FROM picked UNION SELECT * FROM all_jobs UNION SELECT * FROM all_contacts UNION SELECT * FROM all_placements
-), jobs AS MATERIALIZED (
-  SELECT * FROM first f WHERE f.entity = 'jobs'
-  UNION
-  SELECT w.* FROM waiting w WHERE w.entity = 'jobs' AND w.jobadder_id IN (SELECT f.job_ref FROM first f WHERE f.entity = 'placements')
-), named AS MATERIALIZED (
-  SELECT CASE WHEN pg_input_is_valid(coalesce(r.edited_record, r.record), 'jsonb')
-    THEN coalesce(r.edited_record, r.record)::jsonb -> 'contact' ->> 'contactId' END AS jobadder_id
-  FROM jobs j JOIN jobadder_record r ON r.id = j.id
-), contacts AS MATERIALIZED (
-  SELECT * FROM first f WHERE f.entity = 'contacts'
-  UNION
-  SELECT w.* FROM waiting w WHERE w.entity = 'contacts' AND w.jobadder_id IN (SELECT n.jobadder_id FROM named n)
-    AND NOT EXISTS (SELECT 1 FROM gone g WHERE g.id = w.id)
-), companies AS MATERIALIZED (
-  SELECT * FROM first f WHERE f.entity = 'companies'
-  UNION
-  SELECT w.* FROM waiting w WHERE w.entity = 'companies'
-    AND w.jobadder_id IN (SELECT j.company_ref FROM jobs j UNION SELECT c.company_ref FROM contacts c)
-), aside AS MATERIALIZED (
-  SELECT r.entity, r.jobadder_id FROM jobadder_record r WHERE r.set_aside_at IS NOT NULL AND r.entity IN ('companies', 'jobs')
-), stuck AS MATERIALIZED (
-  SELECT j.jobadder_id FROM jobs j WHERE j.company_ref IN (SELECT a.jobadder_id FROM aside a WHERE a.entity = 'companies')
-  UNION
-  SELECT a.jobadder_id FROM aside a WHERE a.entity = 'jobs'
 )
-SELECT c.id, c.entity, false AS stays FROM companies c
-UNION ALL
-SELECT c.id, c.entity, (c.company_ref IN (SELECT a.jobadder_id FROM aside a WHERE a.entity = 'companies')) IS TRUE FROM contacts c
-UNION ALL
-SELECT j.id, j.entity, j.jobadder_id IN (SELECT s.jobadder_id FROM stuck s) FROM jobs j
-UNION ALL
-SELECT f.id, f.entity, (f.job_ref IN (SELECT s.jobadder_id FROM stuck s)) IS TRUE FROM first f WHERE f.entity = 'placements';
+SELECT r.id, r.entity, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, (r.id = ANY(@ids::text[]))::boolean AS picked
+FROM found f JOIN jobadder_record r ON r.id = f.id ORDER BY r.id;
+
+-- Of these JobAdder ids of a kind, those waiting: what a record chosen hangs
+-- off, which goes live with it (no contact sorted as moved or dead).
+-- name: JobadderWaitingNamed :many
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record FROM jobadder_record r
+WHERE r.entity = @entity AND r.jobadder_id = ANY(@jobadder_ids::text[]) AND r.set_aside_at IS NULL
+  AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+  AND NOT EXISTS (SELECT 1 FROM jobadder_contact_health h
+    WHERE h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead'))
+ORDER BY r.id;
 
 -- The companies and jobs left out now: what waits with them stays.
 -- name: JobadderLeftOutWithOthers :many

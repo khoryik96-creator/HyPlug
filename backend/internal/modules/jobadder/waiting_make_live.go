@@ -10,6 +10,8 @@ package jobadder
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -25,12 +27,12 @@ type MakeLiveCheck struct {
 	Count   int            // the records chosen
 	Goes    map[string]int // by kind: they, and what they hang off
 	WithAll map[string]int // the same with all that waits with the companies or jobs chosen
-	Stays   int            // chosen, but their company or job is left out
+	Stays   map[string]int // of the records chosen, those that would stay in the archive, by why
 }
 
 // CheckMakeLive is what making only the records chosen live would bring in.
 func (s *Service) CheckMakeLive(ctx context.Context, p authz.Principal, c WaitingChosen) (MakeLiveCheck, error) {
-	var out MakeLiveCheck
+	out := MakeLiveCheck{Stays: map[string]int{}}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		ids, err := s.chosenOf(ctx, tx, q, c, false)
@@ -38,50 +40,33 @@ func (s *Service) CheckMakeLive(ctx context.Context, p authz.Principal, c Waitin
 			return err
 		}
 		out.Count = len(ids)
-		alone, stays, err := makeLiveWith(ctx, q, ids, false)
+		g := goingLive{s: s, tx: tx, q: q, read: map[string]Waiting{}, asked: map[string]bool{}}
+		picked, all, err := g.start(ctx, ids, c.Entity == "companies" || c.Entity == "jobs")
 		if err != nil {
 			return err
 		}
-		out.Goes = countKinds(alone, stays)
-		for _, id := range ids {
-			if stays[id] {
-				out.Stays++
+		for _, w := range picked {
+			if w.Stays != "" {
+				out.Stays[w.Stays]++
 			}
 		}
-		out.WithAll = out.Goes
-		if c.Entity == "companies" || c.Entity == "jobs" {
-			all, stays, err := makeLiveWith(ctx, q, ids, true)
-			if err != nil {
-				return err
-			}
-			out.WithAll = countKinds(all, stays)
+		goes, err := g.with(ctx, picked)
+		if err != nil {
+			return err
 		}
-		return nil
+		out.Goes = countKinds(goes)
+		goes, err = g.with(ctx, all)
+		out.WithAll = countKinds(goes)
+		return err
 	})
 	return out, err
 }
 
-// makeLiveWith are the records that go live with the ones given (they too),
-// by id with their kind, and those of them that would stay in the archive.
-func makeLiveWith(ctx context.Context, q *store.Queries, ids []string, withAll bool) (map[string]string, map[string]bool, error) {
-	rows, err := q.JobadderMakeLiveWith(ctx, store.JobadderMakeLiveWithParams{Ids: ids, WithAll: withAll})
-	kinds, stays := make(map[string]string, len(rows)), map[string]bool{}
-	for _, r := range rows {
-		kinds[r.ID] = r.Entity
-		if r.Stays {
-			stays[r.ID] = true
-		}
-	}
-	return kinds, stays, err
-}
-
-// countKinds counts what goes live by kind, without what stays.
-func countKinds(kinds map[string]string, stays map[string]bool) map[string]int {
+// countKinds counts what goes live by kind.
+func countKinds(goes map[string]string) map[string]int {
 	n := map[string]int{}
-	for id, entity := range kinds {
-		if !stays[id] {
-			n[entity]++
-		}
+	for _, entity := range goes {
+		n[entity]++
 	}
 	return n
 }
@@ -93,19 +78,136 @@ func (s *Service) chosenToMakeLive(ctx context.Context, tx pgx.Tx, q *store.Quer
 	if err != nil {
 		return nil, err
 	}
-	kinds, stays, err := makeLiveWith(ctx, q, ids, withAll)
+	g := goingLive{s: s, tx: tx, q: q, read: map[string]Waiting{}, asked: map[string]bool{}}
+	_, all, err := g.start(ctx, ids, withAll)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]string, 0, len(kinds))
-	for id := range kinds {
-		if !stays[id] {
-			out = append(out, id)
+	goes, err := g.with(ctx, all)
+	if err != nil {
+		return nil, err
+	}
+	if len(goes) == 0 {
+		return nil, apperr.New(api.ErrorCodeJOBADDERNOTWAITING,
+			"Nothing would go live: all of these stay in the archive. The Waiting list says why beside each one.").WithDetail("count", len(ids))
+	}
+	return slices.Sorted(maps.Keys(goes)), nil
+}
+
+// goingLive works out what goes live with some records. Each is read once,
+// with why it would stay in the archive (as the Waiting list says it).
+type goingLive struct {
+	s     *Service
+	tx    pgx.Tx
+	q     *store.Queries
+	read  map[string]Waiting // the waiting ones read, by kind and JobAdder id
+	asked map[string]bool    // those looked for, waiting or not
+}
+
+func waitingKey(entity, jobadderID string) string { return entity + "/" + jobadderID }
+
+// makeLiveBatch is how many records are read ahead at a time.
+const makeLiveBatch = 1000
+
+// put keeps records read, with why each would stay.
+func (g *goingLive) put(ctx context.Context, items []Waiting) error {
+	for batch := range slices.Chunk(items, makeLiveBatch) {
+		if _, err := g.s.lookAhead(ctx, g.tx, g.q, batch); err != nil {
+			return err
 		}
 	}
-	if len(out) == 0 {
-		return nil, apperr.New(api.ErrorCodeJOBADDERNOTWAITING,
-			"What these belong to is left out of Make live, so nothing would go live. Put their company or job back first.").WithDetail("count", len(ids))
+	for _, w := range items {
+		g.read[waitingKey(w.Entity, w.JobadderID)] = w
+	}
+	return nil
+}
+
+// start reads the records chosen (picked), and with all that waits with
+// them (all; the same without withAll).
+func (g *goingLive) start(ctx context.Context, ids []string, withAll bool) (picked, all []Waiting, err error) {
+	rows, err := g.q.JobadderWaitingWith(ctx, store.JobadderWaitingWithParams{Ids: ids, WithAll: withAll})
+	if err != nil {
+		return nil, nil, err
+	}
+	all = make([]Waiting, len(rows))
+	for i, r := range rows {
+		all[i] = ReadWaiting(r.Entity, r.JobadderID, []byte(r.Record))
+		all[i].ID = r.ID
+	}
+	if err := g.put(ctx, all); err != nil {
+		return nil, nil, err
+	}
+	for i, r := range rows {
+		if r.Picked {
+			picked = append(picked, all[i])
+		}
+	}
+	return picked, all, nil
+}
+
+// with are the ids (and kinds) of what goes live with these: they, unless
+// they stay, and of those that go what they hang off that waits too. What
+// hangs off nothing that goes is never brought in by one that stays.
+func (g *goingLive) with(ctx context.Context, first []Waiting) (map[string]string, error) {
+	goes := map[string]string{}
+	for next := first; len(next) > 0; {
+		named := map[string]idSet{"companies": {}, "contacts": {}, "jobs": {}}
+		for _, w := range next {
+			if w.Stays != "" || goes[w.ID] != "" {
+				continue
+			}
+			goes[w.ID] = w.Entity
+			switch w.Entity {
+			case "placements": // its company is its job's
+				named["jobs"].add(w.jobRef.ID)
+			case "jobs":
+				named["companies"].add(w.companyRef.ID)
+				named["contacts"].add(w.contactRef.ID)
+			case "contacts":
+				named["companies"].add(w.companyRef.ID)
+			}
+		}
+		next = nil
+		for _, entity := range []string{"jobs", "contacts", "companies"} {
+			found, err := g.waiting(ctx, entity, named[entity])
+			if err != nil {
+				return nil, err
+			}
+			next = append(next, found...)
+		}
+	}
+	return goes, nil
+}
+
+// waiting are the waiting records of a kind with these JobAdder ids.
+func (g *goingLive) waiting(ctx context.Context, entity string, ids idSet) ([]Waiting, error) {
+	var ask []string
+	for id := range ids {
+		key := waitingKey(entity, id)
+		if _, had := g.read[key]; !had && !g.asked[key] {
+			ask = append(ask, id)
+			g.asked[key] = true
+		}
+	}
+	if len(ask) > 0 {
+		rows, err := g.q.JobadderWaitingNamed(ctx, store.JobadderWaitingNamedParams{Entity: entity, JobadderIds: ask})
+		if err != nil {
+			return nil, err
+		}
+		items := make([]Waiting, len(rows))
+		for i, r := range rows {
+			items[i] = ReadWaiting(entity, r.JobadderID, []byte(r.Record))
+			items[i].ID = r.ID
+		}
+		if err := g.put(ctx, items); err != nil {
+			return nil, err
+		}
+	}
+	var out []Waiting
+	for id := range ids {
+		if w, ok := g.read[waitingKey(entity, id)]; ok {
+			out = append(out, w)
+		}
 	}
 	return out, nil
 }
