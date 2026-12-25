@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola dances: asked to, it goes to the middle and becomes a disco ball (next free minor at merge)
+- Who: Claude (account B), session "brave-thompson"
+- Branch: claude/brave-thompson-k08hlg
+- Touches: web/src/components/bola (a new dance/ folder, how Bola.tsx and BolaChat.tsx ask for it), web/src/help/topicsBola.ts
+- Started: 25 Dec 2026    Last update: 25 Dec 2026
+- State: in progress
+- Next: build, tests, merge when green
+
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
