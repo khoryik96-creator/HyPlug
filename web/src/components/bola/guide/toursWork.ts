@@ -35,7 +35,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
     steps: [
       { at: { role: "button", name: "Add template" }, maybe: true, say: "Add one here: a name, a subject and the message. Insert field puts in things such as their first name." },
       { say: "Your own templates are seen by you alone. Company templates are everyone's, and those who may change them pick who sees each one." },
-      { say: "While you write an email, the plus beside Template keeps what you wrote as your own template. The pencil here changes one." }],
+      { say: "While you write an email, the plus beside Template keeps what you wrote as your own template. The pencil here changes one, and the bin deletes it." }],
   },
   {
     id: "add-to-job", title: "Put a candidate on a job", on: "job", needs: ["pipeline:update"],

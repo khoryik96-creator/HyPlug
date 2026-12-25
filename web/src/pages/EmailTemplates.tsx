@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { emailTemplatesKey } from "../api/keys";
-import { EditIcon, IconButton } from "../components/ActionIcons";
+import { EditIcon, IconButton, TrashIcon } from "../components/ActionIcons";
 import { RichEditor } from "../components/clientEmail/RichEditor";
 import { TemplatePreview } from "../components/clientEmail/TemplatePreview";
 import { atCursor, plainToHtml, showBanners, withoutCaretMarks } from "../components/clientEmail/richText";
@@ -24,6 +24,14 @@ export function EmailTemplates({ canManage, canCreate = canManage, canPreview = 
   const list = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });
   const { banners, urls, upload } = useBanners();
   const [editing, setEditing] = useState<string | null>(null); // a template id, or "new"
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: async (t: Template) => { unwrap(await api.DELETE("/v1/email-templates/{templateId}", { params: { path: { templateId: t.id } } })); },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: emailTemplatesKey }),
+  });
+  const askRemove = (t: Template) => {
+    if (window.confirm(`Delete the template "${t.name}"?${t.shared ? " Everyone in the company loses it." : ""}`)) remove.mutate(t);
+  };
   const fields = list.data?.fields ?? [];
   const editor = (template?: Template) => (
     <TemplateForm key={template?.id ?? "new"} template={template} canManage={canManage} canCreate={canCreate} canPreview={canPreview} fields={fields} banners={banners} bannerUrls={urls}
@@ -36,7 +44,10 @@ export function EmailTemplates({ canManage, canCreate = canManage, canPreview = 
       <div className="row spread">
         <strong>{t.name}</strong>
         {mayChangeTemplate(t, { manage: canManage, create: canCreate }) && (
-          <IconButton label={`Change ${t.name}`} tip="Change" icon={<EditIcon />} className="icon-outline" onClick={() => { setEditing(t.id); }} />
+          <span className="row">
+            <IconButton label={`Change ${t.name}`} tip="Change" icon={<EditIcon />} className="icon-outline" onClick={() => { setEditing(t.id); }} />
+            <IconButton label={`Delete ${t.name}`} tip="Delete" icon={<TrashIcon />} className="icon-outline" danger disabled={remove.isPending} onClick={() => { askRemove(t); }} />
+          </span>
         )}
       </div>
       <p className="muted">{t.subject}</p>
@@ -49,7 +60,7 @@ export function EmailTemplates({ canManage, canCreate = canManage, canPreview = 
         <h2>Email templates</h2>
         {canCreate && editing !== "new" && <button type="button" onClick={() => { setEditing("new"); }}>Add template</button>}
       </div>
-      <ErrorMessage error={list.error ?? upload.error} />
+      <ErrorMessage error={list.error ?? upload.error ?? remove.error} />
       <p className="muted">
         Format the message with the toolbar, and put in fields such as the candidate&apos;s name or expected salary with
         &ldquo;Insert field&rdquo;: they are filled in from the candidate when you write an email (salary only for those who may see it).

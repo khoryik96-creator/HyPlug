@@ -93,6 +93,24 @@ describe("email templates", () => {
     expect(sentBody(post)).toMatchObject({ name: "Mine", shared: false });
   });
 
+  it("are deleted here by who may change them, once they say so (1.269.0)", async () => {
+    readsBoth();
+    const del = vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) });
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    renderWithClient(<EmailTemplates canManage={false} canCreate />);
+    const button = await screen.findByRole("button", { name: "Delete Quick hello" });
+    expect(screen.queryByRole("button", { name: "Delete Submit to client" })).toBeNull();
+    fireEvent.click(button);
+    expect(del).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => { expect(del).toHaveBeenCalledWith("/v1/email-templates/{templateId}", { params: { path: { templateId: "etpl_2" } } }); });
+    expect(ask.mock.calls[1]?.[0]).toBe('Delete the template "Quick hello"?');
+    cleanup();
+    renderWithClient(<EmailTemplates canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Submit to client" }));
+    expect(ask.mock.calls[2]?.[0]).toContain("Everyone in the company loses it.");
+  });
+
   it("added in Settings by those who change the company's are everyone's, unless they say only theirs (1.269.0)", async () => {
     readsBoth();
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(template));

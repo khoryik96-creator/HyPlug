@@ -89,7 +89,7 @@ func TestEmailTemplatesAreOnesOwnOrTheCompanys(t *testing.T) {
 	refusedFor(t, a.request(http.MethodPost, "/v1/email-templates", recruiter, forAll), api.PermissionEmailsTemplatesManage, "add")
 	company := a.saveTemplate(admin, forAll)
 	assert.True(t, company.Shared)
-		var both []string
+	var both []string
 	for _, tpl := range a.templatesInOrder(recruiter) {
 		if tpl.Name == "Check in" {
 			both = append(both, tpl.Subject)
