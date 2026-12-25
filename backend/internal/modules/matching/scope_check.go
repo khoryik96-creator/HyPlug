@@ -67,7 +67,7 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		for id := range st.waiting {
 			exclude = append(exclude, id)
 		}
-		list, err := s.ranked(ctx, tx, p, j, exclude, min(scopeReach, 2*count))
+		list, err := s.ranked(ctx, tx, p, j, exclude, min(scopeReach, 2*count), byLikelyScore)
 		if err != nil {
 			return err
 		}

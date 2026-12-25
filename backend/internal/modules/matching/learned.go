@@ -171,7 +171,8 @@ func learnFrom(scores []aiScore) Lesson {
 		off += math.Abs(ShownScore(at0+by*likely[i]) - scored[i])
 	}
 	out.Agreement, out.Before, out.OffBy = learnedRight/pairs, rulesRight/pairs, off/float64(len(scores))
-	out.Active = out.Agreement >= out.Before+learnMargin
+	// Without a rise (by 0) everyone would be expected the same: no order at all.
+	out.Active = by > 0 && out.Agreement >= out.Before+learnMargin
 	return out
 }
 

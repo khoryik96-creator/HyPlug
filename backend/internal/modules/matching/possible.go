@@ -137,14 +137,14 @@ func (s *Service) Suggest(ctx context.Context, p authz.Principal, jobID string) 
 		return out, err
 	}
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		out, err = s.suggestIn(ctx, tx, p, jobID)
+		out, err = s.suggestIn(ctx, tx, p, jobID, byLikelyScore)
 		return err
 	})
 	return out, err
 }
 
 // suggestIn is Suggest in the caller's transaction (its permission checked).
-func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string) (out Possible, err error) {
+func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string, by order) (out Possible, err error) {
 	j, onJob, dismissed, err := s.jobFor(ctx, tx, p, jobID)
 	if err != nil {
 		return out, err
@@ -168,7 +168,7 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	for id := range st.results {
 		rest = append(rest, id)
 	}
-	list, err := s.ranked(ctx, tx, p, j, rest, 2*maxSuggestions)
+	list, err := s.ranked(ctx, tx, p, j, rest, 2*maxSuggestions, by)
 	if err != nil {
 		return out, err
 	}

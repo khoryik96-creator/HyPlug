@@ -55,13 +55,22 @@ def _ordinary(rates: list[Raw]) -> Raw:
     return rates[0]
 
 
+def _short(text: str, most: int) -> str:
+    return shorten(text, max(most, 1), placeholder="…")
+
+
 def one_a_salary(
-    rates: list[Raw], salaries: Callable[[Raw], object], fee: Callable[[Raw], Decimal | None], most: int
+    rates: list[Raw],
+    salaries: Callable[[Raw], object],
+    fee: Callable[[Raw], Decimal | None],
+    periods: Callable[[Raw, Raw, str], str],
+    most: int,
 ) -> tuple[list[Raw], dict[int, list[str]]]:
     """The rates with fees that differ by a condition put together, in their order, and by the number of
     each such rate (from 1) the other fees now in its remarks. salaries: what a rate's salaries are,
-    alike for two rates of the same; fee: a rate's fee as the document has it, or none; most: the letters a
-    rate's remarks hold, shared out so that no fee is cut off."""
+    alike for two rates of the same; fee: a rate's fee as the document has it, or none; periods: the
+    guarantee and payment of another fee that are not the main one's, in words; most: the letters a rate's
+    remarks hold, shared out so that no fee is cut off."""
     groups: dict[object, list[Raw]] = {}
     for rate in rates:
         group = groups.setdefault(salaries(rate), [])
@@ -76,14 +85,14 @@ def one_a_salary(
             out += group
             continue
         main, each = _ordinary(group), most // len(group) - 1
-        lines = [
-            shorten(f"{plain(f)}%: {_remarks(r)}", each, placeholder="…")
-            for r, f in zip(group, fees, strict=True)
-            if r is not main
-        ]
-        said = (
-            _remarks(main) if len(_remarks(main)) <= each else shorten(_remarks(main), each, placeholder="…")
-        )
+        lines: list[str] = []
+        for r, f in zip(group, fees, strict=True):
+            if r is not main:
+                head = f"{plain(f)}%: "
+                own = periods(r, main, f"{len(out) + 1} ({plain(f)}%)")
+                said = _short(_remarks(r), each - len(head) - len(own) - 2) if _remarks(r) else ""
+                lines.append((head + "; ".join(filter(None, [said, own]))).rstrip())
+        said = _remarks(main) if len(_remarks(main)) <= each else _short(_remarks(main), each)
         out.append({**main, "remarks": "\n".join(filter(None, [said, *lines]))})
         others[len(out)] = [line.partition(":")[0] for line in lines]
     return out, others

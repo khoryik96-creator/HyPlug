@@ -166,13 +166,17 @@ WITH waiting AS MATERIALIZED (
   SELECT w.id FROM waiting w WHERE w.entity = 'placements' AND (w.company_ref IN (SELECT o.jobadder_id FROM of o)
     OR w.job_ref IN (SELECT p.jobadder_id FROM picked p WHERE @with_all::boolean AND p.entity = 'jobs' UNION SELECT j.jobadder_id FROM all_jobs j))
 )
-SELECT r.id, r.entity, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, (r.id = ANY(@ids::text[]))::boolean AS picked
+SELECT r.id, r.entity, r.jobadder_id, (r.id = ANY(@ids::text[]))::boolean AS picked
 FROM found f JOIN jobadder_record r ON r.id = f.id ORDER BY r.id;
+
+-- What some records say, as edited (the caller asks for a part at a time).
+-- name: JobadderRecordTexts :many
+SELECT id, coalesce(edited_record, record)::text AS record FROM jobadder_record WHERE id = ANY(@ids::text[]);
 
 -- Of these JobAdder ids of a kind, those waiting: what a record chosen hangs
 -- off, which goes live with it (no contact sorted as moved or dead).
 -- name: JobadderWaitingNamed :many
-SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record FROM jobadder_record r
+SELECT r.id, r.jobadder_id FROM jobadder_record r
 WHERE r.entity = @entity AND r.jobadder_id = ANY(@jobadder_ids::text[]) AND r.set_aside_at IS NULL
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND NOT EXISTS (SELECT 1 FROM jobadder_contact_health h

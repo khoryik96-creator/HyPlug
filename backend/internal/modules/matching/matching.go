@@ -129,7 +129,7 @@ func (m *Module) PossibleIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	if err := m.service.mayFind(p); err != nil {
 		return Possible{}, err
 	}
-	return m.service.suggestIn(ctx, tx, p, jobID)
+	return m.service.suggestIn(ctx, tx, p, jobID, byLikelyScore)
 }
 
 // DeadJobHandlers say a written search failed when its AI job, or the

@@ -20,7 +20,7 @@ _NUMBER = re.compile(
     rf"(?<!\d)(?<!\d[.,])({_FIGURE})(?:\s?([¼½¾]|1/2\b))?(?:\s?({_UNITS})\b)?", re.IGNORECASE
 )
 _RANGE = re.compile(  # "60-100K": the first figure is in thousands too
-    rf"(?<![\d.,])({_FIGURE})\s*(?:-|\u2013|\u2014|to|until|hingga|sampai|s/d)\s*(?:[A-Z]{{0,3}}[$€£₹]?\s?)?"
+    rf"(?<!\d)(?<!\d[.,])({_FIGURE})\s*(?:-|\u2013|\u2014|to|until|hingga|sampai|s/d)\s*(?:[A-Z]{{0,3}}[$€£₹]?\s?)?"
     rf"(?:{_FIGURE})\s?({_UNITS})\b",
     re.IGNORECASE,
 )
@@ -71,7 +71,7 @@ _HUNDREDS = frozenset({"hundred", "ratus"})
 _HALF = frozenset({"half", "setengah"})
 _WORDS = re.compile(r"[a-z]+", re.IGNORECASE)
 _PERCENT = re.compile(
-    r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s?([¼½¾]|1/2)?\s*\)?\s*(?:%|per\s?cent\b|percent\b|peratus\b|persen\b)",
+    r"(?<!\d)(?<!\d[.,])(\d+(?:[.,]\d+)?)\s?([¼½¾]|1/2)?\s*\)?\s*(?:%|per\s?cent\b|percent\b|peratus\b|persen\b)",
     re.IGNORECASE,
 )
 _MONTHS = {
@@ -166,8 +166,8 @@ def in_thousands(text: str) -> bool:
     return _IN_THOUSANDS.search(text) is not None
 
 
-def numbers(text: str) -> set[Decimal]:
-    """Every number the text says."""
+def written(text: str) -> set[Decimal]:
+    """Every number the text says, as it stands there: 60 in a table in thousands."""
     out = _worded(text)
     for figure, part, unit in _NUMBER.findall(text):
         apart = [Decimal(p) for p in re.findall(r"\d+", figure)] if not _PLAIN.fullmatch(figure) else []
@@ -178,9 +178,17 @@ def numbers(text: str) -> set[Decimal]:
             out |= {n * _TIMES[unit.lower()] for n in read}
     for first, unit in _RANGE.findall(text):
         out |= {n * _TIMES[unit.lower()] for n in readings(first)}
-    if in_thousands(text):
-        out |= {n * _THOUSAND for n in out if n < _THOUSAND * 10}
     return out
+
+
+def _in_full(said: set[Decimal]) -> set[Decimal]:
+    """Numbers of a text with a table in thousands, those the table can have in full too."""
+    return said | {n * _THOUSAND for n in said if n < _THOUSAND * 10}
+
+
+def numbers(text: str) -> set[Decimal]:
+    """Every number the text says, those of a table in thousands in full too."""
+    return _in_full(written(text)) if in_thousands(text) else written(text)
 
 
 def limits(text: str) -> tuple[set[Decimal], set[Decimal]]:
@@ -190,7 +198,7 @@ def limits(text: str) -> tuple[set[Decimal], set[Decimal]]:
     for word, figure, unit in _LIMIT.findall(text):
         said = out[0] if _OVER.fullmatch(word) else out[1]
         said |= {n * (_TIMES[unit.lower()] if unit else 1) for n in readings(figure)}
-    return out
+    return (_in_full(out[0]), _in_full(out[1])) if in_thousands(text) else out
 
 
 def percentages(text: str) -> list[tuple[Decimal, int]]:

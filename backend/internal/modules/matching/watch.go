@@ -158,7 +158,9 @@ func (s *Service) actAs(ctx context.Context, tx pgx.Tx, userID string) (authz.Pr
 // a model comes.
 func (s *Service) watchJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	q := store.New(tx)
-	possible, err := s.suggestIn(ctx, tx, d.as, d.id)
+	// The best by meaning, who are alerted: only so many are listed, and in
+	// the learned order one of them may come after those.
+	possible, err := s.suggestIn(ctx, tx, d.as, d.id, byFixedRules)
 	if err != nil {
 		return err
 	}

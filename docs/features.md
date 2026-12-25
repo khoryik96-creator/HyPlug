@@ -2013,7 +2013,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   `learned.go`). Those the AI has not read then come in the order of the score
   it would likely give them, shown as **~72** in the dashed circle with up to
   two reasons for it and two against ("Same line of work", "2 levels above the
-  job"), and the next scope check reads the likeliest first. It learns from
+  job"), and the next scope check reads the likeliest first (Bola's alerts of a
+  strong new match stay by meaning, whatever was learned). It learns from
   the AI **only, never from what the team decides** (added, not for this job,
   rejected). It needs 100 scores on 8 jobs, is checked on whole jobs left out
   of the learning, and is used only while it puts two people in the AI's order

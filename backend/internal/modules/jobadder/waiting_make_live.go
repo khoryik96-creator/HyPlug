@@ -106,18 +106,40 @@ type goingLive struct {
 
 func waitingKey(entity, jobadderID string) string { return entity + "/" + jobadderID }
 
-// makeLiveBatch is how many records are read ahead at a time.
+// makeLiveBatch is how many records are read at a time.
 const makeLiveBatch = 1000
 
-// put keeps records read, with why each would stay.
+// put reads records (their ids and kinds are given), with why each would
+// stay. An archive has tens of thousands, and Make live may be asked for
+// all of them: each part is read by itself, and of a record only what
+// goingLive needs is kept.
 func (g *goingLive) put(ctx context.Context, items []Waiting) error {
 	for batch := range slices.Chunk(items, makeLiveBatch) {
-		if _, err := g.s.lookAhead(ctx, g.tx, g.q, batch); err != nil {
+		ids := make([]string, len(batch))
+		for i, w := range batch {
+			ids[i] = w.ID
+		}
+		rows, err := g.q.JobadderRecordTexts(ctx, ids)
+		if err != nil {
 			return err
 		}
-	}
-	for _, w := range items {
-		g.read[waitingKey(w.Entity, w.JobadderID)] = w
+		says := make(map[string]string, len(rows))
+		for _, r := range rows {
+			says[r.ID] = r.Record
+		}
+		read := make([]Waiting, len(batch))
+		for i, w := range batch {
+			read[i] = ReadWaiting(w.Entity, w.JobadderID, []byte(says[w.ID]))
+			read[i].ID = w.ID
+		}
+		if _, err := g.s.lookAhead(ctx, g.tx, g.q, read); err != nil {
+			return err
+		}
+		for i, w := range read {
+			batch[i] = Waiting{ID: w.ID, Entity: w.Entity, JobadderID: w.JobadderID, Stays: w.Stays,
+				companyRef: Ref{ID: w.companyRef.ID}, contactRef: Ref{ID: w.contactRef.ID}, jobRef: Ref{ID: w.jobRef.ID}}
+			g.read[waitingKey(w.Entity, w.JobadderID)] = batch[i]
+		}
 	}
 	return nil
 }
@@ -131,8 +153,7 @@ func (g *goingLive) start(ctx context.Context, ids []string, withAll bool) (pick
 	}
 	all = make([]Waiting, len(rows))
 	for i, r := range rows {
-		all[i] = ReadWaiting(r.Entity, r.JobadderID, []byte(r.Record))
-		all[i].ID = r.ID
+		all[i] = Waiting{ID: r.ID, Entity: r.Entity, JobadderID: r.JobadderID}
 	}
 	if err := g.put(ctx, all); err != nil {
 		return nil, nil, err
@@ -196,8 +217,7 @@ func (g *goingLive) waiting(ctx context.Context, entity string, ids idSet) ([]Wa
 		}
 		items := make([]Waiting, len(rows))
 		for i, r := range rows {
-			items[i] = ReadWaiting(entity, r.JobadderID, []byte(r.Record))
-			items[i].ID = r.ID
+			items[i] = Waiting{ID: r.ID, Entity: entity, JobadderID: r.JobadderID}
 		}
 		if err := g.put(ctx, items); err != nil {
 			return nil, err

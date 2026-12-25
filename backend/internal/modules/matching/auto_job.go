@@ -93,7 +93,7 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	for id := range exclude {
 		left = append(left, id)
 	}
-	list, err := s.ranked(ctx, tx, d.as, j, left, 2*autoJobCandidates)
+	list, err := s.ranked(ctx, tx, d.as, j, left, 2*autoJobCandidates, byLikelyScore)
 	if err != nil {
 		return err
 	}

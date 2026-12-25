@@ -250,5 +250,11 @@ describe("possible candidates", () => {
     renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
     expect(await screen.findByText("Aina")).toBeTruthy();
     expect(screen.queryByText(/would likely give/)).toBeNull();
+    cleanup();
+    // Learned, but this job is not compared with it yet: still the usual order.
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: items.slice(1, 2), needsText: false, learning }));
+    renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+    expect(await screen.findByText("Badrul")).toBeTruthy();
+    expect(screen.queryByText(/would likely give/)).toBeNull();
   });
 });

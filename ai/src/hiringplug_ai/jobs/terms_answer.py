@@ -21,6 +21,7 @@ from .terms_checks import (
     BY_MONTH,
     EDGE,
     GUARANTEE,
+    MORE,
     NO_DATE,
     NOT_THERE,
     OTHER_FEES,
@@ -34,7 +35,7 @@ from .terms_checks import (
     told,
 )
 from .terms_conditions import one_a_salary
-from .terms_figures import dates, figure_in, in_thousands, limits, numbers, two_ways
+from .terms_figures import dates, figure_in, in_thousands, limits, numbers, two_ways, written
 from .terms_refunds import DAYS, guarantee
 
 MAX_RATES = 20
@@ -55,13 +56,14 @@ _SIGNS = {  # a currency given as the document signs it
 
 @dataclass
 class _Rate:
-    low: Decimal | None
+    low: Decimal | None  # in full, also of a table in thousands
     high: Decimal | None  # as the document says it: the last salary of the band
     fee: Decimal | None
     guarantee: int | None
     payment: int | None
     remarks: str | None
-    times: int = 1  # what the limits are to be multiplied by: 12 of a monthly salary, 1,000 of RM'000
+    times: int = 1  # what the limits are to be multiplied by: 12 of a monthly salary
+    step: int = 1  # how far apart two of the document's salaries are: 1,000 in a table in thousands
 
     def empty(self) -> bool:
         return all(
@@ -92,6 +94,18 @@ def _number(v: object, most: int | None = None) -> Decimal | None:
     return next((n for n in said if n.is_finite() and n >= 0 and (most is None or n <= most)), None)
 
 
+def _period(v: object) -> tuple[Decimal, str] | None:
+    """A period as the AI gives it: how many, and of what ("month")."""
+    if not isinstance(v, dict):
+        return None
+    count, unit = _number(v.get("count")), str(v.get("unit") or "days").lower().rstrip("s")
+    return None if count is None or unit not in DAYS else (count, unit)
+
+
+def _shown(count: Decimal, unit: str) -> str:
+    return f"{plain(count)} {unit}{'' if count == 1 else 's'}"
+
+
 def _text(v: object, most: int) -> str | None:
     if isinstance(v, list):  # notes given as a list of lines
         v = "\n".join(str(x) for x in v if x)
@@ -106,7 +120,7 @@ def _text(v: object, most: int) -> str | None:
 
 class _Checker:
     def __init__(self, text: str, currency: str | None) -> None:
-        self.said = numbers(text)
+        self.said, self.written = numbers(text), written(text)
         self.over, self.under = limits(text)
         self.at_once = AT_ONCE.search(text) is not None
         self.thousands = in_thousands(text)
@@ -118,7 +132,7 @@ class _Checker:
         if line not in self.checks:
             self.checks.append(line)
 
-    def kept(self, v: Decimal | None, n: int, what: str, shown: str) -> Decimal | None:
+    def kept(self, v: Decimal | None, n: int | str, what: str, shown: str) -> Decimal | None:
         """The figure, when the document says it; else none, and the recruiter is told."""
         if v is None or v in self.said:
             return v
@@ -127,27 +141,39 @@ class _Checker:
 
     def salary(self, v: object, n: int, what: str) -> Decimal | None:
         """A band's limit; one more or less than the document's figure is it too: "above 60,000" is from
-        60,001."""
-        said = _number(v)
-        if said and self.thousands and said not in self.said and said > THOUSAND and said % THOUSAND == 1:
-            # "61 to 120" in thousands, that the AI starts at 60,001; or "above 60"
-            said = said - 1 + THOUSAND if said - 1 + THOUSAND in self.said else said - 1
-        if said and said not in self.said and said - 1 in self.under - self.over:
-            return said - 1  # "below 60,000", then "60,000 to 100,000" that the AI starts at 60,001
-        if said and {said - 1, said + 1} & self.said:
+        60,001. From 0 is no limit."""
+        said = _number(v) or None
+        if said is None:
+            return None
+        if self.thousands and said not in self.said and said > THOUSAND and said % THOUSAND == 1:
+            # 60,001 is "above 60" in thousands, or the start of "61 to 120"
+            said -= 1
+            return said + THOUSAND if said not in self.over and said + THOUSAND in self.said else said
+        if said not in self.said and said - 1 in self.over ^ self.under:
+            return said - 1  # "above 60,000", or "below 60,000", then "60,000 to 100,000": from 60,001
+        if {said - 1, said + 1} & self.said:
             return said
-        return self.kept(said, n, what, money(said or Decimal(0), self.currency)) or None
+        return self.kept(said, n, what, money(said, self.currency))
+
+    def in_full(self, band: list[Decimal], by_month: bool) -> bool:
+        """Whether the AI gave a band of a table in thousands in full: 5000, of its 5. A month's salary is
+        never millions; a year's in the thousands is, unless the table has it only as 5."""
+
+        def of_the_table(v: Decimal) -> bool:
+            return any((v + d) / THOUSAND in self.written for d in (-1, 0, 1))
+
+        return by_month or any(
+            v >= 10 * THOUSAND or (v >= THOUSAND and v not in self.written and of_the_table(v)) for v in band
+        )
 
     def days(self, v: object, n: int, what: str) -> int | None:
-        if not isinstance(v, dict):
+        period = _period(v)
+        if period is None:
             return None
-        count = _number(v.get("count"))
-        unit = str(v.get("unit") or "days").lower().rstrip("s")
-        if count is None or unit not in DAYS:
-            return None
+        count, unit = period
         if count == 0:  # "due upon presentation"; no guarantee is none, not one of 0 days
             return 0 if what == PAYMENT and self.at_once else None
-        shown = f"{plain(count)} {unit}{'' if count == 1 else 's'}"
+        shown = _shown(count, unit)
         if self.kept(count, n, what, shown) is None:
             return None
         days = count * DAYS[unit]
@@ -156,6 +182,19 @@ class _Checker:
             self.in_remarks[what, n] = f"{what.removeprefix('The ').capitalize()}: {shown}"
             return None
         return math.ceil(days)
+
+    def periods(self, other: dict[str, Any], main: dict[str, Any], n: str) -> str:
+        """The guarantee and payment of another fee for a rate's salaries, where they are not the rate's."""
+        out: list[str] = []
+        for key, what in (("guarantee", GUARANTEE), ("payment", PAYMENT)):
+            its, mains = _period(other.get(key)), _period(main.get(key))
+            if its is None or (mains is not None and its[0] * DAYS[its[1]] == mains[0] * DAYS[mains[1]]):
+                continue
+            if its[0] == 0:
+                out += ["payment at once"] if what == PAYMENT and self.at_once else []
+            elif self.kept(its[0], n, what, _shown(*its)) is not None:
+                out.append(f"{key} {_shown(*its)}")
+        return ", ".join(out)
 
     def fee(self, raw: dict[str, Any]) -> Decimal | None:
         """A rate's fee, when the document says it."""
@@ -176,13 +215,11 @@ class _Checker:
             self.tell(BY_MONTH)
         if low is not None and high is not None and low > high:
             low, high = high, low
-        times = MONTHS if by_month else 1
-        given = [v for v in (low, high) if v is not None]
-        if self.thousands and given and all(v < 10 * THOUSAND or v % THOUSAND == 0 for v in given):
-            times *= (
-                THOUSAND  # the band in the table's own figures, 60 to 61, so that no salary falls between
-            )
-            low, high = (v / THOUSAND if v and v >= 10 * THOUSAND else v for v in (low, high))
+        given, step = [v for v in (low, high) if v is not None], 1
+        if self.thousands and given:
+            full = self.in_full(given, by_month)
+            low, high = (v if v is None or (full and v >= THOUSAND) else v * THOUSAND for v in (low, high))
+            step = THOUSAND if all(v % THOUSAND == 0 for v in (low, high) if v is not None) else 1
         fee = _number(raw.get("feePercent"), 100) or None
         return _Rate(
             low,
@@ -191,26 +228,33 @@ class _Checker:
             self.days(raw.get("guarantee"), n, GUARANTEE),
             self.days(raw.get("payment"), n, PAYMENT),
             self.remarks(raw.get("remarks"), n),
-            times,
+            MONTHS if by_month else 1,
+            step,
         )
 
     def bands(self, rates: list[_Rate]) -> list[tuple[Decimal | None, Decimal | None]]:
-        """The rates' salaries as the form has them, from and up to, not including: "above 60,000" starts at
-        60,001, "to 60,000" ends there, "below 60,000" at 60,000."""
+        """The rates' yearly salaries as the form has them, from and up to, not including: "above 60,000"
+        starts at 60,001, "to 60,000" ends there, "below 60,000" at 60,000."""
         met = {r.high for r in rates} & {r.low for r in rates}
         unsure = {v for v in met if v is not None and (v in self.over) == (v in self.under)}
         for v in sorted(unsure):  # "60,000 to 120,000" and "120,000 to 240,000"
             self.tell(EDGE.format(figure=money(v, self.currency)))
-        out: list[tuple[Decimal | None, Decimal | None]] = []
-        for r in rates:
-            low, high = r.low, r.high
-            if low is not None and low in self.over and low not in unsure:
-                low += 1
-            if high is not None and high not in unsure and high not in self.under:
-                follows = min((o.low for o in rates if o.low is not None and o.low > high), default=high + 1)
-                high = follows if follows <= high + 1 else high + 1 if high == int(high) else high
-            out.append((None if low is None else low * r.times, None if high is None else high * r.times))
-        return out
+
+        def starts(low: Decimal, times: int) -> Decimal:
+            return low * times + (1 if low in self.over and low not in unsure else 0)
+
+        def ends(high: Decimal, r: _Rate) -> Decimal:
+            if high in unsure or high in self.under:
+                return high * r.times
+            after = [o.low for o in rates if o.low is not None and o.low > high and o.times == r.times]
+            if after and min(after) <= high + r.step:  # "to 60" and "61 to 120": none falls between
+                return starts(min(after), r.times)
+            return high * r.times + (1 if high == int(high) else 0)
+
+        return [
+            (None if r.low is None else starts(r.low, r.times), None if r.high is None else ends(r.high, r))
+            for r in rates
+        ]
 
 
 def _tier(r: _Rate, low: Decimal | None, below: Decimal | None) -> dict[str, Any]:
@@ -236,7 +280,7 @@ def _says(raw: dict[str, Any]) -> bool:
 
 def _salaries(raw: dict[str, Any]) -> tuple[Decimal | None, Decimal | None, str]:
     per = str(raw.get("salaryPer") or "year").lower()[:5]
-    return _number(raw.get("salaryFrom")) or None, _number(raw.get("salaryTo")), per
+    return _number(raw.get("salaryFrom")) or None, _number(raw.get("salaryTo")) or None, per
 
 
 def _by_refund_scale(rates: list[dict[str, Any]], text: str, check: _Checker) -> list[dict[str, Any]]:
@@ -244,10 +288,8 @@ def _by_refund_scale(rates: list[dict[str, Any]], text: str, check: _Checker) ->
     for the whole, or none."""
     read: set[int | None] = set()
     for raw in rates:
-        v = raw.get("guarantee")
-        count = _number(v.get("count")) if isinstance(v, dict) else None
-        unit = str(v.get("unit")).lower().rstrip("s") if isinstance(v, dict) else ""
-        read.add(None if count is None or unit not in DAYS else math.ceil(count * DAYS[unit]))
+        period = _period(raw.get("guarantee"))
+        read.add(None if period is None else math.ceil(period[0] * DAYS[period[1]]))
     end = guarantee(text, read.pop()) if len(read) == 1 else None
     if end is None:
         return rates
@@ -280,7 +322,7 @@ def reading(answer: dict[str, Any], text: str) -> Read:
     given = [r for r in raw if isinstance(r, dict) and _says(r)] if isinstance(raw, list) else []
     given.sort(key=_lowest_first)  # numbered as the form shows them
     given = _by_refund_scale(given, text, check)
-    given, others = one_a_salary(given, _salaries, check.fee, REMARKS_MAX)
+    given, others = one_a_salary(given, _salaries, check.fee, check.periods, REMARKS_MAX)
     for n, fees in others.items():
         check.tell(OTHER_FEES.format(n=n, fees=" and ".join(fees)))
     rates = [check.rate(r, n) for n, r in enumerate(given, 1)]
@@ -291,5 +333,7 @@ def reading(answer: dict[str, Any], text: str) -> Read:
     by_slice, long = answer.get("bySlice") is True, frozenset(check.in_remarks)
     for line in told(out.tiers, by_slice=by_slice, currency=out.currency, in_remarks=long):
         check.tell(line)
-    out.checks = [*check.checks, *not_placed(text, out.tiers, out.notes)][:MAX_CHECKS]
+    out.checks = [*check.checks, *not_placed(text, out.tiers, out.notes)]
+    if len(out.checks) > MAX_CHECKS:
+        out.checks[MAX_CHECKS - 1 :] = [MORE.format(n=len(out.checks) - MAX_CHECKS + 1)]
     return out

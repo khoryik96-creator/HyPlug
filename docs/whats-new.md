@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.272.1
+
+- Terms of business read more surely: fee tables in thousands, pictures beside scanned pages and cropped pages come in right, a second fee keeps its own guarantee and payment time, and Check these says so when there is more than it lists.
+- Possible candidates: the reasons beside a likely score are always true of the person, and Bola still tells you of every strong new match. JobAdder import: a company's file names show only to people who may read documents.
+
 ## 1.272.0
 
 - Possible candidates now learn from the AI's scores and its reasons (never from your team's decisions): people the AI has not read yet show a likely score, like ~72, with why, and come in that order. It costs no AI use.

@@ -92,13 +92,24 @@ func (m *Module) ScheduleLearning(ctx context.Context, tenantID string) (bool, e
 	return queued, err
 }
 
-// learn compares again everyone the AI scored for the latest jobs, each job
-// in a transaction of its own, and saves what that teaches.
+// learn learns from the AI's scores, however long that takes: the job stays
+// this worker's until it is done.
 func (s *Service) learn(ctx context.Context, job jobqueue.Job) error {
 	if s.deps.Meaning == nil {
 		return nil
 	}
-	as := authz.System(job.TenantID)
+	ctx, stop := jobqueue.KeepLease(ctx, s.pool, job)
+	defer stop()
+	err := s.learnScores(ctx, authz.System(job.TenantID))
+	if ctx.Err() != nil { // stopped, not failed: the job's next try learns
+		return context.Cause(ctx)
+	}
+	return err
+}
+
+// learnScores compares again everyone the AI scored for the latest jobs, each
+// job in a transaction of its own, and saves what that teaches.
+func (s *Service) learnScores(ctx context.Context, as authz.Principal) error {
 	var jobs []string
 	waits := 0
 	err := database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error {
@@ -149,7 +160,7 @@ func (s *Service) learn(ctx context.Context, job jobqueue.Job) error {
 		return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return store.New(tx).WaitToLearn(ctx, s.now().Add(again)) })
 	}
 	lesson := learnFrom(scores)
-	return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return s.saveLesson(ctx, tx, job.TenantID, lesson, space) })
+	return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return s.saveLesson(ctx, tx, as.TenantID, lesson, space) })
 }
 
 // scoredFor is a job's AI scores to learn from, each with the numbers its
