@@ -9,6 +9,14 @@ other's work. It lists only work in progress; finished work is in `main` and
 How to write an entry (newest at the top, one per task):
 
 ```
+### JobAdder import: 14 code review findings of 1.271.0 (1.271.1)
+- Who: Claude (account B), session "brave-thompson"
+- Branch: claude/brave-thompson-k08hlg
+- Touches: jobadder module and its Waiting list screens (web/src/components/jobadder), MatchImportedCompany in companies.sql; no migration
+- Started: 25 Dec 2026    Last update: 25 Dec 2026
+- State: in progress
+- Next: fixes with tests, CI, merge, then remove this entry
+
 ### <short task name>
 - Who: <Claude (account A) | Claude (account B) | ChatGPT | a person>, session or chat title
 - Branch: <branch name>
