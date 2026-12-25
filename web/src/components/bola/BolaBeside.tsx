@@ -24,7 +24,7 @@ import { BolaDance } from "./dance/BolaDance";
 import { useNewestInView } from "./keptInView";
 import { AMOUNT_REMOVED, pasteText } from "./pasteText";
 import "./bolaLook.css";
-import "./bolaBeside.css";
+import "./besideLook.css";
 
 type Answer = Schemas["AssistantAnswer"];
 
