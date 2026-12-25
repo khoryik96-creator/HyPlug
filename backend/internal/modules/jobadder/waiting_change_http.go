@@ -64,6 +64,15 @@ func (h *HTTP) CheckJobadderLeaveOut(ctx context.Context, req api.CheckJobadderL
 		Invoices: w.Invoices, JobsWithoutContact: w.JobsWithoutContact}, nil
 }
 
+// CheckJobadderMakeLive handles POST /v1/jobadder/transfer/waiting/make-live/check.
+func (h *HTTP) CheckJobadderMakeLive(ctx context.Context, req api.CheckJobadderMakeLiveRequestObject) (api.CheckJobadderMakeLiveResponseObject, error) {
+	n, err := h.svc.CheckMakeLive(ctx, authz.MustFromContext(ctx), chosenFromAPI(*req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return api.CheckJobadderMakeLive200JSONResponse{Count: n.Count, Goes: waitingCounts(n.Goes), WithAll: waitingCounts(n.WithAll), Stays: n.Stays}, nil
+}
+
 // GetJobadderWaitingStaying handles GET /v1/jobadder/transfer/waiting/staying.
 func (h *HTTP) GetJobadderWaitingStaying(ctx context.Context, _ api.GetJobadderWaitingStayingRequestObject) (api.GetJobadderWaitingStayingResponseObject, error) {
 	n, err := h.svc.StayingWithLeftOut(ctx, authz.MustFromContext(ctx))
@@ -112,6 +121,15 @@ func chosenFromAPI(b api.JobadderWaitingChosen) WaitingChosen {
 		if b.Match.Q != nil {
 			c.Match.Q = *b.Match.Q
 		}
+		c.Match.Companies = companiesFilter(b.Match.Category, b.Match.Linkedin)
 	}
 	return c
+}
+
+func companiesFilter(category *api.JobadderWaitingCategory, linkedin *api.JobadderWaitingLinkedin) CompaniesFilter {
+	f := CompaniesFilter{NoLinkedin: linkedin != nil}
+	if category != nil {
+		f.Category = *category
+	}
+	return f
 }

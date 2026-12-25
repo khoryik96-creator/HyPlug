@@ -235,6 +235,37 @@ func (q *Queries) JobadderRecordsNamed(ctx context.Context, arg JobadderRecordsN
 	return items, nil
 }
 
+const jobadderWaitingCompanies = `-- name: JobadderWaitingCompanies :many
+SELECT id, coalesce(edited_record, record)::text AS record FROM jobadder_record
+WHERE entity = 'companies' AND left_out = 'held' AND (set_aside_at IS NOT NULL) = $1::boolean
+`
+
+type JobadderWaitingCompaniesRow struct {
+	ID     string
+	Record string
+}
+
+// Every waiting (or left out) company, to read its category and LinkedIn page.
+func (q *Queries) JobadderWaitingCompanies(ctx context.Context, setAside bool) ([]JobadderWaitingCompaniesRow, error) {
+	rows, err := q.db.Query(ctx, jobadderWaitingCompanies, setAside)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderWaitingCompaniesRow
+	for rows.Next() {
+		var i JobadderWaitingCompaniesRow
+		if err := rows.Scan(&i.ID, &i.Record); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobadderWaiting = `-- name: ListJobadderWaiting :many
 WITH page AS MATERIALIZED (
   SELECT r.id, row_number() OVER w AS place, count(*) OVER ()::int AS matched
@@ -243,8 +274,9 @@ WITH page AS MATERIALIZED (
   WHERE r.entity = $1::text
     AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
     AND (r.set_aside_at IS NOT NULL) = $2::boolean
-    AND ($3::text = '' OR ($3::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $3::text)
-    AND (cardinality($4::text[]) = 0 OR concat_ws(' ', r.list_words,
+    AND (NOT $3::boolean OR r.id = ANY($4::text[]))
+    AND ($5::text = '' OR ($5::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $5::text)
+    AND (cardinality($6::text[]) = 0 OR concat_ws(' ', r.list_words,
           (SELECT c.list_words FROM jobadder_record c
            WHERE $1::text IN ('jobs', 'placements') AND c.entity = 'companies' AND c.jobadder_id = r.company_ref),
           (SELECT concat_ws(' ', j.list_words, c.list_words) FROM jobadder_record j
@@ -253,10 +285,10 @@ WITH page AS MATERIALIZED (
           CASE WHEN $1::text = 'placements' THEN coalesce(
             (SELECT CASE WHEN p.erased_at IS NULL THEN concat_ws(' ', r.person_words, p.search_text) ELSE '' END
              FROM jobadder_person p WHERE p.jobadder_id = r.person_ref), r.person_words) END)
-        LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($4::text[]) AS w)))
+        LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($6::text[]) AS w)))
   WINDOW w AS (ORDER BY r.list_date DESC NULLS LAST, r.list_name, r.id)
   ORDER BY place
-  OFFSET $5 LIMIT $6
+  OFFSET $7 LIMIT $8
 )
 SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.left_out,
        (r.edits IS NOT NULL)::boolean AS edited, r.set_aside_by, r.set_aside_at,
@@ -271,6 +303,8 @@ ORDER BY page.place
 type ListJobadderWaitingParams struct {
 	Entity    string
 	SetAside  bool
+	Narrowed  bool
+	OnlyIds   []string
 	Bucket    string
 	Words     []string
 	RowOffset int32
@@ -305,10 +339,14 @@ type ListJobadderWaitingRow struct {
 // written (00340); only their records are read then. (@entity, not
 // r.entity, in the lookups: known before the first record, a kind that has
 // none to make is searched without planning for them.)
+// only_ids: just these (companies by their category or LinkedIn page, read
+// in Go: JobadderWaitingCompanies); narrowed: whether to.
 func (q *Queries) ListJobadderWaiting(ctx context.Context, arg ListJobadderWaitingParams) ([]ListJobadderWaitingRow, error) {
 	rows, err := q.db.Query(ctx, listJobadderWaiting,
 		arg.Entity,
 		arg.SetAside,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.Bucket,
 		arg.Words,
 		arg.RowOffset,

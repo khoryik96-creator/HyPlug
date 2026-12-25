@@ -32,12 +32,15 @@ type Export struct {
 	edges     []map[string]any
 	objects   [][]byte
 	ids       []string
-	lists     map[string][]string // a candidate's attachment listing items
+	lists     map[owned][]string // a candidate's or company's attachment listing items
 }
+
+// owned is whose attachment listing: a candidate's or a company's.
+type owned struct{ entity, param, id string }
 
 // New starts an export.
 func New() *Export {
-	return &Export{Demo: true, Snapshot: "synthetic-snapshot-1", lists: map[string][]string{}}
+	return &Export{Demo: true, Snapshot: "synthetic-snapshot-1", lists: map[owned][]string{}}
 }
 
 // object saves bytes as a new object (its blob id).
@@ -141,8 +144,17 @@ func (e *Export) Note(id, body string, candidateIDs ...string) {
 // CandidateFile adds one of a candidate's files: its item in their
 // attachment listing (meta, JSON) and its bytes, downloaded natively.
 func (e *Export) CandidateFile(candidateID, attachmentID, fileName, contentType string, data []byte, meta string) {
-	e.lists[candidateID] = append(e.lists[candidateID], meta)
-	e.fetch("/candidates/{candidateId}/attachments/{attach}", "/candidates/"+candidateID+"/attachments/"+attachmentID, data, true,
+	e.file(owned{"candidates", "candidateId", candidateID}, attachmentID, fileName, contentType, data, meta)
+}
+
+// CompanyFile adds one of a company's files, as CandidateFile a candidate's.
+func (e *Export) CompanyFile(companyID, attachmentID, fileName, contentType string, data []byte, meta string) {
+	e.file(owned{"companies", "companyId", companyID}, attachmentID, fileName, contentType, data, meta)
+}
+
+func (e *Export) file(of owned, attachmentID, fileName, contentType string, data []byte, meta string) {
+	e.lists[of] = append(e.lists[of], meta)
+	e.fetch("/"+of.entity+"/{"+of.param+"}/attachments/{attach}", "/"+of.entity+"/"+of.id+"/attachments/"+attachmentID, data, true,
 		map[string]string{"contentType": contentType, "contentDisposition": `attachment; filename="` + fileName + `"`})
 }
 
@@ -158,7 +170,7 @@ func (e *Export) NoteFile(noteID, attachmentID, fileName, contentType string, da
 // same and the last grows (as MigratorX's do).
 func (e *Export) Write(t testing.TB, dir string, perPart int) (manifest string, parts []string) {
 	t.Helper()
-	for c, items := range e.lists { // each candidate's attachment listing, a short reference to them in each item
+	for c, items := range e.lists { // each candidate's (and company's) attachment listing, a short reference to them in each item
 		body := `{"items":[`
 		for i, it := range items {
 			if i > 0 {
@@ -167,12 +179,12 @@ func (e *Export) Write(t testing.TB, dir string, perPart int) (manifest string, 
 			body += it
 		}
 		body += `]}`
-		blob := e.fetch("/candidates/{candidateId}/attachments", "/candidates/"+c+"/attachments?Latest=false&Limit=100&Offset=0", []byte(body), false, jsonType)
+		blob := e.fetch("/"+c.entity+"/{"+c.param+"}/attachments", "/"+c.entity+"/"+c.id+"/attachments?Latest=false&Limit=100&Offset=0", []byte(body), false, jsonType)
 		for i := range items {
-			e.record("candidates", c, blob, "/items/"+strconv.Itoa(i))
+			e.record(c.entity, c.id, blob, "/items/"+strconv.Itoa(i))
 		}
 	}
-	e.lists = map[string][]string{}
+	e.lists = map[owned][]string{}
 	var list []map[string]any
 	for start := 0; start < len(e.objects); start += perPart {
 		end := min(start+perPart, len(e.objects))

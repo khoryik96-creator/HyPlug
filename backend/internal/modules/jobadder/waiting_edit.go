@@ -78,8 +78,14 @@ func (s *Service) EditWaiting(ctx context.Context, p authz.Principal, id string,
 		if err != nil {
 			return err
 		}
-		e := editing{s: s, tx: tx, q: q, entity: r.Entity, sent: EditValues(r.Entity, []byte(r.Sent)), edits: maps.Clone(was),
-			touched: map[string]bool{}}
+		sent, _, err := s.valuesOf(ctx, tx, q, r.Entity, id, []byte(r.Sent))
+		if err != nil {
+			return err
+		}
+		e := editing{s: s, tx: tx, q: q, entity: r.Entity, sent: sent, edits: maps.Clone(was), touched: map[string]bool{}}
+		if e.categories, err = s.deps.Clients.Categories(ctx, tx); err != nil {
+			return err
+		}
 		if err := e.apply(ctx, in); err != nil {
 			return err
 		}
@@ -152,6 +158,8 @@ type editing struct {
 	edits   Edits // what is changed of it
 	touched map[string]bool
 	errs    apperr.FieldErrors
+	// categories are the agency's company categories: what a company's can be.
+	categories []Category
 }
 
 // now is a field's value, as edited.
@@ -248,8 +256,11 @@ func (e *editing) texts(set map[string]*string) {
 func (e *editing) checked(v map[string]*string) (map[string]*string, apperr.FieldErrors) {
 	switch e.entity {
 	case "companies":
-		c, errs := e.s.deps.Clients.CheckCompany(CompanyIn{Name: ptr(v["name"]), Website: v["website"], Phone: v["phone"]})
-		return map[string]*string{"name": opt(c.Name), "website": c.Website, "phone": c.Phone}, errs
+		c, errs := e.s.deps.Clients.CheckCompany(CompanyIn{Name: ptr(v["name"]), Website: v["website"], Phone: v["phone"], Category: v["category"],
+			LinkedinURL: v["linkedinUrl"], Industry: v["industry"], Size: v["size"], Address: v["address"], City: v["city"], Country: v["country"], About: v["about"]})
+		errs = append(errs, checkChoices(c, e.categories)...)
+		return map[string]*string{"name": opt(c.Name), "website": c.Website, "phone": c.Phone, "category": c.Category, "linkedinUrl": c.LinkedinURL,
+			"industry": c.Industry, "size": c.Size, "address": c.Address, "city": c.City, "country": c.Country, "about": c.About}, errs
 	case "contacts":
 		c, errs := e.s.deps.Clients.CheckContact(ContactIn{FirstName: ptr(v["firstName"]), LastName: ptr(v["lastName"]), Title: v["position"],
 			Email: v["email"], Mobile: v["mobile"], Phone: v["phone"]})

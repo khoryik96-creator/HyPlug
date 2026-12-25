@@ -191,6 +191,21 @@ RETURNING *;
 -- name: GetCompanyDocument :one
 SELECT * FROM company_document WHERE id = @id AND company_id = @company_id;
 
+-- A document of the company with this name and size: the same file, kept already.
+-- name: SameCompanyDocument :one
+SELECT id FROM company_document WHERE company_id = @company_id AND file_name = @file_name AND size_bytes = @size_bytes ORDER BY id LIMIT 1;
+
+-- What JobAdder has of a company HyPlug has, in what is empty only
+-- (1.271.0). Not touched_at: nobody did anything with it.
+-- name: FillImportedCompany :exec
+UPDATE company SET
+  category = coalesce(category, sqlc.narg(category)), website = coalesce(website, sqlc.narg(website)),
+  linkedin_url = coalesce(linkedin_url, sqlc.narg(linkedin_url)), size = coalesce(size, sqlc.narg(size)),
+  phone = coalesce(phone, sqlc.narg(phone)), address = coalesce(address, sqlc.narg(address)),
+  city = coalesce(city, sqlc.narg(city)), country = coalesce(country, sqlc.narg(country)),
+  about = coalesce(about, sqlc.narg(about)), version = version + 1, updated_at = now()
+WHERE id = @id;
+
 -- name: DeleteCompanyDocument :one
 DELETE FROM company_document WHERE id = @id AND company_id = @company_id RETURNING storage_key;
 
@@ -350,19 +365,21 @@ SELECT id, name, created_at FROM company
  LIMIT 50;
 
 -- Imported from JobAdder (1.196.0): the company already here by the
--- duplicate rules' exact keys only, its website's address (site_key) or
--- its name (any case or accents), never a lookalike. Binned ones too: one
--- in the Bin is not used, and no other is made beside it (a company of its
--- name would stop its restore). The website first, then one not in the
--- Bin, then the oldest.
+-- duplicate rules' exact keys only, its website's address (site_key), its
+-- LinkedIn page (1.271.0) or its name (any case or accents), never a
+-- lookalike. Binned ones too: one in the Bin is not used, and no other is
+-- made beside it (a company of its name would stop its restore). The website
+-- first, then the page, then one not in the Bin, then the oldest.
 -- name: MatchImportedCompany :one
-SELECT id, (site_key IS NOT DISTINCT FROM app_site_key(sqlc.narg(website)::text) AND sqlc.narg(website)::text IS NOT NULL)::boolean AS by_website,
-  (binned_at IS NOT NULL)::boolean AS binned
-FROM company
-WHERE (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text))
-   OR name_key = app_normalize_text(@name::text)
-ORDER BY (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text)) DESC, binned_at IS NULL DESC, id
-LIMIT 1;
+WITH found AS (
+  SELECT id, 1 AS strength, binned_at FROM company WHERE sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text)
+  UNION ALL
+  SELECT id, 2, binned_at FROM company WHERE linkedin_url IS NOT NULL AND lower(rtrim(linkedin_url, '/')) = lower(rtrim(sqlc.narg(linkedin)::text, '/'))
+  UNION ALL
+  SELECT id, 3, binned_at FROM company WHERE name_key = app_normalize_text(@name::text)
+)
+SELECT id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, (binned_at IS NOT NULL)::boolean AS binned
+FROM found ORDER BY strength, binned_at IS NULL DESC, id LIMIT 1;
 
 -- The same for a page of them at once (the Waiting list, 1.254.0): what
 -- MatchImportedCompany would find for each (their n from 1; none: no row; '':
@@ -371,15 +388,18 @@ LIMIT 1;
 -- query above does in less.
 -- name: MatchImportedCompanies :many
 WITH wanted AS MATERIALIZED (
-  SELECT n, app_site_key(NULLIF((@websites::text[])[n], '')) AS site_key, app_normalize_text((@names::text[])[n]) AS name_key
+  SELECT n, app_site_key(NULLIF((@websites::text[])[n], '')) AS site_key, app_normalize_text((@names::text[])[n]) AS name_key,
+    lower(rtrim(NULLIF((@linkedins::text[])[n], ''), '/')) AS linkedin_key
   FROM generate_subscripts(@names::text[], 1) AS n
 ), found AS (
-  SELECT w.n, c.id, true AS by_website, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
+  SELECT w.n, c.id, 1 AS strength, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
   UNION ALL
-  SELECT w.n, c.id, false, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
+  SELECT w.n, c.id, 2, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.linkedin_url IS NOT NULL AND lower(rtrim(c.linkedin_url, '/')) = w.linkedin_key
+  UNION ALL
+  SELECT w.n, c.id, 3, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
 )
-SELECT DISTINCT ON (n) n::int AS n, id, by_website::boolean AS by_website, binned::boolean AS binned
-FROM found ORDER BY n, by_website DESC, binned, id;
+SELECT DISTINCT ON (n) n::int AS n, id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, binned::boolean AS binned
+FROM found ORDER BY n, strength, binned, id;
 
 -- Which of these companies are in the Bin (with app.show_binned on): the
 -- JobAdder import puts nothing on one.

@@ -23,7 +23,9 @@ func val(v string) Edit { return Edit{Value: &v} }
 func TestEveryEditedFieldIsReadAsEdited(t *testing.T) {
 	records := map[string]string{
 		"companies": `{"companyId":1001,"name":"Northwind","website":"https://a.example","url":"https://b.example","webSite":"https://c.example",
-			"phone":"1","primaryAddress":{"url":"https://d.example","website":"https://e.example","phone":"2","city":"Ipoh"}}`,
+			"phone":"1","primaryAddress":{"url":"https://d.example","website":"https://e.example","phone":"2","street":["1 Jalan Satu"],"city":"Ipoh",
+			"countryCode":"MY"},"social":{"linkedin":"https://www.linkedin.com/company/northwind"},"industry":"Logistics",
+			"hyplug":{"category":"signed_client","size":"small","about":"Moves things."}}`,
 		"contacts": `{"contactId":1101,"firstName":"Dana","lastName":"Lim","position":"Buyer","title":"Ms","email":"dana.lim@northwind.example",
 			"mobile":"1","phone":"2","company":{"companyId":1001,"name":"Northwind"}}`,
 		"jobs": `{"jobId":1201,"jobTitle":"Warehouse Manager","title":"Old","company":{"companyId":1001,"name":"Northwind"},
@@ -34,7 +36,9 @@ func TestEveryEditedFieldIsReadAsEdited(t *testing.T) {
 			"workType":"Temp","guarantee":{"days":30},"guaranteeEndDate":"2016-03-01"}`,
 	}
 	edits := map[string]Edits{
-		"companies": {"name": val("Bluewater Logistics"), "website": val("https://www.bluewater.example"), "phone": val("3")},
+		"companies": {"name": val("Bluewater Logistics"), "website": val("https://www.bluewater.example"), "phone": val("3"),
+			"category": val("vip_client"), "linkedinUrl": val("https://www.linkedin.com/company/bluewater"), "industry": val("Shipping"), "size": val("large"),
+			"address": val("2 Jalan Dua"), "city": val("Klang"), "country": val("SG"), "about": val("Ships things.")},
 		"contacts": {"firstName": val("Mei"), "lastName": val("Tan"), "position": val("Head of Talent"), "email": val("mei@bluewater.example"),
 			"mobile": val("3"), "phone": val("4"), "company": {Value: s("Bluewater Logistics"), ID: "comp_01jbz6w0m0k8q9x2r3s4t5v6w7"}},
 		"jobs": {"title": val("Site Manager"), "company": {Value: s("Bluewater Logistics"), ID: "1002"}, "contact": {Value: s("Mei Tan"), ID: "1102"},

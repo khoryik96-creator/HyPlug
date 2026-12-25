@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.271.0
+
+- JobAdder import: tick only the companies, contacts or jobs you want and make just those live. Companies bring their files and are tagged Signed or VIP client. In Settings › JobAdder import, press Import again once for the files.
+- Find LinkedIn pages looks up companies without one and suggests theirs. Check each and Save: industry, size, website and place are filled in too.
+
 ## 1.270.1
 
 - Bola beside a CV gives a long part back whole, uses your call notes when you ask, and finds clients such as "GHL Payment Services". "Yes, the terms" now reads them at once, into the company you said.

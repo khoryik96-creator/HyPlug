@@ -167,10 +167,12 @@ through each module's own import function in the batch's transaction:
 
 - **Companies and contacts** are found among HyPlug's by the duplicate rules'
   exact keys only: a company by its website's address (its key, as the company
-  search's), else its name in any case or accents; a contact by their email in
+  search's), else its LinkedIn page (1.271.0), else its name in any case or
+  accents; a contact by their email in
   any case, else the same name words at the same company. Never a lookalike,
-  never merged. One found is left exactly as it is; otherwise one is made from
-  the record, marked `imported_from = jobadder` (a website kept only when
+  never merged. A contact found is left exactly as it is, and a company found
+  gets only its empty fields filled in and its files added (1.271.0, below);
+  otherwise one is made from the record, marked `imported_from = jobadder` (a website kept only when
   written with `http://` or `https://` in lower case, as HyPlug holds one; an
   email marked not checked yet, no mail server asked). A company JobAdder only
   names inside a contact or job is made from that name. Either way it is found
@@ -680,6 +682,55 @@ one does not are deleted (only those whole before the run was asked for: an
 export sent while it ran is kept). A file sent again from the start with
 another size (packed by another MigratorX) starts afresh.
 
+### Making live only the records chosen (1.271.0)
+
+`POST /v1/jobadder/transfer/runs` with `action: release` and `chosen` (ids, or
+all that match a search and filters, with how many the page showed) makes live
+those records and what they cannot go live without: a contact's company, a job's
+company and contact, a placement's job with that one's. `withAll` adds
+everything waiting with them (contacts in Moved on and Dead stay out unless
+chosen themselves). `POST .../waiting/make-live/check` counts both first, and
+those that would stay. The records are kept in `jobadder_transfer_run_record`
+while the run is queued or running (`waiting_make_live.go`), the release's steps
+read only those, and the hold goes on: everything else waits. A contact chosen
+need not be sorted into a bucket.
+
+### Companies: files, category, LinkedIn page and place (1.271.0)
+
+The export's company files (`/companies/{id}/attachments` and the like, already
+in every MigratorX export) are kept in the archive (`jobadder_file` with
+`record_id`), and a step after the companies ("companies' details",
+`company_details.go`) gives each company in HyPlug, once (`details_at`), what
+JobAdder knows of it, one transaction a company:
+
+- **Fields.** Only empty ones are filled: LinkedIn page (from its links, website or
+  a custom field for it, never from its other words), size, phone, website, about,
+  and its address, city and country when what it has of them is the same place. The industry
+  is matched by its name to the company's own list, with LinkedIn's names known,
+  and no AI; one that matches none is kept as the hint text.
+- **Category.** `domain_company.go`: the one chosen on the Waiting list, else what
+  the record's status, type, tags and custom client fields say (VIP above signed,
+  signed above prospective; "former", "not a client" and the like never), else
+  `signed_client` when a signed terms file is among its files (not a draft or a
+  template). "Active" alone says nothing. Only a category still in Settings is
+  used, and one already set in HyPlug stays.
+- **Files** go with the company's documents (`company_document`): terms, benefits,
+  or `other`, by JobAdder's own kind and the file's name. One of the same name and
+  size there already is not added again.
+
+Companies live from an import before 1.271.0 are caught up by the next import,
+also while an import is held: **Import again** reads the files from the export the
+server has already. A Make live of only some records touches none of the others.
+A company in the Bin waits until it is restored.
+
+The Waiting list lists companies by category and those without a LinkedIn page
+(`category`, `linkedin=none`). **Find LinkedIn pages** (`useFindPages.ts`) looks
+those up in the person's browser with the LinkedIn companion's own
+`companySearch`, one at a time with a pause and at most 25 at a go, stops when
+LinkedIn asks for a sign-in or shows a limit, and saves a page only once the
+person chose it: `companyAbout` then gives what JobAdder left empty, written as
+edits of the waiting record. The server never opens LinkedIn.
+
 ### Changing the Waiting list before Make live
 
 `waiting_aside.go`, `waiting_edit.go` and migration 00348: a record waiting can
@@ -729,7 +780,7 @@ places for it (a company's website in its address) go too. A value that is what
 JobAdder sent is no edit. Texts with an amount of money are shown without it, and
 a job description with one cannot be edited here, as saving would lose it. When
 the record matches a company or contact in HyPlug (`inHyplug`), Make live uses
-that one as it is, and the edit only helps decide which one matches. Editing a
+that one: a contact as it is, a company with its empty fields filled in. Editing a
 contact's name, email or company makes them not sorted again; Sort contacts
 skips those left out.
 

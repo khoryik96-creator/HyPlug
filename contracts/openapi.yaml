@@ -9431,7 +9431,7 @@ paths:
       tags: ["jobadder"]
       summary: "Import the newest export sent, sort the archive's contacts, or make live what the archive holds, on the job queue"
       description: >
-        import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact).
+        import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact). release with chosen: only those records, with the companies, jobs and contacts they hang off that wait too; the rest goes on waiting, and so does what a later export brings while an import is held.
 
       x-permission: jobadder.transfer:manage
       requestBody:
@@ -9449,7 +9449,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409':
-          description: A run is queued or running, or transfers are off on this server (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF).
+          description: A run is queued or running, transfers are off on this server, or what was chosen is not as it was shown (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF, JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -9578,6 +9578,14 @@ paths:
           in: query
           description: "contacts only: those of this bucket, or not sorted yet (unsorted)."
           schema: {$ref: '#/components/schemas/JobadderWaitingBucket'}
+        - name: category
+          in: query
+          description: "companies only (1.271.0): those that go into HyPlug with this category (a key of the company_category list; none: without one)."
+          schema: {$ref: '#/components/schemas/JobadderWaitingCategory'}
+        - name: linkedin
+          in: query
+          description: "companies only (1.271.0): none: those without a LinkedIn page, in JobAdder or added since."
+          schema: {$ref: '#/components/schemas/JobadderWaitingLinkedin'}
         - name: q
           in: query
           schema: {type: string, maxLength: 200}
@@ -9692,6 +9700,31 @@ paths:
               schema: {$ref: '#/components/schemas/JobadderWaitingStaying'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/make-live/check:
+    post:
+      operationId: checkJobadderMakeLive
+      tags: ["jobadder"]
+      summary: "What making only these waiting records live would bring into HyPlug (nothing is changed)"
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderWaitingChosen'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderMakeLiveCheck'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: One is not waiting any more, or another number matches now (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /v1/jobadder/transfer/waiting/leave-out/check:
     post:
       operationId: checkJobadderLeaveOut
@@ -17623,8 +17656,8 @@ components:
       example: cdoc_01jbz6w0m0k8q9x2r3s4t5v6w7
     CompanyDocumentSection:
       type: string
-      description: "terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure)."
-      enum: [terms, benefits]
+      description: "terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure); other: neither (1.271.0)."
+      enum: [terms, benefits, other]
     CompanyDocument:
       type: object
       required: [id, section, fileName, contentType, sizeBytes, createdAt, createdByName]
@@ -24010,6 +24043,7 @@ components:
           type: array
           items: {$ref: '#/components/schemas/JobadderContactBucket'}
           description: "A release's contact buckets (none: every contact)."
+        chosen: {type: integer, nullable: true, description: "A release of only some records: how many, with what they hang off (null: everything waiting)."}
         progress: {type: string, description: "The step it is on, in plain words (\"Importing people…\")."}
         summary:
           type: object
@@ -24030,6 +24064,7 @@ components:
           maxItems: 4
           items: {$ref: '#/components/schemas/JobadderContactBucket'}
           description: "release only: the contacts' buckets made live (none: every contact)."
+        chosen: {$ref: '#/components/schemas/JobadderMakeLiveChosen'}
     JobadderTransferRunJob:
       type: object
       additionalProperties: false
@@ -24146,10 +24181,25 @@ components:
       description: >
         Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date; a contact, job or placement whose company was left out, or a placement whose job was (these two go on waiting: they go live at the next Make live once it is put back).
 
+    JobadderWaitingCategory:
+      type: string
+      pattern: '^[a-z0-9_]{1,40}$'
+      description: "A company category's key (Settings), or none."
+    JobadderWaitingLinkedin:
+      type: string
+      enum: [none]
+    JobadderCompanyFile:
+      type: object
+      description: "A file JobAdder keeps of a company, and which of its documents in HyPlug it goes with."
+      required: [name, section, sizeBytes]
+      properties:
+        name: {type: string}
+        section: {type: string, enum: [terms, benefits, other]}
+        sizeBytes: {type: integer, format: int64}
     JobadderWaitingItem:
       type: object
       description: "A record waiting in the archive: what is read from it as JobAdder wrote it, or as edited since (null: not in the record)."
-      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten, edited, leftOut]
+      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten, edited, leftOut, category, linkedinUrl, files]
       properties:
         id: {$ref: '#/components/schemas/JobadderRecordId'}
         jobadderId: {type: string, description: "Its id in JobAdder."}
@@ -24179,6 +24229,9 @@ components:
         forgotten: {type: boolean, description: "A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."}
         edited: {type: boolean, description: "Someone changed what Make live writes of it."}
         leftOut: {allOf: [{$ref: '#/components/schemas/JobadderLeftOut'}], nullable: true, description: "Who left it out of Make live, and when (null: it is waiting)."}
+        category: {type: string, nullable: true, description: "The category a company goes into HyPlug with (a key of the company_category list), read from its status and client fields in JobAdder or its signed terms, or as chosen here (null: none)."}
+        linkedinUrl: {type: string, nullable: true, description: "A company's LinkedIn page."}
+        files: {type: integer, description: "How many files JobAdder keeps of a company: they go with its documents."}
     JobadderLeftOut:
       type: object
       required: [by, at]
@@ -24187,7 +24240,7 @@ components:
         at: {type: string, format: date-time}
     JobadderWaitingList:
       type: object
-      required: [counts, leftOut, buckets, items, matched, next]
+      required: [counts, leftOut, buckets, items, matched, companies, next]
       properties:
         counts: {$ref: '#/components/schemas/JobadderWaitingCounts'}
         leftOut: {allOf: [{$ref: '#/components/schemas/JobadderWaitingCounts'}], description: "How many of each kind are left out."}
@@ -24196,10 +24249,28 @@ components:
           type: array
           items: {$ref: '#/components/schemas/JobadderWaitingItem'}
         matched: {type: integer, description: "How many of this kind match the search and bucket."}
+        companies:
+          description: "entity=companies only: how many of the view asked for go in with each category (of those without a LinkedIn page when only they are asked for), and how many have no LinkedIn page (of the category asked for)."
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/JobadderWaitingCompanies'}]
         next: {type: integer, nullable: true, description: "The after that goes on from here (null at the end)."}
+    JobadderWaitingCompanies:
+      type: object
+      required: [categories, noLinkedin]
+      properties:
+        categories:
+          type: array
+          description: "In the agency's order; none (without one) last."
+          items:
+            type: object
+            required: [category, count]
+            properties:
+              category: {$ref: '#/components/schemas/JobadderWaitingCategory'}
+              count: {type: integer}
+        noLinkedin: {type: integer}
     JobadderWaitingRecord:
       type: object
-      required: [item, inHyplug, version, editedBy, editedAt, editable, fields]
+      required: [item, inHyplug, version, editedBy, editedAt, editable, fields, files]
       properties:
         item: {$ref: '#/components/schemas/JobadderWaitingItem'}
         inHyplug: {allOf: [{$ref: '#/components/schemas/JobadderWaitingInHyplug'}], nullable: true, description: "The company or contact in HyPlug it already is by the duplicate rules (null: none, Make live makes one; always null for jobs and placements)."}
@@ -24214,18 +24285,22 @@ components:
           type: array
           description: "Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
           items: {$ref: '#/components/schemas/JobadderField'}
+        files:
+          type: array
+          description: "A company's files, which go with its documents in HyPlug."
+          items: {$ref: '#/components/schemas/JobadderCompanyFile'}
     JobadderWaitingInHyplug:
       type: object
-      description: "Make live uses it as it is: nothing in it changes, by an edit made here either."
+      description: "Make live uses it as it is: what is filled in there stays. A company's empty fields are filled, and its files added (1.271.0)."
       required: [id, by]
       properties:
         id: {type: string}
-        by: {type: string, enum: [website, name, email]}
+        by: {type: string, enum: [website, linkedin, name, email]}
     JobadderWaitingFieldName:
       type: string
-      enum: [name, website, phone, firstName, lastName, position, company, email, mobile, title, contact, location, status, description, startDate, endDate, jobTitle, companyName, type, guaranteeDays]
+      enum: [name, website, phone, firstName, lastName, position, company, email, mobile, title, contact, location, status, description, startDate, endDate, jobTitle, companyName, type, guaranteeDays, category, linkedinUrl, industry, size, address, city, country, about]
       description: >
-        companies: name, website, phone. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
+        companies: name, category, website, linkedinUrl, phone, industry, size, address, city, country, about. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
 
     JobadderWaitingField:
       type: object
@@ -24236,11 +24311,11 @@ components:
           type: string
           nullable: true
           description: >
-            What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).
+            What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; a company's category a key of the agency's list, its size micro, small, medium, large or enterprise, its country a two-letter code; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).
 
         sent: {type: string, nullable: true, description: "The same, as JobAdder sent it."}
         shown: {type: string, nullable: true, description: "company and contact: the name of value."}
-        sentShown: {type: string, nullable: true, description: "company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)."}
+        sentShown: {type: string, nullable: true, description: "company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). category: the words or file it was read from."}
         changed: {type: boolean, description: "Edited here (it wins over any newer export until it is reset)."}
         required: {type: boolean, description: "Cannot be emptied."}
         hidesMoney: {type: boolean, description: "An amount of money was taken out of the text shown (value or sent)."}
@@ -24278,6 +24353,32 @@ components:
         name: {type: string}
         detail: {type: string, nullable: true, description: "To tell two apart: a company's website, a contact's position."}
         where: {type: string, enum: [waiting, hyplug]}
+    JobadderMakeLiveChosen:
+      type: object
+      description: "A release of only some of what waits: either ids or match, without buckets."
+      additionalProperties: false
+      required: [entity]
+      properties:
+        entity: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {$ref: '#/components/schemas/JobadderRecordId'}
+        match: {$ref: '#/components/schemas/JobadderWaitingMatch'}
+        withAll: {type: boolean, description: "companies and jobs: also all that waits with them (contacts sorted as moved or dead only when chosen themselves)."}
+    JobadderMakeLiveCheck:
+      type: object
+      required: [count, goes, withAll, stays]
+      properties:
+        count: {type: integer, description: "The records chosen."}
+        goes:
+          description: "What goes live: the records chosen, and the companies, jobs and contacts they hang off that wait too."
+          allOf: [{$ref: '#/components/schemas/JobadderWaitingCounts'}]
+        withAll:
+          description: "The same with all that waits with the companies or jobs chosen."
+          allOf: [{$ref: '#/components/schemas/JobadderWaitingCounts'}]
+        stays: {type: integer, description: "Of the records chosen, those that stay in the archive as their company or job is left out."}
     JobadderWaitingMatch:
       type: object
       description: "All that match, as the list shows them now: decided by HyPlug from the same search and bucket."
@@ -24285,6 +24386,8 @@ components:
       required: [matched]
       properties:
         bucket: {$ref: '#/components/schemas/JobadderWaitingBucket'}
+        category: {$ref: '#/components/schemas/JobadderWaitingCategory'}
+        linkedin: {$ref: '#/components/schemas/JobadderWaitingLinkedin'}
         q: {type: string, maxLength: 200}
         matched: {type: integer, minimum: 1, description: "The list's matched, as shown: another number now is refused."}
     JobadderWaitingChosen:

@@ -110,6 +110,12 @@ func (s *Service) clear(ctx context.Context, tx pgx.Tx, tenantID string, out *Cl
 		}
 		out.People, out.Notes, out.Files = int(people), int(notes), len(keys)
 	}
+	ofCompanies, err := q.JobadderCompanyFilesToClear(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keys = append(keys, ofCompanies...)
+	out.Files += len(ofCompanies)
 	records, err := q.ClearJobadderRecords(ctx)
 	if err != nil {
 		return nil, err

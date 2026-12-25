@@ -68,12 +68,22 @@ func (s *Service) form(ctx context.Context, tx pgx.Tx, q *store.Queries, r store
 	if err != nil {
 		return nil, err
 	}
-	now, sent := EditValues(r.Entity, []byte(r.Record)), EditValues(r.Entity, []byte(r.Sent))
+	now, _, err := s.valuesOf(ctx, tx, q, r.Entity, r.ID, []byte(r.Record))
+	if err != nil {
+		return nil, err
+	}
+	sent, categoryFrom, err := s.valuesOf(ctx, tx, q, r.Entity, r.ID, []byte(r.Sent))
+	if err != nil {
+		return nil, err
+	}
 	out := textFields(r.Entity, now, sent, edits)
 	e := editing{s: s, tx: tx, q: q}
 	for i, f := range out {
-		if f.Name == "status" {
+		switch f.Name {
+		case "status":
 			out[i].SentShown = sentStatus([]byte(r.Sent))
+		case "category":
+			out[i].SentShown, _ = shownText("name", opt(categoryFrom))
 		}
 		if !isRef(f.Name) {
 			continue

@@ -178,9 +178,11 @@ func (s *Service) AuthenticateTransferCode(ctx context.Context, code string) (au
 
 // RunIn is a run asked for.
 type RunIn struct {
-	Action   string   // import, score_contacts or release
-	Manifest string   // import: the manifest's digest ("": the newest sent whole)
-	Buckets  []string // release: the contacts' buckets made live (none: every contact)
+	Action   string         // import, score_contacts or release
+	Manifest string         // import: the manifest's digest ("": the newest sent whole)
+	Buckets  []string       // release: the contacts' buckets made live (none: every contact)
+	Chosen   *WaitingChosen // release: only these, with what they hang off (nil: everything waiting)
+	WithAll  bool           // and all that waits with them (companies and jobs)
 }
 
 // StartRun queues a run: an import of an export sent whole (its manifest
@@ -211,6 +213,16 @@ func (s *Service) StartRun(ctx context.Context, p authz.Principal, in RunIn) (st
 				return err
 			}
 		}
+		var chosen []string
+		var count *int32
+		if in.Chosen != nil {
+			var err error
+			if chosen, err = s.chosenToMakeLive(ctx, tx, q, *in.Chosen, in.WithAll); err != nil {
+				return err
+			}
+			n := int32(len(chosen)) //nolint:gosec // at most the archive's records
+			count = &n
+		}
 		var manifest *string
 		if in.Action == "import" {
 			digest, err := s.readyManifest(ctx, q, p.TenantID, in.Manifest)
@@ -221,18 +233,26 @@ func (s *Service) StartRun(ctx context.Context, p authz.Principal, in RunIn) (st
 		}
 		var err error
 		run, err = q.InsertJobadderTransferRun(ctx, store.InsertJobadderTransferRunParams{Action: in.Action, Manifest: manifest,
-			Buckets: in.Buckets, StartedBy: p.UserID})
+			Buckets: in.Buckets, Chosen: count, StartedBy: p.UserID})
 		if database.IsUniqueViolation(err, "jobadder_transfer_run_one_idx") {
 			return busy()
 		}
 		if err != nil {
 			return err
 		}
+		if len(chosen) > 0 {
+			if err := q.ChooseJobadderTransferRunRecords(ctx, store.ChooseJobadderTransferRunRecordsParams{RunID: run.ID, Ids: chosen}); err != nil {
+				return err
+			}
+		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindJobadderTransferRun, api.JobadderTransferRunJob{RunId: run.ID}); err != nil {
 			return err
 		}
-		return s.audit(ctx, tx, "jobadder.transfer_run_queued", "jobadder_transfer_run", run.ID,
-			map[string]any{"action": in.Action, "buckets": in.Buckets})
+		said := map[string]any{"action": in.Action, "buckets": in.Buckets}
+		if in.Chosen != nil {
+			said["chosen"] = map[string]any{"entity": in.Chosen.Entity, "records": len(chosen), "withAll": in.WithAll}
+		}
+		return s.audit(ctx, tx, "jobadder.transfer_run_queued", "jobadder_transfer_run", run.ID, said)
 	})
 	return run, err
 }

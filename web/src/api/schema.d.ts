@@ -5858,7 +5858,7 @@ export interface paths {
         put?: never;
         /**
          * Import the newest export sent, sort the archive's contacts, or make live what the archive holds, on the job queue
-         * @description import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact).
+         * @description import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact). release with chosen: only those records, with the companies, jobs and contacts they hang off that wait too; the rest goes on waiting, and so does what a later export brings while an import is held.
          */
         post: operations["startJobadderTransferRun"];
         delete?: never;
@@ -5995,6 +5995,23 @@ export interface paths {
         get: operations["getJobadderWaitingStaying"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/make-live/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What making only these waiting records live would bring into HyPlug (nothing is changed) */
+        post: operations["checkJobadderMakeLive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11325,10 +11342,10 @@ export interface components {
         /** @example cdoc_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CompanyDocumentId: string;
         /**
-         * @description terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure).
+         * @description terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure); other: neither (1.271.0).
          * @enum {string}
          */
-        CompanyDocumentSection: "terms" | "benefits";
+        CompanyDocumentSection: "terms" | "benefits" | "other";
         CompanyDocument: {
             id: components["schemas"]["CompanyDocumentId"];
             section: components["schemas"]["CompanyDocumentSection"];
@@ -15979,6 +15996,8 @@ export interface components {
             status: components["schemas"]["JobadderTransferRunStatus"];
             /** @description A release's contact buckets (none: every contact). */
             buckets?: components["schemas"]["JobadderContactBucket"][];
+            /** @description A release of only some records: how many, with what they hang off (null: everything waiting). */
+            chosen?: number | null;
             /** @description The step it is on, in plain words ("Importing people…"). */
             progress: string;
             /** @description What it did: numbers only (as the audit trail has them), never a value. */
@@ -15997,6 +16016,7 @@ export interface components {
             action: components["schemas"]["JobadderTransferAction"];
             /** @description release only: the contacts' buckets made live (none: every contact). */
             buckets?: components["schemas"]["JobadderContactBucket"][];
+            chosen?: components["schemas"]["JobadderMakeLiveChosen"];
         };
         JobadderTransferRunJob: {
             runId: string;
@@ -16118,6 +16138,18 @@ export interface components {
          * @enum {string}
          */
         JobadderWaitingStays: "in_bin" | "no_company" | "no_job" | "no_start_date" | "company_left_out" | "job_left_out";
+        /** @description A company category's key (Settings), or none. */
+        JobadderWaitingCategory: string;
+        /** @enum {string} */
+        JobadderWaitingLinkedin: "none";
+        /** @description A file JobAdder keeps of a company, and which of its documents in HyPlug it goes with. */
+        JobadderCompanyFile: {
+            name: string;
+            /** @enum {string} */
+            section: "terms" | "benefits" | "other";
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         /** @description A record waiting in the archive: what is read from it as JobAdder wrote it, or as edited since (null: not in the record). */
         JobadderWaitingItem: {
             id: components["schemas"]["JobadderRecordId"];
@@ -16170,6 +16202,12 @@ export interface components {
             edited: boolean;
             /** @description Who left it out of Make live, and when (null: it is waiting). */
             leftOut: components["schemas"]["JobadderLeftOut"] | null;
+            /** @description The category a company goes into HyPlug with (a key of the company_category list), read from its status and client fields in JobAdder or its signed terms, or as chosen here (null: none). */
+            category: string | null;
+            /** @description A company's LinkedIn page. */
+            linkedinUrl: string | null;
+            /** @description How many files JobAdder keeps of a company: they go with its documents. */
+            files: number;
         };
         JobadderLeftOut: {
             /** @description The person's name (null: no longer in HyPlug). */
@@ -16185,8 +16223,18 @@ export interface components {
             items: components["schemas"]["JobadderWaitingItem"][];
             /** @description How many of this kind match the search and bucket. */
             matched: number;
+            /** @description entity=companies only: how many of the view asked for go in with each category (of those without a LinkedIn page when only they are asked for), and how many have no LinkedIn page (of the category asked for). */
+            companies: components["schemas"]["JobadderWaitingCompanies"] | null;
             /** @description The after that goes on from here (null at the end). */
             next: number | null;
+        };
+        JobadderWaitingCompanies: {
+            /** @description In the agency's order; none (without one) last. */
+            categories: {
+                category: components["schemas"]["JobadderWaitingCategory"];
+                count: number;
+            }[];
+            noLinkedin: number;
         };
         JobadderWaitingRecord: {
             item: components["schemas"]["JobadderWaitingItem"];
@@ -16202,27 +16250,29 @@ export interface components {
             editable: components["schemas"]["JobadderWaitingField"][];
             /** @description Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text). */
             fields: components["schemas"]["JobadderField"][];
+            /** @description A company's files, which go with its documents in HyPlug. */
+            files: components["schemas"]["JobadderCompanyFile"][];
         };
-        /** @description Make live uses it as it is: nothing in it changes, by an edit made here either. */
+        /** @description Make live uses it as it is: what is filled in there stays. A company's empty fields are filled, and its files added (1.271.0). */
         JobadderWaitingInHyplug: {
             id: string;
             /** @enum {string} */
-            by: "website" | "name" | "email";
+            by: "website" | "linkedin" | "name" | "email";
         };
         /**
-         * @description companies: name, website, phone. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
+         * @description companies: name, category, website, linkedinUrl, phone, industry, size, address, city, country, about. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
          * @enum {string}
          */
-        JobadderWaitingFieldName: "name" | "website" | "phone" | "firstName" | "lastName" | "position" | "company" | "email" | "mobile" | "title" | "contact" | "location" | "status" | "description" | "startDate" | "endDate" | "jobTitle" | "companyName" | "type" | "guaranteeDays";
+        JobadderWaitingFieldName: "name" | "website" | "phone" | "firstName" | "lastName" | "position" | "company" | "email" | "mobile" | "title" | "contact" | "location" | "status" | "description" | "startDate" | "endDate" | "jobTitle" | "companyName" | "type" | "guaranteeDays" | "category" | "linkedinUrl" | "industry" | "size" | "address" | "city" | "country" | "about";
         JobadderWaitingField: {
             field: components["schemas"]["JobadderWaitingFieldName"];
-            /** @description What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of). */
+            /** @description What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; a company's category a key of the agency's list, its size micro, small, medium, large or enterprise, its country a two-letter code; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of). */
             value: string | null;
             /** @description The same, as JobAdder sent it. */
             sent: string | null;
             /** @description company and contact: the name of value. */
             shown: string | null;
-            /** @description company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). */
+            /** @description company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). category: the words or file it was read from. */
             sentShown: string | null;
             /** @description Edited here (it wins over any newer export until it is reset). */
             changed: boolean;
@@ -16252,9 +16302,29 @@ export interface components {
             /** @enum {string} */
             where: "waiting" | "hyplug";
         };
+        /** @description A release of only some of what waits: either ids or match, without buckets. */
+        JobadderMakeLiveChosen: {
+            entity: components["schemas"]["JobadderWaitingEntity"];
+            ids?: components["schemas"]["JobadderRecordId"][];
+            match?: components["schemas"]["JobadderWaitingMatch"];
+            /** @description companies and jobs: also all that waits with them (contacts sorted as moved or dead only when chosen themselves). */
+            withAll?: boolean;
+        };
+        JobadderMakeLiveCheck: {
+            /** @description The records chosen. */
+            count: number;
+            /** @description What goes live: the records chosen, and the companies, jobs and contacts they hang off that wait too. */
+            goes: components["schemas"]["JobadderWaitingCounts"];
+            /** @description The same with all that waits with the companies or jobs chosen. */
+            withAll: components["schemas"]["JobadderWaitingCounts"];
+            /** @description Of the records chosen, those that stay in the archive as their company or job is left out. */
+            stays: number;
+        };
         /** @description All that match, as the list shows them now: decided by HyPlug from the same search and bucket. */
         JobadderWaitingMatch: {
             bucket?: components["schemas"]["JobadderWaitingBucket"];
+            category?: components["schemas"]["JobadderWaitingCategory"];
+            linkedin?: components["schemas"]["JobadderWaitingLinkedin"];
             q?: string;
             /** @description The list's matched, as shown: another number now is refused. */
             matched: number;
@@ -31978,7 +32048,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description A run is queued or running, or transfers are off on this server (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF). */
+            /** @description A run is queued or running, transfers are off on this server, or what was chosen is not as it was shown (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF, JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -32164,6 +32234,10 @@ export interface operations {
                 view?: components["schemas"]["JobadderWaitingView"];
                 /** @description contacts only: those of this bucket, or not sorted yet (unsorted). */
                 bucket?: components["schemas"]["JobadderWaitingBucket"];
+                /** @description companies only (1.271.0): those that go into HyPlug with this category (a key of the company_category list; none: without one). */
+                category?: components["schemas"]["JobadderWaitingCategory"];
+                /** @description companies only (1.271.0): none: those without a LinkedIn page, in JobAdder or added since. */
+                linkedin?: components["schemas"]["JobadderWaitingLinkedin"];
                 q?: string;
                 /** @description How many of this list (in its order) were shown already: the last page's next. */
                 after?: number;
@@ -32302,6 +32376,42 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    checkJobadderMakeLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderWaitingChosen"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderMakeLiveCheck"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description One is not waiting any more, or another number matches now (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     checkJobadderLeaveOut: {

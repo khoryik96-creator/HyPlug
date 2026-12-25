@@ -68,6 +68,9 @@ type ReleaseOptions struct {
 	// every contact, those left out by an earlier triage too. When no contact is scored, every
 	// one is made live; when some are, every one must be (hp jobadder-contacts again).
 	Buckets []string
+	// ChosenRun is the run that asked for only some records (00361): those alone are made live, and
+	// the hold stays for the rest ("": everything waiting, and the hold ends).
+	ChosenRun string
 }
 
 // Released is what a release did (or, dry, would do): what was held, and
@@ -86,7 +89,7 @@ func (s *Service) Release(ctx context.Context, opts ReleaseOptions) (Released, e
 		opts.Progress = io.Discard
 	}
 	im := &importer{s: s, opts: ImportOptions{Tenant: opts.Tenant, DryRun: opts.DryRun, Progress: opts.Progress},
-		who: authz.System(opts.Tenant), companyInBin: map[string]bool{}, releasing: true}
+		who: authz.System(opts.Tenant), companyInBin: map[string]bool{}, releasing: true, chosenRun: opts.ChosenRun}
 	if opts.Buckets != nil {
 		im.triage = map[string]bool{}
 		for _, b := range opts.Buckets {
@@ -175,10 +178,18 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 	if err != nil {
 		return err
 	}
+	im.say("Releasing companies…")
+	if err := im.eachHeld(ctx, "companies", false, im.writeCompanies); err != nil {
+		return err
+	}
+	im.say("Giving companies their files and details…")
+	if err := im.companyDetails(ctx); err != nil {
+		return err
+	}
 	for _, step := range []struct {
 		entity string
 		write  func(context.Context, pgx.Tx, []rec) error
-	}{{"companies", im.writeCompanies}, {"contacts", im.writeContacts}, {"jobs", im.writeJobs}, {"placements", im.writePlacements}} {
+	}{{"contacts", im.writeContacts}, {"jobs", im.writeJobs}, {"placements", im.writePlacements}} {
 		im.say("Releasing %s…", step.entity)
 		if err := im.eachHeld(ctx, step.entity, false, step.write); err != nil {
 			return err
@@ -201,8 +212,10 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 	}
 	return im.write(ctx, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.EndJobadderHold(ctx); err != nil {
-			return err
+		if im.chosenRun == "" { // of only some records, the rest goes on waiting
+			if err := q.EndJobadderHold(ctx); err != nil {
+				return err
+			}
 		}
 		if err := q.DropLiveJobadderContactHealth(ctx); err != nil { // made live: HyPlug's now
 			return err
@@ -225,7 +238,7 @@ func (im *importer) eachHeld(ctx context.Context, entity string, live bool, writ
 		err := im.write(ctx, func(tx pgx.Tx) error {
 			// Contacts left out by an earlier triage come round again: this release may take their bucket.
 			rows, err := store.New(tx).JobadderHeldRecords(ctx, store.JobadderHeldRecordsParams{Entity: entity, AfterID: after, RowLimit: batchSize,
-				WithTriaged: entity == "contacts", Live: live})
+				WithTriaged: entity == "contacts", Live: live, ChosenRun: im.chosenRun})
 			if err != nil || len(rows) == 0 {
 				return err
 			}

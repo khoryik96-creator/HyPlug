@@ -193,6 +193,98 @@ func (q *Queries) JobadderLeftOutWithOthers(ctx context.Context) ([]JobadderLeft
 	return items, nil
 }
 
+const jobadderMakeLiveWith = `-- name: JobadderMakeLiveWith :many
+WITH waiting AS MATERIALIZED (
+  SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
+  WHERE (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged')) AND r.set_aside_at IS NULL
+), gone AS MATERIALIZED (
+  SELECT h.record_id AS id FROM jobadder_contact_health h JOIN jobadder_record r ON r.id = h.record_id
+  WHERE h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead')
+), picked AS MATERIALIZED (
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.id = ANY($1::text[])
+), of AS MATERIALIZED (
+  SELECT p.jobadder_id FROM picked p WHERE $2::boolean AND p.entity = 'companies'
+), all_jobs AS MATERIALIZED (
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.entity = 'jobs' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
+), all_contacts AS MATERIALIZED (
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.entity = 'contacts' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
+    AND NOT EXISTS (SELECT 1 FROM gone g WHERE g.id = w.id)
+), all_placements AS MATERIALIZED (
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.entity = 'placements' AND (w.company_ref IN (SELECT o.jobadder_id FROM of o)
+    OR w.job_ref IN (SELECT p.jobadder_id FROM picked p WHERE $2::boolean AND p.entity = 'jobs' UNION SELECT j.jobadder_id FROM all_jobs j))
+), first AS MATERIALIZED (
+  SELECT id, entity, jobadder_id, company_ref, job_ref FROM picked UNION SELECT id, entity, jobadder_id, company_ref, job_ref FROM all_jobs UNION SELECT id, entity, jobadder_id, company_ref, job_ref FROM all_contacts UNION SELECT id, entity, jobadder_id, company_ref, job_ref FROM all_placements
+), jobs AS MATERIALIZED (
+  SELECT id, entity, jobadder_id, company_ref, job_ref FROM first f WHERE f.entity = 'jobs'
+  UNION
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.entity = 'jobs' AND w.jobadder_id IN (SELECT f.job_ref FROM first f WHERE f.entity = 'placements')
+), named AS MATERIALIZED (
+  SELECT CASE WHEN pg_input_is_valid(coalesce(r.edited_record, r.record), 'jsonb')
+    THEN coalesce(r.edited_record, r.record)::jsonb -> 'contact' ->> 'contactId' END AS jobadder_id
+  FROM jobs j JOIN jobadder_record r ON r.id = j.id
+), contacts AS MATERIALIZED (
+  SELECT id, entity, jobadder_id, company_ref, job_ref FROM first f WHERE f.entity = 'contacts'
+  UNION
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.entity = 'contacts' AND w.jobadder_id IN (SELECT n.jobadder_id FROM named n)
+    AND NOT EXISTS (SELECT 1 FROM gone g WHERE g.id = w.id)
+), companies AS MATERIALIZED (
+  SELECT id, entity, jobadder_id, company_ref, job_ref FROM first f WHERE f.entity = 'companies'
+  UNION
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.entity = 'companies'
+    AND w.jobadder_id IN (SELECT j.company_ref FROM jobs j UNION SELECT c.company_ref FROM contacts c)
+), aside AS MATERIALIZED (
+  SELECT r.entity, r.jobadder_id FROM jobadder_record r WHERE r.set_aside_at IS NOT NULL AND r.entity IN ('companies', 'jobs')
+), stuck AS MATERIALIZED (
+  SELECT j.jobadder_id FROM jobs j WHERE j.company_ref IN (SELECT a.jobadder_id FROM aside a WHERE a.entity = 'companies')
+  UNION
+  SELECT a.jobadder_id FROM aside a WHERE a.entity = 'jobs'
+)
+SELECT c.id, c.entity, false AS stays FROM companies c
+UNION ALL
+SELECT c.id, c.entity, (c.company_ref IN (SELECT a.jobadder_id FROM aside a WHERE a.entity = 'companies')) IS TRUE FROM contacts c
+UNION ALL
+SELECT j.id, j.entity, j.jobadder_id IN (SELECT s.jobadder_id FROM stuck s) FROM jobs j
+UNION ALL
+SELECT f.id, f.entity, (f.job_ref IN (SELECT s.jobadder_id FROM stuck s)) IS TRUE FROM first f WHERE f.entity = 'placements'
+`
+
+type JobadderMakeLiveWithParams struct {
+	Ids     []string
+	WithAll bool
+}
+
+type JobadderMakeLiveWithRow struct {
+	ID     string
+	Entity string
+	Stays  bool
+}
+
+// What goes live when these waiting records are made live by themselves:
+// they, and what they hang off that waits too (a placement's job, a job's
+// contact, a contact's or job's company). with_all: also all that waits with
+// the companies and jobs chosen (their contacts, jobs and placements). A
+// contact sorted as moved or dead comes only when chosen themselves. stays:
+// it would stay in the archive, as its company or job is left out.
+func (q *Queries) JobadderMakeLiveWith(ctx context.Context, arg JobadderMakeLiveWithParams) ([]JobadderMakeLiveWithRow, error) {
+	rows, err := q.db.Query(ctx, jobadderMakeLiveWith, arg.Ids, arg.WithAll)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderMakeLiveWithRow
+	for rows.Next() {
+		var i JobadderMakeLiveWithRow
+		if err := rows.Scan(&i.ID, &i.Entity, &i.Stays); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderRecordChosen = `-- name: JobadderRecordChosen :one
 SELECT r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id,
        (r.left_out IS NOT NULL AND r.left_out IN ('held', 'triaged') AND r.set_aside_at IS NULL)::boolean AS waits
@@ -441,8 +533,9 @@ LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = 
 WHERE r.entity = $1::text
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND (r.set_aside_at IS NOT NULL) = $2::boolean
-  AND ($3::text = '' OR ($3::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $3::text)
-  AND (cardinality($4::text[]) = 0 OR concat_ws(' ', r.list_words,
+  AND (NOT $3::boolean OR r.id = ANY($4::text[]))
+  AND ($5::text = '' OR ($5::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $5::text)
+  AND (cardinality($6::text[]) = 0 OR concat_ws(' ', r.list_words,
         (SELECT c.list_words FROM jobadder_record c
          WHERE $1::text IN ('jobs', 'placements') AND c.entity = 'companies' AND c.jobadder_id = r.company_ref),
         (SELECT concat_ws(' ', j.list_words, c.list_words) FROM jobadder_record j
@@ -451,12 +544,14 @@ WHERE r.entity = $1::text
         CASE WHEN $1::text = 'placements' THEN coalesce(
           (SELECT CASE WHEN p.erased_at IS NULL THEN concat_ws(' ', r.person_words, p.search_text) ELSE '' END
            FROM jobadder_person p WHERE p.jobadder_id = r.person_ref), r.person_words) END)
-      LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($4::text[]) AS w)))
+      LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($6::text[]) AS w)))
 `
 
 type MatchJobadderWaitingParams struct {
 	Entity   string
 	SetAside bool
+	Narrowed bool
+	OnlyIds  []string
 	Bucket   string
 	Words    []string
 }
@@ -468,6 +563,8 @@ func (q *Queries) MatchJobadderWaiting(ctx context.Context, arg MatchJobadderWai
 	rows, err := q.db.Query(ctx, matchJobadderWaiting,
 		arg.Entity,
 		arg.SetAside,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.Bucket,
 		arg.Words,
 	)

@@ -21,6 +21,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
@@ -105,10 +106,11 @@ func (j jobadderDocuments) ImportedWaiting(ctx context.Context, tx pgx.Tx) (int,
 type jobadderClients struct {
 	co *companies.Module
 	ct *contacts.Module
+	st *settings.Module
 }
 
 func importedCompany(in jobadder.CompanyIn) companies.ImportedCompany {
-	return companies.ImportedCompany{Name: in.Name, Website: in.Website, Phone: in.Phone, CreatedAt: in.CreatedAt}
+	return companies.ImportedCompany{Name: in.Name, Website: in.Website, LinkedinURL: in.LinkedinURL, Phone: in.Phone, CreatedAt: in.CreatedAt}
 }
 
 func importedContact(in jobadder.ContactIn) contacts.ImportedContact {
@@ -209,9 +211,36 @@ func (j jobadderClients) SearchContacts(ctx context.Context, tx pgx.Tx, companyI
 
 // CheckCompany is the company form's checks.
 func (jobadderClients) CheckCompany(in jobadder.CompanyIn) (jobadder.CompanyIn, apperr.FieldErrors) {
-	d, errs := companies.Normalize(companies.Details{Name: in.Name, Website: in.Website, Phone: in.Phone})
-	in.Name, in.Website, in.Phone = d.Name, d.Website, d.Phone
+	d, errs := companies.Normalize(companies.Details{Name: in.Name, Website: in.Website, Phone: in.Phone, Category: in.Category,
+		LinkedinURL: in.LinkedinURL, Industry: in.Industry, Size: in.Size, Address: in.Address, City: in.City, Country: in.Country, About: in.About})
+	in.Name, in.Website, in.Phone, in.Category, in.LinkedinURL, in.Industry = d.Name, d.Website, d.Phone, d.Category, d.LinkedinURL, d.Industry
+	in.Size, in.Address, in.City, in.Country, in.About = d.Size, d.Address, d.City, d.Country, d.About
 	return in, errs
+}
+
+// Categories are the agency's company categories (Settings).
+func (j jobadderClients) Categories(ctx context.Context, tx pgx.Tx) ([]jobadder.Category, error) {
+	list, err := j.st.Choices(ctx, tx, "company_category")
+	out := make([]jobadder.Category, len(list))
+	for i, o := range list {
+		out[i] = jobadder.Category{Key: o.Key, Label: o.Label}
+	}
+	return out, err
+}
+
+// FillCompany puts what else is known of a company in what is empty of it.
+func (j jobadderClients) FillCompany(ctx context.Context, tx pgx.Tx, companyID string, in jobadder.CompanyIn) ([]string, bool, error) {
+	filled, err := j.co.FillImported(ctx, tx, companyID, companies.ImportedDetails{Category: in.Category, Website: in.Website,
+		LinkedinURL: in.LinkedinURL, Industry: in.Industry, Size: in.Size, Phone: in.Phone, Address: in.Address, City: in.City,
+		Country: in.Country, About: in.About})
+	if errors.Is(err, companies.ErrNotThere) {
+		return nil, false, nil
+	}
+	return filled, true, err
+}
+
+func (j jobadderClients) AddCompanyFile(ctx context.Context, tx pgx.Tx, tenantID, companyID, section, fileName string, data []byte) (string, func(), error) {
+	return j.co.AddImportedDocument(ctx, tx, tenantID, companyID, section, fileName, data)
 }
 
 // CheckContact is the contact form's checks (its title is the archive's position).

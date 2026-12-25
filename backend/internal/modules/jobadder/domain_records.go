@@ -31,6 +31,8 @@ const (
 	routeJobPlacements    = "/jobs/{jobId}/placements"
 	routePersonPlacements = "/candidates/{candidateId}/placements"
 	routeCompanyPlaces    = "/companies/{companyId}/placements"
+	routeCompanyFiles     = "/companies/{companyId}/attachments"
+	routeCompanyFile      = "/companies/{companyId}/attachments/{attach}"
 	routeJobInvoices      = "/jobs/{jobId}/invoices"
 	routeJobInvoice       = "/jobs/{jobId}/invoices/{invoiceId}"
 )
@@ -93,28 +95,6 @@ func named(o map[string]json.RawMessage, key string) *string {
 		return s
 	}
 	return text(object(o[key]), "name")
-}
-
-// Company is what is read from a company record.
-type Company struct {
-	Name           *string
-	Website, Phone *string
-	CreatedAt      *time.Time
-}
-
-// ReadCompany reads a company record (JobAdder's CompanyRepresentation).
-func ReadCompany(record []byte) Company {
-	o := object(record)
-	addr := object(o["primaryAddress"])
-	c := Company{Name: text(o, "name"), Website: firstText(o, "website", "url", "webSite"), Phone: text(o, "phone"),
-		CreatedAt: moment(o, "createdAt", "dateCreated")}
-	if c.Website == nil {
-		c.Website = firstText(addr, "url", "website")
-	}
-	if c.Phone == nil {
-		c.Phone = text(addr, "phone")
-	}
-	return c
 }
 
 // Contact is what is read from a contact record.
