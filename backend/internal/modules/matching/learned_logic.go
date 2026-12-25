@@ -75,7 +75,7 @@ func (s *Service) likeThePraised(ctx context.Context, tx pgx.Tx, p authz.Princip
 // being read by meaning nobody is compared with it yet: the next look does.
 func (s *Service) likeTheBest(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string, among []string) (map[string]float64, error) {
 	if jobID == "" { // a lead's ad: the AI scored nobody for it
-		return nil, nil
+		return map[string]float64{}, nil
 	}
 	st, err := s.scopeOf(ctx, tx, jobID)
 	if err != nil {
