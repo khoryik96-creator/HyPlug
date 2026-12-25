@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Review findings of 1.271.1 to 1.272.0 (1.272.1)
-- Who: Claude, session "brave-thompson"
-- Branch: claude/brave-thompson-k08hlg
-- Touches: matching module (learned order, Bola's alerts), web/src/components/possible, reading terms of business (ai/src/hiringplug_ai/jobs/terms_*.py, read_terms.py, extraction/pictures.py), jobadder module (waiting companies' files, make live)
-- Started: 25 Dec 2026    Last update: 25 Dec 2026
-- State: in progress: 16 findings of a code review being fixed, each with a test
-- Next: the fixes, review, CI, merge
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
