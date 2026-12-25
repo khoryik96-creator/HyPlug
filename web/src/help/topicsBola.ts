@@ -126,8 +126,8 @@ const BOLA: HelpTopic = {
       needs: ["companies:read"],
       points: [
         "Under Terms of business on the company's page, drop the signed terms (PDF, Word, text or a picture) in the box under Documents. The file is kept, Bola reads it, and the form above opens filled in: a row for each salary band with its fee, guarantee, payment days and remarks, the date signed, the currency and notes.",
-        "Or give them to Bola from any page: drop the file on it, paste the terms into its chat, or type them in one line (\"Northwind terms: 18%, 3 months guarantee, 30 days\"). It asks which company, as for benefits. If it takes them for benefits, press They are its terms of business; when a file's name does not tell, choose which on the card.",
-        "Each field Bola filled in is marked, and the rates before are listed at the top. What the document does not say stays as it was. Your own notes stay, with what it read under them. Nothing is saved until you press Save terms.",
+        "Or give them to Bola from any page: drop the file on it, paste the terms into its chat, or type them in one line (\"Northwind terms: 18%, 3 months guarantee, 30 days\"). It asks which company, as for benefits. If it takes them for benefits, press No, these are its terms of business; when a file's name does not tell, choose which on the card.",
+        "Each field Bola filled in is shaded, and the rates before are listed at the top. What the document does not say stays as it was. Your own notes stay, with what it read under them. Nothing is saved until you press Save terms.",
         "Check these lists what to compare with the document: a percentage it could not place, a guarantee or payment days it did not find, a date that can be read two ways, fees by level and not by salary, and every scan or picture. A figure that is not in the document is left empty, never guessed.",
         "Your role must be able to change companies, and the AI must be on.",
       ],

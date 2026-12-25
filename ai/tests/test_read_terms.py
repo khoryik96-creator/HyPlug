@@ -189,6 +189,21 @@ def test_odd_answers_are_not_trusted() -> None:
     )
 
 
+def test_a_percentage_in_no_field_is_told_with_the_sentence_it_stands_in() -> None:
+    text = TERMS.replace("SST of 8% is added.", "SST of 8% is added. A deposit of 10% is due on signing")
+    told = [c for c in reading({**ANSWER, "notes": None}, text).checks if "is in none" in c]
+    assert told == [
+        "1.5% in “Late payment is charged at 1.5% a month” is in none of what was read",
+        "8% in “SST of 8% is added” is in none of what was read",
+        "10% in “A deposit of 10% is due on signing” is in none of what was read",
+    ]
+    long = "word " * 60 + "a rebate of 7% applies " + "more " * 60
+    (one,) = [c for c in reading({"rates": []}, long).checks if "7%" in c]
+    around = one.partition("“")[2].partition("”")[0]
+    assert "a rebate of 7% applies" in around, one
+    assert set(around.split()) <= {"word", "more", "a", "rebate", "of", "7%", "applies"}, "whole words"
+
+
 def test_the_figures_a_document_says() -> None:
     got = numbers(
         "RM60,001 120,000, 60K, RM.5,500.50, 1.2 million, forty-five days, tiga puluh hari, dua belas, 18 250"

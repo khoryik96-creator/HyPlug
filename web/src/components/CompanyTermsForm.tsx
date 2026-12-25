@@ -50,10 +50,10 @@ export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onDone
     return e ? [`${label}: ${e}`] : [];
   });
   return (
-    <form aria-label="Terms of business form" onChange={onTyped} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+    <form className="terms-form" aria-label="Terms of business form" onChange={onTyped} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       {fill && (
         <div className="bola-fill-note" role="status">
-          {fill.count === 0 ? "Everything Bola read is in these terms already." : `Bola filled in ${plural(fill.count, "field")} from what you gave it, marked below. Check them against the document, then Save terms.`}
+          {fill.count === 0 ? "Everything Bola read is in these terms already." : `Bola filled in ${plural(fill.count, "field")} from what you gave it, shaded below. Check them against the document, then Save terms.`}
           {fill.was.length > 0 && <div className="small muted">Before: {fill.was.join(" · ")}</div>}
         </div>
       )}
@@ -143,9 +143,9 @@ export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onDone
   );
 }
 
-/** A rate's cell; one Bola filled in is marked. */
+/** A rate's cell; one Bola filled in is shaded (a rate has many, so the note above names the shade once). */
 function Cell({ mark, label, children }: { mark: true | undefined; label: string; children: ReactNode }) {
   return mark
-    ? <td className="bola-cell" data-testid={`bola-filled ${label}`}>{children}<span className="bola-tag">Bola</span></td>
+    ? <td className="bola-cell" data-testid={`bola-filled ${label}`}>{children}<span className="visually-hidden">Filled in by Bola</span></td>
     : <td>{children}</td>;
 }

@@ -72,7 +72,7 @@ export function fillTerms(reading: Reading, terms: Terms): TermsFill {
   // The notes read are added under those the recruiter has, never in their place.
   const had = terms.notes?.trim() ?? "", read = reading.notes?.trim() ?? "";
   const notes = !read || had.includes(read) ? had : [had, read].filter(Boolean).join("\n").slice(0, NOTES_MAX);
-  if (notes !== had) changed.notes = { was: had || null };
+  if (notes !== had) changed.notes = had ? { was: had, added: true } : { was: null };
   const rates = tiers.length > 0 && (fields > 0 || gone);
   return {
     rows: (tiers.length > 0 ? tiers : saved).map(rowFromTier), marks: tiers.length > 0 ? marks : [],

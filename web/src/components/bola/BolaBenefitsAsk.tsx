@@ -61,7 +61,7 @@ export function BolaBenefitsAsk({ turn, on }: { turn: BenefitsTurn; on: Benefits
           {!chosen ? "Choose the company first" : kind ? `Read into ${chosen.name}` : "Choose what they are first"}</button>
         <button type="button" className="link" onClick={(e) => { backToBox(e); on.decline(turn); }}>{file ? "No, leave it" : "No, just chat"}</button>
       </div>
-      {kind && !turn.unsure && <p className="small"><button type="button" className="link" onClick={() => { on.is(turn, kind === "terms" ? "benefits" : "terms"); }}>They are its {KIND_NAME[kind === "terms" ? "benefits" : "terms"]}</button></p>}
+      {kind && !turn.unsure && <p className="small"><button type="button" className="link" onClick={() => { on.is(turn, kind === "terms" ? "benefits" : "terms"); }}>No, these are its {KIND_NAME[kind === "terms" ? "benefits" : "terms"]}</button></p>}
       <p className="muted small">Nothing is saved until you review it and press Save.</p>
     </div>
   );

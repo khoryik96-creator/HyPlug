@@ -21,7 +21,8 @@ import { ReadingLists } from "./ReadingLists";
 export const readingKey = (companyId: string, kind: Kind, id: string) => ["company", companyId, `${kind}-reading`, id] as const;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-type Props = { company: Company; readingId: string; file?: File; permissions: Permission[] };
+/** onReviewed: the company's form is opening behind the chat. */
+type Props = { company: Company; readingId: string; file?: File; permissions: Permission[]; onReviewed: () => void };
 
 export function BolaReadingAnswer({ kind, ...props }: Props & { kind: Kind }) {
   return kind === "terms" ? <TermsAnswer {...props} /> : <BenefitsAnswer {...props} />;
@@ -66,7 +67,7 @@ function NotRead({ read, kind }: { read: { reading?: { error: string | null }; e
 }
 
 /** onReview: hands what was read to the company's form; none when nothing was found. */
-function Answer({ kind, company, file, permissions, found, onReview, children }: Props & { kind: Kind; found: string; onReview?: () => void; children: ReactNode }) {
+function Answer({ kind, company, file, permissions, onReviewed, found, onReview, children }: Props & { kind: Kind; found: string; onReview?: () => void; children: ReactNode }) {
   const client = useQueryClient();
   const [kept, setKept] = useState<string | null>(null); // "keeping", "kept" or why not
   const canSave = permissions.includes("companies:update");
@@ -82,7 +83,7 @@ function Answer({ kind, company, file, permissions, found, onReview, children }:
       <p><strong>{found}</strong></p>
       {children}
       <div className="row">
-        {canSave && onReview && <button type="button" onClick={() => { onReview(); goTo(`#/companies/${company.id}`); }}>Review and save</button>}
+        {canSave && onReview && <button type="button" onClick={() => { onReview(); if (goTo(`#/companies/${company.id}`)) onReviewed(); }}>Review and save</button>}
         {canSave && file && kept !== "kept" && (
           <button type="button" className="secondary" disabled={kept === "keeping"} onClick={keep}>{kept === "keeping" ? "Keeping…" : "Also keep the file"}</button>
         )}

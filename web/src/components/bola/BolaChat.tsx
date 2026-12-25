@@ -104,6 +104,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) }]);
     },
   });
+  const foldOnPhone = () => { if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); }; // the chat covers the page there
   // "open Dana Lim" (1.219.0): /find's search, then the one record opened or several to choose from.
   // Nothing found (or "show me …" without a clear one) leaves the words to the AI as a question.
   const open = useMutation({
@@ -121,7 +122,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       const went = pick.go && goTo(new URL(pick.go.url).hash);
       setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q: o.q, groups: [], searched: result.searched ?? [],
         said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go, stayed: !went } : { choices: pick.choices }) }]);
-      if (went && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); // a phone: the chat covers the record
+      if (went) foldOnPhone();
     },
   });
   const enabled = status.data?.enabled ?? false;
@@ -263,7 +264,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         {timeline.map(({ m, f, b }) => b ? (
           <div key={b.id} className="bola-turn">
             <p className="bola-msg you">{b.chip && <span className="bola-chip">{b.chip}</span>}{b.said}</p>
-            <BolaSays keep><BolaBenefitsAnswer turn={b} permissions={permissions} on={benefits} /></BolaSays>
+            <BolaSays keep><BolaBenefitsAnswer turn={b} permissions={permissions} on={benefits} onReviewed={foldOnPhone} /></BolaSays>
           </div>
         ) : m ? (
           <div key={m.id} className="bola-turn">

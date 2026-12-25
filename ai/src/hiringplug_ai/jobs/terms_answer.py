@@ -24,7 +24,8 @@ MOST_DAYS = 365
 MONTHS = Decimal(12)
 _DAYS = {"day": 1, "week": 7, "month": 30}
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
-_AROUND = 45  # characters shown each side of a percentage not placed
+_AROUND = 90  # how much of the text beside a figure is shown, at most
+_SENTENCE_END = re.compile(r"[.;]\s+|\n")
 
 NOT_THERE = "{what} of rate {n}: Bola read {figure}, which the document does not say, so it was left empty"
 NO_FEE = (
@@ -196,9 +197,24 @@ def _not_placed(text: str, read: Read) -> list[str]:
         if percent in placed:
             continue
         placed.add(percent)
-        around = " ".join(text[max(0, at - _AROUND) : at + _AROUND].split())
-        out.append(NOT_PLACED.format(percent=_plain(percent), around=around))
+        out.append(NOT_PLACED.format(percent=_plain(percent), around=_sentence(text, at)))
     return out
+
+
+def _sentence(text: str, at: int) -> str:
+    """The sentence or line a figure stands in, by whole words, for the recruiter to find it by."""
+    before, after = text[max(0, at - _AROUND) : at], text[at : at + _AROUND]
+    starts = [m.end() for m in _SENTENCE_END.finditer(before)]
+    if starts:
+        before = before[starts[-1] :]
+    elif at > _AROUND:
+        before = before.partition(" ")[2]
+    end = _SENTENCE_END.search(after)
+    if end:
+        after = after[: end.end()]
+    elif at + _AROUND < len(text):
+        after = after.rpartition(" ")[0] or after
+    return " ".join((before + after).split()).rstrip(".;")
 
 
 def _lowest_first(raw: dict[str, Any]) -> tuple[Decimal, bool, Decimal]:

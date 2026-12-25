@@ -34,7 +34,7 @@ describe("Bola's reading in the Terms of business form", () => {
     act(() => { offerTerms(reading()); });
     const form = await theForm();
     const told = within(form).getByRole("status").textContent;
-    expect(told).toContain("Bola filled in 9 fields from what you gave it, marked below.");
+    expect(told).toContain("Bola filled in 9 fields from what you gave it, shaded below.");
     expect(told).toContain("Before: Any salary: 18%, 3 months guarantee, 30 days to pay");
     expect(within(form).getByLabelText<HTMLInputElement>("Rate 1: below").value).toBe("60000");
     expect(within(form).getByTestId("bola-filled Rate 1: fee %")).toBeTruthy();
@@ -43,6 +43,7 @@ describe("Bola's reading in the Terms of business form", () => {
     expect(within(form).queryByTestId("bola-filled Rate 1: payment terms (days)"), "and not marked").toBeNull();
     expect(within(form).getByTestId("bola-filled Signed on").textContent).toContain("Was:");
     expect(within(form).queryByTestId("bola-filled Salary bands in")).toBeNull();
+    expect(within(form).getByTestId("bola-filled Notes").textContent, "their own notes stay: not crossed out").toContain("Added under what was there");
     expect(put).not.toHaveBeenCalled();
     fireEvent.click(within(form).getByRole("button", { name: "Save terms" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });

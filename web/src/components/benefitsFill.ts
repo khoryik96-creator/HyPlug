@@ -9,7 +9,7 @@ import type { Benefit, Row, Step } from "./benefitRows";
 type Reading = Schemas["CompanyBenefitsReading"];
 
 /** A field Bola changed: what it said before (null when it was empty). */
-export type Mark = { was: string | null };
+export type Mark = { was: string | null; /** what it said before is still there, with what Bola read under it. */ added?: true };
 /** Changed fields by id: "b:<key>:value", "b:<key>:remarks", "p:<key>:applies", "p:<key>:remarks". */
 export type Marks = Record<string, Mark>;
 

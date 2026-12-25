@@ -198,7 +198,7 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
 export type BenefitsOn = ReturnType<typeof useBolaBenefits>;
 
 /** One turn's answer: the question, why nothing was read, or what was read. */
-export function BolaBenefitsAnswer({ turn, permissions, on }: { turn: BenefitsTurn; permissions: Permission[]; on: BenefitsOn }) {
+export function BolaBenefitsAnswer({ turn, permissions, on, onReviewed }: { turn: BenefitsTurn; permissions: Permission[]; on: BenefitsOn; onReviewed: () => void }) {
   const { company, kind } = turn;
   if (turn.stage === "ask") return <BolaBenefitsAsk turn={turn} on={on} />;
   if (turn.stage === "other") return <BolaNotBenefits turn={turn} on={on} />;
@@ -206,5 +206,5 @@ export function BolaBenefitsAnswer({ turn, permissions, on }: { turn: BenefitsTu
   if (!company || !kind || !turn.readingId) {
     return <p className="bola-typing" role="status"><span className="visually-hidden">Reading…</span><i /><i /><i /></p>;
   }
-  return <BolaReadingAnswer kind={kind} company={company} readingId={turn.readingId} file={"file" in turn.what ? turn.what.file : undefined} permissions={permissions} />;
+  return <BolaReadingAnswer kind={kind} company={company} readingId={turn.readingId} file={"file" in turn.what ? turn.what.file : undefined} permissions={permissions} onReviewed={onReviewed} />;
 }

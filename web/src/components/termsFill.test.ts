@@ -46,7 +46,7 @@ describe("what Bola read of a client's terms, laid over the form", () => {
     const read = reading({ notes: "Late payment: 1.5% a month." });
     const f = fillTerms(read, saved);
     expect(f.notes).toBe("Exclusive for sales roles.\nLate payment: 1.5% a month.");
-    expect(f.changed.notes).toEqual({ was: "Exclusive for sales roles." });
+    expect(f.changed.notes).toEqual({ was: "Exclusive for sales roles.", added: true });
     expect(fillTerms(read, { ...saved, notes: f.notes }).changed.notes, "read again").toBeUndefined();
     expect(fillTerms(reading({ notes: "x".repeat(1999) }), saved).notes).toHaveLength(2000);
   });

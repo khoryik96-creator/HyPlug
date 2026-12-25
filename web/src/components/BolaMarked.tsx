@@ -8,7 +8,7 @@ export function BolaMarked({ mark, label, children }: { mark: Mark | undefined; 
   return (
     <span className="bola-filled" data-testid={`bola-filled ${label}`}>
       {children}
-      <small className="bola-was"><span className="bola-tag">Bola</span>{mark.was === null ? " New" : <> Was: <s>{mark.was}</s></>}</small>
+      <small className="bola-was"><span className="bola-tag">Bola</span>{mark.added ? " Added under what was there" : mark.was === null ? " New" : <> Was: <s>{mark.was}</s></>}</small>
     </span>
   );
 }

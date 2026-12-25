@@ -47,7 +47,7 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
   // A reading that still waits behind the recruiter's own changes opens next.
   const done = () => { setEditing(false); setTaken(null); setTyped(false); if (offered === taken) clearTerms(companyId); };
   return (
-    <section ref={panel} className="panel" aria-label="Terms of business">
+    <section ref={panel} className="panel terms-panel" aria-label="Terms of business">
       <div className="row spread">
         <h3>Terms of business</h3>
         {canEdit && t && !editing && <IconButton label={t.version === 0 ? "Add terms" : "Edit"} tip={t.version === 0 ? "Add terms" : "Edit terms"}

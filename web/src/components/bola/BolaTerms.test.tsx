@@ -105,7 +105,7 @@ describe("a client's terms of business given to Bola", () => {
     const chat = await openBola(EDITOR, PAGE);
     paste(chat, SHORT_TERMS);
     const ask = await card(chat);
-    fireEvent.click(await button(ask, "They are its benefits"));
+    fireEvent.click(await button(ask, "No, these are its benefits"));
     expect(ask.textContent).toContain("These look like a client's benefits.");
     fireEvent.click(await button(ask, HIS));
     await waitFor(() => { expect(urls()).toEqual([`/v1/companies/${N.id}/benefits/readings`]); });
@@ -144,6 +144,16 @@ describe("a client's terms of business given to Bola", () => {
     await says({ read: terms({ status: "failed", error: "the file has no text in it" }) }, EDITOR, /Bola could not read these terms of business/);
     expect(await says({ enabled: false }, EDITOR, /The AI is off, so Bola cannot read terms of business/)).not.toHaveBeenCalled();
     expect(await says({}, READER, /Your role can't change a client's terms of business, so nothing was read/)).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, Review and save folds the chat, which covers the form there", async () => {
+    serve();
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 520px"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const chat = await openBola(EDITOR, PAGE);
+    drop(chat, fileOf("Northwind TOB.pdf"));
+    fireEvent.click(await button(await card(chat), HIS));
+    fireEvent.click(await within(chat).findByRole("button", { name: "Review and save" }));
+    expect(await within(chat).findByRole("button", { name: "Open the chat" })).toBeTruthy();
   });
 
   it("dropped on the ball: opens the chat with the card", async () => {
