@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.271.2
 
 - Terms of business are read from many more layouts: fee tables in scans, pictures and old Word files, small print in columns, monthly salaries, RM'000 and other countries' figures. "Above RM240,000" now fills in right.
-- Check these now also tells you of two fees for the same salary, salaries with no rate, and fees charged slice by slice, which the form cannot hold as they are.
+- Check these now also tells you of a second fee for the same salary (kept in the remarks), salaries with no rate, a guarantee taken from a refund scale, and fees charged slice by slice, which the form cannot hold as they are.
 
 ## 1.271.1
 

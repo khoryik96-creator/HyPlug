@@ -49,6 +49,7 @@ OTHER_FEES = (
     "Rate {n}: the document has another fee for the same salaries ({fees}). The form takes one, so it is in "
     "the rate's remarks"
 )
+REFUND_SCALE = "The guarantee was taken from the document's refund scale, which ends at {end}: check it"
 GAP = "No rate is for salaries from {low} to below {high}: the document leaves them out"
 BY_SLICE = (
     "Each percentage is charged on its own part of the salary only. The form takes one percentage of the "

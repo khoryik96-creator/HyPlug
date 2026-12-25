@@ -2249,8 +2249,11 @@ for each of their jobs, with **Score fit** / **Score again**.
   is 30 days). Figures are known as Malaysian, Indian (₹25 Lakhs), Indonesian
   (Rp 120.000.000, 17,5%) and European documents write them, and in words. A
   figure that is not in the document is left empty. A percentage in no rate,
-  a missing fee, guarantee or payment (or one found for some rates only), two
-  fees for the same salary, salaries no rate is for, a fee charged slice by
+  a missing fee, guarantee or payment (or one found for some rates only), a
+  guarantee taken from a refund scale (it lasts as long as something is given
+  back), two fees for the same salary (exclusive or not, retained or
+  contingent, by number of hires, paid early: the ordinary one is the rate, the
+  others go in its remarks), salaries no rate is for, a fee charged slice by
   slice, rates by level instead of salary, a date that reads two ways, a scan
   and a document longer than it reads are listed under **Check these**; a
   guarantee longer than the form's 365 days goes in that rate's remarks.

@@ -25,6 +25,7 @@ from .terms_checks import (
     NOT_THERE,
     OTHER_FEES,
     PAYMENT,
+    REFUND_SCALE,
     TOO_LONG,
     TWO_WAYS,
     money,
@@ -34,6 +35,7 @@ from .terms_checks import (
 )
 from .terms_conditions import one_a_salary
 from .terms_figures import dates, figure_in, in_thousands, limits, numbers, two_ways
+from .terms_refunds import DAYS, guarantee
 
 MAX_RATES = 20
 MAX_CHECKS = 12
@@ -42,7 +44,7 @@ NOTES_MAX = 2000
 MOST_DAYS = 365
 MONTHS = 12
 THOUSAND = 1000
-_DAYS = {"day": 1, "week": 7, "month": 30}
+_RATE = ("salaryFrom", "salaryTo", "feePercent", "guarantee", "payment", "remarks")
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _SIGNS = {  # a currency given as the document signs it
     "RM": "MYR", "S$": "SGD", "SG$": "SGD", "US$": "USD", "HK$": "HKD", "A$": "AUD", "AU$": "AUD",
@@ -127,6 +129,9 @@ class _Checker:
         """A band's limit; one more or less than the document's figure is it too: "above 60,000" is from
         60,001."""
         said = _number(v)
+        if said and self.thousands and said not in self.said and said > THOUSAND and said % THOUSAND == 1:
+            # "61 to 120" in thousands, that the AI starts at 60,001; or "above 60"
+            said = said - 1 + THOUSAND if said - 1 + THOUSAND in self.said else said - 1
         if said and said not in self.said and said - 1 in self.under - self.over:
             return said - 1  # "below 60,000", then "60,000 to 100,000" that the AI starts at 60,001
         if said and {said - 1, said + 1} & self.said:
@@ -138,14 +143,14 @@ class _Checker:
             return None
         count = _number(v.get("count"))
         unit = str(v.get("unit") or "days").lower().rstrip("s")
-        if count is None or unit not in _DAYS:
+        if count is None or unit not in DAYS:
             return None
         if count == 0:  # "due upon presentation"; no guarantee is none, not one of 0 days
             return 0 if what == PAYMENT and self.at_once else None
         shown = f"{plain(count)} {unit}{'' if count == 1 else 's'}"
         if self.kept(count, n, what, shown) is None:
             return None
-        days = count * _DAYS[unit]
+        days = count * DAYS[unit]
         if days > MOST_DAYS:
             self.tell(TOO_LONG.format(what=what, n=n, figure=shown, most=MOST_DAYS))
             self.in_remarks[what, n] = f"{what.removeprefix('The ').capitalize()}: {shown}"
@@ -224,9 +229,30 @@ def _lowest_first(raw: dict[str, Any]) -> tuple[Decimal, bool, Decimal]:
     return low or Decimal(0), high is None, high or Decimal(0)
 
 
+def _says(raw: dict[str, Any]) -> bool:
+    """Whether an entry has anything in it: an empty one is not a rate, and is not counted as one."""
+    return any(raw.get(k) is not None for k in _RATE)
+
+
 def _salaries(raw: dict[str, Any]) -> tuple[Decimal | None, Decimal | None, str]:
     per = str(raw.get("salaryPer") or "year").lower()[:5]
     return _number(raw.get("salaryFrom")) or None, _number(raw.get("salaryTo")), per
+
+
+def _by_refund_scale(rates: list[dict[str, Any]], text: str, check: _Checker) -> list[dict[str, Any]]:
+    """The rates with the guarantee the document's refund scale gives, when the AI took one of its steps
+    for the whole, or none."""
+    read: set[int | None] = set()
+    for raw in rates:
+        v = raw.get("guarantee")
+        count = _number(v.get("count")) if isinstance(v, dict) else None
+        unit = str(v.get("unit")).lower().rstrip("s") if isinstance(v, dict) else ""
+        read.add(None if count is None or unit not in DAYS else math.ceil(count * DAYS[unit]))
+    end = guarantee(text, read.pop()) if len(read) == 1 else None
+    if end is None:
+        return rates
+    check.tell(REFUND_SCALE.format(end=f"{end.number} {end.unit}{'' if end.number == 1 else 's'}"))
+    return [{**raw, "guarantee": {"count": end.number, "unit": end.unit}} for raw in rates]
 
 
 def _signed(v: object, text: str, check: _Checker) -> date | None:
@@ -251,9 +277,10 @@ def reading(answer: dict[str, Any], text: str) -> Read:
     out = Read(currency=code if _CURRENCY.match(code) else None)
     check = _Checker(text, out.currency)
     raw = answer.get("rates")
-    given = [r for r in raw if isinstance(r, dict)] if isinstance(raw, list) else []
+    given = [r for r in raw if isinstance(r, dict) and _says(r)] if isinstance(raw, list) else []
     given.sort(key=_lowest_first)  # numbered as the form shows them
-    given, others = one_a_salary(given, _salaries, check.fee)
+    given = _by_refund_scale(given, text, check)
+    given, others = one_a_salary(given, _salaries, check.fee, REMARKS_MAX)
     for n, fees in others.items():
         check.tell(OTHER_FEES.format(n=n, fees=" and ".join(fees)))
     rates = [check.rate(r, n) for n, r in enumerate(given, 1)]

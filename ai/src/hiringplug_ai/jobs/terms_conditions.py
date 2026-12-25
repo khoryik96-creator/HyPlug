@@ -1,8 +1,9 @@
 """Fees for the same salaries that differ by a condition only: exclusive or
-not, how many are hired, paid early (terms_answer.py). The form takes one fee
-a salary, so the ordinary one is the rate and the others go in its remarks.
-Rates told apart by job level or service stay apart: which salary each is for
-is the recruiter's to say. Pure: unit tested.
+not, retained or contingent, how many are hired, paid early
+(terms_answer.py). The form takes one fee a salary, so the ordinary one is the
+rate and the others go in its remarks. Rates told apart by job level or
+service stay apart: which salary each is for is the recruiter's to say. Pure:
+unit tested.
 """
 
 from __future__ import annotations
@@ -10,12 +11,17 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from decimal import Decimal
+from textwrap import shorten
 from typing import Any
+
+from .terms_checks import plain
 
 Raw = dict[str, Any]
 
-_CONDITION = re.compile(
-    r"exclusiv|e[ck]sklusif|\bvolume\b|\bhead\s?counts?\b|\bpaid\b|\bearl(?:y|ier)\b|\bprompt\b|"
+_CONDITION = re.compile(  # not "exclusive of SST", said of any fee
+    r"exclusiv(?:e|ity)\b(?!\s+of\b)|e[ck]sklusif|\bretain(?:ed|er)\b|\bcontingen(?:t|cy)\b|"
+    r"\bvolume\b|\bhead\s?counts?\b|\bif\b[^.\n]{0,40}\b(?:paid|settled)\b[^.,;\n]{0,20}|"
+    r"\bearl(?:y|ier)\s+(?:payment|settlement)|\b(?:paid|settled)\s+early\b|\bprompt\s+payment\b|"
     # "4 to 9 hires", "10+ placements", "the second hire"; not "Executive hires", a level
     r"\d\s*(?:\+|or more|and above|(?:-|\u2013|to)\s*\d+)?\s*"
     r"(?:hires?|placements?|candidates?|positions?|roles?)\b|"
@@ -23,7 +29,8 @@ _CONDITION = re.compile(
     re.IGNORECASE,
 )
 _ORDINARY = re.compile(
-    r"\b(?:non|not|bukan|tidak)[\s-]*(?:an\s+)?(?:exclusiv|e[ck]sklusif)|\b(?:standard|ordinary|normal)\b",
+    r"\b(?:non|not|bukan|tidak)[\s-]*(?:an\s+)?(?:exclusiv|e[ck]sklusif)|\bcontingen(?:t|cy)\b|"
+    r"\b(?:standard|ordinary|normal)\b",
     re.IGNORECASE,
 )
 
@@ -31,6 +38,12 @@ _ORDINARY = re.compile(
 def _remarks(rate: Raw) -> str:
     said = rate.get("remarks")
     return said if isinstance(said, str) else ""
+
+
+def _condition(rate: Raw) -> tuple[bool, tuple[str, ...]] | None:
+    """What a rate depends on, to tell two apart by: "exclusive" and "not exclusive" are two."""
+    said = tuple(m.group(0).lower() for m in _CONDITION.finditer(_remarks(rate)))
+    return (_ORDINARY.search(_remarks(rate)) is not None, said) if said else None
 
 
 def _ordinary(rates: list[Raw]) -> Raw:
@@ -43,24 +56,34 @@ def _ordinary(rates: list[Raw]) -> Raw:
 
 
 def one_a_salary(
-    rates: list[Raw], salaries: Callable[[Raw], object], fee: Callable[[Raw], Decimal | None]
+    rates: list[Raw], salaries: Callable[[Raw], object], fee: Callable[[Raw], Decimal | None], most: int
 ) -> tuple[list[Raw], dict[int, list[str]]]:
     """The rates with fees that differ by a condition put together, in their order, and by the number of
     each such rate (from 1) the other fees now in its remarks. salaries: what a rate's salaries are,
-    alike for two rates of the same; fee: a rate's fee as the document has it, or none."""
+    alike for two rates of the same; fee: a rate's fee as the document has it, or none; most: the letters a
+    rate's remarks hold, shared out so that no fee is cut off."""
     groups: dict[object, list[Raw]] = {}
     for rate in rates:
-        groups.setdefault(salaries(rate), []).append(rate)
+        group = groups.setdefault(salaries(rate), [])
+        if rate not in group:  # an AI may say one twice
+            group.append(rate)
     out: list[Raw] = []
     others: dict[int, list[str]] = {}
     for group in groups.values():
-        under = [r for r in group if _CONDITION.search(_remarks(r))]
-        fees = [fee(r) for r in group]
-        if len(group) == 1 or len(under) < len(group) - 1 or None in fees:
+        told_apart = len({_condition(r) for r in group}) == len(group)  # the same said of each is of none
+        fees = [f for f in map(fee, group) if f is not None]
+        if len(group) == 1 or not told_apart or len(fees) < len(group):
             out += group
             continue
-        main = _ordinary(group)
-        rest = [f"{f:f}%: {_remarks(r)}" for r, f in zip(group, fees, strict=True) if r is not main]
-        out.append({**main, "remarks": "\n".join(filter(None, [_remarks(main), *rest]))})
-        others[len(out)] = [line.partition(":")[0] for line in rest]
+        main, each = _ordinary(group), most // len(group) - 1
+        lines = [
+            shorten(f"{plain(f)}%: {_remarks(r)}", each, placeholder="…")
+            for r, f in zip(group, fees, strict=True)
+            if r is not main
+        ]
+        said = (
+            _remarks(main) if len(_remarks(main)) <= each else shorten(_remarks(main), each, placeholder="…")
+        )
+        out.append({**main, "remarks": "\n".join(filter(None, [said, *lines]))})
+        others[len(out)] = [line.partition(":")[0] for line in lines]
     return out, others

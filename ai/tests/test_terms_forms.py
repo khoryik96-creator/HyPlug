@@ -98,6 +98,11 @@ def monthly(low: object, high: object, fee: object) -> dict[str, Any]:
             [rate(None, 60000, 18), rate(61000, 120000, 20), rate(121000, None, 25)],
             [(None, "61000", "18"), ("61000", "121000", "20"), ("121000", None, "25")],
         ),
+        (  # the AI starts each band 1 above the one before: 60,001 of "61", and of "above 120"
+            "Annual salary (RM'000): up to 60 18%, 61 - 120 20%, above 120 25%",
+            [rate(None, 60000, 18), rate(60001, 120000, 20), rate(120001, None, 25)],
+            [(None, "61000", "18"), ("61000", "121000", "20"), ("121000", None, "25")],
+        ),
         (
             "Sampai dengan Rp 120.000.000 15%\n"
             "Rp 120.000.001 - Rp 300.000.000 17,5%. Di atas Rp 300.000.000 20%",
@@ -175,6 +180,76 @@ def test_fees_that_differ_by_a_condition_are_one_rate() -> None:
     assert [(t["feePercent"], t["remarks"]) for t in got.tiers] == [
         ("20", "1 to 3 hires a year\n18%: 4 to 9 hires a year")
     ]
+
+
+def test_an_entry_said_twice_or_empty_is_no_rate_of_its_own() -> None:
+    empty = {"salaryFrom": None, "salaryTo": None, "salaryPer": "year", "feePercent": None}
+    got = reading({"rates": [empty, rate(None, None, 20), rate(None, None, 20)]}, "The fee is 20%." + SAME)
+    assert [t["feePercent"] for t in got.tiers] == ["20"]
+    assert got.checks == []
+
+
+def test_long_remarks_leave_room_for_the_other_fee() -> None:
+    terms = "Paid when the candidate starts, on the first year's salary. " * 9
+    fees = [
+        rate(None, None, f, remarks=f"{n}: {terms}") for f, n in ((20, "Non-exclusive"), (18, "Exclusive"))
+    ]
+    got = reading({"rates": fees}, "20%, or 18% exclusive." + SAME)
+    assert [t["feePercent"] for t in got.tiers] == ["20"]
+    said = str(got.tiers[0]["remarks"])
+    assert len(said) <= 500
+    assert said.startswith("Non-exclusive: Paid")
+    assert "\n18%: Exclusive: Paid" in said
+
+
+def test_what_is_said_of_any_fee_is_no_condition() -> None:
+    # "Exclusive of SST" and "paid in two parts" made one rate of two levels.
+    for said in ("fee exclusive of SST, paid in two parts", "one replacement, if the invoice was paid"):
+        levels = [rate(None, None, f, remarks=f"{n}: {said}") for f, n in ((18, "Executive"), (25, "Head"))]
+        got = reading({"rates": levels}, "Executive 18%, Head 25%." + SAME)
+        assert [t["feePercent"] for t in got.tiers] == ["18", "25"]
+    early = [rate(None, None, f, remarks=f"If paid within {n} days") for f, n in ((20, 30), (18, 7))]
+    got = reading({"rates": early}, "20% paid within 30 days, 18% within 7 days." + SAME)
+    assert [t["feePercent"] for t in got.tiers] == ["20"]
+    searches = [rate(None, None, 13, remarks="Retained"), rate(None, None, 15, remarks="Contingent")]
+    got = reading({"rates": searches}, "Retained 13%, contingent 15%." + SAME)
+    assert [(t["feePercent"], t["remarks"]) for t in got.tiers] == [("15", "Contingent\n13%: Retained")]
+
+
+REFUNDS = {
+    "table": "Rebate\nWeeks worked | Rebate\nLess than 4 | 80%\n4 to 8 | 40%\n8 to 12 | 15%\nOver 12 | 0%",
+    "week by week": "Credit note\nWeek 4 | 87.5%\nWeek 8 | 50%\nWeek 12 | 12.5%\nWeek 13 or more | 0%",
+    "sentence": "The Agency refunds 80% within 4 weeks, 40% within 8 weeks and 15% within 12 weeks.",
+    "days and weeks": "If they leave: up to 28 days: 80%; 5-8 weeks: 40%; 9 to 12 weeks: 15%",
+    "Malay": "Bayaran balik\nMinggu 1-4: 80%\nMinggu 5-8: 40%\nMinggu 9-12: 15 peratus",
+}
+
+
+@pytest.mark.parametrize("said", REFUNDS.values(), ids=REFUNDS)
+@pytest.mark.parametrize("read", [4, 8, None])
+def test_the_guarantee_lasts_as_long_as_the_refund_scale(said: str, read: int | None) -> None:
+    # The AI took a step in the middle for the whole guarantee, and nobody was told.
+    raw = rate(None, None, 20, guarantee={"count": read, "unit": "weeks"} if read else None)
+    got = reading({"rates": [raw]}, f"The fee is 20%, due in 30 days.\n{said}\n")
+    assert [t["guaranteeDays"] for t in got.tiers] == [84]
+    assert "refund scale, which ends at 12 weeks: check it" in "\n".join(got.checks)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Guarantee 60 days. Discount: 5% if paid within 7 days, 3% within 14 days",
+        "Guarantee\nUp to RM60,000 | 25% | 60 days\nUp to RM90,000 | 20% | 90 days",
+        "Guarantee 60 days. Refund: 80% within 30 days, 40% within 60 days, 10% after 60 days",
+        "Guarantee 60 days. Refund: 80% within 30 days, 40% within 60 days",
+        "Guarantee 60 days. 50% of the fee is refunded within 90 days",
+    ],
+)
+def test_a_guarantee_the_document_says_stands(said: str) -> None:
+    raw = rate(None, None, 20, guarantee=days(60))
+    got = reading({"rates": [raw]}, f"The fee is 20%, due in 30 days.\n{said}\n")
+    assert [t["guaranteeDays"] for t in got.tiers] == [60]
+    assert "refund scale" not in "\n".join(got.checks)
 
 
 def test_levels_and_fees_the_document_does_not_say_stay_apart() -> None:
