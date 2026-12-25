@@ -12,6 +12,8 @@ import { emailTemplatesKey } from "../../api/keys";
 import { EditIcon, IconButton, IconLink, PlusIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { plainToHtml, valuesToTokens } from "../clientEmail/richText";
+import { TemplateOptions } from "../clientEmail/TemplateOptions";
+import { mayChangeTemplate } from "../clientEmail/templateRights";
 import { useBanners } from "../clientEmail/useBanners";
 import { useFieldValues } from "../clientEmail/useFieldValues";
 import { ownPart, withTemplate } from "./outlookSignature";
@@ -73,6 +75,7 @@ export function OutlookComposeTools({ data, html, subject, permissions, onInsert
   const [picked, setPicked] = useState("");
   const [name, setName] = useState("");
   const selected = data.templates.find((t) => t.id === picked);
+  const mayChange = mayChangeTemplate(selected, { manage: canManage, create: permissions.includes("emails.templates:create") });
   const [saving, setSaving] = useState(false); // Save as template's name, open
   // Picked: put in at once, as in HyPlug's own email (1.133.0), before the quoted message.
   const choose = (id: string) => {
@@ -104,22 +107,22 @@ export function OutlookComposeTools({ data, html, subject, permissions, onInsert
         <label className="field">Template
           <select value={picked} onChange={(e) => { choose(e.target.value); }}>
             <option value="">No template</option>
-            {data.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <TemplateOptions items={data.templates} />
           </select>
         </label>
         {canCreate && <IconButton label="Save as template" icon={<PlusIcon />} className="icon-outline template-icon" pressed={saving} onClick={() => { setSaving(!saving); save.reset(); }} />}
-        {canManage && <IconLink label="Edit templates" icon={<EditIcon />} href="#/email-templates" />}
+        {canCreate && <IconLink label="Edit templates" icon={<EditIcon />} href="#/email-templates" />}
       </div>
       {canCreate && saving && (
         <div className="outlook-template-save">
           <div className="row">
             <input aria-label="Template name" placeholder="Template name" value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} />
-            {canManage && selected && <button type="button" disabled={!name.trim() || save.isPending} onClick={() => { save.mutate(false); }}>Save changes to “{selected.name}”</button>}
+            {selected && mayChange && <button type="button" disabled={!name.trim() || save.isPending} onClick={() => { save.mutate(false); }}>Save changes to “{selected.name}”</button>}
             <button type="button" disabled={!name.trim() || save.isPending} onClick={() => { save.mutate(true); }}>Save as new template</button>
-            {canManage && selected && <IconButton label="Delete template" icon={<TrashIcon />} className="icon-outline" danger disabled={remove.isPending}
+            {selected && mayChange && <IconButton label="Delete template" icon={<TrashIcon />} className="icon-outline" danger disabled={remove.isPending}
               onClick={() => { if (window.confirm(`Delete the template "${selected.name}"?`)) remove.mutate(selected.id); }} />}
           </div>
-          {save.isSuccess && <p className="small muted" role="status">Saved “{save.data.name}”: what you wrote, without the quoted message or your signature.</p>}
+          {save.isSuccess && <p className="small muted" role="status">Saved “{save.data.name}”: what you wrote, without the quoted message or your signature. {save.data.shared ? "Everyone in the company sees it." : "Only you see it."}</p>}
         </div>
       )}
       <UnfilledFields html={html} subject={subject} fields={data.fields} />

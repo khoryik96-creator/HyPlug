@@ -1427,6 +1427,7 @@ type EmailTemplate struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	BodyHtml  *string
+	OwnedBy   *string
 }
 
 type ExchangeRate struct {

@@ -1,29 +1,36 @@
 -- Queries owned by the emails module. Run inside a tenant-scoped transaction.
 
+-- Email templates are the company's (owned_by is empty) or one person's own:
+-- the database shows and changes only the company's and the asker's (its
+-- own_or_company policy), so these need no other filter. Of two with one name
+-- the asker's own comes first.
 -- name: ListTemplates :many
-SELECT * FROM email_template ORDER BY lower(name) LIMIT 200;
+SELECT * FROM email_template ORDER BY lower(name), owned_by NULLS LAST LIMIT 400;
 
 -- name: GetTemplate :one
 SELECT * FROM email_template WHERE id = @id;
 
 -- name: InsertTemplate :one
-INSERT INTO email_template (tenant_id, name, subject, body, body_html, created_by)
-VALUES (app_current_tenant(), @name, @subject, @body, sqlc.narg(body_html), app_current_user())
+INSERT INTO email_template (tenant_id, name, subject, body, body_html, created_by, owned_by)
+VALUES (app_current_tenant(), @name, @subject, @body, sqlc.narg(body_html), app_current_user(),
+        CASE WHEN @shared::boolean THEN NULL ELSE app_current_user() END)
 RETURNING *;
 
 -- name: DeleteTemplate :execrows
 DELETE FROM email_template WHERE id = @id;
 
--- The starter templates, added the first time a company opens its templates
--- (two people opening them at once add them once).
+-- The starter templates, the company's: added the first time someone with no
+-- templates to see opens them (two people opening them at once add them once).
 -- name: SeedTemplate :exec
 INSERT INTO email_template (tenant_id, name, subject, body, created_by)
 VALUES (app_current_tenant(), @name, @subject, @body, app_current_user())
 ON CONFLICT DO NOTHING;
 
 -- Optimistic concurrency: no row returned = stale version (or not found).
+-- One made one's own (shared false) goes to who changes it.
 -- name: UpdateTemplate :one
 UPDATE email_template SET name = @name, subject = @subject, body = @body, body_html = sqlc.narg(body_html),
+  owned_by = CASE WHEN @shared::boolean THEN NULL ELSE app_current_user() END,
   version = version + 1, updated_at = now()
 WHERE id = @id AND version = @expected_version
 RETURNING *;

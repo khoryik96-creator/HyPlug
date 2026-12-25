@@ -5812,6 +5812,12 @@ class EmailTemplate(BaseModel):
     id: EmailTemplateId
     version: int
     name: str
+    shared: Annotated[
+        bool,
+        Field(
+            description="One of the company's, which everyone sees (Settings, Email templates); false: your own, which only you see."
+        ),
+    ]
     subject: str
     body: Annotated[
         str,
@@ -5843,6 +5849,12 @@ class EmailTemplateInput(BaseModel):
     subject: Annotated[str, Field(max_length=200, min_length=1)]
     body: Annotated[str | None, Field(max_length=20000)] = None
     bodyHtml: Annotated[str | None, Field(max_length=100000)] = None
+    shared: Annotated[
+        bool | None,
+        Field(
+            description="For everyone in the company (needs emails.templates:manage). Left out or false: your own, which only you see."
+        ),
+    ] = None
 
 
 class EmailTemplateUpdate(BaseModel):
@@ -5854,6 +5866,10 @@ class EmailTemplateUpdate(BaseModel):
     subject: Annotated[str, Field(max_length=200, min_length=1)]
     body: Annotated[str | None, Field(max_length=20000)] = None
     bodyHtml: Annotated[str | None, Field(max_length=100000)] = None
+    shared: Annotated[
+        bool | None,
+        Field(description="Make it the company's (true) or your own (false). Left out: as it is."),
+    ] = None
 
 
 class EmailDraft(BaseModel):

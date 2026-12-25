@@ -14,6 +14,7 @@ import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey } from "../api/
 import { Attachments, useEmailAttach } from "./clientEmail/Attachments";
 import { RichEditor } from "./clientEmail/RichEditor";
 import { plainToHtml, withoutCaretMarks } from "./clientEmail/richText";
+import { TemplateOptions } from "./clientEmail/TemplateOptions";
 import { useBanners } from "./clientEmail/useBanners";
 import { filledIn } from "../requiredFields";
 import { ErrorMessage } from "./ErrorMessage";
@@ -100,7 +101,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
         <label className="row grow">Template
           <select value={picked} onChange={(e) => { setPicked(e.target.value); }}>
             <option value="">No template</option>
-            {templates.data?.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <TemplateOptions items={templates.data?.items} />
           </select>
         </label>
         <button type="button" disabled={!selected} onClick={() => {

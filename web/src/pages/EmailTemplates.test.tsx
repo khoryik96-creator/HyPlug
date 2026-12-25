@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const template = {
-  id: "etpl_1", version: 2, name: "Submit to client", subject: "Candidate for you", body: "Hi\nSalary: [Expected salary]",
+  id: "etpl_1", version: 2, name: "Submit to client", subject: "Candidate for you", body: "Hi\nSalary: [Expected salary]", shared: true,
   bodyHtml: "<p>Hi <b>there</b></p><p>Salary: [Expected salary]</p>", createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
 };
 const fields = [
@@ -63,6 +63,52 @@ describe("email templates", () => {
     await screen.findByRole("region", { name: "Submit to client" });
     expect(screen.queryByRole("button", { name: /^Change/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add template" })).toBeNull();
+  });
+
+  const own = { ...template, id: "etpl_2", name: "Quick hello", subject: "Hello", shared: false };
+  const readsBoth = () => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/email-templates" ? { items: [own, template], fields, placeholders: [] } : { items: [] },
+  ))) as never);
+
+  it("are one's own, and the company's: a recruiter changes theirs and adds for themselves (1.269.0)", async () => {
+    readsBoth();
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(own));
+    renderWithClient(<EmailTemplates canManage={false} canCreate />);
+    const mine = await screen.findByRole("region", { name: "Your own templates" });
+    expect(mine.textContent).toContain("Only you see these");
+    expect(within(mine).getByRole("region", { name: "Quick hello" })).toBeTruthy();
+    const company = screen.getByRole("region", { name: "Company templates" });
+    expect(within(company).getByRole("region", { name: "Submit to client" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Change / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Change Quick hello"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add template" }));
+    expect(screen.queryByRole("group", { name: "Who sees it" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Mine" } });
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hi" } });
+    const box = screen.getByRole("textbox", { name: "Message" });
+    box.innerHTML = "<p>Hi</p>";
+    fireEvent.input(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toMatchObject({ name: "Mine", shared: false });
+  });
+
+  it("added in Settings by those who change the company's are everyone's, unless they say only theirs (1.269.0)", async () => {
+    readsBoth();
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(template));
+    renderWithClient(<EmailTemplates canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add template" }));
+    const who = screen.getByRole("group", { name: "Who sees it" });
+    expect(within(who).getByRole<HTMLInputElement>("radio", { name: "Everyone in the company" }).checked).toBe(true);
+    expect(within(who).queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Change Submit to client" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Only me" }));
+    expect(screen.getByRole("status").textContent).toContain("Your colleagues will no longer have this template");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(sentBody(put)).toMatchObject({ version: 2, shared: false });
   });
 
   it("show a candidate's values for the fields while the template is written, keeping the fields", async () => {

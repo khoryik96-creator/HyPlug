@@ -1762,6 +1762,12 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .whatsapp-pane .whatsapp-template { border-top: 1px solid var(--line); padding-top: 0.6rem; }
 .whatsapp-pane .whatsapp-bubble { margin-top: 0.35rem; font-size: 0.9rem; }
 .whatsapp-template h3 { margin: 0; }
+.template-group > h3 { margin: 1.4rem 0 0; }
+.template-group > h3 + p { margin: 0.15rem 0 0.6rem; }
+.template-who { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; }
+.template-who legend { margin-bottom: 0.25rem; }
+.template-who label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.template-who input { width: auto; margin: 0; }
 .whatsapp-bubble { white-space: pre-wrap; background: #e7f8ee; border-radius: 0.75rem 0.75rem 0.75rem 0.2rem; padding: 0.6rem 0.8rem; margin: 0.5rem 0 0; max-width: 40rem; }
 
 /* Phones: the candidate, company and contact lists as cards (name first,

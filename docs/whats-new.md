@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.269.0
+- Email templates: you see your own and the company's, no longer your colleagues'. Save one while writing an email and it is yours alone.
+- Admins make company templates in Settings › Email templates, for everyone or only for themselves. Check there that the templates you share are under Company templates.
+
 ## 1.268.0
 - Bola does more. Say "dance". Ask it for help from its own tab while you edit a formatted CV. And ask "how do I…" for 70 more things: three ways to source, uploading benefits, industry tags, making calls, update calls, reference checks and more.
 - Jobs have a Rejected button beside each candidate, with Undo. The AI assistant tab is gone: with a candidate or a job open, Bola has Catch me up and Gaps and red flags.

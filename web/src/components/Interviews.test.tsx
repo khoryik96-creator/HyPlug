@@ -47,7 +47,7 @@ const readsWithOutlook = (teamsAvailable = true) =>
     if (path === "/v1/calendar/events") return Promise.resolve(ok({ items: [], connection: connected }));
     if (path === "/v1/email-signature") return Promise.resolve(ok({ bodyHtml: "<p>Best, Demo</p>", version: 1 }));
     if (path === "/v1/email-templates") return Promise.resolve(ok({ fields: [], placeholders: [], items: [
-      { id: "etp_1", version: 1, name: "Interview invitation", subject: "Interview for {{job.title}}", body: "Hi", bodyHtml: null, createdAt: "", updatedAt: "" },
+      { id: "etp_1", version: 1, name: "Interview invitation", subject: "Interview for {{job.title}}", body: "Hi", bodyHtml: null, shared: true, createdAt: "", updatedAt: "" },
       { id: "etp_2", version: 1, name: "Offer chat", subject: "Your offer", body: "We can offer {{candidate.expectedSalary}}", bodyHtml: null, createdAt: "", updatedAt: "" },
     ] }));
     if (path === "/v1/users") return Promise.resolve(ok({ items: [{ id: me.user.id, name: "Demo", role: "recruiter", canInterview: true }, { id: "usr_2", name: "Aina", role: "hiring_manager", canInterview: true }] }));

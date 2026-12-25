@@ -19,7 +19,7 @@ func TestEmailingAClientsContact(t *testing.T) {
 	company := a.createCompany(recruiter, map[string]any{"name": "Contoh Berhad"})
 	hr := a.createContact(recruiter, map[string]any{"companyId": company.Id, "firstName": "Aisyah", "lastName": "Rahman", "email": "aisyah@contoh.test"})
 
-	res := a.request(http.MethodPost, "/v1/email-templates", admin, map[string]any{
+	res := a.request(http.MethodPost, "/v1/email-templates", admin, map[string]any{"shared": true,
 		"name": "Catch-up", "subject": "[Client company]: catching up", "bodyHtml": "<p>Dear [First name],</p><p>[Your name], [Agency]</p>",
 	})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)

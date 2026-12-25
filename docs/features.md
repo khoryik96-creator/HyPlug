@@ -1521,7 +1521,7 @@ too. Bola opens pages, tabs, menus and forms by itself; **what sends, saves,
 formats or deletes it only points at** (a test holds the tutorials to it, and
 `pressable` in `findTarget.ts` refuses any button that sends a form: "Add job"
 opens the form, and in the open form another "Add job" makes the job).
-Two kinds: 158 **written tutorials** (`toursCvs.ts`: a CV and files;
+Two kinds: 159 **written tutorials** (`toursCvs.ts`: a CV and files;
 `toursCandidates.ts`: a candidate's page; `toursCalls.ts`: calls, recordings
 and notes; `toursFields.ts`: each detail of a candidate, company or contact
 ("how do I change industry tagging"); `toursFind.ts`: search, the three ways to
@@ -3183,12 +3183,22 @@ the ad you are viewing, and AI-suggested titles.
   the subject or the message, wherever the cursor last was (templates and
   both composers); a template's fields show the candidate's values in the
   subject as in the message.
-- **Who changes templates** ✅: changing and deleting the company's email
-  templates is for owners and admins (`emails.templates:manage`; WhatsApp
-  templates are each person's own, see WhatsApp); anyone who
-  writes emails may add new ones (`emails.templates:create`), e.g. **Save as
-  a new template** under an email being written (its values go back in as
-  fields, so a template never keeps a candidate's details).
+- **Your own templates, and the company's** ✅ (1.269.0): everyone who writes
+  emails sees the **company templates** and **their own**, never a
+  colleague's, owners and admins included (row-level security on
+  `email_template`: `owned_by` is empty for the company's; someone else's is
+  not found). A template saved while writing an email (**+** beside Template:
+  its values go back in as fields, so it never keeps a candidate's details)
+  is one's own, and one's own are changed and deleted by whoever has
+  `emails.templates:create`. The company's are added, changed and deleted in
+  Settings › Email templates by owners and admins
+  (`emails.templates:manage`), who choose **Who sees it**: Everyone in the
+  company (a new one there starts so) or Only me; either can be changed
+  later. Template pickers list **Your own** apart from **The company's**, and
+  two people may use the same name (one's own comes first). Templates saved
+  before 1.269.0: the starters, those an owner or admin added or changed, and
+  those of people who have left stayed the company's; the rest went to who
+  saved them (migration 00357; none was deleted).
 - **Email the client** ✅ (CV Studio's composer): **Email client** on any
   candidate on a job (the job's board, or the candidate's job list) opens a
   composer addressed to the job's hiring contact, from you (replies come to
@@ -5793,7 +5803,7 @@ only they see it, use it, change it and delete it, owners and admins included
 (row-level security on `whatsapp_template`; someone else's is not found), and
 two people may use the same name. Everyone gets the three starters as their
 own the first time they open the list (and again if they have none left).
-Email templates stay the company's. Salary fields are never filled. "Open in WhatsApp" opens the
+Email templates are the company's or one's own (Email). Salary fields are never filled. "Open in WhatsApp" opens the
 recruiter's own WhatsApp (app or web, a wa.me chat link) with the message
 typed in (a blank message just opens the chat, 1.41.0), and keeps it on their
 timeline as a **WhatsApp** note. In the window (1.42.0): **Insert field** puts

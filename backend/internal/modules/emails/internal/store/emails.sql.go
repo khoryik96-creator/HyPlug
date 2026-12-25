@@ -627,7 +627,7 @@ func (q *Queries) GetEmailSignature(ctx context.Context) (EmailSignature, error)
 }
 
 const getTemplate = `-- name: GetTemplate :one
-SELECT id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html FROM email_template WHERE id = $1
+SELECT id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html, owned_by FROM email_template WHERE id = $1
 `
 
 func (q *Queries) GetTemplate(ctx context.Context, id string) (EmailTemplate, error) {
@@ -644,6 +644,7 @@ func (q *Queries) GetTemplate(ctx context.Context, id string) (EmailTemplate, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.BodyHtml,
+		&i.OwnedBy,
 	)
 	return i, err
 }
@@ -848,9 +849,10 @@ func (q *Queries) InsertEmailCandidate(ctx context.Context, arg InsertEmailCandi
 }
 
 const insertTemplate = `-- name: InsertTemplate :one
-INSERT INTO email_template (tenant_id, name, subject, body, body_html, created_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4, app_current_user())
-RETURNING id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html
+INSERT INTO email_template (tenant_id, name, subject, body, body_html, created_by, owned_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, app_current_user(),
+        CASE WHEN $5::boolean THEN NULL ELSE app_current_user() END)
+RETURNING id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html, owned_by
 `
 
 type InsertTemplateParams struct {
@@ -858,6 +860,7 @@ type InsertTemplateParams struct {
 	Subject  string
 	Body     string
 	BodyHtml *string
+	Shared   bool
 }
 
 func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) (EmailTemplate, error) {
@@ -866,6 +869,7 @@ func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) 
 		arg.Subject,
 		arg.Body,
 		arg.BodyHtml,
+		arg.Shared,
 	)
 	var i EmailTemplate
 	err := row.Scan(
@@ -879,6 +883,7 @@ func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.BodyHtml,
+		&i.OwnedBy,
 	)
 	return i, err
 }
@@ -1060,10 +1065,14 @@ func (q *Queries) ListContactEmails(ctx context.Context, contactID *string) ([]E
 
 const listTemplates = `-- name: ListTemplates :many
 
-SELECT id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html FROM email_template ORDER BY lower(name) LIMIT 200
+SELECT id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html, owned_by FROM email_template ORDER BY lower(name), owned_by NULLS LAST LIMIT 400
 `
 
 // Queries owned by the emails module. Run inside a tenant-scoped transaction.
+// Email templates are the company's (owned_by is empty) or one person's own:
+// the database shows and changes only the company's and the asker's (its
+// own_or_company policy), so these need no other filter. Of two with one name
+// the asker's own comes first.
 func (q *Queries) ListTemplates(ctx context.Context) ([]EmailTemplate, error) {
 	rows, err := q.db.Query(ctx, listTemplates)
 	if err != nil {
@@ -1084,6 +1093,7 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]EmailTemplate, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.BodyHtml,
+			&i.OwnedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1619,8 +1629,8 @@ type SeedTemplateParams struct {
 	Body    string
 }
 
-// The starter templates, added the first time a company opens its templates
-// (two people opening them at once add them once).
+// The starter templates, the company's: added the first time someone with no
+// templates to see opens them (two people opening them at once add them once).
 func (q *Queries) SeedTemplate(ctx context.Context, arg SeedTemplateParams) error {
 	_, err := q.db.Exec(ctx, seedTemplate, arg.Name, arg.Subject, arg.Body)
 	return err
@@ -1724,9 +1734,10 @@ func (q *Queries) UpdateQueuedReminderBody(ctx context.Context, arg UpdateQueued
 
 const updateTemplate = `-- name: UpdateTemplate :one
 UPDATE email_template SET name = $1, subject = $2, body = $3, body_html = $4,
+  owned_by = CASE WHEN $5::boolean THEN NULL ELSE app_current_user() END,
   version = version + 1, updated_at = now()
-WHERE id = $5 AND version = $6
-RETURNING id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html
+WHERE id = $6 AND version = $7
+RETURNING id, tenant_id, version, name, subject, body, created_by, created_at, updated_at, body_html, owned_by
 `
 
 type UpdateTemplateParams struct {
@@ -1734,17 +1745,20 @@ type UpdateTemplateParams struct {
 	Subject         string
 	Body            string
 	BodyHtml        *string
+	Shared          bool
 	ID              string
 	ExpectedVersion int32
 }
 
 // Optimistic concurrency: no row returned = stale version (or not found).
+// One made one's own (shared false) goes to who changes it.
 func (q *Queries) UpdateTemplate(ctx context.Context, arg UpdateTemplateParams) (EmailTemplate, error) {
 	row := q.db.QueryRow(ctx, updateTemplate,
 		arg.Name,
 		arg.Subject,
 		arg.Body,
 		arg.BodyHtml,
+		arg.Shared,
 		arg.ID,
 		arg.ExpectedVersion,
 	)
@@ -1760,6 +1774,7 @@ func (q *Queries) UpdateTemplate(ctx context.Context, arg UpdateTemplateParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.BodyHtml,
+		&i.OwnedBy,
 	)
 	return i, err
 }

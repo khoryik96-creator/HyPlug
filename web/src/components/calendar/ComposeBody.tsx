@@ -2,9 +2,9 @@
 // editor's toolbar), the person's signature, and, for an interview, an email
 // template filled from the candidate and the interview.
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
-import { api, type Schemas, unwrap } from "../../api/client";
+import { api, unwrap } from "../../api/client";
 import { emailTemplatesKey } from "../../api/keys";
 import { RichEditor } from "../clientEmail/RichEditor";
 import { useBanners } from "../clientEmail/useBanners";
@@ -109,6 +109,7 @@ export function TemplatePicker({ candidateId, applicationId, words, onPick }: {
   const [open, setOpen] = useState(false);
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")), enabled: open });
   const offered = (templates.data?.items ?? []).filter((t) => !SALARY.test(`${t.subject} ${t.body} ${t.bodyHtml ?? ""}`));
+  const own = offered.filter((t) => !t.shared); // the person's own, apart from the company's (1.269.0)
   const draft = useMutation({
     mutationFn: async (templateId: string) => unwrap(await api.POST("/v1/email-drafts", {
       // Without the interview: its time and place come from the composer, as they are now, and are marked.
@@ -132,8 +133,13 @@ export function TemplatePicker({ candidateId, applicationId, words, onPick }: {
           {templates.isPending && <span className="muted small">Loading…</span>}
           {templates.isError && <span className="error small">Templates could not be loaded.</span>}
           {templates.isSuccess && offered.length === 0 && <span className="muted small">No templates yet (Settings &gt; Email templates).</span>}
-          {offered.map((t: Schemas["EmailTemplate"]) => (
-            <button key={t.id} type="button" role="menuitem" disabled={draft.isPending} onClick={() => { draft.mutate(t.id); }}>{t.name}</button>
+          {[{ label: "Your own", list: own }, { label: "The company\u2019s", list: offered.filter((t) => t.shared) }].map((g) => g.list.length > 0 && (
+            <Fragment key={g.label}>
+              {own.length > 0 && <span className="muted small">{g.label}</span>}
+              {g.list.map((t) => (
+                <button key={t.id} type="button" role="menuitem" disabled={draft.isPending} onClick={() => { draft.mutate(t.id); }}>{t.name}</button>
+              ))}
+            </Fragment>
           ))}
           {draft.isError && <span className="error small">The template could not be filled.</span>}
         </span>

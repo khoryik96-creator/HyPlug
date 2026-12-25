@@ -29,6 +29,15 @@ export const WORK_TOURS: readonly WrittenTour[] = [
       { say: "Once the draft is saved, files and a time to send it are at the bottom of it. Emails waiting to go are under Scheduled." }],
   },
   {
+    id: "email-template", title: "Save an email template", on: "#/email-templates", needs: ["emails.templates:create"],
+    words: [["add", "create", "make", "new", "save", "keep", "change", "edit", "update", "delete", "remove", "share", "own", "personal"], ["email", "emails", "mail", "emel"], ["template", "templates"]],
+    not: ["whatsapp", "cv", "benefit", "benefits", "terms", "invoice", "stage", "stages", "field", "fields"],
+    steps: [
+      { at: { role: "button", name: "Add template" }, maybe: true, say: "Add one here: a name, a subject and the message. Insert field puts in things such as their first name." },
+      { say: "Your own templates are seen by you alone. Company templates are everyone's, and those who may change them pick who sees each one." },
+      { say: "While you write an email, the plus beside Template keeps what you wrote as your own template. The pencil here changes one." }],
+  },
+  {
     id: "add-to-job", title: "Put a candidate on a job", on: "job", needs: ["pipeline:update"],
     words: [["add", "put", "shortlist", "submit", "attach", "assign", "tag", "tambah"], ["candidate", "candidates", "someone", "calon", "person"], ["job", "jobs", "pipeline", "role", "vacancy", "kerja"]], not: ["client", "reject"],
     steps: [

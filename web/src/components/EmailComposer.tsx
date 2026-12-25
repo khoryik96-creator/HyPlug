@@ -17,6 +17,7 @@ import { RichEditor } from "./clientEmail/RichEditor";
 import { unsigned, useStartSigned, withUnsigned } from "./clientEmail/useStartSigned";
 import { hasSignature } from "./outlook/outlookSignature";
 import { SaveAsTemplate } from "./clientEmail/SaveAsTemplate";
+import { TemplateOptions } from "./clientEmail/TemplateOptions";
 import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, withoutCaretMarks } from "./clientEmail/richText";
 import { useBanners } from "./clientEmail/useBanners";
 import { useFieldValues } from "./clientEmail/useFieldValues";
@@ -51,7 +52,7 @@ type Props = {
   /** Called once it is sent (before onDone), e.g. to put a Today row off. */
   onSent?: () => void;
   canManageTemplates: boolean;
-  /** The sender may save the email as a new template (emails.templates:create). */
+  /** The sender may save the email as a template of their own, and change those (emails.templates:create). */
   canCreateTemplates?: boolean;
   /** The sender may put a booking link in (scheduling:use). */
   canBook?: boolean;
@@ -235,7 +236,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
         <label className="field">Template
           <select value={form.templateId} onChange={(e) => { pick(e.target.value); }}>
             <option value="">No template</option>
-            {templates.data?.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <TemplateOptions items={templates.data?.items} />
           </select>
         </label>
         {/* One job: it is the one (no choice to make, 1.133.0); several: which one. */}
@@ -248,7 +249,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
           </label>
         )}
         {canCreateTemplates && <SaveAsTemplate subject={subject} html={html} values={values} />}
-        {canManageTemplates && <IconLink label="Edit templates" icon={<EditIcon />} href="#/email-templates" />}
+        {(canManageTemplates || canCreateTemplates) && <IconLink label="Edit templates" icon={<EditIcon />} href="#/email-templates" />}
       </div>
       <EmailRecipients to={form.to} cc={form.cc} bcc={form.bcc} errors={errors}
         onChange={(field, value) => { setForm((current) => ({ ...current, [field]: value })); }}/>

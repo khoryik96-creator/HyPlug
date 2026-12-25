@@ -3608,10 +3608,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The company's email templates (starter templates are added the first time) */
+        /**
+         * The company's email templates and your own (starter templates are added the first time)
+         * @description The company's (shared) are seen by everyone who writes emails; your own by you alone, owners and admins included. Of two with one name, yours comes first.
+         */
         get: operations["listEmailTemplates"];
         put?: never;
-        /** Add a template */
+        /**
+         * Add a template of your own, or the company's (shared)
+         * @description shared needs emails.templates:manage.
+         */
         post: operations["createEmailTemplate"];
         delete?: never;
         options?: never;
@@ -3629,10 +3635,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a template */
+        /**
+         * Change a template
+         * @description Your own needs emails.templates:create; the company's (shared), emails.templates:manage. Someone else's own is not found.
+         */
         put: operations["updateEmailTemplate"];
         post?: never;
-        /** Delete a template */
+        /**
+         * Delete a template
+         * @description Your own needs emails.templates:create; the company's (shared), emails.templates:manage. Someone else's own is not found.
+         */
         delete: operations["deleteEmailTemplate"];
         options?: never;
         head?: never;
@@ -14165,6 +14177,8 @@ export interface components {
             id: components["schemas"]["EmailTemplateId"];
             version: number;
             name: string;
+            /** @description One of the company's, which everyone sees (Settings, Email templates); false: your own, which only you see. */
+            shared: boolean;
             subject: string;
             /** @description Plain text with placeholders such as {{candidate.firstName}}; see GET /v1/email-templates for the list in `placeholders`. */
             body: string;
@@ -14188,6 +14202,8 @@ export interface components {
             subject: string;
             body?: string;
             bodyHtml?: string;
+            /** @description For everyone in the company (needs emails.templates:manage). Left out or false: your own, which only you see. */
+            shared?: boolean;
         };
         /** @description Give body (plain text), bodyHtml (formatted), or both. */
         EmailTemplateUpdate: {
@@ -14196,6 +14212,8 @@ export interface components {
             subject: string;
             body?: string;
             bodyHtml?: string;
+            /** @description Make it the company's (true) or your own (false). Left out: as it is. */
+            shared?: boolean;
         };
         /** @description For a candidate (candidateId) or one of a client's contacts (contactId). */
         EmailDraftRequest: {

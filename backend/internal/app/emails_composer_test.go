@@ -193,10 +193,8 @@ func TestSendingACandidateToTheClient(t *testing.T) {
 		a.request(http.MethodGet, "/v1/email-templates", recruiter, nil).JSON(&list)
 		assert.Equal(t, "[Expected salary]", list.Fields[4].Token)
 		assert.True(t, list.Fields[4].Salary)
-		assert.Equal(t, http.StatusForbidden, a.request(http.MethodDelete, "/v1/email-templates/"+tpl.Id, recruiter, nil).Status,
-			"recruiters add templates; deleting them is for admins")
-		assert.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/email-templates/"+tpl.Id, admin, nil).Status)
-		assert.Equal(t, http.StatusNotFound, a.request(http.MethodDelete, "/v1/email-templates/"+tpl.Id, admin, nil).Status)
+		assert.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/email-templates/"+tpl.Id, recruiter, nil).Status, "their own")
+		assert.Equal(t, http.StatusNotFound, a.request(http.MethodDelete, "/v1/email-templates/"+tpl.Id, recruiter, nil).Status)
 	})
 
 	t.Run("an upload goes with one email, even when two are sent at the same moment", func(t *testing.T) {

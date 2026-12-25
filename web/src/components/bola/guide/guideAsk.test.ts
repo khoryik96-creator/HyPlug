@@ -79,6 +79,7 @@ describe("what a question asks to be shown", () => {
     ["how do I change the notice period", "field-notice"], ["how do I change a phone number", "field-phone"], ["how do I change nationality", "field-nationality"], ["how do I mark a candidate as not looking", "candidate-status"],
     ["how do I reject a candidate", "reject-candidate"], ["how do I bulk reject candidates", "move-many"], ["how do I undo a rejection", "undo-reject"], ["how do I withdraw a candidate", "move-candidate"],
     ["how do I add a pipeline stage", "place #/settings/stages"], ["how do I submit a candidate", "email-client"], ["how do I share a cv", "email-client"], ["how do I send a mass email", "many-candidates"],
+    ["how do I save an email template", "email-template"], ["how to create a new email template", "email-template"], ["how do I make my own email templates", "email-template"], ["how do I edit an email template", "email-template"],
     ["how do I reply to an email", "email-reply"], ["how do I schedule an email", "email-later"], ["how do I attach a file to an email", "email-later"], ["how do I send an email", "email-new"],
     ["how do I add bullets in a cv", "edit-cv"], ["how do I change the font of a cv", "edit-cv"], ["how do I catch up on a candidate", "catch-up"], ["how do I do a boolean search", "source"], ["how do I change a candidate's current company", "field-employer"], ["how do I add a task", "reminder"],
     ["how do I talk to Bola", "bola"], ["how do I move bola", "bola"], ["how do I turn off bola", "bola"], ["how do I teach bola", "bola"], ["how do I assign a recruiter to a job", "owner-job"], ["how do I see the leaderboard", "place #/reports"],
@@ -95,7 +96,7 @@ describe("what a question asks to be shown", () => {
   // A review of 1.266.0: one loose word of each group was enough, and these got the tutorial named here.
   it.each([
     ["how do I upload a CV for an existing candidate", "upload-cv"], ["how do I add a candidate's phone number", "upload-cv"], ["how do I add a photo to a candidate", "upload-cv"],
-    ["how do I remove a job", "move-candidate"], ["how do I edit the email template for candidates", "edit-candidate"], ["how do I make a contact inactive", "add-contact"],
+    ["how do I remove a job", "move-candidate"], ["how do I edit the email template for candidates", "edit-candidate"], ["how do I create a whatsapp template", "email-template"], ["how do I make a contact inactive", "add-contact"],
     ["how do I open a closed job", "add-job"], ["how do I update my profile?", "edit-candidate"], ["how do I change my details", "edit-candidate"],
   ])("%s: not %s", (q, wrong) => {
     for (const hash of ["#/", "#/candidates/cand_1"]) expect(showAsk(q, hash, ALL)?.id).not.toBe(wrong);

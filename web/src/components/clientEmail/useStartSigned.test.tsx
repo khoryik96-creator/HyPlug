@@ -14,7 +14,7 @@ afterEach(() => {
 const SIGNATURE = "<p>Nurul Huda<br>Senior Recruiter, Contoh Recruitment</p>";
 const template: Schemas["EmailTemplate"] = {
   id: "etpl_1", version: 1, name: "Catching up", subject: "Catching up", body: "x",
-  bodyHtml: "<p>Dear Aisyah,</p><p>How are you?</p>", createdAt: "x", updatedAt: "x",
+  bodyHtml: "<p>Dear Aisyah,</p><p>How are you?</p>", shared: true, createdAt: "x", updatedAt: "x",
 };
 const reads = (permissions: Permission[]) =>
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
