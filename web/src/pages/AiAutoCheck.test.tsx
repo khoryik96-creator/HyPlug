@@ -59,7 +59,7 @@ describe("Checking new CVs with the AI (1.252.0)", () => {
     };
     const inUse = await shown(learned);
     expect(inUse).toContain("In use: learned from 1,240 scores on 31 jobs on 25 Dec 2026");
-    expect(inUse).toContain("the same better candidate as the AI 89 times out of 100 (before: 85)");
+    expect(inUse).toContain("Agrees with the AI on which of two candidates is better 89 times out of 100 (before: 85)");
     expect(inUse).toContain("about 10 points from the AI’s own");
     expect(inUse).toContain("never from what your team decides");
     const nothing = { inUse: false, scores: 0, jobs: 0, agreement: 0, before: 0, offBy: 0, learnedAt: null };

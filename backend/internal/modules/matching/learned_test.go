@@ -312,18 +312,21 @@ func TestAnExpectedScoreSaysWhy(t *testing.T) {
 		l.Spread[i], l.Weight[i] = 1, 5
 	}
 	l.Weight[sigAbove], l.Weight[sigBelow], l.Weight[sigFar], l.Weight[sigAnother], l.Weight[sigFunction] = -5, -5, -5, -5, -5
-	reasons, gaps := l.why(signals{sigRole: 1, sigMet: 2, sigPraised: 0.8, sigAbove: 2, sigFunction: 1})
+	reasons, gaps := l.why(signals{sigRole: 1, sigMet: 2, sigPraised: 0.8, sigAbove: 2, sigFunction: 1}, false)
 	assert.Equal(t, []string{"CV covers what the job asks for", "Titles close to this job"}, reasons, "the two most telling")
 	assert.Equal(t, []string{"2 levels above the job", "Another line of work"}, gaps)
-	reasons, gaps = l.why(signals{sigSame: 1, sigBelow: 2, sigPraised: -1, sigWords: 0.1})
+	reasons, gaps = l.why(signals{sigSame: 1, sigBelow: 2, sigPraised: -1, sigWords: 0.1}, false)
 	assert.Equal(t, []string{"Same line of work"}, reasons)
 	assert.Equal(t, []string{"2 levels below the job", "Less like the people the AI scored best for this job"}, gaps)
 
+	_, gaps = l.why(signals{sigAbove: 3, sigFunction: 1, sigWords: -1}, true)
+	assert.Equal(t, []string{"Fewer of the job's key words in the CV"}, gaps, "the note on their level and function says those")
+
 	l.Weight[sigAbove], l.Weight[sigAnother] = 5, 5 // learned otherwise: still nothing untrue is said
-	reasons, gaps = l.why(signals{sigAbove: 2, sigAnother: 1})
+	reasons, gaps = l.why(signals{sigAbove: 2, sigAnother: 1}, false)
 	assert.Empty(t, reasons)
 	assert.Empty(t, gaps)
 	none := math.NaN()
-	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none})
+	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none}, false)
 	assert.Empty(t, append(reasons, gaps...))
 }

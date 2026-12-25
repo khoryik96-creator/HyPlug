@@ -70,25 +70,44 @@ func (s *Service) likeThePraised(ctx context.Context, tx pgx.Tx, p authz.Princip
 	return s.deps.Meaning.Near(ctx, tx, p, text, among)
 }
 
-// everyoneRead is who the AI scored for a job, but for those who withdrew consent.
-func (s *Service) everyoneRead(ctx context.Context, tx pgx.Tx, results map[string]ScopeResult) ([]string, error) {
-	ids := make([]string, 0, len(results))
-	for id := range results {
-		no, err := s.consentWithdrawn(ctx, tx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !no {
+// likeTheBest is likeThePraised for a job's page: by what the AI praised in
+// its best for the job, but for those who withdrew consent. While that is
+// being read by meaning nobody is compared with it yet: the next look does.
+func (s *Service) likeTheBest(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string, among []string) (map[string]float64, error) {
+	if jobID == "" { // a lead's ad: the AI scored nobody for it
+		return nil, nil
+	}
+	st, err := s.scopeOf(ctx, tx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(st.results))
+	for id, r := range st.results {
+		if r.Fit >= praisedFit {
 			ids = append(ids, id)
 		}
 	}
-	return ids, nil
+	bestFit(st.results, ids)
+	var from []string
+	for _, id := range ids {
+		if len(from) == praisedPeople {
+			break
+		}
+		if no, err := s.consentWithdrawn(ctx, tx, id); err != nil {
+			return nil, err
+		} else if !no {
+			from = append(from, id)
+		}
+	}
+	near, _, err := s.likeThePraised(ctx, tx, p, st.results, from, among)
+	return near, err
 }
 
 // why says what an expected score comes from, in words: what speaks for
 // the candidate and what against, the most telling first. Each is said only
-// when it is true of them, whatever was learned.
-func (l Learned) why(x signals) (reasons, gaps []string) {
+// when it is true of them, whatever was learned; noted: the level and
+// function guard's note says what is wrong with those already.
+func (l Learned) why(x signals, noted bool) (reasons, gaps []string) {
 	worth := func(of ...int) float64 {
 		sum := 0.0
 		for _, i := range of {
@@ -120,6 +139,9 @@ func (l Learned) why(x signals) (reasons, gaps []string) {
 	if x[sigAnother] == 1 || x[sigFunction] == 1 {
 		bad = "Another line of work"
 	}
+	if noted {
+		bad = ""
+	}
 	say(worth(sigAnother, sigSame, sigFunction), good, bad)
 	good, bad = "", ""
 	switch above, below := x[sigAbove], x[sigBelow]; {
@@ -129,6 +151,9 @@ func (l Learned) why(x signals) (reasons, gaps []string) {
 		bad = levels(below) + " below the job"
 	case above == 0 && below == 0:
 		good = "At the job's level"
+	}
+	if noted {
+		bad = ""
 	}
 	say(worth(sigAbove, sigBelow, sigFar), good, bad)
 

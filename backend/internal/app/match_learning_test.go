@@ -133,9 +133,10 @@ func TestPossibleCandidatesLearnFromTheAIsScores(t *testing.T) {
 		want := []string{"Lead Recruiter", "Recruitment Manager", "Senior Recruiter", "Recruitment Executive"}[i/5]
 		assert.Equal(t, want, s.CurrentTitle.MustGet(), "place %d", i+1)
 		assert.InDelta(t, scoreOf[want], s.Expected.MustGet(), 25, want)
-		if want == "Recruitment Executive" {
+		if want == "Senior Recruiter" {
 			require.NotNil(t, s.ExpectedGaps, "why so low")
-			assert.Contains(t, *s.ExpectedGaps, "3 levels below the job")
+			assert.Equal(t, []string{"CV covers less of what the job asks for"}, *s.ExpectedGaps, "their level is in the note already")
+			assert.Contains(t, s.Mismatch.MustGet(), "More junior")
 		}
 	}
 	// Those the AI reads next are those it would likely score best.
@@ -165,6 +166,19 @@ func TestPossibleCandidatesLearnFromTheAIsScores(t *testing.T) {
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT changes::text FROM audit_log WHERE tenant_id = $1 AND action = 'matching.learned'
 		ORDER BY id DESC LIMIT 1`, tenant.ID).Scan(&audited))
 	assert.JSONEq(t, `{"inUse": true, "scores": 160, "jobs": 8}`, audited)
+
+	// The meaning model away for days: what was learned stays in use.
+	for range 8 {
+		_, err := testutil.Current.Admin.Exec(ctx, `UPDATE meaning_sweep SET unavailable_until = now() + interval '1 day' WHERE tenant_id = $1`, tenant.ID)
+		require.NoError(t, err)
+		learnNow(t, a, tenant.ID)
+	}
+	assert.True(t, learning(owner).InUse)
+	assert.JSONEq(t, lesson, savedLesson(t, tenant.ID))
+	var hours float64
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT extract(epoch FROM due_at - now()) / 3600 FROM match_learning WHERE tenant_id = $1`,
+		tenant.ID).Scan(&hours))
+	assert.InDelta(t, 24, hours, 0.5, "tried every hour, then every day")
 
 	other := testutil.Current.NewTenant(t, api.RoleOwner)
 	assert.False(t, learning(other.Users[api.RoleOwner].Token).InUse)

@@ -36,7 +36,7 @@ export function LearningStatus({ learning }: { learning?: Learning }) {
       {l.inUse && (
         <ul className="small">
           <li><strong>In use</strong>: learned from {n(l.scores, "score")} on {n(l.jobs, "job")}{l.learnedAt && <> on {day(l.learnedAt)}</>}</li>
-          <li>Picks the same better candidate as the AI {l.agreement} times out of 100 (before: {l.before})</li>
+          <li>Agrees with the AI on which of two candidates is better {l.agreement} times out of 100 (before: {l.before})</li>
           <li>Its likely scores are about {n(l.offBy, "point")} from the AI’s own</li>
         </ul>
       )}

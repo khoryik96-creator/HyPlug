@@ -141,10 +141,12 @@ func (s *Service) learn(ctx context.Context, job jobqueue.Job) error {
 			return err
 		}
 	}
-	if waiting > 0 && waits < learnWaits {
-		return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error {
-			return store.New(tx).WaitToLearn(ctx, s.now().Add(learnSoon))
-		})
+	if waiting > 0 && (waits < learnWaits || space == "") { // nothing compared (the meaning model is away): what was learned stays
+		again := learnSoon
+		if waits >= learnWaits {
+			again = learnTomorrow
+		}
+		return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return store.New(tx).WaitToLearn(ctx, s.now().Add(again)) })
 	}
 	lesson := learnFrom(scores)
 	return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return s.saveLesson(ctx, tx, job.TenantID, lesson, space) })
@@ -195,7 +197,7 @@ func (s *Service) scoredFor(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	}
 	found, err := s.deps.Meaning.Compare(ctx, tx, p, j.Title, JobMeaningText(j), hits, ids)
 	if err != nil || found.Outcome.Status != api.MeaningOutcomeStatusReady {
-		return nil, "", found.Outcome.Status == api.MeaningOutcomeStatusReading, err
+		return nil, "", true, err // being read, or no meaning model for now
 	}
 	updated, titles := profilesOf(briefs)
 	today := scoreSuggestions(ids, found, hits, updated, s.now(), guardsFor(j.Title, titles))

@@ -239,4 +239,4 @@ ON CONFLICT (tenant_id) DO UPDATE SET active = excluded.active, readings = exclu
 -- Jobs still being read by meaning: tried again soon.
 -- name: WaitToLearn :exec
 INSERT INTO match_learning (tenant_id, waits, due_at) VALUES (app_current_tenant(), 1, @due_at)
-ON CONFLICT (tenant_id) DO UPDATE SET waits = match_learning.waits + 1, due_at = excluded.due_at;
+ON CONFLICT (tenant_id) DO UPDATE SET waits = least(match_learning.waits + 1, 100), due_at = excluded.due_at;

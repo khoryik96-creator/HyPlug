@@ -135,15 +135,7 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 	if err != nil {
 		return out, err
 	}
-	st, err := s.scopeOf(ctx, tx, j.ID)
-	if err != nil {
-		return out, err
-	}
-	read, err := s.everyoneRead(ctx, tx, st.results)
-	if err != nil {
-		return out, err
-	}
-	praise, _, err := s.likeThePraised(ctx, tx, p, st.results, read, out.ids) // being read: from the next look on
+	praise, err := s.likeTheBest(ctx, tx, p, j.ID, out.ids)
 	if err != nil {
 		return out, err
 	}
@@ -152,7 +144,8 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 	out.expected = learnedOrder(learned.Learned, out.ids, x, today, updated, s.now())
 	out.reasons, out.gaps = make(map[string][]string, len(x)), make(map[string][]string, len(x))
 	for id, numbers := range x {
-		out.reasons[id], out.gaps[id] = learned.why(numbers)
+		_, note := Guard(j.Title, titles[id])
+		out.reasons[id], out.gaps[id] = learned.why(numbers, note != "")
 	}
 	return out, nil
 }
