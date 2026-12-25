@@ -18,6 +18,9 @@ const say = (chat: HTMLElement, words: string) => { spoken.words = words; fireEv
 beforeEach(() => { localStorage.removeItem("hyplug.bola.spot"); localStorage.removeItem("hyplug.bola.side"); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.location.hash = ""; });
 
+/** A file whose name does not tell: said to be benefits on the card. */
+const benefits = (ask: HTMLElement) => { fireEvent.click(within(ask).getByRole("radio", { name: "Benefits" })); };
+
 describe("benefits given to Bola any way", () => {
   const ONE_LINER = "Contoh Logistik: AL 14, MC 14, GHS, dental RM300";
   type Way = { way: string; page?: string; give: (chat: HTMLElement) => void; choose?: string; into: string; sent?: string };
@@ -47,6 +50,7 @@ describe("benefits given to Bola any way", () => {
       expect(await button(ask, "Choose the company first")).toHaveProperty("disabled", true);
       fireEvent.click(within(ask).getByRole("radio", { name: new RegExp(`^${choose}`) }));
     }
+    if (within(ask).queryByRole("radio", { name: "Benefits" })) benefits(ask); // its name says neither
     const yes = await button(ask, `Read into ${into}`);
     await pause();
     expect(reads, "nothing read before yes").not.toHaveBeenCalled();
@@ -67,9 +71,12 @@ describe("benefits given to Bola any way", () => {
     expect(fireEvent.dragOver(ball, { dataTransfer: { types: ["Files"], dropEffect: "" } }), "taken on any page").toBe(false);
     drop(ball, fileOf("IMG_4471.jpg"));
     const ask = await card(await screen.findByRole("dialog", { name: "Bola" }));
-    expect(ask.textContent, "its name gives no hint").toContain("Are these a client's benefits?");
+    expect(ask.textContent, "its name gives no hint").toContain("Are these a client's benefits, or its terms of business?");
+    expect(await button(ask, "Choose the company first")).toHaveProperty("disabled", true);
     fireEvent.change(await within(ask).findByLabelText("Which company?"), { target: { value: "blue" } });
     fireEvent.click(await button(ask, /Bluewater Logistics \[MY\]/));
+    expect(await button(ask, "Choose what they are first"), "which form it goes to is never guessed (1.270.0)").toHaveProperty("disabled", true);
+    benefits(ask);
     fireEvent.click(await button(ask, "Read into Bluewater Logistics"));
     await waitFor(() => { expect(reads).toHaveBeenCalledTimes(1); });
     expect(reads.mock.calls[0]?.[1].body.get("file")).toBeInstanceOf(File);
@@ -80,6 +87,7 @@ describe("benefits given to Bola any way", () => {
     const chat = await openBola(EDITOR, pageOf(N));
     fireEvent.paste(box(chat), { clipboardData: { getData: () => "", files: [fileOf("image.png")] } });
     expect(await within(chat).findByText("Pasted: image.png")).toBeTruthy();
+    benefits(await card(chat));
     fireEvent.click(await button(await card(chat), `Read into ${N}`));
     await waitFor(() => { expect(reads).toHaveBeenCalledTimes(1); });
   });
@@ -159,7 +167,7 @@ describe("what Bola does not read", () => {
     const { reads, searches } = serve();
     const chat = await openBola(EDITOR, pageOf(N));
     drop(chat, fileOf("Dana_Lim_CV_2026.pdf"));
-    expect(await within(chat).findByText("Dana_Lim_CV_2026.pdf looks like a CV or a candidate's paper, not a client's benefits, so nothing was read.")).toBeTruthy();
+    expect(await within(chat).findByText("Dana_Lim_CV_2026.pdf looks like a CV or a candidate's paper, not a client's benefits or terms of business, so nothing was read.")).toBeTruthy();
     expect(searches()).toEqual([]);
     fireEvent.click(within(chat).getByRole("button", { name: "It is a client's benefits" }));
     const ask = await card(chat);
@@ -172,7 +180,7 @@ describe("what Bola does not read", () => {
     const { reads } = serve();
     const chat = await openBola(EDITOR, pageOf(N));
     drop(chat, fileOf("dana.txt", CV_MEDICAL));
-    expect(await within(chat).findByText("dana.txt reads like something else, not a client's benefits, so nothing was read.")).toBeTruthy();
+    expect(await within(chat).findByText("dana.txt reads like something else, not a client's benefits or terms of business, so nothing was read.")).toBeTruthy();
     drop(chat, fileOf("benefits.xlsx"));
     expect(await within(chat).findByText(/For a spreadsheet, copy the cells and paste them here/)).toBeTruthy();
     drop(chat, fileOf("a.pdf"), fileOf("b.pdf"));

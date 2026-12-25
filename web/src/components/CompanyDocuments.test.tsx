@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
-import { offeredAt, clearFill } from "./bola/bolaFill";
+import { clearFill, clearTerms, offeredAt, termsOfferedAt } from "./bola/bolaFill";
 import { CompanyDocuments } from "./CompanyDocuments";
 
 afterEach(() => {
@@ -79,14 +79,41 @@ describe("documents kept with a client's terms or benefits", () => {
     clearFill("comp_1");
   });
 
-  it("terms documents are only kept, never read as benefits", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: listed }));
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 201 }));
-    renderWithClient(<CompanyDocuments companyId="comp_1" section="terms" permissions={["companies:read", "companies:update"]} />);
-    const file = new File(["%PDF-1.4"], "Addendum.pdf", { type: "application/pdf" });
-    fireEvent.change(await screen.findByLabelText("Drop the signed terms here"), { target: { files: [file] } });
-    await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
-    expect(screen.queryByText(/Bola is reading/)).toBeNull();
+  const termsRead = {
+    id: "trd_1", companyId: "comp_1", status: "done", source: "file", fileName: "Signed TOB 2027.pdf", error: null,
+    tiers: [{ salaryFrom: null, salaryBelow: null, feePercent: "18", guaranteeDays: 90, paymentTermsDays: 30, remarks: null }],
+    salaryCurrency: null, signedOn: null, notes: null, checkThese: ["No signing date found"], createdAt: "2026-12-22T01:00:00Z",
+  };
+  const dropTerms = async (read: object) => {
+    clearTerms("comp_1");
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path.includes("readings") ? read : { items: listed }))) as never);
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url) => Promise.resolve(
+      new Response(JSON.stringify((url as string).includes("/readings") ? { ...read, status: "reading" } : {}), { status: 201 })));
+    renderWithClient(<CompanyDocuments companyId="comp_1" companyName="Northwind Trading" section="terms" permissions={["companies:read", "companies:update"]} />);
+    fireEvent.change(await screen.findByLabelText("Drop the signed terms here"), { target: { files: [new File(["%PDF-1.4"], "Signed TOB 2027.pdf", { type: "application/pdf" })] } });
+    return fetch;
+  };
+
+  it("signed terms dropped there are also read into the Terms form for review, and kept (1.270.0)", async () => {
+    const fetch = await dropTerms(termsRead);
+    expect(await screen.findByText("Found 1 rate for Northwind Trading")).toBeTruthy();
+    expect(fetch.mock.calls.map(([u]) => u as string)).toEqual(["/v1/companies/comp_1/documents", "/v1/companies/comp_1/terms/readings"]);
+    expect(((fetch.mock.calls[1]?.[1] as RequestInit).body as FormData).get("file")).toBeInstanceOf(File);
+    expect(termsOfferedAt("comp_1"), "handed to the Terms form, which opens filled in: nothing saved yet").toBeGreaterThan(0);
+    expect(screen.getByText(/Nothing is saved until you press Save terms/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Check these" })).getByText("No signing date found")).toBeTruthy();
+    clearTerms("comp_1");
+  });
+
+  it("terms with nothing in them, or that could not be read, are kept and open no form (1.270.0)", async () => {
+    await dropTerms({ ...termsRead, tiers: [], checkThese: [] });
+    expect(await screen.findByText("Found no terms of business for Northwind Trading")).toBeTruthy();
+    expect(termsOfferedAt("comp_1")).toBe(0);
+    cleanup();
+    vi.restoreAllMocks();
+    await dropTerms({ ...termsRead, status: "failed", error: "the file has no text in it", tiers: [] });
+    expect((await screen.findByText(/Bola could not read the terms in Signed TOB 2027.pdf/)).textContent).toContain("The file is kept.");
+    expect(termsOfferedAt("comp_1")).toBe(0);
   });
 });
 

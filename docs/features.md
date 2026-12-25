@@ -2235,6 +2235,28 @@ for each of their jobs, with **Score fit** / **Score again**.
   these**, for the recruiter to compare; nothing doubtful is moved or dropped
   by a guess. Salaries in the text are "Not placed", never in an item or in
   Check these (`ai/.../jobs/benefits_*.py`).
+- **Terms of business read by Bola** ✅ (1.270.0): signed terms dropped under
+  Documents in a client's terms of business are kept and read by the AI, and
+  the Terms of business form above opens filled in; or they are given to Bola
+  as benefits are (pasted, typed in one message, or a file dropped on it from
+  any page), with the same card first and **Review and save** after. The card
+  says which of the two it takes them for (told in the browser by code:
+  `termsKinds.ts`, `termsSpot.ts`), with a link to say it is the other, and
+  asks when a file's name tells neither. The AI gives the figures as the
+  document words them; plain rules make the form's rates of them ("up to
+  60,000" and "from 60,001" meet at 60,001, a monthly salary counts 12 times,
+  a month is 30 days). A figure that is not in the document is left empty. A
+  percentage in no rate, a missing fee, guarantee or payment, rates by level
+  instead of salary, a date that reads two ways, a scan and a document longer
+  than it reads are listed under **Check these**. The rates read take the
+  place of the saved ones (listed as "Before: …"); what the document does not
+  say keeps what was saved; notes are added under the recruiter's own; every
+  field changed is marked, and nothing is saved until **Save terms** (with
+  its version check). Changes being typed in the form are never replaced
+  unasked. A reading is its asker's own, and its text is never kept, logged
+  or audited, as for benefits (`companies/terms_read*.go`,
+  `ai/.../jobs/read_terms.py` and `terms_*.py`, `web/src/components/termsFill.ts`,
+  `CompanyTermsForm.tsx`, `TermsDropReading.tsx`, `bola/BolaReadingAnswer.tsx`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who
@@ -3800,7 +3822,8 @@ the Placements page) until it is marked provided or refunded.
 **Terms of business and invoicing ✅.** Each client has **terms of business**
 on its page: one rate, or **tiers by annual salary** (e.g. RM 120,000 and
 above: 25%, 3 months' guarantee, 30 days to pay; below: 18%, 2 months, 14
-days), edited as a table where rows are added and removed. Each rate has the
+days), edited as a table where rows are added and removed, or filled in from the
+signed document by Bola (1.270.0). Each rate has the
 fee as a % of the annual salary, the guarantee (in months or days), the
 payment terms in days, and a **payment method / remarks** column for other
 arrangements (e.g. 50% on signing). Also when signed, notes, and the currency

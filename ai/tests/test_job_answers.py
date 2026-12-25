@@ -38,6 +38,9 @@ from .test_match import payload as match
 from .test_read_benefits import ANSWER as BENEFITS
 from .test_read_benefits import PASTED_BYTES
 from .test_read_benefits import job as benefits
+from .test_read_terms import ANSWER as TERMS_ANSWER
+from .test_read_terms import DATA as TERMS_BYTES
+from .test_read_terms import job as terms
 from .test_talent_rank import payload as search
 from .test_talent_write_search import job as search_said
 
@@ -73,6 +76,7 @@ JOBS: dict[JobKind, tuple[Any, dict[str, Any], bytes]] = {
     JobKind.talent_rank: (search(), {"results": [{"ref": "C1", "fit": 88}], "summary": "One."}, b""),
     JobKind.interview_prep_write: (interview(), {"summary": "Depth.", "softSkills": [ITEM]}, b""),
     JobKind.company_read_benefits: (benefits(), BENEFITS, PASTED_BYTES),
+    JobKind.company_read_terms: (terms(), TERMS_ANSWER, TERMS_BYTES),
     JobKind.jd_blind: (blind_job(), FRESH, b""),
     JobKind.job_read_jd: (JD_JOB, JD_DETAILS, documents.text_pdf(JD.split("\n"))),
     JobKind.document_parse_cv: (CV_JOB, {"contacts": CONTACTS, **history()}, b""),

@@ -2,41 +2,27 @@
 // Bola into the agency's benefits template, as one dropped on Bola is: the
 // company's Benefits form then opens filled in, each change marked, and nothing
 // is saved until the recruiter presses Save there. The file is kept either way.
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { api, unwrap } from "../api/client";
-import { AiError, ended } from "./AiError";
 import { foundWords } from "./bola/benefitsIntent";
 import { offerFill } from "./bola/bolaFill";
 import { ReadingLists } from "./bola/ReadingLists";
+import { DropReadingState } from "./DropReadingState";
+import { useReading } from "./useReading";
 
-/** How long the page waits for a reading before it stops asking, as Bola's chat does. */
-export const DROP_READING_PATIENCE_MS = 15 * 60_000;
+export type DropReadingProps = { companyId: string; companyName: string; readingId: string; fileName: string };
 
-export function BenefitsDropReading({ companyId, companyName, readingId, fileName }: {
-  companyId: string; companyName: string; readingId: string; fileName: string;
-}) {
-  const [gaveUp, setGaveUp] = useState(false);
-  useEffect(() => { const t = setTimeout(() => { setGaveUp(true); }, DROP_READING_PATIENCE_MS); return () => { clearTimeout(t); }; }, []);
-  const reading = useQuery({
-    queryKey: ["company", companyId, "benefits-reading", readingId],
-    queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits/readings/{readingId}", { params: { path: { companyId, readingId } } })),
-    refetchInterval: (q) => (q.state.data?.status === "reading" && !gaveUp ? 1000 : false),
-  });
-  const r = reading.data;
+export function BenefitsDropReading({ companyId, companyName, readingId, fileName }: DropReadingProps) {
+  const read = useReading(["company", companyId, "benefits-reading", readingId],
+    async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits/readings/{readingId}", { params: { path: { companyId, readingId } } })));
+  const r = read.reading;
   // Read: handed to the Benefits form once, which opens in edit mode with it filled in.
   const handed = useRef(false);
   useEffect(() => {
     if (r?.status === "done" && r.found > 0 && !handed.current) { handed.current = true; offerFill(r); }
   }, [r]);
-  if (reading.error) return <p className="warning">{reading.error instanceof Error ? reading.error.message : "Bola could not read this file."}</p>;
-  if (!r || r.status === "reading") {
-    return gaveUp
-      ? <p className="warning">Bola has been reading {fileName} for fifteen minutes and has not finished, so it has stopped waiting. The file is kept.</p>
-      : <p className="small muted" role="status">Bola is reading the benefits in {fileName}…</p>;
-  }
-  if (r.status === "failed") return <p className="warning">Bola could not read the benefits in {fileName}: <AiError text={ended(r.error ?? "it did not say why")} /> The file is kept.</p>;
+  if (r?.status !== "done") return <DropReadingState read={read} what="benefits" fileName={fileName} />;
   return (
     <div className="small" role="status">
       <p><strong>{foundWords(r, companyName)}</strong>{r.found > 0 && ": the Benefits form above is filled in for you to check. Nothing is saved until you press Save."}</p>

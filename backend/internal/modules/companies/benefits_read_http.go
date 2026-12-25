@@ -17,7 +17,7 @@ import (
 
 // ReadCompanyBenefits handles POST /v1/companies/{companyId}/benefits/readings.
 func (h *HTTP) ReadCompanyBenefits(ctx context.Context, req api.ReadCompanyBenefitsRequestObject) (api.ReadCompanyBenefitsResponseObject, error) {
-	in, err := readBenefitsForm(req.Body, h.maxUploadBytes)
+	in, err := readForm(req.Body, h.maxUploadBytes, readsBenefits)
 	if err != nil {
 		return nil, err
 	}
@@ -45,8 +45,8 @@ func (h *HTTP) GetCompanyBenefitsReading(ctx context.Context, req api.GetCompany
 	return api.GetCompanyBenefitsReading200JSONResponse(out), nil
 }
 
-// readBenefitsForm reads the form: the pasted text, or a file.
-func readBenefitsForm(r *multipart.Reader, limit int64) (ReadInput, error) {
+// readForm reads the form of what Bola is to read: the pasted text, or a file.
+func readForm(r *multipart.Reader, limit int64, of reads) (ReadInput, error) {
 	var in ReadInput
 	for {
 		part, err := r.NextPart()
@@ -63,7 +63,7 @@ func readBenefitsForm(r *multipart.Reader, limit int64) (ReadInput, error) {
 				return in, apperr.Validation(apperr.FieldErrors{{Field: "text", Message: "could not be read"}})
 			}
 			if len(b) > 4*ReadTextMax {
-				return in, unreadable("The text is too long for Bola to read at once: paste at most 60,000 characters.")
+				return in, of.cannot("The text is too long for Bola to read at once: paste at most 60,000 characters.")
 			}
 			t := string(b)
 			in.Text = &t

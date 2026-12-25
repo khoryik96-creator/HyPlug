@@ -433,6 +433,31 @@ RETURNING b.asked_by, old.read_key::text AS read_key;
 DELETE FROM company_benefit_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
 RETURNING coalesce(storage_key, '')::text AS storage_key;
 
+-- Bola reads a client's terms of business (1.270.0): each reading is its
+-- asker's own, as a benefits reading is.
+-- name: InsertTermsReading :one
+INSERT INTO company_terms_reading (tenant_id, company_id, source, file_name, storage_key)
+VALUES (app_current_tenant(), @company_id, @source, sqlc.narg(file_name), sqlc.narg(storage_key))
+RETURNING *;
+
+-- name: GetTermsReading :one
+SELECT * FROM company_terms_reading WHERE id = @id AND company_id = @company_id;
+
+-- The AI's reading, once (a repeated delivery changes nothing); the file it read goes.
+-- name: SaveTermsReading :one
+WITH old AS (SELECT r.id, coalesce(r.storage_key, '') AS read_key FROM company_terms_reading r
+             WHERE r.id = @id AND r.status = 'reading' FOR UPDATE)
+UPDATE company_terms_reading t
+SET status = @status, result = sqlc.narg(result), error = sqlc.narg(error), model = sqlc.narg(model),
+    input_tokens = @input_tokens, output_tokens = @output_tokens, read_at = now(), storage_key = NULL
+FROM old WHERE t.id = old.id
+RETURNING t.asked_by, old.read_key::text AS read_key;
+
+-- The asker's readings older than a week go (with their files, if never read).
+-- name: ForgetOldTermsReadings :many
+DELETE FROM company_terms_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
+RETURNING coalesce(storage_key, '')::text AS storage_key;
+
 -- The companies a record waiting in the JobAdder archive can be put on
 -- (1.254.0's Waiting list, edited): these ids, or by every word of a search
 -- in the name. Never one in the Bin.

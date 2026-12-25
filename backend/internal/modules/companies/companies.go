@@ -11,6 +11,7 @@
 //	http.go              HTTP handlers: contract types <-> service calls; no business rules
 //	autofill_http.go     HTTP handlers for suggestions
 //	benefits_read*.go    Bola reading a client's benefits from pasted text or a file (1.249.0)
+//	terms_read*.go       Bola reading a client's terms of business the same way (1.270.0)
 //	linkedin_number*.go  LinkedIn's number for a company, kept once read from its page (1.254.9)
 //	internal/store       generated SQL (db/queries/companies.sql); private to this module
 package companies
@@ -126,7 +127,8 @@ func (m *Module) Categories(ctx context.Context, tx pgx.Tx, ids []string) (map[s
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindCompanyAutofill: m.service.autofill, api.JobKindCompanyIndustried: m.service.industried,
-		api.JobKindCompanyIndustryAsk: m.service.industryAsk, api.JobKindCompanyBenefitsRead: m.service.benefitsRead}
+		api.JobKindCompanyIndustryAsk: m.service.industryAsk, api.JobKindCompanyBenefitsRead: m.service.benefitsRead,
+		api.JobKindCompanyTermsRead: m.service.termsRead}
 }
 
 // Profile is what a company does, for other modules (e.g. interview prep).

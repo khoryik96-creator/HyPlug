@@ -203,11 +203,12 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "terms", title: "Add a client's fee and terms", on: "company", needs: ["companies:update"],
-    words: [["fee", "fees", "fee percentage", "terms", "terms of business", "tob", "agreement", "contract", "rate card", "guarantee"], ["company", "client", "clients", "add", "set", "change", "enter", "upload", "drop", "attach", "edit", "update"]], not: ["benefit", "benefits", "placement", "job", "candidate", "invoice", "template"],
+    words: [["fee", "fees", "fee percentage", "terms", "terms of business", "tob", "agreement", "contract", "rate card", "guarantee"], ["company", "client", "clients", "add", "set", "change", "enter", "upload", "drop", "attach", "edit", "update", "fill", "put", "read", "import", "document", "file"]], not: ["benefit", "benefits", "placement", "job", "candidate", "invoice", "template"],
     steps: [
-      { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What you agreed with the client is under Terms & benefits." },
-      { at: { role: "button", name: ["Add terms", "Edit"] }, maybe: true, say: "Keep the fee and the guarantee here. A placement's fee starts from them." },
-      { at: { role: "box", name: "Drop the signed terms here" }, maybe: true, say: "And drop the signed agreement here, to have it at hand." }],
+      { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What you agreed with the client is under Terms & benefits. Give the signed terms a file box, give them to me, or type." },
+      { at: { role: "box", name: "Drop the signed terms here" }, maybe: true, say: "One: drop the signed terms in this box, or press it to choose the file. I read the fee, guarantee and payment days, and the form opens filled in. The file is kept." },
+      { say: "Two: from any page, drop the file on me, or paste the terms into my chat. I ask which company they are for, then read them in." },
+      { at: { role: "button", name: ["Add terms", "Edit"] }, maybe: true, say: "Three: type them in yourself here. Nothing is saved until you press Save terms, and a placement's fee then starts from them." }],
   },
   {
     id: "job-stages", title: "Change the stages of a job", on: "job", needs: ["jobs:update"],

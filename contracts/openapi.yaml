@@ -197,6 +197,18 @@ x-error-codes:
     module: companies
     status: 409
     description: Another company already has this name (ignoring case and accents). `details.existingCompanyId` points to it.
+  COMPANY_TERMS_AI_LIMIT:
+    module: companies
+    status: 429
+    description: The AI allowance (this month's, today's or Bola's own) is used up or held by work in progress, so Bola cannot read terms now.
+  COMPANY_TERMS_AI_OFF:
+    module: companies
+    status: 409
+    description: Bola reads a client's terms of business with the AI, and no AI provider is set up (1.270.0).
+  COMPANY_TERMS_UNREADABLE:
+    module: companies
+    status: 422
+    description: 'No terms for Bola to read: the text is empty or too long, or the file is not a PDF, a Word file, a picture or text. The message says which.'
   CONFLICT_STALE_VERSION:
     module: shared
     status: 409
@@ -3432,6 +3444,70 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CompanyBenefitsReading'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/companies/{companyId}/terms/readings:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+    post:
+      operationId: readCompanyTerms
+      tags: [companies]
+      summary: Bola reads a client's terms of business from a file or pasted text, to fill its Terms form
+      description: >
+        Send either `file` (a PDF, a Word file, a picture or a scan, or text) or `text` (pasted). The AI reads the rates, guarantee, payment terms, signing date and conditions in the background: read the reading again until it is done. Nothing is saved to the client's terms: the recruiter reviews what was read in the Terms form and saves it there (1.270.0). Seen only by the person who asked.
+
+      x-permission: companies:read
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                text: {type: string, maxLength: 60000, description: The terms as pasted.}
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Reading
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyTermsReading'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The AI is off (COMPANY_TERMS_AI_OFF).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: Nothing to read (COMPANY_TERMS_UNREADABLE).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: The AI allowance is used up (COMPANY_TERMS_AI_LIMIT).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/companies/{companyId}/terms/readings/{readingId}:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+      - {name: readingId, in: path, required: true, schema: {$ref: '#/components/schemas/CompanyTermsReadingId'}}
+    get:
+      operationId: getCompanyTermsReading
+      tags: [companies]
+      summary: What Bola read of a client's terms of business (yours only)
+      x-permission: companies:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyTermsReading'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -14304,6 +14380,9 @@ components:
         - COMPANY_BENEFITS_AI_OFF
         - COMPANY_BENEFITS_UNREADABLE
         - COMPANY_DUPLICATE_NAME
+        - COMPANY_TERMS_AI_LIMIT
+        - COMPANY_TERMS_AI_OFF
+        - COMPANY_TERMS_UNREADABLE
         - CONFLICT_STALE_VERSION
         - CONTACT_DUPLICATE_EMAIL
         - CONTACT_LINKEDIN_CHECK_CLOSED
@@ -14462,6 +14541,8 @@ components:
         - company.industry
         - company.industry_ask
         - company.read_benefits
+        - company.read_terms
+        - company.terms_read
         - contact.apollo_lookup
         - contact.check_mailbox
         - contact.linkedin_read
@@ -17607,6 +17688,62 @@ components:
         salaryCurrency: {type: string, pattern: '^[A-Z]{3}$'}
         signedOn: {type: string, format: date, nullable: true}
         notes: {type: string, maxLength: 2000, nullable: true}
+    CompanyTermsReadingId:
+      type: string
+      pattern: '^trd_[0-9a-hjkmnp-tv-z]{26}$'
+      example: trd_01jbz6w0m0k8q9x2r3s4t5v6w7
+    CompanyTermsReading:
+      type: object
+      required: [id, companyId, status, source, fileName, error, tiers, salaryCurrency, signedOn, notes, checkThese, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/CompanyTermsReadingId'}
+        companyId: {$ref: '#/components/schemas/CompanyId'}
+        status: {type: string, enum: [reading, done, failed], description: "reading: the AI is at it; done: read; failed: see error."}
+        source: {type: string, enum: [text, file]}
+        fileName: {type: string, nullable: true}
+        error: {type: string, nullable: true, description: Why nothing was read (failed).}
+        tiers:
+          type: array
+          description: The rates it found, lowest salary first; a field the document says nothing of is null.
+          items: {$ref: '#/components/schemas/CompanyTermsTier'}
+        salaryCurrency: {type: string, pattern: '^[A-Z]{3}$', nullable: true, description: "The currency of the salary limits, when the document says one."}
+        signedOn: {type: string, format: date, nullable: true}
+        notes: {type: string, nullable: true, description: "Conditions that have no field of their own (replacement, refund, exclusivity)."}
+        checkThese:
+          type: array
+          items: {type: string}
+          description: "What the reader's own check of its answer against the document found to look at: a figure it left empty as the document does not have it, a percentage it did not place, a scan. Never saved."
+        createdAt: {type: string, format: date-time}
+    CompanyReadTermsJob:
+      type: object
+      additionalProperties: false
+      required: [readingId, companyName, downloadUrl, contentType, fileName, sizeBytes]
+      properties:
+        readingId: {$ref: '#/components/schemas/CompanyTermsReadingId'}
+        companyName: {type: string}
+        downloadUrl: {type: string, description: "Short-lived signed URL of the text or file to read (pasted text is kept as a text file)."}
+        contentType: {type: string}
+        fileName: {type: string}
+        sizeBytes: {type: integer, format: int64}
+        ai:
+          allOf: [{$ref: '#/components/schemas/AiAccess'}]
+          description: The provider the company chose; left out = the server's own (HP_AI_*).
+    CompanyTermsReadJob:
+      type: object
+      additionalProperties: false
+      required: [readingId, status, error, tiers, salaryCurrency, signedOn, notes, checkThese, model, inputTokens, outputTokens]
+      properties:
+        readingId: {$ref: '#/components/schemas/CompanyTermsReadingId'}
+        status: {type: string, enum: [done, failed]}
+        error: {type: string, nullable: true, description: "Why nothing was read, in words for the recruiter (never the text)."}
+        tiers: {type: array, items: {$ref: '#/components/schemas/CompanyTermsTier'}}
+        salaryCurrency: {type: string, nullable: true}
+        signedOn: {type: string, format: date, nullable: true}
+        notes: {type: string, nullable: true}
+        checkThese: {type: array, items: {type: string}}
+        model: {type: string, nullable: true}
+        inputTokens: {type: integer, minimum: 0}
+        outputTokens: {type: integer, minimum: 0}
     CompanyBenefitsReadingId:
       type: string
       pattern: '^brd_[0-9a-hjkmnp-tv-z]{26}$'
@@ -30305,6 +30442,18 @@ x-jobs:
     payload: CompanyReadBenefitsJob
     priority: high
     description: 'Read a client''s benefits, pasted or in a file dropped on Bola, into the agency''s benefits template with the AI (Python AI worker, 1.249.0). High: the recruiter waits in Bola''s chat.'
+  company.read_terms:
+    module: companies
+    queue: ai
+    payload: CompanyReadTermsJob
+    priority: high
+    description: 'Read a client''s terms of business (a file dropped on its Documents or on Bola, or pasted) into the Terms form''s fields with the AI (Python AI worker, 1.270.0). High: the recruiter waits.'
+  company.terms_read:
+    module: companies
+    queue: core
+    payload: CompanyTermsReadJob
+    priority: high
+    description: 'Keep what the AI read of the terms for the recruiter who asked (never saved to the terms: they review it first), and count the tokens used (Go worker).'
   contact.apollo_lookup:
     module: contacts
     queue: core

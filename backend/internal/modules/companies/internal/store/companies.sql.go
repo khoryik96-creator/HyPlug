@@ -627,6 +627,32 @@ func (q *Queries) ForgetOldBenefitReadings(ctx context.Context) ([]string, error
 	return items, nil
 }
 
+const forgetOldTermsReadings = `-- name: ForgetOldTermsReadings :many
+DELETE FROM company_terms_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
+RETURNING coalesce(storage_key, '')::text AS storage_key
+`
+
+// The asker's readings older than a week go (with their files, if never read).
+func (q *Queries) ForgetOldTermsReadings(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, forgetOldTermsReadings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getBenefitReading = `-- name: GetBenefitReading :one
 SELECT id, tenant_id, company_id, asked_by, source, file_name, storage_key, items, status, result, error, model, input_tokens, output_tokens, created_at, read_at FROM company_benefit_reading WHERE id = $1 AND company_id = $2
 `
@@ -830,6 +856,38 @@ func (q *Queries) GetSuggestion(ctx context.Context, arg GetSuggestionParams) (C
 		&i.Source,
 		&i.Status,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getTermsReading = `-- name: GetTermsReading :one
+SELECT id, tenant_id, company_id, asked_by, source, file_name, storage_key, status, result, error, model, input_tokens, output_tokens, created_at, read_at FROM company_terms_reading WHERE id = $1 AND company_id = $2
+`
+
+type GetTermsReadingParams struct {
+	ID        string
+	CompanyID string
+}
+
+func (q *Queries) GetTermsReading(ctx context.Context, arg GetTermsReadingParams) (CompanyTermsReading, error) {
+	row := q.db.QueryRow(ctx, getTermsReading, arg.ID, arg.CompanyID)
+	var i CompanyTermsReading
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CompanyID,
+		&i.AskedBy,
+		&i.Source,
+		&i.FileName,
+		&i.StorageKey,
+		&i.Status,
+		&i.Result,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.ReadAt,
 	)
 	return i, err
 }
@@ -1184,6 +1242,49 @@ func (q *Queries) InsertSuggestion(ctx context.Context, arg InsertSuggestionPara
 		arg.Source,
 	)
 	return err
+}
+
+const insertTermsReading = `-- name: InsertTermsReading :one
+INSERT INTO company_terms_reading (tenant_id, company_id, source, file_name, storage_key)
+VALUES (app_current_tenant(), $1, $2, $3, $4)
+RETURNING id, tenant_id, company_id, asked_by, source, file_name, storage_key, status, result, error, model, input_tokens, output_tokens, created_at, read_at
+`
+
+type InsertTermsReadingParams struct {
+	CompanyID  string
+	Source     string
+	FileName   *string
+	StorageKey *string
+}
+
+// Bola reads a client's terms of business (1.270.0): each reading is its
+// asker's own, as a benefits reading is.
+func (q *Queries) InsertTermsReading(ctx context.Context, arg InsertTermsReadingParams) (CompanyTermsReading, error) {
+	row := q.db.QueryRow(ctx, insertTermsReading,
+		arg.CompanyID,
+		arg.Source,
+		arg.FileName,
+		arg.StorageKey,
+	)
+	var i CompanyTermsReading
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CompanyID,
+		&i.AskedBy,
+		&i.Source,
+		&i.FileName,
+		&i.StorageKey,
+		&i.Status,
+		&i.Result,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.ReadAt,
+	)
+	return i, err
 }
 
 const legacyIndustries = `-- name: LegacyIndustries :many
@@ -1674,6 +1775,47 @@ func (q *Queries) SaveIndustryPick(ctx context.Context, arg SaveIndustryPickPara
 	var company_id string
 	err := row.Scan(&company_id)
 	return company_id, err
+}
+
+const saveTermsReading = `-- name: SaveTermsReading :one
+WITH old AS (SELECT r.id, coalesce(r.storage_key, '') AS read_key FROM company_terms_reading r
+             WHERE r.id = $7 AND r.status = 'reading' FOR UPDATE)
+UPDATE company_terms_reading t
+SET status = $1, result = $2, error = $3, model = $4,
+    input_tokens = $5, output_tokens = $6, read_at = now(), storage_key = NULL
+FROM old WHERE t.id = old.id
+RETURNING t.asked_by, old.read_key::text AS read_key
+`
+
+type SaveTermsReadingParams struct {
+	Status       string
+	Result       []byte
+	Error        *string
+	Model        *string
+	InputTokens  int32
+	OutputTokens int32
+	ID           string
+}
+
+type SaveTermsReadingRow struct {
+	AskedBy string
+	ReadKey string
+}
+
+// The AI's reading, once (a repeated delivery changes nothing); the file it read goes.
+func (q *Queries) SaveTermsReading(ctx context.Context, arg SaveTermsReadingParams) (SaveTermsReadingRow, error) {
+	row := q.db.QueryRow(ctx, saveTermsReading,
+		arg.Status,
+		arg.Result,
+		arg.Error,
+		arg.Model,
+		arg.InputTokens,
+		arg.OutputTokens,
+		arg.ID,
+	)
+	var i SaveTermsReadingRow
+	err := row.Scan(&i.AskedBy, &i.ReadKey)
+	return i, err
 }
 
 const setAutofill = `-- name: SetAutofill :exec

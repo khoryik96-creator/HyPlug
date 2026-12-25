@@ -926,6 +926,24 @@ type CompanyTerm struct {
 	SalaryCurrency string
 }
 
+type CompanyTermsReading struct {
+	ID           string
+	TenantID     string
+	CompanyID    string
+	AskedBy      string
+	Source       string
+	FileName     *string
+	StorageKey   *string
+	Status       string
+	Result       []byte
+	Error        *string
+	Model        *string
+	InputTokens  int32
+	OutputTokens int32
+	CreatedAt    time.Time
+	ReadAt       *time.Time
+}
+
 type Contact struct {
 	ID                string
 	TenantID          string

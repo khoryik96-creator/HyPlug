@@ -27,7 +27,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/filekind"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
 // The AI worker downloads what to read soon after it is queued.
@@ -53,7 +52,20 @@ func (m *Module) UseBenefitsTemplate(t BenefitsTemplate) { m.service.template = 
 var readKinds = []string{filekind.PDF, filekind.DOCX, filekind.DOC, filekind.TXT,
 	filekind.PNG, filekind.JPEG, filekind.TIFF, filekind.BMP, filekind.WEBP, filekind.HEIC}
 
-func unreadable(msg string) error { return apperr.New(api.ErrorCodeCOMPANYBENEFITSUNREADABLE, msg) }
+// reads is what Bola is asked to read: its words, and its refusals' codes.
+type reads struct {
+	what, short, file          string
+	unreadable, aiOff, aiLimit api.ErrorCode
+}
+
+var (
+	readsBenefits = reads{what: "benefits", short: "benefits", file: "benefits", unreadable: api.ErrorCodeCOMPANYBENEFITSUNREADABLE,
+		aiOff: api.ErrorCodeCOMPANYBENEFITSAIOFF, aiLimit: api.ErrorCodeCOMPANYBENEFITSAILIMIT}
+	readsTerms = reads{what: "terms of business", short: "terms", file: "terms", unreadable: api.ErrorCodeCOMPANYTERMSUNREADABLE,
+		aiOff: api.ErrorCodeCOMPANYTERMSAIOFF, aiLimit: api.ErrorCodeCOMPANYTERMSAILIMIT}
+)
+
+func (of reads) cannot(msg string) error { return apperr.New(of.unreadable, msg) }
 
 // ReadInput is what to read: pasted text, or a file (its name and bytes).
 type ReadInput struct {
@@ -63,32 +75,32 @@ type ReadInput struct {
 }
 
 // whatToRead checks the input: text or a file Bola can read.
-func whatToRead(in ReadInput) (source, contentType, name string, data []byte, err error) {
+func whatToRead(in ReadInput, of reads) (source, contentType, name string, data []byte, err error) {
 	switch {
 	case in.Text != nil && len(in.Data) > 0:
-		return "", "", "", nil, unreadable("Paste the benefits or drop one file, not both.")
+		return "", "", "", nil, of.cannot("Paste the " + of.what + " or drop one file, not both.")
 	case in.Text != nil:
 		t := strings.TrimSpace(*in.Text)
 		if t == "" {
-			return "", "", "", nil, unreadable("There is no text to read: paste the client's benefits.")
+			return "", "", "", nil, of.cannot("There is no text to read: paste the client's " + of.what + ".")
 		}
 		if !utf8.ValidString(t) || utf8.RuneCountInString(t) > ReadTextMax {
-			return "", "", "", nil, unreadable("The text is too long for Bola to read at once: paste at most 60,000 characters.")
+			return "", "", "", nil, of.cannot("The text is too long for Bola to read at once: paste at most 60,000 characters.")
 		}
-		return "text", filekind.TXT, "benefits.txt", []byte(t), nil
+		return "text", filekind.TXT, of.file + ".txt", []byte(t), nil
 	case len(in.Data) == 0:
-		return "", "", "", nil, unreadable("Paste the client's benefits or drop a file on Bola.")
+		return "", "", "", nil, of.cannot("Paste the client's " + of.what + " or drop a file on Bola.")
 	}
 	kind, ok := filekind.Detect(in.FileName, in.Data)
 	if !ok || !slices.Contains(readKinds, kind) {
-		return "", "", "", nil, unreadable("Bola reads PDF, Word (.docx or .doc), text files and pictures or screenshots: this file is none of them.")
+		return "", "", "", nil, of.cannot("Bola reads PDF, Word (.docx or .doc), text files and pictures or screenshots: this file is none of them.")
 	}
 	name = strings.TrimSpace(in.FileName)
 	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
 		name = name[i+1:]
 	}
 	if name == "" {
-		name = "benefits"
+		name = of.file
 	}
 	return "file", kind, clip(name, 255), in.Data, nil
 }
@@ -100,7 +112,7 @@ func (s *Service) ReadBenefits(ctx context.Context, p authz.Principal, companyID
 	if !p.Can(api.PermissionAssistantUse) { // it is Bola's work, on Bola's AI allowance (the route needs companies:read)
 		return store.CompanyBenefitReading{}, apperr.New(api.ErrorCodeFORBIDDEN, "Reading a client's benefits is Bola's work, and your role may not use Bola.")
 	}
-	source, ctype, name, data, err := whatToRead(in)
+	source, ctype, name, data, err := whatToRead(in, readsBenefits)
 	if err != nil {
 		return store.CompanyBenefitReading{}, err
 	}
@@ -119,7 +131,7 @@ func (s *Service) ReadBenefits(ctx context.Context, p authz.Principal, companyID
 		if len(names) == 0 {
 			return apperr.NotFound("company")
 		}
-		access, err := s.readyToRead(ctx, tx, p.TenantID)
+		access, err := s.readyToRead(ctx, tx, p.TenantID, readsBenefits)
 		if err != nil {
 			return err
 		}
@@ -175,23 +187,23 @@ func (s *Service) ReadBenefits(ctx context.Context, p authz.Principal, companyID
 
 // readyToRead is the company's AI provider when it is on and Bola's
 // allowance (this month's, today's and its own) is not used up.
-func (s *Service) readyToRead(ctx context.Context, tx pgx.Tx, tenantID string) (*api.AiAccess, error) {
+func (s *Service) readyToRead(ctx context.Context, tx pgx.Tx, tenantID string, of reads) (*api.AiAccess, error) {
 	if s.ai == nil {
-		return nil, apperr.New(api.ErrorCodeCOMPANYBENEFITSAIOFF, "Bola reads benefits with the AI, and the AI is off: no AI provider is set up.")
+		return nil, apperr.New(of.aiOff, "Bola reads "+of.what+" with the AI, and the AI is off: no AI provider is set up.")
 	}
 	access, on, err := s.ai.Access(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	if !on {
-		return nil, apperr.New(api.ErrorCodeCOMPANYBENEFITSAIOFF, "Bola reads benefits with the AI, and the AI is off: no AI provider is set up.")
+		return nil, apperr.New(of.aiOff, "Bola reads "+of.what+" with the AI, and the AI is off: no AI provider is set up.")
 	}
 	left, err := s.ai.Remaining(ctx, tx, tenantID, readFeature)
 	if err != nil {
 		return nil, err
 	}
 	if left <= 0 {
-		return nil, apperr.New(api.ErrorCodeCOMPANYBENEFITSAILIMIT, "The AI allowance (this month's, today's, or Bola's own in Settings › AI usage) is used up, so Bola cannot read these benefits now. Try again tomorrow or next month.")
+		return nil, apperr.New(of.aiLimit, "The AI allowance (this month's, today's, or Bola's own in Settings › AI usage) is used up, so Bola cannot read these "+of.short+" now. Try again tomorrow or next month.")
 	}
 	return access, nil
 }
@@ -272,11 +284,7 @@ func (s *Service) benefitsRead(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	var asker *string
 	if err == nil {
 		asker = &row.AskedBy
-		if row.ReadKey != "" {
-			if derr := s.files.Delete(row.ReadKey); derr != nil {
-				logx.From(ctx).Warn("could not remove a benefits reading's file", "error", derr)
-			}
-		}
+		s.forgetRead(ctx, row.ReadKey)
 	}
 	if s.ai == nil {
 		return nil
@@ -318,7 +326,8 @@ func readFromAPI(r api.CompanyBenefitsReadJob) BenefitsRead {
 // waiting no longer (the chat stops asking). No tokens are counted: none
 // were reported.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCompanyReadBenefits: m.service.readingDied, api.JobKindCompanyBenefitsRead: m.service.readingDied}
+	return jobqueue.Handlers{api.JobKindCompanyReadBenefits: m.service.readingDied, api.JobKindCompanyBenefitsRead: m.service.readingDied,
+		api.JobKindCompanyReadTerms: m.service.termsReadingDied, api.JobKindCompanyTermsRead: m.service.termsReadingDied}
 }
 
 func (s *Service) readingDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
@@ -336,10 +345,6 @@ func (s *Service) readingDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 	if err != nil {
 		return err
 	}
-	if row.ReadKey != "" {
-		if derr := s.files.Delete(row.ReadKey); derr != nil {
-			logx.From(ctx).Warn("could not remove a benefits reading's file", "error", derr)
-		}
-	}
+	s.forgetRead(ctx, row.ReadKey)
 	return nil
 }

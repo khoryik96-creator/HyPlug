@@ -12,6 +12,7 @@ import { downloadFrom } from "../api/files";
 import { companyBenefitsKey } from "../api/keys";
 import { formatWhen } from "../labels";
 import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } from "./ActionIcons";
+import { BolaMarked as Marked } from "./BolaMarked";
 import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step, templateOf } from "./benefitRows";
 import { fillFrom, type Marks } from "./benefitsFill";
 import { clearFill, offeredAt, useBenefitsFill } from "./bola/bolaFill";
@@ -289,17 +290,6 @@ function GradeValue({ grade, label, value, differs, onChange }: {
           onChange={(e) => { onChange(e.target.value); }} /></label>
       <small className="muted">{differs ? `${grade}'s own value` : "Same for all grades: type to give this grade its own"}</small>
     </>
-  );
-}
-
-/** A field Bola filled in (1.249.0): marked, with what it said before (old → new). */
-function Marked({ mark, label, children }: { mark: { was: string | null } | undefined; label: string; children: React.ReactNode }) {
-  if (!mark) return <>{children}</>;
-  return (
-    <span className="bola-filled" data-testid={`bola-filled ${label}`}>
-      {children}
-      <small className="bola-was"><span className="bola-tag">Bola</span>{mark.was === null ? " New" : <> Was: <s>{mark.was}</s></>}</small>
-    </span>
   );
 }
 

@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle catch me up speed gaps red flags dance disco trick edit formatted cv beside",
+  words: "bola owl terms of business tob fee agreement assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle catch me up speed gaps red flags dance disco trick edit formatted cv beside",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -119,6 +119,17 @@ const BOLA: HelpTopic = {
         "Editing a formatted CV, press Bola in the panel on the right (Call notes). It reads this CV as you last saved it, and their original CV.",
         "Press Write a profile summary, Find the mistakes or What is missing?, or paste a part of the CV and say what you want done with it. Copy takes the answer, ready to paste into the CV.",
         "Money is hidden from Bola: where its answer says [amount removed], put the amount back yourself. It writes nothing into the CV by itself.",
+      ],
+    },
+    {
+      heading: "Fill a client's terms of business from their document",
+      needs: ["companies:read"],
+      points: [
+        "Under Terms of business on the company's page, drop the signed terms (PDF, Word, text or a picture) in the box under Documents. The file is kept, Bola reads it, and the form above opens filled in: a row for each salary band with its fee, guarantee, payment days and remarks, the date signed, the currency and notes.",
+        "Or give them to Bola from any page: drop the file on it, paste the terms into its chat, or type them in one line (\"Northwind terms: 18%, 3 months guarantee, 30 days\"). It asks which company, as for benefits. If it takes them for benefits, press They are its terms of business; when a file's name does not tell, choose which on the card.",
+        "Each field Bola filled in is marked, and the rates before are listed at the top. What the document does not say stays as it was. Your own notes stay, with what it read under them. Nothing is saved until you press Save terms.",
+        "Check these lists what to compare with the document: a percentage it could not place, a guarantee or payment days it did not find, a date that can be read two ways, fees by level and not by salary, and every scan or picture. A figure that is not in the document is left empty, never guessed.",
+        "Your role must be able to change companies, and the AI must be on.",
       ],
     },
     {

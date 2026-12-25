@@ -2,6 +2,7 @@
 // company. Every word must be a part of such an answer; anything else ("add
 // optical RM200", "what is her notice period?") is an ordinary message.
 // Pure: unit tested.
+import type { Kind } from "./benefitsIntent";
 import { namesInWords } from "./benefitsNames";
 import { COUNTRY } from "./ordinaryWords";
 
@@ -20,6 +21,13 @@ const SAID = new Set(("parse read put fill add save import enter key masukkan is
 
 /** What "yes" may have beside it and still be a plain yes; "ok for now" and "ok that is all" are not. */
 const YES_TOO = new Set("please pls plz sila tolong bola yes ya ok okay sure ahead go do it its 's them they these those this that one i to in into the ats hyplug hy plug system sistem crm benefits benefit perks ni ini itu tu la lah are is thanks thank".split(" "));
+
+const KIND_SAID = /^(?:(?:yes|yep|no|nope|ok|okay)[\s,.!]+)?(?:(?:it'?s|it is|they'?re|they are|these are|this is|its|their|the|a|client'?s?|company'?s?)\s+)*(benefits?|perks|terms(?: of business)?|tob|t&c)[\s.!]*$/i;
+/** Which of the two they are, when that is all that is said (1.270.0): "terms of business", "no, they are its benefits". */
+export function kindSaid(words: string): Kind | null {
+  const said = KIND_SAID.exec(words.trim().replace(/’/g, "'"))?.[1];
+  return said ? (/^(?:benefits?|perks)$/i.test(said) ? "benefits" : "terms") : null;
+}
 
 /** yes: true reads, false leaves, null only names a company; name: the company named, "" for none. Null: an ordinary message. */
 export function replyToAsk(words: string): { yes: boolean | null; name: string } | null {

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, throwFor, unwrap } from "../api/client";
-import { downloadFrom, readCompanyBenefits } from "../api/files";
+import { downloadFrom, readCompanyBenefits, readCompanyTerms } from "../api/files";
 import { getToken } from "../auth";
 import { formatWhen } from "../labels";
 import { DownloadIcon, IconButton, TrashIcon, ViewIcon } from "./ActionIcons";
@@ -13,6 +13,7 @@ import { BenefitsDropReading } from "./BenefitsDropReading";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
+import { TermsDropReading } from "./TermsDropReading";
 import { fileKind, fileSize } from "./fileKind";
 import { browserShows } from "../fileShown";
 
@@ -45,12 +46,12 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
-    // A benefits document is also read into the Benefits form for review (1.252.3): the first one dropped.
+    // It is also read into the form above for review: benefits (1.252.3), or terms (1.270.0). The first one dropped.
     onSuccess: (_, files) => {
       const file = files[0];
-      if (section !== "benefits" || !file) return;
+      if (!file) return;
       setReading({ fileName: file.name });
-      readCompanyBenefits(companyId, { file })
+      (section === "terms" ? readCompanyTerms : readCompanyBenefits)(companyId, { file })
         .then((r) => { setReading({ fileName: file.name, id: r.id }); })
         .catch((e: unknown) => { setReading({ fileName: file.name, error: e instanceof Error ? e.message : "Bola could not read this file." }); });
     },
@@ -72,6 +73,8 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
   const canAdd = permissions.includes("companies:update");
   const canDelete = permissions.includes("companies.documents:delete");
   const label = section === "terms" ? "Terms documents" : "Benefits documents";
+  const what = section === "terms" ? "terms" : "benefits";
+  const DropReading = section === "terms" ? TermsDropReading : BenefitsDropReading;
 
   return (
     <div className="company-docs" role="group" aria-label={label}>
@@ -112,9 +115,9 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
           label={upload.isPending ? "Uploading…" : section === "terms" ? "Drop the signed terms here" : "Drop a benefits document here"}
           hint="PDF, Word, text or a picture" onFiles={(files) => { upload.mutate(files); }} />
       )}
-      {reading?.id && <BenefitsDropReading key={reading.id} companyId={companyId} companyName={companyName} readingId={reading.id} fileName={reading.fileName} />}
-      {reading && !reading.id && !reading.error && <p className="small muted" role="status">Bola is reading the benefits in {reading.fileName}…</p>}
-      {reading?.error && <p className="warning">Bola could not read the benefits in {reading.fileName}: {reading.error} The file is kept.</p>}
+      {reading?.id && <DropReading key={reading.id} companyId={companyId} companyName={companyName} readingId={reading.id} fileName={reading.fileName} />}
+      {reading && !reading.id && !reading.error && <p className="small muted" role="status">Bola is reading the {what} in {reading.fileName}…</p>}
+      {reading?.error && <p className="warning">Bola could not read the {what} in {reading.fileName}: {reading.error} The file is kept.</p>}
     </div>
   );
 }

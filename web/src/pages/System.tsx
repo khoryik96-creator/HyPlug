@@ -57,6 +57,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "companion.fix_suggested": "Saving the AI's checked fix for a LinkedIn page",
   "company.read_benefits": "AI: Bola reading a client's benefits",
   "company.benefits_read": "Keeping what Bola read of a client's benefits for review",
+  "company.read_terms": "AI: Bola reading a client's terms of business",
+  "company.terms_read": "Keeping what Bola read of a client's terms of business for review",
   "company.autofill": "Filling in companies from their websites",
   "company.industry": "AI: picking new companies' industries",
   "company.industried": "Giving new companies the industry the AI picked",

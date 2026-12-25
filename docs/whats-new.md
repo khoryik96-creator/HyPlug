@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.270.0
+- Terms of business fill themselves in: drop the signed terms on the company's page, or give them to Bola. It reads the rates, guarantee, payment days and signing date into the form, each one marked, for you to check and save.
+- Not sure of something, it says so under Check these. Try it with one of your own agreements and compare the figures.
+
 ## 1.269.0
 - Email templates: you see your own and the company's, no longer your colleagues'. Save one while writing an email and it is yours alone.
 - Admins make company templates in Settings › Email templates, for everyone or only for themselves. Check there that the templates you share are under Company templates.

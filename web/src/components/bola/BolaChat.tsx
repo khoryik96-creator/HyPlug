@@ -29,7 +29,7 @@ import { useFoldOnDoubleClick } from "./foldOnDoubleClick";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
 import { isPastedBlock, PASTE_MAX } from "./benefitsIntent";
-import { pasteHint } from "./benefitsSpot";
+import { pasteHint } from "./termsSpot";
 import { useNewestInView } from "./keptInView";
 import { BolaSays, Danced, type Found, Opened, speaker } from "./BolaChatParts";
 import { asksDance } from "./dance/danceAsk";
@@ -125,7 +125,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     },
   });
   const enabled = status.data?.enabled ?? false;
-  // 1.249.0: a client's benefits pasted (held beside the box), typed or dropped as a file (1.256.0: Bola asks first, and for which company).
+  // 1.249.0: a client's benefits (1.270.0: or terms) pasted (held beside the box), typed or dropped as a file (1.256.0: Bola asks first, and for which company).
   const canRead = permissions.includes("companies:read");
   const [pasted, setPasted] = useState<string | null>(null);
   const [pasteNote, setPasteNote] = useState<string | null>(null);
@@ -255,7 +255,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           <p className="bola-note">Ask <em>how do I…</em> or <em>where is…</em> and I fly there and show you (<button type="button" className="link" onClick={() => { send(undefined, "Show me around"); }}>show me around</button>).
             Ask me anything about your recruiting, or about a candidate by name (or the one you have open),
             drop a candidate, a CV, a job, a company or a contact on me to ask about it,
-            give me a client's benefits (paste or type them, or drop their file on me) and I ask before I fill in its Benefits,
+            give me a client's benefits or terms of business (paste or type them, or drop their file on me) and I ask before I fill in its form,
             say <em>open</em> and a name to go to a candidate, job, company or contact,
             or type <em>/find</em> and a name, email or phone to search HyPlug.
             This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>

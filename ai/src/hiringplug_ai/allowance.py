@@ -48,6 +48,7 @@ FEATURE_OF_KIND: dict[str, str] = {
     JobKind.aiprovider_check.value: "provider_check",
     JobKind.companion_suggest_fix.value: "linkedin_fix",
     JobKind.company_read_benefits.value: "assistant",  # Bola reading a client's benefits
+    JobKind.company_read_terms.value: "assistant",  # and its terms of business
 }
 
 REACHED = {

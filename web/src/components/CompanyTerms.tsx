@@ -1,41 +1,65 @@
 // A client's terms of business: their rates (one for any salary, or tiers by
 // annual salary), each with the fee, guarantee, payment terms and a remark
 // for another payment method; these fill in each new placement for them (the
-// rate for its salary), and can still be changed there.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+// rate for its salary), and can still be changed there. What Bola read of the
+// signed terms (1.270.0: dropped on Documents here, or given to Bola) opens
+// the form filled in, for the recruiter to check and save.
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { companyTermsKey } from "../api/keys";
 import { formatDay, formatWhen } from "../labels";
 import { EditIcon, IconButton, PlusIcon } from "./ActionIcons";
+import { clearTerms, termsOfferedAt, useTermsFill } from "./bola/bolaFill";
 import { CompanyDocuments } from "./CompanyDocuments";
+import { CompanyTermsForm } from "./CompanyTermsForm";
 import { ErrorMessage } from "./ErrorMessage";
-import { Field } from "./Field";
-import { CURRENCIES, fieldErrors } from "./forms";
-import { emptyRow, guaranteeLabel, rangeLabel, rowFromTier, type TierRow, tierFromRow } from "./termsTiers";
-
-export const companyTermsKey = (id: string) => ["company", id, "terms"] as const;
+import { fillTerms } from "./termsFill";
+import { guaranteeLabel, rangeLabel } from "./termsTiers";
 
 type Terms = Schemas["CompanyTerms"];
 
-export function CompanyTerms({ companyId, permissions }: { companyId: string; permissions: Permission[] }) {
+export function CompanyTerms({ companyId, companyName, permissions }: { companyId: string; companyName: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
+  // Bola's reading: the form opens with it, once per reading.
+  const offered = useTermsFill(companyId);
+  const [taken, setTaken] = useState<Schemas["CompanyTermsReading"] | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = panel.current;
+    if (taken && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [taken]);
   const terms = useQuery({
     queryKey: companyTermsKey(companyId),
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/terms", { params: { path: { companyId } } })),
   });
   const t = terms.data;
   const canEdit = permissions.includes("companies:update");
+  // The form opens with the terms as saved since the reading was handed over, never an older copy (as Benefits does).
+  const stale = offered !== undefined && terms.dataUpdatedAt < termsOfferedAt(companyId);
+  const { refetch, isFetching } = terms;
+  useEffect(() => { if (stale && !isFetching) void refetch(); }, [stale, isFetching, refetch]);
+  const [typed, setTyped] = useState(false); // the open form has changes of the recruiter's own: never replaced unasked
+  const ready = offered && offered !== taken && canEdit && !stale && !isFetching ? offered : undefined;
+  const take = (r: Schemas["CompanyTermsReading"]) => { setTaken(r); setEditing(true); setTyped(false); };
+  if (t && ready && !(editing && typed)) take(ready);
+  // A reading that still waits behind the recruiter's own changes opens next.
+  const done = () => { setEditing(false); setTaken(null); setTyped(false); if (offered === taken) clearTerms(companyId); };
   return (
-    <section className="panel" aria-label="Terms of business">
+    <section ref={panel} className="panel" aria-label="Terms of business">
       <div className="row spread">
         <h3>Terms of business</h3>
         {canEdit && t && !editing && <IconButton label={t.version === 0 ? "Add terms" : "Edit"} tip={t.version === 0 ? "Add terms" : "Edit terms"}
           icon={t.version === 0 ? <PlusIcon /> : <EditIcon />} className="icon-outline" onClick={() => { setEditing(true); }} />}
       </div>
       <ErrorMessage error={terms.error} />
-      {t && (editing ? <TermsForm companyId={companyId} terms={t} onDone={() => { setEditing(false); }} /> : <TermsView t={t} />)}
-      <CompanyDocuments companyId={companyId} section="terms" permissions={permissions} />
+      {t && ready && editing && typed && (
+        <p className="bola-fill-note" role="status">Bola has read the terms you gave it. You have changes in this form that are not saved.{" "}
+          <button type="button" className="link" onClick={() => { take(ready); }}>Fill in what Bola read instead</button></p>
+      )}
+      {t && (editing ? <CompanyTermsForm key={taken?.id ?? "own"} companyId={companyId} terms={t} fill={taken && fillTerms(taken, t)} onTyped={() => { setTyped(true); }} onDone={done} /> : <TermsView t={t} />)}
+      <CompanyDocuments companyId={companyId} companyName={companyName} section="terms" permissions={permissions} />
     </section>
   );
 }
@@ -67,107 +91,5 @@ function TermsView({ t }: { t: Terms }) {
       </p>
       {t.notes && <p className="pre">{t.notes}</p>}
     </>
-  );
-}
-
-/** A rate's fields, as its errors name them. */
-const ROW_FIELDS = {
-  salaryFrom: "salary from", salaryBelow: "below", feePercent: "fee", guaranteeDays: "guarantee (in days)",
-  paymentTermsDays: "payment terms", remarks: "payment method / remarks",
-};
-
-function TermsForm({ companyId, terms, onDone }: { companyId: string; terms: Terms; onDone: () => void }) {
-  const queryClient = useQueryClient();
-  const [rows, setRows] = useState<TierRow[]>(() => (terms.tiers.length > 0 ? terms.tiers.map(rowFromTier) : [emptyRow()]));
-  const [f, setF] = useState({ currency: terms.salaryCurrency, signedOn: terms.signedOn ?? "", notes: terms.notes ?? "" });
-  const save = useMutation({
-    mutationFn: async () => unwrap(await api.PUT("/v1/companies/{companyId}/terms", {
-      params: { path: { companyId } },
-      body: { version: terms.version, tiers: rows.map(tierFromRow), salaryCurrency: f.currency, signedOn: f.signedOn || null, notes: f.notes.trim() || null },
-    })),
-    onSuccess: (saved) => { queryClient.setQueryData(companyTermsKey(companyId), saved); onDone(); },
-  });
-  const errors = fieldErrors(save.error);
-  const setRow = (i: number, k: keyof TierRow) => (e: { target: { value: string } }) => {
-    setRows(rows.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
-  };
-  const err = (i: number, k: string) => errors[`tiers.${String(i)}.${k}`];
-  const rowErrors = (i: number) => Object.entries(ROW_FIELDS).flatMap(([k, label]) => {
-    const e = err(i, k);
-    return e ? [`${label}: ${e}`] : [];
-  });
-  return (
-    <form aria-label="Terms of business form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <p className="muted small">
-        One row for one rate whatever the salary; or a row per salary band (leave &quot;from&quot; empty for the lowest band and &quot;below&quot; empty for the highest).
-      </p>
-      <div className="table-scroll">
-        <table className="terms-table editing">
-          <thead>
-            <tr>
-              <th>Annual salary from</th><th>Below</th><th>Fee %</th><th>Guarantee</th><th>Payment terms (days)</th><th>Payment method / remarks</th><th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const n = String(i + 1);
-              return (
-                <tr key={i}>
-                  <td><input inputMode="decimal" aria-label={`Rate ${n}: annual salary from`} placeholder="any" value={r.from} onChange={setRow(i, "from")} /></td>
-                  <td><input inputMode="decimal" aria-label={`Rate ${n}: below`} placeholder="any" value={r.below} onChange={setRow(i, "below")} /></td>
-                  <td><input inputMode="decimal" aria-label={`Rate ${n}: fee %`} placeholder="e.g. 18" value={r.fee} onChange={setRow(i, "fee")} /></td>
-                  <td>
-                    <div className="guarantee">
-                      <input type="number" min={0} aria-label={`Rate ${n}: guarantee`} value={r.guarantee} onChange={setRow(i, "guarantee")} />
-                      <select aria-label={`Rate ${n}: guarantee in`} value={r.unit} onChange={setRow(i, "unit")}>
-                        <option value="months">months</option><option value="days">days</option>
-                      </select>
-                    </div>
-                  </td>
-                  <td><input type="number" min={0} max={365} aria-label={`Rate ${n}: payment terms (days)`} value={r.payment} onChange={setRow(i, "payment")} /></td>
-                  <td>
-                    <textarea rows={2} maxLength={500} aria-label={`Rate ${n}: payment method / remarks`} placeholder="e.g. 50% on signing, 50% on start"
-                      value={r.remarks} onChange={setRow(i, "remarks")} />
-                  </td>
-                  <td>
-                    {rows.length > 1 && (
-                      <button type="button" className="link danger" aria-label={`Remove rate ${n}`}
-                        onClick={() => { setRows(rows.filter((_, j) => j !== i)); }}>Remove</button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {rows.map((_, i) => rowErrors(i).length > 0 && (
-        <p key={i} className="error" role="alert">Rate {i + 1}: {rowErrors(i).join("; ")}</p>
-      ))}
-      {errors.tiers && <p className="error" role="alert">{errors.tiers}</p>}
-      <div className="row">
-        <button type="button" onClick={() => { setRows([...rows, emptyRow()]); }} disabled={rows.length >= 20}>+ Add a salary band</button>
-      </div>
-      <div className="form-grid">
-        <Field label="Salary bands in" error={errors.salaryCurrency}>
-          <select value={f.currency} onChange={(e) => { setF({ ...f, currency: e.target.value }); }}>
-            {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </Field>
-        <Field label="Signed on" error={errors.signedOn}>
-          <input type="date" value={f.signedOn} onChange={(e) => { setF({ ...f, signedOn: e.target.value }); }} />
-        </Field>
-        <div className="full">
-          <Field label="Notes (replacement, exclusivity, anything else)" error={errors.notes}>
-            <textarea rows={2} maxLength={2000} value={f.notes} onChange={(e) => { setF({ ...f, notes: e.target.value }); }} />
-          </Field>
-        </div>
-        <div className="row full">
-          <button type="submit" disabled={save.isPending}>Save terms</button>
-          <button type="button" className="link" onClick={onDone}>Cancel</button>
-        </div>
-      </div>
-      <ErrorMessage error={save.error} />
-    </form>
   );
 }
