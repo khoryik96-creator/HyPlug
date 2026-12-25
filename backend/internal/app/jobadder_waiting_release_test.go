@@ -154,8 +154,8 @@ func TestAnEditedJobAdderRecordIsTheOneInHyPlugItMatches(t *testing.T) {
 
 	a.releaseJobAdder(tenant.ID, false)
 	assert.Equal(t, [2]string{here.Id, farah.Id}, [2]string{recordTarget(t, tenant.ID, "companies", "1002"), recordTarget(t, tenant.ID, "contacts", "1102")})
-	assert.Equal(t, "Contoh Logistik Sdn Bhd|no phone|Farah Aziz", adminText(t, `SELECT c.name || '|' || coalesce(c.phone, 'no phone') || '|' || string_agg(ct.first_name || ' ' || ct.last_name, ',')
-		FROM company c JOIN contact ct ON ct.company_id = c.id WHERE c.id = $1 GROUP BY c.id`, here.Id), "as it was in HyPlug")
+	assert.Equal(t, "Contoh Logistik Sdn Bhd|03-5555 1002|Farah Aziz", adminText(t, `SELECT c.name || '|' || coalesce(c.phone, 'no phone') || '|' || string_agg(ct.first_name || ' ' || ct.last_name, ',')
+		FROM company c JOIN contact ct ON ct.company_id = c.id WHERE c.id = $1 GROUP BY c.id`, here.Id), "as it was in HyPlug, its empty phone filled in")
 	assert.Equal(t, here.Id+" "+farah.Id, adminText(t, `SELECT company_id || ' ' || contact_id FROM job_order WHERE id = $1`, recordTarget(t, tenant.ID, "jobs", "1402")))
 }
 

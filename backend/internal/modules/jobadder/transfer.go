@@ -217,7 +217,7 @@ func (s *Service) StartRun(ctx context.Context, p authz.Principal, in RunIn) (st
 		var count *int32
 		if in.Chosen != nil {
 			var err error
-			if chosen, err = chosenToMakeLive(ctx, q, *in.Chosen, in.WithAll); err != nil {
+			if chosen, err = s.chosenToMakeLive(ctx, tx, q, *in.Chosen, in.WithAll); err != nil {
 				return err
 			}
 			n := int32(len(chosen)) //nolint:gosec // at most the archive's records

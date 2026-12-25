@@ -17,6 +17,7 @@
 //	service.go      use cases: one transaction each, rules + storage + audit
 //	bring.go        Bring into HyPlug (bring_group.go: with JobAdder's own duplicates; bring_batch.go: many at once)
 //	bring_all*.go   Bring in all (1.262.0): everyone left in the archive, in one run in the background
+//	company_details.go what else JobAdder has of a company made live: its category, LinkedIn page and place, and its files
 //	holding.go      hp jobadder-import -archive-only's hold and hp jobadder-release
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
@@ -187,6 +188,8 @@ type CompanyIn struct {
 	Name           string
 	Website, Phone *string
 	CreatedAt      *time.Time
+	// What else is known of it (1.271.0): only FillCompany and CheckCompany read these.
+	Category, LinkedinURL, Industry, Size, Address, City, Country, About *string
 }
 
 // ContactIn is a JobAdder contact as the contacts module takes them.
@@ -206,7 +209,10 @@ type ContactIn struct {
 // find for each, in order, making none (the Waiting list). Named and Search
 // are what a waiting record can be put on (never one in the Bin), and Check
 // a form's own checks: the values tidied, and what is wrong by the field's
-// name on the Waiting list (EditFields).
+// name on the Waiting list (EditFields). Categories are the agency's company
+// categories (Settings). FillCompany puts what else is known of a company in
+// what is empty in HyPlug (there: false when it is deleted or in the Bin),
+// AddCompanyFile a file with its documents ("": it could not be kept).
 type Clients interface {
 	Company(ctx context.Context, tx pgx.Tx, in CompanyIn) (id, matchedBy string, err error)
 	Contact(ctx context.Context, tx pgx.Tx, in ContactIn) (id, matchedBy string, err error)
@@ -217,6 +223,9 @@ type Clients interface {
 	SearchCompanies(ctx context.Context, tx pgx.Tx, words []string, limit int) ([]Named, error)
 	SearchContacts(ctx context.Context, tx pgx.Tx, companyID string, words []string, limit int) ([]Named, error)
 	CheckCompany(in CompanyIn) (CompanyIn, apperr.FieldErrors)
+	Categories(ctx context.Context, tx pgx.Tx) ([]Category, error)
+	FillCompany(ctx context.Context, tx pgx.Tx, companyID string, in CompanyIn) (filled []string, there bool, err error)
+	AddCompanyFile(ctx context.Context, tx pgx.Tx, tenantID, companyID, section, fileName string, data []byte) (documentID string, undo func(), err error)
 	CheckContact(in ContactIn) (ContactIn, apperr.FieldErrors)
 }
 

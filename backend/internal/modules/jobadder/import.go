@@ -37,6 +37,13 @@ type ImportOptions struct {
 	Progress    io.Writer
 }
 
+// FileCounts is what a run did with files.
+type FileCounts struct {
+	Added, Unchanged int
+	NoOwner          int      // of no one (or no note, or company) in the archive
+	NotKept          []string // too large, or a virus found: where JobAdder served them
+}
+
 // ImportCounts is what a run did (or, dry, would do): numbers and ids only.
 type ImportCounts struct {
 	People struct {
@@ -50,12 +57,12 @@ type ImportCounts struct {
 		Added, Updated, Unchanged int
 		NotAboutPeople            int // about no one in the archive (a company's, a job's): not kept yet
 	}
-	Files struct {
-		Added, Unchanged int
-		NoOwner          int      // of no one (or no note) in the archive
-		NotKept          []string // too large, or a virus found: where JobAdder served them
-	}
-	Objects int // objects checked
+	Files        FileCounts // people's and their notes'
+	CompanyFiles FileCounts // companies' (1.271.0)
+	// Detailed counts the companies given what else JobAdder has of them, in what was empty in HyPlug
+	// (Filled), those given a category among them, and the files put with their documents.
+	Detailed struct{ Filled, Categories, Files, FilesNotPlaced int }
+	Objects  int // objects checked
 
 	// Holding: the company's records are held in the archive (since
 	// HeldSince): those new to HyPlug are kept there (Held) and nothing live
@@ -261,7 +268,8 @@ func (im *importer) steps(ctx context.Context) error {
 	for _, step := range []struct {
 		what string
 		run  func(context.Context) error
-	}{{"people", im.people}, {"notes", im.notes}, {"files", im.filesThenPeopleIn}, {"companies", im.companies}, {"contacts", im.contacts},
+	}{{"people", im.people}, {"notes", im.notes}, {"files", im.filesThenPeopleIn}, {"companies", im.companies},
+		{"companies' files", im.companyFiles}, {"companies' details", im.companyDetails}, {"contacts", im.contacts},
 		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices}} {
 		im.say("Importing %s…", step.what)
 		if err := step.run(ctx); err != nil {
@@ -354,7 +362,11 @@ func countsSummary(c ImportCounts) map[string]any {
 			"kept": c.People.Kept, "erased": c.People.Erased, "noProfile": c.People.NoProfile, "withPay": c.People.WithPay},
 		"notes": map[string]int{"added": c.Notes.Added, "updated": c.Notes.Updated, "unchanged": c.Notes.Unchanged,
 			"notAboutPeople": c.Notes.NotAboutPeople},
-		"files":   map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
+		"files": map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
+		"companyFiles": map[string]int{"added": c.CompanyFiles.Added, "unchanged": c.CompanyFiles.Unchanged, "noOwner": c.CompanyFiles.NoOwner,
+			"notKept": len(c.CompanyFiles.NotKept)},
+		"companyDetails": map[string]int{"filled": c.Detailed.Filled, "categories": c.Detailed.Categories, "files": c.Detailed.Files,
+			"filesNotPlaced": c.Detailed.FilesNotPlaced},
 		"objects": c.Objects,
 		"holding": c.Holding,
 		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged,

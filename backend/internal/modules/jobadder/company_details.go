@@ -1,0 +1,170 @@
+package jobadder
+
+// What else JobAdder has of a company (1.271.0), put into HyPlug once it is
+// live: its category (a signed or VIP client), LinkedIn page, place, size
+// and industry, in what is empty there only, and its files with its
+// documents. Each company is given its details once (details_at) and each
+// file once (placed_at), by the run that makes it live or the next one: a
+// company made live before 1.271.0 is caught up by the next import. One in
+// HyPlug's Bin waits until it is restored.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+)
+
+// detailBatch is few: a company's files are read whole, one company a transaction.
+const detailBatch = 50
+
+func (im *importer) companyDetails(ctx context.Context) error {
+	after := ""
+	for {
+		var rows []store.JobadderCompaniesToDetailRow
+		var list []Category
+		var files map[string][]store.JobadderCompanyFilesRow
+		err := im.write(ctx, func(tx pgx.Tx) error {
+			q := store.New(tx)
+			var err error
+			if rows, err = q.JobadderCompaniesToDetail(ctx, store.JobadderCompaniesToDetailParams{AfterID: after, RowLimit: detailBatch}); err != nil || len(rows) == 0 {
+				return err
+			}
+			if list, err = im.s.deps.Clients.Categories(ctx, tx); err != nil {
+				return err
+			}
+			ids := make([]string, len(rows))
+			for i, r := range rows {
+				ids[i] = r.ID
+			}
+			files, err = companyFilesOf(ctx, q, ids)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if err := im.detailCompany(ctx, r, list, files[r.ID]); err != nil {
+				return fmt.Errorf("the details of company %s: %w", r.JobadderID, err)
+			}
+		}
+		if len(rows) < detailBatch {
+			return nil
+		}
+		after = rows[len(rows)-1].ID
+	}
+}
+
+// companyFilesOf are some companies' files, by their archive record.
+func companyFilesOf(ctx context.Context, q *store.Queries, recordIDs []string) (map[string][]store.JobadderCompanyFilesRow, error) {
+	rows, err := q.JobadderCompanyFiles(ctx, recordIDs)
+	out := map[string][]store.JobadderCompanyFilesRow{}
+	for _, r := range rows {
+		out[r.RecordID] = append(out[r.RecordID], r)
+	}
+	return out, err
+}
+
+// namesOf are files as the rules read them.
+func namesOf(rows []store.JobadderCompanyFilesRow) []CompanyFile {
+	out := make([]CompanyFile, len(rows))
+	for i, r := range rows {
+		out[i] = CompanyFile{Name: r.FileName, Kind: ptr(FileKind([]byte(ptr(r.Meta))))}
+	}
+	return out
+}
+
+// detailCompany gives one company its details and files, in one transaction.
+func (im *importer) detailCompany(ctx context.Context, r store.JobadderCompaniesToDetailRow, list []Category, files []store.JobadderCompanyFilesRow) (err error) {
+	var undo []func()
+	defer func() {
+		if err != nil {
+			for _, f := range undo {
+				f()
+			}
+		}
+	}()
+	names := namesOf(files)
+	var did struct{ filled, category, placed, not int }
+	err = im.write(ctx, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		said := map[string]any{"record": r.ID}
+		c, in := ReadCompany([]byte(r.Record)), CompanyIn{}
+		if r.DetailsAt == nil {
+			in = companyIn(c, r.JobadderID)
+		}
+		in.Category = opt(c.CategoryIn(list, names)) // also when only files are new: signed terms among them say it is a client
+		filled, there, err := im.s.deps.Clients.FillCompany(ctx, tx, r.CompanyID, in)
+		if err != nil || !there {
+			return err
+		}
+		if r.DetailsAt == nil {
+			if err := q.SetJobadderCompanyDetailed(ctx, r.ID); err != nil {
+				return err
+			}
+		}
+		if len(filled) > 0 {
+			did.filled, said["filled"] = 1, filled
+		}
+		for _, f := range filled {
+			if f == "category" {
+				did.category, said["category"] = 1, *in.Category
+			}
+		}
+		var placed []string
+		for i, f := range files {
+			if f.PlacedAt != nil {
+				continue
+			}
+			id, err := im.placeFile(ctx, tx, q, r.CompanyID, names[i].Section(), f, &undo)
+			if err != nil {
+				return err
+			}
+			if id == "" {
+				did.not++
+				continue
+			}
+			did.placed++
+			placed = append(placed, id)
+		}
+		if len(placed) > 0 {
+			said["documents"] = placed
+		}
+		if len(said) == 1 {
+			return nil
+		}
+		return im.s.audit(ctx, tx, "jobadder.company_detailed", "company", r.CompanyID, said)
+	})
+	if err == nil {
+		d := &im.counts.Detailed
+		d.Filled, d.Categories, d.Files, d.FilesNotPlaced = d.Filled+did.filled, d.Categories+did.category, d.Files+did.placed, d.FilesNotPlaced+did.not
+	}
+	return err
+}
+
+// placeFile puts a file of the archive with its company's documents: the
+// document it is there ("": it could not be, and stays in the archive).
+func (im *importer) placeFile(ctx context.Context, tx pgx.Tx, q *store.Queries, companyID, section string, f store.JobadderCompanyFilesRow, undo *[]func()) (string, error) {
+	if im.opts.DryRun {
+		return "(would be put there)", nil
+	}
+	data, err := im.s.readFile(f.StorageKey)
+	if errors.Is(err, os.ErrNotExist) { // gone from the file store: nothing to put
+		return "", q.SetJobadderFilePlaced(ctx, store.SetJobadderFilePlacedParams{ID: f.ID})
+	}
+	if err != nil {
+		return "", err
+	}
+	id, back, err := im.s.deps.Clients.AddCompanyFile(ctx, tx, im.opts.Tenant, companyID, section, f.FileName, data)
+	if back != nil {
+		*undo = append(*undo, back)
+	}
+	if err != nil {
+		return "", err
+	}
+	return id, q.SetJobadderFilePlaced(ctx, store.SetJobadderFilePlacedParams{ID: f.ID, DocumentID: opt(id)})
+}

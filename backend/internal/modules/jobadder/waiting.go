@@ -31,6 +31,7 @@ const Unsorted = "unsorted"
 // WaitingQuery is a page of the Waiting list asked for.
 type WaitingQuery struct {
 	Entity, Bucket, Q string
+	Companies         CompaniesFilter
 	LeftOut           bool // those someone left out of Make live, instead of those waiting
 	After             int
 }
@@ -42,8 +43,10 @@ type WaitingPage struct {
 	LeftOut map[string]int // entity -> left out of Make live
 	Buckets map[string]int // keep, check, moved, dead, unsorted -> contacts of the view asked for
 	Items   []Waiting
-	Matched int  // of the kind, matching the search and bucket
-	Next    *int // the After that goes on (nil at the end)
+	// Companies counts the view's companies by category (asked for them only).
+	Companies *CompanyCounts
+	Matched   int  // of the kind, matching the search and bucket
+	Next      *int // the After that goes on (nil at the end)
 }
 
 // scored is a waiting record's contact score, as read with it.
@@ -66,6 +69,9 @@ func (s *Service) Waiting(ctx context.Context, p authz.Principal, wq WaitingQuer
 		var fields apperr.FieldErrors
 		fields.Add("bucket", "only contacts have buckets")
 		return WaitingPage{}, fields.Err()
+	}
+	if err := wq.Companies.refused(wq.Entity); err != nil {
+		return WaitingPage{}, err
 	}
 	out := WaitingPage{Counts: map[string]int{"companies": 0, "contacts": 0, "jobs": 0, "placements": 0},
 		LeftOut: map[string]int{"companies": 0, "contacts": 0, "jobs": 0, "placements": 0},
@@ -93,8 +99,14 @@ func (s *Service) Waiting(ctx context.Context, p authz.Principal, wq WaitingQuer
 		for _, b := range buckets {
 			out.Buckets[b.Bucket] = int(b.N)
 		}
+		only := []string{}
+		if wq.Entity == "companies" {
+			if only, out.Companies, err = s.companiesIn(ctx, tx, q, wq.LeftOut, wq.Companies); err != nil {
+				return err
+			}
+		}
 		rows, err := q.ListJobadderWaiting(ctx, store.ListJobadderWaitingParams{Entity: wq.Entity, Bucket: wq.Bucket, Words: WaitingWords(wq.Q),
-			SetAside: wq.LeftOut, RowOffset: int32(wq.After), RowLimit: WaitingPageSize}) //nolint:gosec // bounded by the contract
+			Narrowed: wq.Companies.any(), OnlyIds: only, SetAside: wq.LeftOut, RowOffset: int32(wq.After), RowLimit: WaitingPageSize}) //nolint:gosec // bounded by the contract
 		if err != nil {
 			return err
 		}

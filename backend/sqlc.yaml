@@ -361,7 +361,7 @@ sql:
         <<: *go
         out: internal/modules/today/internal/store
   - <<: *module
-    queries: [db/queries/jobadder.sql, db/queries/jobadder_holding.sql, db/queries/jobadder_cv.sql, db/queries/jobadder_health.sql, db/queries/jobadder_transfer.sql, db/queries/jobadder_waiting.sql, db/queries/jobadder_waiting_edit.sql, db/queries/jobadder_bring_all.sql]
+    queries: [db/queries/jobadder.sql, db/queries/jobadder_holding.sql, db/queries/jobadder_cv.sql, db/queries/jobadder_health.sql, db/queries/jobadder_transfer.sql, db/queries/jobadder_waiting.sql, db/queries/jobadder_waiting_edit.sql, db/queries/jobadder_bring_all.sql, db/queries/jobadder_companies.sql]
     gen:
       go:
         <<: *go

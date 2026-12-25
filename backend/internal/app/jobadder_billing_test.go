@@ -60,7 +60,7 @@ func TestJobAdderImportFiresNothing(t *testing.T) {
 		actions = append(actions, action)
 	}
 	require.NoError(t, rows.Err())
-	assert.Equal(t, []string{"jobadder.companies_imported", "jobadder.contacts_imported", "jobadder.files_imported", "jobadder.import_finished",
+	assert.Equal(t, []string{"jobadder.companies_imported", "jobadder.company_detailed", "jobadder.contacts_imported", "jobadder.files_imported", "jobadder.import_finished",
 		"jobadder.invoices_imported", "jobadder.jobs_imported", "jobadder.notes_imported", "jobadder.people_imported", "jobadder.placements_imported"},
 		actions, "only the import's own actions, which nothing listens for")
 	audit := adminText(t, `SELECT string_agg(changes::text, ' ') FROM audit_log WHERE tenant_id = $1 AND action LIKE 'jobadder.%'`, tenant.ID)

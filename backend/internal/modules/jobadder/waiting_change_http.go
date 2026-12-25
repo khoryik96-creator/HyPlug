@@ -121,6 +121,15 @@ func chosenFromAPI(b api.JobadderWaitingChosen) WaitingChosen {
 		if b.Match.Q != nil {
 			c.Match.Q = *b.Match.Q
 		}
+		c.Match.Companies = companiesFilter(b.Match.Category, b.Match.Linkedin)
 	}
 	return c
+}
+
+func companiesFilter(category *api.JobadderWaitingCategory, linkedin *api.JobadderWaitingLinkedin) CompaniesFilter {
+	f := CompaniesFilter{NoLinkedin: linkedin != nil}
+	if category != nil {
+		f.Category = *category
+	}
+	return f
 }

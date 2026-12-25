@@ -533,8 +533,9 @@ LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = 
 WHERE r.entity = $1::text
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND (r.set_aside_at IS NOT NULL) = $2::boolean
-  AND ($3::text = '' OR ($3::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $3::text)
-  AND (cardinality($4::text[]) = 0 OR concat_ws(' ', r.list_words,
+  AND (NOT $3::boolean OR r.id = ANY($4::text[]))
+  AND ($5::text = '' OR ($5::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $5::text)
+  AND (cardinality($6::text[]) = 0 OR concat_ws(' ', r.list_words,
         (SELECT c.list_words FROM jobadder_record c
          WHERE $1::text IN ('jobs', 'placements') AND c.entity = 'companies' AND c.jobadder_id = r.company_ref),
         (SELECT concat_ws(' ', j.list_words, c.list_words) FROM jobadder_record j
@@ -543,12 +544,14 @@ WHERE r.entity = $1::text
         CASE WHEN $1::text = 'placements' THEN coalesce(
           (SELECT CASE WHEN p.erased_at IS NULL THEN concat_ws(' ', r.person_words, p.search_text) ELSE '' END
            FROM jobadder_person p WHERE p.jobadder_id = r.person_ref), r.person_words) END)
-      LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($4::text[]) AS w)))
+      LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($6::text[]) AS w)))
 `
 
 type MatchJobadderWaitingParams struct {
 	Entity   string
 	SetAside bool
+	Narrowed bool
+	OnlyIds  []string
 	Bucket   string
 	Words    []string
 }
@@ -560,6 +563,8 @@ func (q *Queries) MatchJobadderWaiting(ctx context.Context, arg MatchJobadderWai
 	rows, err := q.db.Query(ctx, matchJobadderWaiting,
 		arg.Entity,
 		arg.SetAside,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.Bucket,
 		arg.Words,
 	)

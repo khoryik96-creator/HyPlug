@@ -191,6 +191,21 @@ RETURNING *;
 -- name: GetCompanyDocument :one
 SELECT * FROM company_document WHERE id = @id AND company_id = @company_id;
 
+-- A document of the company with this name and size: the same file, kept already.
+-- name: SameCompanyDocument :one
+SELECT id FROM company_document WHERE company_id = @company_id AND file_name = @file_name AND size_bytes = @size_bytes ORDER BY id LIMIT 1;
+
+-- What JobAdder has of a company HyPlug has, in what is empty only
+-- (1.271.0). Not touched_at: nobody did anything with it.
+-- name: FillImportedCompany :exec
+UPDATE company SET
+  category = coalesce(category, sqlc.narg(category)), website = coalesce(website, sqlc.narg(website)),
+  linkedin_url = coalesce(linkedin_url, sqlc.narg(linkedin_url)), size = coalesce(size, sqlc.narg(size)),
+  phone = coalesce(phone, sqlc.narg(phone)), address = coalesce(address, sqlc.narg(address)),
+  city = coalesce(city, sqlc.narg(city)), country = coalesce(country, sqlc.narg(country)),
+  about = coalesce(about, sqlc.narg(about)), version = version + 1, updated_at = now()
+WHERE id = @id;
+
 -- name: DeleteCompanyDocument :one
 DELETE FROM company_document WHERE id = @id AND company_id = @company_id RETURNING storage_key;
 

@@ -590,6 +590,47 @@ func (q *Queries) FillCompanyOwner(ctx context.Context, arg FillCompanyOwnerPara
 	return err
 }
 
+const fillImportedCompany = `-- name: FillImportedCompany :exec
+UPDATE company SET
+  category = coalesce(category, $1), website = coalesce(website, $2),
+  linkedin_url = coalesce(linkedin_url, $3), size = coalesce(size, $4),
+  phone = coalesce(phone, $5), address = coalesce(address, $6),
+  city = coalesce(city, $7), country = coalesce(country, $8),
+  about = coalesce(about, $9), version = version + 1, updated_at = now()
+WHERE id = $10
+`
+
+type FillImportedCompanyParams struct {
+	Category    *string
+	Website     *string
+	LinkedinUrl *string
+	Size        *string
+	Phone       *string
+	Address     *string
+	City        *string
+	Country     *string
+	About       *string
+	ID          string
+}
+
+// What JobAdder has of a company HyPlug has, in what is empty only
+// (1.271.0). Not touched_at: nobody did anything with it.
+func (q *Queries) FillImportedCompany(ctx context.Context, arg FillImportedCompanyParams) error {
+	_, err := q.db.Exec(ctx, fillImportedCompany,
+		arg.Category,
+		arg.Website,
+		arg.LinkedinUrl,
+		arg.Size,
+		arg.Phone,
+		arg.Address,
+		arg.City,
+		arg.Country,
+		arg.About,
+		arg.ID,
+	)
+	return err
+}
+
 const findCompanyIDByName = `-- name: FindCompanyIDByName :one
 SELECT id FROM company WHERE name_key = app_normalize_text($1::text)
 `
@@ -1700,6 +1741,24 @@ func (q *Queries) RestoreCompany(ctx context.Context, id string) (int64, error) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const sameCompanyDocument = `-- name: SameCompanyDocument :one
+SELECT id FROM company_document WHERE company_id = $1 AND file_name = $2 AND size_bytes = $3 ORDER BY id LIMIT 1
+`
+
+type SameCompanyDocumentParams struct {
+	CompanyID string
+	FileName  string
+	SizeBytes int32
+}
+
+// A document of the company with this name and size: the same file, kept already.
+func (q *Queries) SameCompanyDocument(ctx context.Context, arg SameCompanyDocumentParams) (string, error) {
+	row := q.db.QueryRow(ctx, sameCompanyDocument, arg.CompanyID, arg.FileName, arg.SizeBytes)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const saveBenefitReading = `-- name: SaveBenefitReading :one

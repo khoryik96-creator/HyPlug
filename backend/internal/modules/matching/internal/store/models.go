@@ -2114,6 +2114,9 @@ type JobadderFile struct {
 	ImportID    string
 	ImportedAt  time.Time
 	IsResume    *bool
+	RecordID    *string
+	PlacedAt    *time.Time
+	DocumentID  *string
 }
 
 type JobadderHold struct {
@@ -2235,6 +2238,7 @@ type JobadderRecord struct {
 	EditedBy       *string
 	EditedAt       *time.Time
 	ScoredAs       *string
+	DetailsAt      *time.Time
 }
 
 type JobadderRecordPay struct {

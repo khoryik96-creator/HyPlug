@@ -30,6 +30,7 @@ LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = 
 WHERE r.entity = @entity::text
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND (r.set_aside_at IS NOT NULL) = @set_aside::boolean
+  AND (NOT @narrowed::boolean OR r.id = ANY(@only_ids::text[]))
   AND (@bucket::text = '' OR (@bucket::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = @bucket::text)
   AND (cardinality(@words::text[]) = 0 OR concat_ws(' ', r.list_words,
         (SELECT c.list_words FROM jobadder_record c

@@ -33,7 +33,7 @@ func (s *Service) CheckMakeLive(ctx context.Context, p authz.Principal, c Waitin
 	var out MakeLiveCheck
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		ids, err := chosenOf(ctx, q, c, false)
+		ids, err := s.chosenOf(ctx, tx, q, c, false)
 		if err != nil {
 			return err
 		}
@@ -88,8 +88,8 @@ func countKinds(kinds map[string]string, stays map[string]bool) map[string]int {
 
 // chosenToMakeLive are the ids a release of only some records is for: those
 // chosen and what goes with them. Refused when all of them would stay.
-func chosenToMakeLive(ctx context.Context, q *store.Queries, c WaitingChosen, withAll bool) ([]string, error) {
-	ids, err := chosenOf(ctx, q, c, false)
+func (s *Service) chosenToMakeLive(ctx context.Context, tx pgx.Tx, q *store.Queries, c WaitingChosen, withAll bool) ([]string, error) {
+	ids, err := s.chosenOf(ctx, tx, q, c, false)
 	if err != nil {
 		return nil, err
 	}

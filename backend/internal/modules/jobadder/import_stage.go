@@ -107,6 +107,7 @@ var routes = map[string]bool{
 	routeCandidate: true, routeCandidates: true, routeNote: true, routeNotes: true, routeCandidateNotes: true,
 	routeCandidateFiles: true, routeCandidateFile: true, routeNoteFile: true,
 	routeCompany: true, routeCompanies: true, routeContact: true, routeContacts: true, routeCompanyContacts: true,
+	routeCompanyFiles: true, routeCompanyFile: true,
 	routeJob: true, routeJobs: true, routeCompanyJobs: true, routeContactJobs: true, routePlacement: true, routePlacements: true,
 	routeJobPlacements: true, routePersonPlacements: true, routeCompanyPlaces: true, routeJobInvoices: true, routeJobInvoice: true,
 }

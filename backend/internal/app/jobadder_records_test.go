@@ -33,8 +33,8 @@ func TestJobAdderValuesHyPlugCannotHoldStayInTheArchiveWithoutStoppingTheRun(t *
 
 	_, err := a.importJobAdder(tenant.ID, e, false)
 	require.NoError(t, err, "a website written HTTPS:// and an end before the start stop nothing")
-	assert.Equal(t, "Kilat Express|none", adminText(t, `SELECT name || '|' || coalesce(website, 'none') FROM company WHERE id = $1`,
-		recordTarget(t, tenant.ID, "companies", "505")), "the company is made; its website, as written, stays in the archive")
+	assert.Equal(t, "Kilat Express|https://kilat.example", adminText(t, `SELECT name || '|' || coalesce(website, 'none') FROM company WHERE id = $1`,
+		recordTarget(t, tenant.ID, "companies", "505")), "the company is made, its website as HyPlug writes one")
 	assert.Equal(t, "Ali Bakar|2023-03-01|none|contract", adminText(t,
 		`SELECT candidate_name || '|' || start_date::text || '|' || coalesce(end_date::text, 'none') || '|' || job_type FROM placement WHERE id = $1`,
 		recordTarget(t, tenant.ID, "placements", "806")), "the placement is made; its end before its start stays in the archive")

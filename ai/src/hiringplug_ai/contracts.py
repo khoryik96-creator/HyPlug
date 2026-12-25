@@ -2881,6 +2881,7 @@ class CompanyDocumentId(RootModel[str]):
 class CompanyDocumentSection(StrEnum):
     terms = "terms"
     benefits = "benefits"
+    other = "other"
 
 
 class CompanyDocument(BaseModel):
@@ -8202,9 +8203,43 @@ class JobadderWaitingStays(StrEnum):
     job_left_out = "job_left_out"
 
 
+class JobadderWaitingCategory(RootModel[str]):
+    root: Annotated[
+        str, Field(description="A company category's key (Settings), or none.", pattern="^[a-z0-9_]{1,40}$")
+    ]
+
+
+class JobadderWaitingLinkedin(StrEnum):
+    none = "none"
+
+
+class Section(StrEnum):
+    terms = "terms"
+    benefits = "benefits"
+    other = "other"
+
+
+class JobadderCompanyFile(BaseModel):
+    name: str
+    section: Section
+    sizeBytes: int
+
+
 class JobadderLeftOut(BaseModel):
     by: Annotated[str | None, Field(description="The person's name (null: no longer in HyPlug).")]
     at: AwareDatetime
+
+
+class Category(BaseModel):
+    category: JobadderWaitingCategory
+    count: int
+
+
+class JobadderWaitingCompanies(BaseModel):
+    categories: Annotated[
+        list[Category], Field(description="In the agency's order; none (without one) last.")
+    ]
+    noLinkedin: int
 
 
 class By2(StrEnum):
@@ -8239,6 +8274,14 @@ class JobadderWaitingFieldName(StrEnum):
     companyName = "companyName"
     type = "type"
     guaranteeDays = "guaranteeDays"
+    category = "category"
+    linkedinUrl = "linkedinUrl"
+    industry = "industry"
+    size = "size"
+    address = "address"
+    city = "city"
+    country = "country"
+    about = "about"
 
 
 class JobadderWaitingField(BaseModel):
@@ -8246,7 +8289,7 @@ class JobadderWaitingField(BaseModel):
     value: Annotated[
         str | None,
         Field(
-            description="What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).\n"
+            description="What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; a company's category a key of the agency's list, its size micro, small, medium, large or enterprise, its country a two-letter code; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).\n"
         ),
     ]
     sent: Annotated[str | None, Field(description="The same, as JobAdder sent it.")]
@@ -8254,7 +8297,7 @@ class JobadderWaitingField(BaseModel):
     sentShown: Annotated[
         str | None,
         Field(
-            description="company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)."
+            description="company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). category: the words or file it was read from."
         ),
     ]
     changed: Annotated[
@@ -8344,6 +8387,8 @@ class JobadderWaitingMatch(BaseModel):
         extra="forbid",
     )
     bucket: JobadderWaitingBucket | None = None
+    category: JobadderWaitingCategory | None = None
+    linkedin: JobadderWaitingLinkedin | None = None
     q: Annotated[str | None, Field(max_length=200)] = None
     matched: Annotated[
         int, Field(description="The list's matched, as shown: another number now is refused.", ge=1)
@@ -15681,6 +15726,16 @@ class JobadderWaitingItem(BaseModel):
         JobadderLeftOut | None,
         Field(description="Who left it out of Make live, and when (null: it is waiting)."),
     ]
+    category: Annotated[
+        str | None,
+        Field(
+            description="The category a company goes into HyPlug with (a key of the company_category list), read from its status and client fields in JobAdder or its signed terms, or as chosen here (null: none)."
+        ),
+    ]
+    linkedinUrl: Annotated[str | None, Field(description="A company's LinkedIn page.")]
+    files: Annotated[
+        int, Field(description="How many files JobAdder keeps of a company: they go with its documents.")
+    ]
 
 
 class JobadderWaitingList(BaseModel):
@@ -15689,6 +15744,12 @@ class JobadderWaitingList(BaseModel):
     buckets: JobadderWaitingBuckets
     items: list[JobadderWaitingItem]
     matched: Annotated[int, Field(description="How many of this kind match the search and bucket.")]
+    companies: Annotated[
+        JobadderWaitingCompanies | None,
+        Field(
+            description="entity=companies only: how many of the view asked for go in with each category, and how many have no LinkedIn page."
+        ),
+    ]
     next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
 
 
@@ -15718,6 +15779,10 @@ class JobadderWaitingRecord(BaseModel):
         Field(
             description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
         ),
+    ]
+    files: Annotated[
+        list[JobadderCompanyFile],
+        Field(description="A company's files, which go with its documents in HyPlug."),
     ]
 
 

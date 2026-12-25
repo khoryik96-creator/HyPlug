@@ -96,7 +96,8 @@ func companyIn(c Company, jobadderID string) CompanyIn {
 	if c.Name != nil {
 		name = cut(*c.Name, 200)
 	}
-	return CompanyIn{Name: name, Website: c.Website, Phone: c.Phone, CreatedAt: c.CreatedAt}
+	return CompanyIn{Name: name, Website: c.Website, Phone: c.Phone, CreatedAt: c.CreatedAt, LinkedinURL: c.LinkedinURL, Industry: c.Industry,
+		Size: c.Size, Address: c.Address, City: c.City, Country: c.Country, About: c.About}
 }
 
 // atCompany is the company a reference (a contact's, a job's) is put on:

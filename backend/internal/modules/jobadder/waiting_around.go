@@ -48,6 +48,9 @@ func (s *Service) lookAround(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 	for i := range items {
 		a.name(&items[i])
 	}
+	if err := s.companiesAround(ctx, tx, q, items); err != nil {
+		return err
+	}
 	return s.nameWho(ctx, tx, items)
 }
 

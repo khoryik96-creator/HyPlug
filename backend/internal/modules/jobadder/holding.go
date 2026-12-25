@@ -178,10 +178,18 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 	if err != nil {
 		return err
 	}
+	im.say("Releasing companies…")
+	if err := im.eachHeld(ctx, "companies", false, im.writeCompanies); err != nil {
+		return err
+	}
+	im.say("Giving companies their files and details…")
+	if err := im.companyDetails(ctx); err != nil {
+		return err
+	}
 	for _, step := range []struct {
 		entity string
 		write  func(context.Context, pgx.Tx, []rec) error
-	}{{"companies", im.writeCompanies}, {"contacts", im.writeContacts}, {"jobs", im.writeJobs}, {"placements", im.writePlacements}} {
+	}{{"contacts", im.writeContacts}, {"jobs", im.writeJobs}, {"placements", im.writePlacements}} {
 		im.say("Releasing %s…", step.entity)
 		if err := im.eachHeld(ctx, step.entity, false, step.write); err != nil {
 			return err

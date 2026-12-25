@@ -870,8 +870,8 @@ components:
       example: cdoc_01jbz6w0m0k8q9x2r3s4t5v6w7
     CompanyDocumentSection:
       type: string
-      description: "terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure)."
-      enum: [terms, benefits]
+      description: "terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure); other: neither (1.271.0)."
+      enum: [terms, benefits, other]
     CompanyDocument:
       type: object
       required: [id, section, fileName, contentType, sizeBytes, createdAt, createdByName]

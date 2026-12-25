@@ -11342,10 +11342,10 @@ export interface components {
         /** @example cdoc_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CompanyDocumentId: string;
         /**
-         * @description terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure).
+         * @description terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure); other: neither (1.271.0).
          * @enum {string}
          */
-        CompanyDocumentSection: "terms" | "benefits";
+        CompanyDocumentSection: "terms" | "benefits" | "other";
         CompanyDocument: {
             id: components["schemas"]["CompanyDocumentId"];
             section: components["schemas"]["CompanyDocumentSection"];
@@ -16138,6 +16138,18 @@ export interface components {
          * @enum {string}
          */
         JobadderWaitingStays: "in_bin" | "no_company" | "no_job" | "no_start_date" | "company_left_out" | "job_left_out";
+        /** @description A company category's key (Settings), or none. */
+        JobadderWaitingCategory: string;
+        /** @enum {string} */
+        JobadderWaitingLinkedin: "none";
+        /** @description A file JobAdder keeps of a company, and which of its documents in HyPlug it goes with. */
+        JobadderCompanyFile: {
+            name: string;
+            /** @enum {string} */
+            section: "terms" | "benefits" | "other";
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         /** @description A record waiting in the archive: what is read from it as JobAdder wrote it, or as edited since (null: not in the record). */
         JobadderWaitingItem: {
             id: components["schemas"]["JobadderRecordId"];
@@ -16190,6 +16202,12 @@ export interface components {
             edited: boolean;
             /** @description Who left it out of Make live, and when (null: it is waiting). */
             leftOut: components["schemas"]["JobadderLeftOut"] | null;
+            /** @description The category a company goes into HyPlug with (a key of the company_category list), read from its status and client fields in JobAdder or its signed terms, or as chosen here (null: none). */
+            category: string | null;
+            /** @description A company's LinkedIn page. */
+            linkedinUrl: string | null;
+            /** @description How many files JobAdder keeps of a company: they go with its documents. */
+            files: number;
         };
         JobadderLeftOut: {
             /** @description The person's name (null: no longer in HyPlug). */
@@ -16205,8 +16223,18 @@ export interface components {
             items: components["schemas"]["JobadderWaitingItem"][];
             /** @description How many of this kind match the search and bucket. */
             matched: number;
+            /** @description entity=companies only: how many of the view asked for go in with each category, and how many have no LinkedIn page. */
+            companies: components["schemas"]["JobadderWaitingCompanies"] | null;
             /** @description The after that goes on from here (null at the end). */
             next: number | null;
+        };
+        JobadderWaitingCompanies: {
+            /** @description In the agency's order; none (without one) last. */
+            categories: {
+                category: components["schemas"]["JobadderWaitingCategory"];
+                count: number;
+            }[];
+            noLinkedin: number;
         };
         JobadderWaitingRecord: {
             item: components["schemas"]["JobadderWaitingItem"];
@@ -16222,27 +16250,29 @@ export interface components {
             editable: components["schemas"]["JobadderWaitingField"][];
             /** @description Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text). */
             fields: components["schemas"]["JobadderField"][];
+            /** @description A company's files, which go with its documents in HyPlug. */
+            files: components["schemas"]["JobadderCompanyFile"][];
         };
-        /** @description Make live uses it as it is: nothing in it changes, by an edit made here either. */
+        /** @description Make live uses it as it is: what is filled in there stays. A company's empty fields are filled, and its files added (1.271.0). */
         JobadderWaitingInHyplug: {
             id: string;
             /** @enum {string} */
             by: "website" | "name" | "email";
         };
         /**
-         * @description companies: name, website, phone. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
+         * @description companies: name, category, website, linkedinUrl, phone, industry, size, address, city, country, about. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
          * @enum {string}
          */
-        JobadderWaitingFieldName: "name" | "website" | "phone" | "firstName" | "lastName" | "position" | "company" | "email" | "mobile" | "title" | "contact" | "location" | "status" | "description" | "startDate" | "endDate" | "jobTitle" | "companyName" | "type" | "guaranteeDays";
+        JobadderWaitingFieldName: "name" | "website" | "phone" | "firstName" | "lastName" | "position" | "company" | "email" | "mobile" | "title" | "contact" | "location" | "status" | "description" | "startDate" | "endDate" | "jobTitle" | "companyName" | "type" | "guaranteeDays" | "category" | "linkedinUrl" | "industry" | "size" | "address" | "city" | "country" | "about";
         JobadderWaitingField: {
             field: components["schemas"]["JobadderWaitingFieldName"];
-            /** @description What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of). */
+            /** @description What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; a company's category a key of the agency's list, its size micro, small, medium, large or enterprise, its country a two-letter code; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of). */
             value: string | null;
             /** @description The same, as JobAdder sent it. */
             sent: string | null;
             /** @description company and contact: the name of value. */
             shown: string | null;
-            /** @description company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). */
+            /** @description company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). category: the words or file it was read from. */
             sentShown: string | null;
             /** @description Edited here (it wins over any newer export until it is reset). */
             changed: boolean;
@@ -16293,6 +16323,8 @@ export interface components {
         /** @description All that match, as the list shows them now: decided by HyPlug from the same search and bucket. */
         JobadderWaitingMatch: {
             bucket?: components["schemas"]["JobadderWaitingBucket"];
+            category?: components["schemas"]["JobadderWaitingCategory"];
+            linkedin?: components["schemas"]["JobadderWaitingLinkedin"];
             q?: string;
             /** @description The list's matched, as shown: another number now is refused. */
             matched: number;
@@ -32202,6 +32234,10 @@ export interface operations {
                 view?: components["schemas"]["JobadderWaitingView"];
                 /** @description contacts only: those of this bucket, or not sorted yet (unsorted). */
                 bucket?: components["schemas"]["JobadderWaitingBucket"];
+                /** @description companies only (1.271.0): those that go into HyPlug with this category (a key of the company_category list; none: without one). */
+                category?: components["schemas"]["JobadderWaitingCategory"];
+                /** @description companies only (1.271.0): none: those without a LinkedIn page, in JobAdder or added since. */
+                linkedin?: components["schemas"]["JobadderWaitingLinkedin"];
                 q?: string;
                 /** @description How many of this list (in its order) were shown already: the last page's next. */
                 after?: number;
