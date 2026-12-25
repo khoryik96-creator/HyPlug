@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"context"
 	"runtime"
+	"slices"
 	"sync"
 
 	"github.com/jackc/pgx/v5"
@@ -129,13 +130,17 @@ func (s *Service) companiesAround(ctx context.Context, tx pgx.Tx, q *store.Queri
 	if err != nil {
 		return err
 	}
+	seen, err := filesToSee(ctx, q, ids)
+	if err != nil {
+		return err
+	}
 	for i, w := range items {
 		if w.Entity != "companies" {
 			continue
 		}
-		names := namesOf(files[w.ID])
-		items[i].Category = opt(w.company.CategoryIn(list, names))
-		for k, f := range files[w.ID] {
+		items[i].Category = opt(w.company.CategoryIn(list, namesOf(files[w.ID])))
+		names := namesOf(seen[w.ID])
+		for k, f := range seen[w.ID] {
 			items[i].Files = append(items[i].Files, WaitingFile{Name: f.FileName, Section: names[k].Section(), Size: f.SizeBytes})
 		}
 	}
@@ -147,6 +152,9 @@ type WaitingFile struct {
 	Name, Section string
 	Size          int64
 }
+
+// aFile is said in place of a file's name to someone who may not see it.
+const aFile = "one of its files"
 
 // valuesOf are EditValues with, for a company, the category its record and
 // files give it, and what that was read from.
@@ -163,7 +171,15 @@ func (s *Service) valuesOf(ctx context.Context, tx pgx.Tx, q *store.Queries, ent
 	if err != nil {
 		return nil, "", err
 	}
-	key, from := ReadCompany(record).categoryFrom(list, namesOf(files[id]))
+	names := namesOf(files[id])
+	key, from := ReadCompany(record).categoryFrom(list, names)
 	values["category"] = Edit{Value: opt(key)}
+	if from != "" && slices.ContainsFunc(names, func(f CompanyFile) bool { return f.Name == from }) {
+		if seen, err := filesToSee(ctx, q, []string{id}); err != nil {
+			return nil, "", err
+		} else if len(seen[id]) == 0 {
+			from = aFile
+		}
+	}
 	return values, from, nil
 }

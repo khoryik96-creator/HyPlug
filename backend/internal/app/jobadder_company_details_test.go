@@ -296,7 +296,8 @@ func TestClearingTheArchiveRemovesTheFilesOfCompaniesNotMadeLive(t *testing.T) {
 }
 
 // Someone who may run the import but not read documents sees a waiting
-// company as the import will bring it: its category is of its files.
+// company as the import will bring it, as its category is of its files, but
+// not the files, nor their names.
 func TestAWaitingCompanysFilesAreReadForWhoeverRunsTheImport(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -310,13 +311,21 @@ func TestAWaitingCompanysFilesAreReadForWhoeverRunsTheImport(t *testing.T) {
 	require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
 	require.Len(t, l.Items, 1, "Bluewater, by its signed terms")
 	assert.Equal(t, "signed_client", l.Items[0].Category.MustGet())
-	assert.Equal(t, 1, l.Items[0].Files)
-	opened := a.opened(admin, waitingID(t, tenant.ID, "companies", "1002"))
+	assert.Zero(t, l.Items[0].Files)
+	bluewater := "/v1/jobadder/transfer/waiting/" + waitingID(t, tenant.ID, "companies", "1002")
+	got := a.request(http.MethodGet, bluewater, admin, nil)
+	require.Equal(t, http.StatusOK, got.Status, "%s", got.Body)
+	assert.NotContains(t, string(got.Body), "scan.pdf")
+	var opened api.JobadderWaitingRecord
+	got.JSON(&opened)
+	assert.Empty(t, opened.Files)
 	for _, f := range opened.Editable {
 		if f.Field == "category" {
 			assert.Equal(t, "signed_client", f.Value.MustGet())
+			assert.Equal(t, "one of its files", f.SentShown.MustGet())
 		}
 	}
+	assert.Contains(t, string(a.request(http.MethodGet, bluewater, owner, nil).Body), "scan.pdf", "whoever may read documents sees it")
 }
 
 // JobAdder's "Unknown" is no category: HyPlug shows a company without one so.

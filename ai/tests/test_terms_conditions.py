@@ -3,7 +3,7 @@ condition, they are one rate; by a job level, two."""
 
 from hiringplug_ai.jobs.terms_answer import reading
 
-from .test_read_terms import rate
+from .test_read_terms import days, months, rate
 
 SAME = " Guarantee 3 months. Payment 30 days."
 
@@ -36,6 +36,30 @@ def test_fees_that_differ_by_a_condition_are_one_rate() -> None:
     assert [(t["feePercent"], t["remarks"]) for t in got.tiers] == [
         ("20", "1 to 3 hires a year\n18%: 4 to 9 hires a year")
     ]
+
+
+def test_the_other_fees_guarantee_and_payment_are_kept() -> None:
+    # Only its fee and remarks went in the rate's: a guarantee of twelve months was nowhere, and not told.
+    text = (
+        "20% not exclusive: guarantee 3 months, 30 days to pay. 25% exclusive: guarantee 12 months, 14 days."
+    )
+    longer = {"guarantee": months(12), "payment": days(14)}
+    fees = [
+        rate(None, None, 20, remarks="Not exclusive"),
+        rate(None, None, 25, remarks="Exclusive", **longer),
+    ]
+    got = reading({"rates": fees}, text)
+    assert [
+        (t["feePercent"], t["guaranteeDays"], t["paymentTermsDays"], t["remarks"]) for t in got.tiers
+    ] == [("20", 90, 30, "Not exclusive\n25%: Exclusive; guarantee 12 months, payment 14 days")]
+    assert not any("which the document does not say" in c for c in got.checks)
+    made_up = [rate(None, None, 20), rate(None, None, 25, remarks="Exclusive", guarantee=months(11))]
+    got = reading({"rates": made_up}, text)
+    assert got.tiers[0]["remarks"] == "25%: Exclusive"
+    assert any(c.startswith("The guarantee of rate 1 (25%): Bola read 11 months, which") for c in got.checks)
+    long = [rate(None, None, 20), rate(None, None, 25, remarks="Exclusive: " + "terms " * 200, **longer)]
+    said = str(reading({"rates": long}, text).tiers[0]["remarks"])
+    assert said.endswith("; guarantee 12 months, payment 14 days"), "cut off in the words before it"
 
 
 def test_an_entry_said_twice_or_empty_is_no_rate_of_its_own() -> None:

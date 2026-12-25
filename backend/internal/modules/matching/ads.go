@@ -48,7 +48,7 @@ func (s *Service) forAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad Ad
 	if j.Title == "" {
 		return out, nil
 	}
-	list, err := s.ranked(ctx, tx, p, j, nil, 2*limit)
+	list, err := s.ranked(ctx, tx, p, j, nil, 2*limit, byLikelyScore)
 	if err != nil {
 		return out, err
 	}

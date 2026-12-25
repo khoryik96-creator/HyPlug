@@ -238,6 +238,36 @@ func (q *Queries) JobadderRecordKept(ctx context.Context, id string) (bool, erro
 	return column_1, err
 }
 
+const jobadderRecordTexts = `-- name: JobadderRecordTexts :many
+SELECT id, coalesce(edited_record, record)::text AS record FROM jobadder_record WHERE id = ANY($1::text[])
+`
+
+type JobadderRecordTextsRow struct {
+	ID     string
+	Record string
+}
+
+// What some records say, as edited (the caller asks for a part at a time).
+func (q *Queries) JobadderRecordTexts(ctx context.Context, ids []string) ([]JobadderRecordTextsRow, error) {
+	rows, err := q.db.Query(ctx, jobadderRecordTexts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderRecordTextsRow
+	for rows.Next() {
+		var i JobadderRecordTextsRow
+		if err := rows.Scan(&i.ID, &i.Record); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderStayingWith = `-- name: JobadderStayingWith :one
 WITH waiting AS MATERIALIZED (
   SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
@@ -365,7 +395,7 @@ func (q *Queries) JobadderStillWaiting(ctx context.Context, arg JobadderStillWai
 }
 
 const jobadderWaitingNamed = `-- name: JobadderWaitingNamed :many
-SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record FROM jobadder_record r
+SELECT r.id, r.jobadder_id FROM jobadder_record r
 WHERE r.entity = $1 AND r.jobadder_id = ANY($2::text[]) AND r.set_aside_at IS NULL
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND NOT EXISTS (SELECT 1 FROM jobadder_contact_health h
@@ -381,7 +411,6 @@ type JobadderWaitingNamedParams struct {
 type JobadderWaitingNamedRow struct {
 	ID         string
 	JobadderID string
-	Record     string
 }
 
 // Of these JobAdder ids of a kind, those waiting: what a record chosen hangs
@@ -395,7 +424,7 @@ func (q *Queries) JobadderWaitingNamed(ctx context.Context, arg JobadderWaitingN
 	var items []JobadderWaitingNamedRow
 	for rows.Next() {
 		var i JobadderWaitingNamedRow
-		if err := rows.Scan(&i.ID, &i.JobadderID, &i.Record); err != nil {
+		if err := rows.Scan(&i.ID, &i.JobadderID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -464,7 +493,7 @@ WITH waiting AS MATERIALIZED (
   SELECT w.id FROM waiting w WHERE w.entity = 'placements' AND (w.company_ref IN (SELECT o.jobadder_id FROM of o)
     OR w.job_ref IN (SELECT p.jobadder_id FROM picked p WHERE $2::boolean AND p.entity = 'jobs' UNION SELECT j.jobadder_id FROM all_jobs j))
 )
-SELECT r.id, r.entity, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, (r.id = ANY($1::text[]))::boolean AS picked
+SELECT r.id, r.entity, r.jobadder_id, (r.id = ANY($1::text[]))::boolean AS picked
 FROM found f JOIN jobadder_record r ON r.id = f.id ORDER BY r.id
 `
 
@@ -477,7 +506,6 @@ type JobadderWaitingWithRow struct {
 	ID         string
 	Entity     string
 	JobadderID string
-	Record     string
 	Picked     bool
 }
 
@@ -498,7 +526,6 @@ func (q *Queries) JobadderWaitingWith(ctx context.Context, arg JobadderWaitingWi
 			&i.ID,
 			&i.Entity,
 			&i.JobadderID,
-			&i.Record,
 			&i.Picked,
 		); err != nil {
 			return nil, err

@@ -88,10 +88,11 @@ def shortened(text: str) -> tuple[str, bool]:
 
 def _with_pictures(plain: Plain, data: bytes, deps: Deps) -> Plain:
     """A file with what its pictures say too, when they give a percentage its text does not have: the
-    rates are often pasted into a Word file as a picture of the table."""
-    if plain.pictured:
+    rates are often pasted into a Word file as a picture of the table. Not of a file that was refused, nor
+    the pages read as pictures already."""
+    if plain.refused:
         return plain
-    seen = pictures_text(data, deps.ocr, deps.limits)
+    seen = pictures_text(data, deps.ocr, deps.limits, seen=plain.scanned)
     if not {p for p, _ in percentages(seen)} - {p for p, _ in percentages(plain.text)}:
         return plain
     text = f"{plain.text}\n\nA picture in the document:\n{seen}".strip()

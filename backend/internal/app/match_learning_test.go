@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -258,4 +260,23 @@ func TestPossibleCandidatesLearnFromTheAIsReasons(t *testing.T) {
 		assert.Contains(t, *unread[0].ExpectedReasons, "Like the people the AI scored best for this job")
 		assert.Greater(t, unread[0].Expected.MustGet(), unread[15].Expected.MustGet()+10)
 	}
+}
+
+// A learning whose claim was lost (its lease ran out, and another worker took
+// it) stops, instead of learning twice at once.
+func TestALearningThatIsNoLongerThisWorkersStops(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter].Token
+	company := a.createCompany(rec, map[string]any{"name": "Contoh Talent Sdn Bhd"})
+	c := a.createCandidate(rec, map[string]any{"firstName": "Example", "currentTitle": "Recruiter"})
+	for range 30 {
+		job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "Recruiter", "description": "Hire drivers."})
+		aiScored(t, tenant.ID, job.Id, []string{c.Id}, func(string) (int, string) { return 70, "Hires drivers" })
+	}
+	learn := a.modules.Matching.OutsideJobHandlers()[api.JobKindMatchLearn]
+	err := learn(t.Context(), jobqueue.Job{ID: "job_gone", TenantID: tenant.ID, Worker: "this one", Lease: 3 * time.Millisecond})
+	require.ErrorContains(t, err, "lease")
+	require.NoError(t, learn(t.Context(), jobqueue.Job{TenantID: tenant.ID}))
 }

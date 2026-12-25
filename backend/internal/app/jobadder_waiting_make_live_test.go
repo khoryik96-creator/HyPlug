@@ -5,8 +5,10 @@ package app_test
 // import held stays held. Made-up data only.
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -125,6 +127,33 @@ func TestAChosenJobAdderCompanyGoesLiveAloneOrWithAllThatWaitsWithIt(t *testing.
 	bluewater := map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", "1002")}}
 	a.makeLive(admin, tenant.ID, bluewater)
 	assert.Equal(t, "2|1|1|1|1", liveFromJobAdder(t, tenant.ID), "the company alone")
+}
+
+// More than are read at a time (makeLiveBatch), each still with what it hangs off.
+func TestMakingThousandsOfJobAdderRecordsLiveCountsThemAll(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	e := twoClients("https://northwind.example")
+	const more = 1100
+	ids, items := make([]string, more), make([]string, more)
+	for i := range more {
+		company := 1001
+		if i >= more-2 { // named by the last ones only
+			company = 1003
+		}
+		ids[i] = strconv.Itoa(20000 + i)
+		items[i] = fmt.Sprintf(`{"contactId":%s,"firstName":"Contact","lastName":"No %d","email":"c%d@northwind.example","company":{"companyId":%d}}`, ids[i], i, i, company)
+	}
+	e.List("contacts", "/contacts", "/contacts?Limit=2000&Offset=100", ids, items)
+	e.List("companies", "/companies", "/companies?Limit=100&Offset=100", []string{"1003"}, []string{`{"companyId":1003,"name":"Contoh Freight"}`})
+	_, err := a.holdJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	got := a.makeLiveCheck(admin, map[string]any{"entity": "contacts", "match": map[string]any{"matched": more + 2}})
+	assert.Equal(t, api.JobadderWaitingCounts{Companies: 3, Contacts: more + 2}, got.Goes)
+	northwind := map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", "1001")}}
+	assert.Equal(t, api.JobadderWaitingCounts{Companies: 1, Contacts: more - 1, Jobs: 1, Placements: 1}, a.makeLiveCheck(admin, northwind).WithAll)
 }
 
 func TestChosenJobAdderRecordsThatStayOrAreGoneAreRefused(t *testing.T) {

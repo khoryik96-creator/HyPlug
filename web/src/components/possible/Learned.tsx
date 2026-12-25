@@ -11,7 +11,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 /** The least it learns from: as the server's learnMinJobs and learnMinReadings. */
 const LEAST = { jobs: 8, scores: 100 };
 
-/** Over the candidates the AI has not read: how they are ordered (nothing while by the fixed rules). */
+/** Over the candidates the AI has not read, when they are in the learned order (they have a likely score):
+ *  a job not compared yet, or by another meaning model, is still in the usual one. */
 export function LearnedNote({ learning }: { learning?: Learning }) {
   if (!learning?.inUse) return null;
   return (

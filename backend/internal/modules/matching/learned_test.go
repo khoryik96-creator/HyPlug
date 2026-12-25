@@ -326,7 +326,38 @@ func TestAnExpectedScoreSaysWhy(t *testing.T) {
 	reasons, gaps = l.why(signals{sigAbove: 2, sigAnother: 1}, false)
 	assert.Empty(t, reasons)
 	assert.Empty(t, gaps)
+	for _, i := range []int{sigRole, sigMet, sigWords, sigPraised} {
+		for _, has := range []float64{-2, 2} { // it counts against people here: less of it is no praise, more no fault
+			reasons, gaps = Learned{Usual: l.Usual, Spread: l.Spread, Weight: slices.Repeat([]float64{-5}, signalCount)}.why(only(i, has), false)
+			assert.Empty(t, append(reasons, gaps...), "number %d at %v", i, has)
+		}
+	}
 	none := math.NaN()
 	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none}, false)
 	assert.Empty(t, append(reasons, gaps...))
+}
+
+// only is someone with one number away from the usual, their level and field not known.
+func only(i int, has float64) signals {
+	x := signals{sigAbove: math.NaN(), sigBelow: math.NaN()}
+	x[i] = has
+	return x
+}
+
+// Right about the order within each job, but the wrong way round from job to
+// job: on the AI's scale everyone would be expected the same, so the fixed
+// rules' order stays.
+func TestAnOrderThatExpectsTheSameOfEveryoneIsNotUsed(t *testing.T) {
+	t.Parallel()
+	var scores []aiScore
+	for job := range 10 {
+		for i := range 12 {
+			s := aiScore{Job: string(rune('a' + job)), Fit: float64(60 - 5*job + 2*i)}
+			s.X[sigRole] = float64(job) + 0.05*float64(i)
+			scores = append(scores, s)
+		}
+	}
+	got := learnFrom(scores)
+	assert.Greater(t, got.Agreement, got.Before)
+	assert.False(t, got.Active)
 }

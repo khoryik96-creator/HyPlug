@@ -98,12 +98,23 @@ type rankedList struct {
 	gaps     map[string][]string
 }
 
+// order is how possible candidates are put in order.
+type order int
+
+const (
+	byLikelyScore order = iota // as the AI would likely score them, once that is learned (else by the fixed rules)
+	byFixedRules               // the best by meaning first, whatever was learned
+)
+
 // ranked returns a job's possible candidates, best first, as the user may
 // see them (exclude: left out), with what found each.
-func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job, exclude []string, limit int) (out rankedList, err error) {
-	learned, inUse, err := s.learnedNow(ctx, tx)
-	if err != nil {
-		return out, err
+func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job, exclude []string, limit int, by order) (out rankedList, err error) {
+	var learned learnedOf
+	inUse := false
+	if by == byLikelyScore {
+		if learned, inUse, err = s.learnedNow(ctx, tx); err != nil {
+			return out, err
+		}
 	}
 	reach := limit
 	if inUse {

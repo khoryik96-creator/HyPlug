@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
-from itertools import combinations, pairwise
+from itertools import pairwise
 from typing import Any
 
 from .terms_figures import percentages
@@ -42,8 +42,8 @@ BY_LEVEL = (
     "salary range before you save, or keep one rate and put the others in its remarks"
 )
 SAME_SALARIES = (
-    "Rates {a} and {b} are for the same salaries, and the form takes one rate a salary: keep one, and put "
-    "the other in its remarks"
+    "Rates {which} are for the same salaries, and the form takes one rate a salary: keep one, and put "
+    "{others} in its remarks"
 )
 OTHER_FEES = (
     "Rate {n}: the document has another fee for the same salaries ({fees}). The form takes one, so it is in "
@@ -63,6 +63,7 @@ EDGE = (
 NOT_PLACED = "{percent}% in “{around}” is in none of what was read"
 NOT_PLACED_MANY = "So are {percents}: see in the document whether one is another fee"
 NO_DATE = "Signed on: Bola read {when}, which the document does not say, so it was left empty"
+MORE = "And {n} more to check: go through every rate with the document"
 TWO_WAYS = "Signed on: the document's date can be read two ways round: check the day and the month ({when})"
 
 
@@ -85,25 +86,27 @@ def _and(items: list[str]) -> str:
     return " and ".join(", ".join(items).rsplit(", ", 1))
 
 
+def _same_salaries(tiers: list[Tier]) -> list[list[int]]:
+    """The rates that share salaries, together, by their numbers."""
+    groups: list[list[int]] = []
+    ends = Decimal(0)
+    for n, t in sorted(enumerate(tiers, 1), key=lambda of: _limits(of[1])):
+        low, below = _limits(t)
+        if groups and low < ends:
+            groups[-1].append(n)
+            ends = max(ends, below)
+        else:
+            groups.append([n])
+            ends = below
+    return [sorted(group) for group in groups if len(group) > 1]
+
+
 def told(
     tiers: list[Tier], *, by_slice: bool, currency: str | None, in_remarks: frozenset[tuple[str, int]]
 ) -> list[str]:
     """What the rates lack, and what the form cannot hold of them; in_remarks: the periods put in a rate's
     remarks (TOO_LONG)."""
     out = [NO_FEE.format(n=n) for n, t in enumerate(tiers, 1) if t["feePercent"] is None]
-    if by_slice and len(tiers) > 1:
-        out.append(BY_SLICE)
-    if len([t for t in tiers if t["salaryFrom"] is None and t["salaryBelow"] is None]) > 1:
-        out.append(BY_LEVEL)
-    else:
-        for (a, one), (b, other) in combinations(enumerate(tiers, 1), 2):
-            (low, below), (from_, to) = _limits(one), _limits(other)
-            if low < to and from_ < below:
-                out.append(SAME_SALARIES.format(a=a, b=b))
-        for one, other in pairwise(tiers):
-            ends, starts = _limits(one)[1], _limits(other)[0]
-            if ends < starts:
-                out.append(GAP.format(low=money(ends, currency), high=money(starts, currency)))
     for key, none, what in (
         ("guaranteeDays", NO_GUARANTEE, GUARANTEE),
         ("paymentTermsDays", NO_PAYMENT, PAYMENT),
@@ -113,6 +116,18 @@ def told(
             out.append(none)
         elif without:
             out.append(SOME_HAVE.format(what=what, which="rate " + _and([str(n) for n in without])))
+    if by_slice and len(tiers) > 1:
+        out.append(BY_SLICE)
+    if len([t for t in tiers if t["salaryFrom"] is None and t["salaryBelow"] is None]) > 1:
+        out.append(BY_LEVEL)
+        return out
+    for group in _same_salaries(tiers):  # a line each, not one for each two of them
+        others = "the other" if len(group) == 2 else "the others"
+        out.append(SAME_SALARIES.format(which=_and([str(n) for n in group]), others=others))
+    for one, other in pairwise(tiers):
+        ends, starts = _limits(one)[1], _limits(other)[0]
+        if ends < starts:
+            out.append(GAP.format(low=money(ends, currency), high=money(starts, currency)))
     return out
 
 

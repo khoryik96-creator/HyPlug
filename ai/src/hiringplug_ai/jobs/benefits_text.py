@@ -67,12 +67,15 @@ class Source:
 
 @dataclass(frozen=True)
 class Plain:
-    """A paste's or a file's text as it is, or why there is none; pictured: read from a picture or a scan."""
+    """A paste's or a file's text as it is, or why there is none; pictured: read from a picture or a scan;
+    scanned: a PDF's pages that were; refused: the file is not to be read at all (too long, damaged)."""
 
     text: str = ""
     error: str | None = None
     pictured: bool = False
     warnings: list[str] = field(default_factory=list)
+    scanned: tuple[int, ...] = ()
+    refused: bool = False
 
 
 def plain_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Limits) -> Plain:
@@ -83,12 +86,13 @@ def plain_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Limi
         return Plain(text) if text.strip() else Plain(error=NO_TEXT)
     result = extract(data, ocr=ocr, limits=limits, grid=True)  # a table: a row a line, its cells apart
     if result.status != "extracted":
-        return Plain(error=result.error or NO_TEXT)
+        return Plain(error=result.error or NO_TEXT, scanned=result.scanned, refused=result.refused)
     text = _RUPEE.sub("\u20b9", (result.text or "").translate(_SIGNS))
     pictured = _OCR in result.extractor
     if not text.strip() or (pictured and len(_WORD.findall(text)) < WORDS_LEAST):
-        return Plain(error=NO_TEXT)
-    return Plain(text, pictured=pictured, warnings=[w for w in result.warnings if not _LITTLE.match(w)])
+        return Plain(error=NO_TEXT, scanned=result.scanned)
+    warnings = [w for w in result.warnings if not _LITTLE.match(w)]
+    return Plain(text, pictured=pictured, warnings=warnings, scanned=result.scanned)
 
 
 def source_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Limits) -> Source:

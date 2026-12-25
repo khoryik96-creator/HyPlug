@@ -62,13 +62,20 @@ func (im *importer) companyDetails(ctx context.Context) error {
 
 // companyFilesOf are some companies' files, by their archive record: read
 // as the import reads them, also for someone who may run it but not read
-// documents (a company's category is of its files).
-func companyFilesOf(ctx context.Context, tx pgx.Tx, recordIDs []string) (map[string][]store.JobadderCompanyFilesRow, error) {
-	var rows []store.JobadderCompanyFilesRow
-	err := asSystem(ctx, tx, func(q *store.Queries) (err error) {
-		rows, err = q.JobadderCompanyFiles(ctx, recordIDs)
+// documents (a company's category is of its files). Their names are not for
+// the screen: filesToSee are.
+func companyFilesOf(ctx context.Context, tx pgx.Tx, recordIDs []string) (out map[string][]store.JobadderCompanyFilesRow, err error) {
+	err = asSystem(ctx, tx, func(q *store.Queries) (err error) {
+		out, err = filesToSee(ctx, q, recordIDs)
 		return err
 	})
+	return out, err
+}
+
+// filesToSee are some companies' files that whoever asks may see (none for
+// someone who may not read documents: row-level security).
+func filesToSee(ctx context.Context, q *store.Queries, recordIDs []string) (map[string][]store.JobadderCompanyFilesRow, error) {
+	rows, err := q.JobadderCompanyFiles(ctx, recordIDs)
 	out := map[string][]store.JobadderCompanyFilesRow{}
 	for _, r := range rows {
 		out[r.RecordID] = append(out[r.RecordID], r)

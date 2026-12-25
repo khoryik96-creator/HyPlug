@@ -105,8 +105,10 @@ func (s *Service) likeTheBest(ctx context.Context, tx pgx.Tx, p authz.Principal,
 
 // why says what an expected score comes from, in words: what speaks for
 // the candidate and what against, the most telling first. Each is said only
-// when it is true of them, whatever was learned; noted: the level and
-// function guard's note says what is wrong with those already.
+// when it is true of them, whatever was learned (a number can count against
+// people, by chance or beside another like it: then less of it is no
+// praise); noted: the level and function guard's note says what is wrong
+// with those already.
 func (l Learned) why(x signals, noted bool) (reasons, gaps []string) {
 	worth := func(of ...int) float64 {
 		sum := 0.0
@@ -128,10 +130,25 @@ func (l Learned) why(x signals, noted bool) (reasons, gaps []string) {
 			points = append(points, point{bad, worth})
 		}
 	}
-	say(worth(sigRole, sigRoleNow), "Titles close to this job", "Titles less close to this job")
-	say(worth(sigMet, sigNeedMin, sigNeedMax, sigPassage, sigProfile), "CV covers what the job asks for", "CV covers less of what the job asks for")
-	say(worth(sigWords), "CV has the job's key words", "Fewer of the job's key words in the CV")
-	say(worth(sigPraised), "Like the people the AI scored best for this job", "Less like the people the AI scored best for this job")
+	// sayOf says more or less of some numbers: more only of someone who has
+	// more of them than usual, less only of someone who has less.
+	sayOf := func(more, less string, of ...int) {
+		has := 0.0
+		for _, i := range of {
+			has += scaledSignal(x[i], l.Usual[i], l.Spread[i])
+		}
+		if has <= 0 {
+			more = ""
+		}
+		if has >= 0 {
+			less = ""
+		}
+		say(worth(of...), more, less)
+	}
+	sayOf("Titles close to this job", "Titles less close to this job", sigRole, sigRoleNow)
+	sayOf("CV covers what the job asks for", "CV covers less of what the job asks for", sigMet, sigNeedMin, sigNeedMax, sigPassage, sigProfile)
+	sayOf("CV has the job's key words", "Fewer of the job's key words in the CV", sigWords)
+	sayOf("Like the people the AI scored best for this job", "Less like the people the AI scored best for this job", sigPraised)
 	good, bad := "", ""
 	if x[sigSame] == 1 && x[sigFunction] != 1 {
 		good = "Same line of work"
