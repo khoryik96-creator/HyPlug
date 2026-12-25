@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### JobAdder import: choose what goes live, companies' files and client tags, LinkedIn pages suggested (1.270.1 first: review fixes)
+### JobAdder import: choose what goes live, companies' files and client tags, LinkedIn pages suggested (1.271.0)
 - Who: Claude (account B), session "brave-thompson"
 - Branch: claude/brave-thompson-k08hlg
-- Touches: jobadder module and contract, web/src/components/jobadder, pages/JobAdderImport*, import of companies (tags, documents, LinkedIn page); a company-page finder that asks the companion's existing LinkedIn search (its readers are not changed: they are branch claude/linkedin-lasting's); migrations 00360 on (whoever merges second renumbers)
+- Touches: jobadder module and contract, web/src/components/jobadder, pages/JobAdderImport*, import of companies (tags, documents, LinkedIn page); a company-page finder that asks the companion's existing LinkedIn search (its readers are not changed: they are branch claude/linkedin-lasting's); migrations 00361 and 00362 (whoever merges second renumbers)
 - Started: 25 Dec 2026    Last update: 25 Dec 2026
-- State: 1.270.1 pushed, waiting for CI; the importer in progress
-- Next: merge 1.270.1 when green, then the importer as the next free minor
+- State: 1.270.1 merged; 1.271.0 (the importer) built, reviewed and pushed, waiting for CI
+- Next: merge 1.271.0 when green, then remove this entry
 
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
