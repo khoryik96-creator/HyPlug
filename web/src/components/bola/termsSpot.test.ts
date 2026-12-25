@@ -82,6 +82,16 @@ describe("whose terms they are", () => {
   it("as the document names its client", () => {
     expect(clientsNamed(AGREEMENT)).toEqual([N]);
     expect(clientsNamed("Client: Northwind Trading Sdn Bhd\nFee: 18%")).toEqual([N]);
+    for (const said of [
+      `Terms of Business\nBetween the agency and ${N} ("the Client")\nFee: 18%`,
+      `This Agreement is made on 1 May 2026 between Hunter Search Sdn Bhd and ${N} ("the Client").`,
+      `This Agreement is made between Hunter Search Sdn Bhd (Company No. 1234567-X) ("the Agency") and ${N} (Company No. 201901000123) (hereinafter referred to as "the Client").`,
+      `BETWEEN\nHunter Search Sdn Bhd (the "Agency")\nAND\n${N} (the "Client")`,
+      `made between Hunter Search ("the Agency")\nand ${N} ("the Client")`,
+      `This agreement is between ${N} ("the Client") and Hunter Search ("the Agency").`,
+      `Our terms with ${N} ("the Client") are below.`,
+    ]) expect(clientsNamed(said), said).toEqual([N]);
+    expect(clientsNamed('between Hunter Search and Johnson and Partners Sdn Bhd ("the Client")')).toEqual(["Johnson and Partners Sdn Bhd"]);
     expect(clientsNamed(SHORT_TERMS)).toEqual([]);
   });
 });

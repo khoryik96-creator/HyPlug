@@ -46,10 +46,16 @@ export const asBenefits = (text: string) => text.replace(HEADINGS, "benefits").r
 // "Northwind Trading Sdn Bhd ("the Client")", "Client: Northwind Trading Sdn Bhd".
 const CLIENT = [
   /^[^\S\n]*(?:client|client(?:['’]s)? name|company(?: name)?|name of (?:client|company))[^\S\n]*[:|\t][^\S\n]*([^\n|\t]{3,120})/im,
-  /(?:^|\band\b|\bbetween\b|\n)\s*([^\n()“”"]{3,120}?)\s*(?:\([^()\n]{0,40}\d[^()\n]{0,40}\)\s*)?,?\s*\(?\s*(?:here(?:in)?after[^“”"'\n]{0,40})?["“'](?:the\s+)?client["”']/i,
+  /(?:^|\band\b|\bbetween\b|\n)\s*([^\n()“”"]{3,120}?)\s*(?:\([^()\n]{0,40}\d[^()\n]{0,40}\)\s*)?,?\s*\(?\s*(?:here(?:in)?after[^“”"'\n]{0,40}|the\s+)?["“'](?:the\s+)?client["”']/i,
 ];
+/** The name alone, of the sentence it ends: "This Agreement is made between Hunter Search and Northwind", "Our terms with Northwind". */
+function nameEnding(said: string): string {
+  const parties = /\bbetween\s+(.+)$/i.exec(said)?.[1];
+  if (parties) return /^.*?\sand\s+(.+)$/i.exec(parties)?.[1] ?? parties;
+  return /\b(?:agreements?|contracts?|terms|made|entered)\b.*?\b(?:with|for)\s+(.+)$/i.exec(said)?.[1] ?? said.replace(/^and\s+/i, "");
+}
 /** The client as the document names it, best first. */
-export const clientsNamed = (text: string): string[] => CLIENT.flatMap((re) => re.exec(text)?.[1]?.trim() ?? []);
+export const clientsNamed = (text: string): string[] => CLIENT.flatMap((re) => { const said = re.exec(text)?.[1]; return said ? [nameEnding(said.trim())] : []; });
 
 /** What a file's name says of terms. sure: by the document's own name; maybe: an agreement or contract of some kind. */
 export function termsName(base: string): "sure" | "maybe" | null {
