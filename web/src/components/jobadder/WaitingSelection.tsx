@@ -1,5 +1,5 @@
 // Ticking records of the Waiting list to make live, leave out or put back together:
-// one by one across pages, or all that match the search and bucket shown
+// one by one across pages, or all that match the search and filters shown
 // (the server finds those itself, so 80,000 are never sent as ids).
 import { useState } from "react";
 

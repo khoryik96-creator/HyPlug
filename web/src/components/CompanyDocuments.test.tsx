@@ -38,6 +38,22 @@ describe("documents kept with a client's terms or benefits", () => {
     expect((body.get("file") as File).name).toBe("Addendum.pdf");
   });
 
+  it("keeps any other file without reading it, and badges one of another type by its name (1.271.0)", async () => {
+    const sheet = { ...doc("cdoc_3", "other", "Rate card 2026.xlsx"), contentType: "application/octet-stream" };
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [...listed, sheet, doc("cdoc_4", "other", "Company profile.pdf")] }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 201 }));
+    renderWithClient(<CompanyDocuments companyId="comp_1" section="other" permissions={["companies:read", "companies:update"]} />);
+    const files = within(await screen.findByRole("group", { name: "Other files" }));
+    expect((await files.findAllByRole("listitem")).map((li) => li.querySelector(".doc-icon")?.textContent)).toEqual(["XLSX", "PDF"]);
+    expect(screen.queryByText("Signed TOB 2026.pdf")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Drop any other file here"), { target: { files: [new File(["%PDF-1.4"], "Org chart.pdf", { type: "application/pdf" })] } });
+    await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
+    expect(((fetch.mock.calls[0] as [string, RequestInit])[1].body as FormData).get("section")).toBe("other");
+    await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Drop any other file here").disabled).toBe(false); });
+    expect(fetch, "Bola reads only terms and benefits").toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Bola/)).toBeNull();
+  });
+
   it("are deleted only by those given companies.documents:delete", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: listed }));
     // As the API answers a delete: 204, no body (this showed "Unexpected response 204").

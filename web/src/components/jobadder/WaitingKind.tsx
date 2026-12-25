@@ -1,7 +1,8 @@
 // One kind of the Waiting list (1.254.0): what waits and what was left out,
 // its search (name or email), contacts by bucket with why each is there,
-// which would stay in the archive, 50 a page, a record's details on a click,
-// and making live, leaving out or putting back one, those ticked or all that match.
+// companies by category and those without a LinkedIn page, which would stay in
+// the archive, 50 a page, a record's details on a click, and making live,
+// leaving out or putting back one, those ticked or all that match.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
@@ -9,14 +10,15 @@ import { ApiError, type Schemas } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
 import { useTabHidden } from "../tabHidden";
 import { useUnderBars } from "../useUnderBars";
-import { BUCKET, BUCKETS } from "./buckets";
+import { FindLinkedinPages } from "./FindLinkedinPages";
 import { LeaveOutDialog } from "./LeaveOutDialog";
 import { MakeLiveDialog } from "./MakeLiveDialog";
 import type { Item } from "./WaitingBucket";
 import {
-  type Chosen, countOf, type Entity, ENTITY_LABEL, ofView, usePutBack, type View, type WaitingFilter, waitingKey, waitingQuery,
+  type Chosen, countOf, type Entity, ENTITY_LABEL, ofView, usePutBack, type Narrow, type View, waitingKey, waitingQuery,
 } from "./waitingQuery";
 import { WaitingDetails } from "./WaitingDetails";
+import { CompanyFilters, ContactBuckets } from "./WaitingNarrow";
 import { SelectionBar, useTicks } from "./WaitingSelection";
 import { WaitingTable } from "./WaitingTable";
 
@@ -37,14 +39,14 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
   const client = useQueryClient();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const [bucket, setBucket] = useState<WaitingFilter>("");
+  const [narrow, setNarrow] = useState<Narrow>({});
   const [view, setView] = useState<View>("waiting");
   const [after, setAfter] = useState(0);
   const [open, setOpen] = useState<Item | null>(null);
   const [leaving, setLeaving] = useState<Asked | null>(null);
   const [making, setMaking] = useState<Asked | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
-  const list = useQuery({ ...waitingQuery(entity, view, bucket, q, after), placeholderData: (before, of) => (ofView(of?.queryKey, view) ? before : undefined) });
+  const list = useQuery({ ...waitingQuery(entity, view, narrow, q, after), placeholderData: (before, of) => (ofView(of?.queryKey, view) ? before : undefined) });
   const l = list.data;
   const loading = list.isPlaceholderData; // the rows shown are still those asked for before
   const ticks = useTicks(l?.items.map((it) => it.id) ?? []);
@@ -53,12 +55,12 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
   const put = usePutBack();
   const top = useUnderBars(); // the bar of what is ticked, and what was just done, stay in sight under the page's own bars
 
-  /** Another search, bucket or view: its first page, nothing ticked. */
+  /** Another search, filter or view: its first page, nothing ticked. */
   const show = (set: () => void) => { set(); setAfter(0); ticks.clear(); };
   const search = (e: SyntheticEvent) => { e.preventDefault(); show(() => { setQ(typed.trim()); }); };
 
   const chosen = (): Chosen => (ticks.all
-    ? { match: { ...(bucket ? { bucket } : {}), ...(q ? { q } : {}), matched: l?.matched ?? 0 } }
+    ? { match: { ...narrow, ...(q ? { q } : {}), matched: l?.matched ?? 0 } }
     : { ids: [...ticks.ids] });
   /** After a change: nothing ticked, no record open, and never past the last page. */
   const done = (now: Said, of: Chosen) => {
@@ -89,11 +91,7 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
 
   const plural = ENTITY_LABEL[entity].toLowerCase();
   const views: { id: View; label: string; count: number }[] = [{ id: "waiting", label: "Waiting", count: waiting }, { id: "left_out", label: "Left out", count: leftOut }];
-  const filters: { id: WaitingFilter; label: string; count: number | undefined }[] = [
-    { id: "", label: "All", count: view === "waiting" ? waiting : leftOut },
-    ...BUCKETS.map((b) => ({ id: b, label: BUCKET[b].label, count: l?.buckets[b] })),
-    { id: "unsorted", label: "Not sorted yet", count: l?.buckets.unsorted },
-  ];
+  const filters = { list: l, all: view === "waiting" ? waiting : leftOut, narrow, onNarrow: (now: Narrow) => { show(() => { setNarrow(now); }); } };
   const none = view === "left_out"
     ? q ? `No left out ${plural} match “${q}”.` : "Nothing left out here."
     : q ? `No ${plural} waiting match “${q}”.` : `No ${plural} waiting here.`;
@@ -107,15 +105,10 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
           </button>
         ))}
       </div>
-      {entity === "contacts" && (
-        <div className="jobadder-waiting-buckets" role="group" aria-label="Contacts by bucket">
-          {filters.map((f) => (
-            <button key={f.id || "all"} type="button" aria-pressed={bucket === f.id} title={f.id && f.id !== "unsorted" ? BUCKET[f.id].hint : undefined}
-              onClick={() => { show(() => { setBucket(f.id); }); }}>
-              {f.label} <span className="count-chip">{f.count ?? "…"}</span>
-            </button>
-          ))}
-        </div>
+      {entity === "contacts" && <ContactBuckets {...filters} />}
+      {entity === "companies" && <CompanyFilters {...filters} />}
+      {entity === "companies" && view === "waiting" && (
+        <FindLinkedinPages left={l?.companies?.noLinkedin ?? 0} narrow={narrow} q={q} ticked={ticks.all ? [] : [...ticks.ids]} running={running} />
       )}
       <form className="jobadder-waiting-search" role="search" onSubmit={search}>
         <input type="search" aria-label={SEARCH_HINT[entity]} placeholder={SEARCH_HINT[entity]} value={typed} maxLength={200}
@@ -138,8 +131,8 @@ export function WaitingKind({ entity, waiting, leftOut, running, saidAbove }: { 
         ) : <p className="muted">{none}</p>
       ) : (
         <>
-          {/* Another page, bucket or search starts at its first row, not where the last one was scrolled to. */}
-          <div key={`${view}|${bucket}|${after}|${q}`} className={loading ? "table-scroll loading" : "table-scroll"} aria-busy={loading}>
+          {/* Another page, filter or search starts at its first row, not where the last one was scrolled to. */}
+          <div key={`${view}|${JSON.stringify(narrow)}|${after}|${q}`} className={loading ? "table-scroll loading" : "table-scroll"} aria-busy={loading}>
             <WaitingTable entity={entity} view={view} items={l.items} selection={ticks} busy={put.isPending} running={running} onOpen={setOpen} onAct={act} onMakeLive={makeLive} />
           </div>
           <div className="jobadder-waiting-pages">

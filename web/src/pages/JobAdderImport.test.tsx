@@ -245,6 +245,15 @@ describe("Settings › JobAdder import", () => {
       "Placements: 1 left out, 1 left in the archive (their company or job is left out)");
   });
 
+  it("says what companies were filled in with, and how many records a Make live was of (1.271.0)", async () => {
+    const some = run({ action: "release", chosen: 14, summary: { companies: { added: 3 }, companyDetails: { filled: 3, categories: 2, files: 5, filesNotPlaced: 1 } } });
+    expect(runSummary(some)).toBe("Companies: 3 made · Companies’ details: 3 filled in, 2 given a category, 5 files added, 1 files not taken (empty, too large or with a virus)");
+    serve(transfer({ runs: [some, run({ action: "release", summary: {} })] }));
+    renderWithClient(<JobAdderImport />);
+    const runs = await screen.findByRole("region", { name: "Runs" });
+    await waitFor(() => { expect([...runs.querySelectorAll(".jobadder-import-run-what")].map((r) => r.textContent)).toEqual(["Make live (14 chosen) · Done", "Make live · Done"]); });
+  });
+
   it("waits while a run goes, saying where it is", async () => {
     serve(transfer({ runs: [run({ status: "running", progress: "Importing people… 40,000 of 79,747", finishedAt: null })] }));
     renderWithClient(<JobAdderImport />);

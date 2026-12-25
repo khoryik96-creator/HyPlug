@@ -4,20 +4,21 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
-import { ok } from "../../test-utils";
+import { ok, testFieldSettings } from "../../test-utils";
 
 export type Item = Schemas["JobadderWaitingItem"];
 export type List = Schemas["JobadderWaitingList"];
 export type WaitingRecord = Schemas["JobadderWaitingRecord"];
 export type FieldIn = Schemas["JobadderWaitingField"];
-export type Query = { entity: string; view?: string; bucket?: string; q?: string; after?: number };
+export type Query = { entity: string; view?: string; bucket?: string; category?: string; linkedin?: string; q?: string; after?: number };
 
 export const id = (letter: string) => `jar_01macb0000000000000000000${letter}`;
 
 export const item = (over: Partial<Item>): Item => ({
   id: id("a"), jobadderId: "1101", entity: "contacts", name: "Dana Lim", company: null, position: null, email: null,
   phone: null, website: null, industry: null, location: null, status: null, date: null, job: null, lastActive: null, jobs: null, placements: null,
-  bucket: null, score: null, reasons: [], keptBack: false, stays: null, forgotten: false, edited: false, leftOut: null, ...over,
+  bucket: null, score: null, reasons: [], keptBack: false, stays: null, forgotten: false, edited: false, leftOut: null,
+  category: null, linkedinUrl: null, files: 0, ...over,
 });
 
 export const DANA = item({ company: "Northwind Trading Sdn Bhd", position: "Head of Talent", email: "dana.lim@northwind.example", phone: "+60 12-555 1101",
@@ -32,14 +33,14 @@ export const DRIVER = item({ id: id("e"), entity: "jobs", jobadderId: "3001", na
 export const list = (items: Item[], over: Partial<List> = {}): List => ({
   counts: { companies: 2, contacts: 55, jobs: 1, placements: 1 }, leftOut: { companies: 0, contacts: 0, jobs: 0, placements: 0 },
   buckets: { keep: 1, check: 1, moved: 1, dead: 52, unsorted: 0 },
-  items, matched: items.length, next: null, ...over,
+  companies: null, items, matched: items.length, next: null, ...over,
 });
 
 export const field = (name: FieldIn["field"], value: string | null, over: Partial<FieldIn> = {}): FieldIn => ({
   field: name, value, sent: value, shown: null, sentShown: null, changed: false, required: false, hidesMoney: false, locked: false, ...over,
 });
 export const record = (over: Partial<WaitingRecord> = {}): WaitingRecord => ({
-  item: DANA, inHyplug: null, version: 0, editedBy: null, editedAt: null, editable: [],
+  item: DANA, inHyplug: null, version: 0, editedBy: null, editedAt: null, editable: [], files: [],
   fields: [{ path: ["firstName"], value: "Dana" }, { path: ["company", "companyId"], value: "1001" }], ...over,
 });
 
@@ -51,6 +52,25 @@ export const CONTACT = record({ version: 2, editable: [
   field("mobile", "+60 12-555 1101"), field("phone", null),
 ], editedBy: "Farah Aziz", editedAt: "2026-12-22T04:00:00Z" });
 
+const BLUE = "https://www.linkedin.com/company/bluewater-logistics/";
+/** A signed client with its page and files. */
+export const SIGNED = item({ ...NORTHWIND, category: "signed_client", linkedinUrl: "https://www.linkedin.com/company/northwind-trading/", files: 3 });
+/** Waiting companies JobAdder gave no page. */
+export const NO_PAGE = item({ id: id("f"), entity: "companies", jobadderId: "1002", name: "Bluewater Logistics Sdn Bhd", location: "Klang", category: "vip_client" });
+export const NO_PAGE_2 = item({ id: id("g"), entity: "companies", jobadderId: "1003", name: "Harbour (M) Sdn. Bhd." });
+export const companies = (items: Item[], over: Partial<List> = {}): List => list(items, {
+  companies: { categories: [{ category: "signed_client", count: 4 }, { category: "vip_client", count: 1 }, { category: "none", count: 20 }], noLinkedin: 21 }, ...over });
+/** A company's record, its empty fields for a LinkedIn page to fill. */
+export const companyRecord = (it: Item, over: Partial<Record<FieldIn["field"], string | null>> = {}, more: Partial<WaitingRecord> = {}): WaitingRecord => record({
+  item: it, version: 3, fields: [], ...more, editable: [
+    field("name", it.name, { required: true }), field("category", it.category), field("website", it.website), field("linkedinUrl", it.linkedinUrl), field("phone", it.phone),
+    ...(["industry", "size", "address", "city", "country", "about"] as const).map((f) => field(f, null)),
+  ].map((f) => ({ ...f, ...(f.field in over ? { value: over[f.field] ?? null, sent: over[f.field] ?? null } : {}) })) });
+/** What LinkedIn finds for Bluewater, and its page. */
+export const BLUEWATER_FOUND = { url: BLUE, name: "Bluewater Logistics", subtitle: "Transportation · Klang, Selangor" };
+export const BLUEWATER_ABOUT = { company_url: BLUE, name: "Bluewater Logistics", industry: "Transportation, Logistics, Supply Chain and Storage", size: "51-200 employees",
+  website: "https://www.bluewater.example", headquarters: "Klang, Selangor", about: "Moves goods between ports." };
+
 /** Nothing stays with what is left out. */
 export const STAYING: Schemas["JobadderWaitingStaying"] = { contacts: 0, jobs: 0, placements: 0, buckets: { keep: 0, check: 0, moved: 0, dead: 0, unsorted: 0 } };
 
@@ -61,6 +81,7 @@ export function serve(answer: (q: Query) => List = (q) => (q.entity === "compani
     if (path === "/v1/jobadder/transfer/waiting/{recordId}") return Promise.resolve(ok(one(init.params.path?.recordId ?? "")));
     if (path === "/v1/jobadder/transfer/waiting/choices") return Promise.resolve(ok({ items: choices(init.params.query as unknown as Record<string, string>) }));
     if (path === "/v1/jobadder/transfer/waiting/staying") return Promise.resolve(ok(STAYING));
+    if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
     if (path === "/v1/candidates/phone-reading") return Promise.resolve(ok({ e164: null, nextDoor: false }));
     return Promise.resolve(ok(answer(init.params.query ?? { entity: "contacts" })));
   }) as never);

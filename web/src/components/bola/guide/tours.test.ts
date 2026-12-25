@@ -26,7 +26,7 @@ const written = (name: string) => {
 // Put together on the screen: a word and a field's name, or a list's ("Change" + "current salary", "Export" + "candidates").
 const PUT_TOGETHER: Record<string, string[]> = {
   "Change current salary": ["`${", "current salary"], "Add current salary": ["`${", "current salary"], "Change expected salary": ["expected salary"], "Add expected salary": ["expected salary"],
-  "Meaning": ["Meaning"], "Export candidates": ["Export ${", '"candidates"'], "≈ Meaning": ["≈"], "Export jobs": ["Export ${"], "Export companies": ["Export ${"], "Export contacts": ["Export ${"],
+  "Look up *": ["Look up ${"], "Meaning": ["Meaning"], "Export candidates": ["Export ${", '"candidates"'], "≈ Meaning": ["≈"], "Export jobs": ["Export ${"], "Export companies": ["Export ${"], "Export contacts": ["Export ${"],
   "Export placements": ["Export ${", '"placements"'], "Export reports": ["Export ${", '"reports"'], "Stages: *": ["Stages: {"],
   "Save the internal interview": ["Save the ${", "internal interview"], "Speak the note": ["Speak ${", '"the note"'], "Add a certification": ["Add ${meta.one", 'one: "certification"'],
   "Owner of this candidate": ["Owner of this ${", '"candidate"'], "Owner of this job": ["Owner of this ${", '"job"'], "Owner of this company": ["Owner of this ${", '"company"'], "Owner of this contact": ["Owner of this ${", '"contact"'],

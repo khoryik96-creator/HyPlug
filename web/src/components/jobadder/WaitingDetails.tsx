@@ -4,16 +4,18 @@
 // the server leaves them out. Edit changes what Make live writes; Make live
 // brings it alone (with what it hangs off); Leave out keeps it in the archive.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { api, unwrap } from "../../api/client";
 import { formatDay } from "../../labels";
 import { ErrorMessage } from "../ErrorMessage";
+import { fileSize } from "../fileKind";
 import { QuickAddDialog } from "../QuickAddDialog";
+import { CategoryChip, useCategories } from "./companyCategories";
 import { archiveDay, fieldPath } from "./jobadder";
 import { BucketCell, doneBy, history, type Item, Notes } from "./WaitingBucket";
 import { WaitingEdit } from "./WaitingEdit";
-import { FIELD_LABEL, inWordsOf, type WaitingRecord } from "./waitingForm";
+import { FIELD_LABEL, type FieldName, inWordsOf, type WaitingRecord } from "./waitingForm";
 import { recordKey, RUN_GOING } from "./waitingQuery";
 import "./archive.css";
 
@@ -62,6 +64,7 @@ export function WaitingDetails({ item, running, busy, error, onClose, onMakeLive
             {saved && <p className="jobadder-waiting-said" role="status">Saved.</p>}
             <Facts item={it} />
             {d && <Changed record={d} />}
+            {d && d.files.length > 0 && <Files files={d.files} />}
             <h4>Every field in JobAdder’s record</h4>
             <p className="muted small">As JobAdder sent it. Pay and fees are never shown here{it.forgotten ? ", nor anything about a candidate deleted for good" : ""}.</p>
             <ErrorMessage error={detail.error} />
@@ -94,7 +97,8 @@ export function WaitingDetails({ item, running, busy, error, onClose, onMakeLive
 
 /** What the list shows of it, as a sheet. */
 function Facts({ item: it }: { item: Item }) {
-  const facts: [string, string | null][] = [
+  const facts: [string, ReactNode][] = [
+    ...(it.entity === "companies" ? companyFacts(it) : []),
     ["Company", it.company], ["Position", it.position], ["Job", it.job], ["Email", it.email], ["Phone", it.phone],
     ["Website", it.website], ["Industry", it.industry], ["Location", it.location], ["Status", it.status],
     [it.entity === "placements" ? "Starts" : "Made", it.date ? archiveDay(it.date) : null],
@@ -103,27 +107,50 @@ function Facts({ item: it }: { item: Item }) {
   ];
   return (
     <dl className="jobadder-import-facts">
-      {facts.filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}
+      {facts.filter(([, v]) => v !== null && v !== "").map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
+  );
+}
+
+/** What a company goes into HyPlug with: said even when there is none. */
+const companyFacts = (it: Item): [string, ReactNode][] => [
+  ["Category", it.category ? <CategoryChip category={it.category} /> : <span className="muted">None: press Edit to choose one</span>],
+  ["LinkedIn page", it.linkedinUrl ? <a href={it.linkedinUrl} target="_blank" rel="noreferrer">{it.linkedinUrl.replace(/^https?:\/\/(www\.)?/, "")}</a>
+    : <span className="muted">None: press Edit to find it on LinkedIn</span>],
+];
+
+const GOES_TO: Record<WaitingRecord["files"][number]["section"], string> = { terms: "Terms of business", benefits: "Benefits", other: "Other files" };
+
+/** A company's files in JobAdder, and where on its page in HyPlug each goes. */
+function Files({ files }: { files: WaitingRecord["files"] }) {
+  return (
+    <>
+      <h4>Files that come with it</h4>
+      <ul className="jobadder-waiting-files" aria-label="Files that come with it">
+        {files.map((f, i) => <li key={i}>{f.name} <span className="muted small">{fileSize(f.sizeBytes)} · goes under {GOES_TO[f.section]}</span></li>)}
+      </ul>
+    </>
   );
 }
 
 /** What was changed here, each beside what JobAdder sent. */
 function Changed({ record }: { record: WaitingRecord }) {
   const { entity } = record.item;
+  const categories = useCategories(record.item.category);
   const changed = record.editable.filter((f) => f.changed);
   if (changed.length === 0) return null;
+  const long = (field: FieldName) => field === "description" || field === "about";
   return (
     <>
       <h4>Changed here</h4>
       <dl className="jobadder-import-facts" aria-label="Changed here">
         {changed.map((f) => {
-          const sent = inWordsOf(entity, f.field, f.sent, f.sentShown);
+          const sent = inWordsOf(entity, f.field, f.sent, f.sentShown, categories);
           return (
             <div key={f.field} style={{ display: "contents" }}>
               <dt>{FIELD_LABEL[f.field]}</dt>
-              <dd>{f.field === "description" ? "Another text" : inWordsOf(entity, f.field, f.value, f.shown) || "Emptied"}
-                {f.field !== "description" && <span className="muted small"> · {sent ? `JobAdder sent: ${sent}` : "JobAdder sent nothing"}</span>}</dd>
+              <dd>{long(f.field) && f.value ? "Another text" : inWordsOf(entity, f.field, f.value, f.shown, categories) || "Emptied"}
+                {!long(f.field) && <span className="muted small"> · {sent ? `JobAdder sent: ${sent}` : "JobAdder sent nothing"}</span>}</dd>
             </div>
           );
         })}
@@ -132,11 +159,15 @@ function Changed({ record }: { record: WaitingRecord }) {
   );
 }
 
-/** Make live uses the company or contact HyPlug has already, as it is. */
+const SAME: Record<NonNullable<WaitingRecord["inHyplug"]>["by"], string> = { website: "website", linkedin: "LinkedIn page", name: "name", email: "email" };
+
+/** Make live uses the company or contact HyPlug has already: a contact as it is, a company with its empty fields filled in and the files added. */
 function InHyPlug({ entity, match }: { entity: Item["entity"]; match: NonNullable<WaitingRecord["inHyplug"]> }) {
   return (
     <p className="small">
-      <a href={`#/${entity}/${match.id}`} target="_blank" rel="noreferrer">Already in HyPlug</a> (same {match.by}). Make live uses the one in HyPlug and changes nothing in it.
+      <a href={`#/${entity}/${match.id}`} target="_blank" rel="noreferrer">Already in HyPlug</a> (same {SAME[match.by]}). {entity === "companies"
+        ? "Make live uses the one in HyPlug: only its empty fields are filled in, and JobAdder’s files are added."
+        : "Make live uses the one in HyPlug and changes nothing in it."}
     </p>
   );
 }

@@ -3,7 +3,7 @@
 // put back to JobAdder's). The server decides and checks the fields: this
 // form shows what it gives, in its order.
 import type { Schemas } from "../../api/client";
-import { formatDay, JOB_STATUS, PLACEMENT_JOB_TYPE, PLACEMENT_STATUS } from "../../labels";
+import { COMPANY_SIZE, countryName, formatDay, JOB_STATUS, PLACEMENT_JOB_TYPE, PLACEMENT_STATUS } from "../../labels";
 import type { Picked } from "../SearchPicker";
 import type { Entity } from "./waitingQuery";
 
@@ -16,10 +16,16 @@ export const FIELD_LABEL: Record<FieldName, string> = {
   firstName: "First name", lastName: "Last name", position: "Position", company: "Company", email: "Email", mobile: "Mobile",
   title: "Title", contact: "Contact", location: "Location", status: "Status", description: "Description",
   startDate: "Starts", endDate: "Ends", jobTitle: "Job title", companyName: "Company name", type: "Type", guaranteeDays: "Guarantee (days)",
+  category: "Category", linkedinUrl: "LinkedIn page", industry: "Industry", size: "Size", address: "Address", city: "City", country: "Country", about: "About",
 };
 
-/** What a field is chosen from, in HyPlug's own words (none: it is typed). */
-export function optionsOf(entity: Entity, field: FieldName): [string, string][] | null {
+/** The company categories set up in Settings: each one's key and words. */
+export type Categories = [string, string][];
+
+/** What a field is chosen from, in HyPlug's own words (null: it is typed). A company's country has a list of its own (CountryOptions). */
+export function optionsOf(entity: Entity, field: FieldName, categories: Categories = []): [string, string][] | null {
+  if (field === "category") return [["", "None"], ...categories];
+  if (field === "size") return [["", "—"], ...Object.entries(COMPANY_SIZE)];
   if (field === "status") return entity === "jobs" ? Object.entries(JOB_STATUS) : [["active", PLACEMENT_STATUS.active], ["cancelled", PLACEMENT_STATUS.cancelled]];
   if (field === "type") return Object.entries(PLACEMENT_JOB_TYPE);
   return null;
@@ -27,6 +33,8 @@ export function optionsOf(entity: Entity, field: FieldName): [string, string][] 
 /** Chosen from the companies (or a company's contacts) waiting or in HyPlug. */
 export const isPicked = (field: FieldName) => field === "company" || field === "contact";
 export const isDay = (field: FieldName) => field === "startDate" || field === "endDate";
+/** A text of several lines: its rows. */
+export const ROWS: Partial<Record<FieldName, number>> = { description: 8, about: 4, address: 2 };
 
 /** A field as the form holds it. back: put back to JobAdder's (sent as a reset, not as a value). A company or contact not chosen yet: `open` once Change was pressed, `text` what is typed to find one. */
 export interface Box { text: string; pick: Picked | null; back: boolean; open?: boolean }
@@ -50,12 +58,13 @@ export const openForm = (fields: FieldIn[]): Form => Object.fromEntries(fields.m
 export const differs = (f: FieldIn, b: Box) => (f.changed && !b.back) || !same(f.field, b, sentBox(f));
 
 /** A value in words, as the field shows it ("": none). */
-export function inWordsOf(entity: Entity, field: FieldName, value: string | null, shown: string | null): string {
+export function inWordsOf(entity: Entity, field: FieldName, value: string | null, shown: string | null, categories?: Categories): string {
   if (isPicked(field)) return shown ?? "";
   if (value === null || value === "") return "";
   if (isDay(field)) return formatDay(value);
-  const word = optionsOf(entity, field)?.find(([k]) => k === value)?.[1] ?? value;
-  return shown && shown.toLowerCase() !== word.toLowerCase() ? `${shown} (read as ${word})` : word; // a status in JobAdder's own word
+  if (field === "country") return countryName(value);
+  const word = optionsOf(entity, field, categories)?.find(([k]) => k === value)?.[1] ?? value;
+  return shown && shown.toLowerCase() !== word.toLowerCase() ? `${shown} (read as ${word})` : word; // a status or category in JobAdder's own words
 }
 
 /** A company chosen for a job or contact: the job's contact works at the one before, so goes with it, and comes back with it. With none before, they are left to the server: it keeps them if they work at the one chosen. */

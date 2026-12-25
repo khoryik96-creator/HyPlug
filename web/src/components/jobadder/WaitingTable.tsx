@@ -4,8 +4,10 @@
 import type { ReactNode } from "react";
 
 import { formatDay } from "../../labels";
+import { CategoryChip } from "./companyCategories";
 import { archiveDay } from "./jobadder";
 import { BucketCell, history, type Item, Notes } from "./WaitingBucket";
+import { companySlug } from "../linkedinCompany";
 import { type Entity, RUN_GOING, type View } from "./waitingQuery";
 import type { Selection } from "./WaitingSelection";
 
@@ -18,13 +20,23 @@ const breakable = (email: string | null) => {
   return <span>{email.slice(0, at)}<wbr />{email.slice(at)}</span>;
 };
 
+/** A company's page by its own name in the address ("northwind-trading"), to tell a wrong one at a glance. */
+const LinkedinPage = ({ url }: { url: string | null }) => {
+  if (!url) return <span className="muted small">None yet</span>;
+  return <a href={url} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); }}>{decoded(companySlug(url)) ?? "Page"}</a>;
+};
+const decoded = (slug: string | undefined) => { // LinkedIn writes some letters encoded (%C3%A9)
+  try { return slug && decodeURIComponent(slug); } catch { return slug; }
+};
+
 type Column = { head: string; cell: (it: Item) => ReactNode };
 const COLUMNS: Record<Entity, Column[]> = {
   companies: [
-    { head: "Industry", cell: (it) => dash(it.industry) },
-    { head: "Location", cell: (it) => dash(it.location) },
-    { head: "Website", cell: (it) => dash(it.website) },
-    { head: "Phone", cell: (it) => dash(it.phone) },
+    { head: "Category", cell: (it) => <CategoryChip category={it.category} /> },
+    { head: "LinkedIn page", cell: (it) => <LinkedinPage url={it.linkedinUrl} /> },
+    { head: "Files", cell: (it) => it.files || "—" },
+    { head: "Industry and location", cell: (it) => <>{dash(it.industry)}{it.location && <><br /><span className="muted small">{it.location}</span></>}</> },
+    { head: "Website and phone", cell: (it) => <>{dash(it.website)}{it.phone && <><br /><span className="muted small">{it.phone}</span></>}</> },
   ],
   contacts: [
     { head: "Company", cell: (it) => dash(it.company) },

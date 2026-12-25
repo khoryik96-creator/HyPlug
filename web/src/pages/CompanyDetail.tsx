@@ -12,6 +12,7 @@ import { keepSaved } from "../api/keepSaved";
 import { Owner } from "../components/Owner";
 import { CompanyAutofill } from "../components/CompanyAutofill";
 import { CompanyBanner } from "../components/CompanyBanner";
+import { CompanyDocuments } from "../components/CompanyDocuments";
 import { CompanyBenefits } from "../components/CompanyBenefits";
 import { CompanyTerms } from "../components/CompanyTerms";
 import { CompanyContacts } from "../components/CompanyContacts";
@@ -78,6 +79,11 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
     { id: "terms", label: "Terms & benefits", content: <>
       <CompanyTerms companyId={c.id} companyName={c.name} permissions={permissions} />
       <CompanyBenefits companyId={c.id} companyName={c.name} permissions={permissions} />
+      <section className="panel" aria-label="Files of this company">
+        <h3>Other files</h3>
+        <p className="muted small">What is neither its terms nor its benefits: a company profile, a rate card, what came from JobAdder.</p>
+        <CompanyDocuments companyId={c.id} section="other" permissions={permissions} />
+      </section>
     </> },
     { id: "jobs", label: "Jobs", content: <CompanyJobs company={c} canCreate={permissions.includes("jobs:create")} /> },
     { id: "contacts", label: "Contacts", content:
