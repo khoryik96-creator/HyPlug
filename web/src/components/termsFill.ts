@@ -95,7 +95,8 @@ export function readWords(r: Reading): string[] {
 export function foundTerms(r: Reading, company: string): string {
   const n = r.tiers.length;
   if (n > 0) return `Found ${n === 1 ? "1 rate" : `${String(n)} rates`} for ${company}`;
-  return r.signedOn !== null || r.notes ? `Found no rates for ${company}, only what is below` : `Found no terms of business for ${company}`;
+  const rest = [r.signedOn !== null && "the date it was signed", r.notes && "its conditions"].filter(Boolean).join(" and ");
+  return rest ? `Found no rates for ${company}, only ${rest}` : `Found no terms of business for ${company}`;
 }
 /** Whether there is anything to put in the form. */
 export const anyTerms = (r: Reading) => r.tiers.length > 0 || r.signedOn !== null || !!r.notes;

@@ -83,7 +83,7 @@ describe("what Bola says it read of terms", () => {
     expect(readWords(r)).toEqual(["Below RM 60,000: 18%, 3 months guarantee, 30 days to pay", "RM 60,000 and above: nothing set", "Exclusive.", "One replacement."]);
   });
   it("says when there is no rate, or nothing at all", () => {
-    expect(foundTerms(reading({ notes: "Exclusive." }), "Northwind")).toBe("Found no rates for Northwind, only what is below");
+    expect(foundTerms(reading({ notes: "Exclusive." }), "Northwind")).toBe("Found no rates for Northwind, only its conditions");
     expect(foundTerms(reading(), "Northwind")).toBe("Found no terms of business for Northwind");
     expect([anyTerms(reading()), anyTerms(reading({ signedOn: "2026-12-01" }))]).toEqual([false, true]);
   });

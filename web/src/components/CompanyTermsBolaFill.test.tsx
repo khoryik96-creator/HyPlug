@@ -54,6 +54,33 @@ describe("Bola's reading in the Terms of business form", () => {
     await waitFor(() => { expect(screen.queryByRole("form", { name: "Terms of business form" }), "closed once saved, and not opened again").toBeNull(); });
   });
 
+  it("never takes the place of a rate the recruiter just added or removed", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.click(within(await theForm()).getByRole("button", { name: "+ Add a salary band" }));
+    act(() => { offerTerms(reading()); });
+    expect(await screen.findByRole("button", { name: "Fill in what Bola read instead" })).toBeTruthy();
+    expect(within(await theForm()).getByLabelText<HTMLInputElement>("Rate 1: fee %").value).toBe("18");
+  });
+
+  it("waits a few seconds before asking again when the saved terms cannot be read, then opens", async () => {
+    show();
+    await screen.findByText("Any salary");
+    const get = vi.spyOn(api, "GET").mockRejectedValue(new Error("The server is starting again."));
+    get.mockClear();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      act(() => { offerTerms(reading()); });
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      const asked = () => (get.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/companies/{companyId}/terms").length;
+      expect(asked(), "not as fast as it fails").toBe(1);
+      get.mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/companies/{companyId}/terms" ? saved : { items: [] }))) as never);
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(asked()).toBe(2);
+      expect(await theForm()).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("says when all of it is saved already", async () => {
     show();
     await screen.findByText("Any salary");

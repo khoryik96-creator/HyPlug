@@ -17,6 +17,7 @@ import { CompanyTermsForm } from "./CompanyTermsForm";
 import { ErrorMessage } from "./ErrorMessage";
 import { fillTerms } from "./termsFill";
 import { guaranteeLabel, rangeLabel } from "./termsTiers";
+import { useSavedSince } from "./useSavedSince";
 
 type Terms = Schemas["CompanyTerms"];
 
@@ -37,11 +38,9 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
   const t = terms.data;
   const canEdit = permissions.includes("companies:update");
   // The form opens with the terms as saved since the reading was handed over, never an older copy (as Benefits does).
-  const stale = offered !== undefined && terms.dataUpdatedAt < termsOfferedAt(companyId);
-  const { refetch, isFetching } = terms;
-  useEffect(() => { if (stale && !isFetching) void refetch(); }, [stale, isFetching, refetch]);
+  const fresh = useSavedSince(offered ? termsOfferedAt(companyId) : 0, terms);
   const [typed, setTyped] = useState(false); // the open form has changes of the recruiter's own: never replaced unasked
-  const ready = offered && offered !== taken && canEdit && !stale && !isFetching ? offered : undefined;
+  const ready = offered && offered !== taken && canEdit && fresh ? offered : undefined;
   const take = (r: Schemas["CompanyTermsReading"]) => { setTaken(r); setEditing(true); setTyped(false); };
   if (t && ready && !(editing && typed)) take(ready);
   // A reading that still waits behind the recruiter's own changes opens next.

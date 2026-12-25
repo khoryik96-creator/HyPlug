@@ -20,6 +20,7 @@ import type { Reading } from "./bola/benefitsIntent";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { ErrorMessage } from "./ErrorMessage";
 import { useFieldSettings } from "./useFieldSettings";
+import { useSavedSince } from "./useSavedSince";
 
 const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" } as const;
 const APPLIES: { value: boolean | null; label: string }[] = [{ value: true, label: "Yes" }, { value: false, label: "No" }, { value: null, label: "Not known" }];
@@ -49,10 +50,7 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   });
   // The form opens with the benefits as saved since Bola's reading was handed over, never an older copy:
   // a colleague's save meanwhile is what the form starts from (and its version what Save checks).
-  const fillAt = fill ? offeredAt(companyId) : 0;
-  const stale = fill !== undefined && saved.dataUpdatedAt < fillAt;
-  const { refetch, isFetching } = saved;
-  useEffect(() => { if (stale && !isFetching) void refetch(); }, [stale, isFetching, refetch]);
+  const fresh = useSavedSince(fill ? offeredAt(companyId) : 0, saved);
   // The agency's template; HyPlug's own once that read was refused (a role without settings:read) or failed.
   const fs = useFieldSettings();
   const template = (name: "company_benefits" | "pre_offer_process", had: { key: string; label: string }[]) =>
@@ -64,7 +62,7 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   const benefits = rowsFor(template("company_benefits", data.benefits), data.benefits, blankBenefit);
   const steps = rowsFor(template("pre_offer_process", data.preOffer), data.preOffer, blankStep);
   const canEdit = permissions.includes("companies:update");
-  if (fill && fill !== taken && canEdit && !stale && !isFetching) { setTaken(fill); setEditing(true); }
+  if (fill && fill !== taken && canEdit && fresh) { setTaken(fill); setEditing(true); }
   const bola = taken ? fillFrom(taken, data.grades, benefits, steps) : null;
   const done = benefits.filter((r) => filled(r.item)).length;
   const get = (format: keyof typeof TYPES) => {

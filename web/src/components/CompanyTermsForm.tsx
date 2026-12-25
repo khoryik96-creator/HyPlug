@@ -97,7 +97,7 @@ export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onDone
                   <td>
                     {rows.length > 1 && (
                       <button type="button" className="link danger" aria-label={`Remove rate ${n}`}
-                        onClick={() => { setRows(rows.filter((_, j) => j !== i)); }}>Remove</button>
+                        onClick={() => { onTyped(); setRows(rows.filter((_, j) => j !== i)); }}>Remove</button>
                     )}
                   </td>
                 </tr>
@@ -111,7 +111,7 @@ export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onDone
       ))}
       {errors.tiers && <p className="error" role="alert">{errors.tiers}</p>}
       <div className="row">
-        <button type="button" onClick={() => { setRows([...rows, { r: emptyRow(), marks: {} }]); }} disabled={rows.length >= 20}>+ Add a salary band</button>
+        <button type="button" onClick={() => { onTyped(); setRows([...rows, { r: emptyRow(), marks: {} }]); }} disabled={rows.length >= 20}>+ Add a salary band</button>
       </div>
       <div className="form-grid">
         <BolaMarked mark={fill?.changed.currency} label="Salary bands in">
