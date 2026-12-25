@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### JobAdder import: 14 code review findings of 1.271.0 (1.271.1)
-- Who: Claude (account B), session "brave-thompson"
-- Branch: claude/brave-thompson-k08hlg
-- Touches: jobadder module and its Waiting list screens (web/src/components/jobadder), MatchImportedCompany in companies.sql; no migration
-- Started: 25 Dec 2026    Last update: 25 Dec 2026
-- State: in progress
-- Next: fixes with tests, CI, merge, then remove this entry
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
