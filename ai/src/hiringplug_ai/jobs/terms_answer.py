@@ -23,6 +23,7 @@ from .terms_checks import (
     GUARANTEE,
     NO_DATE,
     NOT_THERE,
+    OTHER_FEES,
     PAYMENT,
     TOO_LONG,
     TWO_WAYS,
@@ -31,6 +32,7 @@ from .terms_checks import (
     plain,
     told,
 )
+from .terms_conditions import one_a_salary
 from .terms_figures import dates, figure_in, in_thousands, limits, numbers, two_ways
 
 MAX_RATES = 20
@@ -125,6 +127,8 @@ class _Checker:
         """A band's limit; one more or less than the document's figure is it too: "above 60,000" is from
         60,001."""
         said = _number(v)
+        if said and said not in self.said and said - 1 in self.under - self.over:
+            return said - 1  # "below 60,000", then "60,000 to 100,000" that the AI starts at 60,001
         if said and {said - 1, said + 1} & self.said:
             return said
         return self.kept(said, n, what, money(said or Decimal(0), self.currency)) or None
@@ -147,6 +151,11 @@ class _Checker:
             self.in_remarks[what, n] = f"{what.removeprefix('The ').capitalize()}: {shown}"
             return None
         return math.ceil(days)
+
+    def fee(self, raw: dict[str, Any]) -> Decimal | None:
+        """A rate's fee, when the document says it."""
+        said = _number(raw.get("feePercent"), 100)
+        return said if said and said in self.said else None
 
     def remarks(self, v: object, n: int) -> str | None:
         """What is special about the rate, with a period the form cannot hold."""
@@ -215,6 +224,11 @@ def _lowest_first(raw: dict[str, Any]) -> tuple[Decimal, bool, Decimal]:
     return low or Decimal(0), high is None, high or Decimal(0)
 
 
+def _salaries(raw: dict[str, Any]) -> tuple[Decimal | None, Decimal | None, str]:
+    per = str(raw.get("salaryPer") or "year").lower()[:5]
+    return _number(raw.get("salaryFrom")) or None, _number(raw.get("salaryTo")), per
+
+
 def _signed(v: object, text: str, check: _Checker) -> date | None:
     if not isinstance(v, str):
         return None
@@ -239,6 +253,9 @@ def reading(answer: dict[str, Any], text: str) -> Read:
     raw = answer.get("rates")
     given = [r for r in raw if isinstance(r, dict)] if isinstance(raw, list) else []
     given.sort(key=_lowest_first)  # numbered as the form shows them
+    given, others = one_a_salary(given, _salaries, check.fee)
+    for n, fees in others.items():
+        check.tell(OTHER_FEES.format(n=n, fees=" and ".join(fees)))
     rates = [check.rate(r, n) for n, r in enumerate(given, 1)]
     said = [r for r in rates if not r.empty()][:MAX_RATES]
     out.tiers = [_tier(r, *band) for r, band in zip(said, check.bands(said), strict=True)]

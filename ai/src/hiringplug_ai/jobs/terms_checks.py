@@ -45,6 +45,10 @@ SAME_SALARIES = (
     "Rates {a} and {b} are for the same salaries, and the form takes one rate a salary: keep one, and put "
     "the other in its remarks"
 )
+OTHER_FEES = (
+    "Rate {n}: the document has another fee for the same salaries ({fees}). The form takes one, so it is in "
+    "the rate's remarks"
+)
 GAP = "No rate is for salaries from {low} to below {high}: the document leaves them out"
 BY_SLICE = (
     "Each percentage is charged on its own part of the salary only. The form takes one percentage of the "

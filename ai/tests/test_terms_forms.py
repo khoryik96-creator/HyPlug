@@ -12,12 +12,14 @@ from pathlib import Path
 from typing import Any
 
 import docx
+import numpy as np
 import pytest
 from docx.shared import Cm
 from PIL import Image, ImageDraw, ImageFont
 
 from hiringplug_ai import office
 from hiringplug_ai.extraction import DEFAULT_LIMITS, TesseractOcr
+from hiringplug_ai.extraction.ocr_grid import evened
 from hiringplug_ai.extraction.pictures import pictures_text
 from hiringplug_ai.jobs import Deps, read_terms
 from hiringplug_ai.jobs.benefits_text import plain_of
@@ -74,6 +76,11 @@ def monthly(low: object, high: object, fee: object) -> dict[str, Any]:
         (
             "<60K - 15%\n60-100K - 18%\n>100K - 22%",
             [rate(None, 60000, 15), rate(60000, 100000, 18), rate(100000, None, 22)],
+            [(None, "60000", "15"), ("60000", "100001", "18"), ("100001", None, "22")],
+        ),
+        (  # the AI starts the second at 60,001: exactly 60,000 had no rate
+            "<60K pa - 15%\n60K-100K pa - 18%\n>100K pa - 22%",
+            [rate(None, 60000, 15), rate(60001, 100000, 18), rate(100001, None, 22)],
             [(None, "60000", "15"), ("60000", "100001", "18"), ("100001", None, "22")],
         ),
         (  # by the month: no salary falls between RM3,000 and RM3,001 a month
@@ -138,6 +145,49 @@ def test_what_the_form_cannot_hold_is_told() -> None:
     _, told = form(slices, rate(None, 100000, 15), rate(100000, None, 20), bySlice=True)
     assert "its own part of the salary only" in told
     assert "its own part" not in form(slices, rate(None, 100000, 15), bySlice="no")[1]
+
+
+def test_fees_that_differ_by_a_condition_are_one_rate() -> None:
+    # The form takes one fee a salary: each band was there twice, and could not be saved.
+    text = "Up to RM100,000 | 18% exclusive | 20% not\nAbove RM100,000 | 22% exclusive | 25% not"
+    got = reading(
+        {
+            "rates": [
+                rate(None, 100000, 18, remarks="Exclusive"),
+                rate(None, 100000, 20, remarks="Non-exclusive"),
+                rate(100000, None, 25),
+                rate(100000, None, 22, remarks="Exclusive assignment"),
+            ]
+        },
+        text + SAME,
+    )
+    assert [(t["salaryFrom"], t["feePercent"], t["remarks"]) for t in got.tiers] == [
+        (None, "20", "Non-exclusive\n18%: Exclusive"),
+        ("100001", "25", "22%: Exclusive assignment"),
+    ]
+    told = "\n".join(got.checks)
+    assert "Rate 1: the document has another fee for the same salaries (18%)" in told
+    assert "Rate 2: the document has another fee for the same salaries (22%)" in told
+    assert "none of what was read" not in told
+    assert "one rate a salary" not in told
+    hires = [rate(None, None, f, remarks=f"{n} hires a year") for f, n in ((20, "1 to 3"), (18, "4 to 9"))]
+    got = reading({"rates": hires}, "1 to 3 hires a year: 20%. 4 to 9 hires a year: 18%." + SAME)
+    assert [(t["feePercent"], t["remarks"]) for t in got.tiers] == [
+        ("20", "1 to 3 hires a year\n18%: 4 to 9 hires a year")
+    ]
+
+
+def test_levels_and_fees_the_document_does_not_say_stay_apart() -> None:
+    levels = [
+        rate(None, None, 18, remarks="Executive hires"),
+        rate(None, None, 25, remarks="Director placements"),
+    ]
+    got = reading({"rates": levels}, "Executive 18%, Director 25%." + SAME)
+    assert [t["feePercent"] for t in got.tiers] == ["18", "25"], "each for salaries only the recruiter knows"
+    unsaid = [rate(None, None, 20), rate(None, None, 17, remarks="Exclusive")]
+    got = reading({"rates": unsaid}, "The fee is 20%." + SAME)
+    assert [t["feePercent"] for t in got.tiers] == ["20", None]
+    assert any("Bola read 17%, which the document does not say" in c for c in got.checks)
 
 
 def test_a_period_found_for_some_rates_only_is_told() -> None:
@@ -294,6 +344,29 @@ def test_a_scan_of_a_table_without_lines_keeps_each_period_in_its_row() -> None:
     # The guarantees came last, one under another, and nobody could tell which rate each was of.
     plain = plain_of("image/png", _drawn(lines=False), TesseractOcr("eng"), DEFAULT_LIMITS)
     assert [row for row in WANTED if row not in _rows(plain.text)] == []
+
+
+def test_a_line_under_the_table_of_a_photo_taken_in_shadow_is_read() -> None:
+    # The part under the table was read on its own, its shadow taken for the ink: the payment and the
+    # guarantee were lost, and nobody was told.
+    under = "Payment within 30 days. Replacement guarantee of 60 days for every level."
+    table = Image.open(io.BytesIO(_drawn(lines=True)))
+    page = Image.new("L", (1240, 1700), 255)
+    page.paste(table, (0, 60))
+    ImageDraw.Draw(page).text((40, 520), under, font=ImageFont.load_default(size=26), fill=20)
+    paper = np.asarray(page, dtype=np.float32) * np.linspace(0.72, 0.98, page.width, dtype=np.float32)
+    grain = np.random.default_rng(1).normal(0, 4, paper.shape)
+    out = io.BytesIO()
+    Image.fromarray(np.clip(paper + grain, 0, 255).astype(np.uint8)).save(out, "PNG")
+    text = plain_of("image/png", out.getvalue(), TesseractOcr("eng"), DEFAULT_LIMITS).text
+    assert under in text
+    assert [row for row in WANTED if row not in _rows(text)] == []
+
+
+def test_a_clean_scan_is_read_as_it_is() -> None:
+    page = np.full((300, 400), 255, dtype=np.uint8)
+    page[100:110, 50:300] = 0
+    assert np.array_equal(np.asarray(evened(page)), page)
 
 
 def _word_file(*, picture: bool) -> bytes:

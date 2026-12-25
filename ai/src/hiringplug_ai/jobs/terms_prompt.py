@@ -48,11 +48,12 @@ Rates:
 - When the document sets fees by job level (executive, manager, director) or by level of service, and not by
   salary, give one entry per level with no salary limits, and the level in remarks.
 - guarantee and payment go in every entry, a single flat fee's too: look for them in the whole document.
-  guarantee is how long after the start the agency replaces or refunds a candidate who leaves (also called the
-  replacement, free replacement, rebate or warranty period): with a refund scale, the last week or month that
-  still gives something back. payment is how long after the invoice the fee is due; due on receipt or
-  presentation of the invoice is 0 days. When one is the same for every rate, repeat it in each; when it
-  stands in another table or sentence by salary or level, give each entry its own.
+  guarantee is how long after the start the agency replaces or refunds a candidate who leaves (also called
+  the replacement, free replacement, rebate or warranty period): with a refund scale, the end of its last
+  step that still gives something back ("8 to 12 weeks: 15%" is 12 weeks). payment is how long after the
+  invoice the fee is due; due on receipt or presentation of the invoice is 0 days. When one is the same for
+  every rate, repeat it in each; when it stands in another table or sentence by salary or level, give each
+  entry its own.
 - remarks: what is special about that one rate only, such as paying in parts. Not the guarantee or the payment
   period again.
 - bySlice: true only when each percentage is charged on its own part of one salary ("15% of the first 100,000,
@@ -62,8 +63,7 @@ signedOn is the date the client signed; with no such date, the date the agreemen
 notes: the conditions a recruiter needs beside the rates, one short line each, with their figures: how
 replacement or refund works and when it does not apply, how the salary the fee is worked out on is made up,
 how long an introduced candidate stays the agency's, exclusivity, late interest, tax added, expiry. At most
-ten lines. Not the rates, the guarantee period, the payment period, names, signatures or addresses.
-Write the JSON on one line."""
+ten lines. Not the rates, the guarantee period, the payment period, names, signatures or addresses."""
 
 
 def prompt(company: str, text: str) -> str:
