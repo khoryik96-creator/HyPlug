@@ -298,6 +298,44 @@ func (q *Queries) GetAutoSetting(ctx context.Context) ([]GetAutoSettingRow, erro
 	return items, nil
 }
 
+const getLearning = `-- name: GetLearning :many
+SELECT tenant_id, active, readings, jobs, agreement, before, off_by, space, learned, learned_at, waits, due_at FROM match_learning
+`
+
+// What possible candidates learned from the AI's scores (no row: nothing yet).
+func (q *Queries) GetLearning(ctx context.Context) ([]MatchLearning, error) {
+	rows, err := q.db.Query(ctx, getLearning)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MatchLearning
+	for rows.Next() {
+		var i MatchLearning
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.Active,
+			&i.Readings,
+			&i.Jobs,
+			&i.Agreement,
+			&i.Before,
+			&i.OffBy,
+			&i.Space,
+			&i.Learned,
+			&i.LearnedAt,
+			&i.Waits,
+			&i.DueAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getQueuedForUpdate = `-- name: GetQueuedForUpdate :one
 SELECT id, sent_job, sent_cv, created_by FROM job_match
 WHERE id = $1 AND status = 'queued'
@@ -639,6 +677,33 @@ func (q *Queries) JobScopeBatches(ctx context.Context, jobID *string) ([]JobScop
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobsWithScores = `-- name: JobsWithScores :many
+SELECT job_id::text AS job_id FROM talent_search
+WHERE job_id IS NOT NULL AND status = 'done' AND jsonb_array_length(results) > 0
+GROUP BY talent_search.job_id ORDER BY max(finished_at) DESC, talent_search.job_id LIMIT $1
+`
+
+// The jobs with AI scores to learn from, those the AI read last first.
+func (q *Queries) JobsWithScores(ctx context.Context, rowLimit int32) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobsWithScores, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_id string
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1068,6 +1133,41 @@ func (q *Queries) QueueAutoProfile(ctx context.Context, candidateID string) erro
 	return err
 }
 
+const saveLearning = `-- name: SaveLearning :exec
+INSERT INTO match_learning (tenant_id, active, readings, jobs, agreement, before, off_by, space, learned, learned_at, due_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, now(), $9)
+ON CONFLICT (tenant_id) DO UPDATE SET active = excluded.active, readings = excluded.readings, jobs = excluded.jobs,
+  agreement = excluded.agreement, before = excluded.before, off_by = excluded.off_by, space = excluded.space,
+  learned = excluded.learned, learned_at = excluded.learned_at, waits = 0, due_at = excluded.due_at
+`
+
+type SaveLearningParams struct {
+	Active    bool
+	Readings  int32
+	Jobs      int32
+	Agreement float32
+	Before    float32
+	OffBy     float32
+	Space     string
+	Learned   []byte
+	DueAt     time.Time
+}
+
+func (q *Queries) SaveLearning(ctx context.Context, arg SaveLearningParams) error {
+	_, err := q.db.Exec(ctx, saveLearning,
+		arg.Active,
+		arg.Readings,
+		arg.Jobs,
+		arg.Agreement,
+		arg.Before,
+		arg.OffBy,
+		arg.Space,
+		arg.Learned,
+		arg.DueAt,
+	)
+	return err
+}
+
 const saveScore = `-- name: SaveScore :execrows
 UPDATE job_match
 SET status = $1, score = $2, summary = $3, reasons = $4, dropped = $5,
@@ -1273,6 +1373,17 @@ func (q *Queries) UpdateAutoSetting(ctx context.Context, arg UpdateAutoSettingPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const waitToLearn = `-- name: WaitToLearn :exec
+INSERT INTO match_learning (tenant_id, waits, due_at) VALUES (app_current_tenant(), 1, $1)
+ON CONFLICT (tenant_id) DO UPDATE SET waits = match_learning.waits + 1, due_at = excluded.due_at
+`
+
+// Jobs still being read by meaning: tried again soon.
+func (q *Queries) WaitToLearn(ctx context.Context, dueAt time.Time) error {
+	_, err := q.db.Exec(ctx, waitToLearn, dueAt)
+	return err
 }
 
 const watchCheckedAt = `-- name: WatchCheckedAt :many

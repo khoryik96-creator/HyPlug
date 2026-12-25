@@ -82,16 +82,37 @@ func (m *Module) SearchCVs(ctx context.Context, tx pgx.Tx, terms []SearchTerm, e
 	if exclude == nil {
 		exclude = []string{}
 	}
-	words, weights := make([]string, len(terms)), make([]float32, len(terms))
-	for i, t := range terms {
-		words[i], weights[i] = t.Text, t.Weight
-	}
+	words, weights := termArrays(terms)
 	rows, err := store.New(tx).SearchCVs(ctx, store.SearchCVsParams{Terms: words, Weights: weights, Exclude: exclude, RowLimit: int32(min(max(limit, 1), 200))}) //nolint:gosec // capped
 	out := make([]CVHit, len(rows))
 	for i, r := range rows {
 		out[i] = CVHit{CandidateID: r.CandidateID, Rank: float64(r.Rank), Snippet: r.Snippet}
 	}
 	return out, err
+}
+
+// WordRanks says how much of the weighted terms' worth each of these
+// candidates' CVs has, ranked as SearchCVs ranks them (0 to 1; no match:
+// left out), in the caller's transaction.
+func (m *Module) WordRanks(ctx context.Context, tx pgx.Tx, terms []SearchTerm, candidateIDs []string) (map[string]float64, error) {
+	if len(terms) == 0 || len(candidateIDs) == 0 {
+		return map[string]float64{}, nil
+	}
+	words, weights := termArrays(terms)
+	rows, err := store.New(tx).CVWordRanks(ctx, store.CVWordRanksParams{Terms: words, Weights: weights, CandidateIds: candidateIDs})
+	out := make(map[string]float64, len(rows))
+	for _, r := range rows {
+		out[r.CandidateID] = float64(r.Rank)
+	}
+	return out, err
+}
+
+func termArrays(terms []SearchTerm) (words []string, weights []float32) {
+	words, weights = make([]string, len(terms)), make([]float32, len(terms))
+	for i, t := range terms {
+		words[i], weights[i] = t.Text, t.Weight
+	}
+	return words, weights
 }
 
 // WhenTextRead registers what runs when a candidate's CV has been read

@@ -36,6 +36,7 @@ type Ranked struct {
 	CandidateID string
 	Score       float64
 	Why         api.MeaningWhy
+	Signals     Signals // the numbers they were compared by
 }
 
 // Result is a ranking: how the words were read, the candidates found (best
@@ -45,6 +46,7 @@ type Result struct {
 	Outcome    api.MeaningOutcome
 	Found      []Ranked
 	NotMatched []string
+	Space      string // the model everyone was compared with ("" while reading): numbers of another model are on another scale
 }
 
 // Ask is a search or a job to rank candidates for.
@@ -53,6 +55,7 @@ type Ask struct {
 	Exclude     []string // candidates left out (those already on the job)
 	Words       []CVHit  // a job's distinctive words found in CVs (the caller's keyword search)
 	Within      []string // only these candidates (a folder or filters), when not nil
+	Everyone    bool     // those judged not to match are returned too, with their numbers
 	Limit       int
 }
 
@@ -93,7 +96,7 @@ func (s *Service) rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask As
 	if err != nil || !ready {
 		return res, err
 	}
-	res.Outcome.Status = api.MeaningOutcomeStatusReady
+	res.Outcome.Status, res.Space = api.MeaningOutcomeStatusReady, Space(model)
 	var understood api.MeaningUnderstood
 	if len(query.Understood) > 0 && json.Unmarshal(query.Understood, &understood) == nil && string(query.Understood) != "null" {
 		res.Outcome.Understood = nullable.NewNullableWithValue(understood)
@@ -231,13 +234,13 @@ func (s *Service) rankFor(ctx context.Context, tx pgx.Tx, p authz.Principal, que
 	for _, id := range ids {
 		e := evidence[id]
 		scored := Score(meta, e, year)
-		if scored.Score < Shown {
+		if scored.Score < Shown && !ask.Everyone {
 			if e.Read && e.SameRules && len(e.Roles) > 0 {
 				notMatched = append(notMatched, id)
 			}
 			continue
 		}
-		out = append(out, Ranked{CandidateID: id, Score: scored.Score, Why: why(scored, e, p.Can(api.PermissionDocumentsRead))})
+		out = append(out, Ranked{CandidateID: id, Score: scored.Score, Why: why(scored, e, p.Can(api.PermissionDocumentsRead)), Signals: SignalsOf(meta, e, scored)})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
 	if ask.Limit > 0 && len(out) > ask.Limit {

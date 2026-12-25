@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.272.0
+
+- Possible candidates now learn from the AI's scores and its reasons (never from your team's decisions): people the AI has not read yet show a likely score, like ~72, with why, and come in that order. It costs no AI use.
+- It starts once the AI has given 100 scores on 8 jobs, and only while it beats the usual order. Owners see how good it is in Settings › AI provider.
+
 ## 1.271.2
 
 - Terms of business are read from many more layouts: fee tables in scans, pictures and old Word files, small print in columns, monthly salaries, RM'000 and other countries' figures. "Above RM240,000" now fills in right.

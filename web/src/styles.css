@@ -445,6 +445,8 @@ section[aria-label="Mandatory fields"] .row { align-items: flex-start; }
 .ai-auto .check-line { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; min-height: 36px; }
 .ai-auto p { margin: 0; }
 .ai-auto-cap input { max-width: 8rem; }
+.ai-learning { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.ai-learning h4, .ai-learning ul { margin: 0; }
 /* Contact employment check */
 .employment-verdict { margin: 0.25rem 0 0.5rem; padding: 0.55rem 0.8rem; border-radius: 10px; }
 .employment-verdict.ok { background: #ecfdf3; color: #14532d; }

@@ -2,6 +2,7 @@ package matching
 
 import (
 	"context"
+	"math"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
@@ -56,6 +57,7 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 	out := api.SuggestCandidates200JSONResponse{
 		Items: make([]api.MatchSuggestion, len(got.Items)), NeedsText: got.NeedsText, Dismissed: make([]api.DismissedCandidate, len(got.Dismissed)),
 		ScopeCheck: api.ScopeCheckProgress{Checked: got.Scope.Checked, Waiting: got.Scope.Waiting, Failed: got.Scope.Failed},
+		Learning:   learningToAPI(got.Learning),
 	}
 	for i, s := range got.Items {
 		item := api.MatchSuggestion{
@@ -70,6 +72,18 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 				Fit: r.Fit, Verdict: api.TalentVerdict(r.Verdict), Reasons: orNone(r.Reasons), Gaps: orNone(r.Gaps), CheckedAt: r.CheckedAt,
 				Line: apiconv.OrNull(nonBlank(r.Line)),
 			})
+		}
+		var expected *int
+		if s.Expected != nil {
+			e := whole(*s.Expected)
+			expected = &e
+		}
+		item.Expected = apiconv.OrNull(expected)
+		if len(s.Reasons) > 0 {
+			item.ExpectedReasons = &s.Reasons
+		}
+		if len(s.Gaps) > 0 {
+			item.ExpectedGaps = &s.Gaps
 		}
 		if t := s.TurnedDown; t != nil {
 			item.TurnedDown = apiconv.OrNull(&api.ClientTurnedDown{JobTitle: t.JobTitle, At: t.At, Note: apiconv.OrNull(t.Note)})
@@ -164,5 +178,12 @@ func (h *HTTP) PutMatchAutoCheck(ctx context.Context, req api.PutMatchAutoCheckR
 
 func autoCheckToAPI(a AutoCheck) api.MatchAutoCheck {
 	return api.MatchAutoCheck{Enabled: a.Enabled, DailyPairs: a.DailyPairs, CheckedToday: a.CheckedToday, AiOn: a.AIOn,
-		Version: a.Version, UpdatedAt: apiconv.OrNull(a.UpdatedAt)}
+		Version: a.Version, UpdatedAt: apiconv.OrNull(a.UpdatedAt), Learning: learningToAPI(a.Learning)}
 }
+
+func learningToAPI(l Learning) *api.MatchLearning {
+	return &api.MatchLearning{InUse: l.Active, Scores: l.Readings, Jobs: l.Jobs, Agreement: whole(100 * l.Agreement), Before: whole(100 * l.Before),
+		OffBy: whole(min(l.OffBy, 100)), LearnedAt: apiconv.OrNull(l.LearnedAt)}
+}
+
+func whole(v float64) int { return int(math.Round(v)) }

@@ -15,13 +15,34 @@ const dayMonth = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { da
 
 const VERDICT: Record<Schemas["TalentVerdict"], string> = { strong: "fits", possible: "partly fits", weak: "weak fit" };
 
-/** The AI's score in a circle, coloured by its verdict; a dashed one when not read yet. */
-function Score({ scope }: { scope?: Schemas["ScopeResult"] | null }) {
-  if (!scope) return <span className="pc-score pc-unchecked" role="img" aria-label="Not checked by the AI yet" />;
+/** The AI's score in a circle, coloured by its verdict; a dashed one when not read yet, with the score it would likely give. */
+function Score({ scope, expected }: { scope?: Schemas["ScopeResult"] | null; expected?: number | null }) {
+  if (!scope && expected == null) return <span className="pc-score pc-unchecked" role="img" aria-label="Not checked by the AI yet" />;
+  if (!scope) {
+    return (
+      <span className="pc-score pc-unchecked pc-likely" role="img" title="Likely AI score, learned from its scores so far"
+        aria-label={`Likely AI score about ${String(expected)}: not checked by the AI yet`}>
+        ~{expected}
+      </span>
+    );
+  }
   return (
     <span className={`pc-score pc-${scope.verdict}`} role="img" aria-label={`AI score ${String(scope.fit)}: ${VERDICT[scope.verdict]}`}>
       {scope.fit}
     </span>
+  );
+}
+
+/** Why the AI would likely give that score: what speaks for them, and what against. */
+function LikelyWhy({ s }: { s: Suggestion }) {
+  const points = s.expectedReasons ?? [];
+  const gaps = s.expectedGaps ?? [];
+  if (s.expected == null || points.length + gaps.length === 0) return null;
+  return (
+    <ul className="pc-points pc-why-likely" aria-label={`Why about ${String(s.expected)}`}>
+      {points.map((r) => <li key={r}>{r}</li>)}
+      {gaps.map((g) => <li key={g} className="pc-gap"><span className="visually-hidden">Against: </span>{g}</li>)}
+    </ul>
   );
 }
 
@@ -53,7 +74,7 @@ export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotF
   const t = s.turnedDown;
   return (
     <li className="pc-row">
-      <Score scope={s.scope} />
+      <Score scope={s.scope} expected={s.expected} />
       <div className="pc-body">
         <div className="pc-head">
           <a href={`#/candidates/${s.candidateId}`} className="pc-name">{s.candidateName}</a>
@@ -67,6 +88,7 @@ export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotF
           </ul>
         ) : (
           <>
+            <LikelyWhy s={s} />
             {s.mismatch && <p className="pc-mismatch">{s.mismatch}</p>}
             {s.why && <WhyLine why={s.why} showLevel={showLevel} showWords={false} />}
             {words.length > 0 && (

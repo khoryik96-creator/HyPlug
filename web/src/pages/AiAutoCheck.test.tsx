@@ -46,4 +46,26 @@ describe("Checking new CVs with the AI (1.252.0)", () => {
     expect(screen.queryByRole("region", { name: "Checking new CVs" })).toBeNull();
     expect(get.mock.calls.map((c) => c[0])).not.toContain("/v1/matches/auto-check");
   });
+
+  it("says what it learned from the AI's scores, how good that is, and what is missing before it is in use (1.272.0)", async () => {
+    const learned = { inUse: true, scores: 1240, jobs: 31, agreement: 89, before: 85, offBy: 10, learnedAt: "2026-12-25T06:00:00Z" };
+    const shown = async (learning?: object) => {
+      cleanup();
+      vi.restoreAllMocks();
+      answers(auto({ learning }));
+      renderWithClient(<AiProvider permissions={["aiproviders:manage", "matching:manage"]} />);
+      await screen.findByLabelText("Most checks a day");
+      return screen.queryByRole("group", { name: "Learning from the AI’s scores" })?.textContent;
+    };
+    const inUse = await shown(learned);
+    expect(inUse).toContain("In use: learned from 1,240 scores on 31 jobs on 25 Dec 2026");
+    expect(inUse).toContain("the same better candidate as the AI 89 times out of 100 (before: 85)");
+    expect(inUse).toContain("about 10 points from the AI’s own");
+    expect(inUse).toContain("never from what your team decides");
+    const nothing = { inUse: false, scores: 0, jobs: 0, agreement: 0, before: 0, offBy: 0, learnedAt: null };
+    expect(await shown(nothing)).toContain("Not in use yet: it needs at least 100 AI scores on 8 jobs.");
+    expect(await shown({ ...nothing, scores: 1, jobs: 1, learnedAt: learned.learnedAt })).toContain("on 8 jobs and has 1 score on 1 job.");
+    expect(await shown({ ...learned, inUse: false })).toContain("Not in use: after 1,240 scores on 31 jobs it is not better than the usual order yet.");
+    expect(await shown(), "an API from before it").toBeUndefined();
+  });
 });

@@ -93,11 +93,11 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	for id := range exclude {
 		left = append(left, id)
 	}
-	ids, _, _, briefs, err := s.ranked(ctx, tx, d.as, j, left, 2*autoJobCandidates)
+	list, err := s.ranked(ctx, tx, d.as, j, left, 2*autoJobCandidates)
 	if err != nil {
 		return err
 	}
-	rows, err := q.PairChecksForJob(ctx, store.PairChecksForJobParams{JobID: d.id, CandidateIds: ids})
+	rows, err := q.PairChecksForJob(ctx, store.PairChecksForJobParams{JobID: d.id, CandidateIds: list.ids})
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	}
 	var batch []scopeCandidate
 	cut := false // today's cap left out some it would have checked
-	for _, id := range ids {
+	for _, id := range list.ids {
 		if len(batch) == autoJobCandidates {
 			break
 		}
@@ -115,7 +115,7 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 			cut = true
 			break
 		}
-		c, ok, err := s.scopeCandidate(ctx, tx, d.as, id, briefs[id].Title)
+		c, ok, err := s.scopeCandidate(ctx, tx, d.as, id, list.briefs[id].Title)
 		if err != nil {
 			if err := skipIfExpected(err); err != nil {
 				return err
@@ -128,7 +128,7 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 		batch = append(batch, c)
 	}
 	if len(batch) > 0 {
-		if err := s.sendScope(ctx, tx, d.as.TenantID, ai, d.id, text, hash, batch, len(ids), true); err != nil {
+		if err := s.sendScope(ctx, tx, d.as.TenantID, ai, d.id, text, hash, batch, len(list.ids), true); err != nil {
 			return err
 		}
 	}

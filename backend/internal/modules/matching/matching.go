@@ -14,6 +14,7 @@
 //	matching.go     the module's public API and what it needs from other modules
 //	domain.go       the texts sent, the check and the score (unit tested)
 //	service.go      use cases: one transaction each
+//	learned.go      what possible candidates learn from the AI's scores (unit tested)
 //	jobs.go         the handler for match.scored on the core queue
 //	http.go         HTTP handlers: contract types <-> service calls
 //	internal/store  generated SQL (db/queries/matching.sql); private to this module
@@ -56,6 +57,8 @@ type Deps struct {
 	CVs interface {
 		LatestCVText(ctx context.Context, tx pgx.Tx, candidateID string) (string, error)
 		SearchCVs(ctx context.Context, tx pgx.Tx, terms []SearchTerm, exclude []string, limit int) ([]CVHit, error)
+		// WordRanks says how much of a job's words each of these candidates' CVs has, 0 to 1 (none: left out).
+		WordRanks(ctx context.Context, tx pgx.Tx, terms []SearchTerm, candidateIDs []string) (map[string]float64, error)
 		// RankCVsByText orders candidates by how many words their CVs share with a text, best first.
 		RankCVsByText(ctx context.Context, tx pgx.Tx, text string, candidateIDs []string, limit int) ([]string, error)
 	}
@@ -82,6 +85,10 @@ type Deps struct {
 		ForJob(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, exclude []string, words []CVHit, limit int) (MeaningFound, error)
 		// ForJobAmong reads only these candidates for a job (a new profile against the open jobs, 1.252.0).
 		ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (MeaningFound, error)
+		// Compare compares these candidates with a job, those judged not to match too (what the AI's scores are learned from).
+		Compare(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, words []CVHit, among []string) (MeaningFound, error)
+		// Near is how near each of these candidates' work is to a text, by meaning (reading: the text is being read; nobody yet).
+		Near(ctx context.Context, tx pgx.Tx, p authz.Principal, text string, among []string) (near map[string]float64, reading bool, err error)
 		// ForRole reads only these candidates for a role a search is for, as typed in a search by meaning (1.254.8).
 		ForRole(ctx context.Context, tx pgx.Tx, p authz.Principal, role string, among []string) (MeaningFound, error)
 	}

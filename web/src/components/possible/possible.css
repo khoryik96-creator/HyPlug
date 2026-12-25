@@ -14,6 +14,9 @@
 .pc-possible { background: #fff1d6; color: #7a4a00; }
 .pc-weak { background: #f1f0f4; color: #5f5873; }
 .pc-unchecked { border: 1.5px dashed var(--line); }
+.pc-likely { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
+.pc-learned { margin: 0 0 0.4rem; }
+.pc-why-likely { color: var(--muted); }
 .pc-dismissed { background: #f1f0f4; color: #5f5873; }
 .pc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
 .pc-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }

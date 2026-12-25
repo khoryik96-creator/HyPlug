@@ -2001,6 +2001,31 @@ for each of their jobs, with **Score fit** / **Score again**.
   at director level. The AI scope check weighs level and function first and
   adds one line on them; those it scored under 40 fold under **Not a fit (N)**
   with its reason, out of the tabs.
+  **Learned from the AI's scores** (1.272.0, `match.learn`, no AI use): once a
+  week everyone the AI scored for the company's latest 120 jobs (at most 150 a
+  job, from its best to its lowest) is compared with the job again by the
+  numbers the ranking already has (titles, the CV against the job's needs, the
+  job's words, level, job function) and by how near, by meaning, they are to
+  the **reasons** the AI gave for the five it scored best (`learned_logic.go`;
+  while learning, each half of a job's people with the other half's reasons,
+  so nobody is compared with what it said of them), and a weight is learned
+  for each number (a ridge regression on scores compared within each job;
+  `learned.go`). Those the AI has not read then come in the order of the score
+  it would likely give them, shown as **~72** in the dashed circle with up to
+  two reasons for it and two against ("Same line of work", "2 levels above the
+  job"), and the next scope check reads the likeliest first. It learns from
+  the AI **only, never from what the team decides** (added, not for this job,
+  rejected). It needs 100 scores on 8 jobs, is checked on whole jobs left out
+  of the learning, and is used only while it puts two people in the AI's order
+  at least 1 time in 100 more often than the fixed rules; otherwise the order
+  stays as above and it tries again the next day. What is kept
+  (`match_learning`, one row a company) is weights and counts, nothing about a
+  person; who withdrew consent or is in the Bin is left out. On made-up jobs
+  and candidates scored as the AI is asked to (`testdata/ai_scores.json`) it
+  agrees on 89 pairs of 100, the fixed rules on 85, and its likely scores are
+  about 10 points off; the AI's reasons add about one pair in 100 for those it
+  has not read. **Settings › AI provider › Learning from the AI's scores**
+  shows those numbers for the company's own.
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with

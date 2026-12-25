@@ -169,6 +169,32 @@ FROM best b JOIN document d ON d.id = b.document_id, q, worth
 ORDER BY b.rank DESC, b.candidate_id
 LIMIT @row_limit;
 
+-- How much of the terms' worth each of these candidates' CVs has: SearchCVs'
+-- rank (change both together), of everyone asked for and without the snippets.
+-- name: CVWordRanks :many
+WITH t AS (
+  SELECT (@weights::real[])[u.i] AS weight, phraseto_tsquery('english', u.term) AS q
+  FROM unnest(@terms::text[]) WITH ORDINALITY AS u(term, i)
+), terms AS (
+  SELECT q, max(weight) AS weight FROM t WHERE numnode(q) > 0 GROUP BY q
+), n AS (
+  SELECT greatest(count(*), 1)::real AS total FROM cv_search
+), w AS (
+  SELECT terms.q, terms.weight, terms.weight * ln(1 + n.total / (1 + (SELECT count(*) FROM cv_search s WHERE s.terms @@ terms.q)))::real AS score
+  FROM terms, n
+), scored AS (
+  SELECT s.candidate_id, s.document_id, sum(w.score)::real AS rank, count(*) AS hits, max(w.weight) AS top
+  FROM cv_search s JOIN w ON s.terms @@ w.q
+  WHERE s.candidate_id = ANY (@candidate_ids::text[])
+  GROUP BY s.candidate_id, s.document_id
+), worth AS (
+  SELECT greatest(sum(score), 0.0001)::real AS total FROM w
+)
+SELECT scored.candidate_id::text AS candidate_id, (max(scored.rank) / max(worth.total))::real AS rank
+FROM scored, worth
+WHERE scored.hits >= 2 OR scored.top >= 2.5
+GROUP BY scored.candidate_id;
+
 -- name: RecordAIUse :exec
 INSERT INTO document_ai_use (tenant_id, document_id, tokens) VALUES (app_current_tenant(), @document_id, @tokens);
 

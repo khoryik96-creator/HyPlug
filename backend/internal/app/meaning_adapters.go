@@ -119,21 +119,30 @@ type matchingMeaning struct{ meaning *meaning.Module }
 func (a matchingMeaning) ForJob(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, exclude []string,
 	words []matching.CVHit, limit int,
 ) (matching.MeaningFound, error) {
-	if strings.TrimSpace(title) == "" { // read as a job, never as a typed search
+	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: jobTitle(title, text), Body: text, Exclude: exclude, Words: meaningHits(words), Limit: limit})
+	return foundByMeaning(res), err
+}
+
+// jobTitle is a job's title, else its text's first line: read as a job, never as a typed search.
+func jobTitle(title, text string) string {
+	if strings.TrimSpace(title) == "" {
 		title, _, _ = strings.Cut(strings.TrimSpace(text), "\n")
 	}
+	return title
+}
+
+func meaningHits(words []matching.CVHit) []meaning.CVHit {
 	hits := make([]meaning.CVHit, len(words))
 	for i, w := range words {
 		hits[i] = meaning.CVHit{CandidateID: w.CandidateID, Rank: w.Rank, Snippet: w.Snippet}
 	}
-	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: title, Body: text, Exclude: exclude, Words: hits, Limit: limit})
-	return foundByMeaning(res), err
+	return hits
 }
 
 func foundByMeaning(res meaning.Result) matching.MeaningFound {
-	found := matching.MeaningFound{Outcome: res.Outcome, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{}}
+	found := matching.MeaningFound{Outcome: res.Outcome, Space: res.Space, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{}}
 	for i, r := range res.Found {
-		found.Matches[i] = matching.MeaningMatch{CandidateID: r.CandidateID, Score: r.Score, Why: r.Why}
+		found.Matches[i] = matching.MeaningMatch{CandidateID: r.CandidateID, Score: r.Score, Why: r.Why, Signals: matching.MeaningSignals(r.Signals)}
 	}
 	for _, id := range res.NotMatched {
 		found.NotMatched[id] = true
@@ -143,11 +152,19 @@ func foundByMeaning(res meaning.Result) matching.MeaningFound {
 
 // ForJobAmong reads only these candidates for a job: a new profile against the open jobs (1.252.0).
 func (a matchingMeaning) ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (matching.MeaningFound, error) {
-	if strings.TrimSpace(title) == "" {
-		title, _, _ = strings.Cut(strings.TrimSpace(text), "\n")
-	}
-	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: title, Body: text, Within: among, Limit: len(among)})
+	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: jobTitle(title, text), Body: text, Within: among, Limit: len(among)})
 	return foundByMeaning(res), err
+}
+
+// Compare compares these candidates with a job, those judged not to match too.
+func (a matchingMeaning) Compare(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, words []matching.CVHit, among []string) (matching.MeaningFound, error) {
+	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: jobTitle(title, text), Body: text, Words: meaningHits(words), Within: among, Everyone: true, Limit: len(among)})
+	return foundByMeaning(res), err
+}
+
+// Near is how near each of these candidates' work is to a text.
+func (a matchingMeaning) Near(ctx context.Context, tx pgx.Tx, p authz.Principal, text string, among []string) (map[string]float64, bool, error) {
+	return a.meaning.Near(ctx, tx, p, text, among)
 }
 
 // ForRole reads only these candidates for a role a search is for, read as
