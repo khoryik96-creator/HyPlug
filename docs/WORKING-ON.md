@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola dances: asked to, it goes to the middle and becomes a disco ball (next free minor at merge)
+### Bola dances, a Bola tab beside the CV editor, more how-tos, Rejected button, no AI assistant tab (1.268.0); then email templates of one's own (1.269.0) and terms of business read by themselves (1.270.0)
 - Who: Claude (account B), session "brave-thompson"
 - Branch: claude/brave-thompson-k08hlg
-- Touches: web/src/components/bola (a new dance/ folder, how Bola.tsx and BolaChat.tsx ask for it), web/src/help/topicsBola.ts
+- Touches: web/src/components/bola, web/src/components/cvEditor (Call notes), CandidateDetail/JobDetail/ScreeningCall (the tab), PipelineBoard/PipelineViews, assistant module, migration 00356 (whoever merges second renumbers), help topics; next the emails module's templates (migration 00357) and pages/EmailTemplates; then companies terms and documents
 - Started: 25 Dec 2026    Last update: 25 Dec 2026
-- State: in progress
-- Next: build, tests, merge when green
+- State: 1.268.0 pushed, waiting for CI; 1.269.0 in progress
+- Next: merge 1.268.0 when green, then the two after it, each on its own version
 
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
