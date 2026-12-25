@@ -76,7 +76,7 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 			r.OnPage = id
 		}
 	}
-	if r.Editing, err = a.editedCV(ctx, tx, ask, r); err != nil {
+	if err = a.editedCV(ctx, tx, ask, &r); err != nil {
 		return r, err
 	}
 	if len(r.People) == 0 || !p.Can(api.PermissionJobsRead) {
@@ -114,19 +114,22 @@ func (a assistantReader) cvText(ctx context.Context, tx pgx.Tx, ask assistant.Re
 	return text, nil
 }
 
-// editedCV is the formatted CV open in the editor beside the chat (1.268.0),
+// editedCV reads the formatted CV open in the editor beside the chat (1.268.0),
 // as last saved: only one of the candidate open there, whom the user may see,
 // and only for those who may read CVs.
-func (a assistantReader) editedCV(ctx context.Context, tx pgx.Tx, ask assistant.ReadAsk, r assistant.Read) (*assistant.EditedCV, error) {
+func (a assistantReader) editedCV(ctx context.Context, tx pgx.Tx, ask assistant.ReadAsk, r *assistant.Read) error {
 	if ask.Editing == "" || r.OnPage == "" || r.NoCV {
-		return nil, nil
+		return nil
 	}
 	owner, source, text, err := a.m.Documents.CVTextOf(ctx, tx, ask.Editing)
 	if database.IsNoRows(err) {
-		return nil, nil
+		return nil
 	}
-	if err != nil || owner != r.OnPage || source != "formatted" {
-		return nil, err
+	if err != nil {
+		return err
 	}
-	return &assistant.EditedCV{CandidateID: owner, Text: text}, nil
+	if owner == r.OnPage && source == "formatted" {
+		r.Editing = &assistant.EditedCV{CandidateID: owner, Text: text}
+	}
+	return nil
 }
