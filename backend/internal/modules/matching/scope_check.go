@@ -67,10 +67,11 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		for id := range st.waiting {
 			exclude = append(exclude, id)
 		}
-		ids, _, _, briefs, err := s.ranked(ctx, tx, p, j, exclude, min(scopeReach, 2*count))
+		list, err := s.ranked(ctx, tx, p, j, exclude, min(scopeReach, 2*count))
 		if err != nil {
 			return err
 		}
+		ids := list.ids
 		var batch []scopeCandidate
 		flush := func() error {
 			if len(batch) == 0 {
@@ -86,7 +87,7 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			if sent+len(batch) == count || (len(batch) == 0 && int64(batches) == slots) {
 				break
 			}
-			c, ok, err := s.scopeCandidate(ctx, tx, p, id, briefs[id].Title)
+			c, ok, err := s.scopeCandidate(ctx, tx, p, id, list.briefs[id].Title)
 			if err != nil {
 				return err
 			}

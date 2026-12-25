@@ -218,3 +218,25 @@ SELECT job_hash FROM match_auto_job WHERE job_id = @job_id;
 -- name: SetAutoJobHash :exec
 INSERT INTO match_auto_job (tenant_id, job_id, job_hash) VALUES (app_current_tenant(), @job_id, @job_hash)
 ON CONFLICT (tenant_id, job_id) DO UPDATE SET job_hash = excluded.job_hash, checked_at = now();
+
+-- What possible candidates learned from the AI's scores (no row: nothing yet).
+-- name: GetLearning :many
+SELECT * FROM match_learning;
+
+-- The jobs with AI scores to learn from, those the AI read last first.
+-- name: JobsWithScores :many
+SELECT job_id::text AS job_id FROM talent_search
+WHERE job_id IS NOT NULL AND status = 'done' AND jsonb_array_length(results) > 0
+GROUP BY talent_search.job_id ORDER BY max(finished_at) DESC, talent_search.job_id LIMIT @row_limit;
+
+-- name: SaveLearning :exec
+INSERT INTO match_learning (tenant_id, active, readings, jobs, agreement, before, off_by, space, learned, learned_at, due_at)
+VALUES (app_current_tenant(), @active, @readings, @jobs, @agreement, @before, @off_by, @space, sqlc.narg(learned), now(), @due_at)
+ON CONFLICT (tenant_id) DO UPDATE SET active = excluded.active, readings = excluded.readings, jobs = excluded.jobs,
+  agreement = excluded.agreement, before = excluded.before, off_by = excluded.off_by, space = excluded.space,
+  learned = excluded.learned, learned_at = excluded.learned_at, waits = 0, due_at = excluded.due_at;
+
+-- Jobs still being read by meaning: tried again soon.
+-- name: WaitToLearn :exec
+INSERT INTO match_learning (tenant_id, waits, due_at) VALUES (app_current_tenant(), 1, @due_at)
+ON CONFLICT (tenant_id) DO UPDATE SET waits = least(match_learning.waits + 1, 100), due_at = excluded.due_at;

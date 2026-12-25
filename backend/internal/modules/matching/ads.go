@@ -48,22 +48,22 @@ func (s *Service) forAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad Ad
 	if j.Title == "" {
 		return out, nil
 	}
-	ids, found, hits, _, err := s.ranked(ctx, tx, p, j, nil, 2*limit)
+	list, err := s.ranked(ctx, tx, p, j, nil, 2*limit)
 	if err != nil {
 		return out, err
 	}
 	if s.deps.Meaning != nil {
-		out.Status = found.Outcome.Status
+		out.Status = list.found.Outcome.Status
 	}
 	why := map[string]api.MeaningWhy{}
-	for _, f := range found.Matches {
+	for _, f := range list.found.Matches {
 		why[f.CandidateID] = f.Why
 	}
 	snippet := map[string]string{}
-	for _, h := range hits {
+	for _, h := range list.hits {
 		snippet[h.CandidateID] = h.Snippet
 	}
-	for _, id := range ids {
+	for _, id := range list.ids {
 		if len(out.Matches) == limit {
 			break
 		}

@@ -123,6 +123,14 @@ func (a matchingCVs) SearchCVs(ctx context.Context, tx pgx.Tx, terms []matching.
 	return out, err
 }
 
+func (a matchingCVs) WordRanks(ctx context.Context, tx pgx.Tx, terms []matching.SearchTerm, candidateIDs []string) (map[string]float64, error) {
+	words := make([]documents.SearchTerm, len(terms))
+	for i, t := range terms {
+		words[i] = documents.SearchTerm{Text: t.Text, Weight: t.Weight}
+	}
+	return a.documents.WordRanks(ctx, tx, words, candidateIDs)
+}
+
 // matchingHooks scores candidates when they are put on a job or a new CV of
 // theirs is read (pipeline and documents call them; matching scores).
 func matchingHooks(m *Modules) {

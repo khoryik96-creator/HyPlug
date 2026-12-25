@@ -2485,6 +2485,21 @@ type MatchAutoSetting struct {
 	UpdatedAt  time.Time
 }
 
+type MatchLearning struct {
+	TenantID  string
+	Active    bool
+	Readings  int32
+	Jobs      int32
+	Agreement float32
+	Before    float32
+	OffBy     float32
+	Space     string
+	Learned   []byte
+	LearnedAt *time.Time
+	Waits     int16
+	DueAt     time.Time
+}
+
 type MatchPairCheck struct {
 	TenantID    string
 	JobID       string

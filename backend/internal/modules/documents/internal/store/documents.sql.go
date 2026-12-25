@@ -113,6 +113,64 @@ func (q *Queries) CVTextOf(ctx context.Context, id string) (CVTextOfRow, error) 
 	return i, err
 }
 
+const cVWordRanks = `-- name: CVWordRanks :many
+WITH t AS (
+  SELECT ($1::real[])[u.i] AS weight, phraseto_tsquery('english', u.term) AS q
+  FROM unnest($2::text[]) WITH ORDINALITY AS u(term, i)
+), terms AS (
+  SELECT q, max(weight) AS weight FROM t WHERE numnode(q) > 0 GROUP BY q
+), n AS (
+  SELECT greatest(count(*), 1)::real AS total FROM cv_search
+), w AS (
+  SELECT terms.q, terms.weight, terms.weight * ln(1 + n.total / (1 + (SELECT count(*) FROM cv_search s WHERE s.terms @@ terms.q)))::real AS score
+  FROM terms, n
+), scored AS (
+  SELECT s.candidate_id, s.document_id, sum(w.score)::real AS rank, count(*) AS hits, max(w.weight) AS top
+  FROM cv_search s JOIN w ON s.terms @@ w.q
+  WHERE s.candidate_id = ANY ($3::text[])
+  GROUP BY s.candidate_id, s.document_id
+), worth AS (
+  SELECT greatest(sum(score), 0.0001)::real AS total FROM w
+)
+SELECT scored.candidate_id::text AS candidate_id, (max(scored.rank) / max(worth.total))::real AS rank
+FROM scored, worth
+WHERE scored.hits >= 2 OR scored.top >= 2.5
+GROUP BY scored.candidate_id
+`
+
+type CVWordRanksParams struct {
+	Weights      []float32
+	Terms        []string
+	CandidateIds []string
+}
+
+type CVWordRanksRow struct {
+	CandidateID string
+	Rank        float32
+}
+
+// How much of the terms' worth each of these candidates' CVs has: SearchCVs'
+// rank (change both together), of everyone asked for and without the snippets.
+func (q *Queries) CVWordRanks(ctx context.Context, arg CVWordRanksParams) ([]CVWordRanksRow, error) {
+	rows, err := q.db.Query(ctx, cVWordRanks, arg.Weights, arg.Terms, arg.CandidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CVWordRanksRow
+	for rows.Next() {
+		var i CVWordRanksRow
+		if err := rows.Scan(&i.CandidateID, &i.Rank); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cVsForClient = `-- name: CVsForClient :many
 SELECT id, source, file_name, content_type, status, pdf_status, is_main, created_at,
   coalesce(extracted_text, '')::text AS extracted_text, (extraction_warnings <> '{}')::boolean AS read_in_part, storage_key

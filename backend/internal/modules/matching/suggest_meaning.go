@@ -22,6 +22,15 @@ type MeaningMatch struct {
 	CandidateID string
 	Score       float64
 	Why         api.MeaningWhy
+	Signals     MeaningSignals
+}
+
+// MeaningSignals are the numbers a candidate was compared with a job by
+// (NaN: nothing to compare): what the AI's scores are learned from.
+type MeaningSignals struct {
+	Read                                                   bool
+	Role, RoleNow, Met, NeedMin, NeedMax, Profile, Passage float64
+	Another, Same                                          bool // their best title: in another field, in the job's own
 }
 
 // MeaningFound is what meaning found for a job: how it was read, who
@@ -30,6 +39,7 @@ type MeaningFound struct {
 	Outcome    api.MeaningOutcome
 	Matches    []MeaningMatch
 	NotMatched map[string]bool
+	Space      string // the model they were compared with ("" for none)
 }
 
 // JobMeaningText is what a job is read by meaning from, besides its title:
@@ -86,6 +96,16 @@ const (
 // for (missing: in full; see Guard).
 func rankSuggestions(found MeaningFound, byWords []CVHit, updated map[string]time.Time, now time.Time, guard map[string]float64) []string {
 	ids := suggestionOrder(found, byWords)
+	bestFirst(ids, scoreSuggestions(ids, found, byWords, updated, now, guard))
+	return ids
+}
+
+func bestFirst(ids []string, score map[string]float64) {
+	sort.SliceStable(ids, func(i, j int) bool { return score[ids[i]] > score[ids[j]] })
+}
+
+// scoreSuggestions is what rankSuggestions ranks each of ids by.
+func scoreSuggestions(ids []string, found MeaningFound, byWords []CVHit, updated map[string]time.Time, now time.Time, guard map[string]float64) map[string]float64 {
 	meaning := map[string]float64{}
 	for _, m := range found.Matches {
 		meaning[m.CandidateID] = m.Score
@@ -120,8 +140,7 @@ func rankSuggestions(found MeaningFound, byWords []CVHit, updated map[string]tim
 		}
 		score[id] = s * Freshness(updated[id], now) * g
 	}
-	sort.SliceStable(ids, func(i, j int) bool { return score[ids[i]] > score[ids[j]] })
-	return ids
+	return score
 }
 
 // Freshness is what a profile last changed at counts for: in full within

@@ -406,6 +406,7 @@ class JobKind(StrEnum):
     lead_titles_suggest = "lead_titles.suggest"
     lead_titles_suggested = "lead_titles.suggested"
     match_auto_profiles = "match.auto_profiles"
+    match_learn = "match.learn"
     match_score = "match.score"
     match_scored = "match.scored"
     match_watch = "match.watch"
@@ -9957,27 +9958,31 @@ class ScopeCheckStarted(BaseModel):
     batches: Annotated[int, Field(ge=0)]
 
 
-class MatchAutoCheck(BaseModel):
-    enabled: Annotated[
+class MatchLearning(BaseModel):
+    inUse: Annotated[
         bool,
         Field(
-            description="Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself."
+            description="Whether those the AI has not read are ordered by it (enough scores, and it beat the fixed rules on jobs left out)."
         ),
     ]
-    dailyPairs: Annotated[
+    scores: Annotated[int, Field(description="The AI scores it learned from.", ge=0)]
+    jobs: Annotated[int, Field(description="The jobs they were for.", ge=0)]
+    agreement: Annotated[
         int,
         Field(
-            description="The most candidate and job pairs it checks in a day (the last 24 hours).",
+            description="Of 100 pairs of people the AI scored apart, how many it puts in the AI's order, on jobs left out of the learning.",
             ge=0,
-            le=5000,
+            le=100,
         ),
     ]
-    checkedToday: Annotated[int, Field(description="Pairs it checked by itself in the last 24 hours.", ge=0)]
-    aiOn: Annotated[
-        bool, Field(description="Whether an AI provider is set up (without one nothing is checked).")
+    before: Annotated[int, Field(description="The same by the fixed rules.", ge=0, le=100)]
+    offBy: Annotated[
+        int,
+        Field(description="How many points an expected score is from the AI's, on average.", ge=0, le=100),
     ]
-    version: Annotated[int, Field(description="0 until first saved.")]
-    updatedAt: Annotated[AwareDatetime | None, Field(...)]
+    learnedAt: Annotated[
+        AwareDatetime | None, Field(description="When it last learned (null before the first time).")
+    ]
 
 
 class MatchAutoCheckUpdate(BaseModel):
@@ -9987,6 +9992,19 @@ class MatchAutoCheckUpdate(BaseModel):
     enabled: bool
     dailyPairs: Annotated[int, Field(ge=0, le=5000)]
     version: Annotated[int, Field(description="The version you loaded (0 before first saved).", ge=0)]
+
+
+class Learn(StrEnum):
+    scores = "scores"
+
+
+class MatchLearnJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    learn: Annotated[
+        Learn, Field(description="What to learn from: the AI's scores (one job per company at a time).")
+    ]
 
 
 class Run(StrEnum):
@@ -16324,6 +16342,21 @@ class MatchSuggestion(BaseModel):
         ScopeResult | None,
         Field(description="The AI scope check's reading of them for this job (null when not checked yet)."),
     ] = None
+    expected: Annotated[
+        int | None,
+        Field(
+            description="The score the AI would likely give them, learned from its scores so far (null when it has read them, or there is not enough to go by).",
+            ge=0,
+            le=100,
+        ),
+    ] = None
+    expectedReasons: Annotated[
+        list[str] | None,
+        Field(description="What speaks for them in that score, the most telling first.", max_length=2),
+    ] = None
+    expectedGaps: Annotated[
+        list[str] | None, Field(description="What speaks against them in it.", max_length=2)
+    ] = None
     turnedDown: Annotated[
         ClientTurnedDown | None,
         Field(description="The latest time this job's client turned them down (null when never)."),
@@ -16335,6 +16368,30 @@ class MatchSuggestion(BaseModel):
             description='Why they were pushed down the list, with no AI: their level (read from their current title) is two or more away from the job\'s, or their job function clearly differs, e.g. "Far more senior: Managing Director for a SAP FICO Business Analyst role" (null when neither).\n'
         ),
     ] = None
+
+
+class MatchAutoCheck(BaseModel):
+    enabled: Annotated[
+        bool,
+        Field(
+            description="Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself."
+        ),
+    ]
+    dailyPairs: Annotated[
+        int,
+        Field(
+            description="The most candidate and job pairs it checks in a day (the last 24 hours).",
+            ge=0,
+            le=5000,
+        ),
+    ]
+    checkedToday: Annotated[int, Field(description="Pairs it checked by itself in the last 24 hours.", ge=0)]
+    aiOn: Annotated[
+        bool, Field(description="Whether an AI provider is set up (without one nothing is checked).")
+    ]
+    version: Annotated[int, Field(description="0 until first saved.")]
+    updatedAt: Annotated[AwareDatetime | None, Field(...)]
+    learning: MatchLearning | None = None
 
 
 class MeaningOutcome(BaseModel):
@@ -17978,6 +18035,7 @@ class MatchSuggestionList(BaseModel):
         ),
     ]
     scopeCheck: ScopeCheckProgress
+    learning: MatchLearning | None = None
     meaning: Annotated[
         MeaningOutcome | None,
         Field(description="How the job was read by meaning (null for a job without text)."),

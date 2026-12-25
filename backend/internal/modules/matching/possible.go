@@ -56,6 +56,7 @@ type Possible struct {
 	Meaning   *api.MeaningOutcome
 	Dismissed []Dismissed
 	Scope     ScopeProgress
+	Learning  Learning
 }
 
 // scopeState is a job's AI scope check so far: each candidate's reading,
@@ -101,38 +102,6 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID string) (scopeSt
 		delete(st.failed, id) // a later batch answered for them
 	}
 	return st, nil
-}
-
-// ranked returns a job's possible candidates, best first, as the user may
-// see them (exclude: left out), with what found each.
-func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job, exclude []string, limit int,
-) (ids []string, found MeaningFound, hits []CVHit, briefs map[string]CandidateBrief, err error) {
-	if hits, err = s.deps.CVs.SearchCVs(ctx, tx, SearchTerms(j), exclude, limit); err != nil {
-		return
-	}
-	if s.deps.Meaning != nil {
-		if found, err = s.deps.Meaning.ForJob(ctx, tx, p, j.Title, JobMeaningText(j), exclude, hits, limit); err != nil {
-			return
-		}
-	}
-	if briefs, err = s.deps.Candidates.Briefs(ctx, tx, suggestionOrder(found, hits)); err != nil {
-		return
-	}
-	updated := make(map[string]time.Time, len(briefs))
-	titles := make(map[string]string, len(briefs))
-	for id, b := range briefs {
-		updated[id] = b.UpdatedAt
-		if b.Title != nil {
-			titles[id] = *b.Title
-		}
-	}
-	// Two or more levels from the job, or another job function: pushed down (no AI needed).
-	for _, id := range rankSuggestions(found, hits, updated, s.now(), guardsFor(j.Title, titles)) {
-		if _, ok := briefs[id]; ok {
-			ids = append(ids, id)
-		}
-	}
-	return
 }
 
 func (s *Service) mayFind(p authz.Principal) error {
@@ -199,14 +168,17 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	for id := range st.results {
 		rest = append(rest, id)
 	}
-	ids, found, hits, briefs, err := s.ranked(ctx, tx, p, j, rest, 2*maxSuggestions)
+	list, err := s.ranked(ctx, tx, p, j, rest, 2*maxSuggestions)
 	if err != nil {
 		return out, err
 	}
 	if s.deps.Meaning != nil {
-		out.Meaning = &found.Outcome
+		out.Meaning = &list.found.Outcome
 	}
-	out.Items, err = s.possibleItems(ctx, tx, j, exclude, st, ids, found, hits, briefs)
+	if out.Learning, err = s.learning(ctx, tx); err != nil {
+		return out, err
+	}
+	out.Items, err = s.possibleItems(ctx, tx, j, exclude, st, list)
 	return out, err
 }
 
@@ -219,9 +191,7 @@ func dismissedIDs(rows []store.JobDismissalsRow) []string {
 }
 
 // possibleItems lists the checked candidates (best first) and then the best unchecked.
-func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude []string, st scopeState,
-	ids []string, found MeaningFound, hits []CVHit, briefs map[string]CandidateBrief,
-) ([]Suggestion, error) {
+func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude []string, st scopeState, list rankedList) ([]Suggestion, error) {
 	out := []Suggestion{}
 	skip := map[string]bool{}
 	for _, id := range exclude {
@@ -246,19 +216,19 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 		return nil, err
 	}
 	for id, b := range more {
-		briefs[id] = b
+		list.briefs[id] = b
 	}
 	byWords := map[string]CVHit{}
-	for _, h := range hits {
+	for _, h := range list.hits {
 		byWords[h.CandidateID] = h
 	}
 	why := map[string]MeaningMatch{}
-	for _, m := range found.Matches {
+	for _, m := range list.found.Matches {
 		why[m.CandidateID] = m
 	}
 	unchecked := 0
-	for _, id := range append(checked, ids...) {
-		b, ok := briefs[id]
+	for _, id := range append(checked, list.ids...) {
+		b, ok := list.briefs[id]
 		r, isChecked := st.results[id]
 		if !ok || skip[id] || (!isChecked && unchecked == maxSuggestions) {
 			continue
@@ -287,13 +257,17 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 			sug.Scope = &r
 		} else {
 			unchecked++
+			if e, ok := list.expected[id]; ok {
+				e = ShownScore(e)
+				sug.Expected, sug.Reasons, sug.Gaps = &e, list.reasons[id], list.gaps[id]
+			}
 		}
 		out = append(out, sug)
 	}
 	if s.deps.Clients == nil || j.CompanyID == "" || len(out) == 0 {
 		return out, nil
 	}
-	ids = make([]string, len(out))
+	ids := make([]string, len(out))
 	for i, o := range out {
 		ids[i] = o.CandidateID
 	}

@@ -221,7 +221,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "ai",
     title: "AI features and the AI provider",
     summary: "The assistant, CV vs job match, AI search and formatted CVs, and how to switch the AI on.",
-    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit possible candidates cv auto check not a fit seniority level",
+    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit possible candidates cv auto check not a fit seniority level learn learning machine likely score",
     links: [{ label: "AI provider", href: "#/ai-provider" }],
     sections: [
       {
@@ -242,6 +242,9 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Under the job's Possible candidates the AI's score and one line on level and job function come first; those it scored under 40 fold away under Not a fit, with its reason.",
           "Strong fits (70 or more) come as match alerts from Bola. Without the AI, someone two or more levels away or in another job function is moved down the list.",
           "Owners choose it in Settings › AI provider (Checking new CVs), with the most checks a day. Each pair is checked once, until the CV or the job changes.",
+          "HyPlug learns from the AI's scores and reasons every week: candidates the AI has not read yet show a likely score (~72, in a dashed circle) with why, and come in that order. It costs no AI use, and learns only from the AI, never from what your team decides.",
+          "Once the AI has read a few people for a job, those like the ones it praised come next.",
+          "It starts once the AI has given 100 scores on 8 jobs, and only while it beats the usual order. Settings › AI provider says how good it is (Learning from the AI's scores).",
         ],
       },
       {
