@@ -26,6 +26,7 @@ from typing import Any
 from .columns import page_text
 from .limits import DocumentRejectedError, Limits
 from .links import ordered, page_links
+from .many_columns import columns_text
 from .ocr import TOOK_TOO_LONG, OcrEngine, OcrPages
 from .pdf_grid import grid_page_text
 from .result import Extraction
@@ -56,7 +57,7 @@ def extract_pdf(data: bytes, limits: Limits, ocr: OcrEngine | None, *, grid: boo
         pages = []
         urls: list[str] = []
         for page in pdf.pages:
-            text = grid_page_text(page, page_text) if grid else page_text(page)
+            text = grid_page_text(page, columns_text) if grid else page_text(page)
             pages.append(_Page(text=text, ocr_reason=page_ocr_reason(page, text)))
             urls += page_links(page)
     return dataclasses.replace(_read(pages, data, limits, ocr, grid=grid), links=ordered(urls))

@@ -294,6 +294,19 @@ def _render(document: Any, number: int, limits: Limits) -> Any | None:
             page.close()
 
 
+def render_page(data: bytes, number: int, limits: Limits) -> Any | None:
+    """One page of a PDF as a picture in greys; None when it is too large."""
+    import pypdfium2  # noqa: PLC0415
+
+    with ONE_AT_A_TIME:
+        document = pypdfium2.PdfDocument(data)
+    try:
+        return _render(document, number, limits)
+    finally:
+        with ONE_AT_A_TIME:
+            document.close()
+
+
 def _visually_blank(image: Any) -> bool:
     low, _ = image.getextrema()
     return bool(low >= 245)

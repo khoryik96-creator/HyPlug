@@ -26,6 +26,7 @@ _TASK = """Fill in the form from the document below. Reply with this JSON:
              "guarantee": {"count": number, "unit": "days" or "weeks" or "months"} or null,
              "payment": {"count": number, "unit": "days" or "weeks" or "months"} or null,
              "remarks": "..." or null}],
+  "bySlice": true or false,
   "currency": "the ISO code of the salaries, e.g. MYR, SGD, USD, or null",
   "signedOn": "YYYY-MM-DD" or null,
   "notes": "..." or null
@@ -35,16 +36,28 @@ Rates:
   one entry with salaryFrom and salaryTo null.
 - salaryFrom and salaryTo are the limits of the salary band as the document gives them: "RM60,001 to
   RM120,000" is 60001 and 120000; "up to 60,000" is null and 60000; "above 120,000" is 120000 and
-  null. "60K" is 60000.
+  null, not 120001. "60K" is 60000, and so is 60 in a table in thousands (RM'000). Monthly salaries stay as
+  they are, with salaryPer "month".
 - feePercent is the fee as a percentage of the salary: 20 for 20%. A fee said another way (one month's salary,
   a fixed amount) leaves feePercent null and goes in remarks in the document's words.
-- When the document sets fees by job level (executive, manager, director) and not by salary, give one entry
-  per level with no salary limits, and the level in remarks.
-- guarantee is how long after the start the agency replaces or refunds a candidate who leaves (also called the
-  replacement, free replacement, rebate or warranty period), and payment how long after the invoice the fee is
-  due. When one is the same for every rate, give it in every entry.
+- A percentage of the fee itself is never a rate: the part of the fee refunded or credited by the week or
+  month a candidate leaves in, and the parts the fee is paid in, go in notes, each with its figures.
+- When the fee also depends on something other than the salary (exclusive or not, how many are hired, paid
+  early), give each band once, with the ordinary fee: one hire, not exclusive. Put the other fees in its
+  remarks, and a minimum fee too.
+- When the document sets fees by job level (executive, manager, director) or by level of service, and not by
+  salary, give one entry per level with no salary limits, and the level in remarks.
+- guarantee and payment go in every entry, a single flat fee's too: look for them in the whole document.
+  guarantee is how long after the start the agency replaces or refunds a candidate who leaves (also called
+  the replacement, free replacement, rebate or warranty period): with a refund scale, the end of its last
+  step that still gives something back ("8 to 12 weeks: 15%" is 12 weeks); it is not the time the agency has
+  to find the replacement. payment is how long after the invoice the fee is due; due on receipt or
+  presentation of the invoice is 0 days. When one is the same for every rate, repeat it in each; when it
+  stands in another table or sentence by salary or level, give each entry its own.
 - remarks: what is special about that one rate only, such as paying in parts. Not the guarantee or the payment
   period again.
+- bySlice: true only when each percentage is charged on its own part of one salary ("15% of the first 100,000,
+  20% of the next 100,000"); the entries then have those parts as their bands. Otherwise false.
 - Retained search, contract staffing, payroll and other services are not rates: put them in notes.
 signedOn is the date the client signed; with no such date, the date the agreement was made or takes effect.
 notes: the conditions a recruiter needs beside the rates, one short line each, with their figures: how

@@ -34,6 +34,7 @@ READ_AGAIN = 20  # cells of a table read again on their own, at most: each is an
 LARGER = 1.5  # times: a table's words are read enlarged, or a small "60%" is read "0%"
 UNREAD = "[mark]"  # what stands in a cell that is not a word: a tick, mostly (the AI is told)
 WORDS_SURE = 50.0  # Tesseract's confidence, of 100, that a letter or two are a word and no scrap of a line
+SPOT = 24  # pixels a side: how finely the light on a photographed page is measured
 _QUOTED = re.compile(r"['\"\u2018\u2019\u201c\u201d]+[A-Z]")  # a grade: 'B'
 _FIVE = re.compile(r"\$\d[\d.,]*$")
 Bits = npt.NDArray[np.bool_]
@@ -144,6 +145,22 @@ def _fives(words: list[Word]) -> list[Word]:
     return [Word("5" + w.text[1:], w.box) if _FIVE.match(w.text) else w for w in words]
 
 
+def evened(page: npt.NDArray[np.uint8]) -> Any:
+    """A part of a photographed page with its shadows taken out: each spot measured against the paper
+    round it. Tesseract draws one line between ink and paper for the whole part, so on one with a line or
+    two of text the shadow was read as the ink and the text was lost. White paper stays as it is."""
+    from PIL import Image, ImageFilter  # noqa: PLC0415
+
+    picture = Image.fromarray(page)
+    small = picture.resize(
+        (max(picture.width // SPOT, 1), max(picture.height // SPOT, 1)), Image.Resampling.BOX
+    )
+    paper = small.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3))
+    around = np.asarray(paper.resize(picture.size, Image.Resampling.BICUBIC), dtype=np.float32)
+    light = np.clip(page.astype(np.float32) * 255 / np.maximum(around, 1), 0, 255)
+    return Image.fromarray(light.astype(np.uint8))
+
+
 def read_tables(image: Any, read: Read, read_words: ReadWords) -> str | None:
     """The picture's text with its ruled tables as grids, or None when none is drawn in it."""
     from PIL import Image  # noqa: PLC0415
@@ -175,13 +192,13 @@ def read_tables(image: Any, read: Read, read_words: ReadWords) -> str | None:
         if table is None:
             continue
         if y0 - done > 10:
-            parts.append(read(Image.fromarray(clean[done:y0])))
+            parts.append(read(evened(clean[done:y0])))
         parts.append("\n".join(table.lines))
         done = y1
     if done == 0:
         return None
     if height - done > 10:
-        parts.append(read(Image.fromarray(clean[done:])))
+        parts.append(read(evened(clean[done:])))
     return "\n\n".join(p.strip() for p in parts if p.strip())
 
 

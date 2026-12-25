@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.271.2
+
+- Terms of business are read from many more layouts: fee tables in scans, pictures and old Word files, small print in columns, monthly salaries, RM'000 and other countries' figures. "Above RM240,000" now fills in right.
+- Check these now also tells you of a second fee for the same salary (kept in the remarks), salaries with no rate, a guarantee taken from a refund scale, and fees charged slice by slice, which the form cannot hold as they are.
+
 ## 1.271.1
 
 - JobAdder import: Make live now says exactly what goes into HyPlug, and why any you ticked would stay. Client tags are stricter: former clients, "Signed terms? No" and files such as an NDA or a lease no longer make a Signed client.

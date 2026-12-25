@@ -3,50 +3,54 @@ checked against the document in code. The form's rates run from a salary up
 to, not including, another, a month is 30 days: that arithmetic is done here,
 never by the AI. A figure the document does not have is left empty, and the
 recruiter is told ("Check these"), as they are of a percentage in the
-document that nothing read has. Pure: unit tested.
+document that nothing read has, and of rates the form cannot tell apart
+(terms_checks.py). Pure: unit tested.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from .terms_figures import dates, numbers, percentages, two_ways
+from .terms_checks import (
+    AT_ONCE,
+    BY_MONTH,
+    EDGE,
+    GUARANTEE,
+    NO_DATE,
+    NOT_THERE,
+    OTHER_FEES,
+    PAYMENT,
+    REFUND_SCALE,
+    TOO_LONG,
+    TWO_WAYS,
+    money,
+    not_placed,
+    plain,
+    told,
+)
+from .terms_conditions import one_a_salary
+from .terms_figures import dates, figure_in, in_thousands, limits, numbers, two_ways
+from .terms_refunds import DAYS, guarantee
 
 MAX_RATES = 20
 MAX_CHECKS = 12
 REMARKS_MAX = 500
 NOTES_MAX = 2000
 MOST_DAYS = 365
-MONTHS = Decimal(12)
-_DAYS = {"day": 1, "week": 7, "month": 30}
+MONTHS = 12
+THOUSAND = 1000
+_RATE = ("salaryFrom", "salaryTo", "feePercent", "guarantee", "payment", "remarks")
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
-_AROUND = 90  # how much of the text beside a figure is shown, at most
-_SENTENCE_END = re.compile(r"[.;]\s+|\n")
-
-NOT_THERE = "{what} of rate {n}: Bola read {figure}, which the document does not say, so it was left empty"
-NO_FEE = (
-    "No fee percentage was found for rate {n}: fill it in, or say how the fee is worked out in its remarks"
-)
-NO_GUARANTEE = (
-    "The document does not say how long the guarantee (replacement period) is, that Bola could find"
-)
-NO_PAYMENT = "The document does not say how many days the client has to pay, that Bola could find"
-BY_LEVEL = (
-    "The rates are by job level, not by salary. The form tells rates apart by salary: give each level its "
-    "salary range before you save, or keep one rate and put the others in its remarks"
-)
-BY_MONTH = "The document gives monthly salaries: the form's are yearly, so each was multiplied by 12"
-EDGE = (
-    "“Up to” {figure}: in the form a salary of exactly that much falls in the next rate, so make it 1 more "
-    "if it matters"
-)
-NOT_PLACED = "{percent}% in “{around}” is in none of what was read"
-NO_DATE = "Signed on: Bola read {when}, which the document does not say, so it was left empty"
-TWO_WAYS = "Signed on: the document's date can be read two ways round: check the day and the month ({when})"
+_SIGNS = {  # a currency given as the document signs it
+    "RM": "MYR", "S$": "SGD", "SG$": "SGD", "US$": "USD", "HK$": "HKD", "A$": "AUD", "AU$": "AUD",
+    "NZ$": "NZD", "NT$": "TWD", "RP": "IDR", "RS": "INR", "\u20b9": "INR", "\u00a3": "GBP", "\u20ac": "EUR",
+    "\u20b1": "PHP", "\u0e3f": "THB", "\u20ab": "VND", "RMB": "CNY",
+}  # fmt: skip
 
 
 @dataclass
@@ -57,6 +61,12 @@ class _Rate:
     guarantee: int | None
     payment: int | None
     remarks: str | None
+    times: int = 1  # what the limits are to be multiplied by: 12 of a monthly salary, 1,000 of RM'000
+
+    def empty(self) -> bool:
+        return all(
+            v is None for v in (self.low, self.high, self.fee, self.guarantee, self.payment, self.remarks)
+        )
 
 
 @dataclass
@@ -73,20 +83,13 @@ class Read:
         return bool(self.tiers or self.signed or self.notes)
 
 
-def _number(v: object) -> Decimal | None:
-    """A figure as the AI may write it: 20, "20%", "RM 60,000", "60K"."""
+def _number(v: object, most: int | None = None) -> Decimal | None:
+    """A figure as the AI may write it: 20, "20%", "RM 60,000", "60K", "Rp 120.000.000"; most: the most it
+    can be, to tell "8.333" from eight thousand."""
     if isinstance(v, bool) or v is None:
         return None
-    if isinstance(v, int | float):
-        n = Decimal(str(v))
-    else:
-        found = re.search(r"\d[\d,]*(?:\.\d+)?", str(v))
-        if not found:
-            return None
-        n = Decimal(found.group().replace(",", ""))
-        if re.match(r"\s?k\b", str(v)[found.end() :], re.IGNORECASE):
-            n *= 1000
-    return n if n.is_finite() and n >= 0 else None
+    said = [Decimal(str(v))] if isinstance(v, int | float) else figure_in(str(v))
+    return next((n for n in said if n.is_finite() and n >= 0 and (most is None or n <= most)), None)
 
 
 def _text(v: object, most: int) -> str | None:
@@ -101,20 +104,15 @@ def _text(v: object, most: int) -> str | None:
     return out or None
 
 
-def _money(n: Decimal, currency: str | None) -> str:
-    return f"{'RM' if currency in (None, 'MYR') else currency} {n.normalize():,f}"
-
-
-def _plain(n: Decimal) -> str:
-    """The amount as the contract's DecimalAmount: no exponent, at most two decimals."""
-    return f"{n.quantize(Decimal('0.01')).normalize():f}"
-
-
 class _Checker:
     def __init__(self, text: str, currency: str | None) -> None:
         self.said = numbers(text)
+        self.over, self.under = limits(text)
+        self.at_once = AT_ONCE.search(text) is not None
+        self.thousands = in_thousands(text)
         self.currency = currency
         self.checks: list[str] = []
+        self.in_remarks: dict[tuple[str, int], str] = {}  # periods the form cannot hold, by what and rate
 
     def tell(self, line: str) -> None:
         if line not in self.checks:
@@ -127,99 +125,134 @@ class _Checker:
         self.tell(NOT_THERE.format(what=what, n=n, figure=shown))
         return None
 
+    def salary(self, v: object, n: int, what: str) -> Decimal | None:
+        """A band's limit; one more or less than the document's figure is it too: "above 60,000" is from
+        60,001."""
+        said = _number(v)
+        if said and self.thousands and said not in self.said and said > THOUSAND and said % THOUSAND == 1:
+            # "61 to 120" in thousands, that the AI starts at 60,001; or "above 60"
+            said = said - 1 + THOUSAND if said - 1 + THOUSAND in self.said else said - 1
+        if said and said not in self.said and said - 1 in self.under - self.over:
+            return said - 1  # "below 60,000", then "60,000 to 100,000" that the AI starts at 60,001
+        if said and {said - 1, said + 1} & self.said:
+            return said
+        return self.kept(said, n, what, money(said or Decimal(0), self.currency)) or None
+
     def days(self, v: object, n: int, what: str) -> int | None:
         if not isinstance(v, dict):
             return None
         count = _number(v.get("count"))
         unit = str(v.get("unit") or "days").lower().rstrip("s")
-        if count is None or unit not in _DAYS:
+        if count is None or unit not in DAYS:
             return None
-        if self.kept(count, n, what, f"{_plain(count)} {unit}{'' if count == 1 else 's'}") is None:
+        if count == 0:  # "due upon presentation"; no guarantee is none, not one of 0 days
+            return 0 if what == PAYMENT and self.at_once else None
+        shown = f"{plain(count)} {unit}{'' if count == 1 else 's'}"
+        if self.kept(count, n, what, shown) is None:
             return None
-        days = count * _DAYS[unit]
-        return int(days) if days == int(days) and days <= MOST_DAYS else None
+        days = count * DAYS[unit]
+        if days > MOST_DAYS:
+            self.tell(TOO_LONG.format(what=what, n=n, figure=shown, most=MOST_DAYS))
+            self.in_remarks[what, n] = f"{what.removeprefix('The ').capitalize()}: {shown}"
+            return None
+        return math.ceil(days)
+
+    def fee(self, raw: dict[str, Any]) -> Decimal | None:
+        """A rate's fee, when the document says it."""
+        said = _number(raw.get("feePercent"), 100)
+        return said if said and said in self.said else None
+
+    def remarks(self, v: object, n: int) -> str | None:
+        """What is special about the rate, with a period the form cannot hold."""
+        periods = [s for (_, rate), s in self.in_remarks.items() if rate == n]
+        said = _text(v, REMARKS_MAX - sum(len(p) + 1 for p in periods))
+        return _text([said, *periods], REMARKS_MAX)
 
     def rate(self, raw: dict[str, Any], n: int) -> _Rate:
-        low, high = _number(raw.get("salaryFrom")) or None, _number(raw.get("salaryTo"))
-        low = self.kept(low, n, "The lowest salary", _money(low or Decimal(0), self.currency))
-        high = self.kept(high, n, "The highest salary", _money(high or Decimal(0), self.currency))
-        if str(raw.get("salaryPer") or "").lower().startswith("month") and (low or high):
-            low, high = (None if v is None else v * MONTHS for v in (low, high))
+        low = self.salary(raw.get("salaryFrom"), n, "The lowest salary")
+        high = self.salary(raw.get("salaryTo"), n, "The highest salary")
+        by_month = str(raw.get("salaryPer") or "").lower().startswith("month") and bool(low or high)
+        if by_month:
             self.tell(BY_MONTH)
         if low is not None and high is not None and low > high:
             low, high = high, low
-        fee = _number(raw.get("feePercent"))
-        if fee is not None and not 0 < fee <= 100:
-            fee = None
+        times = MONTHS if by_month else 1
+        given = [v for v in (low, high) if v is not None]
+        if self.thousands and given and all(v < 10 * THOUSAND or v % THOUSAND == 0 for v in given):
+            times *= (
+                THOUSAND  # the band in the table's own figures, 60 to 61, so that no salary falls between
+            )
+            low, high = (v / THOUSAND if v and v >= 10 * THOUSAND else v for v in (low, high))
+        fee = _number(raw.get("feePercent"), 100) or None
         return _Rate(
             low,
             high,
-            self.kept(fee, n, "The fee", f"{_plain(fee or Decimal(0))}%"),
-            self.days(raw.get("guarantee"), n, "The guarantee"),
-            self.days(raw.get("payment"), n, "The payment period"),
-            _text(raw.get("remarks"), REMARKS_MAX),
+            self.kept(fee, n, "The fee", f"{plain(fee or Decimal(0))}%"),
+            self.days(raw.get("guarantee"), n, GUARANTEE),
+            self.days(raw.get("payment"), n, PAYMENT),
+            self.remarks(raw.get("remarks"), n),
+            times,
         )
 
+    def bands(self, rates: list[_Rate]) -> list[tuple[Decimal | None, Decimal | None]]:
+        """The rates' salaries as the form has them, from and up to, not including: "above 60,000" starts at
+        60,001, "to 60,000" ends there, "below 60,000" at 60,000."""
+        met = {r.high for r in rates} & {r.low for r in rates}
+        unsure = {v for v in met if v is not None and (v in self.over) == (v in self.under)}
+        for v in sorted(unsure):  # "60,000 to 120,000" and "120,000 to 240,000"
+            self.tell(EDGE.format(figure=money(v, self.currency)))
+        out: list[tuple[Decimal | None, Decimal | None]] = []
+        for r in rates:
+            low, high = r.low, r.high
+            if low is not None and low in self.over and low not in unsure:
+                low += 1
+            if high is not None and high not in unsure and high not in self.under:
+                follows = min((o.low for o in rates if o.low is not None and o.low > high), default=high + 1)
+                high = follows if follows <= high + 1 else high + 1 if high == int(high) else high
+            out.append((None if low is None else low * r.times, None if high is None else high * r.times))
+        return out
 
-def _below(rates: list[_Rate], i: int, check: _Checker) -> Decimal | None:
-    """Where the form's band ends: the salary the next one starts at, or just past the band's last."""
-    high = rates[i].high
-    if high is None:
-        return None
-    follows = rates[i + 1].low if i + 1 < len(rates) else None
-    if follows is not None and high < follows <= high + 1:
-        return follows  # "to 60,000" and "from 60,001"
-    if follows == high:  # "up to 60,000" and "above 60,000"
-        check.tell(EDGE.format(figure=_money(high, check.currency)))
-        return high
-    return high + 1 if high == int(high) else high
 
-
-def _tier(r: _Rate, below: Decimal | None) -> dict[str, Any]:
+def _tier(r: _Rate, low: Decimal | None, below: Decimal | None) -> dict[str, Any]:
     return {
-        "salaryFrom": None if r.low is None else _plain(r.low),
-        "salaryBelow": None if below is None else _plain(below),
-        "feePercent": None if r.fee is None else _plain(r.fee),
+        "salaryFrom": None if low is None else plain(low),
+        "salaryBelow": None if below is None else plain(below),
+        "feePercent": None if r.fee is None else plain(r.fee),
         "guaranteeDays": r.guarantee,
         "paymentTermsDays": r.payment,
         "remarks": r.remarks,
     }
 
 
-def _not_placed(text: str, read: Read) -> list[str]:
-    """The document's percentages that nothing read has."""
-    said = "\n".join([read.notes or "", *(t["remarks"] or "" for t in read.tiers)])
-    placed = {p for p, _ in percentages(said)} | {
-        Decimal(t["feePercent"]) for t in read.tiers if t["feePercent"]
-    }
-    out: list[str] = []
-    for percent, at in percentages(text):
-        if percent in placed:
-            continue
-        placed.add(percent)
-        out.append(NOT_PLACED.format(percent=_plain(percent), around=_sentence(text, at)))
-    return out
-
-
-def _sentence(text: str, at: int) -> str:
-    """The sentence or line a figure stands in, by whole words, for the recruiter to find it by."""
-    before, after = text[max(0, at - _AROUND) : at], text[at : at + _AROUND]
-    starts = [m.end() for m in _SENTENCE_END.finditer(before)]
-    if starts:
-        before = before[starts[-1] :]
-    elif at > _AROUND:
-        before = before.partition(" ")[2]
-    end = _SENTENCE_END.search(after)
-    if end:
-        after = after[: end.end()]
-    elif at + _AROUND < len(text):
-        after = after.rpartition(" ")[0] or after
-    return " ".join((before + after).split()).rstrip(".;")
-
-
 def _lowest_first(raw: dict[str, Any]) -> tuple[Decimal, bool, Decimal]:
     low, high = _number(raw.get("salaryFrom")), _number(raw.get("salaryTo"))
     return low or Decimal(0), high is None, high or Decimal(0)
+
+
+def _says(raw: dict[str, Any]) -> bool:
+    """Whether an entry has anything in it: an empty one is not a rate, and is not counted as one."""
+    return any(raw.get(k) is not None for k in _RATE)
+
+
+def _salaries(raw: dict[str, Any]) -> tuple[Decimal | None, Decimal | None, str]:
+    per = str(raw.get("salaryPer") or "year").lower()[:5]
+    return _number(raw.get("salaryFrom")) or None, _number(raw.get("salaryTo")), per
+
+
+def _by_refund_scale(rates: list[dict[str, Any]], text: str, check: _Checker) -> list[dict[str, Any]]:
+    """The rates with the guarantee the document's refund scale gives, when the AI took one of its steps
+    for the whole, or none."""
+    read: set[int | None] = set()
+    for raw in rates:
+        v = raw.get("guarantee")
+        count = _number(v.get("count")) if isinstance(v, dict) else None
+        unit = str(v.get("unit")).lower().rstrip("s") if isinstance(v, dict) else ""
+        read.add(None if count is None or unit not in DAYS else math.ceil(count * DAYS[unit]))
+    end = guarantee(text, read.pop()) if len(read) == 1 else None
+    if end is None:
+        return rates
+    check.tell(REFUND_SCALE.format(end=f"{end.number} {end.unit}{'' if end.number == 1 else 's'}"))
+    return [{**raw, "guarantee": {"count": end.number, "unit": end.unit}} for raw in rates]
 
 
 def _signed(v: object, text: str, check: _Checker) -> date | None:
@@ -239,25 +272,24 @@ def _signed(v: object, text: str, check: _Checker) -> date | None:
 
 def reading(answer: dict[str, Any], text: str) -> Read:
     """The AI's answer as the form's fields, each figure checked against the document."""
-    code = str(answer.get("currency") or "").strip().upper()
+    code = str(answer.get("currency") or "").strip().rstrip(".").upper()
+    code = _SIGNS.get(code, code)
     out = Read(currency=code if _CURRENCY.match(code) else None)
     check = _Checker(text, out.currency)
     raw = answer.get("rates")
-    given = [r for r in raw if isinstance(r, dict)] if isinstance(raw, list) else []
+    given = [r for r in raw if isinstance(r, dict) and _says(r)] if isinstance(raw, list) else []
     given.sort(key=_lowest_first)  # numbered as the form shows them
+    given = _by_refund_scale(given, text, check)
+    given, others = one_a_salary(given, _salaries, check.fee, REMARKS_MAX)
+    for n, fees in others.items():
+        check.tell(OTHER_FEES.format(n=n, fees=" and ".join(fees)))
     rates = [check.rate(r, n) for n, r in enumerate(given, 1)]
-    said = [r for r in rates if any(v is not None for v in vars(r).values())][:MAX_RATES]
-    out.tiers = [_tier(r, _below(said, i, check)) for i, r in enumerate(said)]
+    said = [r for r in rates if not r.empty()][:MAX_RATES]
+    out.tiers = [_tier(r, *band) for r, band in zip(said, check.bands(said), strict=True)]
     out.notes = _text(answer.get("notes"), NOTES_MAX)
     out.signed = _signed(answer.get("signedOn"), text, check)
-    for i, r in enumerate(said, 1):
-        if r.fee is None:
-            check.tell(NO_FEE.format(n=i))
-    if len([r for r in said if r.low is None and r.high is None]) > 1:
-        check.tell(BY_LEVEL)
-    if said and all(r.guarantee is None for r in said):
-        check.tell(NO_GUARANTEE)
-    if said and all(r.payment is None for r in said):
-        check.tell(NO_PAYMENT)
-    out.checks = [*check.checks, *_not_placed(text, out)][:MAX_CHECKS]
+    by_slice, long = answer.get("bySlice") is True, frozenset(check.in_remarks)
+    for line in told(out.tiers, by_slice=by_slice, currency=out.currency, in_remarks=long):
+        check.tell(line)
+    out.checks = [*check.checks, *not_placed(text, out.tiers, out.notes)][:MAX_CHECKS]
     return out

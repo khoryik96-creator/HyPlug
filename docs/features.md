@@ -2244,18 +2244,31 @@ for each of their jobs, with **Score fit** / **Score again**.
   `termsKinds.ts`, `termsSpot.ts`), with a link to say it is the other, and
   asks when a file's name tells neither. The AI gives the figures as the
   document words them; plain rules make the form's rates of them ("up to
-  60,000" and "from 60,001" meet at 60,001, a monthly salary counts 12 times,
-  a month is 30 days). A figure that is not in the document is left empty. A
-  percentage in no rate, a missing fee, guarantee or payment, rates by level
-  instead of salary, a date that reads two ways, a scan and a document longer
-  than it reads are listed under **Check these**. The rates read take the
+  60,000" and "above 60,000" meet at 60,001, "below 60,000" ends at 60,000, a
+  monthly salary counts 12 times, a table in RM'000 a thousand times, a month
+  is 30 days). Figures are known as Malaysian, Indian (₹25 Lakhs), Indonesian
+  (Rp 120.000.000, 17,5%) and European documents write them, and in words. A
+  figure that is not in the document is left empty. A percentage in no rate,
+  a missing fee, guarantee or payment (or one found for some rates only), a
+  guarantee taken from a refund scale (it lasts as long as something is given
+  back), two fees for the same salary (exclusive or not, retained or
+  contingent, by number of hires, paid early: the ordinary one is the rate, the
+  others go in its remarks), salaries no rate is for, a fee charged slice by
+  slice, rates by level instead of salary, a date that reads two ways, a scan
+  and a document longer than it reads are listed under **Check these**; a
+  guarantee longer than the form's 365 days goes in that rate's remarks.
+  Tables are read cell by cell from Word (old .doc files too), PDFs, scans
+  with or without lines, and a picture of the table pasted into the file;
+  small print in three columns is read column by column; a long file is cut
+  between lines, its fee table kept whole. The rates read take the
   place of the saved ones (listed as "Before: …"); what the document does not
   say keeps what was saved; notes are added under the recruiter's own; every
   field changed is marked, and nothing is saved until **Save terms** (with
   its version check). Changes being typed in the form are never replaced
   unasked. A reading is its asker's own, and its text is never kept, logged
   or audited, as for benefits (`companies/terms_read*.go`,
-  `ai/.../jobs/read_terms.py` and `terms_*.py`, `web/src/components/termsFill.ts`,
+  `ai/.../jobs/read_terms.py` and `terms_*.py`,
+  `ai/.../extraction/pictures.py` and `many_columns.py`, `web/src/components/termsFill.ts`,
   `CompanyTermsForm.tsx`, `TermsDropReading.tsx`, `bola/BolaReadingAnswer.tsx`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed

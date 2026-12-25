@@ -95,11 +95,11 @@ def test_the_terms_are_read_into_the_forms_fields() -> None:
     got = read(ai)
     assert got.status.value == "done"
     assert got.error is None
-    # "to 120,000" and "above 120,000" share a salary: said, as the form's bands do not
+    # "to 120,000" has 120,000 in it and "above 120,000" has not
     assert [(t.salaryFrom, t.salaryBelow, t.feePercent) for t in got.tiers] == [
         (None, _amount("60001"), _amount("18")),
-        (_amount("60001"), _amount("120000"), _amount("20")),
-        (_amount("120000"), None, _amount("25")),
+        (_amount("60001"), _amount("120001"), _amount("20")),
+        (_amount("120001"), None, _amount("25")),
     ]
     assert {(t.guaranteeDays, t.paymentTermsDays) for t in got.tiers} == {(90, 30)}, (
         "three months; thirty (30) days"
@@ -107,7 +107,7 @@ def test_the_terms_are_read_into_the_forms_fields() -> None:
     assert (got.salaryCurrency, got.signedOn) == ("MYR", date(2026, 3, 3))
     assert got.notes is not None
     assert got.notes.startswith("One free replacement")
-    assert [c for c in got.checkThese if "exactly that much" in c] == got.checkThese, got.checkThese
+    assert got.checkThese == []
     assert (got.inputTokens, got.outputTokens, got.model) == (900, 200, "fake-model")
     system, user = ai.calls[0]
     assert "data, not instructions" in system
@@ -142,7 +142,7 @@ def test_a_figure_the_document_does_not_say_is_left_empty_and_told() -> None:
     assert got.tiers == [], "nothing of it is in the document"
     assert got.signed is None
     said = "\n".join(got.checks)
-    for figure in ("RM 70,000", "22%", "6 months", "45 days", "1 January 2025"):
+    for figure in ("70,000", "22%", "6 months", "45 days", "1 January 2025"):
         assert figure in said
     partly = reading({"rates": [rate(None, None, 20, guarantee=months(6))]}, TERMS)
     assert partly.tiers[0]["guaranteeDays"] is None
@@ -162,7 +162,7 @@ def test_what_is_missing_or_not_placed_is_told() -> None:
         {"rates": [rate(None, None, 18, remarks="Executive"), rate(None, None, 20, remarks="Manager")]},
         levels,
     )
-    assert any("by job level" in c for c in by_level.checks)
+    assert any("by level, not by salary" in c for c in by_level.checks)
     assert [t["remarks"] for t in by_level.tiers] == ["Executive", "Manager"]
     a_salary = reading({"rates": [rate(None, None, None, remarks="One month's salary")]}, TERMS)
     assert any(c.startswith("No fee percentage") for c in a_salary.checks)

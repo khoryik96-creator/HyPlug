@@ -136,7 +136,7 @@ def _heading(lines: list[str], at: int) -> list[str]:
     return [lines[top]] if top < at else []
 
 
-def _split(text: str, size: int) -> list[str]:
+def split_text(text: str, size: int) -> list[str]:
     """The text in pieces of at most about size characters, cut where it reads on least."""
     lines = _lines(text)
     joints = _joints(lines)
@@ -166,7 +166,7 @@ def in_parts(text: str) -> tuple[list[str], list[str]]:
     long file was left out: the pieces that say least about benefits."""
     notes: list[str] = []
     if len(text) > MAX_CHARS:
-        pieces = _split(text, _BLOCK)
+        pieces = split_text(text, _BLOCK)
         room = MAX_CHARS - PART_CHARS // 2  # cut at good places, so parts are not always full
         kept: set[int] = set()
         for i in sorted(range(len(pieces)), key=lambda i: (-_telling(pieces[i]), i)):
@@ -178,4 +178,4 @@ def in_parts(text: str) -> tuple[list[str], list[str]]:
     if len(text) <= PART_CHARS + PART_CHARS // 4:
         return [text], notes
     count = -(-len(text) // PART_CHARS)
-    return _split(text, max(-(-len(text) // count) + _BLOCK, PART_CHARS)), notes
+    return split_text(text, max(-(-len(text) // count) + _BLOCK, PART_CHARS)), notes
