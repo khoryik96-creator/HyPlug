@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.270.1
+
+- Bola beside a CV gives a long part back whole, uses your call notes when you ask, and finds clients such as "GHL Payment Services". "Yes, the terms" now reads them at once, into the company you said.
+- Fixed: a terms form a colleague saved first can be opened again on theirs, and starter email templates an admin deleted stay deleted.
+
 ## 1.270.0
 - Terms of business fill themselves in: drop the signed terms on the company's page, or give them to Bola. It reads the rates, guarantee, payment days and signing date into the form, each one marked, for you to check and save.
 - Not sure of something, it says so under Check these. Try it with one of your own agreements and compare the figures.

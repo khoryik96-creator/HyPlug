@@ -241,9 +241,11 @@ def system_for(payload: AssistantAskJob) -> str:
     (it may go beyond the CV and the job), or the job's or candidate's."""
     if payload.subjectType == AssistantSubjectType.chat:
         chat = SYSTEM_CHAT if bola_actions.offered(payload.sections) else SYSTEM_PAGE_CHAT
+        if bola_editing.editing(payload.sections):  # with call notes too: text for the CV, not a catch-up
+            return f"{chat}\n{bola_editing.RULE}"
         if assistant_catch_up.catching_up(payload.sections):
             chat = f"{chat}\n{assistant_catch_up.CHAT_RULE}"
-        return f"{chat}\n{bola_editing.RULE}" if bola_editing.editing(payload.sections) else chat
+        return chat
     if payload.kind == AssistantKind.market_map:
         return SYSTEM_MARKET
     if payload.kind == AssistantKind.catch_up:  # Catch me up (1.189.0)
@@ -281,11 +283,14 @@ def learned(payload: AssistantAskJob, deps: Deps) -> str:
     return bola_lessons.section(bola_lessons.pick(payload.question, payload.lessons, model))
 
 
-def _max_tokens(kind: AssistantKind) -> int:
+def _max_tokens(payload: AssistantAskJob) -> int:
+    kind = payload.kind
     if kind == AssistantKind.market_map:
         return MAX_MARKET_TOKENS
     if kind == AssistantKind.catch_up:
         return assistant_catch_up.MAX_TOKENS
+    if bola_editing.editing(payload.sections):
+        return bola_editing.MAX_TOKENS
     return MAX_ANSWER_TOKENS
 
 
@@ -317,11 +322,11 @@ def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
                     ai,
                     system,
                     prompt(payload, lessons),
-                    max_tokens=_max_tokens(payload.kind),
+                    max_tokens=_max_tokens(payload),
                     on_text=_parts(payload, deps).add,
                 )
             else:
-                done = ai.complete(system, prompt(payload, lessons), max_tokens=_max_tokens(payload.kind))
+                done = ai.complete(system, prompt(payload, lessons), max_tokens=_max_tokens(payload))
             answer, model = done.text.strip() or None, done.model
             if answer is not None and payload.kind == AssistantKind.catch_up:
                 answer = assistant_catch_up.four_parts(answer)

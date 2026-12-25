@@ -19,7 +19,7 @@ export type Ask = { choices: Company[] | null; picked: string | null; named?: st
  * file's name, each the best first; passing: others in the text or the
  * file's name, that may be the client's; out: said not to be the company.
  */
-export type Names = { said: Named[]; hints: string[]; passing?: Named[]; out?: string[] };
+export type Names = { said: Named[]; hints: string[]; passing?: Named[]; out?: string[]; /** The words read otherwise, looked for first (terms.ts: "GHL Payment Services"). */ first?: Names };
 /** The names in the words and in what was pasted with them. */
 export const pasteNames = (words: string, text: string): Names => ({ said: namesInWords(words), hints: namesInHeading(text), passing: namesInPassing(text), out: namesRuledOut(words) });
 /** The names in a list typed in one message; a whole email put in the box is read as a pasted one is. */
@@ -65,7 +65,11 @@ export async function findCompany(name: Named, page?: Company): Promise<Match> {
  * know is told, and a name of which something else is said, a second company,
  * or one in the text that is not the page's, picks none.
  */
-export async function companyFor({ said, hints, passing = [], out = [] }: Names, page?: Company): Promise<Ask> {
+export async function companyFor({ said, hints, passing = [], out = [], first }: Names, page?: Company): Promise<Ask> {
+  if (first) {
+    const plainly = await companyFor(first, page);
+    if (plainly.clear && !plainly.named) return plainly;
+  }
   const withPage = (cs: Company[]) => { const all = once(cs).slice(0, 5); return page && !all.some((c) => c.id === page.id) ? [...all, page] : all.map((c) => (c.id === page?.id ? page : c)); };
   const found = await Promise.all(said.slice(0, 5).map(async (n) => ({ n, m: await findCompany(n, page) })));
   const unknown = found.find(({ n, m }) => !m.sure && !n.exact && (n.cue !== "by" || (n.told && !n.doubt)));

@@ -8,9 +8,9 @@ import { type ReactNode, useState } from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { companyTermsKey } from "../api/keys";
 import { BolaMarked } from "./BolaMarked";
-import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { CURRENCIES, fieldErrors } from "./forms";
+import { SaveError } from "./SaveError";
 import type { RowMarks, TermsFill } from "./termsFill";
 import { emptyRow, rowFromTier, type TierRow, tierFromRow } from "./termsTiers";
 
@@ -22,8 +22,10 @@ const ROW_FIELDS = {
 const HINTS = { from: "any", below: "any" } as const;
 const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;
 
-export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onDone }: {
-  companyId: string; terms: Schemas["CompanyTerms"]; fill?: TermsFill | null; onTyped: () => void; onDone: () => void;
+export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onReload, onDone }: {
+  companyId: string; terms: Schemas["CompanyTerms"]; fill?: TermsFill | null; onTyped: () => void;
+  /** Opens the form again on what a colleague saved meanwhile. */
+  onReload: () => void; onDone: () => void;
 }) {
   const queryClient = useQueryClient();
   // As the form opened: a colleague's save meanwhile is told on Save, never written over.
@@ -138,7 +140,8 @@ export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onDone
           <button type="button" className="link" onClick={onDone}>Cancel</button>
         </div>
       </div>
-      <ErrorMessage error={save.error} />
+      <SaveError error={save.error} onReload={onReload}
+        shown={["tiers", "salaryCurrency", "signedOn", "notes", ...rows.flatMap((_, i) => Object.keys(ROW_FIELDS).map((k) => `tiers.${String(i)}.${k}`))]} />
     </form>
   );
 }

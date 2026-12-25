@@ -57,12 +57,12 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	}
 	prev, fresh := LastFocus(focusRows, time.Now())
 	question := deref(q.Question)
-	exporting := AsksToExport(question) // Bola never exports: told where HyPlug's Export is, and no search
+	exporting := AsksToExport(asked(q)) // Bola never exports: told where HyPlug's Export is, and no search
 	var (
-		desk  Desk
-		out   chat
-		ref   Refer
-		asked = q.Screen
+		desk Desk
+		out  chat
+		ref  Refer
+		on   = q.Screen
 	)
 	out.labels = known
 	if s.deps.Desk != nil {
@@ -73,13 +73,16 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, false, &desk, &out); err != nil {
 				return chat{}, err
 			}
-			if asked == nil {
-				asked = ref.Screen // "this job" after leaving the job read last
+			if on == nil {
+				on = ref.Screen // "this job" after leaving the job read last
 			}
-			if err := s.jobsFor(ctx, tx, p, q, &desk); err != nil {
-				return chat{}, err
+			beside := q.Editing != "" // beside the CV editor (1.270.1) a CV's words ("project status", "called clients") ask for no jobs, contact or clients
+			if !beside {
+				if err := s.jobsFor(ctx, tx, p, q, &desk); err != nil {
+					return chat{}, err
+				}
 			}
-			if err := s.screenFor(ctx, tx, p, asked, &desk); err != nil {
+			if err := s.screenFor(ctx, tx, p, on, &desk); err != nil {
 				return chat{}, err
 			}
 			if desk.Screen != nil && q.Screen == nil {
@@ -89,7 +92,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
 			_, outright := AsksToFind(question)
 			about := aboutThem(desk.Read, question) || AsksJobsFor(question)
-			if s.deps.Finder != nil && !exporting && q.Editing == "" && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0); "find the mistakes" beside the CV editor is no search either
+			if s.deps.Finder != nil && !exporting && !beside && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0); "find the mistakes" beside the CV editor is no search either
 				found, err := s.deps.Finder.Find(ctx, tx, p, question, ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err
@@ -107,15 +110,19 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
 			var clients ClientHistory
-			contact, err := s.contactFor(ctx, tx, p, question, desk.Read, out.labels)
-			if err != nil {
-				return chat{}, err
+			if !beside {
+				contact, err := s.contactFor(ctx, tx, p, question, desk.Read, out.labels)
+				if err != nil {
+					return chat{}, err
+				}
+				out.sections = append(out.sections, contact...)
 			}
-			out.sections = append(out.sections, contact...)
-			if err := s.catchUpFor(ctx, tx, p, question, &desk, &out); err != nil {
-				return chat{}, err
+			if !beside && AsksCatchUp(question) || beside && asksEditingNotes.MatchString(asked(q)) { // "use my call notes" beside the editor
+				if err := s.catchUpFor(ctx, tx, p, question, &desk, &out); err != nil {
+					return chat{}, err
+				}
 			}
-			if s.deps.Clients != nil {
+			if s.deps.Clients != nil && !beside {
 				h, err := s.deps.Clients.Clients(ctx, tx, p, question)
 				if err != nil {
 					return chat{}, err
@@ -167,7 +174,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 		out.question = &labelled
 		out.questionAI = clipPtr(labelled, 1200) // kept as the AI saw it: candidates as labels, never their names
 	}
-	out.focus = NextFocus(prev, fresh, q, desk.Read, asked, desk.Screen, ref, q.Page != nil)
+	out.focus = NextFocus(prev, fresh, q, desk.Read, on, desk.Screen, ref, q.Page != nil)
 	out.dropped = droppedID(q)
 	if out.lessons, err = lessonsFor(ctx, tx); err != nil { // this agency's only (tenant_isolation)
 		return chat{}, err

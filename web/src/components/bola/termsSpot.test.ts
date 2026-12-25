@@ -5,7 +5,7 @@ import { kindSaid, replyToAsk } from "./benefitsReply";
 import { spotFile, spotPaste, spotTyped } from "./benefitsSpot";
 import { LISTS, NOT_ONE, SAID, TYPED } from "./benefitsWaysFixtures";
 import { fileNames, typedNames } from "./findBenefitsCompany";
-import { asBenefits, clientsNamed } from "./termsKinds";
+import { asBenefits, clientsNamed, termsIn } from "./termsKinds";
 import { pasteHint, spotTerms, spotTermsTyped } from "./termsSpot";
 import { CV_MEDICAL } from "./benefitsTextsFixtures";
 import { AGREEMENT, EMAIL_TERMS, SHORT_TERMS, TABLE_TERMS } from "./termsFixtures";
@@ -93,6 +93,17 @@ describe("whose terms they are", () => {
     ]) expect(clientsNamed(said), said).toEqual([N]);
     expect(clientsNamed('between Hunter Search and Johnson and Partners Sdn Bhd ("the Client")')).toEqual(["Johnson and Partners Sdn Bhd"]);
     expect(clientsNamed(SHORT_TERMS)).toEqual([]);
+  });
+});
+
+describe("a client's benefits with a word or two of terms in them", () => {
+  it.each([
+    "Benefits\nProfessional fees reimbursed 100%. Paid annual leave 14 days. Course fee refund within 12 months. Medical RM 2,000 a year. Dental RM 500 a year.",
+    "Employee benefits\n- Annual leave: 16 days\n- Medical card, hospital 80%\n- Gym fee 50% refund within 1 month\n- Overtime payment within 30 days\n- Bonus: 10% of annual salary",
+  ])("stay benefits: %s", (text) => { expect(pasted("", text).terms).toBe(false); expect(spotPaste("", text).benefits).toBe(true); });
+  it("a fee of 100% is no agency's, and paid leave no payment", () => {
+    expect(termsIn("Tuition fee 100%, paid annual leave 14 days")).toMatchObject({ fee: false, payment: false, agency: false });
+    expect(termsIn("Placement fee 18%, invoice paid in 14 days")).toMatchObject({ fee: true, payment: true, agency: true });
   });
 });
 

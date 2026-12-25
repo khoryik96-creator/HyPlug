@@ -111,6 +111,52 @@ describe("a client's terms of business given to Bola", () => {
     await waitFor(() => { expect(urls()).toEqual([`/v1/companies/${N.id}/benefits/readings`]); });
   });
 
+  it("\"yes, the terms\" reads them at once, as what was said", async () => {
+    const { urls } = serve();
+    const chat = await openBola(EDITOR, PAGE);
+    drop(chat, fileOf("scan0001.pdf"));
+    await button(await card(chat), "Choose what they are first");
+    type(chat, "yes, the terms");
+    await waitFor(() => { expect(urls()).toEqual([`/v1/companies/${N.id}/terms/readings`]); });
+    paste(chat, SHORT_TERMS);
+    await button(await card(chat), HIS);
+    type(chat, "ok benefits");
+    await waitFor(() => { expect(urls()).toHaveLength(2); });
+    expect(urls()[1]).toBe(`/v1/companies/${N.id}/benefits/readings`);
+  });
+
+  it("the company said for a file whose name does not tell stays, once what it is is chosen", async () => {
+    const other = { id: "comp_ct1", name: "Contoh Logistik Berhad" };
+    const { urls } = serve({ companies: [N, other] });
+    const chat = await openBola(EDITOR, PAGE);
+    drop(chat, fileOf("scan0001.pdf"));
+    const ask = await card(chat);
+    await button(ask, "Choose what they are first");
+    type(chat, "yes for Contoh Logistik");
+    expect(await within(ask).findByText("Say what they are first: benefits, or terms of business.")).toBeTruthy();
+    fireEvent.click(within(ask).getByRole("radio", { name: "Terms of business" }));
+    fireEvent.click(await button(ask, `Read into ${other.name}`));
+    await waitFor(() => { expect(urls(), "never into the client of the page").toEqual([`/v1/companies/${other.id}/terms/readings`]); });
+  });
+
+  it.each(["GHL Payment Services", "Credit Guarantee Corporation Malaysia", "Invoice Cloud Sdn Bhd"])("a client called %s is found by its own name", async (name) => {
+    const own = { id: "comp_own", name };
+    const { urls } = serve({ companies: [own] });
+    vi.mocked(api.GET).mockImplementation(((path: string, init?: { params: { query?: { q?: string; name?: string } } }) => {
+      const q = (init?.params.query?.q ?? init?.params.query?.name ?? "").toLowerCase();
+      if (path === "/v1/companies" || path === "/v1/companies/named-like") return Promise.resolve(ok({ items: q && name.toLowerCase().includes(q) ? [own] : [], total: 1 }));
+      return Promise.resolve(ok(path === "/v1/assistant" ? { enabled: true, usedPercent: 1 } : { items: [] }));
+    }) as never);
+    const chat = await openBola(EDITOR, "#/jobs");
+    for (const file of [`${name} benefits.pdf`, `${name} terms of business.pdf`]) drop(chat, fileOf(file));
+    await waitFor(() => { expect(within(chat).getAllByRole("button", { name: `Read into ${name}` })).toHaveLength(2); });
+    paste(chat, SHORT_TERMS);
+    await waitFor(() => { expect(within(chat).getAllByRole("group", { name: /Put them into HyPlug\?/ })).toHaveLength(3); });
+    await pause();
+    type(chat, `yes for ${name}`);
+    await waitFor(() => { expect(urls()).toEqual([`/v1/companies/${own.id}/terms/readings`]); });
+  });
+
   it("a paper that looks like something else can still be its terms", async () => {
     const { urls } = serve();
     const chat = await openBola(EDITOR, PAGE);

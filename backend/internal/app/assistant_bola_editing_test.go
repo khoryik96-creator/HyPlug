@@ -68,6 +68,39 @@ func TestBolaBesideTheCvEditorReadsTheCvBeingEdited(t *testing.T) {
 	assert.NotContains(t, later.all, assistant.EditingTitle)
 }
 
+// The CV's own words ask for nothing (1.270.1): "work history", "project
+// status" and "emailed clients" bring no notes, contact or client's record;
+// the recruiter's own words for their call notes do.
+func TestBolaBesideTheCvEditorIsNotSentAskingByTheCvsWords(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, map[string]string{"HP_AI_PROVIDER": "openai_compatible", "HP_AI_MONTHLY_TOKENS": "1000000"})
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	a.createCompany(token, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	mei := a.createCandidate(token, map[string]any{"firstName": "Mei", "lastName": "Tan", "currentTitle": "Payroll Executive"})
+	a.mustNote(token, map[string]any{"subjectType": "candidate", "subjectId": mei.Id, "kind": "call", "body": "Leaving because the team moved to Penang."})
+	ours := a.uploadCV(token, tenant.ID, mei.Id, "formatted", "Mei formatted.docx", simpleDocx(t, "MEI TAN"), "Profile summary: Payroll specialist.")
+
+	for _, q := range []string{
+		"Shorten the work history",
+		"Shorten this: Reported project status weekly, called and emailed clients, took meeting notes and feedback.",
+		"Make these bullets\n- Payroll for Northwind Trading Sdn Bhd\n- Exported all my records to Excel, what's the latest on progress",
+	} {
+		seen := bolaAsk(t, a, aiConn, token, map[string]any{"question": q, "candidateId": mei.Id, "editingCvId": ours})
+		assert.Contains(t, seen.all, assistant.EditingTitle, q)
+		for _, gone := range []string{assistant.CatchUpTitle, "Penang", assistant.ExportTitle, "Northwind Trading"} {
+			assert.NotContains(t, seen.all, gone, q)
+		}
+	}
+	for _, q := range []string{"Write the reason for leaving from my call notes", "What did she say about leaving? Add it", "Use the screening notes: reason for leaving"} {
+		seen := bolaAsk(t, a, aiConn, token, map[string]any{"question": q, "candidateId": mei.Id, "editingCvId": ours})
+		assert.Contains(t, seen.all, "Penang", q)
+	}
+	away := bolaAsk(t, a, aiConn, token, map[string]any{"question": "What's the latest on her?", "candidateId": mei.Id})
+	assert.Contains(t, away.all, assistant.CatchUpTitle, "away from the editor, as ever")
+}
+
 // A part of a CV pasted into the question fits (up to 4,000 characters), and
 // editingCvId goes only with whose CV it is, in a chat.
 func TestBolaBesideTheCvEditorTakesAPastedPart(t *testing.T) {
