@@ -111,7 +111,7 @@ export function OutlookComposeTools({ data, html, subject, permissions, onInsert
           </select>
         </label>
         {canCreate && <IconButton label="Save as template" icon={<PlusIcon />} className="icon-outline template-icon" pressed={saving} onClick={() => { setSaving(!saving); save.reset(); }} />}
-        {canCreate && <IconLink label="Edit templates" icon={<EditIcon />} href="#/email-templates" />}
+        {(canManage || canCreate) && <IconLink label="Edit templates" icon={<EditIcon />} href="#/email-templates" />}
       </div>
       {canCreate && saving && (
         <div className="outlook-template-save">
