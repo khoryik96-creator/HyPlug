@@ -3,7 +3,7 @@
 // the call sorted in. Its record's tab is marked meanwhile and goes back to
 // it; closing that tab asks first.
 import { useMutation } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +15,6 @@ import { OpenTabs } from "./OpenTabs";
 import { nameTab, openTab, resetTabs } from "./openRecords";
 import { PageSlots } from "./PageSlots";
 import { TYPED, TYPED_EVENT } from "./typedHold";
-import { useDock } from "./useDock";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); forgetPages(); resetTabs(); document.body.className = ""; });
 
@@ -101,16 +100,6 @@ describe("pages kept while their work goes on", () => {
     ask.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Close Aina Lee" }));
     expect(screen.queryByRole("link", { name: /Aina Lee/ })).toBeNull();
-  });
-
-  it("draws no docked assistant over the page shown from a page kept behind it", () => {
-    localStorage.setItem("hiringplug.dock.assistant", "right");
-    function Dock({ hidden }: { hidden: boolean }) { useDock("assistant", hidden); return null; }
-    const view = render(<Dock hidden />);
-    expect(document.body.classList.contains("dock-right")).toBe(false);
-    view.rerender(<Dock hidden={false} />);
-    expect(document.body.classList.contains("dock-right")).toBe(true);
-    localStorage.removeItem("hiringplug.dock.assistant");
   });
 });
 

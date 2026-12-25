@@ -225,7 +225,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
       {
         heading: "What the AI does",
         points: [
-          "The AI assistant (a tab on candidate and job pages, and beside a screening call) answers questions about the record, and anything else you ask (a skill, a company, what to ask).",
+          "Bola is the AI assistant: with a candidate or a job open, ask it about them, or anything else (a skill, a company, what to ask). Catch me up and Gaps and red flags are above its box (see Ask Bola).",
           "Answers never say which AI wrote them: the provider is named only in Settings › AI provider.",
           "Each candidate on a job gets a fit score with reasons quoting the job and the CV.",
           "AI search ranks candidates against a JD, and \"Make formatted CV\" lays a CV out in your template.",

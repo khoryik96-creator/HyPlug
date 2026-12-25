@@ -93,15 +93,6 @@ export const MATCH_VERDICT: Record<Schemas["MatchVerdict"], string> = {
   missing: "Not in the CV",
 };
 
-export const ASSISTANT_KIND: Record<Schemas["AssistantKind"], string> = {
-  summary: "Summary",
-  red_flags: "Gaps and red flags",
-  fit: "Fit for this job",
-  question: "Your question",
-  market_map: "Market insights",
-  catch_up: "Catch me up",
-};
-
 export const CONTACT_STATUS: Record<Schemas["ContactStatus"], string> = {
   active: "Works there",
   left: "Has left",

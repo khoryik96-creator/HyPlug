@@ -10,6 +10,7 @@ import { BolaSearch } from "./BolaSearch";
 import { nameOf, plainSearch } from "./bolaFound";
 import { BolaFeedback } from "./BolaFeedback";
 import { BolaFold } from "./BolaFold";
+import { BolaQuick, catchUpHere, CaughtUp, noAI } from "./BolaQuick";
 import { withNames } from "./bolaNames";
 import { DictateButton } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
@@ -21,8 +22,7 @@ import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, openAsk, pickOpen } from "./bolaOpen";
 import { chatKey, inOrder, newestOf, placeNow } from "./bolaTimeline";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
-import { whatsNewFor } from "./bolaWhatsNew";
-import { asksHowTo } from "../../help/howToAsks";
+import { askBola } from "./bolaAsk";
 import type { BolaSide } from "./bolaSide";
 import { useBolaVoice } from "./bolaVoice";
 import { useFoldOnDoubleClick } from "./foldOnDoubleClick";
@@ -31,7 +31,8 @@ import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
 import { isPastedBlock, PASTE_MAX } from "./benefitsIntent";
 import { pasteHint } from "./benefitsSpot";
 import { useNewestInView } from "./keptInView";
-import { BolaSays, type Found, Opened, speaker } from "./BolaChatParts";
+import { BolaSays, Danced, type Found, Opened, speaker } from "./BolaChatParts";
+import { asksDance } from "./dance/danceAsk";
 import { BolaShowMe, BolaShown } from "./guide/BolaShown";
 import { showAsk } from "./guide/guideAsk";
 import type { Tour } from "./guide/guideTypes";
@@ -61,7 +62,7 @@ export function useBolaChat(enabled: boolean) {
  * words out and Bola asks them (or runs a spoken /find). A record dropped on
  * the ball or the chat (1.225.0) is asked about with its id alone (dropped).
  */
-export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone, droppedFile, onFileDone, onShow }: {
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone, droppedFile, onFileDone, onShow, onDance }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
   onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
   /** 1.249.0: a file dropped on Bola, a client's benefits to read (1.256.0: from any page, and Bola asks first). */
@@ -70,6 +71,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   dropNote?: string | null; onDropDone?: () => void;
   /** 1.266.0: "how do I…?" is shown: the ball flies there (Bola.tsx folds this chat meanwhile). */
   onShow: (tour: Tour) => void;
+  /** 1.268.0: "dance": it does. */
+  onDance: () => void;
 }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: assistantKey, queryFn: async () => unwrap(await api.GET("/v1/assistant")) });
@@ -81,18 +84,19 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const voice = useBolaVoice(chat.data, (id) => { const a = chat.data?.find((x) => x.id === id); return a ? withNames(a.answer ?? "", a.people) : ""; });
   const ask = useMutation({
     mutationFn: async ({ question, about }: { question: string; about?: About }) => {
-      // A dropped record (1.225.0) is the only context; else the page open, read from the address.
-      const candidateId = about ? undefined : onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
-      const onScreen = about ? undefined : onScreenPage(); // 1.224.0: or the job, company or contact ("who is furthest along on this job?")
-      const whatsNew = whatsNewFor(question); // 1.235.0: "what's new on Bola?" takes HyPlug's What's new along
-      const howTo = asksHowTo(question) ? (await import("../../help/howTo")).howToFor(question) : undefined; // 1.242.0: "how do I…?" takes HyPlug's Help along
-      return unwrap(await api.POST("/v1/assistant/answers", {
-        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...about, ...(candidateId ? { candidateId } : {}),
-          ...(onScreen ? { onScreen } : {}), ...(whatsNew ? { whatsNew } : {}), ...(howTo ? { howTo } : {}) },
-      }));
+      // A dropped record (1.225.0) is the only context; else the page open, read from the address:
+      // the candidate on it (1.220.0: "is this candidate a fit?"), or the job, company or contact (1.224.0).
+      const candidateId = onCandidatePage(), onScreen = onScreenPage();
+      return askBola(question.slice(0, 1000), about ?? { ...(candidateId ? { candidateId } : {}), ...(onScreen ? { onScreen } : {}) });
     },
     onSuccess: (a) => { client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]); },
+    onError: (e, { question, about }) => { if (noAI(e) && !about) catchUp(question); }, // from the record itself instead
   });
+  const catchUp = (q: string) => {
+    const about = catchUpHere(q);
+    if (about) setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, caughtUp: about }]);
+    return about !== null;
+  };
   const find = useMutation({
     mutationFn: async (q: string) => ({ q, result: await owlFind(client, q) }),
     onSuccess: ({ q, result }) => {
@@ -160,7 +164,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
 
   const busy = ask.isPending || find.isPending || open.isPending;
   const canShow = (words: string) => showAsk(words, window.location.hash, permissions);
-  const showable = useMemo(() => !enabled && showAsk(text, "#/", permissions) !== null, [enabled, text, permissions]);
+  const showable = useMemo(() => !enabled && (asksDance(text) || catchUpHere(text) !== null || showAsk(text, "#/", permissions) !== null), [enabled, text, permissions]);
   const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null || showable || (!enabled && plainSearch(text) !== null);
   const drop = useBolaDrop(take ?? { onRecord: () => undefined, onRefused: () => undefined });
   const fromDrop = useDroppedAsk(dropped, { known: !!status.data, enabled, busy, done: onDropDone,
@@ -185,14 +189,18 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     const findMatch = (said ? /^\/?(?:slash\s+)?find\b[:,]?\s*(.*?)[.!?]*$/i : /^\/find\b\s*(.*)$/i).exec(q);
     // 1.266.0: a tutorial or a place, before a record of that name is looked for. One that may not be what was asked is left
     // to the AI when it is on, with "Show me" under its answer.
-    const could = findMatch ? null : canShow(q), show = could?.unsure && enabled ? null : could;
-    const o = findMatch || show ? null : openAsk(q);
+    const dance = asksDance(q), could = findMatch || dance ? null : canShow(q), show = could?.unsure && enabled ? null : could;
+    const o = findMatch || dance || show ? null : openAsk(q);
     const plain = findMatch || show || o || enabled ? null : plainSearch(q); // without the AI: a plain search (1.250.0)
     if (findMatch) {
       if (findMatch[1]?.trim()) find.mutate(findMatch[1].trim());
+    } else if (dance) {
+      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, danced: true }]);
+      onDance();
     } else if (show) {
       setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, shown: show }]);
       onShow(show);
+    } else if (!enabled && catchUp(q)) { /* said from the record, without the AI */
     } else if (o) open.mutate({ said: q, o });
     else if (waiting && benefits.reply(waiting, q)) { /* yes, no or a company's name: Bola's card has it */ }
     else if (enabled) { if (!canRead || !benefits.fromTyped(q)) ask.mutate({ question: q }); }
@@ -274,7 +282,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <BolaSays>
               {f.search ? <BolaSearch turn={`find ${String(f.place.turn)}`} spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
                 : f.shown ? <BolaShown tour={f.shown} onAgain={() => { onShow(canShow(f.q) ?? f.shown as Tour); }} onAsk={enabled && !busy ? () => { ask.mutate({ question: f.q }); } : undefined} />
-                : f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
+                : f.danced ? <Danced onAgain={onDance} /> : f.caughtUp ? <CaughtUp about={f.caughtUp} permissions={permissions} /> : f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
                 ? <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>
                 : f.groups.map((g) => (
                   <div key={g.label} className="bola-found"><strong>{g.label}</strong>
@@ -292,6 +300,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <span className="muted">{pasteHint(pasted, permissions.includes("companies:update"))}</span>
             <button type="button" className="link" aria-label="Remove the pasted text" onClick={() => { setPasted(null); }}>×</button></p>
         )}
+        {pasted === null && status.data && <BolaQuick enabled={enabled} busy={busy} onAsk={(q) => { voice.hush(); if (enabled) ask.mutate({ question: q }); else catchUp(q); }} />}
         <div className="bola-pill">
           <textarea ref={box} rows={1} maxLength={1000} aria-label="Ask Bola"
             value={text} onChange={(e) => { setText(e.target.value); }} onKeyDown={keys}

@@ -89,7 +89,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
 			_, outright := AsksToFind(question)
 			about := aboutThem(desk.Read, question) || AsksJobsFor(question)
-			if s.deps.Finder != nil && !exporting && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0)
+			if s.deps.Finder != nil && !exporting && q.Editing == "" && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0); "find the mistakes" beside the CV editor is no search either
 				found, err := s.deps.Finder.Find(ctx, tx, p, question, ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err
@@ -112,6 +112,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				return chat{}, err
 			}
 			out.sections = append(out.sections, contact...)
+			if err := s.catchUpFor(ctx, tx, p, question, &desk, &out); err != nil {
+				return chat{}, err
+			}
 			if s.deps.Clients != nil {
 				h, err := s.deps.Clients.Clients(ctx, tx, p, question)
 				if err != nil {
@@ -224,6 +227,7 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 		if ask.Document == "" && q.Document != "" {
 			ask.Document, ask.DocumentOf = q.Document, q.OnPage
 		}
+		ask.Editing = q.Editing
 	}
 	r, err := s.deps.Reader.Read(ctx, tx, p, ask)
 	if err != nil || len(r.People) == 0 {

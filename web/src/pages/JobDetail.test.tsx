@@ -26,7 +26,7 @@ const farid: Application = {
 const link = { id: "csl_01jbz6w0m0k8q9x2r3s4t5v6w7", jobId: JOB, status: "open", message: null, expiresAt: "2026-12-30T02:00:00Z", revokedAt: null,
   openedAt: null, lastOpenedAt: null, emailedTo: null, createdByName: "Dewi", createdAt: "2026-12-12T02:00:00Z", candidates: [] } as Schemas["ClientShortlist"];
 
-/** The job page's requests: the job, its pipeline (Farid), one client link, the AI assistant off. */
+/** The job page's requests: the job, its pipeline (Farid), one client link, the AI off. */
 function mockApi() {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
     path === "/v1/jobs/{jobId}" ? ok(job)
@@ -42,26 +42,21 @@ const tabNames = () => screen.getAllByRole("tab").map((t) => t.textContent);
 const BASE: Permission[] = ["jobs:read", "pipeline:read", "assistant:use"];
 
 describe("a job's Client links tab", () => {
-  it("sits beside the AI assistant, with the number of links, for those who may share", async () => {
+  it("goes last, with the number of links, for those who may share; there is no AI assistant tab (Bola does it, 1.268.0)", async () => {
     mockApi();
     renderWithClient(<JobDetail id={JOB} permissions={[...BASE, "shortlists:share"]} />);
-    await waitFor(() => { expect(tabNames().slice(-2)).toEqual(["Client links 1", "AI assistant"]); });
+    await waitFor(() => { expect(tabNames().at(-1)).toBe("Client links 1"); });
+    expect(tabNames()).not.toContain("AI assistant");
     expect(screen.queryByRole("region", { name: "Client links" }), "in its tab, not above the tabs").toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Client links 1" }));
     const panel = await screen.findByRole("region", { name: "Client links" });
     expect(await within(panel).findByRole("article", { name: "Link of 12 Dec 2026" })).toBeTruthy();
   });
 
-  it("goes last when the AI assistant is not shown", async () => {
-    mockApi();
-    renderWithClient(<JobDetail id={JOB} permissions={["jobs:read", "shortlists:share"]} />);
-    await waitFor(() => { expect(tabNames().at(-1)).toBe("Client links 1"); });
-  });
-
   it("is not there without permission to share", async () => {
     const get = mockApi();
     renderWithClient(<JobDetail id={JOB} permissions={BASE} />);
-    expect(await screen.findByRole("tab", { name: "AI assistant" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Job ads" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: /Client links/ })).toBeNull();
     expect(get.mock.calls.some((call) => (call as unknown[])[0] === "/v1/jobs/{jobId}/client-shortlists"), "nor asked for").toBe(false);
   });

@@ -9,6 +9,9 @@ writes, the answer comes back with the four parts as headings, in order.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+from ..contracts import AssistantSection
 from ..providers import UNNAMED
 
 # The four parts, in order (the page shows each as a heading).
@@ -44,6 +47,30 @@ TASK_JOB = (
     "Catch me up on this job and its pipeline: where things stand, who we are waiting on, risks, "
     "and the next step."
 )
+
+
+# In Bola's chat (1.268.0) the history comes after this section
+# (CatchUpTitle in bola_catch_up.go).
+CHAT_TITLE = "Catching the recruiter up"
+CHAT_RULE = f"""Under "{CHAT_TITLE}" comes the recent history of one candidate or job: what was noted,
+moved, arranged, answered by the client and left to do. Answer about it only from there, with dates.
+When they ask to be caught up, for the latest or where things stand, answer in exactly these four parts,
+each a heading line on its own, as written here, followed by one to three short bullet points (lines
+starting "- "), at most about 180 words in all (the length rule above does not apply to this):
+{_HEADINGS}
+Where things stand: the latest stage and what happened last. Who we are waiting on: the candidate, the
+client, a colleague or nobody, and for what. Risks: what could go wrong (silence for long, an overdue
+task, a rejection); "None seen" when there are none. Next step: the one thing the recruiter should do
+next.
+When they ask for one thing in it (what a note says, the client's feedback, the next step), answer only
+that, short.
+Every number in what people wrote was taken out ([number]): do not guess it. A kind marked as not read
+is not "none": say the recruiter's role may not see it."""
+
+
+def catching_up(sections: Sequence[AssistantSection]) -> bool:
+    """Whether a chat question came with a record's recent history."""
+    return any(s.title == CHAT_TITLE for s in sections)
 
 
 def system(about_job: bool) -> str:

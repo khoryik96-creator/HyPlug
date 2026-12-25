@@ -358,7 +358,7 @@ details get their own permissions.
 | `intake:create` (Import CVs: from a file, Outlook, WhatsApp and LinkedIn; follow your imports) | ✓ | ✓ | ✓ | ✓ | | |
 | `settings:read` (See dropdowns and fields: the company's own options, call sections and mandatory fields; without it forms and imports use HyPlug's own) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `settings:manage` (change them) | ✓ | ✓ | | | | |
-| `assistant:use` (the AI assistant; it sees only what you may see, never contact details or salary) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `assistant:use` (Bola, the AI assistant; it sees only what you may see, never contact details or salary) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `assistant.lessons:manage` (Settings › Bola: see, approve for everyone and delete what Bola learned from the agency's thumbs and corrections, 1.244.0) | ✓ | | | | | |
 | `matching:read` (fit scores and reasons; the CV quotes in them also need `documents:read`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `interview_prep:read`, `interview_prep:manage` (a job's interview insights: questions asked and the AI's interview prep) | ✓ | ✓ | ✓ | ✓ | | |

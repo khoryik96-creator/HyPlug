@@ -95,7 +95,9 @@
 .cv-editor-body > .cv-editor-page, .cv-editor-body > .office-frame { flex: 1; min-width: 0; }
 .cv-editor-calls { width: 380px; flex: none; overflow: auto; border-left: 1px solid var(--line); padding: 0.9rem 1rem; background: var(--surface); }
 .cv-editor-calls h3 { margin: 0 0 0.6rem; font-size: 1rem; }
-.cv-editor-call-kinds { margin-bottom: 0.75rem; flex-wrap: wrap; }
+.cv-editor-call-kinds { margin-bottom: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.cv-editor-call-kinds button { min-height: 32px; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.85rem; }
+.cv-editor-call-kinds button.chosen { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .cv-editor-call { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; margin-bottom: 0.6rem; background: #fff; }
 .cv-editor-call header { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; margin-bottom: 0.35rem; }
 .cv-editor-call .call-qa { margin: 0; }

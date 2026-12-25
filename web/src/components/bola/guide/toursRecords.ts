@@ -38,8 +38,8 @@ const RECORDS = [
 /** Said of no kind ("how do I change the owner?"): the record open now, else a candidate. */
 const owner = RECORDS.map(([kind, own, , needs], i): WrittenTour => ({
   id: `owner-${kind}`, title: `Change who owns a ${kind}`, on: kind, needs: [needs],
-  words: [["owner", "ownership", "owns", "assign", "reassign", "hand over", "handover", "transfer", "in charge"], [...own, "owner", "ownership"]],
-  not: ["filter", "folder", "to a job", "to the job", "to job", "to jobs", "task", "role", ...RECORDS.flatMap(([, others], k) => (k === i ? [] : [...others]))],
+  words: [["owner", "ownership", "owns", "assign", "reassign", "hand over", "handover", "transfer", "in charge", "assign a recruiter"], [...own, "owner", "ownership"]],
+  not: ["filter", "folder", "candidate to a job", "candidate to the job", "someone to a job", "task", "role", ...RECORDS.flatMap(([, others], k) => (k === i ? [] : [...others]))],
   steps: [{ at: { role: "list", name: `Owner of this ${kind}` }, say: "Choose the teammate who looks after it from now on. It is saved at once.", missing: "I can't see its owner here. Your role may not change it." }],
 }));
 

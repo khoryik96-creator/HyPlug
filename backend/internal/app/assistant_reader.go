@@ -40,7 +40,11 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		referred = nil
 	}
 	var ids []string
-	for _, id := range slices.Concat(ask.Labelled, named, referred, []string{ask.OnPage}) {
+	order := slices.Concat(ask.Labelled, named, referred, []string{ask.OnPage})
+	if ask.Editing != "" { // beside the CV editor: whose CV is open in it comes first, never left out for others named
+		order = append([]string{ask.OnPage}, order...)
+	}
+	for _, id := range order {
 		if id != "" && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
@@ -71,6 +75,9 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		if id == ask.OnPage {
 			r.OnPage = id
 		}
+	}
+	if r.Editing, err = a.editedCV(ctx, tx, ask, r); err != nil {
+		return r, err
 	}
 	if len(r.People) == 0 || !p.Can(api.PermissionJobsRead) {
 		return r, nil
@@ -105,4 +112,21 @@ func (a assistantReader) cvText(ctx context.Context, tx pgx.Tx, ask assistant.Re
 		return "", err
 	}
 	return text, nil
+}
+
+// editedCV is the formatted CV open in the editor beside the chat (1.268.0),
+// as last saved: only one of the candidate open there, whom the user may see,
+// and only for those who may read CVs.
+func (a assistantReader) editedCV(ctx context.Context, tx pgx.Tx, ask assistant.ReadAsk, r assistant.Read) (*assistant.EditedCV, error) {
+	if ask.Editing == "" || r.OnPage == "" || r.NoCV {
+		return nil, nil
+	}
+	owner, source, text, err := a.m.Documents.CVTextOf(ctx, tx, ask.Editing)
+	if database.IsNoRows(err) {
+		return nil, nil
+	}
+	if err != nil || owner != r.OnPage || source != "formatted" {
+		return nil, err
+	}
+	return &assistant.EditedCV{CandidateID: owner, Text: text}, nil
 }

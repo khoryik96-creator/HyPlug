@@ -12,6 +12,7 @@ import { sideOf } from "./bolaThrow";
 import { useBolaThrow } from "./useBolaThrow";
 import { type DropTake, useBolaDrop, useRecordDragging } from "./useBolaDrop";
 import { useBolaNudges } from "./useBolaNudges";
+import { BolaDance } from "./dance/BolaDance";
 import { BolaGuide } from "./guide/BolaGuide";
 import type { Tour } from "./guide/guideTypes";
 import "./bolaLook.css";
@@ -33,6 +34,7 @@ import "./bolaLook.css";
  * Benefits form for the recruiter to review and save, once they say yes and
  * for which company (1.256.0). Asked how to do something (1.266.0), the ball
  * flies out over the page and shows it, step by step, the chat folded meanwhile.
+ * Asked to dance (1.268.0), it does so in the middle of the page, as a disco ball.
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -75,9 +77,10 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   // The bubble shows for unseen nudges it has not gone by itself for: a row leaving, the list's order or a throw does not bring it back.
   const [quiet, setQuiet] = useState<string[]>([]);
   const news = nudge.fresh.filter((k) => !quiet.includes(k));
-  // 1.266.0: a tutorial the ball flies through (each its own, so asking again starts over).
-  const [show, setShow] = useState<{ tour: Tour; nonce: number } | null>(null);
+  // 1.266.0: a tutorial the ball flies through, or its dance (tour null); each its own, so asking again starts over.
+  const [show, setShow] = useState<{ tour: Tour | null; nonce: number } | null>(null);
   const shows = useRef(0);
+  const flyOut = (tour: Tour | null) => { setMin(true); setShow({ tour, nonce: ++shows.current }); };
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
   const close = () => { setOpen(false); setMin(false); setQueue([]); setFileDrop(null); requestAnimationFrame(() => { ball.current?.focus(); }); };
@@ -98,10 +101,11 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       {open && createPortal(
         <BolaChat side={side} permissions={permissions} minimised={min} onMinimise={setMin} onClose={close}
           onSide={(s) => { setSide(s); saveSide(s); }} dropped={head} dropNote={waitingNote} onDropDone={() => { setQueue((q) => q.slice(1)); }} take={take} nudges={nudge.nudges} zone={nudge.zone} droppedFile={fileDrop}
-          onFileDone={() => { setFileDrop(null); }} onShow={(tour) => { setMin(true); setShow({ tour, nonce: ++shows.current }); }} />,
+          onFileDone={() => { setFileDrop(null); }} onShow={flyOut} onDance={() => { flyOut(null); }} />,
         document.body,
       )}
-      {show && <BolaGuide key={show.nonce} tour={show.tour} onEnd={() => { setShow(null); }}
+      {show && !show.tour && <BolaDance key={show.nonce} onEnd={(watched) => { setShow(null); if (watched) setMin(false); }} />}
+      {show?.tour && <BolaGuide key={show.nonce} tour={show.tour} onEnd={() => { setShow(null); }}
         loading={() => client.isFetching({ predicate: (q) => q.state.data === undefined }) > 0} />}
     </>
   );

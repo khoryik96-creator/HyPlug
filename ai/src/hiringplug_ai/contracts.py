@@ -13087,7 +13087,11 @@ class AssistantQuestion(BaseModel):
     subjectId: Annotated[str, Field(max_length=40)]
     kind: AssistantKind
     question: Annotated[
-        str | None, Field(description="Your question (for kind question).", max_length=1000)
+        str | None,
+        Field(
+            description="Your question (for kind question), with a part of a CV pasted into it if you like.",
+            max_length=4000,
+        ),
     ] = None
     page: Annotated[
         AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
@@ -13103,6 +13107,14 @@ class AssistantQuestion(BaseModel):
         str | None,
         Field(
             description="Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV.\n",
+            max_length=40,
+            pattern="^doc_[0-9a-z]+$",
+        ),
+    ] = None
+    editingCvId: Annotated[
+        str | None,
+        Field(
+            description="Bola beside the CV editor (1.268.0, chat only, with candidateId): the formatted CV of that candidate open in the editor. That CV (as last saved), the candidate and their original CV are always read, whatever the question says, and what is written is ready to paste into it. Never with documentId, dropped or page.\n",
             max_length=40,
             pattern="^doc_[0-9a-z]+$",
         ),

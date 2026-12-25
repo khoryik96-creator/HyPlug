@@ -1,0 +1,12 @@
+/* Bola in the panel beside the CV editor (1.268.0): the chat fills the panel under its tabs. */
+.cv-editor-calls.with-bola { display: flex; flex-direction: column; overflow: hidden; padding: 0.9rem 0 0; }
+.cv-editor-calls.with-bola > h3, .cv-editor-calls.with-bola > .cv-editor-call-kinds { margin-inline: 1rem; }
+.cv-editor-calls.with-bola > h3 { display: flex; align-items: center; gap: 0.45rem; }
+.bola-beside { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.bola-beside[hidden] { display: none; }
+.bola-beside .bola-note p { margin: 0 0 0.5rem; }
+.bola-beside .bola-note p:last-child { margin: 0; }
+.bola-starts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.bola-msg.bola .bola-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: 0.45rem; }
+.bola-msg.bola .bola-copy p { flex-basis: 100%; margin: 0; }
+@media (max-width: 1000px) { .cv-editor-calls.with-bola { height: 60vh; max-height: 60vh; } }

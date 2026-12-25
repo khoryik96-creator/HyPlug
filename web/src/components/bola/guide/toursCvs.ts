@@ -37,7 +37,7 @@ export const CV_TOURS: readonly WrittenTour[] = [
   {
     id: "upload-cv", title: "Add candidates from CVs", on: "#/candidates", needs: ["intake:create"],
     words: [["upload", "import", "add", "drop", "create", "new", "tambah"], [...CV, "candidate", "candidates", "calon"]],
-    not: ["job", "folder", "tag", "tags", "skill", "skills", "company", "contact", "note", "shortlist", "existing", "phone", "number", "photo", "picture", "salary", "address", "language", "certification", "reference", "interview", "template", "status", "owner", "spreadsheet", "excel", "csv", "linkedin", "file", "files", "document", "main"],
+    not: ["job", "folder", "tag", "tags", "skill", "skills", "company", "contact", "note", "bullet", "bullets", "bullet points", "shortlist", "existing", "phone", "number", "photo", "picture", "salary", "address", "language", "certification", "reference", "interview", "template", "status", "owner", "spreadsheet", "excel", "csv", "linkedin", "file", "files", "document", "main"],
     steps: [{ at: { role: "box", name: "Drop CVs anywhere to upload" }, say: "Drop CVs anywhere on this page, or press here to pick files. Each CV becomes a candidate, filled in from it." }],
   },
   {
@@ -51,7 +51,7 @@ export const CV_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "edit-cv", title: "Edit a formatted CV", on: "candidate", needs: ["cvformats:create", "documents:read"],
-    words: [["edit", "change", "update", "correct", "fix", "tukar"], [...CV, "formatted cv"]], not: ["template", "templates", "align", "alignment", "logo", "look", "blind", "main", "existing", "email", "owner"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar", "bullet", "bullets", "bullet points", "font", "bold", "put the", "put their"], [...CV, "formatted cv"]], not: ["template", "templates", "align", "alignment", "logo", "look", "blind", "main", "existing", "email", "owner"],
     steps: [
       { at: { role: "tab", name: "CV & files" }, press: true, say: "Their CVs are under CV & files." },
       { at: { role: "button", name: "*Formatted CV*", near: ".cv-library" }, press: true, maybe: true, say: "I pick the formatted one in the list." },

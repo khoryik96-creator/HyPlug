@@ -265,8 +265,8 @@ not searchable (C++ is C, .NET is NET).
 neat row of icons above the card: for a candidate email, screening call,
 update call, reference check, edit profile; for a contact verify email, email, edit; for a
 company or job, edit; and, set apart, delete. Each is named in a tooltip on
-hover or keyboard focus (and for screen readers). The AI assistant is a tab
-of its own on candidate and job pages.
+hover or keyboard focus (and for screen readers). There is no AI assistant tab
+(until 1.268.0): Bola catches you up on the record open (3.5).
 
 **Each candidate's initials** sit in a disc of their status's colours
 (Looking out, Passive, Placed, Not looking; grey when not set), as on their
@@ -1139,22 +1139,22 @@ joined into one. The AI is also told to keep the structure exactly and to use
 "[Company]" only for an organisation or brand, never ordinary words or tax
 terms (GST, TDS, TCS).
 
-## 3.5 AI assistant sidebar ✅ (off until an AI provider is set up)
+## 3.5 AI assistant ✅ (off until an AI provider is set up)
 
-A panel on candidate and job pages (on a candidate's page its own tab,
-**AI assistant**, beside Email; docked, it stays on the right whatever tab is
-open): **Catch me up** (in place of Summary since 1.189.0, below), **Gaps and red flags** (on a job's page **Gaps to ask the client**: the AI is told it is reading a job, not a candidate), and your own questions. On a candidate's page, "About" switches to one of their
-jobs for **Fit for this job** ("how well does this candidate fit?").
-Answers come back in a few seconds and are kept, newest first; each person
-sees only their own. Each answer is a card; long ones past the newest are
-folded (**Show all**). **Dock right** moves the assistant to a panel on the
-right of the screen that stays put while you scroll (the page makes room for
-it; drag its edge to make it wider or narrower), **–** tucks it away as a tab
-on the right edge, and **Back in the page** returns it. The choice and width
-are remembered on that browser, on every page with the assistant (on a phone
-the panel takes the whole width).
+Until 1.268.0 candidate and job pages had an **AI assistant** tab, which could
+be docked, and a screening call had it under the CV. The owner: "remove ai
+assistant tab since we have bola already". Bola does it now: with a
+candidate's or a job's page open (their screening, update or reference call
+too), two buttons stand above Bola's box
+(`web/src/components/bola/BolaQuick.tsx`): **Catch me up** and **Gaps and red
+flags** (on a job **Gaps to ask the client**). Any other question about the
+record is typed there ("is she a fit for the auditor job?"). Answers given in
+the tab before 1.268.0 are still in the database, but no page lists them; the
+API (`/v1/assistant/answers` with a candidate or a job) is as it was.
 
-- **Catch me up** (1.189.0, approved from the product review). It reads the
+- **Catch me up** (1.189.0, approved from the product review; in Bola's chat
+  since 1.268.0: the button, or "catch me up", "bring me up to speed on Dana
+  Lim", "where are we with this job?", read in `bola_catch_up.go`). It reads the
   candidate's or the job's last 90 days that are not sensitive, as far as
   your permissions go: notes and call notes not marked sensitive (never a
   call's transcript; with `notes:read`), interviews with the feedback you may
@@ -1175,9 +1175,8 @@ the panel takes the whole width).
   "Candidate 2" (two who share a surname keep their own numbers). What you
   may not see is told to the AI as not read, never as none (a sourcer is not
   told the client gave no answer). It is
-  queued like every assistant answer (`assistant.ask`, kind `catch_up`) and
-  kept with the answers. With the AI off (no provider) or this month's
-  allowance used, **Catch me up** fills the same four parts from the record
+  queued like every question to Bola (`assistant.ask`) and kept in the chat. With the AI off (no provider) or this month's
+  allowance used, **Catch me up**, pressed or typed, fills the same four parts from the record
   without the AI (`GET /v1/assistant/catch-up`): the latest stage move of
   each application, the last contact (its kind and day, never its words),
   the next interview, the client's latest answers and the open tasks, with
@@ -1522,9 +1521,12 @@ too. Bola opens pages, tabs, menus and forms by itself; **what sends, saves,
 formats or deletes it only points at** (a test holds the tutorials to it, and
 `pressable` in `findTarget.ts` refuses any button that sends a form: "Add job"
 opens the form, and in the open form another "Add job" makes the job).
-Two kinds: 88 **written tutorials** (`toursCvs.ts`: a CV and files;
-`toursCandidates.ts`: a candidate's page; `toursFind.ts`: search, filters, AI
-search, imports, activity, reports, the bell; `toursRecords.ts`: what several
+Two kinds: 158 **written tutorials** (`toursCvs.ts`: a CV and files;
+`toursCandidates.ts`: a candidate's page; `toursCalls.ts`: calls, recordings
+and notes; `toursFields.ts`: each detail of a candidate, company or contact
+("how do I change industry tagging"); `toursFind.ts`: search, the three ways to
+source (Boolean, by meaning, AI search), filters, imports, activity, reports,
+the bell; `toursMore.ts`: many at once, scoring, leads, placements; `toursRecords.ts`: what several
 lists or records have alike, made once for each: notes, owner, export, merge,
 columns; `toursWork.ts`: jobs, clients, contacts, the calendar, claims, leads,
 the team), and **the way to any page or part of Settings** (`places.ts`), read
@@ -1540,6 +1542,28 @@ Bola*), and an AI answer to a how-to question has a *Show me* button for its
 Help topic's page. Advice ("how do I convince a candidate…") is never taken for
 a tutorial. With reduced motion set there is no flight and no sparkle, only the
 light and the words. A page that must stay (a call being recorded) asks first.
+Bola **dances** (1.268.0, asked by the owner): "dance", "do a trick" or "turn
+into a disco ball", when that is all the message says (`dance/danceAsk.ts`), and
+the ball flies to the middle of the page, becomes a disco ball for ten seconds
+with its lights going round the page, and flies home. Read in the browser, so
+it asks nobody and works without the AI. No sound, nothing flashes, and with
+reduced motion set the ball hangs there still. A press anywhere does what it
+always does and ends the dance; Escape too.
+
+Bola **helps with the CV you are editing** (1.268.0, asked by the owner: "Beside
+call summary tab can I add another tab which is bola"): the panel beside a
+formatted CV (Call notes) has a **Bola** tab, on the page editor and the
+Word-like one (`BolaBeside.tsx`). It is the same chat, but every question there
+is about that CV whatever its words (`editingCvId`): Bola reads the formatted CV
+as last saved, the candidate's newest original CV and their profile, without
+names, contact details or money (`bola_editing.go`; a CV that is not this
+candidate's, or that the person may not see, is refused). A question may be
+4,000 characters, for a part of the CV pasted in (`00356`). It answers with the
+words to put in, not talk about them, and **Copy** takes them without dashes or
+stars; where an amount was hidden it says to put it back. Nothing is written
+into the CV by itself. Three buttons start it: Write a profile summary, Find the
+mistakes, What is missing?
+
 Bola **reads a candidate** (1.220.0): "is Dana Lim a fit for the DevOps
 Engineer job?", "what are Candidate 2's gaps?", or "is this candidate any
 good?" with their page (or their screening call) open. The candidates a
@@ -2984,8 +3008,8 @@ the ad you are viewing, and AI-suggested titles.
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its
   JDs), **Job ads**, **Market map**, **Budget & retainer**, **Interview
-  insights**, **Client links** (with its number of links; 1.202.0) and
-  **AI assistant**. The ads panel folds away, and each ad is a card (title, status, facts and
+  insights** and **Client links** (with its number of links; 1.202.0).
+  The ads panel folds away, and each ad is a card (title, status, facts and
   its buttons) that opens to its versions, side by side or one at a time; the
   newest is open, older ones folded.
 - **Blind ads** ✅: every ad is shown in two columns, as written and blind.
@@ -3477,7 +3501,9 @@ the ad you are viewing, and AI-suggested titles.
   job's pipeline has two views (a switch, remembered in the browser):
   **Steps**, the stages as a funnel (each flags how many have waited 7+ days;
   it opens where most wait) with that stage's people below, longest waiting
-  first, each with the button for the usual next step (Screen, Submit to
+  first, each with **Rejected** (1.268.0, asked by the owner: "create a rejected
+  button to the left of interview button": one press, no reason asked, with
+  **Undo** above the list), the button for the usual next step (Screen, Submit to
   client, Interview, Offer, Placed) and a "Move to" menu (whose "Take off this job…" removes a person added by
   mistake, unless they already have an interview, offer, placement or client
   link on it); and the **Board**, a
@@ -3629,8 +3655,8 @@ answers on a page of their own (module `shortlists`, permission
   which stays) and clears a rejection's reason, and the client can answer
   again. After 30 minutes an approval or rejection stands
   (`SHORTLIST_ANSWER_FINAL`: the page says to contact the recruiter).
-- **What the recruiter sees** (the **Client links** tab on the job, beside
-  AI assistant, with the number of links on it; 1.202.0): each link's status
+- **What the recruiter sees** (the **Client links** tab on the job, last,
+  with the number of links on it; 1.202.0): each link's status
   (open, expired, revoked), whether and when the client opened it, and each
   candidate's answer and comment (how many have a question, and "changed
   their answer: was …" after Change my answer). **Revoke** stops a link at
@@ -4039,8 +4065,8 @@ log.
 ✅ **Screening call** (candidate page: *Screening call*): the candidate's CV
 on one side (the newest one they sent; PDFs as they are, Word files as text;
 any version can be picked) and the call on the other, so the CV stays in view
-while you take notes, with the **AI assistant** underneath (or docked to the right of the screen) for
-prompting (summary, questions to ask). One *Save the call* updates the
+while you take notes. For questions to ask, open **Bola**: it knows whose call
+it is (1.268.0; an AI assistant panel stood under the CV before). One *Save the call* updates the
 profile with what was asked: **salary and currency** (current and expected;
 needs `candidates.compensation:update`), **notice period** (the company's
 list, as buttons, wrapping onto two rows; *Not known* clears it),

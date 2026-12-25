@@ -14927,7 +14927,7 @@ components:
         subjectType: {$ref: '#/components/schemas/AssistantSubjectType'}
         subjectId: {type: string, maxLength: 40}
         kind: {$ref: '#/components/schemas/AssistantKind'}
-        question: {type: string, maxLength: 1000, description: "Your question (for kind question)."}
+        question: {type: string, maxLength: 4000, description: "Your question (for kind question), with a part of a CV pasted into it if you like."}
         page:
           allOf: [{$ref: '#/components/schemas/AssistantPage'}]
           description: "Owl's Read page (chat only): what the page in front shows."
@@ -14943,6 +14943,13 @@ components:
           pattern: '^doc_[0-9a-z]+$'
           description: >
             Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV.
+
+        editingCvId:
+          type: string
+          maxLength: 40
+          pattern: '^doc_[0-9a-z]+$'
+          description: >
+            Bola beside the CV editor (1.268.0, chat only, with candidateId): the formatted CV of that candidate open in the editor. That CV (as last saved), the candidate and their original CV are always read, whatever the question says, and what is written is ready to paste into it. Never with documentId, dropped or page.
 
         onScreen:
           allOf: [{$ref: '#/components/schemas/AssistantOnScreen'}]

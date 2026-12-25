@@ -6,6 +6,7 @@ import type { OwlFound } from "../owl/owlAsks";
 import { BolaOrb } from "./BolaBall";
 import type { BolaSearchSpec } from "./bolaFound";
 import type { OpenHit } from "./bolaOpen";
+import type { RecordOpen } from "./BolaQuick";
 import type { Place } from "./bolaTimeline";
 import type { Tour } from "./guide/guideTypes";
 import { useKeptInView } from "./keptInView";
@@ -15,7 +16,9 @@ export type Found = { id: string; place: Place; q: string; groups: OwlFound[]; s
   /** 1.250.0: without the AI, "search data engineer snowflake" as a plain search of those words. */
   search?: BolaSearchSpec;
   /** 1.266.0: what Bola showed (a tutorial, or the way to a page), in words. */
-  shown?: Tour };
+  shown?: Tour;
+  /** 1.268.0: asked to dance; asked to be caught up on a record, with no AI. */
+  danced?: true; caughtUp?: RecordOpen };
 
 /** A speaker, with sound waves when answers are read aloud, crossed out when not. */
 export function speaker(on: boolean) {
@@ -40,6 +43,11 @@ export function Opened({ f }: { f: Found }) {
       <ul>{f.choices.map((h) => <li key={h.url}>{where(h)}</li>)}</ul>
     </div>
   );
+}
+
+/** Said once Bola has danced. */
+export function Danced({ onAgain }: { onAgain: () => void }) {
+  return <p className="row">Ta-da! That is my disco ball. <button type="button" className="small-button" onClick={onAgain}>Dance again</button></p>;
 }
 
 /** One of Bola's answers, with its little orb beside it; keep: its end stays in view as it grows. */

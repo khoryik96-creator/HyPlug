@@ -15,7 +15,7 @@ describe("what a question asks to be shown", () => {
     ["how do i search", "search"], ["how to open calendar", "place #/calendar"], ["how do I edit a candidate", "edit-candidate"],
     ["How can I justify the paragraphs in a CV?", "align-cv"], ["how do I hide the name on a resume", "blind-cv"],
     ["how do I format a CV?", "format-cv"], ["how do i send an email to a candidate", "email-candidate"],
-    ["how do I reject a candidate?", "move-candidate"], ["how to move someone to the next stage", "move-candidate"],
+    ["how to move someone to the next stage", "move-candidate"],
     ["how do I add a candidate to a job", "add-to-job"], ["how do I add a job?", "add-job"], ["how do I create a new job order", "add-job"],
     ["how do i upload cvs", "upload-cv"], ["how do I add a new client", "add-company"], ["how do I add a contact", "add-contact"],
     ["how do I add an appointment in the calendar", "appointment"], ["how to change status of candidate", "candidate-status"],
@@ -62,12 +62,27 @@ describe("what a question asks to be shown", () => {
     ["how do I change the owner of a job", "owner-job"], ["how do I assign a job to another recruiter", "owner-job"], ["how do I assign a candidate to a job", "add-to-job"], ["how do I transfer a client to my colleague", "owner-company"],
     ["how do I add a note to a job", "note-job"], ["how do I add a note on a company", "note-company"], ["how do I write a note for a contact", "note-contact"], ["how do I tag my colleague in a note", "tag-teammate"],
     ["how do I filter candidates by notice period", "filters"], ["how do I sort candidates", "columns-candidates"], ["how do I use AI search", "ai-search"], ["how do I match candidates to a JD", "ai-search"],
+    // 1.268.0: the owner's "how to source on ats" and "how to upload benefits".
+    ["how to source on ats", "source"], ["how do I source candidates?", "source"], ["how do I source for a job", "source"], ["what are the ways of sourcing", undefined], ["show me how to do sourcing", "source"], ["how to headhunt", "source"],
+    ["how do I source a candidate from LinkedIn", "linkedin"], ["how do I filter by source", "filters"],
+    ["how to upload benefits", "benefits"], ["how do I upload a client's benefits document", "benefits"], ["how do I add benefits", "benefits"], ["how do I edit the benefits template", "place #/settings/lists#company-benefits-template"],
     ["how do I find candidates for a job", "possible"], ["how do I import candidates from excel", "import-sheet"], ["how do I import a spreadsheet", "import-sheet"], ["how do I add a candidate from LinkedIn", "linkedin"],
     ["how do I see my activity", "my-activity"], ["how do I check my calls", "my-activity"], ["how do I export reports", "export-reports"], ["how do I export placements", "export-placements"],
     ["how do I follow up a lead", "leads-today"], ["how do I see my notifications", "bell"], ["how do I see what's new", "whats-new"], ["how do I email a contact", "email-contact"], ["how do I set the fee of a client", "terms"],
     ["how do I change the stages of a job", "job-stages"], ["how do I change a candidate's stage", "move-candidate"], ["how do I approve claims", "approve-claims"],
     ["how do I set a reminder to call someone back", "reminder"], ["how do I move a candidate to offer", "move-candidate"], ["how do I upload a job description", "add-job"], ["how do I add a job from an old spreadsheet", "add-job"],
     ["how do I turn off notifications", "place #/account#notifications"], ["how do I set my booking hours", "place #/account#booking-hours"],
+    // 1.268.0: "for bola tutorial still alot missing. Like how do I change industry tagging, making calls update calls reference check etc".
+    ["how do I change industry tagging", "field-industry"], ["how do I change a company's industry", "company-fields"], ["how to edit industry list", "place #/industries"], ["how do I change specialization", "field-specialization"],
+    ["how do I make a call", "calls"], ["how to make calls", "calls"], ["how do I log a call", "calls"], ["how do I record a call", "record-call"], ["how to do update calls", "update-call"], ["how do I do an update call", "update-call"],
+    ["how to do reference checks", "reference-check"], ["how do I add a referee", "reference-check"], ["how do I do a screening call", "screening-call"], ["how do I get a call summary", "call-summary"], ["how do I call a client", "contact-call"],
+    ["how do I change the notice period", "field-notice"], ["how do I change a phone number", "field-phone"], ["how do I change nationality", "field-nationality"], ["how do I mark a candidate as not looking", "candidate-status"],
+    ["how do I reject a candidate", "reject-candidate"], ["how do I bulk reject candidates", "move-many"], ["how do I undo a rejection", "undo-reject"], ["how do I withdraw a candidate", "move-candidate"],
+    ["how do I add a pipeline stage", "place #/settings/stages"], ["how do I submit a candidate", "email-client"], ["how do I share a cv", "email-client"], ["how do I send a mass email", "many-candidates"],
+    ["how do I reply to an email", "email-reply"], ["how do I schedule an email", "email-later"], ["how do I attach a file to an email", "email-later"], ["how do I send an email", "email-new"],
+    ["how do I add bullets in a cv", "edit-cv"], ["how do I change the font of a cv", "edit-cv"], ["how do I catch up on a candidate", "catch-up"], ["how do I do a boolean search", "source"], ["how do I change a candidate's current company", "field-employer"], ["how do I add a task", "reminder"],
+    ["how do I talk to Bola", "bola"], ["how do I move bola", "bola"], ["how do I turn off bola", "bola"], ["how do I teach bola", "bola"], ["how do I assign a recruiter to a job", "owner-job"], ["how do I see the leaderboard", "place #/reports"],
+    ["how do I upload our logo", "place #/cv-templates"], ["how do I turn on two factor", "place #/account#two-step-sign-in"], ["how do I set up AI", "place #/ai-provider"], ["how do I see reports", "place #/reports"], ["how do I sync my calendar", "place #/email-connection"],
   ])("also %s: %s", (q, wanted) => { expect(id(q)).toBe(wanted); });
 
   it("takes the page open now when the question names none", () => {

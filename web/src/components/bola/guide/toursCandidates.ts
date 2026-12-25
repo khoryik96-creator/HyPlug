@@ -43,7 +43,7 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "screening-call", title: "Do a screening call", on: "candidate", needs: ["notes:create"],
-    words: [["screening", "screen", "call"], ["do", "make", "start", "log", "record", "candidate", "candidates", "calon", "someone", "screening"]], not: ["contact", "client", "company", "bd", "business development", "template", "question", "questions", "delete", "sound", "microphone", "target", "report", "update call", "follow up call", "check in call", "catch up call", "reference", "internal", "many", "my calls", "reminder", "remind"],
+    words: [["screening", "screenings", "screen", "screening call", "screening calls"], ["do", "make", "start", "log", "record", "candidate", "candidates", "calon", "someone", "screening", "screenings", "screen"]], not: ["contact", "client", "company", "bd", "business development", "template", "question", "questions", "delete", "sound", "microphone", "target", "report", "update call", "reference", "internal", "many", "my calls", "reminder", "remind", "edit", "change", "summary", "transcript", "transcribe", "stage"],
     steps: [
       { at: { role: "link", name: "Screening call" }, press: true, into: "screening", say: "Screening call opens the call page, with their CV beside your notes." },
       { at: { role: "button", name: "Record call" }, maybe: true, say: "Record call listens and writes the notes for you. Or type them yourself as you talk." },
@@ -51,8 +51,12 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "reference-check", title: "Do a reference check", on: "candidate", needs: ["notes:create"],
-    words: [["reference", "references", "referee"], ["check", "do", "make", "start", "candidate", "add", "call"]],
-    steps: [{ at: { role: "link", name: "Reference check" }, say: "Reference check opens a page with the questions to ask their referee." }],
+    words: [["reference", "references", "referee", "referees"], ["check", "checks", "do", "make", "start", "candidate", "add", "call", "calls", "upload", "record"]],
+    steps: [
+      { at: { role: "link", name: "Reference check" }, press: true, into: "reference-check", say: "Reference check opens a page of its own for the call to their referee." },
+      { at: { role: "button", name: "Upload a file instead" }, maybe: true, say: "Did the referee fill in a form? Upload it here, and the answers go into the boxes." },
+      { at: { role: "box", name: "Referee" }, maybe: true, say: "Who the referee is goes here. Under it is each question to ask." },
+      { at: { role: "button", name: "Save the reference check" }, say: "Save keeps it under Activity, and as a file with their CVs." }],
   },
   {
     id: "folders", title: "Keep candidates in a folder", on: "#/candidates", needs: ["folders:use"],
@@ -103,7 +107,7 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "email-client", title: "Send a client a candidate's CV", on: "candidate", needs: ["emails:send"],
-    words: [["email", "mail", "send", "submit", "emel", "hantar"], ["client", "clients", "hiring manager"], [...CV, "candidate", "candidates", "profile", "shortlist"]], not: ["link", "template"],
+    words: [["email", "mail", "send", "submit", "share", "emel", "hantar"], ["client", "clients", "hiring manager", "submit", "share"], [...CV, "candidate", "candidates", "profile", "shortlist"]], not: ["link", "template"],
     steps: [
       { at: { role: "tab", name: "Jobs" }, press: true, say: "Start from the job you send them for: it is under Jobs." },
       { at: { role: "button", name: "Email client" }, say: "Email client writes to the job's contact, with their CV attached and their details in a table. You check it and press Send.",
@@ -111,7 +115,7 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "reminder", title: "Set a reminder", on: "candidate", needs: ["notes:create"],
-    words: [["reminder", "reminders", "remind", "peringatan"], ["set", "add", "create", "make", "me", "candidate", "get"]], not: ["interview"],
+    words: [["reminder", "reminders", "remind", "peringatan", "task", "a follow up"], ["set", "add", "create", "make", "me", "candidate", "get", "write"]], not: ["interview", "assign", "lead", "leads", "automation", "automations", "follow up call", "follow up calls"],
     steps: [
       { at: { role: "tab", name: "Activity" }, press: true, say: "Reminders are written as notes, under Activity." },
       { at: { role: "box", name: "Note" }, say: "Type /date and pick a day: you are reminded then, and it goes on your calendar." },
@@ -119,15 +123,18 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "update-call", title: "Do an update call with a candidate", on: "candidate", needs: ["notes:create"],
-    words: [["update call", "check in call", "follow up call", "catch up call"]], not: ["contact", "client", "company"],
+    words: [["update call", "update calls", "check in call", "check in calls", "follow up call", "follow up calls", "catch up call", "catch up calls", "call back"]], not: ["contact", "client", "company"],
     steps: [
       { at: { role: "link", name: "Update call" }, press: true, into: "update-call", say: "Update call opens the call page, with what you know of them filled in." },
       { at: { role: "button", name: "Record call" }, maybe: true, say: "Record call listens and writes the notes for you. Or type them yourself as you talk." },
       { at: { role: "button", name: "Save*" }, say: "Change what you hear, such as their notice period or salary, and press Save. Only what you changed goes on their profile." }],
   },
   {
-    id: "internal-interview", title: "Do an internal interview", on: "candidate", needs: ["notes:create"], words: [["internal interview", "internal interviews"]],
-    steps: [{ at: { role: "link", name: "Internal interview" }, say: "Internal interview opens a page for your own interview of them, with their CV beside your notes." }],
+    id: "internal-interview", title: "Do an internal interview", on: "candidate", needs: ["notes:create"], words: [["internal interview", "internal interviews", "interview a candidate myself"]],
+    steps: [
+      { at: { role: "link", name: "Internal interview" }, press: true, into: "internal-interview", say: "Internal interview opens a page for your own interview of them, with their CV beside your notes." },
+      { at: { role: "box", name: "Add the colleagues who joined" }, maybe: true, say: "Add the colleagues who joined: it counts for each of them." },
+      { at: { role: "button", name: "Save the internal interview" }, say: "Write as you talk, or press Record call. Then save it here." }],
   },
   {
     id: "work-rights", title: "Set a candidate's work rights", on: "candidate", needs: ["candidates:update"],

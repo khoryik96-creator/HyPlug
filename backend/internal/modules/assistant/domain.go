@@ -66,6 +66,7 @@ type Question struct {
 	OnPage                       string          // Bola (1.220.0): the candidate whose page is open in HyPlug (a chat only)
 	Screen                       *Screen         // Bola (1.224.0): the job, company or contact whose page is open (a chat only)
 	Document                     string          // Bola (1.225.0): a CV of OnPage dropped on it, read instead of their newest (a chat only)
+	Editing                      string          // Bola beside the CV editor (1.268.0): the formatted CV of OnPage open in it (a chat only)
 	WhatsNew                     []WhatsNewEntry // Bola (1.235.0): HyPlug's What's new, newest first, when the question asks (a chat in HyPlug only)
 	Dropped                      bool            // Bola: OnPage/Document/Screen is a record dropped on it, not the page open (a chat in HyPlug only)
 	HowTo                        []HowToTopic    // Bola and Owl (1.242.0): the Help topics a how-to question matches, best first (a chat only)

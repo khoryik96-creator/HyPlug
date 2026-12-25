@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle catch me up speed gaps red flags dance disco trick edit formatted cv beside",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -96,12 +96,34 @@ const BOLA: HelpTopic = {
         "Ask \"how do I…\", \"where is…\" or \"open the calendar\", typed or spoken. The ball flies over the page, sparkles behind it, to each button in turn and says what it is. It works without the AI.",
         "Bola opens pages, tabs and forms by itself. Send, Save, Delete and Format it only points at: those are yours to press. Next goes on, or just press what it shows; Stop or Escape ends it.",
         "Step by step, for CVs: blind one, line up its paragraphs, format, edit, compare, add one to someone you already have, download and delete.",
-        "For candidates: search, filters, AI search, from LinkedIn or a spreadsheet, edit, status, salary, work rights, tags, notes, reminders, screening, update and internal calls, reference checks, email, booking links, WhatsApp, interviews and their feedback, offers, placements, folders, duplicates and export.",
-        "For the rest: add, edit, close and advertise a job, its stages, who fits it, move or reject on it, client links, companies, their fees and benefits, contacts, HR people, who owns what, the calendar, claims, inviting a teammate, leads, your activity and the bell. It shows the way to every page and every part of Settings too.",
+        "For candidates: search, the three ways to source (Boolean, by meaning, AI search), filters, from LinkedIn or a spreadsheet, edit, each detail on its own (industry, specialization, job title, notice period, phone and more), status, salary, work rights, tags, notes, reminders, screening, update and internal calls, reference checks, email, booking links, WhatsApp, interviews and their feedback, offers, placements, folders, duplicates and export.",
+        "For calls: make, record and log one, update calls, reference checks, screening, a call with a client, and reading a call's summary. For the rest: add, edit, close and advertise a job, its stages, who fits it, move or reject on it, client links, companies, their fees, their benefits (dropped as a file, pasted, or through Bola), contacts, HR people, who owns what, the calendar, claims, inviting a teammate, leads, your activity and the bell. It shows the way to every page and every part of Settings too.",
         "For something on a candidate or a job, it uses the one you have open, or waits for you to open one. Say \"show me around\" for a walk along the top bar.",
         "When it is not sure a tutorial is what you asked for, the AI answers first, when it is on, and Show me under the answer has the tutorial.",
         "The steps stay in the chat: Show me again, or Not this? Ask Bola for an answer in words. Under an answer to a how-to question, Show me takes you there.",
       ],
+    },
+    {
+      heading: "Catch me up on a candidate or a job",
+      points: [
+        "With a candidate's or a job's page open, Catch me up stands above Bola's box: where things stand, who we are waiting on, the risks and the next step, from the last 90 days. Typing \"catch me up on\" and a name does the same from any page.",
+        "Gaps and red flags, beside it, says what to ask the candidate about; on a job it is Gaps to ask the client.",
+        "Bola reads only what you may see, never sensitive notes, salaries, names or contact details. With the AI off, Catch me up still works, from the record alone.",
+        "There is no AI assistant tab on those pages any more: this is where it went.",
+      ],
+    },
+    {
+      heading: "Bola beside the CV you are editing",
+      needs: ["cvformats:create"],
+      points: [
+        "Editing a formatted CV, press Bola in the panel on the right (Call notes). It reads this CV as you last saved it, and their original CV.",
+        "Press Write a profile summary, Find the mistakes or What is missing?, or paste a part of the CV and say what you want done with it. Copy takes the answer, ready to paste into the CV.",
+        "Money is hidden from Bola: where its answer says [amount removed], put the amount back yourself. It writes nothing into the CV by itself.",
+      ],
+    },
+    {
+      heading: "Bola dances",
+      points: ["Say \"dance\": Bola flies to the middle of the page and turns into a disco ball for a few seconds. There is no sound. Press anywhere, or Escape, to stop it."],
     },
   ],
 };

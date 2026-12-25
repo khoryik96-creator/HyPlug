@@ -132,7 +132,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
         {kept && <p className="small cv-editor-note office-kept-note" role="note">{keptNote(kept)}</p>}
         <div className="cv-editor-body">
           <div className="office-frame"><div id={id} ref={frame} /></div>
-          {notesShown && <CallNotesAside candidateId={doc.candidateId} />}
+          {notesShown && <CallNotesAside candidateId={doc.candidateId} cvId={doc.id} />}
         </div>
       </section>
     </div>

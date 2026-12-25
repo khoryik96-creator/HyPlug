@@ -16,6 +16,7 @@ import { hashParam } from "../hashQuery";
 import { FitBadge, FitReasons, ScoreJobFit, useJobMatches } from "./Fit";
 import { AddCandidate, FoldedLines, longestFirst, PipelineSteps, usePipelineView, useUpcoming } from "./PipelineViews";
 import { useInterviewDates } from "./InterviewDatePrompt";
+import { useRejectNow } from "./RejectNow";
 import { needsDetails, StagePrompt } from "./StagePrompt";
 import { type Column, columnOf, columnsFor, STANDARD, useJobStages } from "./stages/columns";
 import { JobStagesControl } from "./stages/JobStagesControl";
@@ -116,6 +117,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
     if (plain.length > 0) moveMany.mutate(plain);
   };
   const askingNow = asking[0];
+  const rejecting = useRejectNow(move, columns, apps, (id) => { setPicked((cur) => cur.filter((x) => x !== id)); });
   const [emailing, setEmailing] = useState<Application | null>(null);
   const moveError = move.error ?? moveMany.error;
   const stale = moveError instanceof ApiError && moveError.code === "CONFLICT_STALE_VERSION";
@@ -249,7 +251,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
         )}
       </ErrorMessage>
       {view === "steps" && loaded && (
-        <PipelineSteps {...shared} apps={active} stage={stepStage ?? firstStage()} onStage={(stage) => { loadBestFit.reset(); setStepStage(stage); }} order={shownOrder}
+        <PipelineSteps {...shared} onReject={rejecting.reject} said={rejecting.said} apps={active} stage={stepStage ?? firstStage()} onStage={(stage) => { loadBestFit.reset(); setStepStage(stage); }} order={shownOrder}
           countOf={countOf} waitingOf={waitingOf} activeCount={activeCount} choosing={chooseUnloaded.isPending}
           pending={list.pending(selectedScope)} onMore={canLoadMore(selectedColumn) ? () => { list.load(selectedScope); } : undefined}
           onPickAll={canPick ? (on) => { chooseAll(on, selectedColumn); } : undefined} />

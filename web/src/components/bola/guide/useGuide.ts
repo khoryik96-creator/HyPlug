@@ -7,6 +7,7 @@ import { along, distance, ease, flightMs, QUICK_MS, readingMs, standBy } from ".
 import type { Sky } from "./GuideSky";
 import { inPart, onRecord } from "./guideAsk";
 import type { Step, Tour } from "./guideTypes";
+import { calm } from "./overPage";
 import { isAt } from "./places";
 
 /** looking: for what the step names; flying to it; there; lost: it is not on the page; stayed: the page asked to be kept; home: flying back. */
@@ -23,7 +24,6 @@ const SETTLES = 2000; // ms: what loads above it may push it out of the window t
 const DRAWN = 150; // ms: another page is drawn by then, and what was on the last one is gone
 
 const win = () => ({ w: window.innerWidth, h: window.innerHeight });
-const calm = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pageNow = () => window.location.hash;
 const over = (stop: AbortSignal) => stop.aborted;
 const nextFrame = () => new Promise<number>((r) => { requestAnimationFrame(r); });

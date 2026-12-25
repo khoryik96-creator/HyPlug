@@ -17,6 +17,7 @@ import { CHANNEL, STAGE } from "../labels";
 import { daysInStage, MoveMenu, offerChip, timeInStage, type Upcoming, waitTone, when } from "./ApplicationCard";
 import { FitBadge, type Match } from "./Fit";
 import { Initials } from "./Initials";
+import { RejectButton } from "./RejectNow";
 import { localDay } from "./noteDates";
 import { type Column, columnOf, nextColumn } from "./stages/columns";
 import type { MoveRequest } from "./useMoveApplication";
@@ -125,6 +126,9 @@ export function PipelineSteps(props: Shared & {
   pending: boolean;
   choosing: boolean;
   onMore?: () => void;
+  onReject: (a: Application) => void;
+  /** Who was just rejected, with Undo (see RejectNow.tsx). */
+  said: React.ReactNode;
 }) {
   const { apps, stage, now, columns } = props;
   const column = columns.find((c) => c.key === stage);
@@ -149,11 +153,12 @@ export function PipelineSteps(props: Shared & {
           );
         })}
       </div>
-      {props.onPickAll && total > 0 && (
+      {(props.said || (props.onPickAll && total > 0)) && (
         <div className="step-tools">
-          <button type="button" className="link" disabled={props.choosing} onClick={() => { props.onPickAll?.(!allPicked); }}>
+          {props.said}
+          {props.onPickAll && total > 0 && <button type="button" className="link" disabled={props.choosing} onClick={() => { props.onPickAll?.(!allPicked); }}>
             {allPicked ? `Unchoose all ${String(total)}${where}` : `Choose all ${String(total)}${where}`}
-          </button>
+          </button>}
         </div>
       )}
       {shown.length === 0 && total === 0 && <p className="column-empty">{column?.stage === "placed" ? "Nobody placed yet" : "Nobody here"}</p>}
@@ -178,6 +183,7 @@ export function PipelineSteps(props: Shared & {
               <span className={`chip${waitTone(a, days)}`}>{timeInStage(a, now)}</span>
               {props.canMove && (
                 <span className="step-actions">
+                  <RejectButton app={a} busy={props.busy} onReject={props.onReject} />
                   {next && <button type="button" className="primary" disabled={props.busy} onClick={() => { props.onMove({ app: a, stage: next.to.stage, step: next.to.step }); }}>{next.label}</button>}
                   <MoveMenu app={a} busy={props.busy} onMove={props.onMove} columns={columns} />
                 </span>

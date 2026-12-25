@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.268.0
+- Bola does more. Say "dance". Ask it for help from its own tab while you edit a formatted CV. And ask "how do I…" for 70 more things: three ways to source, uploading benefits, industry tags, making calls, update calls, reference checks and more.
+- Jobs have a Rejected button beside each candidate, with Undo. The AI assistant tab is gone: with a candidate or a job open, Bola has Catch me up and Gaps and red flags.
+
 ## 1.267.0
 - Bola shows 36 more how-tos: filter, AI search, import from LinkedIn or a spreadsheet, edit or compare CVs, offers, interview feedback, booking links, who owns what, a job's stages, fees and more. Ask "how do I…".
 - Fixed: with the Add job, Add company or Add contact form already open, Bola could press its button for you. Bola also stops at once now, waits for slow pages and manages better on a phone. If no tutorial quite fits, the AI answers.

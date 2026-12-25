@@ -9461,7 +9461,7 @@ export interface components {
             subjectType: components["schemas"]["AssistantSubjectType"];
             subjectId: string;
             kind: components["schemas"]["AssistantKind"];
-            /** @description Your question (for kind question). */
+            /** @description Your question (for kind question), with a part of a CV pasted into it if you like. */
             question?: string;
             /** @description Owl's Read page (chat only): what the page in front shows. */
             page?: components["schemas"]["AssistantPage"];
@@ -9469,6 +9469,8 @@ export interface components {
             candidateId?: string;
             /** @description Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV. */
             documentId?: string;
+            /** @description Bola beside the CV editor (1.268.0, chat only, with candidateId): the formatted CV of that candidate open in the editor. That CV (as last saved), the candidate and their original CV are always read, whatever the question says, and what is written is ready to paste into it. Never with documentId, dropped or page. */
+            editingCvId?: string;
             /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details. */
             onScreen?: components["schemas"]["AssistantOnScreen"];
             /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */

@@ -7,7 +7,7 @@
 /** A heading of docs/features.md: the Help topic ids that cover it, or why none does. */
 export const FEATURE_HELP: Record<string, readonly string[] | { none: string }> = {
   "Candidates": ["add-candidates", "candidate-page", "search", "screen"],
-  "AI assistant sidebar": ["ai", "bola"],
+  "AI assistant": ["ai", "bola"],
   "CV vs job match": ["ai"],
   "Companies and contacts": ["companies-contacts"],
   "Job ads puller": ["leads"],

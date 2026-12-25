@@ -21,7 +21,7 @@ from ..contracts import (
 from ..providers import UNNAMED, ProviderError
 from ..providers.stream import complete_streaming
 from ..queue import FollowUp
-from . import assistant_catch_up, bola_actions, bola_help, bola_lessons, bola_parts
+from . import assistant_catch_up, bola_actions, bola_editing, bola_help, bola_lessons, bola_parts
 
 if TYPE_CHECKING:
     from . import Deps
@@ -240,7 +240,10 @@ def system_for(payload: AssistantAskJob) -> str:
     """The instructions: the market map's, the recruiter's own question's
     (it may go beyond the CV and the job), or the job's or candidate's."""
     if payload.subjectType == AssistantSubjectType.chat:
-        return SYSTEM_CHAT if bola_actions.offered(payload.sections) else SYSTEM_PAGE_CHAT
+        chat = SYSTEM_CHAT if bola_actions.offered(payload.sections) else SYSTEM_PAGE_CHAT
+        if assistant_catch_up.catching_up(payload.sections):
+            chat = f"{chat}\n{assistant_catch_up.CHAT_RULE}"
+        return f"{chat}\n{bola_editing.RULE}" if bola_editing.editing(payload.sections) else chat
     if payload.kind == AssistantKind.market_map:
         return SYSTEM_MARKET
     if payload.kind == AssistantKind.catch_up:  # Catch me up (1.189.0)

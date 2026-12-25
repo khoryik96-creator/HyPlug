@@ -161,7 +161,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "\"Make formatted CV\" lays the CV out in your agency's template, from their CV (with the AI) or from their profile (with a Word template). From their CV, HyPlug remembers how you like it: once you format one, the next says \"As last time: justified paragraphs, detailed summary, technology focus\" instead of asking, on any computer and for several CVs at once. Press Change for something else; that is kept from then on.",
           "Blind leaves out the name and contact details and describes employers instead of naming them.",
-          "✎ on a formatted CV opens it as its page: type on it, bold, indent, add or remove a job, then Save. It is laid out again in the same template; a blind one is checked for the candidate first. Call notes beside it shows the candidate's calls and the AI summary of each recorded call (Call summary), salary left out.",
+          "✎ on a formatted CV opens it as its page: type on it, bold, indent, add or remove a job, then Save. It is laid out again in the same template; a blind one is checked for the candidate first. Call notes beside it shows the candidate's calls and the AI summary of each recorded call (Call summary), salary left out. Bola has a tab there too: ask it to write, shorten or check a part, then Copy its words into the CV.",
           "When your server has the Word editor, ✎ opens the CV's Word file in it instead (any formatted CV); closing it saves it in its place. A blind one is checked first; one not saved is kept to open again and fix.",
           "A candidate keeps up to three formatted and four other CVs; adding one more asks which to replace.",
         ],
@@ -188,7 +188,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "The pipeline",
         points: [
           "Each candidate on a job moves through the stages: applied, screening, submitted, interview, offer, placed (or rejected or withdrawn; a reason is optional).",
-          "Steps shows the stages as a funnel with the people waiting longest first, each with a button for the usual next step. Board shows a column per stage: drag a line to move it.",
+          "Steps shows the stages as a funnel with the people waiting longest first, each with a button for the usual next step. Rejected, left of it, takes one off in one press, with Undo above the list; to keep a reason, choose Rejected under Move to. Board shows a column per stage: drag a line to move it.",
           "Click several people to email or move them together. Closed ones are listed below and can be reopened.",
           "Add someone to a job from their page (Add to job), from search results (+ Add to job), or under \"Possible candidates\" on the job.",
         ],

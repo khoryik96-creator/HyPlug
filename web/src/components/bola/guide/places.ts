@@ -19,11 +19,18 @@ const TOOLS = [
 const ALSO: Record<string, string> = {
   dashboard: "home|home page|main page|start page", jobs: "job|job list|job orders|kerja", candidates: "candidate|candidate list|calon",
   companies: "company|clients|client list|syarikat", contacts: "contact|contact list", placements: "placement", leads: "job leads|lead",
-  reports: "report|laporan", import: "imports|import cvs", claims: "claim|expenses|expense claims|my claims",
+  reports: "report|laporan|leaderboard|recruiter performance|team performance", import: "imports|import cvs", claims: "claim|expenses|expense claims|my claims",
   outlook: "mail|email|emails|my email|inbox|mailbox|outlook mail|emel", calendar: "calendars|kalendar|diary|full calendar",
-  access: "roles|permissions|permission|role permissions|user permissions", bin: "trash|recycle bin|restore|deleted|deleted records|undelete",
-  backups: "back up|back ups", "cv-templates": "cv logo|logo|cv look|cv layout", companion: "companion|extension|linkedin extension", "settings-lists": "dropdowns|categories",
+  access: "roles|permissions|permission|role permissions|user permissions", bin: "empty bin|trash|recycle bin|restore|deleted|deleted records|undelete",
+  backups: "back up|back ups", "cv-templates": "cv logo|logo|cv look|cv layout|upload logo|company logo|agency logo", companion: "companion|extension|linkedin extension|linkedin connection|connect on linkedin|message on linkedin|linkedin message", "settings-lists": "dropdowns|categories|rejection reasons|reasons|languages|sources", industries: "industry list|list of industries|industry",
+  "email-connection": "sync calendar|calendar sync|connect calendar", "ai-provider": "set up ai|ai",
   help: "bantuan|help page|guide|guides", settings: "tetapan|setting", account: "account|my account|profile settings",
+};
+
+/** And for a part of a page. */
+const PART_ALSO: Record<string, string> = {
+  "#/account#two-step-sign-in": "two factor|two factor authentication|two factor login|2fa|mfa|two step|two step login|two step verification|authenticator|authenticator app",
+  "#/account#email-signature": "signature|sign off", "#/account#your-password": "password", "#/account#booking-hours": "working hours|availability",
 };
 
 /** Every place this person may open. */
@@ -99,7 +106,8 @@ export function placeNamed(words: string, permissions: readonly Permission[]): P
   if (want === "setting" || want === "tetapan") return all.find((p) => p.section === "account" && !p.heading) ?? null;
   const named = all.find((p) => !p.heading && [p.label, ...(ALSO[p.section] ?? "").split("|")].some((n) => one(bare(n)) === want));
   // A part of Settings of one word ("Claude", "Uploads") may as well be a person or a company: left to the records.
-  return named ?? (want.includes(" ") ? all.find((p) => p.heading && one(bare(p.label)) === want) : undefined) ?? null;
+  return named ?? all.find((p) => (PART_ALSO[p.href] ?? "").split("|").some((n) => n && one(bare(n)) === want))
+    ?? (want.includes(" ") ? all.find((p) => p.heading && one(bare(p.label)) === want) : undefined) ?? null;
 }
 
 /** Words a how-to question has whatever it asks. */
@@ -113,7 +121,8 @@ const VAGUE = new Set("template templates upload uploads email emails call calls
 export function placeAbout(question: string, permissions: readonly Permission[]): Place | null {
   const every = plain(question).replace(FILLER, " ").split(" ").filter(Boolean);
   const named = placeNamed(every.join(" "), permissions);
-  if (named?.group) return named;
+  // A list's own name alone ("set up a job") may be the making of one; "see reports" is the page.
+  if (named && (named.group || !COMMON.has(plain(named.label)))) return named;
   const telling = every.filter((w) => !COMMON.has(w));
   if (telling.join(" ").length < 4 || telling.every((w) => VAGUE.has(w))) return null;
   const all = places(permissions).filter((p) => p.group);

@@ -122,11 +122,17 @@ func (c catchUpText) withShared() catchUpText {
 // the candidate it is about (empty for a job).
 func CatchUpSections(about Section, h History, person redact.Identity, now time.Time, zone *time.Location) []Section {
 	h = Capped(h)
+	who, text := catchUpPeople(h, person)
+	today := Section{Title: "Today", Text: now.In(zoneOr(zone)).Format("2 Jan 2006")}
+	return append([]Section{about, today}, historySections(h, who, text, now, zone)...)
+}
+
+// historySections is a record's history (Capped) as text, one section for
+// each kind: who says who an item is about, and text cleans what people wrote.
+func historySections(h History, who func(OnJob) string, text catchUpText, now time.Time, zone *time.Location) []Section {
 	zone = zoneOr(zone)
 	date := func(t time.Time) string { return t.In(zone).Format("2 Jan 2006") }
-	who, text := catchUpPeople(h, person)
-
-	sections := []Section{about, {Title: "Today", Text: date(now)}}
+	var sections []Section
 	list := func(title, none string, notRead bool, lines []string) {
 		body := strings.Join(lines, "\n")
 		switch {

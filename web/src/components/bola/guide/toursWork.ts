@@ -4,12 +4,29 @@ import type { WrittenTour } from "./guideTypes";
 export const WORK_TOURS: readonly WrittenTour[] = [
   {
     id: "email-new", title: "Write an email in Outlook Mail", on: "#/outlook", needs: ["emails:send"],
-    words: [["email", "mail", "emel", "outlook", "message"], ["send", "write", "compose", "new", "reply", "client", "outlook"]], not: ["cv", "profile", "shortlist", "signature", "template", "templates", "connect", "candidate", "calon", "whatsapp", "linkedin"],
+    words: [["email", "mail", "emel", "outlook", "message"], ["send", "write", "compose", "new", "client", "outlook"]], not: ["reply", "forward", "schedule", "later", "attach", "attachment", "mass", "bulk", "sync", "calendar", "cv", "profile", "shortlist", "signature", "template", "templates", "connect", "candidate", "calon", "whatsapp", "linkedin"],
     steps: [
       { at: { role: "button", name: "New mail" }, maybe: true, say: "New mail starts an email. Pick a message first to reply to it instead." },
       { at: { role: "link", name: "Email connection", near: ".shell-page main" }, maybe: true, say: "Your mailbox is not connected yet. Connect it here first." },
       { at: { role: "button", name: "Enable sync" }, maybe: true, say: "Your mail is not in HyPlug yet. Enable sync brings it in, and New mail shows then." },
       { say: "To email a candidate, open them and press the envelope: the email is then kept with their record." }],
+  },
+  {
+    id: "email-reply", title: "Reply to an email", on: "#/outlook", needs: ["emails:send"],
+    words: [["reply", "replying", "answer", "respond", "forward", "balas"], ["email", "emails", "mail", "mails", "emel", "message", "client", "outlook"]], not: ["whatsapp", "linkedin", "template", "lead", "ad"],
+    steps: [
+      { say: "Pick the email in the list first. It opens beside the list, with its buttons on top." },
+      { at: { role: "button", name: "Reply" }, maybe: true, say: "Reply answers the one who wrote. Beside it are Reply all and Forward." },
+      { say: "Replying from a candidate's page works too: their emails are under Activity, and your answer is kept there." }],
+  },
+  {
+    id: "email-later", title: "Send an email later, or attach a file", on: "#/outlook", needs: ["emails:send"],
+    words: [["schedule", "later", "tomorrow", "attach", "attachment", "attachments", "timed"], ["email", "emails", "mail", "emel"]], not: ["cv", "calendar", "interview", "template", "signature", "logo"],
+    steps: [
+      { at: { role: "button", name: "New mail" }, press: true, maybe: true, say: "Start with New mail, and write it as usual." },
+      { at: { role: "button", name: "Attach *" }, maybe: true, say: "Files are attached here." },
+      { at: { role: "box", name: "Send at *" }, maybe: true, say: "Pick a day and time here, and it goes out by itself then." },
+      { say: "Once the draft is saved, files and a time to send it are at the bottom of it. Emails waiting to go are under Scheduled." }],
   },
   {
     id: "add-to-job", title: "Put a candidate on a job", on: "job", needs: ["pipeline:update"],
@@ -19,8 +36,17 @@ export const WORK_TOURS: readonly WrittenTour[] = [
       { at: { role: "fold", name: "Possible candidates" }, maybe: true, say: "Possible candidates lists people you already know who could fit." }],
   },
   {
-    id: "move-candidate", title: "Move or reject a candidate on a job", on: "job", needs: ["pipeline:update"],
-    words: [["move", "reject", "rejecting", "withdraw", "progress", "pindah", "take off", "take out", "remove", "stage", "from the job", "from a job"], ["stage", "stages", "pipeline", "someone", "candidate", "candidates", "calon"]], not: ["edit", "cv", "file", "interview", "bin", "delete", "folder", "duplicate", "tag", "skill", "photo", "note", "rename", "template", "setting", "settings", "add a stage", "new stage", "categories"],
+    id: "reject-candidate", title: "Reject a candidate on a job", on: "job", needs: ["pipeline:update"],
+    words: [["reject", "rejecting", "rejected", "turn down", "tolak"], ["candidate", "candidates", "someone", "them", "person", "calon", "job", "pipeline", "one press", "quickly", "button"]],
+    not: ["undo", "bring back", "reopen", "restore", "back", "mistake", "why", "reason", "email", "claim", "claims", "expense", "leave", "client", "many", "several", "bulk", "multiple", "cv", "stage"],
+    steps: [
+      { at: { role: "button", name: "Steps" }, say: "Steps shows one stage at a time, with everyone in it. If you see columns instead, press it.", missing: "I can't see the pipeline here. Your role may not have it." },
+      { at: { role: "button", name: "Rejected" }, say: "Press Rejected beside them. No reason is asked, and Undo then shows above the list in case it was the wrong person.", missing: "Rejected is beside each person on the job. Nobody is on this one yet." },
+      { at: { role: "list", name: "Move *" }, maybe: true, say: "To keep a reason with it, choose Rejected here instead." }],
+  },
+  {
+    id: "move-candidate", title: "Move a candidate to another stage", on: "job", needs: ["pipeline:update"],
+    words: [["move", "reject", "rejecting", "withdraw", "progress", "pindah", "take off", "take out", "remove", "stage", "from the job", "from a job"], ["stage", "stages", "pipeline", "someone", "candidate", "candidates", "calon"]], not: ["edit", "cv", "file", "interview", "bin", "delete", "folder", "duplicate", "tag", "skill", "photo", "note", "rename", "template", "setting", "settings", "add a stage", "new stage", "add a pipeline stage", "new pipeline stage", "create a stage", "create a pipeline stage", "categories"],
     steps: [
       { at: { role: "button", name: "Steps" }, say: "Steps shows one stage at a time, with everyone in it. If you see columns instead, press it.", missing: "I can't see the pipeline here. Your role may not have it." },
       { at: { role: "list", name: "Move *" }, maybe: true, say: "Choose their stage here. Rejected, Withdrawn and Take off this job are at its end. A reason is optional." },
@@ -36,7 +62,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "job-ad", title: "Write a job ad", on: "job", needs: ["jobs:update"],
-    words: [["ad", "ads", "advert", "advertise", "advertisement", "careers page", "linkedin", "jobstreet"], ["job", "write", "make", "create", "post", "new", "add", "publish"]], not: ["lead", "leads", "find", "message", "companion", "profile", "candidate", "cv"],
+    words: [["ad", "ads", "advert", "advertise", "advertisement", "careers page", "linkedin", "jobstreet"], ["job", "write", "make", "create", "post", "new", "add", "publish"]], not: ["lead", "leads", "find", "every day", "come in", "message", "companion", "profile", "candidate", "cv"],
     steps: [
       { at: { role: "tab", name: "Job ads" }, press: true, say: "The ads of a job are under Job ads." },
       { at: { role: "fold", name: "New ad" }, maybe: true, say: "New ad writes one, for LinkedIn, JobStreet or your careers page." },
@@ -76,14 +102,14 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "find-ads", title: "Find companies that are hiring", on: "#/leads", needs: ["leads:read"],
-    words: [["lead", "leads", "hiring companies", "are hiring", "who is hiring", "new ads", "job leads"], ["find", "get", "new", "add", "search", "use", "work", "save", "leads"]],
+    words: [["lead", "leads", "hiring companies", "are hiring", "who is hiring", "new ads", "job leads"], ["find", "get", "new", "search", "use", "work", "leads"]], not: ["folder", "status", "mark", "turn", "convert", "delete", "who to call"],
     steps: [
       { at: { role: "button", name: "Find new ads*" }, maybe: true, say: "Find new ads reads LinkedIn and JobStreet for companies hiring now." },
       { at: { role: "button", name: "+ Save a lead" }, maybe: true, say: "Or save one you found yourself." }],
   },
   {
     id: "edit-company", title: "Edit a company", on: "company", needs: ["companies:update"],
-    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["company", "companies", "client", "syarikat", "company details"]], not: ["contact", "benefit", "benefits", "category", "categories", "template", "status", "owner", "owns", "my", "our", "email", "job", "terms"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["company", "companies", "client", "syarikat", "company details"]], not: ["candidate", "candidate s", "current company", "employer", "contact", "benefit", "benefits", "category", "categories", "template", "status", "owner", "owns", "my", "our", "email", "job", "terms"],
     steps: [
       { at: { role: "button", name: "Edit company" }, press: true, say: "Edit company opens its details." },
       { at: { role: "button", name: "Save", near: ".shell-page form" }, say: "Change what you need, then press Save." }],
@@ -95,11 +121,12 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "benefits", title: "Fill in a client's benefits", on: "company", needs: ["companies:update"],
-    words: [["benefit", "benefits", "leave", "medical"], ["company", "client", "add", "fill", "edit", "change", "update", "enter", "put"]], not: ["template", "candidate", "salary"],
+    words: [["benefit", "benefits", "leave", "medical"], ["company", "client", "add", "fill", "edit", "change", "update", "enter", "put", "upload", "drop", "attach", "file", "document", "brochure", "read", "import", "record"]], not: ["template", "candidate", "salary"],
     steps: [
-      { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What the client pays for is under Terms & benefits." },
-      { at: { role: "button", name: ["Fill in", "Edit"] }, maybe: true, say: "Fill it in here yourself." },
-      { say: "Or paste the client's benefits to me, or drop their file on me: I read them in, and you check and save." }],
+      { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "A client's benefits are under Terms & benefits. You can give them a file, give it to me, or type." },
+      { at: { role: "box", name: "Drop a benefits document here*" }, maybe: true, say: "One: drop their file in this box, or press it to choose one. PDF, Word or a picture. I read it, and the form opens filled in." },
+      { say: "Two: from any page, drop the file on me, or paste the benefits into my chat. I ask which company they are for, then read them in." },
+      { at: { role: "button", name: ["Fill in", "Edit"], near: ".benefits" }, say: "Three: type them in yourself here. Whichever way, check each one: nothing is saved until you press Save." }],
   },
   {
     id: "find-hr", title: "Find the HR people of a company", on: "company", needs: ["companies:read", "companion:use"],
@@ -117,7 +144,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "contact-call", title: "Log a call with a contact", on: "contact", needs: ["notes:create"],
-    words: [["bd call", "business development call", "client call", "client meeting", "call", "meeting"], ["contact", "client", "bd", "hr"]], not: ["candidate", "template", "target", "calendar", "report"],
+    words: [["bd call", "bd calls", "business development call", "client call", "client calls", "client meeting", "client meetings", "call", "calls", "meeting", "meetings"], ["contact", "contacts", "client", "clients", "bd", "hr", "business development"]], not: ["candidate", "template", "target", "calendar", "report", "lead", "leads", "edit", "delete", "summary"],
     steps: [
       { at: { role: "link", name: "Business development call" }, say: "A first call with them: the questions to ask are on the page." },
       { at: { role: "link", name: "Update call" }, say: "A catch-up call." },
@@ -167,7 +194,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "terms", title: "Add a client's fee and terms", on: "company", needs: ["companies:update"],
-    words: [["fee", "fees", "terms", "terms of business", "agreement", "contract", "rate card"], ["company", "client", "clients", "add", "set", "change", "enter"]], not: ["benefit", "benefits", "placement", "job", "candidate", "invoice", "template"],
+    words: [["fee", "fees", "fee percentage", "terms", "terms of business", "tob", "agreement", "contract", "rate card", "guarantee"], ["company", "client", "clients", "add", "set", "change", "enter", "upload", "drop", "attach", "edit", "update"]], not: ["benefit", "benefits", "placement", "job", "candidate", "invoice", "template"],
     steps: [
       { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What you agreed with the client is under Terms & benefits." },
       { at: { role: "button", name: ["Add terms", "Edit"] }, maybe: true, say: "Keep the fee and the guarantee here. A placement's fee starts from them." },
