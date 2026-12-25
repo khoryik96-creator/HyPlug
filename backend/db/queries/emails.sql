@@ -19,8 +19,13 @@ RETURNING *;
 -- name: DeleteTemplate :execrows
 DELETE FROM email_template WHERE id = @id;
 
--- The starter templates, the company's: added the first time someone with no
--- templates to see opens them (two people opening them at once add them once).
+-- One row: the starters are still to be added (none before, by anyone, so
+-- those an admin has deleted never come back for a colleague who sees none).
+-- name: ClaimStarterTemplates :execrows
+INSERT INTO email_template_starters (tenant_id) VALUES (app_current_tenant()) ON CONFLICT DO NOTHING;
+
+-- The starter templates, the company's: added once, the first time anyone
+-- opens the templates.
 -- name: SeedTemplate :exec
 INSERT INTO email_template (tenant_id, name, subject, body, created_by)
 VALUES (app_current_tenant(), @name, @subject, @body, app_current_user())

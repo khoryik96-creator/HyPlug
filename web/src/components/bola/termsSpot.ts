@@ -17,9 +17,9 @@ export function spotTerms(words: string, text: string, benefits: boolean): Spott
   if (asksElse(words)) return NOT;
   const yes: SpottedTerms = { terms: true, told: putsIn(words) };
   if (PUT_IN.test(words) && TERMS_SAID.test(words) && !TASK.test(words)) return yes; // "fill in these terms" is always believed
-  const { fee, rest, guarantee, payment, headed } = termsIn(text);
+  const { fee, rest, guarantee, payment, headed, agency } = termsIn(text);
   if (INVOICE.test(text)) return NOT;
-  if (fee && rest >= 2) return yes;
+  if (fee && rest >= 2 && (!benefits || agency)) return yes; // a list of benefits says "professional fees 50%", "refund" and "paid" too
   const some = (fee && rest >= 1) || (headed && guarantee && payment); // a set fee, not a share of the salary
   return some && !benefits && !isOther(text) ? yes : NOT;
 }

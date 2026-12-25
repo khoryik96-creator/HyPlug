@@ -43,6 +43,9 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
   const ready = offered && offered !== taken && canEdit && fresh ? offered : undefined;
   const take = (r: Schemas["CompanyTermsReading"]) => { setTaken(r); setEditing(true); setTyped(false); };
   if (t && ready && !(editing && typed)) take(ready);
+  // A colleague saved first: the form opens again on theirs, with what Bola read filled in anew.
+  const [opened, setOpened] = useState(0);
+  const reload = () => { void terms.refetch().then(({ isSuccess }) => { if (isSuccess) { setTyped(false); setOpened((n) => n + 1); } }); };
   // A reading that still waits behind the recruiter's own changes opens next.
   const done = () => { setEditing(false); setTaken(null); setTyped(false); if (offered === taken) clearTerms(companyId); };
   return (
@@ -57,7 +60,7 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
         <p className="bola-fill-note" role="status">Bola has read the terms you gave it. You have changes in this form that are not saved.{" "}
           <button type="button" className="link" onClick={() => { take(ready); }}>Fill in what Bola read instead</button></p>
       )}
-      {t && (editing ? <CompanyTermsForm key={taken?.id ?? "own"} companyId={companyId} terms={t} fill={taken && fillTerms(taken, t)} onTyped={() => { setTyped(true); }} onDone={done} /> : <TermsView t={t} />)}
+      {t && (editing ? <CompanyTermsForm key={`${taken?.id ?? "own"}-${String(opened)}`} companyId={companyId} terms={t} fill={taken && fillTerms(taken, t)} onTyped={() => { setTyped(true); }} onReload={reload} onDone={done} /> : <TermsView t={t} />)}
       <CompanyDocuments companyId={companyId} companyName={companyName} section="terms" permissions={permissions} />
     </section>
   );

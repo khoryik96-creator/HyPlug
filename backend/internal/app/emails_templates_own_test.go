@@ -137,6 +137,24 @@ func TestEmailTemplatesAreOnesOwnOrTheCompanys(t *testing.T) {
 	})
 }
 
+// The starters are added once for a company: those an admin deleted do not
+// come back when someone who sees no template (their colleagues' own are
+// hidden) opens the list (1.270.1).
+func TestDeletedStarterTemplatesStayDeleted(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin, api.RoleRecruiter, api.RoleSourcer)
+	admin, recruiter, newcomer := tenant.Users[api.RoleAdmin].Token, tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleSourcer].Token
+	require.Len(t, a.templatesInOrder(admin), 4)
+	a.saveTemplate(recruiter, map[string]any{"name": "Check in", "subject": "Hello", "body": "Hi"})
+	for _, tpl := range a.templatesInOrder(admin) {
+		require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/email-templates/"+tpl.Id, admin, nil).Status)
+	}
+	assert.Empty(t, a.templateNames(newcomer))
+	assert.Empty(t, a.templateNames(admin))
+	assert.Equal(t, []string{"Check in"}, a.templateNames(recruiter))
+}
+
 // Templates saved while all were the company's: a recruiter's become theirs;
 // the starters, an admin's, one an admin has changed and one whose maker has
 // left stay the company's. Nothing is deleted, and updating again after going

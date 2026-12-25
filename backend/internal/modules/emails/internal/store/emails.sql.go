@@ -253,6 +253,20 @@ func (q *Queries) CVsEmailedBetween(ctx context.Context, arg CVsEmailedBetweenPa
 	return items, nil
 }
 
+const claimStarterTemplates = `-- name: ClaimStarterTemplates :execrows
+INSERT INTO email_template_starters (tenant_id) VALUES (app_current_tenant()) ON CONFLICT DO NOTHING
+`
+
+// One row: the starters are still to be added (none before, by anyone, so
+// those an admin has deleted never come back for a colleague who sees none).
+func (q *Queries) ClaimStarterTemplates(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, claimStarterTemplates)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearMailboxStates = `-- name: ClearMailboxStates :exec
 DELETE FROM email_mailbox_state WHERE user_id=app_current_user()
 `
@@ -1629,8 +1643,8 @@ type SeedTemplateParams struct {
 	Body    string
 }
 
-// The starter templates, the company's: added the first time someone with no
-// templates to see opens them (two people opening them at once add them once).
+// The starter templates, the company's: added once, the first time anyone
+// opens the templates.
 func (q *Queries) SeedTemplate(ctx context.Context, arg SeedTemplateParams) error {
 	_, err := q.db.Exec(ctx, seedTemplate, arg.Name, arg.Subject, arg.Body)
 	return err

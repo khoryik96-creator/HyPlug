@@ -10,9 +10,9 @@ import { type Place, placeNow } from "./bolaTimeline";
 import { chosenBy, type Company } from "./benefitsCompany";
 import { type Kind, KIND_NAME } from "./benefitsIntent";
 import { saysCompany } from "./benefitsNames";
-import { kindSaid, replyToAsk } from "./benefitsReply";
+import { kindSaid, replyToAsk, saysYes } from "./benefitsReply";
 import { isTextFile, maybeHis, spotFile, spotPaste, type Spotted, spotTyped } from "./benefitsSpot";
-import { asBenefits, clientsNamed } from "./termsKinds";
+import { asBenefits, clientsNamed, headed, ownWord } from "./termsKinds";
 import { spotTerms, spotTermsTyped } from "./termsSpot";
 import { type Ask, companyFor, fileNames, findCompany, type Names, pasteNames, typedNames } from "./findBenefitsCompany";
 import { onScreenPage } from "./bolaScreen";
@@ -44,11 +44,11 @@ const CHOOSE_KIND = "Say what they are first: benefits, or terms of business.";
 const sizeWords = (n: number) => `${n.toLocaleString("en")} characters`;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-/** Whose terms they are: by the words with them, then as the document itself names its client. */
-function termsNames(words: string, text: string): Names {
-  const names = pasteNames(asBenefits(words), asBenefits(text));
-  return { ...names, hints: [...clientsNamed(text), ...names.hints] };
-}
+/** The names found in words about terms, read as benefits are; first with their items as they stand when the client's own name may have such a word ("GHL Payment Services"). */
+const namesIn = (find: (words: string) => Names, words: string): Names => ({ ...find(asBenefits(words)), ...(ownWord(words) ? { first: find(headed(words)) } : {}) });
+/** With the client as the document itself names it, before the other names in its text. */
+const orNamedIn = (text: string, names: Names): Names => ({ ...names, hints: [...clientsNamed(text), ...names.hints] });
+const termsNames = (words: string, text: string) => orNamedIn(text, namesIn((w) => pasteNames(w, asBenefits(text)), words));
 
 /**
  * The chat's benefits turns, and how pasted or typed text or a file starts
@@ -57,12 +57,14 @@ function termsNames(words: string, text: string): Names {
  */
 export function useBolaBenefits(enabled: boolean, askBola: (question: string) => void, mayChange: boolean) {
   const client = useQueryClient();
-  const [turns, setTurns] = useState<BenefitsTurn[]>([]);
+  const [turns, setShown] = useState<BenefitsTurn[]>([]);
+  const now = useRef<BenefitsTurn[]>([]); // the same turns, for what ends later than the message it began with: a company or a kind chosen meanwhile stays
+  const setTurns = useCallback((to: (ts: BenefitsTurn[]) => BenefitsTurn[]) => { now.current = to(now.current); setShown(now.current); }, []);
   const started = useRef(new Set<string>()); // turns read: a double click reads once
   const looks = useRef(new Map<string, number>()); // a turn's newest company search: an older one that ends later, or after No, does nothing
-  const change = useCallback((id: string, to: Partial<BenefitsTurn>) => { setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...to } : t))); }, []);
-  const read = (turn: BenefitsTurn, company: Company) => {
-    const { kind } = turn;
+  const change = useCallback((id: string, to: Partial<BenefitsTurn>) => { setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...to } : t))); }, [setTurns]);
+  const read = (asked: BenefitsTurn, company: Company) => {
+    const turn = now.current.find((t) => t.id === asked.id) ?? asked, { kind } = turn;
     if (!kind) { change(turn.id, { ask: { ...(turn.ask ?? { choices: null, picked: null }), problem: CHOOSE_KIND } }); return; }
     if (started.current.has(turn.id)) return;
     started.current.add(turn.id);
@@ -125,13 +127,13 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
   /** Benefits or terms typed (or said) in one message: false when it is an ordinary question. */
   const fromTyped = (words: string): boolean => {
     const spotted = spotTyped(words), terms = spotTermsTyped(words), turn = { said: words, chip: "", what: { text: words }, question: words };
-    if (terms.terms && !spotted.benefits) return offer({ ...turn, kind: "terms", names: typedNames(asBenefits(words)) }, terms.told);
+    if (terms.terms && !spotted.benefits) return offer({ ...turn, kind: "terms", names: namesIn(typedNames, words) }, terms.told);
     return offerSpotted(spotted, { ...turn, kind: "benefits", names: typedNames(words) });
   };
   /** A file dropped on Bola (or a picture pasted): the card, unless its name, or a text file's words, say it is something else. */
   const fromFile = (file: File, how = "Dropped") => {
     const is = spotFile(file.name), kind = is === "benefits" || is === "terms" ? is : null;
-    const names = (text = "") => { const n = fileNames(asBenefits(file.name), asBenefits(text)); return { ...n, hints: [...clientsNamed(text), ...n.hints] }; };
+    const names = (text = "") => (kind === "benefits" ? fileNames(file.name, text) : orNamedIn(text, namesIn((n) => fileNames(n, asBenefits(text)), file.name)));
     const turn = { said: "", chip: `${how}: ${file.name}`, what: { file }, kind, question: "", names: names(), unsure: !kind };
     if (mayChange && is === "unreadable") { add({ ...turn, stage: "note", note: FILE_KINDS }); return; }
     const notThese = (like: string) => { add({ ...turn, stage: "other", note: `${file.name} ${like}, not a client's benefits or terms of business, so nothing was read.` }); };
@@ -147,8 +149,9 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
   /** Words sent while the card waits as the newest thing in the chat: yes, no or a company. False: an ordinary message. */
   const reply = (turn: BenefitsTurn, words: string): boolean => {
     if (turn.stage !== "ask") return false;
-    const said = kindSaid(words), r = said ? null : replyToAsk(turn.kind === "benefits" ? words : asBenefits(words));
-    if (said) { is(turn, said); return true; }
+    const said = kindSaid(words), r = said ? (saysYes(words) ? { yes: true, name: "" } : null) : turn.kind === "benefits" ? replyToAsk(words) : replyToAsk(headed(words)) ?? replyToAsk(asBenefits(words));
+    if (said) is(turn, said);
+    if (said && !r) return true; // "terms of business", "no, its benefits": which they are, not yet to read them
     if (!r) return false;
     if (r.yes === false) { decline(turn); return true; }
     if (!r.name) {

@@ -29,6 +29,9 @@ export function kindSaid(words: string): Kind | null {
   return said ? (/^(?:benefits?|perks)$/i.test(said) ? "benefits" : "terms") : null;
 }
 
+/** "yes, the benefits": which they are, and to read them. */
+export const saysYes = (words: string) => YES.test(words.trim());
+
 /** yes: true reads, false leaves, null only names a company; name: the company named, "" for none. Null: an ordinary message. */
 export function replyToAsk(words: string): { yes: boolean | null; name: string } | null {
   const t = words.trim().replace(/’/g, "'");

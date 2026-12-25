@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
 import { companyTermsKey } from "../api/keys";
-import { ok, renderWithClient, sentBody } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { clearTerms, offerTerms } from "./bola/bolaFill";
 import { CompanyTerms } from "./CompanyTerms";
 
@@ -104,6 +104,20 @@ describe("Bola's reading in the Terms of business form", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Save terms" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect(sentBody(put), "a conflict, never a colleague's save written over").toMatchObject({ version: 4 });
+  });
+
+  it("a colleague saved first: told on Save, and opened again on theirs with what Bola read", async () => {
+    const { put } = show();
+    act(() => { offerTerms(reading()); });
+    const form = await theForm();
+    put.mockResolvedValueOnce(failure("CONFLICT_STALE_VERSION", "Someone else changed these terms. Reload them and try again.", undefined, 409)).mockResolvedValue(ok({ ...saved, version: 5 }));
+    now = { ...saved, version: 4, notes: "Exclusive for all roles." };
+    fireEvent.click(within(form).getByRole("button", { name: "Save terms" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Reload their version/ }));
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>(/^Notes/).value).toBe("Exclusive for all roles.\nLate payment: 1.5% a month."); });
+    fireEvent.click(screen.getByRole("button", { name: "Save terms" }));
+    await waitFor(() => { expect(sentBody(put, 1)).toMatchObject({ version: 4, tiers: [{ feePercent: "20" }, {}] }); });
+    await waitFor(() => { expect(screen.queryByRole("form", { name: "Terms of business form" })).toBeNull(); });
   });
 
   it("never replaces what the recruiter is typing: asked first, or opened after they save", async () => {

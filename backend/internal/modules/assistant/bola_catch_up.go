@@ -45,10 +45,10 @@ func catchUpOnPage(question string) bool {
 }
 
 // catchUpFor adds the history of the one candidate the question is about,
-// else of the job open on screen, when it asks what has happened with them;
+// else of the job open on screen, for one that asks what has happened with them;
 // a job's candidates get the chat's labels.
 func (s *Service) catchUpFor(ctx context.Context, tx pgx.Tx, p authz.Principal, question string, desk *Desk, out *chat) error {
-	if s.deps.History == nil || !AsksCatchUp(question) {
+	if s.deps.History == nil {
 		return nil
 	}
 	kind, id := "candidate", jobsCandidate(desk.Read)

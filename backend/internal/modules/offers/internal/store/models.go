@@ -1448,6 +1448,11 @@ type EmailTemplate struct {
 	OwnedBy   *string
 }
 
+type EmailTemplateStarter struct {
+	TenantID string
+	AddedAt  time.Time
+}
+
 type ExchangeRate struct {
 	Currency  string
 	Unit      int32

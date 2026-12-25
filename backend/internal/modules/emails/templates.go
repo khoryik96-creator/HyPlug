@@ -20,7 +20,7 @@ import (
 const templateNameIndex = "email_template_name_idx"
 
 // Templates returns the company's templates and the person's own, adding the
-// starters when they have none to see.
+// starters once, the first time anyone in the company opens them.
 func (s *Service) Templates(ctx context.Context, p authz.Principal) ([]store.EmailTemplate, error) {
 	var out []store.EmailTemplate
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -30,12 +30,19 @@ func (s *Service) Templates(ctx context.Context, p authz.Principal) ([]store.Ema
 			out = rows
 			return err
 		}
-		for _, t := range Starters {
-			if err := q.SeedTemplate(ctx, store.SeedTemplateParams{Name: t.Name, Subject: t.Subject, Body: t.Body}); err != nil {
-				return err
+		// Seeing none is not having none: colleagues' own are hidden, and an admin may have deleted the starters.
+		first, err := q.ClaimStarterTemplates(ctx)
+		if err != nil {
+			return err
+		}
+		if first > 0 {
+			for _, t := range Starters {
+				if err := q.SeedTemplate(ctx, store.SeedTemplateParams{Name: t.Name, Subject: t.Subject, Body: t.Body}); err != nil {
+					return err
+				}
 			}
 		}
-		out, err = q.ListTemplates(ctx)
+		out, err = q.ListTemplates(ctx) // read again also when someone else has just added them
 		return err
 	})
 	return out, err
