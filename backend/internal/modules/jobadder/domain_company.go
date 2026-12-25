@@ -58,7 +58,10 @@ func ReadCompany(record []byte) Company {
 	if c.Phone == nil {
 		c.Phone = text(addr, "phone")
 	}
-	c.LinkedinURL = companyLinkedin(o, record)
+	c.LinkedinURL = companyLinkedin(o)
+	if companyPage.MatchString(ptr(c.Website)) { // its LinkedIn page, written as its website: it has no website of its own
+		c.Website = nil
+	}
 	c.Industry = firstNamed(o, "industry", "industries", "sector")
 	if len(addr) == 0 {
 		addr = object(o["address"])
@@ -81,14 +84,27 @@ func (c *Company) choose(chosen map[string]json.RawMessage) {
 	}
 }
 
-// companyPage finds a LinkedIn company page in a record's own words (the
-// Waiting list's "no LinkedIn page" looks for the same, in SQL).
-var companyPage = regexp.MustCompile(`(?i)linkedin\.com\\?/company\\?/[^"'\\/?#\s<>]+`)
+// companyPage finds a LinkedIn company page in a field, companyPageField a
+// custom field for it by its name.
+var (
+	companyPage      = regexp.MustCompile(`(?i)linkedin\.com\\?/company\\?/[^"'\\/?#\s<>]+`)
+	companyPageField = regexp.MustCompile(`(?i)linked\W?in`)
+)
 
-// companyLinkedin is the company's LinkedIn page: its social link, else the
-// first company page anywhere in its record.
-func companyLinkedin(o map[string]json.RawMessage, record []byte) *string {
-	for _, from := range [][]byte{object(o["social"])["linkedin"], record} {
+// companyLinkedin is the company's LinkedIn page: from its links, its
+// website or a custom field for it. Never from its other words: a summary
+// may name its parent's page or a customer's, and it would be found in
+// HyPlug as that company.
+func companyLinkedin(o map[string]json.RawMessage) *string {
+	from := [][]byte{object(o["social"])["linkedin"], o["social"], o["linkedin"], o["linkedIn"], o["linkedinUrl"], o["linkedInUrl"]}
+	custom, _ := items(o["custom"])
+	for _, c := range custom {
+		if f := object(c); companyPageField.MatchString(ptr(named(f, "name"))) {
+			from = append(from, f["value"])
+		}
+	}
+	from = append(from, o["website"], o["url"], o["webSite"], object(o["primaryAddress"])["url"])
+	for _, from := range from {
 		if found := companyPage.Find(from); found != nil {
 			if page, ok := linkedin.Normalize(strings.ReplaceAll(string(found), `\`, "")); ok {
 				return &page
@@ -141,8 +157,8 @@ func countryOf(addr map[string]json.RawMessage) *string {
 // company is ("Client type", "Account tier"), clientFlag one that asks it
 // with a yes ("VIP", "Signed terms?").
 var (
-	clientField = regexp.MustCompile(`(?i)\b(client|company|account|customer|relationship|business)\b.*\b(type|status|tier|category|level|class|classification|rank|rating|stage|segment)\b|^\s*(type|status|tier|category|classification|segment)\s*$`)
-	clientFlag  = regexp.MustCompile(`(?i)^\W*(vip|key account|(signed|is|current|active)\b.*\b(client|customer|terms|agreement|tob)|(client|customer|terms|agreement|tob)\b.*\bsigned)\b[^a-z]*(client|customer|account)?\W*$`)
+	clientField = regexp.MustCompile(`(?i)\b(client|company|account|customer|relationship)\b.*\b(type|status|tier|category|level|class|classification|rank|rating|stage|segment)\b|^\s*(type|status|tier|category|classification|segment)\s*$`)
+	clientFlag  = regexp.MustCompile(`(?i)^\W*((is )?(a )?(vip|key account)|(signed|is|current|active)\b.*\b(client|customer|terms|agreement|tob)|(client|customer|terms|agreement|tob)\b.*\bsigned)\b[^a-z]*(client|customer|account)?\W*$`)
 	yes         = regexp.MustCompile(`(?i)^\s*(yes|y|true|1|signed)\s*$`)
 )
 

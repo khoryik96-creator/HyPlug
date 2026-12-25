@@ -13,12 +13,14 @@ SELECT id, record_id::text AS record_id, file_name, content_type, size_bytes, me
 FROM jobadder_file WHERE record_id = ANY(@record_ids::text[]) ORDER BY id;
 
 -- The companies made live that are still to be given their details, or a
--- file, after this id.
+-- file, after this id. chosen_run: only those that run was asked to make
+-- live ("": all).
 -- name: JobadderCompaniesToDetail :many
 SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id::text AS company_id, r.details_at
 FROM jobadder_record r
 WHERE r.entity = 'companies' AND r.target_id IS NOT NULL AND r.id > @after_id::text
   AND (r.details_at IS NULL OR EXISTS (SELECT 1 FROM jobadder_file f WHERE f.record_id = r.id AND f.placed_at IS NULL))
+  AND (@chosen_run::text = '' OR EXISTS (SELECT 1 FROM jobadder_transfer_run_record c WHERE c.run_id = @chosen_run::text AND c.record_id = r.id))
 ORDER BY r.id LIMIT @row_limit;
 
 -- name: SetJobadderCompanyDetailed :exec

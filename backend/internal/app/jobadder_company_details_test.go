@@ -97,12 +97,21 @@ func TestAJobAdderCompanyIsMadeLiveWithItsFilesAndCategory(t *testing.T) {
 	assert.Equal(t, "benefits Benefits 2024.pdf, other site.bin", documentsOf(t, id))
 
 	// A file a newer export brings goes there too.
+	// The category someone took off since stays off, until signed terms come that were not there before.
+	_, err = testutil.Current.Admin.Exec(t.Context(), `UPDATE company SET category = NULL WHERE id = $1`, id)
+	require.NoError(t, err)
 	newer := clientsWithFiles()
 	newer.CompanyFile("1001", "5", "Rate card.xlsx", "", []byte("PK rates"), `{"attachmentId":5,"type":"Other"}`)
 	again, err = a.importJobAdder(tenant.ID, newer, false)
 	require.NoError(t, err)
 	assert.Equal(t, 1, again.Detailed.Files)
 	assert.Contains(t, documentsOf(t, id), "Rate card.xlsx")
+	assert.True(t, a.company(admin, id).Category.IsNull())
+	newest := clientsWithFiles()
+	newest.CompanyFile("1001", "6", "Signed 2026.pdf", pdf, []byte("%PDF-1.4 newer terms"), `{"attachmentId":6,"type":"Terms"}`)
+	_, err = a.importJobAdder(tenant.ID, newest, false)
+	require.NoError(t, err)
+	assert.Equal(t, "vip_client", a.company(admin, id).Category.MustGet())
 }
 
 func TestACompanyInHyPlugKeepsItsOwnAndGetsWhatItLacks(t *testing.T) {
@@ -118,6 +127,7 @@ func TestACompanyInHyPlugKeepsItsOwnAndGetsWhatItLacks(t *testing.T) {
 	c := a.company(admin, here.Id)
 	assert.Equal(t, []string{"prospective_client", "Ipoh", "https://northwind.example"}, []string{c.Category.MustGet(), c.City.MustGet(), c.Website.MustGet()})
 	assert.True(t, c.Country.IsNull(), "never half of one place and half of another")
+	assert.True(t, c.Address.IsNull(), "nor another place's street")
 	assert.Equal(t, "benefits Benefits 2024.pdf, terms Service agreement.pdf, other site.bin", documentsOf(t, here.Id))
 	assert.Equal(t, "company_detailed", adminText(t, `SELECT string_agg(replace(action, 'jobadder.', ''), ',') FROM audit_log
 		WHERE entity_id = $1 AND action <> 'company.created'`, here.Id), "nothing automations or webhooks listen for")
@@ -163,6 +173,30 @@ func TestJobAdderCompaniesMadeLiveBeforeAreCaughtUpByTheNextImport(t *testing.T)
 	assert.Contains(t, documentsOf(t, northwind), "terms Service agreement.pdf")
 	assert.Equal(t, "none", documentsOf(t, bluewater), "one in the Bin waits until it is restored")
 	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM jobadder_record WHERE tenant_id = $1 AND jobadder_id = '1002' AND details_at IS NOT NULL`, tenant.ID))
+}
+
+func TestMakingOneCompanyLiveTouchesNoOther(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.holdJobAdder(tenant.ID, clientsWithFiles(), false)
+	require.NoError(t, err)
+	only := func(jobadderID string) map[string]any {
+		return map[string]any{"entity": "companies", "ids": []string{waitingID(t, tenant.ID, "companies", jobadderID)}}
+	}
+	a.makeLive(admin, tenant.ID, only("1002"))
+	bluewater := recordTarget(t, tenant.ID, "companies", "1002")
+	for _, asBefore := range []string{`UPDATE jobadder_record SET details_at = NULL WHERE target_id = $1`, `UPDATE company SET category = NULL WHERE id = $1`} { // live since before 1.271.0
+		_, err = testutil.Current.Admin.Exec(t.Context(), asBefore, bluewater)
+		require.NoError(t, err)
+	}
+	run := a.makeLive(admin, tenant.ID, only("1001"))
+	assert.InDelta(t, 1, run.Summary["companyDetails"].(map[string]any)["filled"], 0)
+	assert.True(t, a.company(admin, bluewater).Category.IsNull())
+	_, err = a.holdJobAdder(tenant.ID, clientsWithFiles(), false) // the next import catches it up, the rest still held
+	require.NoError(t, err)
+	assert.Equal(t, "signed_client", a.company(admin, bluewater).Category.MustGet())
 }
 
 func TestTheWaitingCompaniesAreListedByCategoryAndWithoutALinkedinPage(t *testing.T) {

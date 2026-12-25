@@ -21,3 +21,12 @@ func TestAnImportsDetailsAreOnlyThoseHyPlugTakes(t *testing.T) {
 		[]*string{bad.Website, bad.LinkedinURL, bad.Size, bad.Phone, bad.Address, bad.City, bad.Country}, "one it refuses is left out")
 	assert.Equal(t, "signed_client", *bad.Category, "the others stay")
 }
+
+func TestAnImportsPlaceIsNeverMixedWithAnother(t *testing.T) {
+	of := func(s string) *string { return &s }
+	assert.True(t, samePlace(nil, nil))
+	assert.True(t, samePlace(nil, of("Ipoh")))
+	assert.True(t, samePlace(of("shah alam "), of("Shah Alam")))
+	assert.False(t, samePlace(of("Ipoh"), of("Shah Alam")))
+	assert.False(t, samePlace(of("Ipoh"), nil), "it may be another")
+}

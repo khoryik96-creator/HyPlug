@@ -5,8 +5,9 @@ package jobadder
 // and industry, in what is empty there only, and its files with its
 // documents. Each company is given its details once (details_at) and each
 // file once (placed_at), by the run that makes it live or the next one: a
-// company made live before 1.271.0 is caught up by the next import. One in
-// HyPlug's Bin waits until it is restored.
+// company made live before 1.271.0 is caught up by the next import (never by
+// a Make live of only some others). One in HyPlug's Bin waits until it is
+// restored.
 
 import (
 	"context"
@@ -31,7 +32,7 @@ func (im *importer) companyDetails(ctx context.Context) error {
 		err := im.write(ctx, func(tx pgx.Tx) error {
 			q := store.New(tx)
 			var err error
-			if rows, err = q.JobadderCompaniesToDetail(ctx, store.JobadderCompaniesToDetailParams{AfterID: after, RowLimit: detailBatch}); err != nil || len(rows) == 0 {
+			if rows, err = q.JobadderCompaniesToDetail(ctx, store.JobadderCompaniesToDetailParams{AfterID: after, RowLimit: detailBatch, ChosenRun: im.chosenRun}); err != nil || len(rows) == 0 {
 				return err
 			}
 			if list, err = im.s.deps.Clients.Categories(ctx, tx); err != nil {
@@ -78,6 +79,16 @@ func namesOf(rows []store.JobadderCompanyFilesRow) []CompanyFile {
 	return out
 }
 
+// newTerms says signed terms are among the files not put in HyPlug yet.
+func newTerms(files []store.JobadderCompanyFilesRow, names []CompanyFile) bool {
+	for i, f := range files {
+		if f.PlacedAt == nil && names[i].SignedTerms() {
+			return true
+		}
+	}
+	return false
+}
+
 // detailCompany gives one company its details and files, in one transaction.
 func (im *importer) detailCompany(ctx context.Context, r store.JobadderCompaniesToDetailRow, list []Category, files []store.JobadderCompanyFilesRow) (err error) {
 	var undo []func()
@@ -97,7 +108,9 @@ func (im *importer) detailCompany(ctx context.Context, r store.JobadderCompanies
 		if r.DetailsAt == nil {
 			in = companyIn(c, r.JobadderID)
 		}
-		in.Category = opt(c.CategoryIn(list, names)) // also when only files are new: signed terms among them say it is a client
+		if r.DetailsAt == nil || newTerms(files, names) { // given its details already, only signed terms sent since say anew that it is a client
+			in.Category = opt(c.CategoryIn(list, names))
+		}
 		filled, there, err := im.s.deps.Clients.FillCompany(ctx, tx, r.CompanyID, in)
 		if err != nil || !there {
 			return err

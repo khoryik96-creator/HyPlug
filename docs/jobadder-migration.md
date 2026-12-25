@@ -703,8 +703,9 @@ in every MigratorX export) are kept in the archive (`jobadder_file` with
 `company_details.go`) gives each company in HyPlug, once (`details_at`), what
 JobAdder knows of it, one transaction a company:
 
-- **Fields.** Only empty ones are filled: LinkedIn page, size, phone, website,
-  address, about, and city with country when it has no place at all. The industry
+- **Fields.** Only empty ones are filled: LinkedIn page (from its links, website or
+  a custom field for it, never from its other words), size, phone, website, about,
+  and its address, city and country when what it has of them is the same place. The industry
   is matched by its name to the company's own list, with LinkedIn's names known,
   and no AI; one that matches none is kept as the hint text.
 - **Category.** `domain_company.go`: the one chosen on the Waiting list, else what
@@ -717,9 +718,10 @@ JobAdder knows of it, one transaction a company:
   or `other`, by JobAdder's own kind and the file's name. One of the same name and
   size there already is not added again.
 
-Companies live from an import before 1.271.0 are caught up by the next run:
-**Import again** reads the files from the export the server has already. A company
-in the Bin waits until it is restored.
+Companies live from an import before 1.271.0 are caught up by the next import,
+also while an import is held: **Import again** reads the files from the export the
+server has already. A Make live of only some records touches none of the others.
+A company in the Bin waits until it is restored.
 
 The Waiting list lists companies by category and those without a LinkedIn page
 (`category`, `linkedin=none`). **Find LinkedIn pages** (`useFindPages.ts`) looks

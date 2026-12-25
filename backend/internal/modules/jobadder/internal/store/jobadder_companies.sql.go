@@ -15,12 +15,14 @@ SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record,
 FROM jobadder_record r
 WHERE r.entity = 'companies' AND r.target_id IS NOT NULL AND r.id > $1::text
   AND (r.details_at IS NULL OR EXISTS (SELECT 1 FROM jobadder_file f WHERE f.record_id = r.id AND f.placed_at IS NULL))
-ORDER BY r.id LIMIT $2
+  AND ($2::text = '' OR EXISTS (SELECT 1 FROM jobadder_transfer_run_record c WHERE c.run_id = $2::text AND c.record_id = r.id))
+ORDER BY r.id LIMIT $3
 `
 
 type JobadderCompaniesToDetailParams struct {
-	AfterID  string
-	RowLimit int32
+	AfterID   string
+	ChosenRun string
+	RowLimit  int32
 }
 
 type JobadderCompaniesToDetailRow struct {
@@ -32,9 +34,10 @@ type JobadderCompaniesToDetailRow struct {
 }
 
 // The companies made live that are still to be given their details, or a
-// file, after this id.
+// file, after this id. chosen_run: only those that run was asked to make
+// live ("": all).
 func (q *Queries) JobadderCompaniesToDetail(ctx context.Context, arg JobadderCompaniesToDetailParams) ([]JobadderCompaniesToDetailRow, error) {
-	rows, err := q.db.Query(ctx, jobadderCompaniesToDetail, arg.AfterID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, jobadderCompaniesToDetail, arg.AfterID, arg.ChosenRun, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

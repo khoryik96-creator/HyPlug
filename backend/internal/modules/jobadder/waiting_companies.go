@@ -6,7 +6,10 @@ package jobadder
 // from the agency's own list, so it is worked out here, not in the database.
 
 import (
+	"cmp"
 	"context"
+	"runtime"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 
@@ -69,14 +72,26 @@ func (s *Service) companiesIn(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	if err != nil {
 		return nil, nil, err
 	}
+	type read struct {
+		category string
+		noPage   bool
+	}
+	all := make([]read, len(rows))
+	var wg sync.WaitGroup
+	each := len(rows)/runtime.GOMAXPROCS(0) + 1
+	for from := 0; from < len(rows); from += each { // a tenth of a millisecond each, and there may be thousands
+		wg.Go(func() {
+			for i := from; i < min(from+each, len(rows)); i++ {
+				c := ReadCompany([]byte(rows[i].Record))
+				all[i] = read{cmp.Or(c.CategoryIn(list, namesOf(files[rows[i].ID])), NoCategory), c.LinkedinURL == nil}
+			}
+		})
+	}
+	wg.Wait()
 	passed, counts, n := []string{}, &CompanyCounts{Categories: []CategoryCount{}}, map[string]int{}
-	for _, r := range rows {
-		c := ReadCompany([]byte(r.Record))
-		category := c.CategoryIn(list, namesOf(files[r.ID]))
-		if category == "" {
-			category = NoCategory
-		}
-		inCategory, noPage := f.Category == "" || f.Category == category, c.LinkedinURL == nil
+	for i, r := range rows {
+		category, noPage := all[i].category, all[i].noPage
+		inCategory := f.Category == "" || f.Category == category
 		if !f.NoLinkedin || noPage {
 			n[category]++
 		}

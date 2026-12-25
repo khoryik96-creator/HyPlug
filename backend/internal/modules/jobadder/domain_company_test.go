@@ -29,6 +29,8 @@ func TestACompanysCategoryIsReadFromItsStatusInJobAdder(t *testing.T) {
 		`{"status":{"name":"Active"},"custom":[{"fieldId":4,"name":"VIP client","value":"Yes"}]}`:                  "vip_client",
 		`{"status":{"name":"Active"},"custom":[{"fieldId":4,"name":"VIP client","value":"No"}]}`:                   "",
 		`{"status":{"name":"Active"},"custom":[{"fieldId":4,"name":"VIP client","value":false}]}`:                  "",
+		`{"status":{"name":"Active"},"custom":[{"fieldId":4,"name":"Is VIP?","value":"Yes"}]}`:                     "vip_client",
+		`{"status":{"name":"Active"},"custom":[{"fieldId":6,"name":"Business type","value":"Customer support"}]}`:  "",
 		`{"status":{"name":"Active"},"custom":[{"fieldId":5,"name":"Notes","value":"A signed client of theirs"}]}`: "",
 		`{"status":{"name":"VIP"},"hyplug":{"category":"signed_client"}}`:                                          "signed_client", // chosen on the Waiting list
 		`{"status":{"name":"VIP"},"hyplug":{"category":null}}`:                                                     "",              // and emptied there
@@ -74,9 +76,14 @@ func TestWhatElseIsReadOfAJobAdderCompany(t *testing.T) {
 		"industry":{"name":"Logistics"}}`))
 	assert.Equal(t, []string{"https://www.linkedin.com/company/northwind-trading", "12 Jalan Satu, Taman Dua, 40000, Selangor", "Shah Alam", "MY", "Logistics"},
 		[]string{ptr(c.LinkedinURL), ptr(c.Address), ptr(c.City), ptr(c.Country), ptr(c.Industry)})
-	c = ReadCompany([]byte(`{"summary":"See https:\/\/www.linkedin.com\/company\/bluewater\/ for more","primaryAddress":{"city":"Ipoh","country":"Nowhere"}}`))
+	c = ReadCompany([]byte(`{"custom":[{"name":"Linked In","value":"https:\/\/www.linkedin.com\/company\/bluewater\/"}],"primaryAddress":{"city":"Ipoh","country":"Nowhere"}}`))
 	assert.Equal(t, []string{"https://www.linkedin.com/company/bluewater", "", "Ipoh", ""}, []string{ptr(c.LinkedinURL), ptr(c.Address), ptr(c.City), ptr(c.Country)},
-		"a page named anywhere; a country HyPlug does not know is none")
+		"a custom field for it; a country HyPlug does not know is none")
+	c = ReadCompany([]byte(`{"website":"https://linkedin.com/company/bluewater"}`))
+	assert.Equal(t, "https://www.linkedin.com/company/bluewater", ptr(c.LinkedinURL), "written as its website")
+	assert.Nil(t, c.Website)
+	c = ReadCompany([]byte(`{"summary":"Part of https://www.linkedin.com/company/bluewater-group","custom":[{"name":"Notes","value":"linkedin.com/company/bluewater-group"}]}`))
+	assert.Nil(t, c.LinkedinURL, "one its words name may be another company's")
 	c = ReadCompany([]byte(`{"social":{"linkedin":"https://www.linkedin.com/in/dana-lim"}}`))
 	assert.Nil(t, c.LinkedinURL, "a person's is not a company's page")
 	c = ReadCompany([]byte(`{"social":{"linkedin":"https://www.linkedin.com/company/northwind"},"hyplug":{"linkedinUrl":null,"size":"small"}}`))

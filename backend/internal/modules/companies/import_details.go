@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -58,9 +59,9 @@ func (m *Module) FillImported(ctx context.Context, tx pgx.Tx, id string, in Impo
 	params := store.FillImportedCompanyParams{ID: id,
 		Category: fill("category", row.Category, d.Category), Website: fill("website", row.Website, d.Website),
 		LinkedinUrl: fill("linkedinUrl", row.LinkedinUrl, d.LinkedinURL), Size: fill("size", row.Size, d.Size),
-		Phone: fill("phone", row.Phone, d.Phone), Address: fill("address", row.Address, d.Address), About: fill("about", row.About, d.About)}
-	if row.City == nil && row.Country == nil && row.Address == nil { // one place, never half of one and half of another
-		params.City, params.Country = fill("city", nil, d.City), fill("country", nil, d.Country)
+		Phone: fill("phone", row.Phone, d.Phone), About: fill("about", row.About, d.About)}
+	if row.Address == nil && samePlace(row.City, d.City) && samePlace(row.Country, d.Country) { // never half of one place and half of another
+		params.Address, params.City, params.Country = fill("address", nil, d.Address), fill("city", row.City, d.City), fill("country", row.Country, d.Country)
 	}
 	if len(filled) > 0 {
 		if err := q.FillImportedCompany(ctx, params); err != nil {
@@ -72,6 +73,11 @@ func (m *Module) FillImported(ctx context.Context, tx pgx.Tx, id string, in Impo
 		filled = append(filled, "industry")
 	}
 	return filled, err
+}
+
+// samePlace says a part of a company's place here is an import's too, or empty.
+func samePlace(has, gives *string) bool {
+	return has == nil || gives != nil && strings.EqualFold(strings.TrimSpace(*has), *gives)
 }
 
 // ErrNotThere is an import's company that is not here to be given anything.

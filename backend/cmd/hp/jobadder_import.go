@@ -65,7 +65,11 @@ func printJobAdderHeld(w io.Writer, company string, c jobadder.ImportCounts) {
 	if c.HeldSince != nil {
 		since = " (since " + c.HeldSince.UTC().Format("2 Jan 2006 15:04 UTC") + ")"
 	}
-	_, _ = fmt.Fprintf(w, "\nheld in the archive%s: nothing was made or changed in HyPlug\n", since)
+	did := "nothing was made or changed in HyPlug"
+	if d := c.Detailed; d.Filled+d.Files > 0 {
+		did = "nothing was made in HyPlug, and only companies live already were given what was empty in them, and their files"
+	}
+	_, _ = fmt.Fprintf(w, "\nheld in the archive%s: %s\n", since, did)
 	_, _ = fmt.Fprintf(w, "held              %d companies, %d contacts, %d jobs, %d placements, %d invoices of jobs held\n",
 		c.Companies.Held, c.Contacts.Held, c.Jobs.Held, c.Placements.Held, c.Invoices.Held)
 	_, _ = fmt.Fprintf(w, "                  (a job or placement already in HyPlug is left as it is; a run after the release brings its newer extraction)\n")
