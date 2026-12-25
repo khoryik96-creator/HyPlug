@@ -123,6 +123,27 @@ func TestACompanyInHyPlugKeepsItsOwnAndGetsWhatItLacks(t *testing.T) {
 		WHERE entity_id = $1 AND action <> 'company.created'`, here.Id), "nothing automations or webhooks listen for")
 }
 
+func TestAJobAdderCompanyIsFoundInHyPlugByItsLinkedinPage(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	here := a.createCompany(admin, map[string]any{"name": "Bluewater Group", "linkedinUrl": "https://www.linkedin.com/company/bluewater-group/"})
+	other := a.createCompany(admin, map[string]any{"name": "Northwind", "linkedinUrl": "https://www.linkedin.com/company/northwind-trading"})
+	site := a.createCompany(admin, map[string]any{"name": "Northwind by its site", "website": "https://www.northwind.example"})
+	_, err := a.holdJobAdder(tenant.ID, clientsWithFiles(), false)
+	require.NoError(t, err)
+	bluewater := waitingID(t, tenant.ID, "companies", "1002")
+	assert.True(t, a.opened(admin, bluewater).InHyplug.IsNull())
+	r := a.edit(admin, bluewater, setTo("linkedinUrl", "https://www.linkedin.com/company/Bluewater-Group"))
+	assert.Equal(t, api.JobadderWaitingInHyplug{Id: here.Id, By: "linkedin"}, r.InHyplug.MustGet())
+	assert.Equal(t, api.JobadderWaitingInHyplug{Id: site.Id, By: "website"}, a.opened(admin, waitingID(t, tenant.ID, "companies", "1001")).InHyplug.MustGet(), "its website first")
+
+	a.releaseJobAdder(tenant.ID, false)
+	assert.Equal(t, []string{here.Id, site.Id}, []string{recordTarget(t, tenant.ID, "companies", "1002"), recordTarget(t, tenant.ID, "companies", "1001")})
+	assert.Equal(t, "none", documentsOf(t, other.Id))
+}
+
 func TestJobAdderCompaniesMadeLiveBeforeAreCaughtUpByTheNextImport(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)

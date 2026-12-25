@@ -24295,7 +24295,7 @@ components:
       required: [id, by]
       properties:
         id: {type: string}
-        by: {type: string, enum: [website, name, email]}
+        by: {type: string, enum: [website, linkedin, name, email]}
     JobadderWaitingFieldName:
       type: string
       enum: [name, website, phone, firstName, lastName, position, company, email, mobile, title, contact, location, status, description, startDate, endDate, jobTitle, companyName, type, guaranteeDays, category, linkedinUrl, industry, size, address, city, country, about]

@@ -8244,6 +8244,7 @@ class JobadderWaitingCompanies(BaseModel):
 
 class By2(StrEnum):
     website = "website"
+    linkedin = "linkedin"
     name = "name"
     email = "email"
 

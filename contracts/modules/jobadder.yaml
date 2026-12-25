@@ -1929,7 +1929,7 @@ components:
       required: [id, by]
       properties:
         id: { type: string }
-        by: { type: string, enum: [website, name, email] }
+        by: { type: string, enum: [website, linkedin, name, email] }
     JobadderWaitingFieldName:
       type: string
       enum: [name, website, phone, firstName, lastName, position, company, email, mobile, title, contact, location, status, description,

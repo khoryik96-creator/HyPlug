@@ -1539,26 +1539,30 @@ func (q *Queries) MarkCompanyTouched(ctx context.Context, id string) error {
 
 const matchImportedCompanies = `-- name: MatchImportedCompanies :many
 WITH wanted AS MATERIALIZED (
-  SELECT n, app_site_key(NULLIF(($1::text[])[n], '')) AS site_key, app_normalize_text(($2::text[])[n]) AS name_key
+  SELECT n, app_site_key(NULLIF(($1::text[])[n], '')) AS site_key, app_normalize_text(($2::text[])[n]) AS name_key,
+    lower(rtrim(NULLIF(($3::text[])[n], ''), '/')) AS linkedin_key
   FROM generate_subscripts($2::text[], 1) AS n
 ), found AS (
-  SELECT w.n, c.id, true AS by_website, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
+  SELECT w.n, c.id, 1 AS strength, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
   UNION ALL
-  SELECT w.n, c.id, false, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
+  SELECT w.n, c.id, 2, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.linkedin_url IS NOT NULL AND lower(rtrim(c.linkedin_url, '/')) = w.linkedin_key
+  UNION ALL
+  SELECT w.n, c.id, 3, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
 )
-SELECT DISTINCT ON (n) n::int AS n, id, by_website::boolean AS by_website, binned::boolean AS binned
-FROM found ORDER BY n, by_website DESC, binned, id
+SELECT DISTINCT ON (n) n::int AS n, id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, binned::boolean AS binned
+FROM found ORDER BY n, strength, binned, id
 `
 
 type MatchImportedCompaniesParams struct {
-	Websites []string
-	Names    []string
+	Websites  []string
+	Names     []string
+	Linkedins []string
 }
 
 type MatchImportedCompaniesRow struct {
 	N         int32
 	ID        string
-	ByWebsite bool
+	MatchedBy string
 	Binned    bool
 }
 
@@ -1568,7 +1572,7 @@ type MatchImportedCompaniesRow struct {
 // looked for worked out once; an import looks for one at a time, which the
 // query above does in less.
 func (q *Queries) MatchImportedCompanies(ctx context.Context, arg MatchImportedCompaniesParams) ([]MatchImportedCompaniesRow, error) {
-	rows, err := q.db.Query(ctx, matchImportedCompanies, arg.Websites, arg.Names)
+	rows, err := q.db.Query(ctx, matchImportedCompanies, arg.Websites, arg.Names, arg.Linkedins)
 	if err != nil {
 		return nil, err
 	}
@@ -1579,7 +1583,7 @@ func (q *Queries) MatchImportedCompanies(ctx context.Context, arg MatchImportedC
 		if err := rows.Scan(
 			&i.N,
 			&i.ID,
-			&i.ByWebsite,
+			&i.MatchedBy,
 			&i.Binned,
 		); err != nil {
 			return nil, err
@@ -1593,36 +1597,39 @@ func (q *Queries) MatchImportedCompanies(ctx context.Context, arg MatchImportedC
 }
 
 const matchImportedCompany = `-- name: MatchImportedCompany :one
-SELECT id, (site_key IS NOT DISTINCT FROM app_site_key($1::text) AND $1::text IS NOT NULL)::boolean AS by_website,
-  (binned_at IS NOT NULL)::boolean AS binned
-FROM company
-WHERE ($1::text IS NOT NULL AND site_key = app_site_key($1::text))
-   OR name_key = app_normalize_text($2::text)
-ORDER BY ($1::text IS NOT NULL AND site_key = app_site_key($1::text)) DESC, binned_at IS NULL DESC, id
-LIMIT 1
+WITH found AS (
+  SELECT id, 1 AS strength, binned_at FROM company WHERE $1::text IS NOT NULL AND site_key = app_site_key($1::text)
+  UNION ALL
+  SELECT id, 2, binned_at FROM company WHERE linkedin_url IS NOT NULL AND lower(rtrim(linkedin_url, '/')) = lower(rtrim($2::text, '/'))
+  UNION ALL
+  SELECT id, 3, binned_at FROM company WHERE name_key = app_normalize_text($3::text)
+)
+SELECT id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, (binned_at IS NOT NULL)::boolean AS binned
+FROM found ORDER BY strength, binned_at IS NULL DESC, id LIMIT 1
 `
 
 type MatchImportedCompanyParams struct {
-	Website *string
-	Name    string
+	Website  *string
+	Linkedin *string
+	Name     string
 }
 
 type MatchImportedCompanyRow struct {
 	ID        string
-	ByWebsite bool
+	MatchedBy string
 	Binned    bool
 }
 
 // Imported from JobAdder (1.196.0): the company already here by the
-// duplicate rules' exact keys only, its website's address (site_key) or
-// its name (any case or accents), never a lookalike. Binned ones too: one
-// in the Bin is not used, and no other is made beside it (a company of its
-// name would stop its restore). The website first, then one not in the
-// Bin, then the oldest.
+// duplicate rules' exact keys only, its website's address (site_key), its
+// LinkedIn page (1.271.0) or its name (any case or accents), never a
+// lookalike. Binned ones too: one in the Bin is not used, and no other is
+// made beside it (a company of its name would stop its restore). The website
+// first, then the page, then one not in the Bin, then the oldest.
 func (q *Queries) MatchImportedCompany(ctx context.Context, arg MatchImportedCompanyParams) (MatchImportedCompanyRow, error) {
-	row := q.db.QueryRow(ctx, matchImportedCompany, arg.Website, arg.Name)
+	row := q.db.QueryRow(ctx, matchImportedCompany, arg.Website, arg.Linkedin, arg.Name)
 	var i MatchImportedCompanyRow
-	err := row.Scan(&i.ID, &i.ByWebsite, &i.Binned)
+	err := row.Scan(&i.ID, &i.MatchedBy, &i.Binned)
 	return i, err
 }
 

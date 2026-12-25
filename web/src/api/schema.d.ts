@@ -16257,7 +16257,7 @@ export interface components {
         JobadderWaitingInHyplug: {
             id: string;
             /** @enum {string} */
-            by: "website" | "name" | "email";
+            by: "website" | "linkedin" | "name" | "email";
         };
         /**
          * @description companies: name, category, website, linkedinUrl, phone, industry, size, address, city, country, about. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.

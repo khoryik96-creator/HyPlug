@@ -110,7 +110,7 @@ type jobadderClients struct {
 }
 
 func importedCompany(in jobadder.CompanyIn) companies.ImportedCompany {
-	return companies.ImportedCompany{Name: in.Name, Website: in.Website, Phone: in.Phone, CreatedAt: in.CreatedAt}
+	return companies.ImportedCompany{Name: in.Name, Website: in.Website, LinkedinURL: in.LinkedinURL, Phone: in.Phone, CreatedAt: in.CreatedAt}
 }
 
 func importedContact(in jobadder.ContactIn) contacts.ImportedContact {
