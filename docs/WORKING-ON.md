@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Terms of business in every form: tables, tiers, scans (1.271.2)
-- Who: Claude, session "brave-thompson"
-- Branch: claude/brave-thompson-k08hlg
-- Touches: ai/src/hiringplug_ai/jobs/terms_*.py and read_terms.py, ai extraction (tables without lines in scans, old Word files), web/src/components/termsFill.ts
-- Started: 25 Dec 2026    Last update: 25 Dec 2026
-- State: in progress: 30 made-up terms in different forms read by the real reader; what is read wrong is being fixed
-- Next: fixes with tests, real published terms, review, merge
-
 ### Possible candidates learn from the AI's scores (next free minor at merge)
 - Who: Claude, session "brave-thompson"
 - Branch: claude/brave-thompson-k08hlg
