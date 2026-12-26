@@ -217,8 +217,15 @@ func (s *Service) talentRanked(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	suggested, _ := r.SuggestedBoolean.Get()
 	model, _ := r.Model.Get()
 	key := []string{}
-	if r.KeyRequirements != nil {
-		key = KeyRequirements(*r.KeyRequirements)
+	if r.KeyRequirements != nil && len(*r.KeyRequirements) > 0 {
+		// The first list a job's answers bring stays: everyone is compared with the same.
+		listed, err := q.JobKeyRequirements(ctx, store.JobKeyRequirementsParams{JobID: row.JobID, JobHash: row.JobHash})
+		if err != nil {
+			return err
+		}
+		if len(listed) == 0 {
+			key = KeyRequirements(*r.KeyRequirements)
+		}
 	}
 	n, err := q.FinishTalentSearch(ctx, store.FinishTalentSearchParams{
 		ID: row.ID, Status: status, Results: body, Summary: nonBlank(clip(summary, 3000)), KeyRequirements: key,

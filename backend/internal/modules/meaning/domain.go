@@ -294,9 +294,10 @@ var LevelNames = map[int]string{
 var spaces = regexp.MustCompile(`\s+`)
 
 // jobReading is the version of how a job's description is read (the AI
-// worker's needs: 2, up to forty of its lines, not twelve). Raising it reads
-// each job again when it is next looked at, and nobody's CV.
-const jobReading = "2"
+// worker's needs: 2, up to forty of its lines, not twelve; 3, without the
+// benefits and job facts listed one a bullet). Raising it reads each job
+// again when it is next looked at, and nobody's CV.
+const jobReading = "3"
 
 // QueryHash identifies a search's words (or a job's title and text), the
 // same however they are spaced or capitalised, so they are read once by

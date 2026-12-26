@@ -153,6 +153,7 @@ def test_the_first_answer_about_a_job_also_lists_what_tells_a_fit_apart() -> Non
         "BPC planning",
         "banking",
     ]
+    assert listed([".NET", " .NET Core. ", "; C#,", "Node.js"]) == [".NET", ".NET Core", "C#", "Node.js"]
     assert listed([f"tool {n}" for n in range(20)]) == [f"tool {n}" for n in range(12)]
     assert listed("SAP BW") == []
 

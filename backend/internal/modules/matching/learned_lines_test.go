@@ -8,12 +8,21 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// A line says what it asks for in the words that are its own.
+// A line says what it asks for in the words that are its own, written as
+// they are: .NET is no "net", and IT not "it".
 func TestALineOfAJobDescriptionInItsOwnWords(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"statutory audit tax group reporting", "SAP S/4HANA configuration", "", "ACCA"},
-		inOwnWords([]string{"Responsible for statutory audit, tax and group reporting", "Experience with SAP S/4HANA configuration",
-			"Excellent skills and the ability to work with a team", "ACCA"}))
+	for line, own := range map[string]string{
+		"Responsible for statutory audit, tax and group reporting": "statutory audit, tax group reporting",
+		"Experience with SAP S/4HANA configuration":                "SAP S/4HANA configuration",
+		"Experience with .NET and C#":                              ".NET C#",
+		"Responsible for IT and it is a must":                      "IT",
+		"ACCA":                                                     "ACCA",
+		"Excellent skills and the ability to work with a team.":    "",
+	} {
+		assert.Equal(t, []string{own}, inOwnWords([]string{line}))
+	}
+	assert.Equal(t, 4, ownWords("audits & taxes - loans / fees"), "a sign is no word")
 }
 
 // Of the job's lines, the one a CV covers in one place that the others' do

@@ -1119,6 +1119,7 @@ type CvSearch struct {
 	TenantID    string
 	CandidateID string
 	Terms       interface{}
+	Words       interface{}
 }
 
 type CvTemplate struct {

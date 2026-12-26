@@ -9771,7 +9771,7 @@ class TalentRankJob(BaseModel):
     listKeyRequirements: Annotated[
         bool,
         Field(
-            description="List the job's key requirements too (once for each version of its text): what every CV is then compared with, at no AI use."
+            description="List the job's key requirements too (until an answer about this version of its text brought them): what every CV is then compared with, at no AI use."
         ),
     ] = False
     candidates: Annotated[list[TalentCandidate], Field(max_length=20)]
