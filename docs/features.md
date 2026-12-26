@@ -2026,7 +2026,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   how alike the people are (by meaning), the same person counting once more:
   someone it scored above expectation on a job like this one is expected higher
   here, and so, less, are people like them, and the reasons say so ("AI scored
-  them above expectation on similar jobs"; never which job, as not everyone may
+  them above expectation on other jobs"; never which job, as not everyone may
   see it). What the AI has read **for the job itself** counts the same way at
   once, with no learning in between. It is used only while it agrees with the
   AI at least as often as the numbers alone on the jobs left out. **Everyone

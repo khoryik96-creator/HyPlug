@@ -359,11 +359,11 @@ func TestAnExpectedScoreSaysWhy(t *testing.T) {
 		}
 	}
 	reasons, gaps = l.why(signals{sigRole: 1}, false, 6, -4) // what the AI said on other jobs, of them and of people like them
-	assert.Equal(t, []string{"AI scored them above expectation on similar jobs", "Titles close to this job"}, reasons)
+	assert.Equal(t, []string{"AI scored them above expectation on other jobs", "Titles close to this job"}, reasons)
 	assert.Equal(t, []string{"AI scored people like them below expectation"}, gaps)
 	reasons, gaps = l.why(signals{}, false, -3, 2)
 	assert.Empty(t, reasons, "too little to say")
-	assert.Equal(t, []string{"AI scored them below expectation on similar jobs"}, gaps)
+	assert.Equal(t, []string{"AI scored them below expectation on other jobs"}, gaps)
 	none := math.NaN()
 	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none}, false, 0, 0)
 	assert.Empty(t, append(reasons, gaps...))

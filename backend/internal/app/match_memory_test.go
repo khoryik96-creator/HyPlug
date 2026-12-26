@@ -3,7 +3,9 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
@@ -124,13 +126,25 @@ func TestPossibleCandidatesRememberWhatTheAISaidOfThem(t *testing.T) {
 		assert.Equal(t, i < 7, liked[one.CandidateId], "place %d", i+1)
 		if i < 7 {
 			require.NotNil(t, one.ExpectedReasons)
-			assert.Contains(t, *one.ExpectedReasons, "AI scored them above expectation on similar jobs")
+			assert.Contains(t, *one.ExpectedReasons, "AI scored them above expectation on other jobs")
 		} else {
 			require.NotNil(t, one.ExpectedGaps)
-			assert.Contains(t, *one.ExpectedGaps, "AI scored them below expectation on similar jobs")
+			assert.Contains(t, *one.ExpectedGaps, "AI scored them below expectation on other jobs")
 		}
 	}
 	assert.Greater(t, got.Items[0].Expected.MustGet(), got.Items[13].Expected.MustGet()+25)
+
+	// Used by someone else at this moment (the night's learning): nobody waits for them.
+	busy, err := testutil.Current.Admin.Begin(t.Context())
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(t.Context(), `UPDATE meaning_query SET used_at = now() - interval '2 hours' WHERE tenant_id = $1`, s.tenant.ID)
+	require.NoError(t, err)
+	_, err = busy.Exec(t.Context(), `UPDATE meaning_query SET used_at = now() WHERE tenant_id = $1`, s.tenant.ID)
+	require.NoError(t, err)
+	free := time.AfterFunc(10*time.Second, func() { _ = busy.Rollback(context.Background()) })
+	assert.Len(t, suggestionsFor(t, s.a, s.rec, next).Items, 14)
+	assert.True(t, free.Stop(), "waited for it")
+	require.NoError(t, busy.Rollback(t.Context()))
 
 	before := s.remembered()
 	require.Len(t, before, 14)
@@ -150,7 +164,7 @@ func TestPossibleCandidatesRememberWhatTheAISaidOfThem(t *testing.T) {
 	assert.Empty(t, theirs.remembered())
 
 	// Too little left to learn from: nothing is remembered either.
-	_, err := testutil.Current.Admin.Exec(context.Background(), `DELETE FROM talent_search WHERE tenant_id = $1 AND job_id <> $2`, s.tenant.ID, next)
+	_, err = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM talent_search WHERE tenant_id = $1 AND job_id <> $2`, s.tenant.ID, next)
 	require.NoError(t, err)
 	learnNow(t, s.a, s.tenant.ID)
 	assert.Empty(t, s.remembered())
@@ -222,7 +236,8 @@ func TestWhatTheAIReadsForAJobOrdersTheRestAtOnce(t *testing.T) {
 
 // People the usual search leaves out (another line of work by their title)
 // are listed when the AI would likely score them a fit, as it has on other
-// jobs, and stay out when not.
+// jobs, and stay out when not. Someone listed for the job's words in their
+// CV alone still is, for those words: meaning did not find them.
 func TestPeopleTheUsualSearchLeavesOutAreListedOnceTheAIWouldLikelyScoreThem(t *testing.T) {
 	t.Parallel()
 	s := newScorer(t)
@@ -234,23 +249,30 @@ func TestPeopleTheUsualSearchLeavesOutAreListedOnceTheAIWouldLikelyScoreThem(t *
 			titleOf[id], ids = title, append(ids, id)
 		}
 	}
+	byWords := s.a.createCandidate(s.rec, map[string]any{"firstName": "Example"}).Id
+	withCV(t, s.a, s.aiConn, s.rec, byWords, "Recruiter, looked after the work. "+strings.Repeat("Sold insurance, met quotas, visited clients. ", 20))
 	s.readAll()
 	titles := func(l api.MatchSuggestionList) map[string]int {
 		n := map[string]int{}
 		for _, one := range l.Items {
-			n[one.CurrentTitle.MustGet()]++
+			title, _ := one.CurrentTitle.Get()
+			n[title]++
+			if one.CandidateId == byWords {
+				assert.True(t, one.Why.IsNull())
+				assert.NotEmpty(t, one.Snippet)
+			}
 		}
 		return n
 	}
 	first := s.job("Recruiter", "Langkawi")
-	assert.Equal(t, map[string]int{"Recruiter": 5}, titles(s.list(first)), "by the fixed rules")
+	assert.Equal(t, map[string]int{"Recruiter": 5, "": 1}, titles(s.list(first)), "by the fixed rules")
 	for _, where := range places {
 		aiScored(t, s.tenant.ID, s.job("Recruiter", where), ids, func(id string) (int, string) { return scoreOf[titleOf[id]], "" })
 	}
 	s.learn()
 	got := s.list(first)
 	require.True(t, got.Learning.InUse)
-	assert.Equal(t, map[string]int{"Accountant": 5, "Recruiter": 5}, titles(got))
+	assert.Equal(t, map[string]int{"Accountant": 5, "Recruiter": 5, "": 1}, titles(got))
 	for i, one := range got.Items {
 		assert.Equal(t, i < 5, titleOf[one.CandidateId] == "Accountant", "place %d", i+1)
 	}

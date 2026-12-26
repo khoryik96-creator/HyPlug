@@ -61,7 +61,7 @@ func TestWhatTheAISaidOnOtherJobsIsRemembered(t *testing.T) {
 }
 
 // Once the AI has read the eight likeliest for a job, what it said of them
-// orders the rest at once: 84 pairs of 100 in its order, not 79.
+// orders the rest at once: 85 pairs of 100 in its order, not 79.
 func TestWhatTheAIReadForAJobOrdersTheRest(t *testing.T) {
 	t.Parallel()
 	const first = 8

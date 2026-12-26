@@ -167,7 +167,7 @@ func (l Learned) why(x signals, noted bool, own, alike float64) (reasons, gaps [
 		bad = ""
 	}
 	say(worth(sigAbove, sigBelow, sigFar), good, bad)
-	say(own, "AI scored them above expectation on similar jobs", "AI scored them below expectation on similar jobs")
+	say(own, "AI scored them above expectation on other jobs", "AI scored them below expectation on other jobs")
 	say(alike, "AI scored people like them above expectation", "AI scored people like them below expectation")
 
 	sort.SliceStable(points, func(a, b int) bool { return math.Abs(points[a].worth) > math.Abs(points[b].worth) })

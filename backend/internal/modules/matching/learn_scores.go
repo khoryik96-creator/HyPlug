@@ -216,6 +216,9 @@ func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j 
 			ids = append(ids, id)
 		}
 	}
+	if len(ids) == 0 {
+		return out, nil
+	}
 	briefs, err := s.deps.Candidates.Briefs(ctx, tx, ids)
 	if err != nil {
 		return out, err
@@ -230,19 +233,23 @@ func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j 
 			hits = append(hits, CVHit{CandidateID: id, Rank: w})
 		}
 	}
-	var praise map[string]float64
-	if praise, out.waiting, err = s.praisedByTheOthers(ctx, tx, p, st.results, ids); err != nil { // first: read together with the job
+	found, err := s.deps.Meaning.Compare(ctx, tx, p, j.Title, JobMeaningText(j), hits, ids)
+	if err != nil {
 		return out, err
 	}
-	found, err := s.deps.Meaning.Compare(ctx, tx, p, j.Title, JobMeaningText(j), hits, ids)
-	if err != nil || found.Outcome.Status != api.MeaningOutcomeStatusReady {
-		return jobReadings{waiting: true}, err // being read, or no meaning model for now
+	// Asked for after the job, as wherever a job is ranked, and while it is being read too: both are read together.
+	praise, waiting, err := s.praisedByTheOthers(ctx, tx, p, st.results, ids)
+	if err != nil {
+		return out, err
 	}
+	if found.Outcome.Status != api.MeaningOutcomeStatusReady {
+		return jobReadings{waiting: true}, nil // being read, or no meaning model for now
+	}
+	out.space, out.waiting = found.Space, waiting
 	whole, vecs, err := s.deps.Meaning.Vectors(ctx, tx, p, j.Title, JobMeaningText(j), ids)
 	if err != nil {
 		return out, err
 	}
-	out.space = found.Space
 	below := map[string]bool{}
 	for _, m := range found.Matches {
 		below[m.CandidateID] = m.Below

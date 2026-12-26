@@ -140,7 +140,7 @@ func TestPossibleCandidatesLearnFromTheAIsScores(t *testing.T) {
 		assert.InDelta(t, scoreOf[want], s.Expected.MustGet(), 25, want)
 		if want == "Senior Recruiter" {
 			require.NotNil(t, s.ExpectedGaps, "why so low")
-			assert.Equal(t, []string{"CV covers less of what the job asks for", "AI scored them below expectation on similar jobs"}, *s.ExpectedGaps,
+			assert.Equal(t, []string{"CV covers less of what the job asks for", "AI scored them below expectation on other jobs"}, *s.ExpectedGaps,
 				"their level is in the note already")
 			assert.Contains(t, s.Mismatch.MustGet(), "More junior")
 		}

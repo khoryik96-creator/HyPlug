@@ -81,11 +81,13 @@ func learnedOrder(l Learned, ids []string, expected, today map[string]float64, u
 }
 
 // rankedList is a job's possible candidates, best first, with what found
-// each; expected is the AI's likely score of those the learned order could
-// place, and reasons and gaps why (nil when the fixed rules order them).
+// each: why meaning did, or the job's words in their CV (hits); expected is
+// the AI's likely score of those the learned order could place, and reasons
+// and gaps why (nil when the fixed rules order them).
 type rankedList struct {
 	ids      []string
 	found    MeaningFound
+	why      map[string]MeaningMatch
 	hits     []CVHit
 	briefs   map[string]CandidateBrief
 	expected map[string]float64
@@ -126,9 +128,10 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 	}
 	inUse = inUse && learned.Space == out.found.Space // else compared with another model, or not yet: the rules' order
 	among := suggestionOrder(out.found, out.hits)
-	var unlisted []string
+	var leftOut, unlisted []string
+	out.why, leftOut = whyFound(out.found, among)
 	if inUse && learned.Unlisted > 0 {
-		unlisted = leftOutBy(out.found, among)
+		unlisted = leftOut
 	}
 	if out.briefs, err = s.deps.Candidates.Briefs(ctx, tx, append(among, unlisted...)); err != nil {
 		return out, err
@@ -193,19 +196,25 @@ func (s *Service) orderAsLearned(ctx context.Context, tx pgx.Tx, p authz.Princip
 	return nil
 }
 
-// leftOutBy is who was compared and judged not to match, beside those listed.
-func leftOutBy(found MeaningFound, listed []string) []string {
+// whyFound is how meaning compared each candidate, but for those the usual
+// search lists though meaning judged them not to match: they are there for
+// the job's words in their CV, and say so. leftOut is who else was compared
+// and judged not to match.
+func whyFound(found MeaningFound, listed []string) (why map[string]MeaningMatch, leftOut []string) {
 	in := make(map[string]bool, len(listed))
 	for _, id := range listed {
 		in[id] = true
 	}
-	var out []string
+	why = make(map[string]MeaningMatch, len(found.Matches))
 	for _, m := range found.Matches {
-		if m.Below && !in[m.CandidateID] {
-			out = append(out, m.CandidateID)
+		switch {
+		case !m.Below:
+			why[m.CandidateID] = m
+		case !in[m.CandidateID]:
+			why[m.CandidateID], leftOut = m, append(leftOut, m.CandidateID)
 		}
 	}
-	return out
+	return why, leftOut
 }
 
 // seen is those of ids the user may see (who has a brief).

@@ -1025,9 +1025,11 @@ func (q *Queries) SweepRan(ctx context.Context, arg SweepRanParams) error {
 }
 
 const touchQuery = `-- name: TouchQuery :exec
-UPDATE meaning_query SET used_at = now() WHERE id = $1 AND used_at < now() - interval '1 hour'
+UPDATE meaning_query SET used_at = now() WHERE id = (
+  SELECT q.id FROM meaning_query q WHERE q.id = $1 AND q.used_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED)
 `
 
+// Used now (kept 90 days from its last use). Never waits: whoever has the row at this moment is using it too.
 func (q *Queries) TouchQuery(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, touchQuery, id)
 	return err

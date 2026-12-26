@@ -117,8 +117,10 @@ RETURNING id, status, created_at;
 -- name: RereadQuery :exec
 UPDATE meaning_query SET status = 'reading', created_at = now(), read_at = NULL, rereads = least(rereads + 1, 100) WHERE id = @id;
 
+-- Used now (kept 90 days from its last use). Never waits: whoever has the row at this moment is using it too.
 -- name: TouchQuery :exec
-UPDATE meaning_query SET used_at = now() WHERE id = @id AND used_at < now() - interval '1 hour';
+UPDATE meaning_query SET used_at = now() WHERE id = (
+  SELECT q.id FROM meaning_query q WHERE q.id = @id AND q.used_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED);
 
 -- name: QueryText :one
 SELECT title, body FROM meaning_query WHERE id = @id;
