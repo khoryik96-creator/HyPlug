@@ -2005,10 +2005,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   night (from 2 am, `HP_TIME_ZONE`) everyone the AI scored for the company's
   latest 120 jobs (at most 150 a job, from its best to its lowest) is compared
   with the job again by the numbers the ranking already has (titles, the CV
-  against the job's needs, the job's words, level, job function) and by how
+  against the job's needs, the job's words, level, job function), by how much of
+  each line of the job's description their CV says (1.274.0, below) and by how
   near, by meaning, they are to the **reasons** the AI gave for the five it
-  scored best (`learned_logic.go`; and, since 1.274.0, by how much of each line
-  of the job's description their CV says; while learning, each half of a job's people
+  scored best (`learned_logic.go`; while learning, each half of a job's people
   with the other half's reasons, so nobody is compared with what it said of
   them), and a weight is learned for each number (a ridge regression on scores
   compared within each job; `learned.go`). Those the AI has not read then come
@@ -2041,10 +2041,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   each learning; who withdrew consent or is in the Bin is left out. On made-up
   jobs and candidates scored as the AI is asked to
   (`testdata/ai_scores.json`) it agrees on 91 pairs of 100 (89 without the
-  memory, the fixed rules 85) and on 85 of 100 of the rest once the AI has read
-  eight people (79 without), its likely scores are about 10 points off, and the
-  first ten of each job hold 85 of the 96 people the AI scores 60 or more (the
-  fixed rules 79). **Settings › AI provider › Learning from the AI's scores**
+  memory, the fixed rules 85) and on 84 of 100 of the rest once the AI has read
+  the eight likeliest (78 by the numbers alone), its likely scores are about 10
+  points off, and the first ten of each job hold 85 of the 96 people the AI
+  scores 60 or more (the fixed rules 79). **Settings › AI provider › Learning from the AI's scores**
   shows those numbers for the company's own.
   **The whole job description** (1.274.0, `learned_lines.go`): the AI scores by
   what the job's description asks for, so every line it lists is compared (up to
@@ -2054,10 +2054,11 @@ for each of their jobs, with **Score fit** / **Score again**.
   line, the share of its words the CV has in any form, on average
   (`documents.LineShares`). The reasons name the job's own lines: "CV covers what
   the job asks for, such as “…”" (at least seven in ten of the line's words
-  within thirty words of the CV: spread over a long CV they prove nothing) and "CV says
-  little on “…”" (at most 15 in 100 of them anywhere, while those listed have 35
-  on average); never a line that shared words do not settle (years, a degree,
-  what someone is like). On 22 long ads with 40 real CVs of the same line of work
+  within thirty words of the CV: spread over a long CV they prove nothing) and
+  "CV says little on “…”" (at most 15 in 100 of them anywhere, while those listed
+  have 35 on average; said of nobody whose CV says little on every line, as one
+  in another language does); never a line that shared words do not settle (years,
+  a degree, what someone is like). On 22 long ads with 40 real CVs of the same line of work
   each (public sets, not kept here), scored by an AI, it puts 87 pairs of 100 in
   the AI's order (84 before, the fixed rules 74), and of the AI's five best for a
   job 4.8 are among its first twenty (4.6 before, the fixed rules 4.1).
