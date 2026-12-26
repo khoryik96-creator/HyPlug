@@ -26512,7 +26512,7 @@ components:
         understood: {$ref: '#/components/schemas/MeaningUnderstood'}
         needs:
           type: array
-          maxItems: 12
+          maxItems: 40
           items: {$ref: '#/components/schemas/MeaningNeedRead'}
     NoteId:
       type: string

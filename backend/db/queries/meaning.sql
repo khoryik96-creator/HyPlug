@@ -138,6 +138,10 @@ UPDATE meaning_query SET status = 'failed', read_at = now() WHERE id = @id;
 -- name: DeleteNeeds :exec
 DELETE FROM meaning_query_need WHERE query_id = @query_id;
 
+-- What a job's description lists, line by line, as read.
+-- name: NeedsOf :many
+SELECT need FROM meaning_query_need WHERE query_id = @query_id ORDER BY ordinal;
+
 -- name: InsertNeeds :exec
 INSERT INTO meaning_query_need (tenant_id, query_id, ordinal, need, vec)
 SELECT app_current_tenant(), sqlc.arg(query_id)::text, n.ordinal, n.need, n.vec::vector

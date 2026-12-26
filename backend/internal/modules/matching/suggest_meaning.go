@@ -40,7 +40,8 @@ type MeaningFound struct {
 	Outcome    api.MeaningOutcome
 	Matches    []MeaningMatch
 	NotMatched map[string]bool
-	Space      string // the model they were compared with ("" for none)
+	Space      string   // the model they were compared with ("" for none)
+	Lines      []string // what the job's description lists, line by line, as it was read
 }
 
 // JobMeaningText is what a job is read by meaning from, besides its title:
@@ -107,9 +108,9 @@ func bestFirst(ids []string, score map[string]float64) {
 
 // scoreSuggestions is what rankSuggestions ranks each of ids by.
 func scoreSuggestions(ids []string, found MeaningFound, byWords []CVHit, updated map[string]time.Time, now time.Time, guard map[string]float64) map[string]float64 {
-	meaning := map[string]float64{}
+	meaning, matches := map[string]float64{}, map[string]bool{}
 	for _, m := range found.Matches {
-		meaning[m.CandidateID] = m.Score
+		meaning[m.CandidateID], matches[m.CandidateID] = m.Score, !m.Below
 	}
 	best := 0.0
 	words := map[string]float64{}
@@ -121,7 +122,7 @@ func scoreSuggestions(ids []string, found MeaningFound, byWords []CVHit, updated
 	}
 	score := make(map[string]float64, len(ids))
 	for _, id := range ids {
-		m, byMeaning := meaning[id]
+		m := meaning[id]
 		w, byWord := words[id]
 		s := m
 		if byWord {
@@ -129,7 +130,7 @@ func scoreSuggestions(ids []string, found MeaningFound, byWords []CVHit, updated
 			if best > 0 {
 				ws += (wordsHigh - wordsLow) * w / best
 			}
-			if byMeaning {
+			if matches[id] {
 				s = math.Max(m, ws) + bothWays
 			} else {
 				s = ws

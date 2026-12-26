@@ -83,7 +83,7 @@ func (r recalled) points(id string, along float64) (all, own float64) {
 // be remembered: beyond the numbers, and beyond what its other jobs said of
 // these people already.
 func (r *recalled) andHere(l Learned, scores []aiScore) {
-	if len(scores) == 0 || l.Memory <= 0 {
+	if len(scores) < 2 || l.Memory <= 0 { // one score says nothing of who is better
 		return
 	}
 	fairly(scores)
@@ -110,19 +110,16 @@ func remember(l Learned, scores []aiScore, already func(aiScore) float64) memory
 		if len(job[0].Whole) == 0 {
 			continue
 		}
-		over := make([]float64, len(job))
-		mean, n := 0.0, 0.0
-		for i, s := range job {
-			over[i] = s.Fit - l.expected(s.X)
-			mean, n = mean+s.weight*over[i], n+s.weight
+		// Compared within the job: one with few fits is no fault of its
+		// people, and what was expected of all of them alike says nothing.
+		over := within(job, func(s aiScore) float64 { return s.Fit - l.expected(s.X) })
+		left := over
+		if already != nil {
+			left = within(job, func(s aiScore) float64 { return s.Fit - l.expected(s.X) - already(s) })
 		}
 		m := jobMemory{Job: job[0].Job, Whole: job[0].Whole, Taste: make([]float32, len(job[0].Whole)), People: map[string]remembered{}}
-		for i, s := range job { // compared within the job: one with few fits is no fault of its people
-			over[i] -= mean / n
-			known.add(len(out), s, over[i])
-			if already != nil {
-				known.left[len(known.left)-1] -= already(s)
-			}
+		for i, s := range job {
+			known.add(len(out), s, over[i], left[i])
 		}
 		out = append(out, m)
 	}
@@ -156,13 +153,27 @@ type scoredPeople struct {
 	size       int // of the meaning model's numbers
 }
 
-func (k *scoredPeople) add(job int, s aiScore, over float64) {
+func (k *scoredPeople) add(job int, s aiScore, over, left float64) {
 	if k.same == nil {
 		k.same = map[string][]int{}
 	}
 	k.same[s.Person] = append(k.same[s.Person], len(k.id))
 	k.job, k.id, k.vec = append(k.job, job), append(k.id, s.Person), append(k.vec, s.Vec)
-	k.over, k.left = append(k.over, over), append(k.left, over)
+	k.over, k.left = append(k.over, over), append(k.left, left)
+}
+
+// within is a number of each of a job's scored people, against the job's mean.
+func within(job []aiScore, of func(aiScore) float64) []float64 {
+	out := make([]float64, len(job))
+	mean, n := 0.0, 0.0
+	for i, s := range job {
+		out[i] = of(s)
+		mean, n = mean+s.weight*out[i], n+s.weight
+	}
+	for i := range out {
+		out[i] -= mean / n
+	}
+	return out
 }
 
 // solve finds each score's points: the ridge regression's dual weights, by

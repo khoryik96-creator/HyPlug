@@ -1947,9 +1947,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   board column's count chooses its stage, and in Steps "Choose all N"
   chooses those shown.
 - **Possible candidates** on each job's page (folded under the pipeline): those
-  whose work matches the job **by meaning** (its title and the needs its
-  description lists, read as in Search by meaning; each with why, the job's
-  words in their CV counted too) and people whose CVs
+  whose work matches the job **by meaning** (its title and every line its
+  description lists, up to forty, read as in Search by meaning; each with why,
+  the job's words in their CV counted too) and people whose CVs
   best match the job's distinctive terms, in **one ranking** (1.63.3): a CV with
   the job's terms as strongly as the best ranks like a good meaning match, so a
   strong keyword match is not buried under weak meaning ones, and someone found
@@ -2005,7 +2005,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   night (from 2 am, `HP_TIME_ZONE`) everyone the AI scored for the company's
   latest 120 jobs (at most 150 a job, from its best to its lowest) is compared
   with the job again by the numbers the ranking already has (titles, the CV
-  against the job's needs, the job's words, level, job function) and by how
+  against the job's needs, the job's words, level, job function), by how much of
+  each line of the job's description their CV says (1.274.0, below) and by how
   near, by meaning, they are to the **reasons** the AI gave for the five it
   scored best (`learned_logic.go`; while learning, each half of a job's people
   with the other half's reasons, so nobody is compared with what it said of
@@ -2040,11 +2041,27 @@ for each of their jobs, with **Score fit** / **Score again**.
   each learning; who withdrew consent or is in the Bin is left out. On made-up
   jobs and candidates scored as the AI is asked to
   (`testdata/ai_scores.json`) it agrees on 91 pairs of 100 (89 without the
-  memory, the fixed rules 85) and on 85 of 100 of the rest once the AI has read
-  eight people (79 without), its likely scores are about 10 points off, and the
-  first ten of each job hold 85 of the 96 people the AI scores 60 or more (the
-  fixed rules 79). **Settings › AI provider › Learning from the AI's scores**
+  memory, the fixed rules 85) and on 84 of 100 of the rest once the AI has read
+  the eight likeliest (78 by the numbers alone), its likely scores are about 10
+  points off, and the first ten of each job hold 85 of the 96 people the AI
+  scores 60 or more (the fixed rules 79). **Settings › AI provider › Learning from the AI's scores**
   shows those numbers for the company's own.
+  **The whole job description** (1.274.0, `learned_lines.go`): the AI scores by
+  what the job's description asks for, so every line it lists is compared (up to
+  forty; before, the first twelve, which in a long ad are its duties and leave
+  out what the person must have; tools and qualifications listed one a bullet,
+  "ACCA", were not read at all), by meaning and in the line's own words: of each
+  line, the share of its words the CV has in any form, on average
+  (`documents.LineShares`). The reasons name the job's own lines: "CV covers what
+  the job asks for, such as “…”" (at least seven in ten of the line's words
+  within thirty words of the CV: spread over a long CV they prove nothing) and
+  "CV says little on “…”" (at most 15 in 100 of them anywhere, while those listed
+  have 35 on average; said of nobody whose CV says little on every line, as one
+  in another language does); never a line that shared words do not settle (years,
+  a degree, what someone is like). On 22 long ads with 40 real CVs of the same line of work
+  each (public sets, not kept here), scored by an AI, it puts 87 pairs of 100 in
+  the AI's order (84 before, the fixed rules 74), and of the AI's five best for a
+  job 4.8 are among its first twenty (4.6 before, the fixed rules 4.1).
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with

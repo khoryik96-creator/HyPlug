@@ -11,7 +11,7 @@ PASSAGE_WORDS = 90  # a passage ends at the first line break after this many wor
 MIN_WORDS = 8  # fewer: a heading or a name, nothing to compare
 MAX_CHARS = 1500
 MAX_PASSAGES = 16  # the newest work and the summary come first in a CV
-MAX_NEEDS = 12
+MAX_NEEDS = 40  # every line of nearly every job description, those at its end too
 
 _BULLET = re.compile(r"^\s*(?:[-*•▪●◦‣►▶✓✔·o]|\d{1,2}[.)])\s+")
 _CONTACT = re.compile(r"@|https?://|www\.|linkedin\.com/|(?:\+?\d[\d\s().-]{7,}\d)")
@@ -131,18 +131,22 @@ _NOT_A_NEED = re.compile(
     re.IGNORECASE,
 )
 HEADING_WORDS = 7  # a heading is a short line
+FEW_WORDS = 3  # a bullet of fewer names a tool or a qualification ("SAP"): those in a row are read together,
+LIST_WORDS = 8  # ... about this many words of them
 
 
 def needs(description: str, limit: int = MAX_NEEDS) -> list[str]:
     """What a job description asks for, line by line: the lines under its
     requirements and responsibilities headings and its bulleted lines (unless
     under a heading such as benefits or about us), in the description's order,
-    else its sentences; never benefits, pay or how to apply."""
+    else its sentences; never benefits, pay or how to apply. Tools and
+    qualifications listed one a bullet ("SAP", "ACCA") are one line together."""
     lines = _lines(description)
     raw = description.replace("\r", "").split("\n")
     bulleted = {re.sub(r"\s+", " ", _BULLET.sub("", r)).strip() for r in raw if _BULLET.match(r)}
     chosen: list[str] = []
     section = ""  # "needs", "other", or "" (no heading yet, or one that says neither)
+    listing = False  # the last line chosen is such a list
     for line in lines:
         if not line:
             continue
@@ -152,14 +156,21 @@ def needs(description: str, limit: int = MAX_NEEDS) -> list[str]:
             or (line.endswith((":", "：")) and line not in bulleted)  # a bullet ending ":" leads its list
         ):
             section = "needs" if _NEEDS_HEADING.match(line) else "other" if _OTHER_HEADING.match(line) else ""
+            listing = False
             continue
         if _NEEDS_LABEL.match(line):
             section = "needs"
-        if _NOT_A_NEED.search(line) or len(line.split()) < 3:
+        few = len(line.split()) < FEW_WORDS
+        if _NOT_A_NEED.search(line) or (few and line not in bulleted):  # no bullet: a place, a job type
             continue
         if section == "needs" or (section == "" and line in bulleted):
-            chosen.append(line)
+            if few and listing and len(chosen[-1].split()) < LIST_WORDS:
+                chosen[-1] += f", {line}"
+            else:
+                chosen.append(line)
+            listing = few
     if not chosen:
         chosen = [s for line in lines for s in _SENTENCE.split(line) if len(s.split()) >= 4]
         chosen = [s for s in chosen if not _NOT_A_NEED.search(s)]
+    chosen = list(dict.fromkeys(chosen))  # said again in the ad: once
     return [line[:600] for line in chosen[:limit]]

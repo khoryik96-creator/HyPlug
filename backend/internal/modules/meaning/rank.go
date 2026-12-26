@@ -47,7 +47,8 @@ type Result struct {
 	Outcome    api.MeaningOutcome
 	Found      []Ranked
 	NotMatched []string
-	Space      string // the model everyone was compared with ("" while reading): numbers of another model are on another scale
+	Space      string   // the model everyone was compared with ("" while reading): numbers of another model are on another scale
+	Lines      []string // a job: what its description lists, line by line, as it was read
 }
 
 // Ask is a search or a job to rank candidates for.
@@ -98,6 +99,11 @@ func (s *Service) rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask As
 	var understood api.MeaningUnderstood
 	if len(query.Understood) > 0 && json.Unmarshal(query.Understood, &understood) == nil && string(query.Understood) != "null" {
 		res.Outcome.Understood = nullable.NewNullableWithValue(understood)
+	}
+	if query.Needs > 0 {
+		if res.Lines, err = store.New(tx).NeedsOf(ctx, query.ID); err != nil {
+			return res, err
+		}
 	}
 	res.Found, res.NotMatched, err = s.rankFor(ctx, tx, p, query, understood, ask, sweep, model)
 	return res, err

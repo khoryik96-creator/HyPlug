@@ -128,9 +128,38 @@ def test_jobstreet_headings_keep_every_duty_and_requirement() -> None:
         "Prepare monthly management reports",
         "Liaise with auditors and tax agents",
         "Degree in Accounting",
+        "ACCA",
         "Experience in AutoCount",  # a need that starts with a heading's word, not a heading
         "At least 2 years of working experience",
         "Able to start immediately",
+    ]
+
+
+def test_every_line_of_a_long_job_description_is_read() -> None:
+    duties = [f"Prepare the report number {i} of the finance team" for i in range(14)]
+    asked = ["Degree in Accounting or ACCA", "Five years in a listed company"]
+    jd = "Responsibilities:\n" + "".join(f"- {d}\n" for d in duties) + "Requirements:\n"
+    jd += "".join(f"- {a}\n" for a in asked)
+    assert needs(jd) == duties + asked  # the requirements come last in most ads
+    twice = jd + "\nJob ad\n" + jd
+    assert needs(twice) == duties + asked  # the ad says the same again
+
+
+def test_tools_and_qualifications_listed_one_a_bullet_are_read_together() -> None:
+    jd = (
+        "Requirements:\n- Degree in Computer Science\n- Java\n- Spring Boot\n- Kafka\n- AWS\n"
+        "- Three years of backend work\n- SQL\nKuala Lumpur\n"  # no bullet: a place
+        "Nice to have:\n- Kotlin\n- React\n- Angular\n- Vue\n- Node.js\n- Docker\n- Terraform\n"
+        "- Jenkins\n- Grafana\n"
+        "Benefits:\n- Free parking\n- Medical\n"
+    )
+    assert needs(jd) == [
+        "Degree in Computer Science",
+        "Java, Spring Boot, Kafka, AWS",
+        "Three years of backend work",
+        "SQL",
+        "Kotlin, React, Angular, Vue, Node.js, Docker, Terraform, Jenkins",
+        "Grafana",
     ]
 
 

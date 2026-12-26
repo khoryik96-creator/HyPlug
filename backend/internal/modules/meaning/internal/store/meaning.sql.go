@@ -479,6 +479,31 @@ func (q *Queries) NeedScores(ctx context.Context, arg NeedScoresParams) ([]NeedS
 	return items, nil
 }
 
+const needsOf = `-- name: NeedsOf :many
+SELECT need FROM meaning_query_need WHERE query_id = $1 ORDER BY ordinal
+`
+
+// What a job's description lists, line by line, as read.
+func (q *Queries) NeedsOf(ctx context.Context, queryID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, needsOf, queryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var need string
+		if err := rows.Scan(&need); err != nil {
+			return nil, err
+		}
+		items = append(items, need)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const passageScores = `-- name: PassageScores :many
 SELECT x.candidate_id::text,
        max(x.whole_sim)::float4 AS whole_sim, max(x.context_sim)::float4 AS context_sim,

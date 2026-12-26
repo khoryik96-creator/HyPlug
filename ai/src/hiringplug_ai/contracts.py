@@ -10307,7 +10307,7 @@ class MeaningQueryReadJob(BaseModel):
         ),
     ] = None
     understood: MeaningUnderstood | None = None
-    needs: Annotated[list[MeaningNeedRead], Field(max_length=12)]
+    needs: Annotated[list[MeaningNeedRead], Field(max_length=40)]
 
 
 class NoteId(RootModel[str]):

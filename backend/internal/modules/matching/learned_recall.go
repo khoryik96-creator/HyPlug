@@ -35,7 +35,7 @@ func (s *Service) recall(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 		return known, nil, err
 	}
 	known = past.forJob(whole, j.ID)
-	if len(st.results) > 1 { // one score says nothing of who is better
+	if len(st.results) > 1 {
 		here, err := s.readings(ctx, tx, p, j, st)
 		if err != nil {
 			return known, nil, err

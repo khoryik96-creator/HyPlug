@@ -18,16 +18,22 @@ import (
 
 const lift = 50 // points added to an expected score before age counts: it may be under 0
 
+// inCVs is what of a job is in each candidate's CV: its distinctive words
+// (words), and how much of each line its description lists (said; nil: it
+// lists nothing). None: left out.
+type inCVs struct{ words, said map[string]float64 }
+
 // signalsOf are the numbers a candidate is compared by for a job, from their
-// comparison by meaning, their title against the job's and the job's words
-// in their CV (0: none). ok is false without a comparison by meaning.
-func signalsOf(job reading, title string, m MeaningSignals, words float64) (x signals, ok bool) {
+// comparison by meaning, their title against the job's, the job's words in
+// their CV (0: none) and how much of its description's lines the CV says
+// (NaN: not known). ok is false without a comparison by meaning.
+func signalsOf(job reading, title string, m MeaningSignals, words, said float64) (x signals, ok bool) {
 	if !m.Read {
 		return x, false
 	}
 	none := math.NaN()
 	x = signals{sigRole: m.Role, sigRoleNow: m.RoleNow, sigMet: m.Met, sigNeedMin: m.NeedMin, sigNeedMax: m.NeedMax,
-		sigProfile: m.Profile, sigPassage: m.Passage, sigWords: words, sigAnother: yes(m.Another), sigSame: yes(m.Same),
+		sigProfile: m.Profile, sigPassage: m.Passage, sigWords: words, sigSaid: said, sigAnother: yes(m.Another), sigSame: yes(m.Same),
 		sigAbove: none, sigBelow: none, sigFar: none, sigFunction: none, sigPraised: none}
 	if title = strings.TrimSpace(title); title == "" {
 		return x, true
@@ -49,13 +55,17 @@ func yes(b bool) float64 {
 }
 
 // compared is what a job's candidates are compared by: from their meaning
-// comparison, title, the words their CV shares with the job and how near
-// they are to what the AI praised (praise; those left out: not known).
-func compared(j Job, found MeaningFound, briefs map[string]CandidateBrief, words, praise map[string]float64) map[string]signals {
+// comparison, title, what of the job is in their CV and how near they are to
+// what the AI praised (praise; those left out: not known).
+func compared(j Job, found MeaningFound, briefs map[string]CandidateBrief, cvs inCVs, praise map[string]float64) map[string]signals {
 	job := readTitle(j.Title, "")
 	out := make(map[string]signals, len(found.Matches))
 	for _, m := range found.Matches {
-		if x, ok := signalsOf(job, trimmed(briefs[m.CandidateID].Title), m.Signals, words[m.CandidateID]); ok {
+		said := math.NaN()
+		if cvs.said != nil && !math.IsNaN(m.Signals.Passage) { // they have a CV
+			said = cvs.said[m.CandidateID]
+		}
+		if x, ok := signalsOf(job, trimmed(briefs[m.CandidateID].Title), m.Signals, cvs.words[m.CandidateID], said); ok {
 			if near, ok := praise[m.CandidateID]; ok {
 				x[sigPraised] = near
 			}
@@ -152,8 +162,12 @@ func (s *Service) orderAsLearned(ctx context.Context, tx pgx.Tx, p authz.Princip
 	unlisted []string, updated map[string]time.Time, titles map[string]string, guards map[string]float64,
 ) error {
 	everyone := append(append([]string{}, out.ids...), unlisted...)
-	words, err := s.deps.CVs.WordRanks(ctx, tx, SearchTerms(j), everyone)
-	if err != nil {
+	var cvs inCVs
+	var err error
+	if cvs.words, err = s.deps.CVs.WordRanks(ctx, tx, SearchTerms(j), everyone); err != nil {
+		return err
+	}
+	if cvs.said, err = s.linesSaid(ctx, tx, out.found.Lines, everyone); err != nil {
 		return err
 	}
 	var st scopeState
@@ -170,7 +184,7 @@ func (s *Service) orderAsLearned(ctx context.Context, tx pgx.Tx, p authz.Princip
 	if err != nil {
 		return err
 	}
-	x := compared(j, out.found, out.briefs, words, praise)
+	x := compared(j, out.found, out.briefs, cvs, praise)
 	out.expected = make(map[string]float64, len(everyone))
 	for _, id := range everyone {
 		if numbers, ok := x[id]; ok {
@@ -185,12 +199,20 @@ func (s *Service) orderAsLearned(ctx context.Context, tx pgx.Tx, p authz.Princip
 	}
 	today := scoreSuggestions(out.ids, out.found, out.hits, updated, s.now(), guards)
 	learnedOrder(learned.Learned, out.ids, out.expected, today, updated, s.now())
+	lines, err := s.namedLines(ctx, tx, out.found.Lines, out.ids[:min(len(out.ids), namedFor)])
+	if err != nil {
+		return err
+	}
 	out.reasons, out.gaps = make(map[string][]string, len(out.ids)), make(map[string][]string, len(out.ids))
 	for _, id := range out.ids {
 		if numbers, ok := x[id]; ok {
 			_, note := Guard(j.Title, titles[id])
 			all, own := known.points(id, along[id])
-			out.reasons[id], out.gaps[id] = learned.why(numbers, note != "", learned.Memory*own, learned.Memory*(all-own))
+			named := lines[id]
+			if math.IsNaN(numbers[sigSaid]) { // no CV
+				named = linesOf{}
+			}
+			out.reasons[id], out.gaps[id] = learned.why(numbers, note != "", learned.Memory*own, learned.Memory*(all-own), named)
 		}
 	}
 	return nil

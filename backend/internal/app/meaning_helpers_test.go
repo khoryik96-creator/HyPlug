@@ -206,9 +206,17 @@ func readSearchWith(t *testing.T, a *testApp, conn *pgx.Conn, tenantID string, u
 	if asked.Title != nil {
 		text = *asked.Title
 	}
+	needs := []api.MeaningNeedRead{}
+	if asked.Title != nil { // a job: the lines its description lists ("- ...")
+		for _, line := range strings.Split(asked.Body, "\n") {
+			if need, listed := strings.CutPrefix(line, "- "); listed {
+				needs = append(needs, api.MeaningNeedRead{Need: need, Vec: fakeMeaning(need)})
+			}
+		}
+	}
 	role, whole := fakeMeaning(text), fakeMeaning(asked.Body)
 	answerAIJob(t, a, conn, job, api.JobKindMeaningQueryRead, api.MeaningQueryReadJob{
-		QueryId: asked.QueryId, Model: model, Role: &role, Whole: &whole, Understood: &understood, Needs: []api.MeaningNeedRead{},
+		QueryId: asked.QueryId, Model: model, Role: &role, Whole: &whole, Understood: &understood, Needs: needs,
 		Describes: understood.Describes,
 	})
 	return asked, true

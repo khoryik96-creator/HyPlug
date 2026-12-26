@@ -293,12 +293,21 @@ var LevelNames = map[int]string{
 
 var spaces = regexp.MustCompile(`\s+`)
 
+// jobReading is the version of how a job's description is read (the AI
+// worker's needs: 2, up to forty of its lines, not twelve). Raising it reads
+// each job again when it is next looked at, and nobody's CV.
+const jobReading = "2"
+
 // QueryHash identifies a search's words (or a job's title and text), the
 // same however they are spaced or capitalised, so they are read once by
 // each model (and its reading rules: a new one reads them again).
 func QueryHash(model, title, body string) string {
 	norm := func(s string) string { return strings.ToLower(strings.TrimSpace(spaces.ReplaceAllString(s, " "))) }
-	sum := sha256.Sum256([]byte(model + "\n" + norm(title) + "\n" + norm(body)))
+	what := model + "\n" + norm(title) + "\n" + norm(body)
+	if norm(title) != "" {
+		what += "\nread " + jobReading
+	}
+	sum := sha256.Sum256([]byte(what))
 	return hex.EncodeToString(sum[:])
 }
 
