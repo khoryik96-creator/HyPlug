@@ -93,11 +93,13 @@ func TestEveryLineOfAJobsDescriptionCounts(t *testing.T) {
 func TestHowMuchOfAJobsLinesACVSays(t *testing.T) {
 	t.Parallel()
 	s := newScorer(t)
-	ids := s.people(5, "Accountant")
+	ids := s.people(6, "Accountant")
 	withCV(t, s.a, s.aiConn, s.rec, ids[0], "Audited group accounts. ACCA. Configured S/4HANA for the auditors.")
 	withCV(t, s.a, s.aiConn, s.rec, ids[1], "Sells cars.")
 	withCV(t, s.a, s.aiConn, s.rec, ids[2], "Group tax returns, statutory audits, ACCA, S/4HANA configuration.")
 	withCV(t, s.a, s.aiConn, s.rec, ids[3], "S/4HANA. "+strings.Repeat("Kept the books of a shop. ", 10)+"Configured the tills.")
+	withCV(t, s.a, s.aiConn, s.rec, ids[4], "Embedded C and Python developer. Block C, Jalan Contoh. Net sales up.")
+	withCV(t, s.a, s.aiConn, s.rec, ids[5], "Built .NET and C++ services.")
 	lines := []string{"statutory auditing group tax", "ACCA", "", "S/4HANA configuration"}
 	as := authz.System(s.tenant.ID)
 	require.NoError(t, database.InTx(t.Context(), s.a.deps.Pool, as, func(tx pgx.Tx) error {
@@ -113,6 +115,12 @@ func TestHowMuchOfAJobsLinesACVSays(t *testing.T) {
 		assert.Equal(t, documents.LineSaid{Anywhere: 0.5, Together: 0.5}, each[ids[0]][0])
 		assert.Equal(t, documents.LineSaid{Anywhere: 1, Together: 1}, each[ids[0]][3])
 		assert.Equal(t, documents.LineSaid{Anywhere: 1, Together: 0.5}, each[ids[3]][3], "one word at the start, the other far from it")
+		signed, err := s.a.modules.Documents.LinesSaid(t.Context(), tx, []string{"C# developer", "Python", "C++", ".NET"}, ids[4:])
+		require.NoError(t, err)
+		all := documents.LineSaid{Anywhere: 1, Together: 1}
+		assert.Equal(t, map[int]documents.LineSaid{0: {Anywhere: 0.5, Together: 0.5}, 1: all, 2: {}, 3: {}}, signed[ids[4]],
+			"C is neither C# nor C++, and net sales are not .NET, though the text search reads them as one word")
+		assert.Equal(t, map[int]documents.LineSaid{0: {}, 2: all, 3: all}, signed[ids[5]])
 		none, err := s.a.modules.Documents.LineShares(t.Context(), tx, []string{"", ""}, ids)
 		assert.Empty(t, none)
 		return err

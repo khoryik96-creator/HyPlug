@@ -16,15 +16,25 @@ import (
 // madeUpScores are made-up candidates scored for 24 made-up jobs as the AI
 // scope check is asked to score them (level and job function first), with
 // the numbers the meaning model really compares them by: the candidates of
-// ai/tests/meaning_bench_*.py, each job's 25 best by the fixed rules. The
-// last number is from made-up reasons, as the AI writes them, for ten of
-// each job's (said); the others are as those it has not read yet.
+// ai/tests/meaning_bench_*.py, each job's 25 best by the fixed rules. What
+// the AI praised is from made-up reasons, as it writes them, for ten of each
+// job's (said); the others are as those it has not read yet.
 func madeUpScores(t *testing.T) []aiScore {
 	t.Helper()
 	all, _ := madeUpReadings(t)
-	return all
+	return withoutKey(all)
 }
 
+// withoutKey is these scores as if the AI had listed no job's key requirements.
+func withoutKey(scores []aiScore) []aiScore {
+	out := slices.Clone(scores)
+	for i := range out {
+		out[i].Keyed, out[i].X[sigKey], out[i].X[sigKeyNear] = false, math.NaN(), math.NaN()
+	}
+	return out
+}
+
+// madeUpReadings are they with what the AI would list each job asks for.
 func madeUpReadings(t *testing.T) (all []aiScore, said []bool) {
 	t.Helper()
 	data, err := os.ReadFile("testdata/ai_scores.json")
@@ -48,7 +58,7 @@ func madeUpReadings(t *testing.T) (all []aiScore, said []bool) {
 	for _, j := range made.Jobs {
 		for _, s := range j.Scores {
 			require.Len(t, s.X, signalCount)
-			one := aiScore{Job: j.Job, Fit: s.Fit, Today: s.Today, Unlisted: s.Unlisted, Person: strconv.Itoa(s.Person),
+			one := aiScore{Job: j.Job, Keyed: true, Fit: s.Fit, Today: s.Today, Unlisted: s.Unlisted, Person: strconv.Itoa(s.Person),
 				Whole: thousandths(j.Whole), Vec: thousandths(made.People[s.Person])}
 			for i, v := range s.X {
 				one.X[i] = math.NaN()
@@ -110,6 +120,7 @@ func TestWhatTheAIPraisedHelpsToOrderThoseItHasNotRead(t *testing.T) {
 	t.Parallel()
 	agreement := func(forget bool) float64 {
 		all, said := madeUpReadings(t)
+		all = withoutKey(all)
 		if forget {
 			for i := range all {
 				all[i].X[sigPraised] = math.NaN()

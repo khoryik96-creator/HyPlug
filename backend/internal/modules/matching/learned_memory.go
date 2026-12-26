@@ -87,12 +87,8 @@ func (r *recalled) andHere(l Learned, scores []aiScore) {
 		return
 	}
 	fairly(scores)
-	weight := make([]float64, len(l.Weight)) // as learned, before it was put on the AI's scale
-	for i, w := range l.Weight {
-		weight[i] = w / l.Memory
-	}
-	l.Weight = weight
-	for _, here := range remember(l, scores, func(s aiScore) float64 {
+	learned := l.times(1 / l.Memory) // before it was put on the AI's scale
+	for _, here := range remember(learned, scores, func(s aiScore) float64 {
 		known, _ := r.points(s.Person, dot(r.toward, s.Vec))
 		return known
 	}) {
@@ -112,10 +108,11 @@ func remember(l Learned, scores []aiScore, already func(aiScore) float64) memory
 		}
 		// Compared within the job: one with few fits is no fault of its
 		// people, and what was expected of all of them alike says nothing.
-		over := within(job, func(s aiScore) float64 { return s.Fit - l.expected(s.X) })
+		by := l.forJob(job[0].Keyed)
+		over := within(job, func(s aiScore) float64 { return s.Fit - by.expected(s.X) })
 		left := over
 		if already != nil {
-			left = within(job, func(s aiScore) float64 { return s.Fit - l.expected(s.X) - already(s) })
+			left = within(job, func(s aiScore) float64 { return s.Fit - by.expected(s.X) - already(s) })
 		}
 		m := jobMemory{Job: job[0].Job, Whole: job[0].Whole, Taste: make([]float32, len(job[0].Whole)), People: map[string]remembered{}}
 		for i, s := range job {

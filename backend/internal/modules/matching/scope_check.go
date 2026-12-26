@@ -138,7 +138,8 @@ func (s *Service) scopeCandidate(ctx context.Context, tx pgx.Tx, p authz.Princip
 // sendScope sends a batch (at most 20) to the AI as an AI candidate search
 // tied to the job (its scope check), and notes each pair with the versions
 // of the texts read. An automatic check sends less of the job's text and
-// asks only for the ratings.
+// asks only for the ratings. The first batch of a version of the job's text
+// also asks for its key requirements (key_requirements.go).
 func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, jobID, text, version string,
 	batch []scopeCandidate, considered int, automatic bool,
 ) error {
@@ -154,15 +155,20 @@ func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai 
 		cands[i] = api.TalentCandidate{Ref: Ref(i), Profile: c.profile, Cv: c.cv}
 	}
 	q := store.New(tx)
+	asking, err := q.KeyRequirementsAsked(ctx, store.KeyRequirementsAskedParams{JobID: &jobID, JobHash: &version, Since: s.now().Add(-TalentGivesUpAfter)})
+	if err != nil {
+		return err
+	}
+	list := !asking
 	row, err := q.InsertTalentSearch(ctx, store.InsertTalentSearchParams{
 		Status: "queued", Jd: nonBlank(clip(text, 20000)), Filters: []byte("{}"), Considered: int32(min(considered, 1<<30)), //nolint:gosec // capped
-		Sent: ids, JobID: &jobID,
+		Sent: ids, JobID: &jobID, JobHash: &version,
 	})
 	if err != nil {
 		return err
 	}
 	if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindTalentRank, api.TalentRankJob{
-		SearchId: row.ID, Requirements: requirements, Candidates: cands, Ai: ai, Lean: &automatic,
+		SearchId: row.ID, Requirements: requirements, Candidates: cands, Ai: ai, Lean: &automatic, ListKeyRequirements: &list,
 	}); err != nil {
 		return err
 	}

@@ -15,7 +15,8 @@
 .pc-weak { background: #f1f0f4; color: #5f5873; }
 .pc-unchecked { border: 1.5px dashed var(--line); }
 .pc-likely { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
-.pc-learned { margin: 0 0 0.4rem; }
+.pc-learned { margin: 0; }
+.pc-key { margin-bottom: 0.2rem; }
 .pc-why-likely { color: var(--muted); }
 .pc-dismissed { background: #f1f0f4; color: #5f5873; }
 .pc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -53,10 +54,9 @@
   .pc-scope { width: auto; align-self: stretch; }
 }
 @media (max-width: 600px) {
-  /* The icons go under the reasons, so the text keeps the row's width. */
-  .pc-row { flex-wrap: wrap; }
-  .pc-body { flex-basis: calc(100% - 52px); }
-  .pc-actions { margin-left: 52px; }
+  /* The score, and beside it the text over the icons, so the text keeps the row's width. */
+  .pc-row { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .pc-actions { grid-column: 2; }
 }
 /* "Add all fits" over the AI's fits (1.188.0). */
 .pc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }

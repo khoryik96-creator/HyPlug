@@ -40,7 +40,8 @@ func (s scorer) people(n int, title string) []string {
 	for i := range ids {
 		ids[i] = s.a.createCandidate(s.rec, map[string]any{"firstName": "Example", "currentTitle": title}).Id
 	}
-	meaningStatus(s.t, s.a, s.rec)
+	meaningStatus(s.t, s.a, s.rec) // starts the read-through the first time
+	runSweepNow(s.t, s.a, s.tenant.ID)
 	return ids
 }
 

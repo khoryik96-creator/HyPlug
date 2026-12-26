@@ -207,8 +207,8 @@ func (q *Queries) InsertPassages(ctx context.Context, arg InsertPassagesParams) 
 }
 
 const insertQuery = `-- name: InsertQuery :one
-INSERT INTO meaning_query (tenant_id, text_hash, title, body, status)
-VALUES (app_current_tenant(), $1, $2, $3, 'reading')
+INSERT INTO meaning_query (tenant_id, text_hash, title, body, each_line, status)
+VALUES (app_current_tenant(), $1, $2, $3, $4, 'reading')
 ON CONFLICT (tenant_id, text_hash) DO UPDATE SET used_at = now()
 RETURNING id, status, created_at
 `
@@ -217,6 +217,7 @@ type InsertQueryParams struct {
 	TextHash string
 	Title    *string
 	Body     string
+	EachLine bool
 }
 
 type InsertQueryRow struct {
@@ -226,7 +227,12 @@ type InsertQueryRow struct {
 }
 
 func (q *Queries) InsertQuery(ctx context.Context, arg InsertQueryParams) (InsertQueryRow, error) {
-	row := q.db.QueryRow(ctx, insertQuery, arg.TextHash, arg.Title, arg.Body)
+	row := q.db.QueryRow(ctx, insertQuery,
+		arg.TextHash,
+		arg.Title,
+		arg.Body,
+		arg.EachLine,
+	)
 	var i InsertQueryRow
 	err := row.Scan(&i.ID, &i.Status, &i.CreatedAt)
 	return i, err
@@ -740,18 +746,19 @@ func (q *Queries) QueryByHash(ctx context.Context, textHash string) (QueryByHash
 }
 
 const queryText = `-- name: QueryText :one
-SELECT title, body FROM meaning_query WHERE id = $1
+SELECT title, body, each_line FROM meaning_query WHERE id = $1
 `
 
 type QueryTextRow struct {
-	Title *string
-	Body  string
+	Title    *string
+	Body     string
+	EachLine bool
 }
 
 func (q *Queries) QueryText(ctx context.Context, id string) (QueryTextRow, error) {
 	row := q.db.QueryRow(ctx, queryText, id)
 	var i QueryTextRow
-	err := row.Scan(&i.Title, &i.Body)
+	err := row.Scan(&i.Title, &i.Body, &i.EachLine)
 	return i, err
 }
 

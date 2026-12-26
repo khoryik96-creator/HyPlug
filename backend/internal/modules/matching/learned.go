@@ -9,11 +9,14 @@ package matching
 // the team decides (who is added, marked not for a job or rejected).
 //
 // The model is a weight for each number (a ridge regression on scores
-// compared within each job), so what it learned is a few numbers and nothing
-// about a person. It is checked on whole jobs left out of the learning, and
-// used only when it puts two people in the AI's order more often than the
-// fixed rules do (rankSuggestions). Pure: unit tested on made-up jobs and
-// candidates (testdata/ai_scores.json).
+// compared within each job, learned_fit.go), so what it learned is a few
+// numbers and nothing about a person. Two of the numbers are known only of a
+// job whose key requirements the AI listed (key_requirements.go): such jobs
+// go by weights of their own, so the others lose nothing by it. It is
+// checked on whole jobs left out of the learning, and used only when it puts
+// two people in the AI's order more often than the fixed rules do
+// (rankSuggestions). Pure: unit tested on made-up jobs and candidates
+// (testdata/ai_scores.json).
 
 import (
 	"math"
@@ -26,12 +29,10 @@ const (
 	learnMinJobs     = 8    // jobs with AI scores, and scores, it needs at least
 	learnMinReadings = 100  //
 	learnFolds       = 5    // each fifth of the jobs is left out once
-	learnRidge       = 100  // how strongly the weights are held back while there is little to learn from
 	learnFair        = 100  // a job with more scores than this counts no more for them
 	learnMargin      = 0.01 // the least it must beat the fixed rules by
 	apart            = 10   // two scores this far apart are a pair with an order
 	mostPairs        = 500  // a job's pairs count at most as many in the check
-	farthest         = 4    // spreads from the usual a number counts for at most
 
 	listFit    = 40 // people the usual search leaves out: listed from this expected score, a fit as the AI scores,
 	listSurely = 50 // ... or from this one, until the AI has read
@@ -57,6 +58,8 @@ const (
 	sigFunction        // their current title names another job function
 	sigPraised         // how near they are to what the AI praised in its best for the job (learned_logic.go)
 	sigSaid            // how much of each line of the job's description their CV says in its own words, on average
+	sigKey             // the job's key requirements, once the AI listed them: how much of each their CV says, on average,
+	sigKeyNear         // ... and how near it comes to each by meaning
 	signalCount        // a new number goes last: until it is learned again, it counts for nothing (grown)
 )
 
@@ -65,9 +68,11 @@ type signals [signalCount]float64
 // aiScore is one AI score to learn from: the job, the numbers, what the AI
 // scored them, and what the fixed rules rank them by (Unlisted: they would
 // not list them at all); and for the memory (learned_memory.go) who it is of
-// and the job and the person as the meaning model reads them.
+// and the job and the person as the meaning model reads them. Keyed: the AI
+// listed the job's key requirements.
 type aiScore struct {
 	Job        string
+	Keyed      bool
 	X          signals
 	Fit        float64
 	Today      float64
@@ -78,8 +83,10 @@ type aiScore struct {
 }
 
 // Learned is what was learned: each number's usual value and spread, its
-// weight in points of the AI's score, the usual score, and the line from the
-// fixed rules' score to the AI's (for those with no numbers to go by).
+// weight in points of the AI's score (Keyed: for a job whose key
+// requirements the AI listed; none when learned before 1.275.0), the usual
+// score, and the line from the fixed rules' score to the AI's (for those
+// with no numbers to go by).
 // Memory is what a point remembered from other jobs is worth in points of
 // the AI's score (0: the memory is not used), and Unlisted the expected
 // score from which someone the usual search leaves out is listed (0: nobody).
@@ -88,6 +95,7 @@ type Learned struct {
 	Usual   []float64 `json:"usual"`
 	Spread  []float64 `json:"spread"`
 	Weight  []float64 `json:"weight"`
+	Keyed   []float64 `json:"keyed,omitempty"`
 	Base    float64   `json:"base"`
 	LineAt0 float64   `json:"lineAt0"`
 	LineBy  float64   `json:"lineBy"`
@@ -109,13 +117,14 @@ type Lesson struct {
 }
 
 func (l Learned) usable() bool {
-	return l.Version == signalsVersion && len(l.Usual) == signalCount && len(l.Spread) == signalCount && len(l.Weight) == signalCount
+	return l.Version == signalsVersion && len(l.Usual) == signalCount && len(l.Spread) == signalCount && len(l.Weight) == signalCount &&
+		(len(l.Keyed) == signalCount || len(l.Keyed) == 0)
 }
 
 // grown is what was learned before a number was added: the new one counts for
 // nothing until the next learning (the update's migration makes it due).
 func (l Learned) grown() Learned {
-	for _, list := range []*[]float64{&l.Usual, &l.Spread, &l.Weight} {
+	for _, list := range []*[]float64{&l.Usual, &l.Spread, &l.Weight, &l.Keyed} {
 		for len(*list) > 0 && len(*list) < signalCount {
 			*list = append(*list, 0)
 		}
@@ -123,7 +132,29 @@ func (l Learned) grown() Learned {
 	return l
 }
 
-// expected is the score the AI would likely give someone with these numbers.
+// forJob is what was learned with the weights that count for a job: whether
+// or not the AI listed its key requirements.
+func (l Learned) forJob(keyed bool) Learned {
+	if keyed && len(l.Keyed) > 0 {
+		l.Weight = l.Keyed
+	}
+	return l
+}
+
+// times is what was learned with every weight this many times as large.
+func (l Learned) times(by float64) Learned {
+	for _, list := range []*[]float64{&l.Weight, &l.Keyed} {
+		larger := make([]float64, len(*list))
+		for i, w := range *list {
+			larger[i] = by * w
+		}
+		*list = larger
+	}
+	return l
+}
+
+// expected is the score the AI would likely give someone with these numbers,
+// for a job these weights are for (forJob).
 func (l Learned) expected(x signals) float64 {
 	out := l.Base
 	for i, v := range x {
@@ -135,13 +166,6 @@ func (l Learned) expected(x signals) float64 {
 // fromRules is the score the AI would likely give someone the fixed rules
 // rank by today, when nothing else is known.
 func (l Learned) fromRules(today float64) float64 { return l.LineAt0 + l.LineBy*today }
-
-func scaledSignal(v, usual, spread float64) float64 {
-	if math.IsNaN(v) || spread <= 0 {
-		return 0
-	}
-	return math.Max(-farthest, math.Min(farthest, (v-usual)/spread))
-}
 
 // learnFrom learns from the AI's scores and checks it on jobs left out.
 func learnFrom(scores []aiScore) Lesson {
@@ -169,10 +193,10 @@ func learnFrom(scores []aiScore) Lesson {
 		l := fit(train)
 		m := remember(l, train, nil)
 		for _, job := range byJob(left) {
-			known := m.forJob(job[0].Whole, "")
+			known, by := m.forJob(job[0].Whole, ""), l.forJob(job[0].Keyed)
 			for _, s := range job {
 				more, _ := known.points(s.Person, dot(known.toward, s.Vec))
-				checked, numbers, both = append(checked, s), append(numbers, l.expected(s.X)), append(both, l.expected(s.X)+more)
+				checked, numbers, both = append(checked, s), append(numbers, by.expected(s.X)), append(both, by.expected(s.X)+more)
 			}
 		}
 	}
@@ -194,10 +218,8 @@ func learnFrom(scores []aiScore) Lesson {
 	// keeps the expected scores near the middle too: put on the AI's scale
 	// by how they did on the jobs left out.
 	at0, by := lineTo(checked, likely)
+	out.Learned = out.Learned.times(by)
 	out.Learned.Base = at0 + by*out.Learned.Base
-	for i := range out.Learned.Weight {
-		out.Learned.Weight[i] *= by
-	}
 	if len(out.Memory) > 0 {
 		out.Learned.Memory = by
 	}
@@ -319,128 +341,4 @@ func inOrder(job []aiScore, ranked []float64) (right, pairs float64) {
 		}
 	}
 	return right, pairs
-}
-
-// fit is the ridge regression: each number on its own scale, scores and
-// numbers compared within each job (a job few fit is no reason to score the
-// next one's people low).
-func fit(scores []aiScore) Learned {
-	l := Learned{Version: signalsVersion, Usual: make([]float64, signalCount), Spread: make([]float64, signalCount), Weight: make([]float64, signalCount)}
-	total := 0.0
-	for _, s := range scores {
-		l.Base += s.weight * s.Fit
-		total += s.weight
-	}
-	if total == 0 {
-		return l
-	}
-	l.Base /= total
-	for i := range signalCount {
-		l.Usual[i], l.Spread[i] = usualOf(scores, i)
-	}
-	var a [signalCount][signalCount]float64
-	var b [signalCount]float64
-	today, fits, weights := make([]float64, len(scores)), make([]float64, len(scores)), make([]float64, len(scores))
-	for i, s := range scores {
-		today[i], fits[i], weights[i] = s.Today, s.Fit, s.weight
-	}
-	l.LineAt0, l.LineBy = line(today, fits, weights)
-	for _, job := range byJob(scores) {
-		var mean signals
-		var meanFit, n float64
-		rows := make([]signals, len(job))
-		for r, s := range job {
-			for i, v := range s.X {
-				rows[r][i] = scaledSignal(v, l.Usual[i], l.Spread[i])
-				mean[i] += s.weight * rows[r][i]
-			}
-			meanFit += s.weight * s.Fit
-			n += s.weight
-		}
-		for r, s := range job {
-			y := s.Fit - meanFit/n
-			for i := range signalCount {
-				xi := rows[r][i] - mean[i]/n
-				b[i] += s.weight * xi * y
-				for k := range signalCount {
-					a[i][k] += s.weight * xi * (rows[r][k] - mean[k]/n)
-				}
-			}
-		}
-	}
-	for i := range signalCount {
-		a[i][i] += learnRidge
-	}
-	w := solve(a, b)
-	copy(l.Weight, w[:])
-	return l
-}
-
-// line is the straight line that best says y from x, each point counting
-// its weight: y at 0, and how much y rises with x (never falls).
-func line(x, y, weight []float64) (at0, by float64) {
-	var n, meanX, meanY, xx, xy float64
-	for i, w := range weight {
-		n, meanX, meanY = n+w, meanX+w*x[i], meanY+w*y[i]
-	}
-	if n == 0 {
-		return 0, 0
-	}
-	meanX, meanY = meanX/n, meanY/n
-	for i, w := range weight {
-		xx += w * (x[i] - meanX) * (x[i] - meanX)
-		xy += w * (x[i] - meanX) * (y[i] - meanY)
-	}
-	if xx > 0 {
-		by = math.Max(0, xy/xx)
-	}
-	return meanY - by*meanX, by
-}
-
-// usualOf is a number's mean and spread where it is known.
-func usualOf(scores []aiScore, i int) (mean, spread float64) {
-	n := 0.0
-	for _, s := range scores {
-		if v := s.X[i]; !math.IsNaN(v) {
-			mean += s.weight * v
-			n += s.weight
-		}
-	}
-	if n == 0 {
-		return 0, 0
-	}
-	mean /= n
-	for _, s := range scores {
-		if v := s.X[i]; !math.IsNaN(v) {
-			spread += s.weight * (v - mean) * (v - mean)
-		}
-	}
-	spread = math.Sqrt(spread / n)
-	if spread < 1e-6 { // the same for everyone: says nothing
-		return mean, 0
-	}
-	return mean, spread
-}
-
-// solve finds w in a·w = b, a symmetric with a ridge on its diagonal (so it
-// always has an answer), by elimination.
-func solve(a [signalCount][signalCount]float64, b [signalCount]float64) [signalCount]float64 {
-	for i := range signalCount {
-		for k := i + 1; k < signalCount; k++ {
-			f := a[k][i] / a[i][i]
-			for c := i; c < signalCount; c++ {
-				a[k][c] -= f * a[i][c]
-			}
-			b[k] -= f * b[i]
-		}
-	}
-	var w [signalCount]float64
-	for i := signalCount - 1; i >= 0; i-- {
-		w[i] = b[i]
-		for k := i + 1; k < signalCount; k++ {
-			w[i] -= a[i][k] * w[k]
-		}
-		w[i] /= a[i][i]
-	}
-	return w
 }

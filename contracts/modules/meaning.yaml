@@ -227,6 +227,10 @@ components:
         queryId: { type: string }
         title: { type: string, maxLength: 300, description: A job's title (a job is read as its title and its description). }
         body: { type: string, maxLength: 20000, description: "The search's words, or the job's description." }
+        eachLine:
+          type: boolean
+          default: false
+          description: "The body is a list, one thing to look for on each line (a job's key requirements): each is read by itself, as one of the needs, and nothing else is."
     MeaningNeedRead:
       type: object
       additionalProperties: false

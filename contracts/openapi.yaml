@@ -25967,6 +25967,10 @@ components:
         requirements: {type: string, maxLength: 24000, description: "The JD (without salary), or the boolean and filters when there is none."}
         strict: {type: boolean}
         lean: {type: boolean, default: false, description: "Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean."}
+        listKeyRequirements:
+          type: boolean
+          default: false
+          description: "List the job's key requirements too (once for each version of its text): what every CV is then compared with, at no AI use."
         candidates: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/TalentCandidate'}}
         ai:
           allOf: [{$ref: '#/components/schemas/AiAccess'}]
@@ -25988,6 +25992,7 @@ components:
           description: 'One line on their level and job function against the job''s, e.g. "Too senior: managing director for a business analyst role".'
     TalentNote: {type: string, maxLength: 400, description: "A reason or a gap, in a sentence."}
     TalentRequirement: {type: string, maxLength: 200, description: "A must-have or nice-to-have the AI read in the job."}
+    TalentKeyRequirement: {type: string, minLength: 1, maxLength: 80, description: 'One thing that tells a fit for the job apart, as a CV would name it: "month-end closing", "SAP FICO", "ACCA".'}
     TalentRankedJob:
       type: object
       additionalProperties: false
@@ -25997,6 +26002,7 @@ components:
         summary: {type: string, nullable: true, maxLength: 3000}
         mustHaves: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/TalentRequirement'}}
         niceToHaves: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/TalentRequirement'}}
+        keyRequirements: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/TalentKeyRequirement'}, description: "Only when asked for (listKeyRequirements), the most telling first."}
         suggestedBoolean: {type: string, nullable: true, maxLength: 1000}
         results: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/TalentRanked'}}
         error: {type: string, nullable: true, maxLength: 2000}
@@ -26265,6 +26271,11 @@ components:
           items: {$ref: '#/components/schemas/DismissedCandidate'}
         scopeCheck: {$ref: '#/components/schemas/ScopeCheckProgress'}
         learning: {$ref: '#/components/schemas/MatchLearning'}
+        keyRequirements:
+          type: array
+          maxItems: 12
+          items: {type: string}
+          description: "What the AI listed the job asks for when it read it, the most telling first: every CV is compared with it (left out before the AI has read this version of the job's text)."
         meaning:
           description: How the job was read by meaning (null for a job without text).
           allOf: [{$ref: '#/components/schemas/MeaningOutcome'}]
@@ -26488,6 +26499,10 @@ components:
         queryId: {type: string}
         title: {type: string, maxLength: 300, description: A job's title (a job is read as its title and its description).}
         body: {type: string, maxLength: 20000, description: "The search's words, or the job's description."}
+        eachLine:
+          type: boolean
+          default: false
+          description: "The body is a list, one thing to look for on each line (a job's key requirements): each is read by itself, as one of the needs, and nothing else is."
     MeaningNeedRead:
       type: object
       additionalProperties: false
@@ -30984,7 +30999,7 @@ x-jobs:
     payload: MatchLearnJob
     priority: low
     description: |
-      Learn from the AI's scores (1.272.0): everyone the AI scored for the company's latest jobs is compared with the job again, a weight is learned for each number they are compared by, and what the scores say beyond those numbers is remembered from job to job (1.273.0), so those it has not read come in the order it would likely score them. In use only when it beats the fixed rules on jobs left out. It learns from the AI's scores alone, never from what the team decides. Queued by the worker's hourly upkeep, every night (Go worker).
+      Learn from the AI's scores (1.272.0): everyone the AI scored for the company's latest jobs is compared with the job again, a weight is learned for each number they are compared by (for a job whose key requirements the AI listed, with how much of those each CV shows, 1.275.0), and what the scores say beyond those numbers is remembered from job to job (1.273.0), so those it has not read come in the order it would likely score them. In use only when it beats the fixed rules on jobs left out. It learns from the AI's scores alone, never from what the team decides. Queued by the worker's hourly upkeep, every night (Go worker).
   match.score:
     module: matching
     queue: ai

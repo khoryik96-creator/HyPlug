@@ -273,9 +273,9 @@ func TestAReportWithEveryFieldACompanionSendsIsTakenWhole(t *testing.T) {
 }
 
 // Before 1.264.0 a fix could change what the companion clicks (the messages'
-// Download button): such a fix is no longer served, and is set aside.
+// Download button): such a fix is no longer served, and is set aside. (Not
+// parallel: the hourly round looks after every company's fixes.)
 func TestAnEarlierFixOfWhatTheCompanionClicksIsNoLongerUsed(t *testing.T) {
-	t.Parallel()
 	ctx := context.Background()
 	a := newTestApp(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)

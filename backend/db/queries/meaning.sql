@@ -109,8 +109,8 @@ SELECT id, status, level, describes, exact, understood, created_at, read_at, rer
 FROM meaning_query q WHERE text_hash = @text_hash;
 
 -- name: InsertQuery :one
-INSERT INTO meaning_query (tenant_id, text_hash, title, body, status)
-VALUES (app_current_tenant(), @text_hash, sqlc.narg(title), @body, 'reading')
+INSERT INTO meaning_query (tenant_id, text_hash, title, body, each_line, status)
+VALUES (app_current_tenant(), @text_hash, sqlc.narg(title), @body, @each_line, 'reading')
 ON CONFLICT (tenant_id, text_hash) DO UPDATE SET used_at = now()
 RETURNING id, status, created_at;
 
@@ -123,7 +123,7 @@ UPDATE meaning_query SET used_at = now() WHERE id = (
   SELECT q.id FROM meaning_query q WHERE q.id = @id AND q.used_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED);
 
 -- name: QueryText :one
-SELECT title, body FROM meaning_query WHERE id = @id;
+SELECT title, body, each_line FROM meaning_query WHERE id = @id;
 
 -- name: SaveQuery :execrows
 UPDATE meaning_query

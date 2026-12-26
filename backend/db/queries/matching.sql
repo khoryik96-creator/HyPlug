@@ -49,9 +49,9 @@ WHERE id = @id AND status = 'queued';
 
 -- AI candidate searches (CV Studio's AI Crawler). A user sees only their own.
 -- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, first_id)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, job_hash, first_id)
 VALUES (app_current_tenant(), app_current_user(), @status, sqlc.narg(jd), sqlc.narg(boolean), @filters, @strict, @considered, @sent,
-        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id), sqlc.narg(first_id))
+        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id), sqlc.narg(job_hash), sqlc.narg(first_id))
 RETURNING *;
 
 -- A search (not one of its next rounds).
@@ -76,6 +76,18 @@ SELECT * FROM talent_search WHERE first_id = @first_id ORDER BY created_at, id;
 SELECT id, status, sent, results, error, created_at, finished_at FROM talent_search
  WHERE job_id = @job_id ORDER BY created_at, id;
 
+-- What the AI listed this version of a job asks for (none: not yet).
+-- name: JobKeyRequirements :many
+SELECT key_requirements FROM talent_search
+ WHERE job_id = @job_id AND job_hash = @job_hash AND cardinality(key_requirements) > 0
+ ORDER BY created_at, id LIMIT 1;
+
+-- ... and whether it has, or may still in a batch sent since (its first
+-- batch is asked for the list).
+-- name: KeyRequirementsAsked :one
+SELECT EXISTS (SELECT 1 FROM talent_search WHERE job_id = @job_id AND job_hash = @job_hash
+  AND (cardinality(key_requirements) > 0 OR (status = 'queued' AND created_at > @since)));
+
 -- Those marked not for a job, newest first.
 -- name: JobDismissals :many
 SELECT candidate_id, reason, dismissed_by, created_at FROM job_dismissal WHERE job_id = @job_id ORDER BY created_at DESC;
@@ -95,7 +107,8 @@ SELECT * FROM talent_search WHERE id = @id;
 -- name: FinishTalentSearch :execrows
 UPDATE talent_search
    SET status = @status, results = @results, summary = sqlc.narg(summary), must_haves = @must_haves,
-       nice_to_haves = @nice_to_haves, suggested_boolean = sqlc.narg(suggested_boolean), error = sqlc.narg(error),
+       nice_to_haves = @nice_to_haves, key_requirements = @key_requirements,
+       suggested_boolean = sqlc.narg(suggested_boolean), error = sqlc.narg(error),
        model = sqlc.narg(model), tokens = @tokens, finished_at = now()
  WHERE id = @id AND status = 'queued';
 

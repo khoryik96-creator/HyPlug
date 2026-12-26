@@ -168,6 +168,11 @@ func (a matchingMeaning) Compare(ctx context.Context, tx pgx.Tx, p authz.Princip
 	return foundByMeaning(res), err
 }
 
+// Each is how near each of these candidates' CVs comes to each thing of a list.
+func (a matchingMeaning) Each(ctx context.Context, tx pgx.Tx, p authz.Principal, list, among []string) (map[string][]float64, bool, error) {
+	return a.meaning.Each(ctx, tx, p, list, among)
+}
+
 // Near is how near each of these candidates' work is to a text.
 func (a matchingMeaning) Near(ctx context.Context, tx pgx.Tx, p authz.Principal, text string, among []string) (map[string]float64, bool, error) {
 	return a.meaning.Near(ctx, tx, p, text, among)

@@ -2062,6 +2062,27 @@ for each of their jobs, with **Score fit** / **Score again**.
   each (public sets, not kept here), scored by an AI, it puts 87 pairs of 100 in
   the AI's order (84 before, the fixed rules 74), and of the AI's five best for a
   job 4.8 are among its first twenty (4.6 before, the fixed rules 4.1).
+  **The job's key requirements** (1.275.0, `key_requirements.go`): the first time
+  the AI reads a version of a job's text (its title, description and ad) it also
+  lists 8 to 12 things a CV shows that tell a fit apart ("month-end closing", "SAP
+  FICO", "ACCA"), in the scope check it does anyway (one batch asks for it, and
+  the next if that one fails; `talent_search.key_requirements`). Every CV is then
+  compared with the list at no AI use, by its words and by meaning (read line by
+  line, `meaning.Each`), and that counts like the other numbers: a job with a list
+  has weights of its own, learned from every job, those without a list too (what
+  their description lists stands in for it), so it helps before the AI has listed
+  many, and jobs without one keep the weights they had (`learned_fit.go`). The
+  list shows above the likely scores, and the reasons name it: "CV names “SAP
+  FICO” and “month-end closing” (6 of 11 key requirements)" (all of its words
+  within thirty words of the CV), "CV doesn't name “ACCA”" (none of its words
+  anywhere, and further from it by meaning than most of those listed). Nothing
+  about who a person is (age, sex, nationality) is kept in it. On the same 22 long
+  ads 88 pairs of 100 come in the AI's order (87 without the lists) and 4.0 of the
+  AI's five best are among the first ten (3.8, the fixed rules 3.1); on 40 ordinary
+  ads 96 pairs of 100 (94 without, the fixed rules 89). What was learned from the
+  ordinary ads alone puts 84 pairs of 100 of the long ones, other kinds of jobs and
+  people, in the AI's order (76 without the lists): with them, what a company's AI
+  scores taught holds for a kind of job it has not had before.
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with

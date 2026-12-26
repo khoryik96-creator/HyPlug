@@ -202,6 +202,14 @@ func readSearchWith(t *testing.T, a *testApp, conn *pgx.Conn, tenantID string, u
 	}
 	var asked api.MeaningReadQueryJob
 	require.NoError(t, json.Unmarshal(job.Payload, &asked))
+	if asked.EachLine != nil && *asked.EachLine { // a list: each of its lines, and nothing else
+		out := api.MeaningQueryReadJob{QueryId: asked.QueryId, Model: model}
+		for _, line := range strings.Split(asked.Body, "\n") {
+			out.Needs = append(out.Needs, api.MeaningNeedRead{Need: line, Vec: fakeMeaning(line)})
+		}
+		answerAIJob(t, a, conn, job, api.JobKindMeaningQueryRead, out)
+		return asked, true
+	}
 	text := asked.Body
 	if asked.Title != nil {
 		text = *asked.Title

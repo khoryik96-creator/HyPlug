@@ -17591,6 +17591,11 @@ export interface components {
              * @default false
              */
             lean: boolean;
+            /**
+             * @description List the job's key requirements too (once for each version of its text): what every CV is then compared with, at no AI use.
+             * @default false
+             */
+            listKeyRequirements: boolean;
             candidates: components["schemas"]["TalentCandidate"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
@@ -17608,11 +17613,15 @@ export interface components {
         TalentNote: string;
         /** @description A must-have or nice-to-have the AI read in the job. */
         TalentRequirement: string;
+        /** @description One thing that tells a fit for the job apart, as a CV would name it: "month-end closing", "SAP FICO", "ACCA". */
+        TalentKeyRequirement: string;
         TalentRankedJob: {
             searchId: components["schemas"]["TalentSearchId"];
             summary: string | null;
             mustHaves: components["schemas"]["TalentRequirement"][];
             niceToHaves: components["schemas"]["TalentRequirement"][];
+            /** @description Only when asked for (listKeyRequirements), the most telling first. */
+            keyRequirements?: components["schemas"]["TalentKeyRequirement"][];
             suggestedBoolean: string | null;
             results: components["schemas"]["TalentRanked"][];
             error: string | null;
@@ -17854,6 +17863,8 @@ export interface components {
             dismissed: components["schemas"]["DismissedCandidate"][];
             scopeCheck: components["schemas"]["ScopeCheckProgress"];
             learning?: components["schemas"]["MatchLearning"];
+            /** @description What the AI listed the job asks for when it read it, the most telling first: every CV is compared with it (left out before the AI has read this version of the job's text). */
+            keyRequirements?: string[];
             /** @description How the job was read by meaning (null for a job without text). */
             meaning?: components["schemas"]["MeaningOutcome"] | null;
             /** @description The job has no description or ad text to search with yet, so there are no suggestions (items is empty). */
@@ -18021,6 +18032,11 @@ export interface components {
             title?: string;
             /** @description The search's words, or the job's description. */
             body: string;
+            /**
+             * @description The body is a list, one thing to look for on each line (a job's key requirements): each is read by itself, as one of the needs, and nothing else is.
+             * @default false
+             */
+            eachLine: boolean;
         };
         MeaningNeedRead: {
             need: string;

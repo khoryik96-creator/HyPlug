@@ -57,6 +57,7 @@ type Possible struct {
 	Dismissed []Dismissed
 	Scope     ScopeProgress
 	Learning  Learning
+	Key       []string // the job's key requirements, as the AI listed them, when people are compared with them
 }
 
 // scopeState is a job's AI scope check so far: each candidate's reading,
@@ -175,6 +176,7 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	if s.deps.Meaning != nil {
 		out.Meaning = &list.found.Outcome
 	}
+	out.Key = list.key
 	if out.Learning, err = s.learning(ctx, tx); err != nil {
 		return out, err
 	}

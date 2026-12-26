@@ -307,6 +307,15 @@ func QueryHash(model, title, body string) string {
 	if norm(title) != "" {
 		what += "\nread " + jobReading
 	}
+	return hashOf(what)
+}
+
+// ListHash is QueryHash for a list read line by line (Each).
+func ListHash(model, list string) string {
+	return hashOf(model + "\neach line\n" + strings.ToLower(list))
+}
+
+func hashOf(what string) string {
 	sum := sha256.Sum256([]byte(what))
 	return hex.EncodeToString(sum[:])
 }
