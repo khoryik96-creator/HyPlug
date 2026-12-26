@@ -199,7 +199,8 @@ func (s *Service) learnScores(ctx context.Context, as authz.Principal) error {
 
 // jobReadings is a job's AI scores to learn from, each with the numbers its
 // candidate is compared by now, and the meaning model that compared them.
-// waiting: the job, or what the AI praised, is still being read by meaning.
+// waiting: the job, its key requirements or what the AI praised is still
+// being read by meaning.
 type jobReadings struct {
 	scores  []aiScore
 	space   string
@@ -243,10 +244,14 @@ func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j 
 	if err != nil {
 		return out, err
 	}
+	key, reading, err := s.keyIn(ctx, tx, p, j, ids)
+	if err != nil {
+		return out, err
+	}
 	if found.Outcome.Status != api.MeaningOutcomeStatusReady {
 		return jobReadings{waiting: true}, nil // being read, or no meaning model for now
 	}
-	out.space, out.waiting = found.Space, waiting
+	out.space, out.waiting = found.Space, waiting || reading
 	said, err := s.linesSaid(ctx, tx, found.Lines, ids)
 	if err != nil {
 		return out, err
@@ -261,7 +266,7 @@ func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j 
 	}
 	updated, titles := profilesOf(briefs)
 	today := scoreSuggestions(ids, found, hits, updated, s.now(), guardsFor(j.Title, titles))
-	x := compared(j, found, briefs, inCVs{words: words, said: said}, praise)
+	x := compared(j, found, briefs, inCVs{words: words, said: said, key: key}, praise)
 	for _, id := range ids {
 		if _, ok := briefs[id]; !ok {
 			continue
@@ -269,8 +274,8 @@ func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j 
 		if numbers, ok := x[id]; ok {
 			_, byWords := words[id]
 			out.scores = append(out.scores, aiScore{
-				Job: j.ID, X: numbers, Fit: float64(st.results[id].Fit), Today: today[id], Unlisted: below[id] && (!byWords || found.NotMatched[id]),
-				Person: id, Whole: whole, Vec: vecs[id],
+				Job: j.ID, Keyed: len(key.list) > 0, X: numbers, Fit: float64(st.results[id].Fit), Today: today[id],
+				Unlisted: below[id] && (!byWords || found.NotMatched[id]), Person: id, Whole: whole, Vec: vecs[id],
 			})
 		}
 	}

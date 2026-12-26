@@ -58,15 +58,52 @@ func (s *Service) linesSaid(ctx context.Context, tx pgx.Tx, lines, ids []string)
 	return said, err
 }
 
-// linesOf names two lines of a job's description: the one a CV covers most
-// clearly, and the one it says little on though the others' do ("": none).
-type linesOf struct{ most, least string }
+// linesOf names what a CV has of a job's description, and has not: of its
+// key requirements, once the AI listed them (key); else two of its lines,
+// the one the CV covers most clearly, and the one it says little on though
+// the others' do ("": none).
+type linesOf struct {
+	most, least string
+	key         keyNamed
+}
 
-// namedLines names each of these candidates' lines, beside each other.
-func (s *Service) namedLines(ctx context.Context, tx pgx.Tx, lines, ids []string) (map[string]linesOf, error) {
+// covered is how a reason says it: for them, against them, and what is true
+// of them however much it weighs ("": nothing).
+func (l linesOf) covered() (covers, less, littleOn string) {
+	covers, less = "CV covers what the job asks for", "CV covers less of what the job asks for"
+	if l.key.of > 0 {
+		if named := l.key.speaksFor(); named != "" {
+			covers = named
+			if l.key.lacking != "" {
+				littleOn = "CV doesn't name “" + l.key.lacking + "”"
+			}
+		}
+		return covers, l.key.speaksAgainst(), littleOn
+	}
+	if l.most != "" {
+		covers += ", such as “" + l.most + "”"
+	}
+	if l.least != "" {
+		littleOn = "CV says little on “" + l.least + "”"
+		less = littleOn
+	}
+	return covers, less, littleOn
+}
+
+// namedLines names each of these candidates' lines, beside each other: of
+// the job's key requirements, or else of what its description lists.
+func (s *Service) namedLines(ctx context.Context, tx pgx.Tx, lines []string, key inKey, ids []string) (map[string]linesOf, error) {
+	out := make(map[string]linesOf, len(ids))
+	if len(key.list) > 0 {
+		named, err := s.namedKey(ctx, tx, key, ids)
+		for id, one := range named {
+			out[id] = linesOf{key: one}
+		}
+		return out, err
+	}
 	own := inOwnWords(lines)
 	if strings.Join(own, "") == "" || len(ids) == 0 {
-		return map[string]linesOf{}, nil
+		return out, nil
 	}
 	said, err := s.deps.CVs.LinesSaid(ctx, tx, own, ids)
 	if err != nil {

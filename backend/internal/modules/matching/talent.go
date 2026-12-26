@@ -216,8 +216,12 @@ func (s *Service) talentRanked(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	summary, _ := r.Summary.Get()
 	suggested, _ := r.SuggestedBoolean.Get()
 	model, _ := r.Model.Get()
+	key := []string{}
+	if r.KeyRequirements != nil {
+		key = KeyRequirements(*r.KeyRequirements)
+	}
 	n, err := q.FinishTalentSearch(ctx, store.FinishTalentSearchParams{
-		ID: row.ID, Status: status, Results: body, Summary: nonBlank(clip(summary, 3000)),
+		ID: row.ID, Status: status, Results: body, Summary: nonBlank(clip(summary, 3000)), KeyRequirements: key,
 		MustHaves: cleanList(r.MustHaves), NiceToHaves: cleanList(r.NiceToHaves), SuggestedBoolean: nonBlank(clip(suggested, 1000)),
 		Error: failure, Model: nonBlank(clip(model, 200)),
 		Tokens: int32(min(max(r.InputTokens, 0)+max(r.OutputTokens, 0), 1<<30)), //nolint:gosec // capped
@@ -228,6 +232,12 @@ func (s *Service) talentRanked(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	if status == "failed" {
 		// Its pairs were not read: checked again later, and not counted in the day's cap.
 		if err := q.ForgetPairChecks(ctx, row.ID); err != nil {
+			return err
+		}
+	}
+	if len(key) > 0 && s.deps.Meaning != nil {
+		// Read by meaning at once: the next look at the job compares everyone with it.
+		if _, _, err := s.deps.Meaning.Each(ctx, tx, authz.System(job.TenantID), key, nil); err != nil {
 			return err
 		}
 	}

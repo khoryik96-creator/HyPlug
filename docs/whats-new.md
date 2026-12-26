@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.275.0
+
+- Possible candidates: the first time the AI reads a job, it now also lists what the job really asks for, such as month-end closing, SAP FICO or ACCA. Every CV is then compared with that list at no AI cost, so the order is closer to the AI's own.
+- The list shows above the ~ scores under a job's Possible candidates, and the reasons say which of it a CV names. A job the AI has read before gets its list the next time the AI reads someone for it.
+
 ## 1.274.0
 
 - Possible candidates now go by the whole job description: every line of it is compared with each CV, not only the first twelve, down to a single ACCA or SAP. The reasons beside a ~ score name the job's own lines, such as one the CV says little on.

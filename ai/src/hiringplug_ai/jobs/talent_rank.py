@@ -9,8 +9,10 @@ Job Fit does (responsibilities, requirements, tech stack and tools, nice to
 have; not the company, location, benefits or culture), then rates each
 candidate with reasons and gaps, weighing their level and job function
 against the job's first, with one line saying how (1.252.0), and writes
-sourcing notes (not for an automatic check: lean). Go checks every
-reference against who it sent.
+sourcing notes (not for an automatic check: lean). The first time it reads a
+version of the job's text it also lists what tells a fit apart, which HyPlug
+then compares every CV with at no AI use (1.275.0). Go checks every reference
+against who it sent.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..contracts import (
     JobKind,
+    TalentKeyRequirement,
     TalentNote,
     TalentRanked,
     TalentRankedJob,
@@ -42,6 +45,8 @@ RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wir
 MAX_ANSWER_TOKENS = 4000
 MAX_NOTES = 4  # reasons, and gaps, per candidate
 MAX_REQUIREMENTS = 10
+MAX_KEY = 12
+KEY_CHARS = 80
 
 SYSTEM = """You are a sourcing specialist at a recruitment agency in Malaysia, shortlisting
 candidates for a job from the agency's own database. Use only the texts below. Candidates are
@@ -70,7 +75,7 @@ a finance manager for a head of finance role); one level either way is a normal 
 
 Reply with this JSON object:
 {{
-{notes}  "results": [
+{key}{notes}  "results": [
     {{"ref": "C1", "fit": 0, "verdict": "strong|possible|weak",
       "line": "one line on level and function, e.g. Too senior: managing director for an analyst role",
       "reasons": ["at most 4 short reasons, each pointing to what the CV shows"],
@@ -78,6 +83,12 @@ Reply with this JSON object:
   ]
 }}
 Include every candidate exactly once."""
+
+KEY = """  "keyRequirements": ["8 to 12 things a CV shows that tell a fit for this job apart, the most telling
+    first: the work itself, tools and systems, qualifications, the industry. One thing each, 1 to 4 words,
+    in English, as a CV would name it, e.g. month-end closing, SAP FICO, ACCA. No years of experience, soft
+    skills, job titles, pay, place or working hours"],
+"""
 
 NOTES = """  "summary": "sourcing notes in at most 80 words: the shortlist, what is rare, what to probe",
   "mustHaves": ["at most 10 must-haves, a few words each"],
@@ -93,7 +104,11 @@ def prompt(payload: TalentRankJob) -> str:
     """What the model is asked. Go sends no salary; any line still stating pay
     (the job's budget, a candidate's own salary) is taken out here too."""
     parts = [
-        TASK.format(strict=STRICT if payload.strict else "", notes="" if payload.lean else NOTES),
+        TASK.format(
+            strict=STRICT if payload.strict else "",
+            key=KEY if payload.listKeyRequirements else "",
+            notes="" if payload.lean else NOTES,
+        ),
         "\nWHAT THE JOB NEEDS:\n---\n" + requirements_without_pay(payload.requirements).strip() + "\n---",
     ]
     for c in payload.candidates:
@@ -136,10 +151,23 @@ def _requirements(value: Any) -> list[TalentRequirement]:
     return [TalentRequirement(root=t) for t in _texts(value, 200, MAX_REQUIREMENTS)]
 
 
+def _key_requirements(value: Any) -> list[TalentKeyRequirement]:
+    """What the AI listed, each once; a sentence where a few words were asked
+    for is left out: no CV would name it."""
+    named: dict[str, str] = {}
+    for item in value if isinstance(value, list) else []:
+        text = (_text(item, 1000) or "").strip(" .;,")
+        if text and len(text) <= KEY_CHARS:
+            named.setdefault(text.casefold(), text)
+    return [TalentKeyRequirement(root=t) for t in list(named.values())[:MAX_KEY]]
+
+
 def parse(text: str, refs: set[str]) -> dict[str, Any] | None:
     """The model's answer in the contract's shape; None when it is not the JSON
     asked for. Results for a reference not sent, or without a fit, are skipped."""
-    data = answer_json(text, "results", "summary", "mustHaves", "niceToHaves", "suggestedBoolean")
+    data = answer_json(
+        text, "results", "keyRequirements", "summary", "mustHaves", "niceToHaves", "suggestedBoolean"
+    )
     if data is None:
         return None
     results: list[TalentRanked] = []
@@ -167,6 +195,7 @@ def parse(text: str, refs: set[str]) -> dict[str, Any] | None:
         "summary": _text(data.get("summary"), 3000),
         "mustHaves": _requirements(data.get("mustHaves")),
         "niceToHaves": _requirements(data.get("niceToHaves")),
+        "keyRequirements": _key_requirements(data.get("keyRequirements")),
         "suggestedBoolean": _text(data.get("suggestedBoolean"), 1000),
         "results": results[:20],
     }

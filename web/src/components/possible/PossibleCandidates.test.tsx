@@ -215,6 +215,33 @@ describe("possible candidates", () => {
     expect(screen.getByRole("button", { name: "Check the next 100 with AI" })).toHaveProperty("disabled", true);
   });
 
+  it("show what the AI listed the job asks for over those it has not read, looking once more after its last answer (1.275.0)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const learning = { inUse: true, scores: 160, jobs: 8, agreement: 92, before: 85, offBy: 10, learnedAt: "2026-12-25T06:00:00Z" };
+      const one = { candidateId: "cand_1", candidateName: "Aina", currentTitle: "Accountant", rank: 0.6, snippet: "", expected: 72,
+        expectedReasons: ["CV names “SAP FICO” (1 of 2 key requirements)"], expectedGaps: ["CV doesn't name “ACCA”"] };
+      const list = (waiting: number, more: object) => ok({ items: [one], needsText: false, learning, dismissed: [], scopeCheck: { checked: 20, waiting, failed: 0 }, ...more });
+      const get = vi.spyOn(api, "GET").mockResolvedValueOnce(list(20, {})).mockResolvedValueOnce(list(20, {})).mockResolvedValueOnce(list(0, {}))
+        .mockResolvedValue(list(0, { keyRequirements: ["SAP FICO", "ACCA"] }));
+      renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+      expect(await screen.findByText("Aina")).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(get, "not while the list is folded").toHaveBeenCalledTimes(1);
+      screen.getByRole<HTMLDetailsElement>("group", { name: "Possible candidates" }).open = true; // looks at once
+      await vi.advanceTimersByTimeAsync(5100);
+      expect(get).toHaveBeenCalledTimes(3);
+      expect(screen.queryByRole("group", { name: "What the job asks for" })).toBeNull();
+      await vi.advanceTimersByTimeAsync(5100);
+      const asks = await screen.findByRole("group", { name: "What the job asks for" });
+      expect(asks.textContent).toBe("This job asks for (as the AI read it):SAP FICOACCA");
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(get, "and then leaves it").toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("highlight only what is marked", () => {
     renderWithClient(<p data-testid="t"><Highlighted text="no marks [[here]] and [[there]]." /></p>);
     expect(screen.getByTestId("t").innerHTML).toBe("no marks <mark>here</mark> and <mark>there</mark>.");

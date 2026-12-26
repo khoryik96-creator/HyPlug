@@ -15,6 +15,7 @@
 //	domain.go       the texts sent, the check and the score (unit tested)
 //	service.go      use cases: one transaction each
 //	learned*.go     what possible candidates learn from the AI's scores (unit tested)
+//	key_requirements.go  what the AI listed a job asks for, and every CV beside it (unit tested)
 //	jobs.go         the handler for match.scored on the core queue
 //	http.go         HTTP handlers: contract types <-> service calls
 //	internal/store  generated SQL (db/queries/matching.sql); private to this module
@@ -93,6 +94,9 @@ type Deps struct {
 		ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (MeaningFound, error)
 		// Compare compares these candidates with a job, those judged not to match too (what the AI's scores are learned from).
 		Compare(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, words []CVHit, among []string) (MeaningFound, error)
+		// Each is how near each of these candidates' CVs comes to each thing of a list by meaning, in its order (reading: the
+		// list is being read; nobody yet). With nobody given it only has the list read, for later.
+		Each(ctx context.Context, tx pgx.Tx, p authz.Principal, list, among []string) (near map[string][]float64, reading bool, err error)
 		// Near is how near each of these candidates' work is to a text, by meaning (reading: the text is being read; nobody yet).
 		Near(ctx context.Context, tx pgx.Tx, p authz.Principal, text string, among []string) (near map[string]float64, reading bool, err error)
 		// Vectors is how the model reads a job and these candidates, to tell which are alike (whole empty: the job is not read yet).

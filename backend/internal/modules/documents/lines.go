@@ -6,7 +6,12 @@ package documents
 
 import (
 	"context"
+	"maps"
+	"regexp"
+	"slices"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -48,11 +53,17 @@ func (m *Module) LinesSaid(ctx context.Context, tx pgx.Tx, lines, candidateIDs [
 	if err != nil {
 		return nil, err
 	}
+	signs, err := m.withSigns(ctx, tx, lines, candidateIDs)
+	if err != nil {
+		return nil, err
+	}
 	for from := 0; from < len(rows); {
 		first, to := rows[from], from
 		var places [][]int32
 		for ; to < len(rows) && rows[to].DocumentID == first.DocumentID && rows[to].Line == first.Line; to++ {
-			places = append(places, rows[to].Places)
+			if !signs.missing(rows[to]) {
+				places = append(places, rows[to].Places)
+			}
 		}
 		from = to
 		if out[first.CandidateID] == nil {
@@ -65,6 +76,43 @@ func (m *Module) LinesSaid(ctx context.Context, tx pgx.Tx, lines, candidateIDs [
 		out[first.CandidateID][line] = said
 	}
 	return out, nil
+}
+
+// signedWord is a word the text search reads without its signs: "C#", "C++"
+// and "C" are one word to it.
+var signedWord = regexp.MustCompile(`([\p{L}\p{N}]+)(?:#|\+\+)`)
+
+// signedWords are the lines' words with signs, and the CVs that have each as
+// it is written.
+type signedWords struct {
+	of map[string]string          // of a line and a word without its signs: the word
+	in map[string]map[string]bool // of each word: the CVs (document ids)
+}
+
+func (m *Module) withSigns(ctx context.Context, tx pgx.Tx, lines, candidateIDs []string) (signedWords, error) {
+	out := signedWords{of: map[string]string{}, in: map[string]map[string]bool{}}
+	for i, line := range lines {
+		for _, found := range signedWord.FindAllStringSubmatch(strings.ToLower(line), -1) {
+			out.of[lineWord(int32(i+1), found[1])] = found[0] //nolint:gosec // a few dozen lines
+			out.in[found[0]] = map[string]bool{}
+		}
+	}
+	if len(out.in) == 0 {
+		return out, nil
+	}
+	rows, err := store.New(tx).CVsWithWords(ctx, store.CVsWithWordsParams{Words: slices.Collect(maps.Keys(out.in)), CandidateIds: candidateIDs})
+	for _, r := range rows {
+		out.in[r.Word][r.DocumentID] = true
+	}
+	return out, err
+}
+
+func lineWord(line int32, word string) string { return strconv.Itoa(int(line)) + " " + word }
+
+// missing: the CV has the word, but not with the line's signs.
+func (s signedWords) missing(r store.CVLineWordsRow) bool {
+	word, signed := s.of[lineWord(r.Line, r.Lexeme)]
+	return signed && !s.in[word][r.DocumentID]
 }
 
 // together is how many of these words, by the places each has in a CV, stand

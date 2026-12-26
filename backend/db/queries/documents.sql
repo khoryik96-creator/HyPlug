@@ -216,17 +216,24 @@ WHERE said.share IS NOT NULL
 GROUP BY cv.candidate_id;
 
 -- ... and where in each CV the words of each line stand: a row for each word
--- of a line a CV has (words: how many the line has).
+-- (lexeme) of a line a CV has (words: how many the line has).
 -- name: CVLineWords :many
 WITH word AS (
   SELECT u.line, x AS lexeme, count(*) OVER (PARTITION BY u.line) AS words
   FROM unnest(@lines::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(to_tsvector('english', u.said))) AS x
 )
 SELECT c.candidate_id::text AS candidate_id, c.document_id::text AS document_id, word.line::int AS line, word.words::int AS words,
-       has.positions::int[] AS places
+       word.lexeme::text AS lexeme, has.positions::int[] AS places
 FROM cv_search c CROSS JOIN LATERAL unnest(c.terms) AS has(lexeme, positions, weights) JOIN word ON word.lexeme = has.lexeme
 WHERE c.candidate_id = ANY (@candidate_ids::text[])
 ORDER BY c.candidate_id, c.document_id, word.line;
+
+-- ... and which CVs have these words as written: "C#", "C++" and "C" are the
+-- same word to the text search.
+-- name: CVsWithWords :many
+SELECT c.document_id::text AS document_id, word.said::text AS word
+FROM unnest(@words::text[]) AS word(said) CROSS JOIN cv_search c JOIN document d ON d.id = c.document_id
+WHERE c.candidate_id = ANY (@candidate_ids::text[]) AND strpos(lower(d.extracted_text), word.said) > 0;
 
 -- name: RecordAIUse :exec
 INSERT INTO document_ai_use (tenant_id, document_id, tokens) VALUES (app_current_tenant(), @document_id, @tokens);

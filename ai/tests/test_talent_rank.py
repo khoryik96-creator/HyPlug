@@ -126,6 +126,36 @@ def test_an_automatic_check_asks_only_for_the_ratings() -> None:
         assert notes not in text
 
 
+def test_the_first_answer_about_a_job_also_lists_what_tells_a_fit_apart() -> None:
+    """Asked for only when Go says so (once for each version of a job's
+    text), an automatic check's included; what comes back is kept as a CV
+    would name it: each thing once, no sentences, twelve at most."""
+    job = payload()
+    job.lean = True
+    assert "keyRequirements" not in talent_rank.prompt(job)
+    job.listKeyRequirements = True
+    text = talent_rank.prompt(job)
+    assert text.index('"keyRequirements"') < text.index('"results"')
+    assert "No years of experience, soft" in text
+    assert '"mustHaves"' not in text, "still no sourcing notes"
+
+    def listed(value: object) -> list[str]:
+        out = run(FakeAI(json.dumps({"keyRequirements": value, "results": []})), job)
+        assert out.error is None
+        assert out.keyRequirements is not None
+        return [k.root for k in out.keyRequirements]
+
+    sentence = "Someone who has spent many years in the planning team of a large bank and knows its systems"
+    assert listed(["SAP BW", " BPC planning. ", "sap bw", "", None, sentence, "banking"]) == [
+        "SAP BW",
+        "BPC planning",
+        "banking",
+    ]
+    assert listed([f"tool {n}" for n in range(20)]) == [f"tool {n}" for n in range(12)]
+    assert listed("SAP BW") == []
+    assert run(FakeAI(json.dumps({"results": []})), payload()).keyRequirements == []
+
+
 def test_no_salary_reaches_the_prompt() -> None:
     job = TalentRankJob.model_validate(
         {

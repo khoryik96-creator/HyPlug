@@ -104,7 +104,7 @@ func (s *Service) likeTheBest(ctx context.Context, tx pgx.Tx, p authz.Principal,
 // praise); noted: the level and function guard's note says what is wrong
 // with those already. own and alike are the points of their score that come
 // from what the AI said of them, and of people like them, on other jobs;
-// lines, the lines of the job's description to name.
+// lines, what to name of the job's description.
 func (l Learned) why(x signals, noted bool, own, alike float64, lines linesOf) (reasons, gaps []string) {
 	worth := func(of ...int) float64 {
 		sum := 0.0
@@ -142,16 +142,8 @@ func (l Learned) why(x signals, noted bool, own, alike float64, lines linesOf) (
 		say(worth(of...), more, less)
 	}
 	sayOf("Titles close to this job", "Titles less close to this job", sigRole, sigRoleNow)
-	covers, less := "CV covers what the job asks for", "CV covers less of what the job asks for"
-	if lines.most != "" {
-		covers += ", such as “" + lines.most + "”"
-	}
-	littleOn := ""
-	if lines.least != "" {
-		littleOn = "CV says little on “" + lines.least + "”"
-		less = littleOn
-	}
-	sayOf(covers, less, sigMet, sigNeedMin, sigNeedMax, sigPassage, sigProfile, sigSaid)
+	covers, less, littleOn := lines.covered()
+	sayOf(covers, less, sigMet, sigNeedMin, sigNeedMax, sigPassage, sigProfile, sigSaid, sigKey, sigKeyNear)
 	sayOf("CV has the job's key words", "Fewer of the job's key words in the CV", sigWords)
 	sayOf("Like the people the AI scored best for this job", "Less like the people the AI scored best for this job", sigPraised)
 	good, bad := "", ""

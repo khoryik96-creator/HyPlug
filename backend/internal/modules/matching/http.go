@@ -59,6 +59,9 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 		ScopeCheck: api.ScopeCheckProgress{Checked: got.Scope.Checked, Waiting: got.Scope.Waiting, Failed: got.Scope.Failed},
 		Learning:   learningToAPI(got.Learning),
 	}
+	if len(got.Key) > 0 {
+		out.KeyRequirements = &got.Key
+	}
 	for i, s := range got.Items {
 		item := api.MatchSuggestion{
 			CandidateId: s.CandidateID, CandidateName: s.Name, CurrentTitle: apiconv.OrNull(s.Title), Rank: ShownRank(s.Rank), Snippet: s.Snippet,

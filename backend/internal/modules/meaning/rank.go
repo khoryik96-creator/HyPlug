@@ -59,6 +59,7 @@ type Ask struct {
 	Within      []string // only these candidates (a folder or filters), when not nil
 	Everyone    bool     // those judged not to match are returned too, with their numbers
 	Limit       int
+	eachLine    bool // Body is a list, each line of it read by itself (Each)
 }
 
 // ExactMax is how many candidates a search compares one by one at most: a
@@ -157,6 +158,9 @@ func (s *Service) progress(ctx context.Context, tx pgx.Tx, out *api.MeaningOutco
 func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model string, ask Ask) (store.QueryByHashRow, bool, error) {
 	q := store.New(tx)
 	hash := QueryHash(model, ask.Title, ask.Body)
+	if ask.eachLine {
+		hash = ListHash(model, ask.Body)
+	}
 	row, err := q.QueryByHash(ctx, hash)
 	if database.IsNoRows(err) {
 		var title *string
@@ -164,7 +168,7 @@ func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model stri
 			t = clipText(t, 300)
 			title = &t
 		}
-		ins, err := q.InsertQuery(ctx, store.InsertQueryParams{TextHash: hash, Title: title, Body: clipText(ask.Body, 20000)})
+		ins, err := q.InsertQuery(ctx, store.InsertQueryParams{TextHash: hash, Title: title, Body: clipText(ask.Body, 20000), EachLine: ask.eachLine})
 		if err != nil {
 			return row, false, err
 		}
@@ -172,7 +176,7 @@ func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model stri
 			row, err = q.QueryByHash(ctx, hash)
 			return row, err == nil, err
 		}
-		return row, false, s.queueQuery(ctx, tx, tenantID, ins.ID, title, ask.Body)
+		return row, false, s.queueQuery(ctx, tx, tenantID, ins.ID, title, ask.Body, ask.eachLine)
 	}
 	if err != nil {
 		return row, false, err
@@ -188,14 +192,14 @@ func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model stri
 		if err != nil {
 			return row, false, err
 		}
-		return row, false, s.queueQuery(ctx, tx, tenantID, row.ID, text.Title, text.Body)
+		return row, false, s.queueQuery(ctx, tx, tenantID, row.ID, text.Title, text.Body, text.EachLine)
 	}
 	return row, false, nil
 }
 
-func (s *Service) queueQuery(ctx context.Context, tx pgx.Tx, tenantID, id string, title *string, body string) error {
+func (s *Service) queueQuery(ctx context.Context, tx pgx.Tx, tenantID, id string, title *string, body string, eachLine bool) error {
 	_, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindMeaningReadQuery,
-		api.MeaningReadQueryJob{QueryId: id, Title: title, Body: clipText(strings.TrimSpace(body), 20000)})
+		api.MeaningReadQueryJob{QueryId: id, Title: title, Body: clipText(strings.TrimSpace(body), 20000), EachLine: &eachLine})
 	return err
 }
 

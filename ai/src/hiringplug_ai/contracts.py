@@ -9768,6 +9768,12 @@ class TalentRankJob(BaseModel):
             description="Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean."
         ),
     ] = False
+    listKeyRequirements: Annotated[
+        bool,
+        Field(
+            description="List the job's key requirements too (once for each version of its text): what every CV is then compared with, at no AI use."
+        ),
+    ] = False
     candidates: Annotated[list[TalentCandidate], Field(max_length=20)]
     ai: Annotated[
         AiAccess | None,
@@ -9782,6 +9788,17 @@ class TalentNote(RootModel[str]):
 class TalentRequirement(RootModel[str]):
     root: Annotated[
         str, Field(description="A must-have or nice-to-have the AI read in the job.", max_length=200)
+    ]
+
+
+class TalentKeyRequirement(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='One thing that tells a fit for the job apart, as a CV would name it: "month-end closing", "SAP FICO", "ACCA".',
+            max_length=80,
+            min_length=1,
+        ),
     ]
 
 
@@ -10276,6 +10293,12 @@ class MeaningReadQueryJob(BaseModel):
         Field(description="A job's title (a job is read as its title and its description).", max_length=300),
     ] = None
     body: Annotated[str, Field(description="The search's words, or the job's description.", max_length=20000)]
+    eachLine: Annotated[
+        bool,
+        Field(
+            description="The body is a list, one thing to look for on each line (a job's key requirements): each is read by itself, as one of the needs, and nothing else is."
+        ),
+    ] = False
 
 
 class MeaningNeedRead(BaseModel):
@@ -16313,6 +16336,12 @@ class TalentRankedJob(BaseModel):
     summary: Annotated[str | None, Field(max_length=3000)]
     mustHaves: Annotated[list[TalentRequirement], Field(max_length=12)]
     niceToHaves: Annotated[list[TalentRequirement], Field(max_length=12)]
+    keyRequirements: Annotated[
+        list[TalentKeyRequirement] | None,
+        Field(
+            description="Only when asked for (listKeyRequirements), the most telling first.", max_length=12
+        ),
+    ] = None
     suggestedBoolean: Annotated[str | None, Field(max_length=1000)]
     results: Annotated[list[TalentRanked], Field(max_length=20)]
     error: Annotated[str | None, Field(max_length=2000)]
@@ -18036,6 +18065,13 @@ class MatchSuggestionList(BaseModel):
     ]
     scopeCheck: ScopeCheckProgress
     learning: MatchLearning | None = None
+    keyRequirements: Annotated[
+        list[str] | None,
+        Field(
+            description="What the AI listed the job asks for when it read it, the most telling first: every CV is compared with it (left out before the AI has read this version of the job's text).",
+            max_length=12,
+        ),
+    ] = None
     meaning: Annotated[
         MeaningOutcome | None,
         Field(description="How the job was read by meaning (null for a job without text)."),

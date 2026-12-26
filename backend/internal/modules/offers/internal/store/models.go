@@ -2571,6 +2571,7 @@ type MeaningQuery struct {
 	ReadAt     *time.Time
 	UsedAt     time.Time
 	Rereads    int16
+	EachLine   bool
 }
 
 type MeaningQueryNeed struct {
@@ -3080,6 +3081,8 @@ type TalentSearch struct {
 	FinishedAt       *time.Time
 	JobID            *string
 	FirstID          *string
+	JobHash          *string
+	KeyRequirements  []string
 }
 
 type TalentSearchWriting struct {

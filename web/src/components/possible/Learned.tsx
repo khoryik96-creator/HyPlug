@@ -1,6 +1,6 @@
 // What possible candidates learned from the AI's scores (1.272.0, 1.273.0), never from
-// what the team decides: a line over those the AI has not read yet, and how
-// it is going in Settings > AI provider.
+// what the team decides: a line over those the AI has not read yet, with what
+// the AI listed the job asks for, and how it is going in Settings > AI provider.
 import type { Schemas } from "../../api/client";
 
 type Learning = Schemas["MatchLearning"];
@@ -19,6 +19,17 @@ export function LearnedNote({ learning }: { learning?: Learning }) {
     <p className="muted small pc-learned">
       Ordered by the score the AI would likely give (~), learned from its {n(learning.scores, "score")} and reasons on {n(learning.jobs, "job")}.
     </p>
+  );
+}
+
+/** What the AI listed the job asks for the first time it read it (1.275.0): every CV is compared with it for its likely score. */
+export function KeyRequirements({ list }: { list?: string[] }) {
+  if (!list?.length) return null;
+  return (
+    <div className="suggestion-words pc-key" role="group" aria-label="What the job asks for">
+      <span className="muted small">This job asks for (as the AI read it):</span>
+      {list.map((one) => <span key={one} className="word-chip">{one}</span>)}
+    </div>
   );
 }
 

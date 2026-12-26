@@ -6,7 +6,8 @@ field ("Accounts Executive": accounting) and with the work they did in it
 (a "Principal Consultant" placing accountants is a recruiter); the passages
 of their newest CV; and their whole profile. A search is read as the role it
 asks for (its field and level) and what else it says; a job, as its title
-and the needs its description lists. Go compares and ranks (meaning module).
+and the needs its description lists; a list, line by line (a job's key
+requirements). Go compares and ranks (meaning module).
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from ..contracts import (
 )
 from ..meaning.families import NEAR
 from ..meaning.model import NAME, as_list
-from ..meaning.passages import needs, passages
+from ..meaning.passages import MAX_NEEDS, needs, passages
 from ..meaning.recruiter import (
     expand,
     job_reading,
@@ -173,6 +174,20 @@ def run_query(payload: MeaningReadQueryJob, deps: Deps) -> list[FollowUp]:
                     unavailable=True,
                     describes=False,
                     needs=[],
+                ),
+            )
+        ]
+    if payload.eachLine:
+        lines = [line.strip()[:600] for line in payload.body.splitlines() if line.strip()][:MAX_NEEDS]
+        read = zip(lines, model.embed(lines, query=True), strict=True)
+        return [
+            _answer(
+                JobKind.meaning_query_read,
+                MeaningQueryReadJob(
+                    queryId=payload.queryId,
+                    model=NAME,
+                    describes=False,
+                    needs=[MeaningNeedRead(need=line, vec=_vector(v)) for line, v in read],
                 ),
             )
         ]

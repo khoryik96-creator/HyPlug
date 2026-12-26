@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { applicationsKey, jobSuggestionsKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { READING_POLLS, readingInterval } from "../search/MeaningSearch";
 import { AddAllFits } from "./AddAllFits";
-import { LearnedNote } from "./Learned";
+import { KeyRequirements, LearnedNote } from "./Learned";
 import { DismissedRow, PossibleRow } from "./PossibleRow";
 import { ScopeCheckCard } from "./ScopeCheckCard";
 import "./possible.css";
@@ -55,6 +55,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
   const allowed = ["matching:read", "candidates:read", "documents:read", "pipeline:read"].every((p) => permissions.includes(p as Permission));
   const canMark = permissions.includes("matching:create");
   const canAdd = permissions.includes("pipeline:update");
+  const stillChecking = useRef(0); // the latest answer that had the AI still reading CVs
   const list = useQuery({
     queryKey: jobSuggestionsKey(jobId),
     queryFn: async () => {
@@ -65,12 +66,17 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
     enabled: allowed,
     // While the job is being read by meaning (a moment), or the AI scope check
     // is reading CVs, ask again: only while the list is open, and not for
-    // ever (the AI worker may be down: a check gives up after a while).
+    // ever (the AI worker may be down: a check gives up after a while). Once
+    // more after the AI's last answer: everyone is compared with what it said
+    // a moment later.
     refetchInterval: (query) => {
       if (!open) return false;
       const d = query.state.data;
-      const reading = readingInterval(d?.meaning?.status === "reading", query.state.dataUpdateCount);
-      return reading || ((d?.scopeCheck.waiting ?? 0) > 0 ? SCOPE_POLL_MS : false);
+      const answers = query.state.dataUpdateCount;
+      const reading = readingInterval(d?.meaning?.status === "reading", answers);
+      if ((d?.scopeCheck.waiting ?? 0) > 0) stillChecking.current = answers;
+      const justDone = stillChecking.current > 0 && answers <= stillChecking.current + 1;
+      return reading || (justDone ? SCOPE_POLL_MS : false);
     },
   });
   const refresh = async () => {
@@ -147,7 +153,12 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
             {found?.length === 0 && dismissed.length === 0 && meaning?.status !== "reading" && <p className="muted">No one matches yet.</p>}
             {/* Kept while on another tab: once added, the fits leave the list, and the line says how it went. */}
             {canAdd && <AddAllFits jobId={jobId} candidateIds={tab === "strong" ? rows.map((s) => s.candidateId) : []} onAdded={refresh} />}
-            {tab === "unchecked" && rows.some((s) => s.expected != null) && <LearnedNote learning={data.learning} />}
+            {tab === "unchecked" && rows.some((s) => s.expected != null) && (
+              <>
+                <LearnedNote learning={data.learning} />
+                <KeyRequirements list={data.keyRequirements} />
+              </>
+            )}
             <ul className="pc-list scroll-box" role={shown.length > 1 ? "tabpanel" : undefined}
               aria-label={shown.length > 1 ? TABS.find((t) => t.key === tab)?.label : undefined}>
               {tab === "dismissed"
