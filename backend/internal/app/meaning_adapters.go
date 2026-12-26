@@ -142,7 +142,9 @@ func meaningHits(words []matching.CVHit) []meaning.CVHit {
 }
 
 func foundByMeaning(res meaning.Result) matching.MeaningFound {
-	found := matching.MeaningFound{Outcome: res.Outcome, Space: res.Space, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{}}
+	found := matching.MeaningFound{
+		Outcome: res.Outcome, Space: res.Space, Lines: res.Lines, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{},
+	}
 	for i, r := range res.Found {
 		found.Matches[i] = matching.MeaningMatch{
 			CandidateID: r.CandidateID, Score: r.Score, Why: r.Why, Signals: matching.MeaningSignals(r.Signals), Below: r.Below,

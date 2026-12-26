@@ -249,6 +249,22 @@ func TestAnExpectedScoreReadsWhatIsKnown(t *testing.T) {
 	assert.False(t, l.usable(), "learned from other numbers")
 }
 
+// What was learned before a number was added stays in use until it learns
+// again: the new number counts for nothing.
+func TestANumberAddedLaterCountsForNothingUntilItIsLearned(t *testing.T) {
+	t.Parallel()
+	l := fromNumbers()
+	l.Usual[sigRole], l.Spread[sigRole], l.Weight[sigRole] = 0.5, 0.1, 10
+	x := signals{sigRole: 0.7}
+	want := l.expected(x)
+	l.Usual, l.Spread, l.Weight = l.Usual[:sigSaid], l.Spread[:sigSaid], l.Weight[:sigSaid]
+	assert.False(t, l.usable())
+	x[sigSaid] = 0.9
+	assert.True(t, l.grown().usable())
+	assert.InDelta(t, want, l.grown().expected(x), 1e-9)
+	assert.False(t, Learned{Version: signalsVersion}.grown().usable(), "nothing learned")
+}
+
 // The learned order: by the expected score, an old profile counting a
 // little less, and those never compared by meaning by their place under the
 // fixed rules.
@@ -275,18 +291,19 @@ func TestTheNumbersACandidateIsComparedBy(t *testing.T) {
 	t.Parallel()
 	m := MeaningSignals{Read: true, Role: 0.7, RoleNow: 0.6, Met: 0.4, NeedMin: 0.2, NeedMax: 0.5, Profile: 0.3, Passage: 0.4, Same: true}
 	job := readTitle("SAP FICO Business Analyst", "")
-	x, ok := signalsOf(job, "Managing Director", m, 0.25)
+	x, ok := signalsOf(job, "Managing Director", m, 0.25, 0.4)
 	require.True(t, ok)
 	assert.InDelta(t, 0.25, x[sigWords], 0)
+	assert.InDelta(t, 0.4, x[sigSaid], 0)
 	assert.InDelta(t, 6, x[sigAbove], 0)
 	assert.InDelta(t, 0, x[sigBelow], 0)
 	assert.InDelta(t, 1, x[sigFar], 0)
 	assert.InDelta(t, 1, x[sigFunction], 0, "general management for an analyst")
 	assert.InDelta(t, 1, x[sigSame], 0)
-	x, ok = signalsOf(job, " ", m, 0)
+	x, ok = signalsOf(job, " ", m, 0, 0)
 	require.True(t, ok)
 	assert.True(t, math.IsNaN(x[sigAbove]) && math.IsNaN(x[sigFunction]), "no title: not known")
-	_, ok = signalsOf(job, "Analyst", MeaningSignals{}, 1)
+	_, ok = signalsOf(job, "Analyst", MeaningSignals{}, 1, 1)
 	assert.False(t, ok, "never read by meaning")
 }
 
@@ -338,34 +355,34 @@ func TestAnExpectedScoreSaysWhy(t *testing.T) {
 		l.Spread[i], l.Weight[i] = 1, 5
 	}
 	l.Weight[sigAbove], l.Weight[sigBelow], l.Weight[sigFar], l.Weight[sigAnother], l.Weight[sigFunction] = -5, -5, -5, -5, -5
-	reasons, gaps := l.why(signals{sigRole: 1, sigMet: 2, sigPraised: 0.8, sigAbove: 2, sigFunction: 1}, false, 0, 0)
+	reasons, gaps := l.why(signals{sigRole: 1, sigMet: 2, sigPraised: 0.8, sigAbove: 2, sigFunction: 1}, false, 0, 0, linesOf{})
 	assert.Equal(t, []string{"CV covers what the job asks for", "Titles close to this job"}, reasons, "the two most telling")
 	assert.Equal(t, []string{"2 levels above the job", "Another line of work"}, gaps)
-	reasons, gaps = l.why(signals{sigSame: 1, sigBelow: 2, sigPraised: -1, sigWords: 0.1}, false, 0, 0)
+	reasons, gaps = l.why(signals{sigSame: 1, sigBelow: 2, sigPraised: -1, sigWords: 0.1}, false, 0, 0, linesOf{})
 	assert.Equal(t, []string{"Same line of work"}, reasons)
 	assert.Equal(t, []string{"2 levels below the job", "Less like the people the AI scored best for this job"}, gaps)
 
-	_, gaps = l.why(signals{sigAbove: 3, sigFunction: 1, sigWords: -1}, true, 0, 0)
+	_, gaps = l.why(signals{sigAbove: 3, sigFunction: 1, sigWords: -1}, true, 0, 0, linesOf{})
 	assert.Equal(t, []string{"Fewer of the job's key words in the CV"}, gaps, "the note on their level and function says those")
 
 	l.Weight[sigAbove], l.Weight[sigAnother] = 5, 5 // learned otherwise: still nothing untrue is said
-	reasons, gaps = l.why(signals{sigAbove: 2, sigAnother: 1}, false, 0, 0)
+	reasons, gaps = l.why(signals{sigAbove: 2, sigAnother: 1}, false, 0, 0, linesOf{})
 	assert.Empty(t, reasons)
 	assert.Empty(t, gaps)
 	for _, i := range []int{sigRole, sigMet, sigWords, sigPraised} {
 		for _, has := range []float64{-2, 2} { // it counts against people here: less of it is no praise, more no fault
-			reasons, gaps = Learned{Usual: l.Usual, Spread: l.Spread, Weight: slices.Repeat([]float64{-5}, signalCount)}.why(only(i, has), false, 0, 0)
+			reasons, gaps = Learned{Usual: l.Usual, Spread: l.Spread, Weight: slices.Repeat([]float64{-5}, signalCount)}.why(only(i, has), false, 0, 0, linesOf{})
 			assert.Empty(t, append(reasons, gaps...), "number %d at %v", i, has)
 		}
 	}
-	reasons, gaps = l.why(signals{sigRole: 1}, false, 6, -4) // what the AI said on other jobs, of them and of people like them
+	reasons, gaps = l.why(signals{sigRole: 1}, false, 6, -4, linesOf{}) // what the AI said on other jobs, of them and of people like them
 	assert.Equal(t, []string{"AI scored them above expectation on other jobs", "Titles close to this job"}, reasons)
 	assert.Equal(t, []string{"AI scored people like them below expectation"}, gaps)
-	reasons, gaps = l.why(signals{}, false, -3, 2)
+	reasons, gaps = l.why(signals{}, false, -3, 2, linesOf{})
 	assert.Empty(t, reasons, "too little to say")
 	assert.Equal(t, []string{"AI scored them below expectation on other jobs"}, gaps)
 	none := math.NaN()
-	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none}, false, 0, 0)
+	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none, none}, false, 0, 0, linesOf{})
 	assert.Empty(t, append(reasons, gaps...))
 }
 

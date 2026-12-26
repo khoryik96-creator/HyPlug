@@ -60,14 +60,16 @@ func TestWhatTheAISaidOnOtherJobsIsRemembered(t *testing.T) {
 	t.Logf("%.3f with the memory, %.3f without", with/pairs, without/pairs)
 }
 
-// Once the AI has read the eight likeliest for a job, what it said of them
-// orders the rest at once: 85 pairs of 100 in its order, not 79.
+// Once the AI has read the eight likeliest for a job (as the memory of
+// other jobs has them), what it said of them orders the rest at once: 85
+// pairs of 100 in its order, not 79 by their numbers.
 func TestWhatTheAIReadForAJobOrdersTheRest(t *testing.T) {
 	t.Parallel()
 	const first = 8
-	var with, without, pairs float64
+	var with, before, without, pairs float64
 	leftOutJobs(t, func(l Lesson, job []aiScore) {
-		by := likely(l.Learned, recalled{}, job)
+		others := l.Memory.forJob(job[0].Whole, "")
+		by := likely(l.Learned, others, job)
 		at := make([]int, len(job))
 		for i := range at {
 			at[i] = i
@@ -81,15 +83,52 @@ func TestWhatTheAIReadForAJobOrdersTheRest(t *testing.T) {
 				rest = append(rest, job[i])
 			}
 		}
-		known := l.Memory.forJob(job[0].Whole, "")
-		known.andHere(l.Learned, read)
-		a, n := inOrder(rest, likely(l.Learned, known, rest))
-		b, _ := inOrder(rest, likely(l.Learned, recalled{}, rest))
-		with, without, pairs = with+a, without+b, pairs+n
+		b, n := inOrder(rest, likely(l.Learned, others, rest))
+		c, _ := inOrder(rest, likely(l.Learned, recalled{}, rest))
+		others.andHere(l.Learned, read)
+		a, _ := inOrder(rest, likely(l.Learned, others, rest))
+		with, before, without, pairs = with+a, before+b, without+c, pairs+n
 	})
+	t.Logf("%.3f with what it read, %.3f by other jobs alone, %.3f by the numbers", with/pairs, before/pairs, without/pairs)
+	assert.GreaterOrEqual(t, with/pairs, before/pairs+0.01)
 	assert.GreaterOrEqual(t, with/pairs, without/pairs+0.04)
 	assert.GreaterOrEqual(t, with/pairs, 0.835)
-	t.Logf("%.3f with what it read, %.3f without", with/pairs, without/pairs)
+}
+
+// The AI scored accountants above their numbers and salespeople under them
+// for a job like this one. Reading the likeliest first, it reads accountants
+// here too, and scores them all alike, as expected: the accountants it has
+// not read stay as far ahead as they were. One score alone moves nobody.
+func TestWhatTheAIConfirmsStaysExpected(t *testing.T) {
+	t.Parallel()
+	accountant, sales := []float32{1, 0, 0}, []float32{0, 1, 0}
+	whole := []float32{0, 0, 1}
+	score := func(job, person string, vec []float32, fit float64) aiScore {
+		return aiScore{Job: job, Whole: whole, Person: person, Vec: vec, Fit: fit}
+	}
+	l := fromNumbers() // that say nothing of who is better
+	l.Memory = 1
+	past := []aiScore{
+		score("past", "a", accountant, 85), score("past", "b", accountant, 75), score("past", "c", sales, 25), score("past", "d", sales, 15),
+	}
+	fairly(past)
+	ahead := func(read ...aiScore) float64 {
+		known := remember(l, past, nil).forJob(whole, "now")
+		known.andHere(l, read)
+		first, _ := known.points("new accountant", dot(known.toward, accountant))
+		last, _ := known.points("new salesperson", dot(known.toward, sales))
+		return first - last
+	}
+	before := ahead()
+	require.Greater(t, before, 20.0)
+	var asExpected []aiScore
+	for i := range 8 {
+		asExpected = append(asExpected, score("now", "read "+strconv.Itoa(i), accountant, 80))
+	}
+	assert.InDelta(t, before, ahead(asExpected...), 0.01, "as many points ahead as before")
+	assert.InDelta(t, before, ahead(asExpected[0]), 0.01, "one score says nothing of who is better")
+	// Someone of the others it scores as high does count for them.
+	assert.Less(t, ahead(append(asExpected, score("now", "read s", sales, 90))...), before-5)
 }
 
 // Chosen from everyone compared, the first ten of each job hold more of the

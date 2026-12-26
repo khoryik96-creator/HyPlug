@@ -82,6 +82,7 @@ func (s *Service) learnedNow(ctx context.Context, tx pgx.Tx) (learnedOf, bool, e
 	if err := json.Unmarshal(rows[0].Learned, &out.Learned); err != nil {
 		return out, false, err
 	}
+	out.Learned = out.grown()
 	return out, out.usable(), nil
 }
 
@@ -246,6 +247,10 @@ func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j 
 		return jobReadings{waiting: true}, nil // being read, or no meaning model for now
 	}
 	out.space, out.waiting = found.Space, waiting
+	said, err := s.linesSaid(ctx, tx, found.Lines, ids)
+	if err != nil {
+		return out, err
+	}
 	whole, vecs, err := s.deps.Meaning.Vectors(ctx, tx, p, j.Title, JobMeaningText(j), ids)
 	if err != nil {
 		return out, err
@@ -256,7 +261,7 @@ func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j 
 	}
 	updated, titles := profilesOf(briefs)
 	today := scoreSuggestions(ids, found, hits, updated, s.now(), guardsFor(j.Title, titles))
-	x := compared(j, found, briefs, words, praise)
+	x := compared(j, found, briefs, inCVs{words: words, said: said}, praise)
 	for _, id := range ids {
 		if _, ok := briefs[id]; !ok {
 			continue

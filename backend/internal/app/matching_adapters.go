@@ -131,6 +131,22 @@ func (a matchingCVs) WordRanks(ctx context.Context, tx pgx.Tx, terms []matching.
 	return a.documents.WordRanks(ctx, tx, words, candidateIDs)
 }
 
+func (a matchingCVs) LineShares(ctx context.Context, tx pgx.Tx, lines, candidateIDs []string) (map[string]float64, error) {
+	return a.documents.LineShares(ctx, tx, lines, candidateIDs)
+}
+
+func (a matchingCVs) LinesSaid(ctx context.Context, tx pgx.Tx, lines, candidateIDs []string) (map[string]map[int]matching.LineSaid, error) {
+	said, err := a.documents.LinesSaid(ctx, tx, lines, candidateIDs)
+	out := make(map[string]map[int]matching.LineSaid, len(said))
+	for id, of := range said {
+		out[id] = make(map[int]matching.LineSaid, len(of))
+		for line, s := range of {
+			out[id][line] = matching.LineSaid(s)
+		}
+	}
+	return out, err
+}
+
 // matchingHooks scores candidates when they are put on a job or a new CV of
 // theirs is read (pipeline and documents call them; matching scores).
 func matchingHooks(m *Modules) {

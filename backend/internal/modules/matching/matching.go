@@ -59,6 +59,11 @@ type Deps struct {
 		SearchCVs(ctx context.Context, tx pgx.Tx, terms []SearchTerm, exclude []string, limit int) ([]CVHit, error)
 		// WordRanks says how much of a job's words each of these candidates' CVs has, 0 to 1 (none: left out).
 		WordRanks(ctx context.Context, tx pgx.Tx, terms []SearchTerm, candidateIDs []string) (map[string]float64, error)
+		// LineShares says how much of these lines each of these candidates' CVs says: of each line, the
+		// share of its words the CV has, on average, 0 to 1 (none: left out).
+		LineShares(ctx context.Context, tx pgx.Tx, lines, candidateIDs []string) (map[string]float64, error)
+		// LinesSaid is that share of each line (from 0; none: left out), anywhere in the CV and together.
+		LinesSaid(ctx context.Context, tx pgx.Tx, lines, candidateIDs []string) (map[string]map[int]LineSaid, error)
 		// RankCVsByText orders candidates by how many words their CVs share with a text, best first.
 		RankCVsByText(ctx context.Context, tx pgx.Tx, text string, candidateIDs []string, limit int) ([]string, error)
 	}

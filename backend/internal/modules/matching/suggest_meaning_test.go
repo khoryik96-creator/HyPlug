@@ -1,6 +1,7 @@
 package matching
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -46,6 +47,10 @@ func TestPossibleCandidatesAreOneRankingWhicheverWayTheyWereFound(t *testing.T) 
 	words := []CVHit{{CandidateID: "acca", Rank: 1}, {CandidateID: "both", Rank: 0.5}, {CandidateID: "few-words", Rank: 0.05}}
 	assert.Equal(t, []string{"strong", "acca", "both", "weak", "few-words"}, rankSuggestions(found, words, nil, now, nil),
 		"the strongest keyword match among the good meaning ones; the weakest after the weakest meaning match")
+	compared := found // everyone compared, those judged not to match too
+	compared.Matches = append(slices.Clone(found.Matches), MeaningMatch{CandidateID: "few-words", Score: 0.2, Below: true}, MeaningMatch{CandidateID: "acca", Score: 0.3, Below: true})
+	assert.Equal(t, []string{"strong", "acca", "both", "weak", "few-words"}, rankSuggestions(compared, words, nil, now, nil),
+		"found by the words alone, whoever else was compared: not found both ways")
 
 	words = []CVHit{{CandidateID: "both", Rank: 1}}
 	assert.Equal(t, []string{"strong", "both", "weak"}, rankSuggestions(found, words, nil, now, nil), "found both ways: a little more than either, still under a strong match")

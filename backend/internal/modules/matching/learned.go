@@ -56,7 +56,8 @@ const (
 	sigSame            // ... or in the job's own
 	sigFunction        // their current title names another job function
 	sigPraised         // how near they are to what the AI praised in its best for the job (learned_logic.go)
-	signalCount
+	sigSaid            // how much of each line of the job's description their CV says in its own words, on average
+	signalCount        // a new number goes last: until it is learned again, it counts for nothing (grown)
 )
 
 type signals [signalCount]float64
@@ -109,6 +110,17 @@ type Lesson struct {
 
 func (l Learned) usable() bool {
 	return l.Version == signalsVersion && len(l.Usual) == signalCount && len(l.Spread) == signalCount && len(l.Weight) == signalCount
+}
+
+// grown is what was learned before a number was added: the new one counts for
+// nothing until the next learning (the update's migration makes it due).
+func (l Learned) grown() Learned {
+	for _, list := range []*[]float64{&l.Usual, &l.Spread, &l.Weight} {
+		for len(*list) > 0 && len(*list) < signalCount {
+			*list = append(*list, 0)
+		}
+	}
+	return l
 }
 
 // expected is the score the AI would likely give someone with these numbers.
