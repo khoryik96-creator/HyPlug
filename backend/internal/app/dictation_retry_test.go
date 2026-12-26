@@ -115,9 +115,9 @@ func TestADictationNotReadInTimeIsKeptAndReadAgain(t *testing.T) {
 // given up after every attempt failed (the reader down) keeps it to retry.
 // Only a part of a recorded call is kept: a dictation or a question to Bola
 // is never read again. A kept recording nobody read again is deleted by the
-// worker's hourly upkeep, also where nobody dictates since.
+// worker's hourly upkeep, also where nobody dictates since. (Not parallel:
+// the upkeep is every company's.)
 func TestADictationFailedForGoodDeletesItsRecording(t *testing.T) {
-	t.Parallel()
 	a := newTestApp(t)
 	aiConn := aiConnFor(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
