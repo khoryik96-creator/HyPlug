@@ -2500,6 +2500,16 @@ type MatchLearning struct {
 	DueAt     time.Time
 }
 
+type MatchMemory struct {
+	TenantID string
+	JobID    string
+	Whole    []float32
+	Taste    []float32
+	People   []string
+	Points   []float32
+	Above    []float32
+}
+
 type MatchPairCheck struct {
 	TenantID    string
 	JobID       string

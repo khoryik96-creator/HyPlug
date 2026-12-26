@@ -250,6 +250,15 @@ func (q *Queries) FinishTalentSearch(ctx context.Context, arg FinishTalentSearch
 	return result.RowsAffected(), nil
 }
 
+const forgetJobMemories = `-- name: ForgetJobMemories :exec
+DELETE FROM match_memory
+`
+
+func (q *Queries) ForgetJobMemories(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetJobMemories)
+	return err
+}
+
 const forgetPairChecks = `-- name: ForgetPairChecks :exec
 DELETE FROM match_pair_check WHERE search_id = $1
 `
@@ -629,6 +638,47 @@ func (q *Queries) JobDismissals(ctx context.Context, jobID string) ([]JobDismiss
 			&i.Reason,
 			&i.DismissedBy,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobMemories = `-- name: JobMemories :many
+SELECT job_id, whole, taste, people, points, above FROM match_memory ORDER BY job_id
+`
+
+type JobMemoriesRow struct {
+	JobID  string
+	Whole  []float32
+	Taste  []float32
+	People []string
+	Points []float32
+	Above  []float32
+}
+
+// What the scores of the AI for past jobs said beyond the numbers, all made anew at each learning.
+func (q *Queries) JobMemories(ctx context.Context) ([]JobMemoriesRow, error) {
+	rows, err := q.db.Query(ctx, jobMemories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobMemoriesRow
+	for rows.Next() {
+		var i JobMemoriesRow
+		if err := rows.Scan(
+			&i.JobID,
+			&i.Whole,
+			&i.Taste,
+			&i.People,
+			&i.Points,
+			&i.Above,
 		); err != nil {
 			return nil, err
 		}
@@ -1130,6 +1180,32 @@ ON CONFLICT (tenant_id, candidate_id) DO UPDATE SET queued_at = now()
 
 func (q *Queries) QueueAutoProfile(ctx context.Context, candidateID string) error {
 	_, err := q.db.Exec(ctx, queueAutoProfile, candidateID)
+	return err
+}
+
+const saveJobMemory = `-- name: SaveJobMemory :exec
+INSERT INTO match_memory (tenant_id, job_id, whole, taste, people, points, above)
+VALUES (app_current_tenant(), $1, $2::real[], $3::real[], $4::text[], $5::real[], $6::real[])
+`
+
+type SaveJobMemoryParams struct {
+	JobID  string
+	Whole  []float32
+	Taste  []float32
+	People []string
+	Points []float32
+	Above  []float32
+}
+
+func (q *Queries) SaveJobMemory(ctx context.Context, arg SaveJobMemoryParams) error {
+	_, err := q.db.Exec(ctx, saveJobMemory,
+		arg.JobID,
+		arg.Whole,
+		arg.Taste,
+		arg.People,
+		arg.Points,
+		arg.Above,
+	)
 	return err
 }
 

@@ -22,7 +22,7 @@ sql:
             go_type:
               type: time.Time
               pointer: true
-          # Meaning vectors go in as text and are compared in the database; Go never reads them.
+          # Meaning vectors go in as text and are compared in the database (those Go reads are cast to real[]).
           - column: meaning_role.field
             go_type: string
           - column: meaning_role.work

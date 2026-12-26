@@ -55,10 +55,6 @@ func (s *Service) forAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad Ad
 	if s.deps.Meaning != nil {
 		out.Status = list.found.Outcome.Status
 	}
-	why := map[string]api.MeaningWhy{}
-	for _, f := range list.found.Matches {
-		why[f.CandidateID] = f.Why
-	}
 	snippet := map[string]string{}
 	for _, h := range list.hits {
 		snippet[h.CandidateID] = h.Snippet
@@ -73,8 +69,8 @@ func (s *Service) forAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad Ad
 			continue
 		}
 		m := AdMatch{CandidateID: id, Snippet: snippet[id]}
-		if w, ok := why[id]; ok {
-			m.Why = &w
+		if f, ok := list.why[id]; ok {
+			m.Why = &f.Why
 		}
 		out.Matches = append(out.Matches, m)
 	}

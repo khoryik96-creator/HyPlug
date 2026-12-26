@@ -222,10 +222,6 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 	for _, h := range list.hits {
 		byWords[h.CandidateID] = h
 	}
-	why := map[string]MeaningMatch{}
-	for _, m := range list.found.Matches {
-		why[m.CandidateID] = m
-	}
 	unchecked := 0
 	for _, id := range append(checked, list.ids...) {
 		b, ok := list.briefs[id]
@@ -249,7 +245,7 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 				sug.Mismatch, sug.pushed = &why, f
 			}
 		}
-		if m, ok := why[id]; ok {
+		if m, ok := list.why[id]; ok {
 			w := m.Why
 			sug.Why, sug.Rank = &w, min(1, m.Score)
 		}

@@ -37,6 +37,7 @@ type Ranked struct {
 	Score       float64
 	Why         api.MeaningWhy
 	Signals     Signals // the numbers they were compared by
+	Below       bool    // judged not to match: returned only when everyone is asked for
 }
 
 // Result is a ranking: how the words were read, the candidates found (best
@@ -73,10 +74,7 @@ func (m *Module) Rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask Ask
 
 func (s *Service) rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask Ask) (Result, error) {
 	res := Result{Outcome: api.MeaningOutcome{Status: api.MeaningOutcomeStatusReading, Understood: nullable.NewNullNullable[api.MeaningUnderstood]()}}
-	ask.Title, ask.Body = withoutMoney(ask.Title), strings.TrimSpace(redact.WithoutSalary(ask.Body))
-	if ask.Title == "" { // a typed search: any amount goes, salary word or not
-		ask.Body = withoutMoney(ask.Body)
-	}
+	ask = ask.cleaned()
 	sweep, err := s.ensureRunning(ctx, tx, p.TenantID)
 	if err != nil {
 		return res, err
@@ -103,6 +101,15 @@ func (s *Service) rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask As
 	}
 	res.Found, res.NotMatched, err = s.rankFor(ctx, tx, p, query, understood, ask, sweep, model)
 	return res, err
+}
+
+// cleaned is what is asked without any amount of money: it is sent to be read, and kept.
+func (a Ask) cleaned() Ask {
+	a.Title, a.Body = withoutMoney(a.Title), strings.TrimSpace(redact.WithoutSalary(a.Body))
+	if a.Title == "" { // a typed search: any amount goes, salary word or not
+		a.Body = withoutMoney(a.Body)
+	}
+	return a
 }
 
 var placeholders = strings.NewReplacer("[amount removed]", " ", "[salary removed]", " ")
@@ -234,13 +241,16 @@ func (s *Service) rankFor(ctx context.Context, tx pgx.Tx, p authz.Principal, que
 	for _, id := range ids {
 		e := evidence[id]
 		scored := Score(meta, e, year)
-		if scored.Score < Shown && !ask.Everyone {
-			if e.Read && e.SameRules && len(e.Roles) > 0 {
-				notMatched = append(notMatched, id)
-			}
+		below := scored.Score < Shown
+		if below && e.Read && e.SameRules && len(e.Roles) > 0 {
+			notMatched = append(notMatched, id)
+		}
+		if below && !ask.Everyone {
 			continue
 		}
-		out = append(out, Ranked{CandidateID: id, Score: scored.Score, Why: why(scored, e, p.Can(api.PermissionDocumentsRead)), Signals: SignalsOf(meta, e, scored)})
+		out = append(out, Ranked{
+			CandidateID: id, Score: scored.Score, Why: why(scored, e, p.Can(api.PermissionDocumentsRead)), Signals: SignalsOf(meta, e, scored), Below: below,
+		})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
 	if ask.Limit > 0 && len(out) > ask.Limit {

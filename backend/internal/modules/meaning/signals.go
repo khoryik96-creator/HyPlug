@@ -89,13 +89,9 @@ func (m *Module) Near(ctx context.Context, tx pgx.Tx, p authz.Principal, text st
 	if text = withoutMoney(redact.WithoutSalary(text)); strings.TrimSpace(text) == "" || len(among) == 0 {
 		return nil, false, nil
 	}
-	sweep, err := s.ensureRunning(ctx, tx, p.TenantID)
-	if err != nil || (sweep.UnavailableUntil != nil && sweep.UnavailableUntil.After(s.now())) {
+	model, ok, err := s.reader(ctx, tx, p.TenantID)
+	if err != nil || !ok {
 		return nil, false, err
-	}
-	model := ""
-	if sweep.Model != nil {
-		model = *sweep.Model
 	}
 	query, ready, err := s.readQuery(ctx, tx, p.TenantID, model, Ask{Body: text})
 	if err != nil || !ready {

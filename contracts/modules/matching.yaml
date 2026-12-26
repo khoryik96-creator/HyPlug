@@ -81,9 +81,10 @@ x-module:
       priority: low
       description: >
         Learn from the AI's scores (1.272.0): everyone the AI scored for the company's latest jobs is compared with the job
-        again, and a weight is learned for each number they are compared by, so those it has not read come in the order it
-        would likely score them. In use only when it beats the fixed rules on jobs left out. It learns from the AI's scores
-        alone, never from what the team decides. Queued by the worker's hourly upkeep, once a week (Go worker).
+        again, a weight is learned for each number they are compared by, and what the scores say beyond those numbers is
+        remembered from job to job (1.273.0), so those it has not read come in the order it would likely score them. In use
+        only when it beats the fixed rules on jobs left out. It learns from the AI's scores alone, never from what the team
+        decides. Queued by the worker's hourly upkeep, every night (Go worker).
     talent.write_search:
       queue: ai
       payload: TalentWriteSearchJob

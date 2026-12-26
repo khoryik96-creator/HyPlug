@@ -73,14 +73,7 @@ func (s *Service) likeThePraised(ctx context.Context, tx pgx.Tx, p authz.Princip
 // likeTheBest is likeThePraised for a job's page: by what the AI praised in
 // its best for the job, but for those who withdrew consent. While that is
 // being read by meaning nobody is compared with it yet: the next look does.
-func (s *Service) likeTheBest(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string, among []string) (map[string]float64, error) {
-	if jobID == "" { // a lead's ad: the AI scored nobody for it
-		return map[string]float64{}, nil
-	}
-	st, err := s.scopeOf(ctx, tx, jobID)
-	if err != nil {
-		return nil, err
-	}
+func (s *Service) likeTheBest(ctx context.Context, tx pgx.Tx, p authz.Principal, st scopeState, among []string) (map[string]float64, error) {
 	ids := make([]string, 0, len(st.results))
 	for id, r := range st.results {
 		if r.Fit >= praisedFit {
@@ -108,8 +101,9 @@ func (s *Service) likeTheBest(ctx context.Context, tx pgx.Tx, p authz.Principal,
 // when it is true of them, whatever was learned (a number can count against
 // people, by chance or beside another like it: then less of it is no
 // praise); noted: the level and function guard's note says what is wrong
-// with those already.
-func (l Learned) why(x signals, noted bool) (reasons, gaps []string) {
+// with those already. own and alike are the points of their score that come
+// from what the AI said of them, and of people like them, on other jobs.
+func (l Learned) why(x signals, noted bool, own, alike float64) (reasons, gaps []string) {
 	worth := func(of ...int) float64 {
 		sum := 0.0
 		for _, i := range of {
@@ -173,6 +167,8 @@ func (l Learned) why(x signals, noted bool) (reasons, gaps []string) {
 		bad = ""
 	}
 	say(worth(sigAbove, sigBelow, sigFar), good, bad)
+	say(own, "AI scored them above expectation on other jobs", "AI scored them below expectation on other jobs")
+	say(alike, "AI scored people like them above expectation", "AI scored people like them below expectation")
 
 	sort.SliceStable(points, func(a, b int) bool { return math.Abs(points[a].worth) > math.Abs(points[b].worth) })
 	for _, p := range points {

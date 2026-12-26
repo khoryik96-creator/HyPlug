@@ -2001,31 +2001,49 @@ for each of their jobs, with **Score fit** / **Score again**.
   at director level. The AI scope check weighs level and function first and
   adds one line on them; those it scored under 40 fold under **Not a fit (N)**
   with its reason, out of the tabs.
-  **Learned from the AI's scores** (1.272.0, `match.learn`, no AI use): once a
-  week everyone the AI scored for the company's latest 120 jobs (at most 150 a
-  job, from its best to its lowest) is compared with the job again by the
-  numbers the ranking already has (titles, the CV against the job's needs, the
-  job's words, level, job function) and by how near, by meaning, they are to
-  the **reasons** the AI gave for the five it scored best (`learned_logic.go`;
-  while learning, each half of a job's people with the other half's reasons,
-  so nobody is compared with what it said of them), and a weight is learned
-  for each number (a ridge regression on scores compared within each job;
-  `learned.go`). Those the AI has not read then come in the order of the score
-  it would likely give them, shown as **~72** in the dashed circle with up to
-  two reasons for it and two against ("Same line of work", "2 levels above the
-  job"), and the next scope check reads the likeliest first (Bola's alerts of a
-  strong new match stay by meaning, whatever was learned). It learns from
-  the AI **only, never from what the team decides** (added, not for this job,
-  rejected). It needs 100 scores on 8 jobs, is checked on whole jobs left out
-  of the learning, and is used only while it puts two people in the AI's order
-  at least 1 time in 100 more often than the fixed rules; otherwise the order
-  stays as above and it tries again the next day. What is kept
-  (`match_learning`, one row a company) is weights and counts, nothing about a
-  person; who withdrew consent or is in the Bin is left out. On made-up jobs
-  and candidates scored as the AI is asked to (`testdata/ai_scores.json`) it
-  agrees on 89 pairs of 100, the fixed rules on 85, and its likely scores are
-  about 10 points off; the AI's reasons add about one pair in 100 for those it
-  has not read. **Settings › AI provider › Learning from the AI's scores**
+  **Learned from the AI's scores** (1.272.0, `match.learn`, no AI use): every
+  night (from 2 am, `HP_TIME_ZONE`) everyone the AI scored for the company's
+  latest 120 jobs (at most 150 a job, from its best to its lowest) is compared
+  with the job again by the numbers the ranking already has (titles, the CV
+  against the job's needs, the job's words, level, job function) and by how
+  near, by meaning, they are to the **reasons** the AI gave for the five it
+  scored best (`learned_logic.go`; while learning, each half of a job's people
+  with the other half's reasons, so nobody is compared with what it said of
+  them), and a weight is learned for each number (a ridge regression on scores
+  compared within each job; `learned.go`). Those the AI has not read then come
+  in the order of the score it would likely give them, shown as **~72** in the
+  dashed circle with up to two reasons for it and two against ("Same line of
+  work", "2 levels above the job"), and the next scope check reads the
+  likeliest first (Bola's alerts of a strong new match stay by meaning,
+  whatever was learned). It learns from the AI **only, never from what the
+  team decides** (added, not for this job, rejected). It needs 100 scores on 8
+  jobs, is checked on whole jobs left out of the learning, and is used only
+  while it puts two people in the AI's order at least 1 time in 100 more often
+  than the fixed rules; otherwise the order stays as above and it tries again
+  the next night.
+  **Remembered from job to job** (1.273.0, `learned_memory.go`): what the AI's
+  scores say beyond those numbers is learned too, by how alike the jobs are and
+  how alike the people are (by meaning), the same person counting once more:
+  someone it scored above expectation on a job like this one is expected higher
+  here, and so, less, are people like them, and the reasons say so ("AI scored
+  them above expectation on other jobs"; never which job, as not everyone may
+  see it). What the AI has read **for the job itself** counts the same way at
+  once, with no learning in between. It is used only while it agrees with the
+  AI at least as often as the numbers alone on the jobs left out. **Everyone
+  compared by meaning is chosen from** (up to 2,000 one by one, a larger
+  company by its nearest), not only those the usual search lists: someone it
+  leaves out is listed when their likely score is 50 or more, or 40 or more
+  once the AI has read ten such people and found half of them a fit.
+  What is kept is numbers: `match_learning` (one row a company: weights and
+  counts) and `match_memory` (one row a job: the job's vector, the direction
+  its favourites lie in, and each scored person's points, by id), made anew at
+  each learning; who withdrew consent or is in the Bin is left out. On made-up
+  jobs and candidates scored as the AI is asked to
+  (`testdata/ai_scores.json`) it agrees on 91 pairs of 100 (89 without the
+  memory, the fixed rules 85) and on 85 of 100 of the rest once the AI has read
+  eight people (79 without), its likely scores are about 10 points off, and the
+  first ten of each job hold 85 of the 96 people the AI scores 60 or more (the
+  fixed rules 79). **Settings › AI provider › Learning from the AI's scores**
   shows those numbers for the company's own.
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
