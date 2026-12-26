@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.274.0
+
+- Possible candidates now go by the whole job description: every line of it is compared with each CV, not only the first twelve, down to a single ACCA or SAP. The reasons beside a ~ score name the job's own lines, such as one the CV says little on.
+- Once the AI has read a few people for a job, others like the good ones now keep their place in the list. All this takes effect by itself within a few hours of the update.
+
 ## 1.273.0
 - Possible candidates now remember what the AI said about a person on other jobs, and what it has just read for this job counts at once, so the order is closer to the AI's own. It learns every night, still at no AI cost.
 - People the usual search leaves out, such as someone with an unusual job title, are listed too when the AI would likely score them a fit. Look at the ~ scores under a job's Possible candidates.

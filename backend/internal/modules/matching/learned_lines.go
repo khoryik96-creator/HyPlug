@@ -17,7 +17,7 @@ const (
 	namedFor = 2 * maxSuggestions // whose lines are named: those a page may show
 
 	namedWords  = 3    // with fewer words of its own a line is covered only by all of them
-	namedMost   = 0.6  // else a CV that covers it has at least this share of them, together,
+	namedMost   = 0.7  // else a CV that covers it has at least this share of them, together,
 	namedLeast  = 0.15 // ... and one that says little on it at most this, anywhere,
 	namedUsual  = 0.35 // ... while those listed have this much of it on average
 	namedLength = 90   // characters of it shown
@@ -96,11 +96,13 @@ func nameLines(lines, own []string, said map[string]map[int]LineSaid, ids []stri
 	for _, id := range ids {
 		var named linesOf
 		most, least := 0.0, 0.0
+		speaks := false // of the job at all: a CV in another language says little on every line
 		for i, line := range lines {
+			has := said[id][i]
+			speaks = speaks || has.Anywhere >= namedUsual
 			if enough[i] == 0 {
 				continue
 			}
-			has := said[id][i]
 			// What they have that the others have less of says most about them.
 			if by := 2*has.Together - usual[i].Together; has.Together >= enough[i] && by > most {
 				most, named.most = by, line
@@ -108,6 +110,9 @@ func nameLines(lines, own []string, said map[string]map[int]LineSaid, ids []stri
 			if by := usual[i].Anywhere - has.Anywhere; has.Anywhere <= namedLeast && usual[i].Anywhere >= namedUsual && by > least {
 				least, named.least = by, line
 			}
+		}
+		if !speaks {
+			named.least = ""
 		}
 		out[id] = linesOf{most: shortLine(named.most), least: shortLine(named.least)}
 	}

@@ -39,7 +39,7 @@ func TestTheLinesACVSaysMostAndLeastOf(t *testing.T) {
 		}
 		return out
 	}
-	scattered := said(0.9, 0.6, 0, 0.6)
+	scattered := said(0.9, 0.75, 0, 0.6)
 	scattered[0] = LineSaid{Anywhere: 0.9, Together: 0.3}
 	all := map[string]map[int]LineSaid{
 		"auditor":    said(0.7, 1, 0, 1, 1, 0, 1),
@@ -47,15 +47,17 @@ func TestTheLinesACVSaysMostAndLeastOf(t *testing.T) {
 		"scattered":  scattered,
 		"clerk":      said(0.5, 0, 0, 0, 0, 0.5),
 		"chartered":  said(0.6, 0.2, 0, 0, 0, 1),
+		"payroll":    said(0, 0, 0, 0, 0, 0, 0.8),
 	}
-	got := nameLines(lines, inOwnWords(lines), all, []string{"auditor", "consultant", "scattered", "clerk", "chartered", "nobody"})
+	got := nameLines(lines, inOwnWords(lines), all, []string{"auditor", "consultant", "scattered", "clerk", "chartered", "payroll", "malay"})
 	assert.Equal(t, map[string]linesOf{
 		"auditor":    {most: "Statutory audit, tax and group reporting"},
 		"consultant": {most: "Configure SAP FICO modules for the finance team"}, // most of the others say little on the audit too
 		"scattered":  {most: "Statutory audit, tax and group reporting"},        // more of the accounts' words, but not in one place
 		"clerk":      {},                                                        // half of a line is neither, of a qualification nothing
 		"chartered":  {most: "ACCA"},
-		"nobody":     {least: "Prepare monthly management accounts and budgets"},
+		"payroll":    {least: "Prepare monthly management accounts and budgets"},
+		"malay":      {}, // says none of the lines: in another language, not less fit
 	}, got)
 }
 

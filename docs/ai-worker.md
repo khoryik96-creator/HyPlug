@@ -611,7 +611,7 @@ keeps its CV text's fingerprint too (`job_match.cv_hash`, 1.183.0): a CV read
 again with the same text is not scored again while the last score was made
 from the same job text. Possible
 candidates for a job are found by meaning (below; `matching/suggest_meaning.go`
-reads the job's title and the needs its description lists, without salary),
+reads the job's title and every line its description lists, without salary),
 with the job's distinctive words in CVs (`cv_search`, kept by a trigger)
 counted too; the model then explains the ones a recruiter scores.
 
