@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Possible candidates: the AI lists each job's key requirements once, and every CV is compared with them (1.275.0)
-- Who: Claude (account B), session "brave-thompson"
-- Branch: claude/brave-thompson-k08hlg
-- Touches: matching module and contract (the scope check's AI answer, learned*.go, learn_scores.go, possible.go), meaning module and contract (a list read line by line), documents module (lines.go), ai/src/hiringplug_ai/jobs/talent_rank.py and meaning_read.py, web/src/components/possible; migration 00366
-- Started: 26 Dec 2026    Last update: 26 Dec 2026
-- State: in progress (1.274.0, every line of the job description, is merged)
-- Next: the learning and the reasons use the list; the page shows it; tests, review, merge.
-
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
