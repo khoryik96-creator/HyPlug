@@ -16,9 +16,11 @@ class FakeAI:
     def __init__(self, answer: str | ProviderError) -> None:
         self.answer = answer
         self.calls: list[tuple[str, str]] = []
+        self.room = 0
 
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
         self.calls.append((system, user))
+        self.room = max_tokens
         if isinstance(self.answer, ProviderError):
             raise self.answer
         return Completion(text=self.answer, model="test-model", input_tokens=4000, output_tokens=600)
@@ -153,7 +155,12 @@ def test_the_first_answer_about_a_job_also_lists_what_tells_a_fit_apart() -> Non
     ]
     assert listed([f"tool {n}" for n in range(20)]) == [f"tool {n}" for n in range(12)]
     assert listed("SAP BW") == []
-    assert run(FakeAI(json.dumps({"results": []})), payload()).keyRequirements == []
+
+    # Twenty people's ratings nearly fill the answer: the list has room of its own.
+    asked, usual = FakeAI("{}"), FakeAI(json.dumps({"results": []}))
+    run(asked, job)
+    assert run(usual, payload()).keyRequirements == []
+    assert asked.room >= usual.room + 300
 
 
 def test_no_salary_reaches_the_prompt() -> None:

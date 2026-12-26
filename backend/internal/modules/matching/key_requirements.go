@@ -154,8 +154,11 @@ func (k keyNamed) speaksFor() string {
 }
 
 func (k keyNamed) speaksAgainst() string {
-	if len(k.named) == 0 {
+	switch named := len(k.named); {
+	case named == 0:
 		return fmt.Sprintf("CV names none of the %d key requirements", k.of)
+	case 2*named <= k.of:
+		return fmt.Sprintf("CV names only %d of %d key requirements", named, k.of)
 	}
-	return fmt.Sprintf("CV names only %d of %d key requirements", len(k.named), k.of)
+	return "" // most of them: that is not what counts against them
 }

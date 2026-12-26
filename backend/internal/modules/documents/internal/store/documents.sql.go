@@ -428,7 +428,7 @@ type CVsWithWordsRow struct {
 }
 
 // ... and which CVs have these words as written: "C#", "C++" and "C" are the
-// same word to the text search.
+// same word to the text search, and so are ".NET" and "net".
 func (q *Queries) CVsWithWords(ctx context.Context, arg CVsWithWordsParams) ([]CVsWithWordsRow, error) {
 	rows, err := q.db.Query(ctx, cVsWithWords, arg.Words, arg.CandidateIds)
 	if err != nil {

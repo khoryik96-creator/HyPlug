@@ -220,6 +220,8 @@ func TestTheSameWordsAreReadOnceAndAChangedCandidateAgain(t *testing.T) {
 	const model = "all-MiniLM-L6-v2@1110a243/r3"
 	assert.Equal(t, meaning.QueryHash(model, "", "Talent  Acquisition "), meaning.QueryHash(model, "", "talent acquisition"))
 	assert.NotEqual(t, meaning.QueryHash(model, "", "recruiter"), meaning.QueryHash(model, "Recruiter", ""), "a job is not a search")
+	assert.NotEqual(t, meaning.QueryHash(model, "", "sap\nacca"), meaning.ListHash(model, "sap\nacca"), "nor is a list, read line by line")
+	assert.Equal(t, meaning.ListHash(model, "SAP\nACCA"), meaning.ListHash(model, "sap\nacca"))
 	assert.NotEqual(t, meaning.QueryHash(model, "", "recruiter"), meaning.QueryHash("all-MiniLM-L6-v2@1110a243/r4", "", "recruiter"),
 		"new reading rules read the words again")
 

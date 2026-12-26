@@ -76,6 +76,8 @@ func TestAnExpectedScoreNamesTheKeyRequirements(t *testing.T) {
 	assert.Equal(t, []string{"CV names only 1 of 11 key requirements", "CV doesn't name “ACCA”"}, gaps)
 	_, gaps = l.why(less, false, 0, 0, of("ACCA"))
 	assert.Equal(t, []string{"CV names none of the 11 key requirements"}, gaps)
+	_, gaps = l.why(less, false, 0, 0, of("ACCA", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j"))
+	assert.Equal(t, []string{"CV covers less of what the job asks for", "CV doesn't name “ACCA”"}, gaps, "never \"only 10 of 11\"")
 }
 
 // listedJobs are made-up jobs whose people the AI scored by what it would

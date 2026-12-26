@@ -47,6 +47,7 @@ MAX_NOTES = 4  # reasons, and gaps, per candidate
 MAX_REQUIREMENTS = 10
 MAX_KEY = 12
 KEY_CHARS = 80
+KEY_TOKENS = 400  # room for them in the answer, so that they never cut its ratings short
 
 SYSTEM = """You are a sourcing specialist at a recruitment agency in Malaysia, shortlisting
 candidates for a job from the agency's own database. Use only the texts below. Candidates are
@@ -217,7 +218,8 @@ def run(payload: TalentRankJob, deps: Deps) -> list[FollowUp]:
             error = "the AI is switched off in the AI worker (HP_AI_PROVIDER is off)"
         else:
             deps.keep_alive()
-            done = ai.complete(SYSTEM, prompt(payload), max_tokens=MAX_ANSWER_TOKENS)
+            room = MAX_ANSWER_TOKENS + (KEY_TOKENS if payload.listKeyRequirements else 0)
+            done = ai.complete(SYSTEM, prompt(payload), max_tokens=room)
             model, input_tokens, output_tokens = done.model, done.input_tokens, done.output_tokens
             parsed = parse(done.text, {c.ref.upper() for c in payload.candidates})
             if parsed is None:

@@ -79,8 +79,8 @@ func (m *Module) LinesSaid(ctx context.Context, tx pgx.Tx, lines, candidateIDs [
 }
 
 // signedWord is a word the text search reads without its signs: "C#", "C++"
-// and "C" are one word to it.
-var signedWord = regexp.MustCompile(`([\p{L}\p{N}]+)(?:#|\+\+)`)
+// and "C" are one word to it, and ".NET" is the "net" of a net profit.
+var signedWord = regexp.MustCompile(`([\p{L}\p{N}]+)(?:#|\+\+)|\B\.(\p{L}+)`)
 
 // signedWords are the lines' words with signs, and the CVs that have each as
 // it is written.
@@ -93,7 +93,7 @@ func (m *Module) withSigns(ctx context.Context, tx pgx.Tx, lines, candidateIDs [
 	out := signedWords{of: map[string]string{}, in: map[string]map[string]bool{}}
 	for i, line := range lines {
 		for _, found := range signedWord.FindAllStringSubmatch(strings.ToLower(line), -1) {
-			out.of[lineWord(int32(i+1), found[1])] = found[0] //nolint:gosec // a few dozen lines
+			out.of[lineWord(int32(i+1), found[1]+found[2])] = found[0] //nolint:gosec // a few dozen lines
 			out.in[found[0]] = map[string]bool{}
 		}
 	}

@@ -78,7 +78,10 @@ func (l linesOf) covered() (covers, less, littleOn string) {
 				littleOn = "CV doesn't name “" + l.key.lacking + "”"
 			}
 		}
-		return covers, l.key.speaksAgainst(), littleOn
+		if few := l.key.speaksAgainst(); few != "" {
+			less = few
+		}
+		return covers, less, littleOn
 	}
 	if l.most != "" {
 		covers += ", such as “" + l.most + "”"

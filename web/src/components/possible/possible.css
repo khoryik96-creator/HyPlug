@@ -54,11 +54,9 @@
   .pc-scope { width: auto; align-self: stretch; }
 }
 @media (max-width: 600px) {
-  /* The icons go under the reasons, so the text keeps the row's width
-     (beside the score's 40px circle and the gap). */
-  .pc-row { flex-wrap: wrap; }
-  .pc-body { flex-basis: calc(100% - 40px - 0.8rem); }
-  .pc-actions { margin-left: calc(40px + 0.8rem); }
+  /* The score, and beside it the text over the icons, so the text keeps the row's width. */
+  .pc-row { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .pc-actions { grid-column: 2; }
 }
 /* "Add all fits" over the AI's fits (1.188.0). */
 .pc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }

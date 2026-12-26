@@ -229,7 +229,7 @@ WHERE c.candidate_id = ANY (@candidate_ids::text[])
 ORDER BY c.candidate_id, c.document_id, word.line;
 
 -- ... and which CVs have these words as written: "C#", "C++" and "C" are the
--- same word to the text search.
+-- same word to the text search, and so are ".NET" and "net".
 -- name: CVsWithWords :many
 SELECT c.document_id::text AS document_id, word.said::text AS word
 FROM unnest(@words::text[]) AS word(said) CROSS JOIN cv_search c JOIN document d ON d.id = c.document_id
