@@ -1,11 +1,12 @@
 package matching
 
-// The weekly learning from the AI's scores (learned.go): the worker's
+// The nightly learning from the AI's scores (learned.go): the worker's
 // hourly upkeep queues it for each company once it is due; every candidate
 // the AI scored for the company's latest jobs is compared with the job
 // again, as possible candidates are now, and what comes of it is saved: a
-// few numbers, in use only when they beat the fixed rules on jobs left out.
-// It runs as the company's system user and reads no team decision.
+// few numbers, in use only when they beat the fixed rules on jobs left out,
+// and what is remembered from job to job (learned_memory.go). It runs as
+// the company's system user and reads no team decision.
 
 import (
 	"context"
@@ -25,13 +26,26 @@ import (
 )
 
 const (
-	learnJobs     = 120 // jobs learned from, those the AI read last first
-	learnPerJob   = 150 // AI scores of each, from its best to its lowest
-	learnAgain    = 7 * 24 * time.Hour
-	learnTomorrow = 24 * time.Hour // not in use yet: more scores may have come
-	learnSoon     = time.Hour      // some jobs are still being read by meaning
-	learnWaits    = 6              // then it learns from what is read
+	learnJobs   = 120       // jobs learned from, those the AI read last first
+	learnPerJob = 150       // AI scores of each, from its best to its lowest
+	learnHour   = 2         // learned again each night, from this hour of the agency's
+	learnSoon   = time.Hour // some jobs are still being read by meaning
+	learnWaits  = 6         // then it learns from what is read
 )
+
+// tonight is when the next night's learning is due.
+func (s *Service) tonight() time.Time {
+	zone := s.deps.Zone
+	if zone == nil {
+		zone = time.UTC
+	}
+	now := s.now().In(zone)
+	at := time.Date(now.Year(), now.Month(), now.Day(), learnHour, 0, 0, 0, zone)
+	if !at.After(now) {
+		at = at.AddDate(0, 0, 1)
+	}
+	return at
+}
 
 // Learning is what possible candidates learned from the AI's scores, as people see it.
 type Learning struct {
@@ -128,23 +142,42 @@ func (s *Service) learnScores(ctx context.Context, as authz.Principal) error {
 		return err
 	}
 	var scores []aiScore
+	people := map[string][]float32{} // each person's vector once, however many jobs they were scored for
 	space, waiting := "", 0
 	for _, id := range jobs {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		err := database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error {
-			got, in, reading, err := s.scoredFor(ctx, tx, as, id)
+			j, err := s.deps.Jobs.ForMatching(ctx, tx, as, id)
 			if err != nil {
 				return err
 			}
-			if reading {
+			if _, ok := JobText(j); !ok {
+				return nil
+			}
+			st, err := s.scopeOf(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			got, err := s.readings(ctx, tx, as, j, st)
+			if err != nil {
+				return err
+			}
+			if got.waiting {
 				waiting++
 			}
-			if in != "" && in != space { // the meaning model changed meanwhile: only what it compared
-				space, scores = in, nil
+			if got.space != "" && got.space != space { // the meaning model changed meanwhile: only what it compared
+				space, scores = got.space, nil
+				clear(people)
 			}
-			scores = append(scores, got...)
+			for _, one := range got.scores {
+				if vec, ok := people[one.Person]; ok {
+					one.Vec = vec
+				}
+				people[one.Person] = one.Vec
+				scores = append(scores, one)
+			}
 			return nil
 		})
 		var ae *apperr.Error
@@ -153,48 +186,43 @@ func (s *Service) learnScores(ctx context.Context, as authz.Principal) error {
 		}
 	}
 	if waiting > 0 && (waits < learnWaits || space == "") { // nothing compared (the meaning model is away): what was learned stays
-		again := learnSoon
+		again := s.now().Add(learnSoon)
 		if waits >= learnWaits {
-			again = learnTomorrow
+			again = s.tonight()
 		}
-		return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return store.New(tx).WaitToLearn(ctx, s.now().Add(again)) })
+		return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return store.New(tx).WaitToLearn(ctx, again) })
 	}
 	lesson := learnFrom(scores)
 	return database.InTx(ctx, s.pool, as, func(tx pgx.Tx) error { return s.saveLesson(ctx, tx, as.TenantID, lesson, space) })
 }
 
-// scoredFor is a job's AI scores to learn from, each with the numbers its
+// jobReadings is a job's AI scores to learn from, each with the numbers its
 // candidate is compared by now, and the meaning model that compared them.
-// reading: the job, or what the AI praised, is still being read by meaning.
-// Who withdrew consent, is in the Bin or has not been read by meaning is
-// left out.
-func (s *Service) scoredFor(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string) (out []aiScore, space string, reading bool, err error) {
-	j, err := s.deps.Jobs.ForMatching(ctx, tx, p, jobID)
-	if err != nil {
-		return nil, "", false, err
-	}
-	if _, ok := JobText(j); !ok {
-		return nil, "", false, nil
-	}
-	st, err := s.scopeOf(ctx, tx, jobID)
-	if err != nil {
-		return nil, "", false, err
-	}
+// waiting: the job, or what the AI praised, is still being read by meaning.
+type jobReadings struct {
+	scores  []aiScore
+	space   string
+	waiting bool
+}
+
+// readings compares again those the AI scored for a job (st). Who withdrew
+// consent, is in the Bin or has not been read by meaning is left out.
+func (s *Service) readings(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job, st scopeState) (out jobReadings, err error) {
 	var ids []string
 	for _, id := range spread(st.results, learnPerJob) {
 		if no, err := s.consentWithdrawn(ctx, tx, id); err != nil {
-			return nil, "", false, err
+			return out, err
 		} else if !no {
 			ids = append(ids, id)
 		}
 	}
 	briefs, err := s.deps.Candidates.Briefs(ctx, tx, ids)
 	if err != nil {
-		return nil, "", false, err
+		return out, err
 	}
 	words, err := s.deps.CVs.WordRanks(ctx, tx, SearchTerms(j), ids)
 	if err != nil {
-		return nil, "", false, err
+		return out, err
 	}
 	hits := make([]CVHit, 0, len(words))
 	for _, id := range ids {
@@ -202,13 +230,22 @@ func (s *Service) scoredFor(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 			hits = append(hits, CVHit{CandidateID: id, Rank: w})
 		}
 	}
-	praise, reading, err := s.praisedByTheOthers(ctx, tx, p, st.results, ids) // first: read together with the job
-	if err != nil {
-		return nil, "", false, err
+	var praise map[string]float64
+	if praise, out.waiting, err = s.praisedByTheOthers(ctx, tx, p, st.results, ids); err != nil { // first: read together with the job
+		return out, err
 	}
 	found, err := s.deps.Meaning.Compare(ctx, tx, p, j.Title, JobMeaningText(j), hits, ids)
 	if err != nil || found.Outcome.Status != api.MeaningOutcomeStatusReady {
-		return nil, "", true, err // being read, or no meaning model for now
+		return jobReadings{waiting: true}, err // being read, or no meaning model for now
+	}
+	whole, vecs, err := s.deps.Meaning.Vectors(ctx, tx, p, j.Title, JobMeaningText(j), ids)
+	if err != nil {
+		return out, err
+	}
+	out.space = found.Space
+	below := map[string]bool{}
+	for _, m := range found.Matches {
+		below[m.CandidateID] = m.Below
 	}
 	updated, titles := profilesOf(briefs)
 	today := scoreSuggestions(ids, found, hits, updated, s.now(), guardsFor(j.Title, titles))
@@ -218,10 +255,14 @@ func (s *Service) scoredFor(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 			continue
 		}
 		if numbers, ok := x[id]; ok {
-			out = append(out, aiScore{Job: jobID, X: numbers, Fit: float64(st.results[id].Fit), Today: today[id]})
+			_, byWords := words[id]
+			out.scores = append(out.scores, aiScore{
+				Job: j.ID, X: numbers, Fit: float64(st.results[id].Fit), Today: today[id], Unlisted: below[id] && (!byWords || found.NotMatched[id]),
+				Person: id, Whole: whole, Vec: vecs[id],
+			})
 		}
 	}
-	return out, found.Space, reading, nil
+	return out, nil
 }
 
 // praisedByTheOthers is how near each of these scored candidates is to what
@@ -265,10 +306,6 @@ func spread(results map[string]ScopeResult, n int) []string {
 }
 
 func (s *Service) saveLesson(ctx context.Context, tx pgx.Tx, tenantID string, l Lesson, space string) error {
-	next := learnTomorrow
-	if l.Active {
-		next = learnAgain
-	}
 	var learned []byte
 	if l.Learned.usable() {
 		var err error
@@ -278,8 +315,14 @@ func (s *Service) saveLesson(ctx context.Context, tx pgx.Tx, tenantID string, l 
 	}
 	if err := store.New(tx).SaveLearning(ctx, store.SaveLearningParams{
 		Active: l.Active, Readings: int32(l.Readings), Jobs: int32(l.Jobs), //nolint:gosec // at most learnJobs times learnPerJob
-		Agreement: float32(l.Agreement), Before: float32(l.Before), OffBy: float32(l.OffBy), Space: space, Learned: learned, DueAt: s.now().Add(next),
+		Agreement: float32(l.Agreement), Before: float32(l.Before), OffBy: float32(l.OffBy), Space: space, Learned: learned, DueAt: s.tonight(),
 	}); err != nil {
+		return err
+	}
+	if !l.Active {
+		l.Memory = nil
+	}
+	if err := saveMemory(ctx, tx, l.Memory); err != nil {
 		return err
 	}
 	return audit.Record(ctx, tx, audit.Entry{Action: "matching.learned", EntityType: "tenant", EntityID: tenantID,

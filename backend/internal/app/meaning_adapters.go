@@ -119,7 +119,9 @@ type matchingMeaning struct{ meaning *meaning.Module }
 func (a matchingMeaning) ForJob(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, exclude []string,
 	words []matching.CVHit, limit int,
 ) (matching.MeaningFound, error) {
-	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: jobTitle(title, text), Body: text, Exclude: exclude, Words: meaningHits(words), Limit: limit})
+	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{
+		Title: jobTitle(title, text), Body: text, Exclude: exclude, Words: meaningHits(words), Limit: limit, Everyone: limit == 0,
+	})
 	return foundByMeaning(res), err
 }
 
@@ -142,7 +144,9 @@ func meaningHits(words []matching.CVHit) []meaning.CVHit {
 func foundByMeaning(res meaning.Result) matching.MeaningFound {
 	found := matching.MeaningFound{Outcome: res.Outcome, Space: res.Space, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{}}
 	for i, r := range res.Found {
-		found.Matches[i] = matching.MeaningMatch{CandidateID: r.CandidateID, Score: r.Score, Why: r.Why, Signals: matching.MeaningSignals(r.Signals)}
+		found.Matches[i] = matching.MeaningMatch{
+			CandidateID: r.CandidateID, Score: r.Score, Why: r.Why, Signals: matching.MeaningSignals(r.Signals), Below: r.Below,
+		}
 	}
 	for _, id := range res.NotMatched {
 		found.NotMatched[id] = true
@@ -165,6 +169,16 @@ func (a matchingMeaning) Compare(ctx context.Context, tx pgx.Tx, p authz.Princip
 // Near is how near each of these candidates' work is to a text.
 func (a matchingMeaning) Near(ctx context.Context, tx pgx.Tx, p authz.Principal, text string, among []string) (map[string]float64, bool, error) {
 	return a.meaning.Near(ctx, tx, p, text, among)
+}
+
+// Vectors is how the model reads a job and these candidates.
+func (a matchingMeaning) Vectors(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) ([]float32, map[string][]float32, error) {
+	return a.meaning.Vectors(ctx, tx, p, jobTitle(title, text), text, among)
+}
+
+// Along is how far these candidates lie along a direction among the model's numbers.
+func (a matchingMeaning) Along(ctx context.Context, tx pgx.Tx, space string, direction []float32, among []string) (map[string]float64, error) {
+	return a.meaning.Along(ctx, tx, space, direction, among)
 }
 
 // ForRole reads only these candidates for a role a search is for, read as

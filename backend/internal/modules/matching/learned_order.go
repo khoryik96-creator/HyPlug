@@ -1,7 +1,9 @@
 package matching
 
 // The learned order: the numbers each possible candidate is compared by,
-// and their places by the score the AI would likely give them.
+// what is remembered of other jobs, and their places by the score the AI
+// would likely give them. It chooses from everyone compared, not only from
+// those the fixed rules find.
 
 import (
 	"context"
@@ -14,10 +16,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
-const (
-	learnedReach = 400 // found by the rules, for the learned order to choose from
-	lift         = 50  // points added to an expected score before age counts: it may be under 0
-)
+const lift = 50 // points added to an expected score before age counts: it may be under 0
 
 // signalsOf are the numbers a candidate is compared by for a job, from their
 // comparison by meaning, their title against the job's and the job's words
@@ -67,22 +66,18 @@ func compared(j Job, found MeaningFound, briefs map[string]CandidateBrief, words
 }
 
 // learnedOrder puts ids in order by the score the AI would likely give each,
-// a profile nobody changed in years counting less as before, and returns
-// those scores (only of those it has the numbers for). today is what the
-// fixed rules rank them by, for the others.
-func learnedOrder(l Learned, ids []string, x map[string]signals, today map[string]float64, updated map[string]time.Time, now time.Time) map[string]float64 {
-	expected := make(map[string]float64, len(ids))
+// a profile nobody changed in years counting less as before. today is what
+// the fixed rules rank them by, for those without an expected score.
+func learnedOrder(l Learned, ids []string, expected, today map[string]float64, updated map[string]time.Time, now time.Time) {
 	place := make(map[string]float64, len(ids))
 	for _, id := range ids {
-		if s, ok := x[id]; ok {
-			expected[id] = l.expected(s)
-			place[id] = math.Max(0, lift+expected[id]) * Freshness(updated[id], now)
+		if e, ok := expected[id]; ok {
+			place[id] = math.Max(0, lift+e) * Freshness(updated[id], now)
 			continue
 		}
 		place[id] = lift + l.fromRules(today[id]) // the rules counted its age
 	}
 	bestFirst(ids, place)
-	return expected
 }
 
 // rankedList is a job's possible candidates, best first, with what found
@@ -107,7 +102,8 @@ const (
 )
 
 // ranked returns a job's possible candidates, best first, as the user may
-// see them (exclude: left out), with what found each.
+// see them (exclude: left out), with what found each: at least limit of
+// those the fixed rules find, when there are as many.
 func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job, exclude []string, limit int, by order) (out rankedList, err error) {
 	var learned learnedOf
 	inUse := false
@@ -118,7 +114,7 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 	}
 	reach := limit
 	if inUse {
-		reach = max(limit, learnedReach)
+		reach = 0 // everyone compared
 	}
 	if out.hits, err = s.deps.CVs.SearchCVs(ctx, tx, SearchTerms(j), exclude, limit); err != nil {
 		return out, err
@@ -128,37 +124,99 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 			return out, err
 		}
 	}
-	if out.briefs, err = s.deps.Candidates.Briefs(ctx, tx, suggestionOrder(out.found, out.hits)); err != nil {
+	inUse = inUse && learned.Space == out.found.Space // else compared with another model, or not yet: the rules' order
+	among := suggestionOrder(out.found, out.hits)
+	var unlisted []string
+	if inUse && learned.Unlisted > 0 {
+		unlisted = leftOutBy(out.found, among)
+	}
+	if out.briefs, err = s.deps.Candidates.Briefs(ctx, tx, append(among, unlisted...)); err != nil {
 		return out, err
 	}
 	updated, titles := profilesOf(out.briefs)
 	// Two or more levels from the job, or another job function: pushed down (no AI needed).
 	guards := guardsFor(j.Title, titles)
-	for _, id := range rankSuggestions(out.found, out.hits, updated, s.now(), guards) {
-		if _, ok := out.briefs[id]; ok {
+	out.ids = seen(out.briefs, rankSuggestions(out.found, out.hits, updated, s.now(), guards))
+	if !inUse {
+		return out, nil
+	}
+	return out, s.orderAsLearned(ctx, tx, p, j, learned, &out, seen(out.briefs, unlisted), updated, titles, guards)
+}
+
+// orderAsLearned puts the list in the learned order, with those the usual
+// search leaves out (unlisted) whom the AI would likely score a fit.
+func (s *Service) orderAsLearned(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job, learned learnedOf, out *rankedList,
+	unlisted []string, updated map[string]time.Time, titles map[string]string, guards map[string]float64,
+) error {
+	everyone := append(append([]string{}, out.ids...), unlisted...)
+	words, err := s.deps.CVs.WordRanks(ctx, tx, SearchTerms(j), everyone)
+	if err != nil {
+		return err
+	}
+	var st scopeState
+	if j.ID != "" { // else a lead's ad: the AI scored nobody for it
+		if st, err = s.scopeOf(ctx, tx, j.ID); err != nil {
+			return err
+		}
+	}
+	praise, err := s.likeTheBest(ctx, tx, p, st, everyone)
+	if err != nil {
+		return err
+	}
+	known, along, err := s.recall(ctx, tx, p, j, st, learned, everyone)
+	if err != nil {
+		return err
+	}
+	x := compared(j, out.found, out.briefs, words, praise)
+	out.expected = make(map[string]float64, len(everyone))
+	for _, id := range everyone {
+		if numbers, ok := x[id]; ok {
+			more, _ := known.points(id, along[id])
+			out.expected[id] = learned.expected(numbers) + learned.Memory*more
+		}
+	}
+	for _, id := range unlisted {
+		if e, ok := out.expected[id]; ok && e >= learned.Unlisted {
 			out.ids = append(out.ids, id)
 		}
 	}
-	if !inUse || learned.Space != out.found.Space { // compared with another model, or not yet: the rules' order
-		return out, nil
-	}
-	words, err := s.deps.CVs.WordRanks(ctx, tx, SearchTerms(j), out.ids)
-	if err != nil {
-		return out, err
-	}
-	praise, err := s.likeTheBest(ctx, tx, p, j.ID, out.ids)
-	if err != nil {
-		return out, err
-	}
 	today := scoreSuggestions(out.ids, out.found, out.hits, updated, s.now(), guards)
-	x := compared(j, out.found, out.briefs, words, praise)
-	out.expected = learnedOrder(learned.Learned, out.ids, x, today, updated, s.now())
-	out.reasons, out.gaps = make(map[string][]string, len(x)), make(map[string][]string, len(x))
-	for id, numbers := range x {
-		_, note := Guard(j.Title, titles[id])
-		out.reasons[id], out.gaps[id] = learned.why(numbers, note != "")
+	learnedOrder(learned.Learned, out.ids, out.expected, today, updated, s.now())
+	out.reasons, out.gaps = make(map[string][]string, len(out.ids)), make(map[string][]string, len(out.ids))
+	for _, id := range out.ids {
+		if numbers, ok := x[id]; ok {
+			_, note := Guard(j.Title, titles[id])
+			all, own := known.points(id, along[id])
+			out.reasons[id], out.gaps[id] = learned.why(numbers, note != "", learned.Memory*own, learned.Memory*(all-own))
+		}
 	}
-	return out, nil
+	return nil
+}
+
+// leftOutBy is who was compared and judged not to match, beside those listed.
+func leftOutBy(found MeaningFound, listed []string) []string {
+	in := make(map[string]bool, len(listed))
+	for _, id := range listed {
+		in[id] = true
+	}
+	var out []string
+	for _, m := range found.Matches {
+		if m.Below && !in[m.CandidateID] {
+			out = append(out, m.CandidateID)
+		}
+	}
+	return out
+}
+
+// seen is those of ids the user may see (who has a brief).
+func seen(briefs map[string]CandidateBrief, ids []string) []string {
+	var out []string
+	for _, id := range ids {
+		if _, ok := briefs[id]; ok {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // profilesOf is each candidate's last change and current title.

@@ -23,6 +23,7 @@ type MeaningMatch struct {
 	Score       float64
 	Why         api.MeaningWhy
 	Signals     MeaningSignals
+	Below       bool // compared, and judged not to match: listed only if the AI would likely score them a fit
 }
 
 // MeaningSignals are the numbers a candidate was compared with a job by
@@ -61,7 +62,7 @@ func suggestionOrder(found MeaningFound, byWords []CVHit) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, m := range found.Matches {
-		if !seen[m.CandidateID] {
+		if !seen[m.CandidateID] && !m.Below {
 			seen[m.CandidateID] = true
 			out = append(out, m.CandidateID)
 		}

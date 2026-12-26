@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.273.0
+- Possible candidates now remember what the AI said about a person on other jobs, and what it has just read for this job counts at once, so the order is closer to the AI's own. It learns every night, still at no AI cost.
+- People the usual search leaves out, such as someone with an unusual job title, are listed too when the AI would likely score them a fit. Look at the ~ scores under a job's Possible candidates.
+
 ## 1.272.1
 
 - Terms of business read more surely: fee tables in thousands, pictures beside scanned pages and cropped pages come in right, a second fee keeps its own guarantee and payment time, and Check these says so when there is more than it lists.

@@ -240,3 +240,14 @@ ON CONFLICT (tenant_id) DO UPDATE SET active = excluded.active, readings = exclu
 -- name: WaitToLearn :exec
 INSERT INTO match_learning (tenant_id, waits, due_at) VALUES (app_current_tenant(), 1, @due_at)
 ON CONFLICT (tenant_id) DO UPDATE SET waits = least(match_learning.waits + 1, 100), due_at = excluded.due_at;
+
+-- What the scores of the AI for past jobs said beyond the numbers, all made anew at each learning.
+-- name: JobMemories :many
+SELECT job_id, whole, taste, people, points, above FROM match_memory ORDER BY job_id;
+
+-- name: ForgetJobMemories :exec
+DELETE FROM match_memory;
+
+-- name: SaveJobMemory :exec
+INSERT INTO match_memory (tenant_id, job_id, whole, taste, people, points, above)
+VALUES (app_current_tenant(), @job_id, @whole::real[], @taste::real[], @people::text[], @points::real[], @above::real[]);

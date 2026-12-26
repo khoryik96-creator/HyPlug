@@ -32,6 +32,10 @@ const (
 	apart            = 10   // two scores this far apart are a pair with an order
 	mostPairs        = 500  // a job's pairs count at most as many in the check
 	farthest         = 4    // spreads from the usual a number counts for at most
+
+	listFit    = 40 // people the usual search leaves out: listed from this expected score, a fit as the AI scores,
+	listSurely = 50 // ... or from this one, until the AI has read
+	listRead   = 10 // ... this many such people and found most of them a fit
 )
 
 // The numbers a candidate is compared by for a job; NaN when there is
@@ -58,18 +62,26 @@ const (
 type signals [signalCount]float64
 
 // aiScore is one AI score to learn from: the job, the numbers, what the AI
-// scored them, and what the fixed rules rank them by.
+// scored them, and what the fixed rules rank them by (Unlisted: they would
+// not list them at all); and for the memory (learned_memory.go) who it is of
+// and the job and the person as the meaning model reads them.
 type aiScore struct {
-	Job    string
-	X      signals
-	Fit    float64
-	Today  float64
-	weight float64
+	Job        string
+	X          signals
+	Fit        float64
+	Today      float64
+	Unlisted   bool
+	Person     string
+	Whole, Vec []float32
+	weight     float64
 }
 
 // Learned is what was learned: each number's usual value and spread, its
 // weight in points of the AI's score, the usual score, and the line from the
 // fixed rules' score to the AI's (for those with no numbers to go by).
+// Memory is what a point remembered from other jobs is worth in points of
+// the AI's score (0: the memory is not used), and Unlisted the expected
+// score from which someone the usual search leaves out is listed (0: nobody).
 type Learned struct {
 	Version int       `json:"version"`
 	Usual   []float64 `json:"usual"`
@@ -78,6 +90,9 @@ type Learned struct {
 	Base    float64   `json:"base"`
 	LineAt0 float64   `json:"lineAt0"`
 	LineBy  float64   `json:"lineBy"`
+
+	Memory   float64 `json:"memory,omitempty"`
+	Unlisted float64 `json:"unlisted,omitempty"`
 }
 
 // Lesson is a learning: what was learned, from how much, and how it did on
@@ -85,6 +100,7 @@ type Learned struct {
 // scored apart came in its order, learned and by the fixed rules.
 type Lesson struct {
 	Learned           Learned
+	Memory            memory // empty when it is not used
 	Readings, Jobs    int
 	Agreement, Before float64
 	OffBy             float64 // how far, on average, the expected score was from the AI's
@@ -122,8 +138,8 @@ func learnFrom(scores []aiScore) Lesson {
 	if len(jobs) < learnMinJobs || len(scores) < learnMinReadings {
 		return out
 	}
-	var learnedRight, rulesRight, pairs float64
-	var likely, scored, weights []float64 // of everyone, by what was learned without their job
+	checked := make([]aiScore, 0, len(scores)) // everyone, scored by what was learned without their job:
+	var numbers, both []float64                // by their numbers alone, and with what is remembered of other jobs
 	for fold := range learnFolds {
 		var train, left []aiScore
 		for i, id := range jobs {
@@ -139,41 +155,100 @@ func learnFrom(scores []aiScore) Lesson {
 			}
 		}
 		l := fit(train)
+		m := remember(l, train, nil)
 		for _, job := range byJob(left) {
-			said, rules := make([]float64, len(job)), make([]float64, len(job))
-			for i, s := range job {
-				said[i], rules[i] = l.expected(s.X), s.Today
-				likely, scored, weights = append(likely, said[i]), append(scored, s.Fit), append(weights, s.weight)
+			known := m.forJob(job[0].Whole, "")
+			for _, s := range job {
+				more, _ := known.points(s.Person, dot(known.toward, s.Vec))
+				checked, numbers, both = append(checked, s), append(numbers, l.expected(s.X)), append(both, l.expected(s.X)+more)
 			}
-			a, n := inOrder(job, said)
-			b, _ := inOrder(job, rules)
-			if n == 0 {
-				continue
-			}
-			w := math.Min(n, mostPairs) / n
-			learnedRight, rulesRight, pairs = learnedRight+a*w, rulesRight+b*w, pairs+n*w
 		}
 	}
-	if pairs == 0 { // the AI scored everyone alike: nothing to put in order
+	today := make([]float64, len(checked))
+	for i, s := range checked {
+		today[i] = s.Today
+	}
+	var pairs float64
+	if out.Before, pairs = agreementOn(checked, today); pairs == 0 { // the AI scored everyone alike: nothing to put in order
 		return out
+	}
+	out.Learned = fit(scores)
+	likely := numbers
+	out.Agreement, _ = agreementOn(checked, numbers)
+	if a, _ := agreementOn(checked, both); a >= out.Agreement {
+		out.Agreement, likely, out.Memory = a, both, remember(out.Learned, scores, nil)
 	}
 	// Holding the weights back keeps the order right with few scores, but
 	// keeps the expected scores near the middle too: put on the AI's scale
 	// by how they did on the jobs left out.
-	at0, by := line(likely, scored, weights)
-	out.Learned = fit(scores)
+	at0, by := lineTo(checked, likely)
 	out.Learned.Base = at0 + by*out.Learned.Base
 	for i := range out.Learned.Weight {
 		out.Learned.Weight[i] *= by
 	}
-	off := 0.0
-	for i := range likely {
-		off += math.Abs(ShownScore(at0+by*likely[i]) - scored[i])
+	if len(out.Memory) > 0 {
+		out.Learned.Memory = by
 	}
-	out.Agreement, out.Before, out.OffBy = learnedRight/pairs, rulesRight/pairs, off/float64(len(scores))
+	off := 0.0
+	for i, s := range checked {
+		likely[i] = at0 + by*likely[i]
+		off += math.Abs(ShownScore(likely[i]) - s.Fit)
+	}
+	out.OffBy, out.Learned.Unlisted = off/float64(len(scores)), listedFrom(checked, likely)
 	// Without a rise (by 0) everyone would be expected the same: no order at all.
 	out.Active = by > 0 && out.Agreement >= out.Before+learnMargin
 	return out
+}
+
+// agreementOn is how often two people the AI scored apart for a job come in
+// its order by these scores, and of how many pairs (a job with many counting
+// as mostPairs).
+func agreementOn(scores []aiScore, by []float64) (agreement, pairs float64) {
+	right, at := 0.0, map[string][]float64{}
+	for i, s := range scores {
+		at[s.Job] = append(at[s.Job], by[i])
+	}
+	for _, job := range byJob(scores) {
+		a, n := inOrder(job, at[job[0].Job])
+		if n == 0 {
+			continue
+		}
+		w := math.Min(n, mostPairs) / n
+		right, pairs = right+a*w, pairs+n*w
+	}
+	if pairs == 0 {
+		return 0, 0
+	}
+	return right / pairs, pairs
+}
+
+// listedFrom is the expected score from which someone the usual search
+// leaves out is listed. What is learned mostly from people it lists says too
+// much for the others: until the AI has read some of those expected to be a
+// fit, and found most of them so, only the likeliest are.
+func listedFrom(scores []aiScore, likely []float64) float64 {
+	read, fits := 0, 0
+	for i, s := range scores {
+		if s.Unlisted && likely[i] >= listFit {
+			read++
+			if s.Fit >= listFit {
+				fits++
+			}
+		}
+	}
+	if read >= listRead && 2*fits >= read {
+		return listFit
+	}
+	return listSurely
+}
+
+// lineTo is the line from expected scores to the AI's (line).
+func lineTo(scores []aiScore, likely []float64) (at0, by float64) {
+	fits, weights := make([]float64, len(scores)), make([]float64, len(scores))
+	for i, s := range scores {
+		fits[i], weights[i] = s.Fit, s.weight
+	}
+	return line(likely, fits, weights)
 }
 
 // ShownScore is an expected score as an AI score reads: 0 to 100.

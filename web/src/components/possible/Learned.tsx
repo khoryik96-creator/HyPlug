@@ -1,4 +1,4 @@
-// What possible candidates learned from the AI's scores (1.272.0), never from
+// What possible candidates learned from the AI's scores (1.272.0, 1.273.0), never from
 // what the team decides: a line over those the AI has not read yet, and how
 // it is going in Settings > AI provider.
 import type { Schemas } from "../../api/client";
@@ -31,8 +31,9 @@ export function LearningStatus({ learning }: { learning?: Learning }) {
     <div className="ai-learning" role="group" aria-label="Learning from the AI’s scores">
       <h4>Learning from the AI’s scores</h4>
       <p className="muted small">
-        Each week HyPlug learns from the scores the AI gave and its reasons, so candidates it has not read yet come in the order it would
-        likely score them, and say why. This costs no AI use. It learns only from the AI, never from what your team decides.
+        Every night HyPlug learns from the scores the AI gave and its reasons, and remembers what the AI said about each person on
+        other jobs. Candidates it has not read yet then come in the order it would likely score them, and say why, with people the usual
+        search leaves out when they are likely a fit. This costs no AI use. It learns only from the AI, never from what your team decides.
       </p>
       {l.inUse && (
         <ul className="small">
@@ -42,7 +43,7 @@ export function LearningStatus({ learning }: { learning?: Learning }) {
         </ul>
       )}
       {!l.inUse && enough && (
-        <p className="small"><strong>Not in use</strong>: after {n(l.scores, "score")} on {n(l.jobs, "job")} it is not better than the usual order yet. It tries again every day.</p>
+        <p className="small"><strong>Not in use</strong>: after {n(l.scores, "score")} on {n(l.jobs, "job")} it is not better than the usual order yet. It tries again every night.</p>
       )}
       {!l.inUse && !enough && (
         <p className="small">

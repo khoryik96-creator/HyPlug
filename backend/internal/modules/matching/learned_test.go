@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -28,20 +29,27 @@ func madeUpReadings(t *testing.T) (all []aiScore, said []bool) {
 	t.Helper()
 	data, err := os.ReadFile("testdata/ai_scores.json")
 	require.NoError(t, err)
-	var jobs []struct {
-		Job    string `json:"job"`
-		Scores []struct {
-			Fit   float64    `json:"fit"`
-			Today float64    `json:"today"`
-			Said  bool       `json:"said"`
-			X     []*float64 `json:"x"`
-		} `json:"scores"`
+	var made struct {
+		People [][]float32 `json:"people"`
+		Jobs   []struct {
+			Job    string    `json:"job"`
+			Whole  []float32 `json:"whole"`
+			Scores []struct {
+				Person   int        `json:"person"`
+				Fit      float64    `json:"fit"`
+				Today    float64    `json:"today"`
+				Unlisted bool       `json:"unlisted"`
+				Said     bool       `json:"said"`
+				X        []*float64 `json:"x"`
+			} `json:"scores"`
+		} `json:"jobs"`
 	}
-	require.NoError(t, json.Unmarshal(data, &jobs))
-	for _, j := range jobs {
+	require.NoError(t, json.Unmarshal(data, &made))
+	for _, j := range made.Jobs {
 		for _, s := range j.Scores {
 			require.Len(t, s.X, signalCount)
-			one := aiScore{Job: j.Job, Fit: s.Fit, Today: s.Today}
+			one := aiScore{Job: j.Job, Fit: s.Fit, Today: s.Today, Unlisted: s.Unlisted, Person: strconv.Itoa(s.Person),
+				Whole: thousandths(j.Whole), Vec: thousandths(made.People[s.Person])}
 			for i, v := range s.X {
 				one.X[i] = math.NaN()
 				if v != nil {
@@ -52,6 +60,14 @@ func madeUpReadings(t *testing.T) (all []aiScore, said []bool) {
 		}
 	}
 	return all, said
+}
+
+func thousandths(v []float32) []float32 {
+	out := make([]float32, len(v))
+	for i, x := range v {
+		out[i] = x / 1000
+	}
+	return out
 }
 
 // firstJobs is the scores of n of the jobs.
@@ -66,6 +82,11 @@ func firstJobs(scores []aiScore, n int) []aiScore {
 		out = append(out, s)
 	}
 	return out
+}
+
+// fromNumbers is a learning whose numbers say nothing yet.
+func fromNumbers() Learned {
+	return Learned{Version: signalsVersion, Usual: make([]float64, signalCount), Spread: make([]float64, signalCount), Weight: make([]float64, signalCount)}
 }
 
 // On jobs it never saw, what is learned from the AI's scores puts people in
@@ -211,7 +232,8 @@ func TestAJobWithManyScoresCountsNoMoreThanItsShare(t *testing.T) {
 // and one the same for everyone for nothing.
 func TestAnExpectedScoreReadsWhatIsKnown(t *testing.T) {
 	t.Parallel()
-	l := Learned{Version: signalsVersion, Usual: make([]float64, signalCount), Spread: make([]float64, signalCount), Weight: make([]float64, signalCount), Base: 40}
+	l := fromNumbers()
+	l.Base = 40
 	l.Usual[sigRole], l.Spread[sigRole], l.Weight[sigRole] = 0.5, 0.1, 10
 	l.Weight[sigFar] = -30 // no spread: never seen to differ
 	x := signals{sigFar: 1}
@@ -233,16 +255,19 @@ func TestAnExpectedScoreReadsWhatIsKnown(t *testing.T) {
 func TestPossibleCandidatesInTheLearnedOrder(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
-	l := Learned{Version: signalsVersion, Usual: make([]float64, signalCount), Spread: make([]float64, signalCount), Weight: make([]float64, signalCount), Base: 50, LineAt0: 0, LineBy: 100}
+	l := fromNumbers()
+	l.Base, l.LineBy = 50, 100
 	l.Usual[sigRole], l.Spread[sigRole], l.Weight[sigRole] = 0.5, 0.1, 10
 	x := map[string]signals{"good": {sigRole: 0.8}, "stale": {sigRole: 0.82}, "poor": {sigRole: 0.2}}
 	ids := []string{"poor", "words-only", "stale", "good"}
-	expected := learnedOrder(l, ids, x, map[string]float64{"words-only": 0.45},
-		map[string]time.Time{"good": now, "stale": now.AddDate(-6, 0, 0)}, now)
-	assert.Equal(t, []string{"good", "stale", "words-only", "poor"}, ids)
+	expected := map[string]float64{}
+	for id, numbers := range x {
+		expected[id] = l.expected(numbers)
+	}
 	assert.InDelta(t, 80, expected["good"], 1e-9)
-	assert.InDelta(t, 82, expected["stale"], 1e-9, "the score itself says nothing of the profile's age")
-	assert.NotContains(t, expected, "words-only")
+	assert.InDelta(t, 82, expected["stale"], 1e-9)
+	learnedOrder(l, ids, expected, map[string]float64{"words-only": 0.45}, map[string]time.Time{"good": now, "stale": now.AddDate(-6, 0, 0)}, now)
+	assert.Equal(t, []string{"good", "stale", "words-only", "poor"}, ids)
 }
 
 // What a candidate is compared by: level and job function from the titles.
@@ -307,33 +332,40 @@ func TestWhatTheAIPraisedInItsBest(t *testing.T) {
 // of the candidate.
 func TestAnExpectedScoreSaysWhy(t *testing.T) {
 	t.Parallel()
-	l := Learned{Version: signalsVersion, Usual: make([]float64, signalCount), Spread: make([]float64, signalCount), Weight: make([]float64, signalCount), Base: 50}
+	l := fromNumbers()
+	l.Base = 50
 	for i := range signalCount {
 		l.Spread[i], l.Weight[i] = 1, 5
 	}
 	l.Weight[sigAbove], l.Weight[sigBelow], l.Weight[sigFar], l.Weight[sigAnother], l.Weight[sigFunction] = -5, -5, -5, -5, -5
-	reasons, gaps := l.why(signals{sigRole: 1, sigMet: 2, sigPraised: 0.8, sigAbove: 2, sigFunction: 1}, false)
+	reasons, gaps := l.why(signals{sigRole: 1, sigMet: 2, sigPraised: 0.8, sigAbove: 2, sigFunction: 1}, false, 0, 0)
 	assert.Equal(t, []string{"CV covers what the job asks for", "Titles close to this job"}, reasons, "the two most telling")
 	assert.Equal(t, []string{"2 levels above the job", "Another line of work"}, gaps)
-	reasons, gaps = l.why(signals{sigSame: 1, sigBelow: 2, sigPraised: -1, sigWords: 0.1}, false)
+	reasons, gaps = l.why(signals{sigSame: 1, sigBelow: 2, sigPraised: -1, sigWords: 0.1}, false, 0, 0)
 	assert.Equal(t, []string{"Same line of work"}, reasons)
 	assert.Equal(t, []string{"2 levels below the job", "Less like the people the AI scored best for this job"}, gaps)
 
-	_, gaps = l.why(signals{sigAbove: 3, sigFunction: 1, sigWords: -1}, true)
+	_, gaps = l.why(signals{sigAbove: 3, sigFunction: 1, sigWords: -1}, true, 0, 0)
 	assert.Equal(t, []string{"Fewer of the job's key words in the CV"}, gaps, "the note on their level and function says those")
 
 	l.Weight[sigAbove], l.Weight[sigAnother] = 5, 5 // learned otherwise: still nothing untrue is said
-	reasons, gaps = l.why(signals{sigAbove: 2, sigAnother: 1}, false)
+	reasons, gaps = l.why(signals{sigAbove: 2, sigAnother: 1}, false, 0, 0)
 	assert.Empty(t, reasons)
 	assert.Empty(t, gaps)
 	for _, i := range []int{sigRole, sigMet, sigWords, sigPraised} {
 		for _, has := range []float64{-2, 2} { // it counts against people here: less of it is no praise, more no fault
-			reasons, gaps = Learned{Usual: l.Usual, Spread: l.Spread, Weight: slices.Repeat([]float64{-5}, signalCount)}.why(only(i, has), false)
+			reasons, gaps = Learned{Usual: l.Usual, Spread: l.Spread, Weight: slices.Repeat([]float64{-5}, signalCount)}.why(only(i, has), false, 0, 0)
 			assert.Empty(t, append(reasons, gaps...), "number %d at %v", i, has)
 		}
 	}
+	reasons, gaps = l.why(signals{sigRole: 1}, false, 6, -4) // what the AI said on other jobs, of them and of people like them
+	assert.Equal(t, []string{"AI scored them above expectation on similar jobs", "Titles close to this job"}, reasons)
+	assert.Equal(t, []string{"AI scored people like them below expectation"}, gaps)
+	reasons, gaps = l.why(signals{}, false, -3, 2)
+	assert.Empty(t, reasons, "too little to say")
+	assert.Equal(t, []string{"AI scored them below expectation on similar jobs"}, gaps)
 	none := math.NaN()
-	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none}, false)
+	reasons, gaps = l.why(signals{none, none, none, none, none, none, none, 0, none, none, none, 0, 0, none, none}, false, 0, 0)
 	assert.Empty(t, append(reasons, gaps...))
 }
 

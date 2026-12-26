@@ -15,7 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
-// aiScored saves an AI scope check's answer for a job: each candidate's score and why.
+// aiScored saves an AI scope check's answer for a job: each candidate's score and why ("": no reason given).
 func aiScored(t *testing.T, tenantID, jobID string, ids []string, said func(id string) (fit int, why string)) {
 	t.Helper()
 	type result struct {
@@ -28,7 +28,10 @@ func aiScored(t *testing.T, tenantID, jobID string, ids []string, said func(id s
 	results := make([]result, len(ids))
 	for i, id := range ids {
 		fit, why := said(id)
-		results[i] = result{CandidateID: id, Fit: fit, Verdict: "possible", Reasons: []string{why}, Gaps: []string{}}
+		results[i] = result{CandidateID: id, Fit: fit, Verdict: "possible", Reasons: []string{}, Gaps: []string{}}
+		if why != "" {
+			results[i].Reasons = []string{why}
+		}
 	}
 	body, err := json.Marshal(results)
 	require.NoError(t, err)
@@ -137,7 +140,8 @@ func TestPossibleCandidatesLearnFromTheAIsScores(t *testing.T) {
 		assert.InDelta(t, scoreOf[want], s.Expected.MustGet(), 25, want)
 		if want == "Senior Recruiter" {
 			require.NotNil(t, s.ExpectedGaps, "why so low")
-			assert.Equal(t, []string{"CV covers less of what the job asks for"}, *s.ExpectedGaps, "their level is in the note already")
+			assert.Equal(t, []string{"CV covers less of what the job asks for", "AI scored them below expectation on similar jobs"}, *s.ExpectedGaps,
+				"their level is in the note already")
 			assert.Contains(t, s.Mismatch.MustGet(), "More junior")
 		}
 	}
@@ -177,10 +181,13 @@ func TestPossibleCandidatesLearnFromTheAIsScores(t *testing.T) {
 	}
 	assert.True(t, learning(owner).InUse)
 	assert.JSONEq(t, lesson, savedLesson(t, tenant.ID))
-	var hours float64
-	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT extract(epoch FROM due_at - now()) / 3600 FROM match_learning WHERE tenant_id = $1`,
-		tenant.ID).Scan(&hours))
-	assert.InDelta(t, 24, hours, 0.5, "tried every hour, then every day")
+	var due time.Time
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT due_at FROM match_learning WHERE tenant_id = $1`, tenant.ID).Scan(&due))
+	zone, err := time.LoadLocation("Asia/Kuala_Lumpur")
+	require.NoError(t, err)
+	due = due.In(zone)
+	assert.Equal(t, "02:00", due.Format("15:04"), "tried every hour, then every night of the agency's")
+	assert.WithinRange(t, due, time.Now(), time.Now().AddDate(0, 0, 1))
 
 	other := testutil.Current.NewTenant(t, api.RoleOwner)
 	assert.False(t, learning(other.Users[api.RoleOwner].Token).InUse)

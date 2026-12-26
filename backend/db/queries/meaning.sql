@@ -1,6 +1,7 @@
 -- meaning module: what the meaning model read of candidates and searches,
 -- and the comparisons. Vectors come in as text ('[0.1,0.2,...]') and are
--- compared here; Go never reads them back.
+-- compared here; Go reads back only those of a job and of the people the AI
+-- scored for it (Vectors), to learn how alike they are.
 
 -- The company's read-through (a plain read: searches never wait on it).
 -- name: GetSweep :one
@@ -217,3 +218,18 @@ SELECT p.candidate_id::text, n.ordinal, max(1 - (p.vec <=> n.vec))::float4 AS si
 FROM meaning_passage p JOIN meaning_query_need n ON n.query_id = @query_id
 WHERE p.candidate_id = ANY(@candidate_ids::text[])
 GROUP BY p.candidate_id, n.ordinal;
+
+-- How the model reads a job (or a search) as a whole.
+-- name: QueryWhole :one
+SELECT coalesce(whole::real[], '{}')::real[] AS whole FROM meaning_query WHERE id = @id;
+
+-- ... and these candidates.
+-- name: ProfileVectors :many
+SELECT candidate_id, model, profile::real[] AS profile FROM meaning_candidate
+WHERE candidate_id = ANY(@candidate_ids::text[]) AND profile IS NOT NULL;
+
+-- How far these candidates lie along a direction among the numbers of the model.
+-- name: ProfilesAlong :many
+SELECT m.candidate_id::text, m.model, inner_product(m.profile, d.towards)::float4 AS along
+FROM meaning_candidate m, (SELECT sqlc.arg(direction)::text::vector AS towards) d
+WHERE m.candidate_id = ANY(sqlc.arg(candidate_ids)::text[]) AND m.profile IS NOT NULL;
