@@ -51,12 +51,11 @@ func inOwnWords(lines []string) []string {
 
 // linesSaid is how much of the lines a job's description lists these
 // candidates' CVs say, on average (nil: it lists nothing to go by).
-func (s *Service) linesSaid(ctx context.Context, tx pgx.Tx, lines, ids []string) (map[string]float64, error) {
-	own := inOwnWords(lines)
-	if strings.Join(own, "") == "" {
-		return nil, nil
+func (s *Service) linesSaid(ctx context.Context, tx pgx.Tx, lines, ids []string) (said map[string]float64, err error) {
+	if own := inOwnWords(lines); strings.Join(own, "") != "" {
+		said, err = s.deps.CVs.LineShares(ctx, tx, own, ids)
 	}
-	return s.deps.CVs.LineShares(ctx, tx, own, ids)
+	return said, err
 }
 
 // linesOf names two lines of a job's description: the one a CV covers most
@@ -67,7 +66,7 @@ type linesOf struct{ most, least string }
 func (s *Service) namedLines(ctx context.Context, tx pgx.Tx, lines, ids []string) (map[string]linesOf, error) {
 	own := inOwnWords(lines)
 	if strings.Join(own, "") == "" || len(ids) == 0 {
-		return nil, nil
+		return map[string]linesOf{}, nil
 	}
 	said, err := s.deps.CVs.LinesSaid(ctx, tx, own, ids)
 	if err != nil {
