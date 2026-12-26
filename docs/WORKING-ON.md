@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Possible candidates: the AI's scores remembered from job to job, and people the usual search leaves out (1.273.0)
+- Who: Claude (account B), session "brave-thompson"
+- Branch: claude/brave-thompson-k08hlg
+- Touches: matching module (learn_scores.go, learned*.go, possible.go, its queries and a new migration), meaning module (rank.go: what it compares), web/src/components/possible, Settings › AI provider › Learning from the AI's scores
+- Started: 26 Dec 2026    Last update: 26 Dec 2026
+- State: in progress
+- Next: learn from what the AI said about the same and alike people on other jobs, nightly; let the likely score choose from everyone compared; tests, review, merge.
+
 ### Recorded calls for 20 consultants at once (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (the first version; each later one gets a branch of its own)
