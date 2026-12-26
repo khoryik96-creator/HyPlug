@@ -76,17 +76,12 @@ SELECT * FROM talent_search WHERE first_id = @first_id ORDER BY created_at, id;
 SELECT id, status, sent, results, error, created_at, finished_at FROM talent_search
  WHERE job_id = @job_id ORDER BY created_at, id;
 
--- What the AI listed this version of a job asks for (none: not yet).
+-- What the AI listed this version of a job asks for (none: not yet): the
+-- first answer that brought it, for good.
 -- name: JobKeyRequirements :many
 SELECT key_requirements FROM talent_search
  WHERE job_id = @job_id AND job_hash = @job_hash AND cardinality(key_requirements) > 0
- ORDER BY created_at, id LIMIT 1;
-
--- ... and whether it has, or may still in a batch sent since (its first
--- batch is asked for the list).
--- name: KeyRequirementsAsked :one
-SELECT EXISTS (SELECT 1 FROM talent_search WHERE job_id = @job_id AND job_hash = @job_hash
-  AND (cardinality(key_requirements) > 0 OR (status = 'queued' AND created_at > @since)));
+ ORDER BY finished_at, id LIMIT 1;
 
 -- Those marked not for a job, newest first.
 -- name: JobDismissals :many

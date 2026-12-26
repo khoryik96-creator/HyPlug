@@ -2047,49 +2047,62 @@ for each of their jobs, with **Score fit** / **Score again**.
   scores 60 or more (the fixed rules 79). **Settings › AI provider › Learning from the AI's scores**
   shows those numbers for the company's own.
   **The whole job description** (1.274.0, `learned_lines.go`): the AI scores by
-  what the job's description asks for, so every line it lists is compared (up to
-  forty; before, the first twelve, which in a long ad are its duties and leave
-  out what the person must have; tools and qualifications listed one a bullet,
-  "ACCA", were not read at all), by meaning and in the line's own words: of each
-  line, the share of its words the CV has in any form, on average
-  (`documents.LineShares`). The reasons name the job's own lines: "CV covers what
-  the job asks for, such as “…”" (at least seven in ten of the line's words
-  within thirty words of the CV: spread over a long CV they prove nothing) and
-  "CV says little on “…”" (at most 15 in 100 of them anywhere, while those listed
-  have 35 on average; said of nobody whose CV says little on every line, as one
-  in another language does); never a line that shared words do not settle (years,
-  a degree, what someone is like). On 22 long ads with 40 real CVs of the same line of work
-  each (public sets, not kept here), scored by an AI, it puts 87 pairs of 100 in
-  the AI's order (84 before, the fixed rules 74), and of the AI's five best for a
-  job 4.8 are among its first twenty (4.6 before, the fixed rules 4.1).
-  **The job's key requirements** (1.275.0, `key_requirements.go`): the first time
-  the AI reads a version of a job's text (its title, description and ad) it also
-  lists 8 to 12 things a CV shows that tell a fit apart ("month-end closing", "SAP
-  FICO", "ACCA"), in the scope check it does anyway (one batch asks for it, and
-  the next if that one fails; `talent_search.key_requirements`). Every CV is then
-  compared with the list at no AI use, by its words and by meaning (read line by
-  line, `meaning.Each`), and that counts like the other numbers: a job with a list
-  has weights of its own, learned from every job, those without a list too (what
-  their description lists stands in for it), so it helps before the AI has listed
-  many, and jobs without one keep the weights they had (`learned_fit.go`). The
-  list shows above the likely scores, and the reasons name it: "CV names “SAP
-  FICO” and “month-end closing” (6 of 11 key requirements)" (all of its words
-  within thirty words of the CV), "CV doesn't name “ACCA”" (none of its words
-  anywhere, and further from it by meaning than most of those listed). Nothing
-  about who a person is (age, sex, nationality) is kept in it. On the same 22 long
-  ads 88 pairs of 100 come in the AI's order (87 without the lists) and 4.0 of the
-  AI's five best are among the first ten (3.8, the fixed rules 3.1); on 40 ordinary
-  ads 96 pairs of 100 (94 without, the fixed rules 89). What was learned from the
-  ordinary ads alone puts 84 pairs of 100 of the long ones, other kinds of jobs and
-  people, in the AI's order (76 without the lists): with them, what a company's AI
-  scores taught holds for a kind of job it has not had before.
+  what the job's description asks for, so every line it lists is compared (up
+  to forty; before, the first twelve, which in a long ad are its duties and
+  leave out what the person must have; tools and qualifications listed one a
+  bullet, "ACCA", were not read at all), by meaning and in the line's own
+  words: of each line, the share of its words the CV has, on average
+  (`documents.LineShares`). A word counts in all its forms and spellings
+  (reconciled for reconciliation, accountant for accounting, HTML/CSS for each
+  of them, IT for information technology), and never for another that only
+  looks like it: "excellent" is not Excel, nor C C#, nor a net profit .NET
+  (1.275.1, `app_cv_words`, which makes the words of both sides; the search's
+  own did both). Benefits and job facts listed one a bullet ("EPF",
+  "Full-time") are none of the lines. The reasons name the job's own lines: "CV
+  covers what the job asks for, such as “…”" (at least seven in ten of the
+  line's words within thirty words of the CV: spread over a long CV they prove
+  nothing) and "CV says little on “…”" (at most 15 in 100 of them anywhere,
+  while those listed have 35 on average; said of nobody whose CV says little on
+  every line, as one in another language does); never a line that shared words
+  do not settle (years, a degree, what someone is like). On 22 long ads with 40
+  real CVs of the same line of work each (public sets, not kept here), scored
+  by an AI, it puts 87 pairs of 100 in the AI's order (84 before, the fixed
+  rules 74), and of the AI's five best for a job 4.8 are among its first twenty
+  (4.6 before, the fixed rules 4.1).
+  **The job's key requirements** (1.275.0, `key_requirements.go`): the first
+  time the AI reads a version of a job's text (its title, description and ad)
+  it also lists 8 to 12 things a CV shows that tell a fit apart ("month-end
+  closing", "SAP FICO", "ACCA"), in the scope check it does anyway, from the
+  whole of the text (every batch asks for it until an answer has brought it,
+  and that list stays; `talent_search.key_requirements`). Every CV is then
+  compared with the list at no AI use, by its words and by meaning (read line
+  by line, `meaning.Each`), and that counts like the other numbers: a job with
+  a list has weights of its own, learned from every job, those without a list
+  too (what their description lists stands in for it), so it helps before the
+  AI has listed many, and jobs without one keep the weights they had
+  (`learned_fit.go`). The list shows above the likely scores, and the reasons
+  name it: "CV names “SAP FICO” and “month-end closing” (6 of 11 key
+  requirements)" (all of its words within thirty words of the CV; of "SAP or
+  Oracle ERP", one is enough), "CV doesn't name “ACCA”" (none of its words
+  anywhere, and further from it by meaning than most of those listed; never
+  said of "ACCA or equivalent", which may be there by another name). Where a CV
+  is said to name one, the AI had found it there 93 times of 100 (92 before
+  1.275.1). Nothing about who a person is (age, sex, nationality) is kept in
+  it. On the same 22 long ads 88 pairs of 100 come in the AI's order (87
+  without the lists) and 4.0 of the AI's five best are among the first ten
+  (3.8, the fixed rules 3.1); on 40 ordinary ads 96 pairs of 100 (94 without,
+  the fixed rules 89). What was learned from the ordinary ads alone puts 84
+  pairs of 100 of the long ones, other kinds of jobs and people, in the AI's
+  order (76 without the lists): with them, what a company's AI scores taught
+  holds for a kind of job it has not had before.
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with
   an import, 1.254.15) the AI scope check reads
   it against its closest open jobs (up to 10 a profile, shortlisted by meaning
   and the job's words, level and function guard applied), as a lean scope
-  check (no JD notes, job text up to 8,000 characters). Each new or changed
+  check (no JD notes, job text up to 8,000 characters, or all of it while the
+  job's key requirements are still to be listed). Each new or changed
   open job (the hourly match watch notices its text changed) has its top 20
   possible candidates read the same way, as soon as there is room (a job
   opened while it was off is checked once it is on); jobs open before 1.252.0,

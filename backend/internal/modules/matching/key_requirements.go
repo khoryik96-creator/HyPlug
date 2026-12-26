@@ -2,7 +2,7 @@ package matching
 
 // A job's key requirements: what the AI lists as telling a fit for the job
 // apart ("month-end closing", "SAP FICO", "ACCA"), once for each version of
-// the job's text, in its first answer about it (sendScope). Every CV is then
+// the job's text, in its first answers about it (sendScope). Every CV is then
 // compared with the list at no AI use, by its words and by meaning: two of
 // the numbers people are compared by (learned.go), and what an expected
 // score's reasons name.
@@ -11,6 +11,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -73,18 +75,46 @@ func (s *Service) keyIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job
 	if err != nil || len(near) == 0 {
 		return key, reading, err
 	}
-	said, err := s.deps.CVs.LineShares(ctx, tx, asCVsWrite(rows[0]), ids)
+	said, err := s.deps.CVs.LineShares(ctx, tx, rows[0], ids)
 	return inKey{list: rows[0], said: said, near: near}, false, err
 }
 
-// asCVsWrite is the list to look for in CVs: "month-end closing" may be there
-// as "month end closing".
-func asCVsWrite(list []string) []string {
-	out := make([]string, len(list))
-	for i, item := range list {
-		out[i] = strings.ReplaceAll(item, "-", " ")
+// oneOf parts what the AI lists as one of several ("SAP or Oracle ERP"),
+// likeIt is a last of them that names none ("or equivalent"), and before is
+// what stands before the first of them for all ("degree in").
+var (
+	oneOf  = regexp.MustCompile(`(?i),?\s+(?:and/)?or\s+`)
+	likeIt = regexp.MustCompile(`(?i)^(?:(?:an?|any|its|the|some)\s+)?(?:equivalents?|similar|related|relevant|comparable|others?|higher|above|better)\b`)
+	before = regexp.MustCompile(`(?i)^.*\s(?:in|of|with|for|on)\s`)
+)
+
+// waysToName are the ways a CV may name one of the list: any of "C++ or C#"
+// is enough. What they share belongs to each: "SAP or Oracle ERP" is SAP ERP
+// or Oracle ERP, "degree in law or finance" a degree in one of them. alike:
+// it takes others like them too ("ACCA or equivalent"), so that no CV can be
+// said to lack it by its words.
+func waysToName(item string) (ways []string, alike bool) {
+	parts := oneOf.Split(item, -1)
+	if len(parts) == 1 {
+		return parts, false
 	}
-	return out
+	shared := strings.Fields(parts[len(parts)-1])
+	if alike = likeIt.MatchString(parts[len(parts)-1]); alike {
+		parts, shared = parts[:len(parts)-1], nil
+	}
+	first := before.FindString(parts[0])
+	for i, part := range append(strings.Split(parts[0], ","), parts[1:]...) {
+		words := strings.Fields(part)
+		if len(words) < len(shared) {
+			words = slices.Concat(words, shared[len(words):])
+		}
+		way := strings.Join(words, " ")
+		if i > 0 && !before.MatchString(way) {
+			way = first + way
+		}
+		ways = append(ways, way)
+	}
+	return ways, alike
 }
 
 // keyNamed is what a CV has of a job's key requirements: the ones it names
@@ -97,9 +127,26 @@ type keyNamed struct {
 
 // namedKey says that of each of these candidates, beside each other.
 func (s *Service) namedKey(ctx context.Context, tx pgx.Tx, key inKey, ids []string) (map[string]keyNamed, error) {
-	said, err := s.deps.CVs.LinesSaid(ctx, tx, asCVsWrite(key.list), ids)
+	var ways []string
+	var of []int // which of the list each is a way to name
+	for i, item := range key.list {
+		each, _ := waysToName(item)
+		for _, way := range each {
+			ways, of = append(ways, way), append(of, i)
+		}
+	}
+	each, err := s.deps.CVs.LinesSaid(ctx, tx, ways, ids)
 	if err != nil {
 		return nil, err
+	}
+	said := make(map[string]map[int]LineSaid, len(each))
+	for id, has := range each {
+		best := make(map[int]LineSaid, len(key.list))
+		for way, one := range has {
+			i := of[way]
+			best[i] = LineSaid{Anywhere: max(best[i].Anywhere, one.Anywhere), Together: max(best[i].Together, one.Together)}
+		}
+		said[id] = best
 	}
 	return nameKey(key, said, ids), nil
 }
@@ -111,12 +158,13 @@ func nameKey(key inKey, said map[string]map[int]LineSaid, ids []string) map[stri
 	}
 	for i, item := range key.list { // the most telling first
 		usual, spread := nearness(key, i, ids)
+		_, alike := waysToName(item)
 		for _, id := range ids {
 			one := out[id]
 			switch has := said[id][i]; {
 			case has.Together >= 1:
 				one.named = append(one.named, item)
-			case has.Anywhere == 0 && one.lacking == "" && len(key.near[id]) > i && scaledSignal(key.near[id][i], usual, spread) <= keyFarther:
+			case has.Anywhere == 0 && !alike && one.lacking == "" && len(key.near[id]) > i && scaledSignal(key.near[id][i], usual, spread) <= keyFarther:
 				one.lacking = item
 			}
 			out[id] = one

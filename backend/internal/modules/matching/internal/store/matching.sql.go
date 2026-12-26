@@ -661,7 +661,7 @@ func (q *Queries) JobDismissals(ctx context.Context, jobID string) ([]JobDismiss
 const jobKeyRequirements = `-- name: JobKeyRequirements :many
 SELECT key_requirements FROM talent_search
  WHERE job_id = $1 AND job_hash = $2 AND cardinality(key_requirements) > 0
- ORDER BY created_at, id LIMIT 1
+ ORDER BY finished_at, id LIMIT 1
 `
 
 type JobKeyRequirementsParams struct {
@@ -669,7 +669,8 @@ type JobKeyRequirementsParams struct {
 	JobHash *string
 }
 
-// What the AI listed this version of a job asks for (none: not yet).
+// What the AI listed this version of a job asks for (none: not yet): the
+// first answer that brought it, for good.
 func (q *Queries) JobKeyRequirements(ctx context.Context, arg JobKeyRequirementsParams) ([][]string, error) {
 	rows, err := q.db.Query(ctx, jobKeyRequirements, arg.JobID, arg.JobHash)
 	if err != nil {
@@ -800,26 +801,6 @@ func (q *Queries) JobsWithScores(ctx context.Context, rowLimit int32) ([]string,
 		return nil, err
 	}
 	return items, nil
-}
-
-const keyRequirementsAsked = `-- name: KeyRequirementsAsked :one
-SELECT EXISTS (SELECT 1 FROM talent_search WHERE job_id = $1 AND job_hash = $2
-  AND (cardinality(key_requirements) > 0 OR (status = 'queued' AND created_at > $3)))
-`
-
-type KeyRequirementsAskedParams struct {
-	JobID   *string
-	JobHash *string
-	Since   time.Time
-}
-
-// ... and whether it has, or may still in a batch sent since (its first
-// batch is asked for the list).
-func (q *Queries) KeyRequirementsAsked(ctx context.Context, arg KeyRequirementsAskedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, keyRequirementsAsked, arg.JobID, arg.JobHash, arg.Since)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const latestFingerprints = `-- name: LatestFingerprints :many

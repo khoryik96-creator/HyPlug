@@ -33,20 +33,38 @@ var notNamed = regexp.MustCompile(`(?i)(?:^|[\s(])\d[\d,.]*[+%]?(?:$|[\s),.;:-])
 // Together, close to each other.
 type LineSaid struct{ Anywhere, Together float64 }
 
-// inOwnWords is each line without the words every job description uses: what
-// is left ("": nothing) says what the line asks for.
+// inOwnWords is each line without the words every job description uses, as
+// it is written otherwise (".NET" is not "net"): what is left ("": nothing)
+// says what the line asks for.
 func inOwnWords(lines []string) []string {
 	out := make([]string, len(lines))
 	for i, line := range lines {
-		var own []string
-		for _, t := range tokens(line) {
-			if useful(t) {
-				own = append(own, t.raw)
-			}
+		if ownWords(line) > 0 {
+			out[i] = strings.Join(strings.Fields(wordRe.ReplaceAllStringFunc(line, func(w string) string {
+				if itsOwn(w) {
+					return w
+				}
+				return " "
+			})), " ")
 		}
-		out[i] = strings.Join(own, " ")
 	}
 	return out
+}
+
+// ownWords is how many words a line has that not every job description uses.
+func ownWords(line string) (n int) {
+	for _, w := range wordRe.FindAllString(line, -1) {
+		if itsOwn(w) {
+			n++
+		}
+	}
+	return n
+}
+
+// itsOwn is such a word; "IT", in capitals, is one too.
+func itsOwn(w string) bool {
+	w = strings.Trim(w, "./-&")
+	return w == "IT" || useful(token{raw: w, lower: strings.ToLower(w)})
 }
 
 // linesSaid is how much of the lines a job's description lists these
@@ -123,7 +141,7 @@ func nameLines(lines, own []string, said map[string]map[int]LineSaid, ids []stri
 			usual[i].Anywhere += said[id][i].Anywhere / float64(len(ids))
 			usual[i].Together += said[id][i].Together / float64(len(ids))
 		}
-		switch words := len(strings.Fields(own[i])); {
+		switch words := ownWords(own[i]); {
 		case words == 0 || notNamed.MatchString(line):
 		case words < namedWords:
 			enough[i] = 1

@@ -111,6 +111,17 @@ _NEEDS_HEADING = re.compile(
     r")\s*[:：.\-–]?[*_\s]*$",
     re.IGNORECASE,
 )
+# One of what the job needs to know or to have, with or without those: "Tech stack", "Skills & Tools".
+_TOOLS_WORD = (
+    rf"(?:{_NEEDS_WORD}|(?:(?:key|our|your|the|technical|programming|required|preferred)\s+)*"
+    r"(?:knowledge|education|certifications?|licen[cs]es?|languages?|tools?|software|systems?|"
+    r"technolog(?:y|ies)|frameworks?|(?:tech(?:nology)? )?stack))"
+)
+_TOOLS_HEADING = re.compile(
+    rf"^[*_#\s]*{_TOOLS_WORD}(?:\s*(?:,|&|/|\band\b)\s*{_TOOLS_WORD})*(?:\s+(?:required|needed|used))?"
+    r"\s*[:：.\-–]?[*_\s]*$",
+    re.IGNORECASE,
+)
 # A heading with its first need on the same line: "Requirements: Degree in Accounting".
 _NEEDS_LABEL = re.compile(rf"^[*_#\s]*(?:{_NEEDS_WORDS})\s*[:：]\s*\S", re.IGNORECASE)
 _OTHER_HEADING = re.compile(
@@ -122,6 +133,18 @@ _OTHER_HEADING = re.compile(
     r"what we can offer|salary|remuneration|compensation(?: (?:and|&) benefits)?|package|rewards?|"
     r"location|work(?:ing)? (?:hours|days|location)|equal opportunit\w*|(?:job )?highlights|"
     r"(?:additional|other) information|note)\s*[:：.\-–]?[*_\s]*$",
+    re.IGNORECASE,
+)
+# Benefits or perks, with whatever else is offered: "Perks & Benefits", "Employee benefits package".
+_OFFER_WORD = (
+    r"(?:(?:the|our|your|job|key|main|other|additional|attractive|great|competitive|company|corporate|"
+    r"employee|employment|staff|team|fringe|medical|health|welfare)\s+)*"
+    r"(?:benefits?|perks?|salary|pay|remuneration|compensation|allowances?|incentives?|rewards?|welfare|leave)"
+)
+_OFFER_HEADING = re.compile(
+    r"^(?=.*\b(?:benefits?|perks?)\b)[*_#\s]*"
+    rf"{_OFFER_WORD}(?:\s*(?:,|&|/|\+|\band\b)\s*{_OFFER_WORD})*(?:\s+(?:package|offered|provided))*"
+    r"\s*[:：.\-–]?[*_\s]*$",
     re.IGNORECASE,
 )
 _NOT_A_NEED = re.compile(
@@ -140,7 +163,9 @@ def needs(description: str, limit: int = MAX_NEEDS) -> list[str]:
     requirements and responsibilities headings and its bulleted lines (unless
     under a heading such as benefits or about us), in the description's order,
     else its sentences; never benefits, pay or how to apply. Tools and
-    qualifications listed one a bullet ("SAP", "ACCA") are one line together."""
+    qualifications listed one a bullet ("SAP", "ACCA") are one line together;
+    under no heading of what is asked for, such a bullet may be anything
+    ("Full-time", "EPF") and is left out."""
     lines = _lines(description)
     raw = description.replace("\r", "").split("\n")
     bulleted = {re.sub(r"\s+", " ", _BULLET.sub("", r)).strip() for r in raw if _BULLET.match(r)}
@@ -150,20 +175,20 @@ def needs(description: str, limit: int = MAX_NEEDS) -> list[str]:
     for line in lines:
         if not line:
             continue
-        if len(line.split()) <= HEADING_WORDS and (
-            _NEEDS_HEADING.match(line)
-            or _OTHER_HEADING.match(line)
-            or (line.endswith((":", "：")) and line not in bulleted)  # a bullet ending ":" leads its list
-        ):
-            section = "needs" if _NEEDS_HEADING.match(line) else "other" if _OTHER_HEADING.match(line) else ""
-            listing = False
-            continue
+        plain = line not in bulleted  # a bullet "Software" is one of a list, and one ending ":" leads its own
+        if len(line.split()) <= HEADING_WORDS:
+            asks = _NEEDS_HEADING.match(line) or (plain and _TOOLS_HEADING.match(line))
+            offers = _OTHER_HEADING.match(line) or (plain and _OFFER_HEADING.match(line))
+            if asks or offers or (plain and line.endswith((":", "："))):
+                section = "needs" if asks else "other" if offers else ""
+                listing = False
+                continue
         if _NEEDS_LABEL.match(line):
             section = "needs"
         few = len(line.split()) < FEW_WORDS
-        if _NOT_A_NEED.search(line) or (few and line not in bulleted):  # no bullet: a place, a job type
+        if _NOT_A_NEED.search(line) or (few and plain):  # no bullet: a place, a job type
             continue
-        if section == "needs" or (section == "" and line in bulleted):
+        if section == "needs" or (section == "" and not plain and not few):
             if few and listing and len(chosen[-1].split()) < LIST_WORDS:
                 chosen[-1] += f", {line}"
             else:

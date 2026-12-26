@@ -157,7 +157,7 @@ def _key_requirements(value: Any) -> list[TalentKeyRequirement]:
     for is left out: no CV would name it."""
     named: dict[str, str] = {}
     for item in value if isinstance(value, list) else []:
-        text = (_text(item, 1000) or "").strip(" .;,")
+        text = (_text(item, 1000) or "").lstrip(" ;,").rstrip(" .;,")  # ".NET" keeps its full stop
         if text and len(text) <= KEY_CHARS:
             named.setdefault(text.casefold(), text)
     return [TalentKeyRequirement(root=t) for t in list(named.values())[:MAX_KEY]]

@@ -25,12 +25,56 @@ func TestTheAIsListOfKeyRequirementsAsItIsKept(t *testing.T) {
 	assert.Equal(t, many[:12], KeyRequirements(many))
 }
 
-// Of the list, a CV names what stands in it in so many words, in any
-// spelling of a hyphen; it lacks what it has no word of and comes less near
-// to than the others do.
+// Listed as one of several, any of them is enough, each with the words they
+// share.
+func TestAKeyRequirementThatIsOneOfSeveral(t *testing.T) {
+	t.Parallel()
+	for item, ways := range map[string][]string{
+		"month-end closing":                  {"month-end closing"},
+		"tutoring for minors":                {"tutoring for minors"},
+		"C++ or C#":                          {"C++", "C#"},
+		"SAP or Oracle ERP":                  {"SAP ERP", "Oracle ERP"},
+		"NetSuite, SAP or Oracle ERP":        {"NetSuite ERP", "SAP ERP", "Oracle ERP"},
+		"AWS, Azure, or GCP":                 {"AWS", "Azure", "GCP"},
+		"Python and/or R":                    {"Python", "R"},
+		"SQL Server OR MySQL":                {"SQL Server", "MySQL"},
+		"Degree in law or corporate finance": {"Degree in law", "Degree in corporate finance"},
+		"Degree in law, tax or accounting":   {"Degree in law", "Degree in tax", "Degree in accounting"},
+	} {
+		got, alike := waysToName(item)
+		assert.Equal(t, ways, got, item)
+		assert.False(t, alike, item)
+	}
+}
+
+// "Or equivalent" is no way to name one: a CV with that word has not named
+// ACCA, and one without ACCA may have something as good.
+func TestAKeyRequirementThatTakesOthersLikeIt(t *testing.T) {
+	t.Parallel()
+	for item, ways := range map[string][]string{
+		"ACCA or equivalent":                         {"ACCA"},
+		"ACCA, CPA or its equivalent":                {"ACCA", "CPA"},
+		"Jira or similar tools":                      {"Jira"},
+		"AWS, Azure or any other cloud platform":     {"AWS", "Azure"},
+		"Degree in law, finance or a related field":  {"Degree in law", "Degree in finance"},
+		"Diploma or above":                           {"Diploma"},
+		"Chartered accountant and/or similar status": {"Chartered accountant"},
+	} {
+		got, alike := waysToName(item)
+		assert.Equal(t, ways, got, item)
+		assert.True(t, alike, item)
+	}
+	key := inKey{list: []string{"ACCA or equivalent", "SAP FICO"}, near: map[string][]float64{"has both": {0.6, 0.6}, "has neither": {0.1, 0.1}}}
+	all := LineSaid{Anywhere: 1, Together: 1}
+	got := nameKey(key, map[string]map[int]LineSaid{"has both": {0: all, 1: all}}, []string{"has both", "has neither"})
+	assert.Equal(t, keyNamed{of: 2, named: key.list}, got["has both"])
+	assert.Equal(t, keyNamed{of: 2, lacking: "SAP FICO"}, got["has neither"], "never that it lacks ACCA or something like it")
+}
+
+// Of the list, a CV names what stands in it in so many words; it lacks what
+// it has no word of and comes less near to than the others do.
 func TestWhatACVHasOfAJobsKeyRequirements(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"month end closing", "SAP FICO"}, asCVsWrite([]string{"month-end closing", "SAP FICO"}))
 	key := inKey{list: []string{"month-end closing", "SAP FICO", "ACCA"}, near: map[string][]float64{
 		"names two": {0.5, 0.6, 0.1}, "says it otherwise": {0.5, 0.5, 0.5}, "some words": {0.3, 0.1, 0.5}, "nothing": {0.1, 0.1, 0.1},
 	}}

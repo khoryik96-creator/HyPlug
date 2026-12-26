@@ -53,16 +53,16 @@ func (q *Queries) CVForLeads(ctx context.Context, id string) (CVForLeadsRow, err
 const cVLineShares = `-- name: CVLineShares :many
 WITH word AS (
   SELECT u.line, x AS lexeme, 1.0::real / count(*) OVER (PARTITION BY u.line) AS part
-  FROM unnest($1::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(to_tsvector('english', u.said))) AS x
+  FROM unnest($1::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(app_cv_words(u.said))) AS x
 ), asked AS MATERIALIZED (
   SELECT quote_literal(lexeme)::tsquery AS q, sum(part) / (SELECT count(DISTINCT line) FROM word) AS part
   FROM word GROUP BY lexeme
 ), cv AS MATERIALIZED (
-  SELECT c.candidate_id, c.terms || ''::tsvector AS terms
+  SELECT c.candidate_id, c.words || ''::tsvector AS words
   FROM unnest($2::text[]) AS who(id) JOIN cv_search c ON c.candidate_id = who.id
 )
 SELECT cv.candidate_id::text AS candidate_id, max(said.share)::real AS share
-FROM cv CROSS JOIN LATERAL (SELECT sum(asked.part) AS share FROM asked WHERE cv.terms @@ asked.q) AS said
+FROM cv CROSS JOIN LATERAL (SELECT sum(asked.part) AS share FROM asked WHERE cv.words @@ asked.q) AS said
 WHERE said.share IS NOT NULL
 GROUP BY cv.candidate_id
 `
@@ -77,10 +77,11 @@ type CVLineSharesRow struct {
 	Share       float32
 }
 
-// How much of these lines (what a job's description lists) each of these
-// candidates' CVs says, on average: of each line, the share of its words the
-// CV has (0 to 1; none at all: left out). Each CV's words are unpacked once
-// (|| ” in a list of its own), not again for every word asked for.
+// How much of these lines (what a job asks for) each of these candidates'
+// CVs says, on average: of each line, the share of its words the CV has (0 to
+// 1; none at all: left out). The words are app_cv_words' (00367), not the
+// search's. Each CV's are unpacked once (|| ” in a list of its own), not
+// again for every word asked for.
 func (q *Queries) CVLineShares(ctx context.Context, arg CVLineSharesParams) ([]CVLineSharesRow, error) {
 	rows, err := q.db.Query(ctx, cVLineShares, arg.Lines, arg.CandidateIds)
 	if err != nil {
@@ -104,11 +105,11 @@ func (q *Queries) CVLineShares(ctx context.Context, arg CVLineSharesParams) ([]C
 const cVLineWords = `-- name: CVLineWords :many
 WITH word AS (
   SELECT u.line, x AS lexeme, count(*) OVER (PARTITION BY u.line) AS words
-  FROM unnest($2::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(to_tsvector('english', u.said))) AS x
+  FROM unnest($2::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(app_cv_words(u.said))) AS x
 )
 SELECT c.candidate_id::text AS candidate_id, c.document_id::text AS document_id, word.line::int AS line, word.words::int AS words,
        word.lexeme::text AS lexeme, has.positions::int[] AS places
-FROM cv_search c CROSS JOIN LATERAL unnest(c.terms) AS has(lexeme, positions, weights) JOIN word ON word.lexeme = has.lexeme
+FROM cv_search c CROSS JOIN LATERAL unnest(c.words) AS has(lexeme, positions, weights) JOIN word ON word.lexeme = has.lexeme
 WHERE c.candidate_id = ANY ($1::text[])
 ORDER BY c.candidate_id, c.document_id, word.line
 `
@@ -401,44 +402,6 @@ func (q *Queries) CVsStillThere(ctx context.Context, ids []string) ([]CVsStillTh
 			&i.CreatedAt,
 			&i.HasPdf,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const cVsWithWords = `-- name: CVsWithWords :many
-SELECT c.document_id::text AS document_id, word.said::text AS word
-FROM unnest($1::text[]) AS word(said) CROSS JOIN cv_search c JOIN document d ON d.id = c.document_id
-WHERE c.candidate_id = ANY ($2::text[]) AND strpos(lower(d.extracted_text), word.said) > 0
-`
-
-type CVsWithWordsParams struct {
-	Words        []string
-	CandidateIds []string
-}
-
-type CVsWithWordsRow struct {
-	DocumentID string
-	Word       string
-}
-
-// ... and which CVs have these words as written: "C#", "C++" and "C" are the
-// same word to the text search, and so are ".NET" and "net".
-func (q *Queries) CVsWithWords(ctx context.Context, arg CVsWithWordsParams) ([]CVsWithWordsRow, error) {
-	rows, err := q.db.Query(ctx, cVsWithWords, arg.Words, arg.CandidateIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CVsWithWordsRow
-	for rows.Next() {
-		var i CVsWithWordsRow
-		if err := rows.Scan(&i.DocumentID, &i.Word); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.275.1
+
+- Possible candidates: the reasons beside a ~ score are right more often. Excel is no longer seen in “excellent”, IT audit in any audit, nor .NET in “net profit”. HTML/CSS, payable/receivable and certified (for certification) are now recognised, and “SAP or Oracle” takes only one of them.
+- Benefits and job facts in an ad (EPF, medical card, Full-time) no longer count as requirements, and a long ad's requirements are listed from all of it. This takes effect by itself within a few hours of the update.
+
 ## 1.275.0
 
 - Possible candidates: the first time the AI reads a job, it now also lists what the job really asks for, such as month-end closing, SAP FICO or ACCA. Every CV is then compared with that list at no AI cost, so the order is closer to the AI's own.

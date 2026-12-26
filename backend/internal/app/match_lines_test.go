@@ -118,9 +118,9 @@ func TestHowMuchOfAJobsLinesACVSays(t *testing.T) {
 		signed, err := s.a.modules.Documents.LinesSaid(t.Context(), tx, []string{"C# developer", "Python", "C++", ".NET"}, ids[4:])
 		require.NoError(t, err)
 		all := documents.LineSaid{Anywhere: 1, Together: 1}
-		assert.Equal(t, map[int]documents.LineSaid{0: {Anywhere: 0.5, Together: 0.5}, 1: all, 2: {}, 3: {}}, signed[ids[4]],
-			"C is neither C# nor C++, and net sales are not .NET, though the text search reads them as one word")
-		assert.Equal(t, map[int]documents.LineSaid{0: {}, 2: all, 3: all}, signed[ids[5]])
+		assert.Equal(t, map[int]documents.LineSaid{0: {Anywhere: 0.5, Together: 0.5}, 1: all}, signed[ids[4]],
+			"C is neither C# nor C++, and net sales are not .NET")
+		assert.Equal(t, map[int]documents.LineSaid{2: all, 3: all}, signed[ids[5]])
 		none, err := s.a.modules.Documents.LineShares(t.Context(), tx, []string{"", ""}, ids)
 		assert.Empty(t, none)
 		return err

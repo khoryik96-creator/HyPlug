@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from hiringplug_ai.meaning.passages import MAX_CHARS, needs, passages
 
 CV = """Aina Binti Rahman
@@ -161,6 +163,51 @@ def test_tools_and_qualifications_listed_one_a_bullet_are_read_together() -> Non
         "Kotlin, React, Angular, Vue, Node.js, Docker, Terraform, Jenkins",
         "Grafana",
     ]
+
+
+def test_perks_and_job_facts_one_a_bullet_are_not_needs() -> None:
+    jd = (
+        "Accountant wanted!\n- Full-time\n- Permanent\n- Kuala Lumpur\n"
+        "Requirements:\n- Degree in Accounting\n- ACCA\n- SAP\n"
+        "Perks & Benefits\n- EPF\n- SOCSO\n- Medical card\n"
+        "Job type:\n- Hybrid\n- Permanent\n"
+    )
+    assert needs(jd) == ["Degree in Accounting", "ACCA, SAP"]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Benefits",
+        "Employee Benefits",
+        "Staff benefits:",
+        "Benefits & Perks",
+        "Salary and Benefits",
+        "Our benefits package",
+        "Remuneration, allowances and benefits",
+        "Company Benefits Offered",
+    ],
+)
+def test_a_heading_of_benefits_ends_the_needs(heading: str) -> None:
+    offered = "- Medical and dental card\n- EPF\n- Education\n- Yearly company trip\n"
+    assert needs(f"Requirements:\n- Degree in Accounting\n{heading}\n{offered}") == ["Degree in Accounting"]
+
+
+def test_a_duty_about_benefits_does_not_end_them() -> None:
+    plain = "Responsibilities\nHandle payroll and employee benefits\nRecruit engineers for three plants\n"
+    assert needs(plain) == ["Recruit engineers for three plants"]
+    pay = "Requirements\nCompetitive salary\nThree years of plant hiring\n"
+    assert needs(pay) == ["Three years of plant hiring"]
+    listed = "Requirements:\n- Payroll, allowances and benefits\n- Knowledge of the Employment Act\n- ACCA\n"
+    assert needs(listed) == ["Knowledge of the Employment Act", "ACCA"]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["Tech stack:", "Tools & Technologies", "Software", "Skills and tools", "Certifications required:"],
+)
+def test_a_heading_of_tools_lists_needs(heading: str) -> None:
+    assert needs(f"We build banking apps.\n{heading}\n- Python\n- Django\n- AWS\n") == ["Python, Django, AWS"]
 
 
 def test_a_need_starting_with_a_headings_word_is_not_a_heading() -> None:

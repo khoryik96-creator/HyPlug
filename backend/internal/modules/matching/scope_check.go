@@ -138,13 +138,19 @@ func (s *Service) scopeCandidate(ctx context.Context, tx pgx.Tx, p authz.Princip
 // sendScope sends a batch (at most 20) to the AI as an AI candidate search
 // tied to the job (its scope check), and notes each pair with the versions
 // of the texts read. An automatic check sends less of the job's text and
-// asks only for the ratings. The first batch of a version of the job's text
-// also asks for its key requirements (key_requirements.go).
+// asks only for the ratings. Until an answer about this version of the job's
+// text has brought its key requirements (key_requirements.go), every batch
+// asks for them too, with the whole text: one may fail, and they are kept.
 func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, jobID, text, version string,
 	batch []scopeCandidate, considered int, automatic bool,
 ) error {
-	asked := 24000
-	if automatic {
+	q := store.New(tx)
+	listed, err := q.JobKeyRequirements(ctx, store.JobKeyRequirementsParams{JobID: &jobID, JobHash: &version})
+	if err != nil {
+		return err
+	}
+	list, asked := len(listed) == 0, 24000
+	if automatic && !list {
 		asked = autoJobText
 	}
 	requirements := clip(redact.WithoutSalary(TalentRequirements(text, api.CandidateSearch{})), asked)
@@ -154,12 +160,6 @@ func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai 
 		ids[i] = c.id
 		cands[i] = api.TalentCandidate{Ref: Ref(i), Profile: c.profile, Cv: c.cv}
 	}
-	q := store.New(tx)
-	asking, err := q.KeyRequirementsAsked(ctx, store.KeyRequirementsAskedParams{JobID: &jobID, JobHash: &version, Since: s.now().Add(-TalentGivesUpAfter)})
-	if err != nil {
-		return err
-	}
-	list := !asking
 	row, err := q.InsertTalentSearch(ctx, store.InsertTalentSearchParams{
 		Status: "queued", Jd: nonBlank(clip(text, 20000)), Filters: []byte("{}"), Considered: int32(min(considered, 1<<30)), //nolint:gosec // capped
 		Sent: ids, JobID: &jobID, JobHash: &version,
