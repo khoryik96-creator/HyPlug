@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const forgetJobadderNoteLive = `-- name: ForgetJobadderNoteLive :exec
+UPDATE jobadder_note_person SET live_at = NULL, live_notes = '{}' WHERE person_id = $1 AND note_id = $2
+`
+
+type ForgetJobadderNoteLiveParams struct {
+	PersonID string
+	NoteID   string
+}
+
+// Not on them any more: the next import gives them theirs.
+func (q *Queries) ForgetJobadderNoteLive(ctx context.Context, arg ForgetJobadderNoteLiveParams) error {
+	_, err := q.db.Exec(ctx, forgetJobadderNoteLive, arg.PersonID, arg.NoteID)
+	return err
+}
+
+const forgetJobadderResumesPlaced = `-- name: ForgetJobadderResumesPlaced :exec
+UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false WHERE id = ANY($1::text[])
+`
+
+func (q *Queries) ForgetJobadderResumesPlaced(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, forgetJobadderResumesPlaced, ids)
+	return err
+}
+
 const jobadderCandidatesWithMore = `-- name: JobadderCandidatesWithMore :many
 
 SELECT p.candidate_id::text FROM jobadder_person p
@@ -43,25 +67,46 @@ func (q *Queries) JobadderCandidatesWithMore(ctx context.Context) ([]string, err
 	return items, nil
 }
 
-const jobadderDocumentsOfCandidate = `-- name: JobadderDocumentsOfCandidate :many
-SELECT DISTINCT f.document_id::text FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE p.candidate_id = $1::text AND f.document_id IS NOT NULL
+const jobadderClock = `-- name: JobadderClock :one
+
+SELECT clock_timestamp()::timestamptz AS at
 `
 
-// The CVs a candidate has from JobAdder's archive (some may be deleted since).
-func (q *Queries) JobadderDocumentsOfCandidate(ctx context.Context, candidateID string) ([]string, error) {
+// An undone merge (follow.go): what the records that went back to the
+// duplicate had given to the candidate kept since the merge.
+func (q *Queries) JobadderClock(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, jobadderClock)
+	var at time.Time
+	err := row.Scan(&at)
+	return at, err
+}
+
+const jobadderDocumentsOfCandidate = `-- name: JobadderDocumentsOfCandidate :many
+SELECT f.document_id::text AS id, f.meta FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id = $1::text AND f.document_id IS NOT NULL AND f.made_document
+ORDER BY f.id
+`
+
+type JobadderDocumentsOfCandidateRow struct {
+	ID   string
+	Meta *string
+}
+
+// The CVs made for a candidate from JobAdder's archive (some may be deleted
+// since), and what JobAdder says of each (its date).
+func (q *Queries) JobadderDocumentsOfCandidate(ctx context.Context, candidateID string) ([]JobadderDocumentsOfCandidateRow, error) {
 	rows, err := q.db.Query(ctx, jobadderDocumentsOfCandidate, candidateID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []JobadderDocumentsOfCandidateRow
 	for rows.Next() {
-		var f_document_id string
-		if err := rows.Scan(&f_document_id); err != nil {
+		var i JobadderDocumentsOfCandidateRow
+		if err := rows.Scan(&i.ID, &i.Meta); err != nil {
 			return nil, err
 		}
-		items = append(items, f_document_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -167,9 +212,59 @@ func (q *Queries) JobadderLaterNotes(ctx context.Context, personID string) ([]Jo
 	return items, nil
 }
 
+const jobadderNotesGivenSince = `-- name: JobadderNotesGivenSince :many
+SELECT l.person_id, l.note_id, l.live_notes, EXISTS (
+    SELECT 1 FROM jobadder_note_person o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.note_id = l.note_id AND o.live_at IS NOT NULL
+      AND (p.candidate_id = $1::text OR (p.id = ANY($2::text[]) AND o.live_at <= greatest($3::timestamptz, p.brought_at)))) AS stays
+FROM jobadder_note_person l JOIN jobadder_person r ON r.id = l.person_id
+WHERE l.person_id = ANY($2::text[]) AND l.live_at > greatest($3::timestamptz, r.brought_at)
+`
+
+type JobadderNotesGivenSinceParams struct {
+	KeptID string
+	People []string
+	Since  time.Time
+}
+
+type JobadderNotesGivenSinceRow struct {
+	PersonID  string
+	NoteID    string
+	LiveNotes []string
+	Stays     bool
+}
+
+// stays: also about a record of the candidate kept, or on the duplicate from
+// before the merge.
+func (q *Queries) JobadderNotesGivenSince(ctx context.Context, arg JobadderNotesGivenSinceParams) ([]JobadderNotesGivenSinceRow, error) {
+	rows, err := q.db.Query(ctx, jobadderNotesGivenSince, arg.KeptID, arg.People, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderNotesGivenSinceRow
+	for rows.Next() {
+		var i JobadderNotesGivenSinceRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.NoteID,
+			&i.LiveNotes,
+			&i.Stays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderNotesOnCandidate = `-- name: JobadderNotesOnCandidate :many
-SELECT DISTINCT l.note_id FROM jobadder_note_person l JOIN jobadder_person p ON p.id = l.person_id
+SELECT DISTINCT ON (l.note_id) l.note_id, l.live_notes FROM jobadder_note_person l JOIN jobadder_person p ON p.id = l.person_id
 WHERE p.candidate_id = $1::text AND l.live_at IS NOT NULL AND l.note_id = ANY($2::text[])
+ORDER BY l.note_id, cardinality(l.live_notes) DESC
 `
 
 type JobadderNotesOnCandidateParams struct {
@@ -177,21 +272,68 @@ type JobadderNotesOnCandidateParams struct {
 	NoteIds     []string
 }
 
-// Which of these notes are on a candidate already: one about two of their
-// records is there once, whichever of the two was brought in first.
-func (q *Queries) JobadderNotesOnCandidate(ctx context.Context, arg JobadderNotesOnCandidateParams) ([]string, error) {
+type JobadderNotesOnCandidateRow struct {
+	NoteID    string
+	LiveNotes []string
+}
+
+// Which of these notes are on a candidate already, and the notes each is
+// there: one about two of their records is there once, whichever of the two
+// was brought in first.
+func (q *Queries) JobadderNotesOnCandidate(ctx context.Context, arg JobadderNotesOnCandidateParams) ([]JobadderNotesOnCandidateRow, error) {
 	rows, err := q.db.Query(ctx, jobadderNotesOnCandidate, arg.CandidateID, arg.NoteIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []JobadderNotesOnCandidateRow
 	for rows.Next() {
-		var note_id string
-		if err := rows.Scan(&note_id); err != nil {
+		var i JobadderNotesOnCandidateRow
+		if err := rows.Scan(&i.NoteID, &i.LiveNotes); err != nil {
 			return nil, err
 		}
-		items = append(items, note_id)
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderResumesGivenSince = `-- name: JobadderResumesGivenSince :many
+SELECT f.id, coalesce(f.document_id, '')::text AS document_id, (f.made_document AND NOT EXISTS (
+    SELECT 1 FROM jobadder_file o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.document_id = f.document_id AND p.candidate_id = $1::text))::boolean AS moves
+FROM jobadder_file f JOIN jobadder_person r ON r.id = f.person_id
+WHERE f.person_id = ANY($2::text[]) AND f.placed_at > greatest($3::timestamptz, r.brought_at)
+`
+
+type JobadderResumesGivenSinceParams struct {
+	KeptID string
+	People []string
+	Since  time.Time
+}
+
+type JobadderResumesGivenSinceRow struct {
+	ID         string
+	DocumentID string
+	Moves      bool
+}
+
+// moves: made from this file, and of no record of the candidate kept.
+func (q *Queries) JobadderResumesGivenSince(ctx context.Context, arg JobadderResumesGivenSinceParams) ([]JobadderResumesGivenSinceRow, error) {
+	rows, err := q.db.Query(ctx, jobadderResumesGivenSince, arg.KeptID, arg.People, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderResumesGivenSinceRow
+	for rows.Next() {
+		var i JobadderResumesGivenSinceRow
+		if err := rows.Scan(&i.ID, &i.DocumentID, &i.Moves); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -252,16 +394,36 @@ func (q *Queries) LockJobadderPeopleOfCandidate(ctx context.Context, candidateID
 }
 
 const setJobadderNotesLive = `-- name: SetJobadderNotesLive :exec
-UPDATE jobadder_note_person SET live_at = now()
-WHERE person_id = $1 AND note_id = ANY($2::text[]) AND live_at IS NULL
+UPDATE jobadder_note_person SET live_at = clock_timestamp(),
+  live_notes = ARRAY(SELECT jsonb_array_elements_text($1::jsonb -> note_id))
+WHERE person_id = $2 AND note_id = ANY($3::text[]) AND live_at IS NULL
 `
 
 type SetJobadderNotesLiveParams struct {
+	Written  []byte
 	PersonID string
 	NoteIds  []string
 }
 
+// written: the notes each became on the candidate, by its id. live_at and
+// placed_at are the clock's, not the transaction's start: one that waited for
+// a merge to end put them there after it.
 func (q *Queries) SetJobadderNotesLive(ctx context.Context, arg SetJobadderNotesLiveParams) error {
-	_, err := q.db.Exec(ctx, setJobadderNotesLive, arg.PersonID, arg.NoteIds)
+	_, err := q.db.Exec(ctx, setJobadderNotesLive, arg.Written, arg.PersonID, arg.NoteIds)
+	return err
+}
+
+const setJobadderResumePlaced = `-- name: SetJobadderResumePlaced :exec
+UPDATE jobadder_file SET placed_at = clock_timestamp(), document_id = $1, made_document = $2 WHERE id = $3
+`
+
+type SetJobadderResumePlacedParams struct {
+	DocumentID   *string
+	MadeDocument bool
+	ID           string
+}
+
+func (q *Queries) SetJobadderResumePlaced(ctx context.Context, arg SetJobadderResumePlacedParams) error {
+	_, err := q.db.Exec(ctx, setJobadderResumePlaced, arg.DocumentID, arg.MadeDocument, arg.ID)
 	return err
 }

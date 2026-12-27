@@ -33,8 +33,10 @@ type record struct {
 	answered store.JobadderCvAnswersOfRow // by the paid AI, about the résumé read in the archive
 
 	notesAdded, filesAdded, filesLeft, resumesLeft int
-	docs                                           map[string]string // the CVs its files became, by file
-	offered                                        []string          // its files offered to the profile, those left out too
+	wrote                                          map[string][]string // the candidate's notes its notes are, by note
+	docs                                           map[string]string   // the CVs its files became, by file
+	made                                           map[string]bool     // those CVs made from the file, not theirs already
+	offered                                        []string            // its files offered to the profile, those left out too
 }
 
 // keyedRow is an archive row with what tells who they are.

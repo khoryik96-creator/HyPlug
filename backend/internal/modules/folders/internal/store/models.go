@@ -2101,23 +2101,24 @@ type JobadderCvReading struct {
 }
 
 type JobadderFile struct {
-	ID          string
-	TenantID    string
-	SourceKey   string
-	PersonID    *string
-	NoteID      *string
-	FileName    string
-	ContentType string
-	SizeBytes   int64
-	Sha256      string
-	StorageKey  string
-	Meta        *string
-	ImportID    string
-	ImportedAt  time.Time
-	IsResume    *bool
-	RecordID    *string
-	PlacedAt    *time.Time
-	DocumentID  *string
+	ID           string
+	TenantID     string
+	SourceKey    string
+	PersonID     *string
+	NoteID       *string
+	FileName     string
+	ContentType  string
+	SizeBytes    int64
+	Sha256       string
+	StorageKey   string
+	Meta         *string
+	ImportID     string
+	ImportedAt   time.Time
+	IsResume     *bool
+	RecordID     *string
+	PlacedAt     *time.Time
+	DocumentID   *string
+	MadeDocument bool
 }
 
 type JobadderHold struct {
@@ -2170,10 +2171,11 @@ type JobadderNote struct {
 }
 
 type JobadderNotePerson struct {
-	TenantID string
-	NoteID   string
-	PersonID string
-	LiveAt   *time.Time
+	TenantID  string
+	NoteID    string
+	PersonID  string
+	LiveAt    *time.Time
+	LiveNotes []string
 }
 
 type JobadderPerson struct {

@@ -75,26 +75,31 @@ type jobadderDocuments struct{ d *documents.Module }
 // AddCV keeps a file as one of the candidate's CVs (its document id); one
 // the profile has no room for, of a kind HyPlug does not take, too large to
 // upload, or with a virus in it stays on the archive page (""). It came
-// with an import: no paid AI reads it (documents.AddImported).
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv jobadder.CVIn) (string, func(), error) {
+// with an import: no paid AI reads it (documents.AddImported). added is
+// false when they had that very file already.
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv jobadder.CVIn) (string, bool, func(), error) {
 	if int64(len(cv.Data)) > j.d.MaxUploadBytes() {
-		return "", nil, nil
+		return "", false, nil, nil
 	}
-	id, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
+	id, added, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
 		documents.Imported{TextSHA256: cv.Known.TextSHA256, Answers: cv.Known.Answers, Waited: cv.Waited,
 			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}, Over: cv.Over})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {
 		case api.ErrorCodeDOCUMENTLIMIT, api.ErrorCodeFILELIMIT, api.ErrorCodeUNSUPPORTEDMEDIATYPE, api.ErrorCodeFILEINFECTED:
-			return "", undo, nil
+			return "", false, undo, nil
 		default: // any other refusal stops the bring-in
 		}
 	}
 	if err != nil {
-		return "", undo, err
+		return "", false, undo, err
 	}
-	return id, undo, nil
+	return id, added, undo, nil
+}
+
+func (j jobadderDocuments) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
+	return j.d.MoveCVs(ctx, tx, fromID, toID, ids)
 }
 
 func (j jobadderDocuments) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known jobadder.Answered) error {

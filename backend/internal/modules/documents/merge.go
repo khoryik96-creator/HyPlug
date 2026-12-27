@@ -129,3 +129,12 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 	}
 	return "a CV or file that moved was deleted", nil
 }
+
+// MoveCVs moves some of candidate fromID's CVs (those in the Bin too) to
+// toID, in the caller's transaction; one deleted since is passed over.
+func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
+	return withBinnedDocuments(ctx, tx, func() error {
+		_, err := store.New(tx).MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids})
+		return err
+	})
+}

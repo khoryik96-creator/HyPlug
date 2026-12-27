@@ -31,17 +31,59 @@ WHERE f.id IN (SELECT o.id FROM jobadder_file o WHERE o.person_id = @person_id::
     WHERE l.person_id = @person_id::text AND l.live_at IS NULL)
 ORDER BY f.person_id IS NULL, f.file_name, f.id;
 
--- Which of these notes are on a candidate already: one about two of their
--- records is there once, whichever of the two was brought in first.
+-- Which of these notes are on a candidate already, and the notes each is
+-- there: one about two of their records is there once, whichever of the two
+-- was brought in first.
 -- name: JobadderNotesOnCandidate :many
-SELECT DISTINCT l.note_id FROM jobadder_note_person l JOIN jobadder_person p ON p.id = l.person_id
-WHERE p.candidate_id = @candidate_id::text AND l.live_at IS NOT NULL AND l.note_id = ANY(@note_ids::text[]);
+SELECT DISTINCT ON (l.note_id) l.note_id, l.live_notes FROM jobadder_note_person l JOIN jobadder_person p ON p.id = l.person_id
+WHERE p.candidate_id = @candidate_id::text AND l.live_at IS NOT NULL AND l.note_id = ANY(@note_ids::text[])
+ORDER BY l.note_id, cardinality(l.live_notes) DESC;
 
--- The CVs a candidate has from JobAdder's archive (some may be deleted since).
+-- The CVs made for a candidate from JobAdder's archive (some may be deleted
+-- since), and what JobAdder says of each (its date).
 -- name: JobadderDocumentsOfCandidate :many
-SELECT DISTINCT f.document_id::text FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE p.candidate_id = @candidate_id::text AND f.document_id IS NOT NULL;
+SELECT f.document_id::text AS id, f.meta FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id = @candidate_id::text AND f.document_id IS NOT NULL AND f.made_document
+ORDER BY f.id;
 
+-- written: the notes each became on the candidate, by its id. live_at and
+-- placed_at are the clock's, not the transaction's start: one that waited for
+-- a merge to end put them there after it.
 -- name: SetJobadderNotesLive :exec
-UPDATE jobadder_note_person SET live_at = now()
+UPDATE jobadder_note_person SET live_at = clock_timestamp(),
+  live_notes = ARRAY(SELECT jsonb_array_elements_text(@written::jsonb -> note_id))
 WHERE person_id = @person_id AND note_id = ANY(@note_ids::text[]) AND live_at IS NULL;
+
+-- name: SetJobadderResumePlaced :exec
+UPDATE jobadder_file SET placed_at = clock_timestamp(), document_id = sqlc.narg(document_id), made_document = @made_document WHERE id = @id;
+
+-- An undone merge (follow.go): what the records that went back to the
+-- duplicate had given to the candidate kept since the merge.
+
+-- name: JobadderClock :one
+SELECT clock_timestamp()::timestamptz AS at;
+
+-- stays: also about a record of the candidate kept, or on the duplicate from
+-- before the merge.
+-- name: JobadderNotesGivenSince :many
+SELECT l.person_id, l.note_id, l.live_notes, EXISTS (
+    SELECT 1 FROM jobadder_note_person o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.note_id = l.note_id AND o.live_at IS NOT NULL
+      AND (p.candidate_id = @kept_id::text OR (p.id = ANY(@people::text[]) AND o.live_at <= greatest(@since::timestamptz, p.brought_at)))) AS stays
+FROM jobadder_note_person l JOIN jobadder_person r ON r.id = l.person_id
+WHERE l.person_id = ANY(@people::text[]) AND l.live_at > greatest(@since::timestamptz, r.brought_at);
+
+-- moves: made from this file, and of no record of the candidate kept.
+-- name: JobadderResumesGivenSince :many
+SELECT f.id, coalesce(f.document_id, '')::text AS document_id, (f.made_document AND NOT EXISTS (
+    SELECT 1 FROM jobadder_file o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.document_id = f.document_id AND p.candidate_id = @kept_id::text))::boolean AS moves
+FROM jobadder_file f JOIN jobadder_person r ON r.id = f.person_id
+WHERE f.person_id = ANY(@people::text[]) AND f.placed_at > greatest(@since::timestamptz, r.brought_at);
+
+-- Not on them any more: the next import gives them theirs.
+-- name: ForgetJobadderNoteLive :exec
+UPDATE jobadder_note_person SET live_at = NULL, live_notes = '{}' WHERE person_id = @person_id AND note_id = @note_id;
+
+-- name: ForgetJobadderResumesPlaced :exec
+UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false WHERE id = ANY(@ids::text[]);

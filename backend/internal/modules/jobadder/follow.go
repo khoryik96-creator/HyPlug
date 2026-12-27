@@ -1,7 +1,8 @@
 package jobadder
 
 // An archive row brought into HyPlug follows its candidate. A merge moves
-// it to the candidate kept (an undo moves exactly those back), so the
+// it to the candidate kept (an undo moves exactly those back, with the notes
+// and CVs that came from JobAdder for them since), so the
 // archive page and the placements it was in open the live candidate. A
 // candidate deleted for good takes the archive's record of them along
 // (forget.go). A company or contact merged in HyPlug takes along the JobAdder
@@ -13,6 +14,7 @@ package jobadder
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -37,41 +39,105 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 	return err
 }
 
+// mergeMoved is what a merge moved here: the archive rows, and when. What the
+// import gave the candidate kept for them after that goes back with them.
+type mergeMoved struct {
+	People []string  `json:"people"`
+	At     time.Time `json:"at"`
+}
+
+// readMoved reads it; before 1.276.0 it was the rows alone.
+func readMoved(raw json.RawMessage) (m mergeMoved, err error) {
+	if err := json.Unmarshal(raw, &m.People); err == nil {
+		return m, nil
+	}
+	err = json.Unmarshal(raw, &m)
+	return m, err
+}
+
 // MoveCandidateKeeping moves them as MoveCandidate does and says which
 // (candidates.UndoableMover; nil when none).
 func (m *Module) MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, toID string) (json.RawMessage, error) {
-	var moved []string
-	err := asSystem(ctx, tx, func(q *store.Queries) error {
-		var err error
-		moved, err = q.MoveJobadderPeopleToCandidate(ctx, store.MoveJobadderPeopleToCandidateParams{FromID: fromID, ToID: toID})
+	var moved mergeMoved
+	err := asSystem(ctx, tx, func(q *store.Queries) (err error) {
+		if moved.People, err = q.MoveJobadderPeopleToCandidate(ctx, store.MoveJobadderPeopleToCandidateParams{FromID: fromID, ToID: toID}); err != nil {
+			return err
+		}
+		moved.At, err = q.JobadderClock(ctx)
 		return err
 	})
-	if err != nil || len(moved) == 0 {
+	if err != nil || len(moved.People) == 0 {
 		return nil, err
 	}
 	return json.Marshal(moved)
 }
 
 // MoveCandidateBack moves exactly those back to the duplicate (an undone
-// merge), or says what changed since.
-func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID string, moved json.RawMessage) (string, error) {
-	var ids []string
-	if err := json.Unmarshal(moved, &ids); err != nil {
+// merge), with what the import gave the candidate kept for them since, or
+// says what changed since.
+func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID string, raw json.RawMessage) (string, error) {
+	moved, err := readMoved(raw)
+	if err != nil || len(moved.People) == 0 {
 		return "", err
 	}
-	if len(ids) == 0 {
-		return "", nil
-	}
-	var back []string
-	err := asSystem(ctx, tx, func(q *store.Queries) error {
-		var err error
-		back, err = q.MoveJobadderPeopleToCandidate(ctx, store.MoveJobadderPeopleToCandidateParams{FromID: toID, ToID: fromID, OnlyIds: ids})
-		return err
+	changed := false
+	err = asSystem(ctx, tx, func(q *store.Queries) error {
+		back, err := q.MoveJobadderPeopleToCandidate(ctx, store.MoveJobadderPeopleToCandidateParams{FromID: toID, ToID: fromID, OnlyIds: moved.People})
+		if changed = len(back) != len(moved.People); err != nil || changed {
+			return err
+		}
+		return m.service.giveBack(ctx, tx, q, fromID, toID, moved)
 	})
-	if err != nil || len(back) == len(ids) {
+	if err != nil || !changed {
 		return "", err
 	}
 	return "a JobAdder record they were brought in from changed", nil
+}
+
+// giveBack moves the notes and CVs that came from JobAdder for the duplicate
+// since the merge (bring_later.go) from the candidate kept to them. One that
+// is the kept one's too stays, and the next import gives the duplicate
+// theirs, as it does a CV that found no room. A CV that gave its place to one
+// stays in the Bin, to be restored from there.
+func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dupID, keptID string, moved mergeMoved) error {
+	notes, err := q.JobadderNotesGivenSince(ctx, store.JobadderNotesGivenSinceParams{KeptID: keptID, People: moved.People, Since: moved.At})
+	if err != nil {
+		return err
+	}
+	var theirs []string
+	for _, n := range notes {
+		if !n.Stays {
+			theirs = append(theirs, n.LiveNotes...)
+		} else if err := q.ForgetJobadderNoteLive(ctx, store.ForgetJobadderNoteLiveParams{PersonID: n.PersonID, NoteID: n.NoteID}); err != nil {
+			return err
+		}
+	}
+	if len(theirs) > 0 {
+		if err := s.deps.Notes.MoveNotes(ctx, tx, keptID, dupID, theirs); err != nil {
+			return err
+		}
+	}
+	files, err := q.JobadderResumesGivenSince(ctx, store.JobadderResumesGivenSinceParams{KeptID: keptID, People: moved.People, Since: moved.At})
+	if err != nil {
+		return err
+	}
+	var cvs, again []string
+	for _, f := range files {
+		if f.Moves {
+			cvs = append(cvs, f.DocumentID)
+		} else {
+			again = append(again, f.ID)
+		}
+	}
+	if len(cvs) > 0 {
+		if err := s.deps.Documents.MoveCVs(ctx, tx, keptID, dupID, cvs); err != nil {
+			return err
+		}
+	}
+	if len(again) == 0 {
+		return nil
+	}
+	return q.ForgetJobadderResumesPlaced(ctx, again)
 }
 
 // MoveCompany makes the JobAdder companies that were a merged duplicate the

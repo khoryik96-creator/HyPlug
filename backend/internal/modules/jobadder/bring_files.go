@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -27,6 +28,7 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		return err
 	}
 	for _, r := range records {
+		r.wrote = map[string][]string{}
 		attached := map[string]int{}
 		for _, f := range r.files {
 			if f.NoteID != nil {
@@ -34,24 +36,30 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 			}
 		}
 		for _, n := range slices.Backward(r.notes) { // oldest first, as they were written
-			if written[n.ID] {
-				continue
-			}
-			written[n.ID] = true
-			for part, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: n.NotedAt}, attached[n.ID]) {
-				if _, err := s.deps.Notes.ImportNote(ctx, tx, p, "candidate", candidateID, body, "jobadder", PartWritten(n.NotedAt, part)); err != nil {
-					return err
+			ids, there := written[n.ID]
+			if !there {
+				for part, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: n.NotedAt}, attached[n.ID]) {
+					id, err := s.deps.Notes.ImportNote(ctx, tx, p, "candidate", candidateID, body, "jobadder", PartWritten(n.NotedAt, part))
+					if err != nil {
+						return err
+					}
+					ids = append(ids, id)
 				}
+				written[n.ID] = ids
+				r.notesAdded++
 			}
-			r.notesAdded++
+			if len(ids) > 0 {
+				r.wrote[n.ID] = ids
+			}
 		}
 	}
 	return nil
 }
 
-// notesOn are the records' notes that are on the candidate already.
-func notesOn(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, records []*record) (map[string]bool, error) {
-	on := map[string]bool{}
+// notesOn are the records' notes that are on the candidate already, each with
+// the notes it is there (none known for one brought in before 1.276.0).
+func notesOn(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, records []*record) (map[string][]string, error) {
+	on := map[string][]string{}
 	var ids []string
 	for _, r := range records {
 		ids = append(ids, r.noteIDs()...)
@@ -61,8 +69,8 @@ func notesOn(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, recor
 	}
 	return on, database.AsSystem(ctx, tx, tenantID, func() error {
 		there, err := store.New(tx).JobadderNotesOnCandidate(ctx, store.JobadderNotesOnCandidateParams{CandidateID: candidateID, NoteIds: ids})
-		for _, id := range there {
-			on[id] = true
+		for _, n := range there {
+			on[n.NoteID] = n.LiveNotes
 		}
 		return err
 	})
@@ -77,7 +85,7 @@ func (r *record) noteIDs() []string {
 }
 
 // given marks what the records had for their candidate as given: their notes,
-// and the files offered to the profile with the CV each became. What comes
+// with those each became, and the files offered to the profile with the CV each became. What comes
 // later is not marked, and is given by the import that brings it
 // (bring_later.go).
 func given(ctx context.Context, tx pgx.Tx, tenantID string, records []*record) error {
@@ -85,12 +93,16 @@ func given(ctx context.Context, tx pgx.Tx, tenantID string, records []*record) e
 		q := store.New(tx)
 		for _, r := range records {
 			if ids := r.noteIDs(); len(ids) > 0 {
-				if err := q.SetJobadderNotesLive(ctx, store.SetJobadderNotesLiveParams{PersonID: r.ID, NoteIds: ids}); err != nil {
+				written, err := json.Marshal(r.wrote)
+				if err != nil {
+					return err
+				}
+				if err := q.SetJobadderNotesLive(ctx, store.SetJobadderNotesLiveParams{PersonID: r.ID, NoteIds: ids, Written: written}); err != nil {
 					return err
 				}
 			}
 			for _, id := range r.offered {
-				if err := q.SetJobadderFilePlaced(ctx, store.SetJobadderFilePlacedParams{ID: id, DocumentID: opt(r.docs[id])}); err != nil {
+				if err := q.SetJobadderResumePlaced(ctx, store.SetJobadderResumePlacedParams{ID: id, DocumentID: opt(r.docs[id]), MadeDocument: r.made[id]}); err != nil {
 					return err
 				}
 			}
@@ -103,11 +115,40 @@ func given(ctx context.Context, tx pgx.Tx, tenantID string, records []*record) e
 type cvsHow struct {
 	waited bool // CVIn's
 	// later: they are in HyPlug already (bring_later.go), and over are the
-	// CVs they have from the archive (CVIn's). A file gone from the file
+	// CVs the archive made for them (CVIn's). A file gone from the file
 	// store is then passed over: it would keep the others from them for good.
 	later bool
-	over  []string
+	over  []madeCV
 	dry   bool // counts what would come (its files are not in the file store)
+}
+
+// madeCV is a CV the archive made for someone, by its date in JobAdder.
+type madeCV struct {
+	id string
+	at *time.Time
+}
+
+// older are those of them that are older in JobAdder than one dated at, the
+// oldest first (those of no date before all): none when it has no date to
+// tell by.
+func older(cvs []madeCV, at *time.Time) []string {
+	if at == nil {
+		return nil
+	}
+	first := time.Time{}
+	when := func(c madeCV) time.Time {
+		if c.at == nil {
+			return first
+		}
+		return *c.at
+	}
+	before := slices.DeleteFunc(slices.Clone(cvs), func(c madeCV) bool { return !when(c).Before(*at) })
+	slices.SortStableFunc(before, func(a, b madeCV) int { return when(a).Compare(when(b)) })
+	var ids []string
+	for _, c := range before {
+		ids = append(ids, c.id)
+	}
+	return ids
 }
 
 // ownFile is a file of one of the person's records.
@@ -128,7 +169,7 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	var own []ownFile
 	var listed []ResumeFile
 	for _, r := range records {
-		r.docs = map[string]string{}
+		r.docs, r.made = map[string]string{}, map[string]bool{}
 		for _, f := range r.files {
 			if f.NoteID != nil {
 				continue // a note's: stays with the note, on the archive page
@@ -142,7 +183,6 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		}
 	}
 	behind := "" // the last one added: the next is older
-	added := slices.Clone(how.over)
 	for _, i := range NewestFirst(listed) {
 		f, r := own[i], own[i].of
 		r.offered = append(r.offered, f.ID)
@@ -158,11 +198,12 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if err != nil {
 			return err
 		}
-		cv := CVIn{FileName: f.FileName, Data: data, Dated: FileDate(listed[i].Meta), Behind: behind, Waited: how.waited, Over: how.over}
+		dated := FileDate(listed[i].Meta)
+		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Behind: behind, Waited: how.waited, Over: older(how.over, dated)}
 		if f.ID == r.answered.FileID {
 			cv.Known = Answered{TextSHA256: r.answered.TextSha256, Answers: r.answered.AiAnswers}
 		}
-		doc, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, cv)
+		doc, added, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, cv)
 		if u != nil {
 			*undo = append(*undo, u)
 		}
@@ -174,8 +215,8 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 			continue
 		}
 		r.filesLeft, r.docs[f.ID] = r.filesLeft-1, doc
-		if !slices.Contains(added, doc) { // the same file twice is one CV, where it was added first
-			behind, added = doc, append(added, doc)
+		if added { // one they had already (the same file twice, or someone uploaded it) stays where it is
+			behind, r.made[f.ID] = doc, true
 			r.filesAdded++
 		}
 		if f.ID == r.answered.FileID {

@@ -8,12 +8,15 @@ package jobadder
 // into HyPlug copies them; a new CV takes its place among theirs by its date
 // in JobAdder, and on a full profile the place of their oldest CV from
 // JobAdder, which goes to the Bin (never one a person added, nor their main
-// CV). It updates the profile once read, as one uploaded does. What changes in
+// CV). An undone merge takes what came for the duplicate meanwhile back to
+// them (follow.go). It updates the profile once read, as one uploaded does. What changes in
 // JobAdder's own fields (a phone, a title), or in a note copied before, is not
 // passed on: once they are here, that is HyPlug's own.
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -78,62 +81,76 @@ func (c *LaterCounts) add(d LaterCounts) {
 	c.CVsLeft, c.InBin, c.Failed = c.CVsLeft+d.CVsLeft, c.InBin+d.InBin, c.Failed+d.Failed
 }
 
-// giveMore gives one candidate the notes and résumés that came since.
+// giveMore gives one candidate the notes and résumés that came since. A dry
+// run counts them and puts everything back at once: its one transaction would
+// else hold each of them, and keep them from being merged, until it ends.
 func (im *importer) giveMore(ctx context.Context, candidateID string) (did LaterCounts, err error) {
 	var undo []func()
 	saving := false // all is written, the transaction is ending
-	err = im.write(ctx, func(tx pgx.Tx) error {
-		did = LaterCounts{}
-		if err := audit.NoWebhooks(ctx, tx); err != nil {
+	err = im.write(ctx, func(tx pgx.Tx) (err error) {
+		if did, err = im.give(ctx, tx, candidateID, &undo); err != nil {
 			return err
 		}
-		there, err := im.s.deps.Candidates.HoldMerging(ctx, tx, candidateID)
-		if err != nil {
-			return err
-		}
-		if !there {
-			did.InBin = 1
-			return nil
-		}
-		records, over, err := laterOf(ctx, store.New(tx), candidateID)
-		if err != nil {
-			return err
-		}
-		by, err := im.broughtBy(ctx, tx, records)
-		if err != nil {
-			return err
-		}
-		if err := im.s.bringNotes(ctx, tx, by, candidateID, records); err != nil {
-			return err
-		}
-		if err := im.s.bringFiles(ctx, tx, im.who, candidateID, records, cvsHow{later: true, over: over, dry: im.dry != nil}, &undo); err != nil {
-			return err
-		}
-		if err := given(ctx, tx, im.who.TenantID, records); err != nil {
-			return err
-		}
-		for _, r := range records {
-			did.Notes, did.CVs, did.CVsLeft = did.Notes+r.notesAdded, did.CVs+r.filesAdded, did.CVsLeft+r.resumesLeft
-			if r.notesAdded+r.filesAdded+r.resumesLeft == 0 {
-				continue
-			}
-			if err := im.s.audit(ctx, tx, "jobadder.brought_more", "jobadder_person", r.ID, map[string]any{
-				"candidateId": candidateID, "notesAdded": r.notesAdded, "filesAdded": r.filesAdded, "resumesLeft": r.resumesLeft}); err != nil {
-				return err
-			}
-		}
-		if did.Notes+did.CVs > 0 {
-			did.People = 1
+		if im.dry != nil {
+			return errDry
 		}
 		saving = true
 		return nil
 	})
+	if errors.Is(err, errDry) {
+		return did, nil
+	}
 	if err != nil && !saving { // as Bring: a connection lost while saving may have saved it all the same
 		for _, u := range undo {
 			u()
 		}
 	}
 	return did, err
+}
+
+// give is giveMore's work, in its transaction.
+func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, undo *[]func()) (did LaterCounts, err error) {
+	if err := audit.NoWebhooks(ctx, tx); err != nil {
+		return did, err
+	}
+	there, err := im.s.deps.Candidates.HoldMerging(ctx, tx, candidateID)
+	if err != nil {
+		return did, err
+	}
+	if !there {
+		return LaterCounts{InBin: 1}, nil
+	}
+	records, over, err := laterOf(ctx, store.New(tx), candidateID)
+	if err != nil {
+		return did, err
+	}
+	by, err := im.broughtBy(ctx, tx, records)
+	if err != nil {
+		return did, err
+	}
+	if err := im.s.bringNotes(ctx, tx, by, candidateID, records); err != nil {
+		return did, err
+	}
+	if err := im.s.bringFiles(ctx, tx, im.who, candidateID, records, cvsHow{later: true, over: over, dry: im.dry != nil}, undo); err != nil {
+		return did, err
+	}
+	if err := given(ctx, tx, im.who.TenantID, records); err != nil {
+		return did, err
+	}
+	for _, r := range records {
+		did.Notes, did.CVs, did.CVsLeft = did.Notes+r.notesAdded, did.CVs+r.filesAdded, did.CVsLeft+r.resumesLeft
+		if r.notesAdded+r.filesAdded+r.resumesLeft == 0 {
+			continue
+		}
+		if err := im.s.audit(ctx, tx, "jobadder.brought_more", "jobadder_person", r.ID, map[string]any{
+			"candidateId": candidateID, "notesAdded": r.notesAdded, "filesAdded": r.filesAdded, "resumesLeft": r.resumesLeft}); err != nil {
+			return did, err
+		}
+	}
+	if did.Notes+did.CVs > 0 {
+		did.People = 1
+	}
+	return did, nil
 }
 
 // broughtBy is the import working for whoever brought them in: their notes
@@ -158,8 +175,8 @@ func (im *importer) broughtBy(ctx context.Context, tx pgx.Tx, records []*record)
 }
 
 // laterOf are a candidate's JobAdder records, held, each with only what came
-// since, and the CVs they have from the archive already.
-func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records []*record, over []string, err error) {
+// since, and the CVs the archive made for them already.
+func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records []*record, over []madeCV, err error) {
 	people, err := q.LockJobadderPeopleOfCandidate(ctx, candidateID)
 	if err != nil {
 		return nil, nil, err
@@ -182,6 +199,13 @@ func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records
 		}
 		records = append(records, r)
 	}
-	over, err = q.JobadderDocumentsOfCandidate(ctx, candidateID)
+	made, err := q.JobadderDocumentsOfCandidate(ctx, candidateID)
+	for _, d := range made {
+		cv := madeCV{id: d.ID}
+		if d.Meta != nil {
+			cv.at = FileDate(json.RawMessage(*d.Meta))
+		}
+		over = append(over, cv)
+	}
 	return records, over, err
 }

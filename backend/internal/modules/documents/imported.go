@@ -34,13 +34,18 @@ type Imported struct {
 	TextSHA256 string
 	Answers    []byte
 	Waited     bool
-	Place      *Place   // one of an archive's; nil: added now
-	Over       []string // the candidate's CVs from the same archive: a full profile gives the oldest one's place to this newer one (makeRoom)
+	Place      *Place // one of an archive's; nil: added now
+	// Over are the candidate's CVs from the same archive that are older than
+	// this one there, the oldest first: it comes in front of them all, and on
+	// a full profile in the place of the oldest (makeRoom).
+	Over []string
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
-// has there (At; nil: behind them all), and behind the one of theirs added
-// just before it (Behind, a document). Their newest CV is what search, the
+// has there (At; nil: behind them all), in front of those that are older there
+// (Imported.Over: before 1.262.0 an archive's CVs were dated the day they were
+// brought in), and behind the one of theirs added just before it (Behind, a
+// document). Their newest CV is what search, the
 // AI and the page open, so an old one brought in never passes for it.
 type Place struct {
 	At     *time.Time
@@ -53,16 +58,15 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 		id, err = q.NewDocumentID(ctx)
 		return id, nil, err
 	}
-	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind})
+	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind, Over: i.Over})
 	return placed.ID, &placed.CreatedAt, err
 }
 
 // makeRoom is the CV that goes to the Bin for this one, as one a person
 // replaces does: on a profile with no room for another, the oldest of those
-// from the same archive that is older than this one. None without a date to
-// tell by, or when all of theirs are newer: this one then stays out.
+// it may take the place of (Over). With none, this one stays out.
 func (i *Imported) makeRoom(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
-	if i == nil || len(i.Over) == 0 || i.Place == nil || i.Place.At == nil {
+	if i == nil || len(i.Over) == 0 {
 		return nil, nil
 	}
 	q := store.New(tx)
@@ -73,7 +77,7 @@ func (i *Imported) makeRoom(ctx context.Context, tx pgx.Tx, candidateID string) 
 	if err != nil || len(own) < originalLimit {
 		return nil, err
 	}
-	id, err := q.OldestArchivedCV(ctx, store.OldestArchivedCVParams{CandidateID: candidateID, Over: i.Over, At: *i.Place.At})
+	id, err := q.OldestArchivedCV(ctx, store.OldestArchivedCVParams{CandidateID: candidateID, Over: i.Over})
 	if database.IsNoRows(err) {
 		return nil, nil
 	}
@@ -193,9 +197,18 @@ func (s *Service) cvChanged(ctx context.Context, tx pgx.Tx, tenantID string, row
 	return nil
 }
 
-// AddImported is AddFileAs for a CV that came with an import.
-func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, known Imported) (documentID string, undo func(), err error) {
-	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
+// AddImported is AddFileAs for a CV that came with an import. added is false
+// when the candidate had that very file already: documentID is that one. One
+// refused (no room, a virus in it) changes nothing, though the caller's
+// transaction goes on: the CV it was to take the place of stays.
+func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, known Imported) (documentID string, added bool, undo func(), err error) {
+	undo = func() {}
+	err = pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error { // a savepoint
+		var err error
+		documentID, added, undo, err = m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
+		return err
+	})
+	return documentID, added, undo, err
 }
 
 // ImportedWaiting is how many CVs that came with an import have still to be

@@ -114,19 +114,23 @@ type Users interface {
 // Notes writes a note copied from JobAdder in the caller's transaction (the
 // notes module): a plain note marked as from JobAdder, dated as JobAdder
 // dated it (writtenAt; today when nil), never counted as anyone's activity.
+// MoveNotes moves some of a candidate's notes to another (an undone merge).
 type Notes interface {
+	MoveNotes(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error
 	ImportNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, body, from string, writtenAt *time.Time) (string, error)
 }
 
 // Documents keeps a CV for a candidate in the caller's transaction (the
 // documents module): documentID is "" when the profile has no room for it
-// or HyPlug does not take its kind; undo removes a file kept, if the
-// transaction rolls back. The free rules alone read it (1.254.15). GiveAnswers
+// or HyPlug does not take its kind, and added false when they had that very
+// file already (documentID is theirs); undo removes a file kept, if the
+// transaction rolls back. MoveCVs moves some of theirs, as MoveNotes. The free rules alone read it (1.254.15). GiveAnswers
 // is for what the paid AI answers after they were brought in: that CV is read
 // again with it, and nothing is asked anew. ImportedWaiting is how many
 // imported CVs the free rules have still to read.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (documentID string, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (documentID string, added bool, undo func(), err error)
+	MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
 }
@@ -144,9 +148,10 @@ type CVIn struct {
 	// Waited: its person was brought in on their own, so someone waits for
 	// it: it is read with people's own work, not after the rest of the import.
 	Waited bool
-	// Over are the candidate's CVs from the archive already, for one that came
-	// after they were brought in: on a full profile the oldest of them goes
-	// to the Bin for it, when that one is older (none: it is left out).
+	// Over are the CVs the archive made for them that are older than this one
+	// in JobAdder, the oldest first, for one that came after they were brought
+	// in: it comes in front of them, and on a full profile the oldest goes to
+	// the Bin for it (none: it is left out).
 	Over []string
 }
 

@@ -6,11 +6,15 @@ SELECT new_id('doc')::text AS id;
 -- A CV from an archive, put among the candidate's by the date it has there
 -- (at; none: behind them all), and behind the one added just before it: an old
 -- CV never passes for their newest. Its id is made from that date too, as
--- which is the newest is asked by either.
+-- which is the newest is asked by either. Those that are older there (over)
+-- are behind it whatever they are dated here (a minute: their ids were made as
+-- each was added, a little after their created_at).
 -- name: PlaceArchivedDocument :one
 SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
 FROM (SELECT least(now(),
-  coalesce(sqlc.narg(at)::timestamptz, (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id), now()),
+  coalesce(greatest(sqlc.narg(at)::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
+      WHERE d.candidate_id = @candidate_id AND d.id = ANY(@over::text[]) AND d.created_at >= sqlc.narg(at)::timestamptz)),
+    (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id), now()),
   (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = @behind::text)) AS at) m;
 
 -- name: InsertDocument :one
@@ -337,14 +341,13 @@ SELECT pg_advisory_xact_lock(hashtextextended(app_current_tenant() || ':candidat
 SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source <> 'reference'
   AND (source = 'formatted') = @formatted::boolean;
 
--- The oldest of an archive's CVs on a full profile that a newer one from there
--- (at: its date) may take the place of; never their main CV, nor one a person
--- added (Imported.Over).
+-- The first of an archive's CVs on a full profile that a newer one from there
+-- may take the place of (over: the oldest there first); never their main CV.
 -- name: OldestArchivedCV :one
 SELECT id FROM document
 WHERE candidate_id = @candidate_id AND id = ANY(@over::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
-  AND imported AND NOT is_main AND created_at < @at::timestamptz
-ORDER BY created_at, id LIMIT 1;
+  AND imported AND NOT is_main
+ORDER BY array_position(@over::text[], id) LIMIT 1;
 
 -- How many files a candidate keeps now (all of them, those the caller may not see too).
 -- name: CandidateFileCount :one

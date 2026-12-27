@@ -77,29 +77,30 @@ func (m *Module) SameCV(ctx context.Context, tx pgx.Tx, data []byte) (candidateI
 }
 
 func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte) (documentID string, undo func(), err error) {
-	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, nil)
+	documentID, _, undo, err = m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, nil)
+	return documentID, undo, err
 }
 
-func (m *Module) addFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, imported *Imported) (documentID string, undo func(), err error) {
+func (m *Module) addFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, imported *Imported) (documentID string, added bool, undo func(), err error) {
 	contentType, ok := DetectContentType(fileName, data)
 	if !ok {
-		return "", func() {}, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Upload "+filekind.Accepted+".")
+		return "", false, func() {}, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Upload "+filekind.Accepted+".")
 	}
 	// The candidate has this exact file already (e.g. applying again with
 	// the same CV): it is theirs once, and that one is used.
 	same, err := m.service.sameContent(ctx, tx, &candidateID, data)
 	if err != nil {
-		return "", func() {}, err
+		return "", false, func() {}, err
 	}
 	if same != nil {
 		if imported != nil { // what the AI answered about it elsewhere is not paid for again here
 			err = m.service.giveAnswers(ctx, tx, tenantID, same.DocumentID, *imported)
 		}
-		return same.DocumentID, func() {}, err
+		return same.DocumentID, false, func() {}, err
 	}
 	replace, err := imported.makeRoom(ctx, tx, candidateID)
 	if err != nil {
-		return "", func() {}, err
+		return "", false, func() {}, err
 	}
 	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, replace, imported)
 	undo = func() {
@@ -107,7 +108,7 @@ func (m *Module) addFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 			_ = m.service.files.Delete(key)
 		}
 	}
-	return doc.ID, undo, err
+	return doc.ID, true, undo, err
 }
 
 // AddFormatted stores a formatted CV made by the app (a .docx) for a

@@ -2,18 +2,25 @@
 --
 -- jobadder_note_person.live_at: when the note was put on the candidate this
 --   person became. NULL on someone brought in: the note came since, and the
---   next import puts it there.
+--   next import puts it there. live_notes: the notes it is there (none for
+--   one put there before this: not known).
 -- jobadder_file.placed_at, document_id (00362, so far a company's files):
 --   also a résumé of someone brought in: when it was offered to their
 --   profile, and the CV it became there (NULL: no room, or not taken).
+-- jobadder_file.made_document: that CV was made from this file (false: the
+--   candidate had that very file already, from someone in HyPlug say): only
+--   such a one gives its place to a newer one from JobAdder.
 --
 -- Everyone brought in before this has what the archive held of them then. A
 -- note's id says when it was first kept (imported_at moves when it changes).
+-- A CV was made when they were brought in when the log says so: at the very
+-- moment (now(), the transaction's) of brought_at.
 --
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
-ALTER TABLE jobadder_note_person ADD COLUMN live_at timestamptz;
+ALTER TABLE jobadder_note_person ADD COLUMN live_at timestamptz, ADD COLUMN live_notes text[] NOT NULL DEFAULT '{}';
+ALTER TABLE jobadder_file ADD COLUMN made_document boolean NOT NULL DEFAULT false;
 
 UPDATE jobadder_note_person l SET live_at = p.brought_at
 FROM jobadder_person p
@@ -28,6 +35,13 @@ FROM jobadder_person p
 WHERE p.tenant_id = f.tenant_id AND p.id = f.person_id AND p.candidate_id IS NOT NULL
   AND f.is_resume AND f.imported_at <= p.brought_at;
 
+UPDATE jobadder_file f SET made_document = true
+FROM jobadder_person p
+WHERE p.tenant_id = f.tenant_id AND p.id = f.person_id AND f.document_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM audit_log a WHERE a.tenant_id = f.tenant_id AND a.entity_type = 'document' AND a.entity_id = f.document_id
+    AND a.action = 'document.uploaded' AND a.created_at = p.brought_at);
+
 -- +goose Down
 UPDATE jobadder_file SET document_id = NULL, placed_at = NULL WHERE person_id IS NOT NULL;
-ALTER TABLE jobadder_note_person DROP COLUMN IF EXISTS live_at;
+ALTER TABLE jobadder_file DROP COLUMN IF EXISTS made_document;
+ALTER TABLE jobadder_note_person DROP COLUMN IF EXISTS live_notes, DROP COLUMN IF EXISTS live_at;

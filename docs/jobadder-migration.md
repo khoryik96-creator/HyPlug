@@ -135,19 +135,23 @@ recruiter uploaded.
 while it moves over, so each import also gives people already in HyPlug what
 the archive has of them since: right after the files, whether or not the rest
 is held. What was given is marked, a note per person
-(`jobadder_note_person.live_at`) and a résumé by itself
-(`jobadder_file.placed_at`, with the CV it became), so it is given once,
+(`jobadder_note_person.live_at`, with the notes it became) and a résumé by
+itself (`jobadder_file.placed_at`, with the CV it became), so it is given once,
 and an import that stopped half way, or someone who was in the Bin meanwhile,
 is caught up by the next. Each candidate is a transaction of their own that
-waits for a merge of them, and one that fails keeps only theirs for the next
-import. Notes are copied as Bring into HyPlug copies them, by whoever brought
+waits for a merge of them (bringing in another record of theirs waits for it
+likewise), and one that fails keeps only theirs for the next import. Notes are copied as Bring into HyPlug copies them, by whoever brought
 the person in (the audit log says the import, `jobadder.brought_more`); a note
 about two records of one candidate once. A new CV takes its place by its date
-in JobAdder. On a full profile it takes the place of the oldest CV from
-JobAdder that is older than it, which goes to the Bin and stays on the
-JobAdder page; never of one a person added, nor the main CV. When there is
+in JobAdder, in front of those the archive made that are older there (before
+1.262.0 these were dated the day they were brought in). On a full profile it
+takes the place of the oldest of them, which goes to the Bin and stays on the
+JobAdder page; never of one a person added, also when JobAdder has the same
+file (`made_document` tells them apart), nor the main CV. When there is
 none, it has no date or HyPlug does not take it, it stays on the JobAdder page
-and is counted. A newer CV updates the profile once it is read, as one uploaded
+and is counted, and no CV gives its place. Undoing a merge takes what came for
+the duplicate since the merge back to them; a note or file that is also the
+other's stays there, and the next import gives the duplicate theirs. A newer CV updates the profile once it is read, as one uploaded
 does. No webhook is told of what the import wrote and no paid AI reads the
 CVs. What changed in JobAdder's own fields (a phone, a title), a note copied
 before and changed there since, files that are not CVs and notes' own files

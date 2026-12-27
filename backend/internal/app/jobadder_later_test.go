@@ -316,11 +316,18 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 			VALUES ($1, $2, $3, $2, 'application/pdf', 1, `+sum+` || $4::text, 'k/' || $2, $5, $6, $7::timestamptz)`, tenant, name, brought, digit, meta, run, at)
 	}
 	file("cv", "1", "2026-05-01T00:00:00Z", `{"type":"Resume"}`)
+	file("dropped", "5", "2026-05-01T00:00:00Z", `{"type":"Resume"}`)
 	file("too many", "2", "2026-05-01T00:00:00Z", `{"type":"Resume"}`)
 	file("letter", "3", "2026-05-01T00:00:00Z", `{"type":"CoverLetter"}`)
 	file("new cv", "4", "2026-07-01T00:00:00Z", `{"type":"Resume"}`)
-	document := insert(`INSERT INTO document (tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported)
-		VALUES ($1, $2, 'original', 'cv', 'application/pdf', 1, `+sum+` || '1', 'k/doc', 'system', true)`, tenant, candidate)
+	cv := func(name, digit, uploaded string) string {
+		id := insert(`INSERT INTO document (tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported)
+			VALUES ($1, $2, 'original', $3, 'application/pdf', 1, `+sum+` || $4::text, 'k/doc/' || $3, 'system', true)`, tenant, candidate, name, digit)
+		insert(`INSERT INTO audit_log (tenant_id, actor_id, action, entity_type, entity_id, created_at) VALUES ($1, 'system', 'document.uploaded', 'document', $2, $3::timestamptz)`, tenant, id, uploaded)
+		return id
+	}
+	document := cv("cv", "1", "2026-06-01T00:00:00Z")    // made as she was brought in
+	theirs := cv("dropped", "5", "2026-04-01T00:00:00Z") // on Import profiles, before
 
 	_, err = migrations.UpTo(ctx, version)
 	require.NoError(t, err)
@@ -331,5 +338,6 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 	}
 	assert.Equal(t, before+" "+brought, text(`SELECT string_agg(note_id || ' ' || person_id, ', ') FROM jobadder_note_person WHERE live_at IS NOT NULL`))
 	assert.Equal(t, since, text(`SELECT string_agg(note_id, ', ') FROM jobadder_note_person WHERE live_at IS NULL AND person_id = '`+brought+`'`))
-	assert.Equal(t, "cv "+document+", too many none", text(`SELECT string_agg(file_name || ' ' || coalesce(document_id, 'none'), ', ' ORDER BY file_name) FROM jobadder_file WHERE placed_at IS NOT NULL`))
+	assert.Equal(t, "cv "+document+", dropped "+theirs+", too many none", text(`SELECT string_agg(file_name || ' ' || coalesce(document_id, 'none'), ', ' ORDER BY file_name) FROM jobadder_file WHERE placed_at IS NOT NULL`))
+	assert.Equal(t, "cv", text(`SELECT string_agg(file_name, ', ') FROM jobadder_file WHERE made_document`), "only what the archive made gives its place to a newer one")
 }

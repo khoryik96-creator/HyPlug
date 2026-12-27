@@ -1760,21 +1760,19 @@ func (q *Queries) NewestCVTexts(ctx context.Context, candidateIds []string) ([]N
 const oldestArchivedCV = `-- name: OldestArchivedCV :one
 SELECT id FROM document
 WHERE candidate_id = $1 AND id = ANY($2::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
-  AND imported AND NOT is_main AND created_at < $3::timestamptz
-ORDER BY created_at, id LIMIT 1
+  AND imported AND NOT is_main
+ORDER BY array_position($2::text[], id) LIMIT 1
 `
 
 type OldestArchivedCVParams struct {
 	CandidateID string
 	Over        []string
-	At          time.Time
 }
 
-// The oldest of an archive's CVs on a full profile that a newer one from there
-// (at: its date) may take the place of; never their main CV, nor one a person
-// added (Imported.Over).
+// The first of an archive's CVs on a full profile that a newer one from there
+// may take the place of (over: the oldest there first); never their main CV.
 func (q *Queries) OldestArchivedCV(ctx context.Context, arg OldestArchivedCVParams) (string, error) {
-	row := q.db.QueryRow(ctx, oldestArchivedCV, arg.CandidateID, arg.Over, arg.At)
+	row := q.db.QueryRow(ctx, oldestArchivedCV, arg.CandidateID, arg.Over)
 	var id string
 	err := row.Scan(&id)
 	return id, err
@@ -1818,13 +1816,16 @@ func (q *Queries) ParsedCVsOf(ctx context.Context, candidateID string) ([]Parsed
 const placeArchivedDocument = `-- name: PlaceArchivedDocument :one
 SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
 FROM (SELECT least(now(),
-  coalesce($1::timestamptz, (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = $2), now()),
-  (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = $3::text)) AS at) m
+  coalesce(greatest($1::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
+      WHERE d.candidate_id = $2 AND d.id = ANY($3::text[]) AND d.created_at >= $1::timestamptz)),
+    (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = $2), now()),
+  (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = $4::text)) AS at) m
 `
 
 type PlaceArchivedDocumentParams struct {
 	At          *time.Time
 	CandidateID string
+	Over        []string
 	Behind      string
 }
 
@@ -1836,9 +1837,16 @@ type PlaceArchivedDocumentRow struct {
 // A CV from an archive, put among the candidate's by the date it has there
 // (at; none: behind them all), and behind the one added just before it: an old
 // CV never passes for their newest. Its id is made from that date too, as
-// which is the newest is asked by either.
+// which is the newest is asked by either. Those that are older there (over)
+// are behind it whatever they are dated here (a minute: their ids were made as
+// each was added, a little after their created_at).
 func (q *Queries) PlaceArchivedDocument(ctx context.Context, arg PlaceArchivedDocumentParams) (PlaceArchivedDocumentRow, error) {
-	row := q.db.QueryRow(ctx, placeArchivedDocument, arg.At, arg.CandidateID, arg.Behind)
+	row := q.db.QueryRow(ctx, placeArchivedDocument,
+		arg.At,
+		arg.CandidateID,
+		arg.Over,
+		arg.Behind,
+	)
 	var i PlaceArchivedDocumentRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
 	return i, err
