@@ -78,3 +78,20 @@ func TestReports(t *testing.T) {
 	assert.Equal(t, []string{"from"}, fieldNames(t, res.Error()))
 	assert.Empty(t, a.report(testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token, "").Sources, "another company sees nothing")
 }
+
+// Every application of the period counts, not the first 20,000: an agency's
+// years come over from JobAdder at once (1.285.0).
+func TestReportsCountEveryApplication(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter]
+	company := a.createCompany(recruiter.Token, map[string]any{"name": "Contoh Berhad"})
+	job := a.createJob(recruiter.Token, map[string]any{"companyId": company.Id, "title": "Accountant"})
+	_, err := testutil.Current.Admin.Exec(t.Context(), `
+		WITH c AS (INSERT INTO candidate (tenant_id, first_name, created_by) SELECT $1, 'Person ' || g, $2 FROM generate_series(1, 20050) g RETURNING id),
+		     a AS (INSERT INTO application (tenant_id, job_order_id, candidate_id, stage, created_by) SELECT $1, $3, id, 'applied', $2 FROM c RETURNING id)
+		INSERT INTO application_stage_change (tenant_id, application_id, to_stage, changed_by) SELECT $1, id, 'applied', $2 FROM a`, tenant.ID, recruiter.ID, job.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 20050, a.report(recruiter.Token, "").Funnel[0].Reached)
+}

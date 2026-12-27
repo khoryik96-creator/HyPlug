@@ -14,7 +14,7 @@ import { IconButton, PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { type Picked, SearchPicker } from "./SearchPicker";
 import { CHANNEL, STAGE } from "../labels";
-import { daysInStage, MoveMenu, offerChip, timeInStage, type Upcoming, waitTone, when } from "./ApplicationCard";
+import { daysInStage, MoveMenu, offerChip, timeInStage, type Upcoming, waits, waitTone, when } from "./ApplicationCard";
 import { FitBadge, type Match } from "./Fit";
 import { Initials } from "./Initials";
 import { RejectButton } from "./RejectNow";
@@ -34,8 +34,8 @@ export const NEXT: Partial<Record<Stage, { stage: Stage; label: string }>> = {
   offer: { stage: "placed", label: "Placed" },
 };
 
-/** Waited long in their stage: 7 days or more (not once placed). */
-const waiting = (a: Application, now: number) => a.stage !== "placed" && daysInStage(a, now) >= 7;
+/** Waited long in their stage: 7 days or more. */
+const waiting = (a: Application, now: number) => waits(a) && daysInStage(a, now) >= 7;
 /** The longest waiting first. */
 export const longestFirst = (now: number) => (a: Application, b: Application) => daysInStage(b, now) - daysInStage(a, now);
 

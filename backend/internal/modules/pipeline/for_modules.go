@@ -234,9 +234,12 @@ type Fact struct {
 }
 
 // Facts returns the applications created in [from, to), in the caller's
-// transaction.
+// transaction (ErrTooManyMoves over MaxReportMoves of them).
 func (m *Module) Facts(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Fact, error) {
 	rows, err := store.New(tx).ApplicationFacts(ctx, store.ApplicationFactsParams{FromTime: from, ToTime: to})
+	if err == nil && len(rows) >= MaxReportMoves {
+		return nil, ErrTooManyMoves
+	}
 	out := make([]Fact, len(rows))
 	for i, r := range rows {
 		out[i] = Fact{ID: r.ID, JobID: r.JobOrderID, CandidateID: r.CandidateID, Channel: r.Channel, CreatedAt: r.CreatedAt, Stages: r.Stages, Categories: r.Categories}
@@ -254,6 +257,9 @@ type PlacedFact struct {
 // caller's transaction.
 func (m *Module) FirstPlaced(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]PlacedFact, error) {
 	rows, err := store.New(tx).FirstPlacedBetween(ctx, store.FirstPlacedBetweenParams{FromTime: from, ToTime: to})
+	if err == nil && len(rows) >= MaxReportMoves {
+		return nil, ErrTooManyMoves
+	}
 	out := make([]PlacedFact, len(rows))
 	for i, r := range rows {
 		out[i] = PlacedFact{ID: r.ID, JobID: r.JobOrderID, CreatedAt: r.CreatedAt, PlacedAt: r.PlacedAt}
@@ -328,7 +334,8 @@ func (m *Module) FirstPlacedJobs(ctx context.Context, tx pgx.Tx, from, to time.T
 // counting a part of them.
 var ErrTooManyMoves = errors.New("pipeline: too many moves in the period")
 
-// MaxReportMoves is the most stage moves one report read takes, and
+// MaxReportMoves is the most stage moves or applications one report read
+// takes (an agency's from JobAdder are some 80,000, 1.285.0), and
 // MaxReportJobs the most jobs (the queries' LIMIT).
 const (
 	MaxReportMoves = 200000

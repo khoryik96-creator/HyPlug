@@ -27472,6 +27472,9 @@ components:
           nullable: true
         reasonNote: {type: string, nullable: true}
         stageChangedAt: {type: string, format: date-time, description: When it entered its current stage.}
+        asInJobadder:
+          type: boolean
+          description: "True while it stands as JobAdder had it: put on the job by the JobAdder import, and moved by no one in HyPlug since. No one waits on it here. Left out for every other."
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     PipelineColumnCount:

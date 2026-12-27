@@ -170,8 +170,10 @@ func TestAnApplicationMovesOnWithJobAdderUntilSomeoneHereMovesIt(t *testing.T) {
 		a.board(owner, manager))
 
 	arif := a.applicationOn(owner, manager, recordTarget(t, tenant.ID, "applications", "2"))
+	assert.True(t, given(arif.AsInJobadder), "the board shows no one waiting on him")
 	res := a.move(owner, arif, map[string]any{"stage": "submitted", "step": a.jobStages(owner, manager).Steps[5].Key})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Nil(t, a.applicationOn(owner, manager, arif.Id).AsInJobadder)
 	applied(e, "1", "1", "70", jaOffered, "2024-02-01", "2024-04-01", "")
 	applied(e, "2", "2", "70", jaSkills, "2024-02-02", "2999-04-01", "")
 	assert.Equal(t, jobadder.ApplicationCounts{Updated: 2, Moved: 1}, a.applicationsOf(tenant.ID, e))

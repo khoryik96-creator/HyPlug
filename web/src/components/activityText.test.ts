@@ -104,4 +104,10 @@ group("the JobAdder archive in the timeline (1.196.0)", () => {
     expect(describe(entry("candidate.joined", { by: "email", via: "jobadder", filled: ["phone"] })))
       .toBe("added their JobAdder record to this candidate (the same email), filling in phone");
   });
+
+  it("says a job's stages changed, and when they are JobAdder's (1.285.0)", () => {
+    expect(describe(entry("job.stages_changed", { source: "template", templateId: "stpl_1", via: "JobAdder import" })))
+      .toBe("gave this job JobAdder's stages, as its people from JobAdder were put on it");
+    expect(describe(entry("job.stages_changed", { source: "job", templateId: null, stages: 5 }))).toBe("changed this job's stages");
+  });
 });

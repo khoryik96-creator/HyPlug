@@ -201,8 +201,9 @@ func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Plac
 // by application: the one on its job whose archive person is its candidate
 // now (applications come over from JobAdder on their own, 1.285.0).
 func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]store.Placement, error) {
+	out := map[string]store.Placement{}
 	if len(applicationIDs) == 0 || s.archive == nil {
-		return nil, nil
+		return out, nil
 	}
 	apps, err := s.applications.Briefs(ctx, tx, applicationIDs)
 	if err != nil {
@@ -216,7 +217,7 @@ func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []st
 	}
 	rows, err := store.New(tx).ImportedPlacementsStanding(ctx, jobIDs)
 	if err != nil || len(rows) == 0 {
-		return nil, err
+		return out, err
 	}
 	ids := make([]string, len(rows))
 	for i, r := range rows {
@@ -226,7 +227,6 @@ func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []st
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]store.Placement{}
 	for _, r := range rows {
 		if c := people[*r.JobadderPersonID].CandidateID; c != nil {
 			if id, ok := of[place{*r.JobOrderID, *c}]; ok && out[id].ID == "" {
@@ -241,7 +241,7 @@ func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []st
 // shows imported placements only to roles that see every candidate.
 func (s *Service) importedAnyway(ctx context.Context, tx pgx.Tx, applicationIDs []string) (out map[string]store.Placement, err error) {
 	if len(applicationIDs) == 0 {
-		return nil, nil
+		return map[string]store.Placement{}, nil
 	}
 	tenantID, err := store.New(tx).CurrentTenant(ctx)
 	if err != nil {

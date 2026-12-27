@@ -11180,6 +11180,12 @@ class Application(BaseModel):
     reason: Annotated[CloseReason | None, Field(description="Set when rejected or withdrawn.")]
     reasonNote: Annotated[str | None, Field(...)]
     stageChangedAt: Annotated[AwareDatetime, Field(description="When it entered its current stage.")]
+    asInJobadder: Annotated[
+        bool | None,
+        Field(
+            description="True while it stands as JobAdder had it: put on the job by the JobAdder import, and moved by no one in HyPlug since. No one waits on it here. Left out for every other."
+        ),
+    ] = None
     createdAt: AwareDatetime
     updatedAt: AwareDatetime
 

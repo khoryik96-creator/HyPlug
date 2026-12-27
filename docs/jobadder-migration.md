@@ -349,7 +349,8 @@ words (**Jobs they were on**, `pipeline:read`).
   A later import moves it on as JobAdder has since, unless it has been moved
   here, or has an interview, an offer, a placement or a client link. Until
   then it is history: it is on the board and in the counts per stage, but no
-  reminder, Today list or "waiting too long" names it, a CV read does not
+  reminder, Today list or "waiting too long" names it (its days in the stage
+  stay plain, never amber or red), a CV read does not
   have the AI score it, and the revenue forecast counts it only on an open
   job and not once placed.
 - **Nothing fires.** The importer audits as `jobadder.applications_imported`

@@ -57,7 +57,7 @@ SELECT a.id, a.job_order_id, a.candidate_id, a.channel, a.created_at,
 FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id
 WHERE a.created_at >= $1 AND a.created_at < $2
 GROUP BY a.id
-LIMIT 20000
+LIMIT 200000
 `
 
 type ApplicationFactsParams struct {
@@ -444,7 +444,7 @@ WHERE c.to_stage = 'placed' AND c.changed_at >= $1 AND c.changed_at < $2
   AND NOT EXISTS (SELECT 1 FROM application_stage_change e
     WHERE e.tenant_id = c.tenant_id AND e.application_id = c.application_id AND e.to_stage = 'placed' AND e.changed_at < $1)
 GROUP BY a.id
-LIMIT 20000
+LIMIT 200000
 `
 
 type FirstPlacedBetweenParams struct {

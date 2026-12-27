@@ -18743,6 +18743,8 @@ export interface components {
              * @description When it entered its current stage.
              */
             stageChangedAt: string;
+            /** @description True while it stands as JobAdder had it: put on the job by the JobAdder import, and moved by no one in HyPlug since. No one waits on it here. Left out for every other. */
+            asInJobadder?: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
