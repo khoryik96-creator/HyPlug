@@ -2129,18 +2129,18 @@ func (q *Queries) ReadWithAI(ctx context.Context, id string) error {
 	return err
 }
 
-const readingCountedBefore = `-- name: ReadingCountedBefore :one
-SELECT EXISTS (SELECT 1 FROM document_reading r JOIN document d ON d.id = r.document_id
-  WHERE r.document_id = $1 AND r.counted_for = d.candidate_id
-    AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex'))
+const readingCounted = `-- name: ReadingCounted :one
+SELECT r.counted FROM document_reading r JOIN document d ON d.id = r.document_id
+WHERE r.document_id = $1 AND r.counted_for = d.candidate_id
+  AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex')
 `
 
-// They were the last to, for whose it is now, saying the same.
-func (q *Queries) ReadingCountedBefore(ctx context.Context, documentID string) (bool, error) {
-	row := q.db.QueryRow(ctx, readingCountedBefore, documentID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+// The parts of whose history it is now that came from the very same details.
+func (q *Queries) ReadingCounted(ctx context.Context, documentID string) ([]string, error) {
+	row := q.db.QueryRow(ctx, readingCounted, documentID)
+	var counted []string
+	err := row.Scan(&counted)
+	return counted, err
 }
 
 const readingStuck = `-- name: ReadingStuck :many
@@ -2722,16 +2722,23 @@ func (q *Queries) SetMainDocument(ctx context.Context, id string) (Document, err
 const setReadingCounted = `-- name: SetReadingCounted :exec
 UPDATE document_reading r SET
   missed = r.missed AND r.document_id <> me.id,
-  counted_for = CASE WHEN r.document_id = me.id THEN me.candidate_id END,
-  counted_sha256 = CASE WHEN r.document_id = me.id THEN encode(sha256(convert_to(me.parsed_profile::text, 'UTF8')), 'hex') END
+  counted = CASE WHEN r.document_id = me.id THEN $1::text[]
+                 ELSE ARRAY(SELECT p FROM unnest(r.counted) AS p WHERE p <> ALL($1::text[])) END,
+  counted_for = CASE WHEN r.document_id = me.id THEN me.candidate_id ELSE r.counted_for END,
+  counted_sha256 = CASE WHEN r.document_id = me.id THEN encode(sha256(convert_to(me.parsed_profile::text, 'UTF8')), 'hex') ELSE r.counted_sha256 END
 FROM document me
-WHERE me.id = $1 AND r.tenant_id = me.tenant_id AND (r.document_id = me.id OR r.counted_for = me.candidate_id)
+WHERE me.id = $2 AND r.tenant_id = me.tenant_id AND (r.document_id = me.id OR r.counted_for = me.candidate_id)
 `
 
-// What a CV's details became for its candidate's profile (00372): they
-// brought it up to date, and those of another CV of theirs last did no more.
-func (q *Queries) SetReadingCounted(ctx context.Context, documentID string) error {
-	_, err := q.db.Exec(ctx, setReadingCounted, documentID)
+type SetReadingCountedParams struct {
+	Parts      []string
+	DocumentID string
+}
+
+// What a CV's details became for its candidate's profile (00372): they were
+// used, and gave these parts of their history, which another CV's no longer do.
+func (q *Queries) SetReadingCounted(ctx context.Context, arg SetReadingCountedParams) error {
+	_, err := q.db.Exec(ctx, setReadingCounted, arg.Parts, arg.DocumentID)
 	return err
 }
 

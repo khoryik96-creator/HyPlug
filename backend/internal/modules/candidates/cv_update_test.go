@@ -20,7 +20,7 @@ func TestANewerCVSaysWhereTheyAreNow(t *testing.T) {
 			{Title: s("Accountant"), Company: s("ABC Sdn Bhd"), StartDate: s("2020-01"), EndDate: s("2025-02")},
 		}},
 	}
-	after, h := UpdateFrom(before, history, cv)
+	after, h, _ := UpdateFrom(before, history, cv)
 	assert.Equal(t, "Finance Manager", *after.CurrentTitle)
 	assert.Equal(t, "XYZ Berhad", *after.CurrentCompany)
 	assert.Equal(t, "Banking", *after.Industry)
@@ -31,21 +31,21 @@ func TestANewerCVSaysWhereTheyAreNow(t *testing.T) {
 	assert.Len(t, h.Work, 2)
 
 	t.Run("a CV that names no employer leaves the current job", func(t *testing.T) {
-		after, h := UpdateFrom(before, history, FromCV{Profile: Profile{Industry: s("  ")}})
+		after, h, _ := UpdateFrom(before, history, FromCV{Profile: Profile{Industry: s("  ")}})
 		assert.Equal(t, "Accountant", *after.CurrentTitle)
 		assert.Equal(t, "Manufacturing", *after.Industry, "a blank value replaces nothing")
 		assert.Len(t, h.Work, 1)
 	})
 	t.Run("a shorter history is not replaced", func(t *testing.T) {
 		long := History{Work: append(cv.History.Work, Job{Title: s("Clerk"), StartDate: s("2018")})}
-		_, h := UpdateFrom(before, long, FromCV{History: History{Work: cv.History.Work[:1]}})
+		_, h, _ := UpdateFrom(before, long, FromCV{History: History{Work: cv.History.Work[:1]}})
 		assert.Len(t, h.Work, 3)
 	})
 	t.Run("an old CV found later only fills empty fields", func(t *testing.T) {
 		now := History{Work: cv.History.Work}
 		old := FromCV{Profile: Profile{CurrentTitle: s("Clerk"), CurrentCompany: s("Old Co"), Nationality: s("MY")},
 			History: History{Work: []Job{{Title: s("Clerk"), Company: s("Old Co"), StartDate: s("2018"), Current: true}}}}
-		after, h := UpdateFrom(Profile{CurrentTitle: s("Finance Manager")}, now, old)
+		after, h, _ := UpdateFrom(Profile{CurrentTitle: s("Finance Manager")}, now, old)
 		assert.Equal(t, "Finance Manager", *after.CurrentTitle)
 		assert.Equal(t, "Old Co", *after.CurrentCompany, "empty, so filled")
 		assert.Equal(t, now.Work, h.Work)
@@ -58,7 +58,7 @@ func TestANewerCVKeepsTheDescriptionsWrittenOnTheProfile(t *testing.T) {
 		{Title: s("Finance Manager"), Company: s("XYZ Berhad"), StartDate: s("2025-03"), Current: true},
 		{Title: s("Accountant"), Company: s("abc sdn bhd"), StartDate: s("2020-01"), EndDate: s("2025-02")},
 	}}}
-	_, h := UpdateFrom(Profile{FirstName: "Siti"}, history, cv)
+	_, h, _ := UpdateFrom(Profile{FirstName: "Siti"}, history, cv)
 	assert.Nil(t, h.Work[0].Description)
 	assert.Equal(t, "Ran the month-end close.", *h.Work[1].Description, "the same job, at the same employer")
 }
@@ -77,11 +77,11 @@ func TestTheSameHistoryAgainIsNoChange(t *testing.T) {
 func TestACVNeverFillsTheAlternates(t *testing.T) {
 	before := Profile{FirstName: "Siti", Phone: s("+60123456789")}
 	for _, phone := range []string{"012-345 6789", "12345", "+60 19 888 7777"} {
-		after, _ := UpdateFrom(before, History{}, FromCV{Profile: Profile{Phone: s(phone), Email: s("siti@example.com")}})
+		after, _, _ := UpdateFrom(before, History{}, FromCV{Profile: Profile{Phone: s(phone), Email: s("siti@example.com")}})
 		assert.Nil(t, after.AltPhone, phone)
 		assert.Equal(t, "+60123456789", *after.Phone, phone)
 	}
-	after, _ := UpdateFrom(Profile{FirstName: "Siti"}, History{}, FromCV{Profile: Profile{Phone: s("012-345 6789")}})
+	after, _, _ := UpdateFrom(Profile{FirstName: "Siti"}, History{}, FromCV{Profile: Profile{Phone: s("012-345 6789")}})
 	assert.Equal(t, "012-345 6789", *after.Phone, "an empty phone is filled")
 	assert.Nil(t, after.AltPhone)
 }
@@ -104,14 +104,14 @@ func TestKeepingWhatTheRulesAllowEnds(t *testing.T) {
 func TestACVThatCountedBeforeKeepsTheHistory(t *testing.T) {
 	s := func(v string) *string { return &v }
 	corrected := []Job{{Title: s("Finance Lead"), Company: s("XYZ"), StartDate: s("2025"), Current: true}}
-	cv := FromCV{CountedBefore: true, Profile: Profile{CurrentTitle: s("Finance Manager")},
+	cv := FromCV{Gave: HistoryParts{Work: true}, Profile: Profile{CurrentTitle: s("Finance Manager")},
 		History: History{Work: []Job{{Title: s("Finance Manager"), Company: s("XYZ"), StartDate: s("2025"), Current: true}}}}
-	after, h := UpdateFrom(Profile{CurrentTitle: s("Accountant")}, History{Work: corrected}, cv)
+	after, h, _ := UpdateFrom(Profile{CurrentTitle: s("Accountant")}, History{Work: corrected}, cv)
 	assert.Equal(t, "Finance Manager", *after.CurrentTitle)
 	assert.Equal(t, corrected, h.Work)
-	_, h = UpdateFrom(Profile{}, History{}, cv)
+	_, h, _ = UpdateFrom(Profile{}, History{}, cv)
 	assert.Equal(t, cv.History.Work, h.Work)
-	cv.CountedBefore = false
-	_, h = UpdateFrom(Profile{}, History{Work: corrected}, cv)
+	cv.Gave = HistoryParts{}
+	_, h, _ = UpdateFrom(Profile{}, History{Work: corrected}, cv)
 	assert.Equal(t, cv.History.Work, h.Work)
 }

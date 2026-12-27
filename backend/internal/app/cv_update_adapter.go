@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -31,16 +32,18 @@ func (a profileFromNewestCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documen
 		return err
 	}
 	cv := cvFromParsed(*profile)
-	if cv.CountedBefore, err = a.m.Documents.CountedBefore(ctx, tx, documentID); err != nil {
+	gave, err := a.m.Documents.CountedBefore(ctx, tx, documentID)
+	if err != nil {
 		return err
 	}
+	cv.Gave = candidates.HistoryParts{Work: slices.Contains(gave, documents.PartWork), Education: slices.Contains(gave, documents.PartEducation)}
 	for try := 1; ; try++ {
-		failed, err := a.update(ctx, tx, candidateID, documentID, cv)
+		gave, failed, err := a.update(ctx, tx, candidateID, documentID, cv)
 		if err != nil {
 			return err
 		}
 		if failed == nil {
-			return a.m.Documents.Counted(ctx, tx, documentID)
+			return a.m.Documents.Counted(ctx, tx, documentID, gave)
 		}
 		seen, err := a.m.Candidates.Briefs(ctx, tx, []string{candidateID})
 		if err != nil {
@@ -57,18 +60,25 @@ func (a profileFromNewestCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documen
 	}
 }
 
-// update is UpdateFromCV in a savepoint: the CV's details are kept even when
-// the profile cannot be updated from them (failed: a value the rules refuse, a
-// save at the same time).
-func (a profileFromNewestCV) update(ctx context.Context, tx pgx.Tx, candidateID, documentID string, cv candidates.FromCV) (failed, err error) {
+// update is UpdateFromCV in a savepoint, and which parts of the history the CV
+// gave: its details are kept even when the profile cannot be updated from them
+// (failed: a value the rules refuse, a save at the same time).
+func (a profileFromNewestCV) update(ctx context.Context, tx pgx.Tx, candidateID, documentID string, cv candidates.FromCV) (gave []string, failed, err error) {
 	sp, err := tx.Begin(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if failed = a.m.Candidates.UpdateFromCV(ctx, sp, candidateID, documentID, cv); failed != nil {
-		return failed, sp.Rollback(ctx)
+	parts, failed := a.m.Candidates.UpdateFromCV(ctx, sp, candidateID, documentID, cv)
+	if failed != nil {
+		return nil, failed, sp.Rollback(ctx)
 	}
-	return nil, sp.Commit(ctx)
+	if parts.Work {
+		gave = append(gave, documents.PartWork)
+	}
+	if parts.Education {
+		gave = append(gave, documents.PartEducation)
+	}
+	return gave, nil, sp.Commit(ctx)
 }
 
 // newest says whether a CV is the candidate's newest, but for those held.

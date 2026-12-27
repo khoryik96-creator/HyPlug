@@ -20,10 +20,14 @@ import (
 )
 
 // CountAgain has what some CVs say count for the profile of whoever has them
-// now, once the caller's transaction is saved. One not read yet, deleted or in
-// the Bin is passed over. One being read again counts too, with what is saved:
-// that reading may never end well.
+// now, once the caller's transaction is saved. One deleted or in the Bin is
+// passed over. One being read again counts too, with what is saved: that
+// reading may never end well. One without any details is read (nothing paid).
 func (m *Module) CountAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
+	return m.service.countAgain(ctx, tx, tenantID, ids)
+}
+
+func (s *Service) countAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
 	q := store.New(tx)
 	for _, id := range ids {
 		// Locked first: a reading being saved ends before (saveParse), or sees what is so now.
@@ -36,15 +40,25 @@ func (m *Module) CountAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids
 		if err != nil {
 			return err
 		}
-		if row.BinnedAt != nil || row.ParsedProfile == nil {
+		if row.BinnedAt != nil || !hasText(row.ExtractedText) {
 			continue
 		}
-		if active, err := jobqueue.Active(ctx, tx, []api.JobKind{api.JobKindDocumentCountReading}, "documentId", id); err != nil {
+		waits := []api.JobKind{api.JobKindDocumentCountReading}
+		if row.ParsedProfile == nil {
+			waits = readingKinds
+		}
+		if active, err := jobqueue.Active(ctx, tx, waits, "documentId", id); err != nil {
 			return err
 		} else if active {
 			continue // it counts for whose it is then
 		}
-		if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentCountReading, api.DocumentCountReadingJob{DocumentId: id}); err != nil {
+		if row.ParsedProfile == nil { // its reading ended while it was in the Bin, or failed
+			row.ReadFree = true
+			err = s.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal)
+		} else {
+			_, err = jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentCountReading, api.DocumentCountReadingJob{DocumentId: id})
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -88,19 +102,35 @@ func (s *Service) countReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	if err := json.Unmarshal(row.ParsedProfile, &profile); err != nil {
 		return err
 	}
+	if s.enrichIndustry != nil { // as saveParse: the company's industries are those of today
+		if err := s.enrichIndustry(ctx, tx, &profile); err != nil {
+			return err
+		}
+	}
 	return s.readDone(ctx, tx, job.TenantID, row.ID, &profile)
 }
 
+// The parts of a candidate's history a CV's details can give (document_reading.counted).
+const (
+	PartWork      = "work"
+	PartEducation = "education"
+)
+
 // Counted records that a CV's details brought its candidate's profile up to
-// date, in the caller's transaction; CountedBefore says whether they were the
-// last to, for that candidate and saying the same; Missed that the candidate
-// was in the Bin.
-func (m *Module) Counted(ctx context.Context, tx pgx.Tx, documentID string) error {
-	return store.New(tx).SetReadingCounted(ctx, documentID)
+// date and gave these parts of their history, in the caller's transaction;
+// CountedBefore is which parts of whose it is now came from the very same
+// details, and no other CV's since; Missed records that the candidate was in
+// the Bin.
+func (m *Module) Counted(ctx context.Context, tx pgx.Tx, documentID string, parts []string) error {
+	return store.New(tx).SetReadingCounted(ctx, store.SetReadingCountedParams{DocumentID: documentID, Parts: nonNil(parts)})
 }
 
-func (m *Module) CountedBefore(ctx context.Context, tx pgx.Tx, documentID string) (bool, error) {
-	return store.New(tx).ReadingCountedBefore(ctx, documentID)
+func (m *Module) CountedBefore(ctx context.Context, tx pgx.Tx, documentID string) ([]string, error) {
+	parts, err := store.New(tx).ReadingCounted(ctx, documentID)
+	if database.IsNoRows(err) {
+		return nil, nil
+	}
+	return parts, err
 }
 
 func (m *Module) Missed(ctx context.Context, tx pgx.Tx, documentID string) error {

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -31,6 +33,12 @@ func (a *testApp) readAgainSaying(t *testing.T, token, doc, title, company, sinc
 	t.Helper()
 	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/documents/"+doc+"/parse", token, nil).Status)
 	a.readSaying(t, doc, title, company, since)
+}
+
+func textOn(t *testing.T, conn *pgx.Conn, query string, args ...any) (text string) {
+	t.Helper()
+	require.NoError(t, conn.QueryRow(context.Background(), query, args...).Scan(&text))
+	return text
 }
 
 func (a *testApp) onlyJob(t *testing.T, token, id string) string {
@@ -75,6 +83,69 @@ func TestACVCountsAgainAfterAnotherDid(t *testing.T) {
 	require.Less(t, res.Status, 300, "%s", res.Body)
 	a.readAgainSaying(t, owner, right, "Accountant", "ABC Berhad", "2025-03")
 	assert.Equal(t, "Accountant", a.onlyJob(t, owner, id))
+}
+
+// A history shorter than the profile's is not taken, and has not counted: read
+// again once the profile's is shorter, it is.
+func TestAHistoryNotTakenYetIsTakenLater(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	id, doc := a.withCV(t, owner, "Dana", "cv.pdf")
+	a.jobsOf(owner, getCandidate(t, a, owner, id), job("Chef", "Contoh Foods", "2024-01", nil, true), job("Cook", "Contoh Foods", "2021", nil, false))
+	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2025-03")
+	require.Len(t, getCandidate(t, a, owner, id).Experience, 2, "longer than the CV's")
+
+	a.jobsOf(owner, getCandidate(t, a, owner, id), job("Chef", "Contoh Foods", "2024-01", nil, true))
+	a.readAgainSaying(t, owner, doc, "Accountant", "ABC Berhad", "2025-03")
+	assert.Equal(t, "Accountant", a.onlyJob(t, owner, id))
+}
+
+// A duplicate's CV without any details when the merge is undone (its reading
+// ended while it was in the Bin, say) is read then.
+func TestACVNeverReadIsReadOnceTheMergeIsUndone(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+	id := a.mergeAway(owner, kept, dup)
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+	require.Equal(t, 1, a.later(tenant.ID, e).CVs)
+	doc := cvNamed(t, kept, "Arif 2025.pdf")
+	conn := aiConnFor(t)
+	answerAIJob(t, a, conn, claimAIJobFor(t, conn, doc), api.JobKindDocumentTextExtracted, extractedText(doc, "Kuala Lumpur\nAccountant | ABC Berhad | 2025-03 - Present\nIFRS\n"))
+	require.Equal(t, "true", textOn(t, conn, `SELECT job_complete($1, 'python-test')::text`, claimAIJobFor(t, conn, doc).ID), "its result was dropped")
+
+	a.undone(owner, id)
+	answerAIJob(t, a, conn, claimAIJobFor(t, conn, doc), api.JobKindDocumentCvParsed, api.DocumentCvParsedJob{
+		DocumentId: doc, ErrorMessage: nullable.NewNullNullable[string](),
+		Profile: nullable.NewNullableWithValue(cvProfile("Kuala Lumpur", cvJob("Accountant", "ABC Berhad", "2025-03 - Present", "2025-03", true)))})
+	assert.Equal(t, "Accountant", a.onlyJob(t, owner, dup))
+}
+
+// Details that count later give the industry its name of that day, not the one
+// it had when the CV was read.
+func TestACVCountsWithTheIndustriesOfToday(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	c := industryCatalogue(t, a, owner)
+	id, doc := a.withCV(t, owner, "Dana", "cv.pdf")
+	back := a.intoBin(owner, id)
+	a.readSaying(t, doc, "SAP Consultant", "Maybank Berhad", "2024-01")
+	r := a.request(http.MethodPatch, "/v1/industries/"+industryNamed(t, c, "Financial Services").Id, owner,
+		map[string]any{"catalogueVersion": c.Version, "label": "Finance renamed", "aliases": []string{}, "retired": false})
+	require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
+	back()
+	a.countsNow(t, doc)
+	assert.Equal(t, "Finance renamed", given(getCandidate(t, a, owner, id).Industry))
 }
 
 // A CV read in the Bin counts once its candidate is back also while it is being
@@ -136,12 +207,12 @@ func TestTheUpdateKnowsWhichCVsCounted(t *testing.T) {
 	a.readSaying(t, first, "Accountant", "ABC Berhad", "2020-01")
 	last := a.givenCV(t, owner, id, "last.pdf")
 	a.readSaying(t, last, "Finance Manager", "XYZ Berhad", "2025-02")
-	const counted = `SELECT string_agg(document_id || ' ' || counted_for || ' ' || counted_sha256, ',') FROM document_reading WHERE tenant_id = $1`
+	const counted = `SELECT string_agg(document_id || ' ' || counted_for || ' ' || counted_sha256, ',') FROM document_reading WHERE tenant_id = $1 AND 'work' = ANY(counted)`
 	want := adminText(t, counted, tenant.ID)
 	require.Contains(t, want, last+" "+id)
 	require.NotContains(t, want, first)
 
-	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE document_reading SET counted_for = NULL, counted_sha256 = NULL WHERE tenant_id = $1`, tenant.ID)
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE document_reading SET counted = '{}', counted_for = NULL, counted_sha256 = NULL WHERE tenant_id = $1`, tenant.ID)
 	require.NoError(t, err)
 	_, err = testutil.Current.Admin.Exec(ctx, migrationStatement(t, "00372_cv_reading_counted.sql", "UPDATE document_reading")+` AND r.tenant_id = '`+tenant.ID+`'`)
 	require.NoError(t, err)

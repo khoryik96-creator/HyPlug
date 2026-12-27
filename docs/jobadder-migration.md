@@ -161,10 +161,10 @@ itself (`GivenForDuplicate`: the undo could not take that back); after the undo
 it counts for the duplicate, and once the merge can no longer be undone, for
 whoever has it then (`follow_undo.go`). Any CV read while its candidate is in
 the Bin counts once they are back (1.280.1). The details saved with the CV are
-used (`document.count_reading`): nothing is read again, and nothing paid.
-Details that were the last to count for that candidate already
-(`document_reading.counted_for`) give a work history only where there is none,
-as a person may have corrected it since. The kept one's own newest CV counts
+used (`document.count_reading`), so nothing is paid; only one without any is
+read. A history these very details gave the candidate already
+(`document_reading.counted`) they give again only where there is none, as a
+person may have corrected it since. The kept one's own newest CV counts
 beside it meanwhile. What only counted as the kept one's because the duplicate
 had it already comes for them with the next import after an undo. A CV of either's that went to the Bin to make room comes
 back with the undo where there is room, unless someone put it there. A file
