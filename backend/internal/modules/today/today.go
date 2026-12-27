@@ -108,9 +108,9 @@ type Sources interface {
 	// and is worth a call again, as lately noted and still so (1.278.0), named,
 	// the newest first.
 	CallAgain(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]JobMatches, error)
-	// LeadPitches is the companies that are hiring the user was told of, each
-	// with who can be pitched to it, still to do (1.281.0): clients first, then
-	// the newest.
+	// LeadPitches is the ads of companies that are hiring the user was told
+	// of, each with who can be pitched for it, still to do (1.281.0): clients
+	// first, then the newest.
 	LeadPitches(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]LeadPitch, error)
 	// Applications names applications (missing ones are left out).
 	Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
@@ -136,8 +136,9 @@ type Named struct{ ID, Name string }
 // LeadPitch is a company that is hiring and who is worth pitching to it, the best first.
 type LeadPitch struct {
 	LeadID, Title, CompanyName, CompanyID string
-	Client                                bool // the agency counts it as a client
-	PostedDays                            *int // how many days ago its ad was posted, when it says
+	Of                                    string // the company, however its ads write its name: one of its ads shows at a time
+	Client                                bool   // the agency counts it as a client
+	PostedDays                            *int   // how many days ago its ad was posted, when it says
 	ToldAt                                time.Time
 	People                                []Named
 }

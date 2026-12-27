@@ -58,6 +58,11 @@ func TestPeopleToCallAndToPitchComeAFewAtATime(t *testing.T) {
 	pitches := []Item{{Key: "call_again:1", Kind: KindCallAgain}, {Key: "lead_pitch:1", Kind: KindLeadPitch}, {Key: "lead_pitch:2", Kind: KindLeadPitch},
 		{Key: "lead_pitch:3", Kind: KindLeadPitch}, {Key: "lead_pitch:4", Kind: KindLeadPitch}}
 	assert.Equal(t, []string{"call_again:1", "lead_pitch:1", "lead_pitch:2", "lead_pitch:3"}, keys(fewAtOnce(pitches)), "each kind on its own")
+
+	ads := []Item{{Key: "lead_pitch:a1", Kind: KindLeadPitch, Of: "northwind"}, {Key: "lead_pitch:a2", Kind: KindLeadPitch, Of: "northwind"},
+		{Key: "lead_pitch:b1", Kind: KindLeadPitch, Of: "maju foods"}, {Key: "lead_pitch:c1", Kind: KindLeadPitch}, {Key: "lead_pitch:c2", Kind: KindLeadPitch}}
+	assert.Equal(t, []string{"lead_pitch:a1", "lead_pitch:b1", "lead_pitch:c1"}, keys(fewAtOnce(slices.Clone(ads))), "one ad of a company at a time")
+	assert.Equal(t, []string{"lead_pitch:a2", "lead_pitch:b1", "lead_pitch:c1"}, keys(fewAtOnce(slices.Clone(ads[1:]))), "the first is done: its next ad")
 }
 
 func TestLaterTimes(t *testing.T) {

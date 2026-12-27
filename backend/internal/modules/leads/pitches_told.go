@@ -201,6 +201,7 @@ func (m *Module) FindForFresh(ctx context.Context, tenantID string) (int, error)
 // can be pitched to its company as things stand now, best first.
 type PitchTold struct {
 	LeadID, Title, CompanyName string
+	Of                         string // the company, however its ads write its name ("": the ad names none)
 	CompanyID                  *string
 	Client                     bool // the agency counts the company as a client
 	PostedDays                 *int // how many days ago its ad was posted; nil: the ad does not say
@@ -212,9 +213,10 @@ type PitchTold struct {
 type ToPitch struct{ ID, Name string }
 
 // PitchesFor returns the leads the user was told of in the last two weeks
-// and is still to do, clients first, then the newest, one per company at a
-// time, in the caller's transaction (the dashboard's Today list). None while
-// the company was written to in the last days: the follow-up comes first.
+// and is still to do, with who can still be pitched for each: clients first,
+// then the newest, in the caller's transaction (the dashboard's Today list,
+// which shows one of a company at a time). None while the company was written
+// to in the last days: the follow-up comes first.
 func (m *Module) PitchesFor(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]PitchTold, error) {
 	s := m.service
 	if s.pitch == nil || !mayPitch(p) {
@@ -227,16 +229,9 @@ func (m *Module) PitchesFor(ctx context.Context, tx pgx.Tx, p authz.Principal) (
 	}
 	var leads []store.JobLead
 	told, at := map[string][]string{}, map[string]time.Time{}
-	companies := map[string]bool{}
 	for _, r := range rows {
 		l := r.JobLead
 		if _, ok := told[l.ID]; !ok {
-			if l.CompanyKey != nil {
-				if companies[*l.CompanyKey] {
-					continue
-				}
-				companies[*l.CompanyKey] = true
-			}
 			at[l.ID] = *r.ToldAt
 			leads = append(leads, l)
 		}
@@ -257,31 +252,35 @@ func (m *Module) PitchesFor(ctx context.Context, tx pgx.Tx, p authz.Principal) (
 	if err != nil {
 		return nil, err
 	}
-	views := make([]*LeadView, len(leads))
-	for i, l := range leads {
-		views[i] = &LeadView{Lead: l}
+	people := map[string][]ToPitch{}
+	var views []*LeadView
+	for _, l := range leads {
+		for _, id := range worth[l.ID] {
+			if b, ok := briefs[id]; ok {
+				people[l.ID] = append(people[l.ID], ToPitch{ID: id, Name: b.Name})
+			}
+		}
+		if len(people[l.ID]) > 0 {
+			views = append(views, &LeadView{Lead: l})
+		}
 	}
 	if err := s.withSignals(ctx, tx, views); err != nil {
 		return nil, err
 	}
-	out := make([]PitchTold, 0, len(views))
-	for _, v := range views {
+	out := make([]PitchTold, len(views))
+	for i, v := range views {
 		l := v.Lead
-		t := PitchTold{LeadID: l.ID, Title: l.Title, CompanyName: l.CompanyName, CompanyID: l.CompanyID, ToldAt: at[l.ID]}
+		t := PitchTold{LeadID: l.ID, Title: l.Title, CompanyName: l.CompanyName, CompanyID: l.CompanyID, ToldAt: at[l.ID], People: people[l.ID]}
+		if l.CompanyKey != nil {
+			t.Of = *l.CompanyKey
+		}
 		if v.Signals != nil {
 			t.Client = v.Signals.Client
 			if l.PostedAt != nil {
 				t.PostedDays = v.Signals.OpenDays
 			}
 		}
-		for _, id := range worth[l.ID] {
-			if b, ok := briefs[id]; ok {
-				t.People = append(t.People, ToPitch{ID: id, Name: b.Name})
-			}
-		}
-		if len(t.People) > 0 {
-			out = append(out, t)
-		}
+		out[i] = t
 	}
 	slices.SortStableFunc(out, func(a, b PitchTold) int {
 		switch {

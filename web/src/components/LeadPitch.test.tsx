@@ -5,7 +5,6 @@ import { api, type Permission, type Schemas } from "../api/client";
 import { JobList } from "../pages/JobList";
 import { failure, ok, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
 import { takeLead } from "./jdHandover";
-import { giveAgain } from "./bola/bolaFound";
 import { JobLeads } from "./JobLeads";
 import { pitchedLine } from "./LeadPeople";
 import { allowDialogs } from "./whatsAppTestApi";
@@ -41,9 +40,9 @@ const DRAFT: Schemas["LeadPitchDraft"] = {
 };
 
 function serve({ people = PEOPLE, openJob, contacts = [contact("cont_ravi", "Ravi Kumar"), contact("cont_siti", "Siti Aisyah", { role: "hr", title: "HR Manager" }), contact("cont_left", "Arif Rahman", { status: "left" })],
-  draft = ok(DRAFT), pitches = () => ok({ ...lead, status: "contacted", version: 4 }), permissions = PERMS, companyId = null,
+  theirs = ok({ items: contacts, nextCursor: null }), draft = ok(DRAFT), pitches = () => ok({ ...lead, status: "contacted", version: 4 }), permissions = PERMS, companyId = null,
   onJob = () => ok({ added: [], alreadyOn: [], notFound: [] }) }: {
-  companyId?: string | null; people?: Schemas["LeadPerson"][]; openJob?: Schemas["LeadPeople"]["openJob"]; contacts?: unknown[]; draft?: never; pitches?: () => never; onJob?: () => never; permissions?: Permission[];
+  companyId?: string | null; people?: Schemas["LeadPerson"][]; openJob?: Schemas["LeadPeople"]["openJob"]; contacts?: unknown[]; theirs?: never; draft?: never; pitches?: () => never; onJob?: () => never; permissions?: Permission[];
 } = {}) {
   const shown = { ...lead, companyId };
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
@@ -51,7 +50,7 @@ function serve({ people = PEOPLE, openJob, contacts = [contact("cont_ravi", "Rav
       : path === "/v1/settings/fields" ? ok(testFieldSettings())
         : path === "/v1/job-leads/{jobLeadId}/pitch-draft" ? draft
           : path === "/v1/job-leads/{jobLeadId}" ? ok({ ...shown, ad: null })
-            : path === "/v1/contacts" ? ok({ items: contacts, nextCursor: null })
+            : path === "/v1/contacts" ? theirs
               : path === "/v1/job-leads" ? ok({ items: [shown], nextCursor: null })
                 : path === "/v1/email-templates" ? ok({ items: [], fields: [{ token: "[First name]", label: "First name" }] })
                   : ok({ items: [], nextCursor: null }),
@@ -165,15 +164,37 @@ describe("pitching a lead's candidates to its company (1.281.0)", () => {
     expect(dialog.getByRole("button", { name: "Copy" })).toBeTruthy();
   });
 
-  it("closed, and its address asked for again (Bola's card pressed twice), opens again", async () => {
+  it("closed, the address no longer asks for it (a reload shows the lead alone), and the same link opens it again", async () => {
     serve();
-    window.location.hash = "#/leads?lead=lead_1&pitch=cand_aina";
+    const asks = "#/leads?lead=lead_1&pitch=cand_aina";
+    window.location.hash = asks;
     renderWithClient(<JobLeads permissions={PERMS} titleId="t" />);
     const name = "Pitch Aina Yusof to Northwind Trading";
-    fireEvent.click(within(await screen.findByRole("dialog", { name })).getByRole("button", { name: "Close" }));
+    const dialog = within(await screen.findByRole("dialog", { name }));
+    expect(dialog.queryByText(/^Already pitched/)).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => { expect(screen.queryByRole("dialog", { name })).toBeNull(); });
-    giveAgain(window.location.hash);
+    expect(window.location.hash).toBe("#/leads?lead=lead_1");
+    window.location.hash = asks;
     expect(await screen.findByRole("dialog", { name })).toBeTruthy();
+  });
+
+  it("asked for again by an old link once they were pitched, it says so over the email, and when and by whom", async () => {
+    serve({ people: [person("cand_aina", "Aina Yusof", { state: "pitched", at: "2026-12-20T03:00:00Z", byName: "Farah Aziz" }), ...PEOPLE.slice(1)] });
+    window.location.hash = "#/leads?lead=lead_1&pitch=cand_aina";
+    renderWithClient(<JobLeads permissions={PERMS} titleId="t" />);
+    const dialog = within(await screen.findByRole("dialog", { name: "Pitch Aina Yusof to Northwind Trading" }));
+    expect(await dialog.findByText("Already pitched to Northwind Trading on 20 Dec 2026 by Farah Aziz. Send this only if you mean to write again.")).toBeTruthy();
+    expect(await dialog.findByRole("button", { name: "Send" }), "it is theirs to say").toBeTruthy();
+  });
+
+  it("when the company's contacts do not load it says that, not that there is nobody", async () => {
+    serve({ theirs: failure("INTERNAL", "Something went wrong.") });
+    renderWithClient(<JobLeads permissions={PERMS} titleId="t" />);
+    fireEvent.click(await (await panel()).findByRole("button", { name: "Pitch Aina Yusof to Northwind Trading" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pitch Aina Yusof to Northwind Trading" }));
+    expect(await dialog.findByText("The contacts at Northwind Trading did not load: close this and try again, or send it another way.")).toBeTruthy();
+    expect(dialog.queryByText(/^No one at/)).toBeNull();
   });
 
   it("opens from Today's address, and says why someone can no longer be pitched", async () => {

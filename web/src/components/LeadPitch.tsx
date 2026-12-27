@@ -25,8 +25,10 @@ export function toWriteTo(contacts: Contact[]): Contact[] {
   return [...able.filter((c) => c.role === "hr"), ...able.filter((c) => c.role !== "hr")];
 }
 
-export function LeadPitch({ lead, candidateId, onFindHR, onClose }: {
+export function LeadPitch({ lead, candidateId, before = "", onFindHR, onClose }: {
   lead: { id: string; title: string; companyName: string }; candidateId: string;
+  /** Said when they were pitched to this company already ("": they were not). */
+  before?: string;
   /** Find HR beside the lead; without it, the lead opens with it. */
   onFindHR?: (() => void) | undefined; onClose: () => void;
 }) {
@@ -81,6 +83,7 @@ export function LeadPitch({ lead, candidateId, onFindHR, onClose }: {
         <IconButton label="Close" icon={<CloseIcon />} onClick={close} />
       </div>
       <p className="muted small">For {lead.title}. The message does not name them: read it, change it, and send it yourself.</p>
+      {before && !sent && <p className="warning" role="status">{before}</p>}
       <ErrorMessage error={drafted.error ?? me.error ?? contacts.error} />
       {typeof off === "string" && <p className="small"><a href={`#/jobs/${off}`} onClick={onClose}>Open the job</a></p>}
       {!ready && !drafted.error && !me.error && <p className="muted small">Writing it…</p>}
@@ -111,7 +114,8 @@ export function LeadPitch({ lead, candidateId, onFindHR, onClose }: {
           ) : (
             <ToCopy body={`${draft.body}\n${me.data.user.name}`} why={!canSend ? "Your role cannot send emails from HyPlug: copy the message, and send it another way."
               : !canContacts ? `Your role cannot see the contacts at ${lead.companyName}: copy the message, and send it another way.`
-                : people.length === 0 ? `No one at ${lead.companyName} has an email in HyPlug yet. Find HR, or send it another way.` : ""}
+                : contacts.error ? `The contacts at ${lead.companyName} did not load: close this and try again, or send it another way.`
+                  : people.length === 0 ? `No one at ${lead.companyName} has an email in HyPlug yet. Find HR, or send it another way.` : ""}
               onFindHR={canSend && canContacts && permissions.includes("companies:read") ? findHR : undefined}
               busy={note.isPending} error={note.error} onSent={() => { note.mutate(); }} />
           )}

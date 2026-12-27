@@ -227,6 +227,44 @@ func TestWhoeverLooksAfterAClientIsToldWhoToPitchToIt(t *testing.T) {
 	}
 }
 
+// Two ads of one company come one at a time, the newest first: the other
+// once that one is done, or has nobody left to pitch.
+func TestACompanysAdsToPitchForComeOneAtATime(t *testing.T) {
+	t.Parallel()
+	d := newPitchDesk(t)
+	rec, owner := d.rec.Token, d.owner.Token
+	d.createCompany(rec, map[string]any{"name": "Northwind Trading Sdn Bhd", "category": "signed_client"})
+	looking := func(who api.Candidate, availability string) {
+		d.exec(`UPDATE candidate SET availability = $2 WHERE id = $1`, who.Id, availability)
+	}
+	shown := func() string {
+		rows := d.pitches(rec)
+		require.Len(t, rows, 1, "one of them at a time")
+		return words(rows[0].Title) + ": " + rows[0].Why
+	}
+	bea := d.person(owner, "Bea", "Lim", "Recruiter", "Maju Foods Bhd")
+	aina := d.person(owner, "Aina", "Yusof", "Senior Recruiter", "Contoh Berhad")
+	looking(aina, "not_looking")
+	d.lead("Northwind Trading", "Recruiter")
+	d.find(1)
+	assert.Equal(t, "Pitch Bea Lim to Northwind Trading: For Recruiter · your client", shown())
+
+	looking(aina, "looking")
+	looking(bea, "not_looking")
+	newest := d.lead("Northwind Trading Sdn. Bhd.", "Talent Acquisition Lead")
+	d.find(1)
+	looking(bea, "looking") // now one could be pitched for each
+	const first, other = "Pitch Aina Yusof to Northwind Trading Sdn. Bhd.: For Talent Acquisition Lead · your client", "Pitch Bea Lim to Northwind Trading: For Recruiter · your client"
+	assert.Equal(t, first, shown())
+	key := "lead_pitch:" + newest.Id
+	require.Equal(t, http.StatusOK, d.markToday(rec, key, "done").Status)
+	assert.Equal(t, other, shown(), "with the first done, the other")
+	d.request(http.MethodDelete, "/v1/today/marks?key="+key, rec, nil)
+	assert.Equal(t, first, shown(), "put back")
+	looking(aina, "placed")
+	assert.Equal(t, other, shown(), "nobody left to pitch for the newest")
+}
+
 // Nobody is told of a pitch to a company that has that very job open in
 // HyPlug (its candidates are put on it), nor to another agency advertising a
 // client's job; of a job on two sites, someone is told once.

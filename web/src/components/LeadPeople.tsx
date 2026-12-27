@@ -6,6 +6,7 @@ import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { dropHashParam } from "../hashQuery";
 import { formatDay } from "../labels";
 import { LeadPitch } from "./LeadPitch";
 import { localDay } from "./LeadRow";
@@ -74,6 +75,12 @@ export function pitchedLine(p: Pitch): string {
   return ["Pitched", p.at ? formatDay(localDay(p.at)) : "", p.byName ? `by ${p.byName}` : "", p.forTitle ? `for ${p.forTitle}` : ""].filter(Boolean).join(" ");
 }
 
+/** Said over the email to a company they were pitched to already ("": they were not): Bola's cards and old links open it again. */
+function pitchedBefore(p: Pitch | undefined, company: string): string {
+  if (p?.state !== "pitched") return "";
+  return `Already pitched to ${company}${p.at ? ` on ${formatDay(localDay(p.at))}` : ""}${p.byName ? ` by ${p.byName}` : ""}${p.forTitle ? `, for ${p.forTitle}` : ""}. Send this only if you mean to write again.`;
+}
+
 /** Whom the lead's company was pitched for this ad (not for another of its), of those its panel shows. */
 export function pitchedFor(client: QueryClient, leadId: string): { id: string; name: string }[] {
   const shown = client.getQueryData<People[]>(leadPeopleKey([leadId]))?.find((p) => p.leadId === leadId);
@@ -88,12 +95,14 @@ export function LeadPeopleList({ lead, canPitch = false, pitch = "", onFindHR }:
 }) {
   const people = useLeadPeople([lead.id], true).get(lead.id);
   const [pitching, setPitching] = useState(canPitch ? pitch : "");
+  const before = pitchedBefore(people?.people.find((p) => p.candidateId === pitching)?.pitch, lead.companyName);
   const open = people?.openJob;
   return (
     <section className="lead-people" aria-label="Your candidates for this ad">
       <h4>Your candidates for this</h4>
       {open && <p className="small lead-people-job">{lead.companyName} has this job open with you: put them on <a href={`#/jobs/${open.id}`}>{open.title}</a>.</p>}
-      {pitching && <LeadPitch lead={lead} candidateId={pitching} onFindHR={onFindHR} onClose={() => { setPitching(""); }} />}
+      {pitching && <LeadPitch lead={lead} candidateId={pitching} before={before} onFindHR={onFindHR}
+        onClose={() => { setPitching(""); dropHashParam("pitch"); }} />}
       {!people ? <p className="muted small">Loading…</p>
         : people.people.length === 0 ? (
           <p className="muted small">{people.finding ? "Looking through your candidates…" : "None of your candidates fit this ad yet."}</p>

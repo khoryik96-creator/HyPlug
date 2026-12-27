@@ -72,7 +72,7 @@ const (
 	MentionDays    = 7
 	MatchDays      = 7  // who Bola found for the user's jobs in the last 7 days
 	CallAgainJobs  = 3  // people worth a call again: for at most 3 jobs at a time (the next once one is done)
-	PitchLeads     = 3  // candidates worth pitching: to at most 3 companies at a time (the next once one is done)
+	PitchLeads     = 3  // candidates worth pitching: to at most 3 companies at a time, for one ad of each (the next once one is done)
 	LinkQuietDays  = 3  // a client opened a link 3 or more days ago and has not answered
 	SubmittedDays  = 7  // at Submitted 7 or more days with no answer
 	InterviewDays  = 2  // an interview 2 or more days ago with no feedback
@@ -117,6 +117,7 @@ type Item struct {
 	Refs                       Refs
 	Draft                      *Draft
 	People                     []string // the candidates it names (a row about several names them in Why), for Bola to take out
+	Of                         string   // the company it is about, when its rows show one at a time (fewAtOnce); "": they need not
 }
 
 // tier is where a kind ranks: lower first. Within a tier, what is due

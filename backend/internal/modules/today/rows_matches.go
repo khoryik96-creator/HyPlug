@@ -90,7 +90,7 @@ func pitchRows(in Inputs) []Item {
 			Title: []Text{plain("Pitch "), strong(best.Name), plain(" to "), strong(p.CompanyName)},
 			Why:   strings.Join(why, " · "), At: p.ToldAt, Fact: p.ToldAt,
 			Action:  Action{Kind: "open", Label: "Write pitch", Href: pitchHref(p.LeadID, best.ID)},
-			Choices: []string{Done, Later}, Refs: Refs{LeadID: p.LeadID, CandidateID: best.ID, CompanyID: p.CompanyID}, People: []string{best.ID},
+			Choices: []string{Done, Later}, Refs: Refs{LeadID: p.LeadID, CandidateID: best.ID, CompanyID: p.CompanyID}, People: []string{best.ID}, Of: p.Of,
 		})
 	}
 	return out
@@ -101,12 +101,17 @@ func pitchRows(in Inputs) []Item {
 var atOnce = map[string]int{KindCallAgain: CallAgainJobs, KindLeadPitch: PitchLeads}
 
 // fewAtOnce keeps the rows of those kinds to the first few (of rows in
-// their order): the next one comes once one is done or put off.
+// their order), and those of one company (Of) to the first: the next one
+// comes once one is done or put off.
 func fewAtOnce(items []Item) []Item {
-	shown := map[string]int{}
+	shown, of := map[string]int{}, map[string]bool{}
 	return slices.DeleteFunc(items, func(it Item) bool {
 		most, few := atOnce[it.Kind]
+		if few && shown[it.Kind] == most || it.Of != "" && of[it.Of] {
+			return true
+		}
 		shown[it.Kind]++
-		return few && shown[it.Kind] > most
+		of[it.Of] = true
+		return false
 	})
 }

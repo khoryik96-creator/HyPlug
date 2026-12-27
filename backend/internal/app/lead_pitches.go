@@ -148,13 +148,13 @@ func (a leadPitches) Person(ctx context.Context, tx pgx.Tx, p authz.Principal, c
 	return out, nil
 }
 
-// LeadPitches is the companies that are hiring the user was told of, each
-// with who can be pitched to it as things stand (the Today list's rows).
+// LeadPitches is the ads of companies that are hiring the user was told of,
+// each with who can be pitched for it as things stand (the Today list's rows).
 func (a todaySources) LeadPitches(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]today.LeadPitch, error) {
 	told, err := a.m.Leads.PitchesFor(ctx, tx, p)
 	out := make([]today.LeadPitch, len(told))
 	for i, t := range told {
-		out[i] = today.LeadPitch{LeadID: t.LeadID, Title: t.Title, CompanyName: t.CompanyName, CompanyID: deref(t.CompanyID),
+		out[i] = today.LeadPitch{LeadID: t.LeadID, Title: t.Title, CompanyName: t.CompanyName, CompanyID: deref(t.CompanyID), Of: t.Of,
 			Client: t.Client, PostedDays: t.PostedDays, ToldAt: t.ToldAt, People: make([]today.Named, len(t.People))}
 		for k, c := range t.People {
 			out[i].People[k] = today.Named(c)

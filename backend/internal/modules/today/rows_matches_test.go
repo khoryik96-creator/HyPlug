@@ -66,7 +66,7 @@ func TestAPitchRowNamesTheBestCandidateAndTheCompany(t *testing.T) {
 	at := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	posted := 2
 	in := Inputs{Pitches: []LeadPitch{
-		{LeadID: "lead_1", Title: "Senior Accountant", CompanyName: "Northwind Trading Sdn Bhd", CompanyID: "co_1", Client: true, PostedDays: &posted, ToldAt: at,
+		{LeadID: "lead_1", Title: "Senior Accountant", CompanyName: "Northwind Trading Sdn Bhd", CompanyID: "co_1", Of: "northwind trading", Client: true, PostedDays: &posted, ToldAt: at,
 			People: []Named{{"c1", "Dana Lim"}, {"c2", "Arif Rahman"}, {"c3", "Mei Tan"}}},
 		{LeadID: "lead_2", Title: "Accountant", CompanyName: "Maju Foods Bhd", ToldAt: at, People: []Named{{"c1", "Dana Lim"}}},
 		{LeadID: "lead_3", Title: "Accountant", CompanyName: "Contoh Berhad", ToldAt: at}, // nobody left to pitch
@@ -84,6 +84,7 @@ func TestAPitchRowNamesTheBestCandidateAndTheCompany(t *testing.T) {
 	assert.Equal(t, Refs{LeadID: "lead_1", CandidateID: "c1", CompanyID: "co_1"}, r.Refs)
 	assert.Equal(t, []string{"c1"}, r.People, "for Bola to take the name out")
 	assert.Equal(t, at, r.Fact)
+	assert.Equal(t, "northwind trading", r.Of, "one of its ads at a time")
 	assert.Equal(t, "For Accountant", rows[1].Why, "only what is known")
 }
 
