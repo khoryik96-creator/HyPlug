@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Candidates page with the CV beside the list (then Contacts and Companies)
+### The three lists' new look (Candidates, Contacts, Companies)
 - Who: Claude (account A), "relaxed-hopper"
-- Branch: claude/candidate-cv-view
-- Touches: `web/src/pages/CandidateList.tsx` (split into `web/src/pages/candidates/`), `web/src/components/search/ResumeReader.tsx` and `OpenAs.tsx`, a new CV viewer in `web/src/components/cv/pages/`, `web/package.json` (pdfjs-dist). Later slices: the table look of the three lists, ContactList and CompanyList
+- Branch: claude/list-tables
+- Touches: `web/src/pages/CandidateList.tsx`, `web/src/pages/candidates/`, `web/src/pages/ContactList.tsx`, `CompanyList.tsx`, `web/src/components/list/`, `candidateColumns.tsx`, `listColumns.tsx`, `ContactTable.tsx`; the list endpoints of candidates, contacts and companies; a new module for saved views (one migration)
 - Started: 2026-12-27    Last update: 2026-12-27
 - State: in progress
-- Next: the owner approved the design (list left, CV in the middle, Details / Notes / Activity on the right, "Their CV | Formatted" above the CV); build it, screenshots, code review, merge once green
+- Next: part 1 (Candidates with the CV beside the list, 1.285.0, and Bola's default look, 1.285.1) is in pull request 274 from claude/candidate-cv-view and merges once green. Then part 2: the table's look on all three lists, last contact, company facts and saved views; part 3: Contacts and Companies with their details beside the list. Each: code review, fixes, merge once green
 
 ### JobAdder's job applications come over
 - Who: Claude (account A), "JobAdder migration"
