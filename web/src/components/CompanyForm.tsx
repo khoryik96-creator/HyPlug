@@ -80,7 +80,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   const laid = useRef<Laid>({});
   // onlyEmpty: a company in HyPlug whose page was just picked, not updated on a click.
   const readLinkedin = useMutation({
-    mutationFn: ({ page }: { page: string; onlyEmpty: boolean }) => asked.ask<LinkedinAbout>("companyAbout", { company_url: page }),
+    mutationFn: (read: { page: string; onlyEmpty: boolean }) => asked.ask<LinkedinAbout>("companyAbout", { company_url: read.page }),
     onSuccess: (a, { onlyEmpty }) => {
       if (!a) return; // stopped
       if (onlyEmpty) {

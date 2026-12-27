@@ -215,7 +215,7 @@ describe("a CV that is not a PDF, or gone", () => {
 
   it("says so too when it went while the page was open", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 404 }));
-    await expect(fetchCv(TOKEN, item() as never)).rejects.toThrow("This CV is no longer available. Ask the recruiter for it.");
+    await expect(fetchCv(TOKEN, item())).rejects.toThrow("This CV is no longer available. Ask the recruiter for it.");
   });
 });
 

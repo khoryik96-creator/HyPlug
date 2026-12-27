@@ -143,9 +143,9 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   });
 
   const draft = useMutation({
-    mutationFn: async ({ templateId, applicationId: app }: { templateId: string; applicationId: string; pick: number }) =>
+    mutationFn: async (fill: { templateId: string; applicationId: string; pick: number }) =>
       unwrap(await api.POST("/v1/email-drafts", {
-        body: { templateId, ...who, applicationId: app || undefined, interviewId, timeZone: timeZone() },
+        body: { templateId: fill.templateId, ...who, applicationId: fill.applicationId || undefined, interviewId, timeZone: timeZone() },
       })),
     onSuccess: (d, { templateId, pick: asked }) => {
       if (asked !== lastPick.current) return;

@@ -39,7 +39,7 @@ describe("editing a profile's lists in place", () => {
   it("changes the specialization at once, and says it is saved", async () => {
     const patch = server();
     renderWithClient(<QuickSpecialization candidate={testCandidate({ version: 4, specialization: null })} canEdit />);
-    await open("Specialization: not set. Change");
+    await open("Specialization: not set. Choose");
     expect(optionsIn("All specializations"), "Settings' list").toEqual(["Cybersecurity", "Accounting & Finance"]);
     fireEvent.click(await screen.findByRole("button", { name: "Cybersecurity" }));
     await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 4, specialization: "Cybersecurity" }); });
@@ -153,7 +153,7 @@ describe("the source (1.261.6)", () => {
   it("is picked from Settings' list, or cleared, and saved at once", async () => {
     const patch = server();
     const { rerender } = renderWithClient(<QuickSource candidate={testCandidate({ version: 4, source: null })} canEdit />);
-    await open("Source: not set. Change");
+    await open("Source: not set. Choose");
     expect(optionsIn("All sources")).toEqual(["JobStreet", "LinkedIn", "Referral", "Careers page", "Direct", "Other"]);
     fireEvent.click(screen.getByRole("button", { name: "Referral" }));
     await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 4, source: "referral" }); });
@@ -285,7 +285,7 @@ describe("two quick changes in a row", () => {
     const patch = server();
     const c = testCandidate({ id: "cand_01jbz6w0m0k8q9x2r3s4t5v6q1", version: 4, specialization: null, skills: [] });
     renderWithClient(<><QuickSpecialization candidate={c} canEdit /><QuickWords candidate={c} canEdit field="skills" /></>);
-    await open("Specialization: not set. Change");
+    await open("Specialization: not set. Choose");
     fireEvent.click(await screen.findByRole("button", { name: "Cybersecurity" }));
     await open("Add an IT skill");
     fireEvent.click(screen.getByRole("button", { name: "Python" }));

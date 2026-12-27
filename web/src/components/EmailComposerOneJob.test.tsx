@@ -38,7 +38,8 @@ const previewedFor = (post: { mock: { calls: unknown[][] } }) => post.mock.calls
 async function pickTemplate() {
   renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "pipeline:read"]} />);
   fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
-  fireEvent.change(await screen.findByLabelText("Template"), { target: { value: "etpl_1" } });
+  await screen.findByRole("option", { name: "Interview invitation" }); // the list is there before the templates in it
+  fireEvent.change(screen.getByLabelText("Template"), { target: { value: "etpl_1" } });
 }
 
 describe("a template for the candidate's one job", () => {

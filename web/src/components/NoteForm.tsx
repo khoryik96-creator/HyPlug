@@ -74,7 +74,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak, compa
   const busy = spoken.tidying || recording;
   const tags = useMentionPicker({ subjectType, subjectId, value: body, onValue: setBody, sensitive });
   const dates = useDateShortcut({ value: body, onValue: setBody });
-  const ended = useCallOutcome({ kind, text: body }); // a call's or screening's outcome, in one tap (1.195.0)
+  const ended = useCallOutcome(); // a call's or screening's outcome (1.195.0)
   const reminders = [...new Set([...dates.reminders, ...ended.reminders])]; // /date's days and Call back's
   const blocked = tags.cannotReadIt.length > 0 || reminders.length > MAX_REMINDERS; // a sensitive note tagging someone who may not read it
   const boxProps = listenBoth(tags.boxProps, dates.boxProps); // both the @ list and /date listen to the note's box

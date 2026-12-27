@@ -58,9 +58,10 @@ export function MonthsChart({ usage }: { usage: Usage }) {
   const slot = (W - LEFT - RIGHT) / Math.max(months.length, 1);
   const bar = Math.min(slot * 0.62, 56);
   const narrow = slot < 34; // a phone: every other month's name
-  const said = (m: Month) => money
-    ? `${monthName(m.month)}: ${costText(m.cost, currency)}, ${allTokens(m.inputTokens + m.outputTokens)} tokens`
-    : `${monthName(m.month)}: ${allTokens(m.inputTokens + m.outputTokens)} tokens${m.cost === null ? "" : `, ${aiMoney(m.cost, currency)}`}`;
+  // "Oct 2026: …": the month as it is written under its bar.
+  const said = (m: Month) => `${monthShort(m.month)} ${m.month.slice(0, 4)}: ` + (money
+    ? `${costText(m.cost, currency)}, ${allTokens(m.inputTokens + m.outputTokens)} tokens`
+    : `${allTokens(m.inputTokens + m.outputTokens)} tokens${m.cost === null ? "" : `, ${aiMoney(m.cost, currency)}`}`);
   const chosen = months.find((m) => m.month === picked);
   const pick = (month: string) => { setPicked(picked === month ? null : month); };
   return (

@@ -62,8 +62,8 @@ describe("dictation", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ id: "dic_1", status: "done", language: "ms", text: " notice period one month. ", error: null, seconds: 3, createdAt: "" }));
     renderWithClient(<Notes />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Language spoken: English (change to Malay)" }));
-    expect(screen.getByRole("button", { name: "Language spoken: Malay (change to Chinese)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "EN, language spoken: English (change to Malay)" }));
+    expect(screen.getByRole("button", { name: "BM, language spoken: Malay (change to Chinese)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
     const stop = await screen.findByRole("button", { name: "Stop and write it in the notes" });
     expect(stop.textContent).toContain("0:00");

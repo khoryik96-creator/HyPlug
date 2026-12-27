@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { nameOf } from "./bola/guide/findTarget";
 import { ProfileMenu } from "./ProfileMenu";
 
 afterEach(() => { cleanup(); });
@@ -10,7 +11,10 @@ afterEach(() => { cleanup(); });
 it("opens Your account, Settings, Help and Sign out from the person's name, marking the page shown", () => {
   const signOut = vi.fn();
   render(<ProfileMenu name="Avery Tan" detail="recruiter · Demo company" initials="AT" current="help" onSignOut={signOut} />);
-  const name = screen.getByLabelText("Your account: Avery Tan");
+  const name = screen.getByText("Avery Tan");
+  const button = name.closest("summary") as HTMLElement;
+  // Called by the words on it (its picture's letters left out), so that it can be asked for by them.
+  expect(nameOf(button)).toMatch(/^Your account: Avery Tan\s*recruiter · Demo company$/);
   const menu = name.closest("details") as HTMLDetailsElement;
   expect(menu.open).toBe(false);
   fireEvent.click(name);

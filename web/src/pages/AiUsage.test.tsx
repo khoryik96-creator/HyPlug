@@ -225,7 +225,7 @@ describe("Settings › AI usage", () => {
   it("shows a month's features when its bar is clicked", async () => {
     reads(moneyUsage, moneySettings);
     renderWithClient(<AiUsage canManage />);
-    const october = await screen.findByRole("button", { name: "October 2026: USD 1,234.5000, 520,000 tokens" });
+    const october = await screen.findByRole("button", { name: "Oct 2026: USD 1,234.5000, 520,000 tokens" });
     expect(screen.queryByRole("table", { name: "October 2026 by feature" })).toBeNull();
     fireEvent.click(october);
     const table = await screen.findByRole("table", { name: "October 2026 by feature" });

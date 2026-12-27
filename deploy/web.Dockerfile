@@ -1,8 +1,9 @@
 # The web app: built once, served by nginx, which also forwards /v1 to the API.
-FROM node:22-slim AS build
-RUN corepack enable
+FROM node:26-slim AS build
 WORKDIR /web
 COPY web/package.json web/pnpm-lock.yaml ./
+# pnpm in the version package.json names: Node 26 no longer brings corepack, which saw to it before.
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
 # vite.config.ts reads HyPlug's version (shown in the top bar) and the security headers (for `vite preview`).

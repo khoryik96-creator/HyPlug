@@ -51,7 +51,7 @@ export function Rows({ label, rows, openId, read, drafts, chosen, onChoose, onOp
         return (
           <li key={id} className={`${open ? "open" : ""}${on ? " chosen" : ""}`}>
             {onChoose
-              ? <button type="button" className="cvs-pick" aria-pressed={on} aria-label={`Choose ${name}`} title={`${disc.is}. Press to choose`} onClick={() => { onChoose(i, !on); }}>{face}</button>
+              ? <button type="button" className="cvs-pick" aria-pressed={on} title={`${disc.is}. Press to choose`} onClick={() => { onChoose(i, !on); }}><span className="visually-hidden">Choose {name}</span>{face}</button>
               : <span className="cvs-pick" title={disc.is}>{face}</span>}
             <button type="button" data-row={id} className="cvs-who" aria-current={open ? "true" : undefined} onClick={() => { onOpen(i); }}>
               <span className="cvs-top">

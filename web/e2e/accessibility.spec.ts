@@ -40,7 +40,7 @@ async function signIn(page: Page) {
   await page.goto("/");
   await page.evaluate((t) => { sessionStorage.setItem("hiringplug.token", t); }, TOKEN);
   await page.reload();
-  await expect(page.getByLabel(/^Your account:/).or(page.getByRole("button", { name: /Menu/ })).first()).toBeVisible();
+  await expect(page.locator(".profile-button").or(page.getByRole("button", { name: /Menu/ })).first()).toBeVisible();
 }
 
 /** Every part of Settings the owner has, as listed by the Settings menu. */

@@ -44,6 +44,13 @@ updates:
     groups:
       python-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Anthropic's library, through which the AI worker asks DeepSeek too
+      # (providers/messages.py): version 2 asks for a newer API version and
+      # sends the key in another header, which DeepSeek is not known to take.
+      # It moves by hand, tried with the real provider first.
+      - dependency-name: anthropic
+        update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 5
 
   # CV Studio's own Python requirements (its portable tests).

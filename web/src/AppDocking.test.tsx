@@ -1,17 +1,19 @@
 // Mail and the calendar switch between their full page and the dock, both
 // ways, and the top bar's icon just clicked lights up.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./api/client";
 import { App } from "./App";
 import { clearToken, setToken } from "./auth";
-import { ok, RECRUITER, testCandidate, testFieldSettings, testMe } from "./test-utils";
+import { ok, RECRUITER, testCandidate, testFieldSettings, testMe, wideScreen } from "./test-utils";
 
+beforeEach(wideScreen);
 afterEach(() => {
   cleanup();
   clearToken();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   window.location.hash = "";
   localStorage.removeItem(`hp.calendarView.${testMe([]).user.id}`);
 });
@@ -24,7 +26,7 @@ describe("docking", () => {
     const candidateHash = `#/candidates/${alice.id}`;
     window.location.hash = candidateHash;
     render(<App />);
-    await screen.findByRole("button", { name: "Edit profile" });
+    await screen.findByRole("button", { name: "Edit profile" }, { timeout: 5000 }); // the first page opened loads its code
     window.location.hash = "#/outlook";
     const actions = await screen.findByRole("toolbar", { name: "Outlook actions" });
     fireEvent.click(within(actions).getByRole("button", { name: "Dock mail" }));
