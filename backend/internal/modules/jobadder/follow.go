@@ -14,7 +14,6 @@ package jobadder
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -93,106 +92,6 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 		return "", err
 	}
 	return "a JobAdder record they were brought in from changed", nil
-}
-
-// giveBack moves the notes and CVs that came from JobAdder for the duplicate
-// since the merge (bring_later.go) from the candidate kept to them. One that
-// is the kept one's too stays, and the next import gives the duplicate
-// theirs, as it does a CV that found no room. A CV of either's that went to the
-// Bin for one of the other's comes back where there is room now, and the kept
-// one's own that came since are read again: beside the duplicate's, one may
-// not have been their newest.
-func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dupID, keptID string, moved mergeMoved) error {
-	notes, err := q.JobadderNotesGivenSince(ctx, store.JobadderNotesGivenSinceParams{KeptID: keptID, People: moved.People, Since: moved.At})
-	if err != nil {
-		return err
-	}
-	var theirs []string
-	for _, n := range notes {
-		if !n.Stays {
-			theirs = append(theirs, n.LiveNotes...)
-		} else if err := q.ForgetJobadderNoteLive(ctx, store.ForgetJobadderNoteLiveParams{PersonID: n.PersonID, NoteID: n.NoteID}); err != nil {
-			return err
-		}
-	}
-	if len(theirs) > 0 {
-		if err := s.deps.Notes.MoveNotes(ctx, tx, keptID, dupID, theirs); err != nil {
-			return err
-		}
-	}
-	files, err := q.JobadderResumesGivenSince(ctx, store.JobadderResumesGivenSinceParams{KeptID: keptID, People: moved.People, Since: moved.At})
-	if err != nil {
-		return err
-	}
-	var cvs, again []string
-	for _, f := range files {
-		if f.Moves {
-			cvs = append(cvs, f.DocumentID)
-		} else {
-			again = append(again, f.ID)
-		}
-	}
-	tenant, err := q.ArchiveTenant(ctx)
-	if err != nil {
-		return err
-	}
-	if len(cvs) > 0 {
-		if err := s.deps.Documents.MoveCVs(ctx, tx, tenant, keptID, dupID, cvs); err != nil {
-			return err
-		}
-	}
-	made, err := q.JobadderCVsMadeSince(ctx, store.JobadderCVsMadeSinceParams{CandidateIds: []string{keptID, dupID}, Since: moved.At})
-	if err != nil {
-		return err
-	}
-	var replaced, kepts []string
-	for _, cv := range made {
-		if cv.Replaced != "" {
-			replaced = append(replaced, cv.Replaced)
-		}
-		if cv.CandidateID == keptID {
-			kepts = append(kepts, cv.ID)
-		}
-	}
-	if err := s.deps.Documents.RestoreReplaced(ctx, tx, replaced); err != nil {
-		return err
-	}
-	if err := s.deps.Documents.ReadAgain(ctx, tx, tenant, kepts); err != nil {
-		return err
-	}
-	if len(again) == 0 {
-		return nil
-	}
-	return q.ForgetJobadderResumesPlaced(ctx, again)
-}
-
-// GivenForDuplicate says whether one of a candidate's CVs came from JobAdder
-// for someone merged into them since the merge, while it can still be undone:
-// it does not change their profile by itself, as an undo could not take that
-// back (it moves the CV, giveBack). A person can still use what it says.
-func (m *Module) GivenForDuplicate(ctx context.Context, tx pgx.Tx, candidateID, documentID string) (yes bool, err error) {
-	err = asSystem(ctx, tx, func(q *store.Queries) error {
-		given, err := q.JobadderResumeGivenLater(ctx, documentID)
-		if database.IsNoRows(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		merges, err := m.service.deps.Candidates.MergedIn(ctx, tx, candidateID)
-		if err != nil {
-			return err
-		}
-		for _, raw := range merges {
-			moved, err := readMoved(raw)
-			if err != nil {
-				return err
-			}
-			yes = yes || (slices.Contains(moved.People, given.PersonID) && given.PlacedAt.After(moved.At))
-		}
-		return nil
-	})
-	return yes, err
 }
 
 // MoveCompany makes the JobAdder companies that were a merged duplicate the

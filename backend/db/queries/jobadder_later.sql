@@ -82,14 +82,38 @@ SELECT f.id, coalesce(f.document_id, '')::text AS document_id, (f.made_document 
 FROM jobadder_file f JOIN jobadder_person r ON r.id = f.person_id
 WHERE f.person_id = ANY(@people::text[]) AND f.placed_at > greatest(@since::timestamptz, r.brought_at);
 
--- The CVs made since for either of the two, the last first: whose each is now,
--- and the CV that went to the Bin for it.
--- name: JobadderCVsMadeSince :many
-SELECT f.document_id::text AS id, p.candidate_id::text AS candidate_id, coalesce(f.replaced_document, '')::text AS replaced
+-- The CVs given since to either of the two, the last first: whose each file is
+-- now, whether its CV was made from it, and the one that went to the Bin for it.
+-- name: JobadderCVsGivenSince :many
+SELECT f.id AS file_id, f.document_id::text AS document_id, p.candidate_id::text AS candidate_id, f.made_document,
+  coalesce(f.replaced_document, '')::text AS replaced
 FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE p.candidate_id = ANY(@candidate_ids::text[]) AND f.made_document AND f.document_id IS NOT NULL
-  AND f.placed_at > greatest(@since::timestamptz, p.brought_at)
+WHERE p.candidate_id = ANY(@candidate_ids::text[]) AND f.document_id IS NOT NULL AND f.placed_at > greatest(@since::timestamptz, p.brought_at)
 ORDER BY f.placed_at DESC;
+
+-- The CVs made since from the files of some records, for whoever has them now.
+-- name: JobadderCVsMadeSince :many
+SELECT f.document_id::text FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE f.person_id = ANY(@people::text[]) AND f.document_id IS NOT NULL AND f.made_document AND f.placed_at > greatest(@since::timestamptz, p.brought_at)
+ORDER BY f.placed_at DESC;
+
+-- A note of the kept one's that was only marked since, as the duplicate had
+-- brought it into the merge: it went back with them, and the next import gives
+-- the kept one theirs.
+-- name: ForgetJobadderNotesGoneBack :exec
+UPDATE jobadder_note_person l SET live_at = NULL, live_notes = '{}' FROM jobadder_person r
+WHERE r.id = l.person_id AND r.candidate_id = @kept_id::text AND l.live_at > greatest(@since::timestamptz, r.brought_at)
+  AND EXISTS (SELECT 1 FROM jobadder_note_person o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.note_id = l.note_id AND p.id = ANY(@people::text[]) AND o.live_at <= greatest(@since::timestamptz, p.brought_at))
+  AND NOT EXISTS (SELECT 1 FROM jobadder_note_person o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.note_id = l.note_id AND p.candidate_id = @kept_id::text AND o.live_at <= greatest(@since::timestamptz, p.brought_at));
+
+-- A CV that stays with the kept one is still the archive's, though the file it
+-- was made from went back: theirs of the same says so from now on.
+-- name: KeepJobadderResumesMade :exec
+UPDATE jobadder_file o SET made_document = true FROM jobadder_file f, jobadder_person p
+WHERE f.id = ANY(@ids::text[]) AND f.made_document AND o.document_id = f.document_id AND o.id <> f.id
+  AND p.id = o.person_id AND p.candidate_id = @kept_id::text;
 
 -- Not on them any more: the next import gives them theirs.
 -- name: ForgetJobadderNoteLive :exec

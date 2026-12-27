@@ -25,6 +25,29 @@ func (q *Queries) ForgetJobadderNoteLive(ctx context.Context, arg ForgetJobadder
 	return err
 }
 
+const forgetJobadderNotesGoneBack = `-- name: ForgetJobadderNotesGoneBack :exec
+UPDATE jobadder_note_person l SET live_at = NULL, live_notes = '{}' FROM jobadder_person r
+WHERE r.id = l.person_id AND r.candidate_id = $1::text AND l.live_at > greatest($2::timestamptz, r.brought_at)
+  AND EXISTS (SELECT 1 FROM jobadder_note_person o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.note_id = l.note_id AND p.id = ANY($3::text[]) AND o.live_at <= greatest($2::timestamptz, p.brought_at))
+  AND NOT EXISTS (SELECT 1 FROM jobadder_note_person o JOIN jobadder_person p ON p.id = o.person_id
+    WHERE o.note_id = l.note_id AND p.candidate_id = $1::text AND o.live_at <= greatest($2::timestamptz, p.brought_at))
+`
+
+type ForgetJobadderNotesGoneBackParams struct {
+	KeptID string
+	Since  time.Time
+	People []string
+}
+
+// A note of the kept one's that was only marked since, as the duplicate had
+// brought it into the merge: it went back with them, and the next import gives
+// the kept one theirs.
+func (q *Queries) ForgetJobadderNotesGoneBack(ctx context.Context, arg ForgetJobadderNotesGoneBackParams) error {
+	_, err := q.db.Exec(ctx, forgetJobadderNotesGoneBack, arg.KeptID, arg.Since, arg.People)
+	return err
+}
+
 const forgetJobadderResumesPlaced = `-- name: ForgetJobadderResumesPlaced :exec
 UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false, replaced_document = NULL WHERE id = ANY($1::text[])
 `
@@ -34,40 +57,80 @@ func (q *Queries) ForgetJobadderResumesPlaced(ctx context.Context, ids []string)
 	return err
 }
 
-const jobadderCVsMadeSince = `-- name: JobadderCVsMadeSince :many
-SELECT f.document_id::text AS id, p.candidate_id::text AS candidate_id, coalesce(f.replaced_document, '')::text AS replaced
+const jobadderCVsGivenSince = `-- name: JobadderCVsGivenSince :many
+SELECT f.id AS file_id, f.document_id::text AS document_id, p.candidate_id::text AS candidate_id, f.made_document,
+  coalesce(f.replaced_document, '')::text AS replaced
 FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE p.candidate_id = ANY($1::text[]) AND f.made_document AND f.document_id IS NOT NULL
-  AND f.placed_at > greatest($2::timestamptz, p.brought_at)
+WHERE p.candidate_id = ANY($1::text[]) AND f.document_id IS NOT NULL AND f.placed_at > greatest($2::timestamptz, p.brought_at)
 ORDER BY f.placed_at DESC
 `
 
-type JobadderCVsMadeSinceParams struct {
+type JobadderCVsGivenSinceParams struct {
 	CandidateIds []string
 	Since        time.Time
 }
 
-type JobadderCVsMadeSinceRow struct {
-	ID          string
-	CandidateID string
-	Replaced    string
+type JobadderCVsGivenSinceRow struct {
+	FileID       string
+	DocumentID   string
+	CandidateID  string
+	MadeDocument bool
+	Replaced     string
 }
 
-// The CVs made since for either of the two, the last first: whose each is now,
-// and the CV that went to the Bin for it.
-func (q *Queries) JobadderCVsMadeSince(ctx context.Context, arg JobadderCVsMadeSinceParams) ([]JobadderCVsMadeSinceRow, error) {
-	rows, err := q.db.Query(ctx, jobadderCVsMadeSince, arg.CandidateIds, arg.Since)
+// The CVs given since to either of the two, the last first: whose each file is
+// now, whether its CV was made from it, and the one that went to the Bin for it.
+func (q *Queries) JobadderCVsGivenSince(ctx context.Context, arg JobadderCVsGivenSinceParams) ([]JobadderCVsGivenSinceRow, error) {
+	rows, err := q.db.Query(ctx, jobadderCVsGivenSince, arg.CandidateIds, arg.Since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []JobadderCVsMadeSinceRow
+	var items []JobadderCVsGivenSinceRow
 	for rows.Next() {
-		var i JobadderCVsMadeSinceRow
-		if err := rows.Scan(&i.ID, &i.CandidateID, &i.Replaced); err != nil {
+		var i JobadderCVsGivenSinceRow
+		if err := rows.Scan(
+			&i.FileID,
+			&i.DocumentID,
+			&i.CandidateID,
+			&i.MadeDocument,
+			&i.Replaced,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderCVsMadeSince = `-- name: JobadderCVsMadeSince :many
+SELECT f.document_id::text FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE f.person_id = ANY($1::text[]) AND f.document_id IS NOT NULL AND f.made_document AND f.placed_at > greatest($2::timestamptz, p.brought_at)
+ORDER BY f.placed_at DESC
+`
+
+type JobadderCVsMadeSinceParams struct {
+	People []string
+	Since  time.Time
+}
+
+// The CVs made since from the files of some records, for whoever has them now.
+func (q *Queries) JobadderCVsMadeSince(ctx context.Context, arg JobadderCVsMadeSinceParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobadderCVsMadeSince, arg.People, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var f_document_id string
+		if err := rows.Scan(&f_document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, f_document_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -401,6 +464,24 @@ func (q *Queries) JobadderResumesGivenSince(ctx context.Context, arg JobadderRes
 		return nil, err
 	}
 	return items, nil
+}
+
+const keepJobadderResumesMade = `-- name: KeepJobadderResumesMade :exec
+UPDATE jobadder_file o SET made_document = true FROM jobadder_file f, jobadder_person p
+WHERE f.id = ANY($1::text[]) AND f.made_document AND o.document_id = f.document_id AND o.id <> f.id
+  AND p.id = o.person_id AND p.candidate_id = $2::text
+`
+
+type KeepJobadderResumesMadeParams struct {
+	Ids    []string
+	KeptID string
+}
+
+// A CV that stays with the kept one is still the archive's, though the file it
+// was made from went back: theirs of the same says so from now on.
+func (q *Queries) KeepJobadderResumesMade(ctx context.Context, arg KeepJobadderResumesMadeParams) error {
+	_, err := q.db.Exec(ctx, keepJobadderResumesMade, arg.Ids, arg.KeptID)
+	return err
 }
 
 const lockJobadderPeopleOfCandidate = `-- name: LockJobadderPeopleOfCandidate :many

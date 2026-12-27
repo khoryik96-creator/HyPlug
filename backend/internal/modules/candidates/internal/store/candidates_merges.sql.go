@@ -403,8 +403,10 @@ func (q *Queries) MoveWork(ctx context.Context, arg MoveWorkParams) error {
 }
 
 const movedIntoCandidate = `-- name: MovedIntoCandidate :many
-SELECT (moved -> $1::text)::jsonb AS moved FROM candidate_merge
-WHERE kept_id = $2 AND undo_until > now() AND moved -> $1::text IS NOT NULL
+WITH RECURSIVE chain AS (
+  SELECT m.duplicate_id, m.moved, m.merged_at FROM candidate_merge m WHERE m.kept_id = $2 AND m.undo_until > now()
+  UNION ALL SELECT m.duplicate_id, m.moved, m.merged_at FROM candidate_merge m JOIN chain c ON m.kept_id = c.duplicate_id WHERE m.undo_until > now())
+SELECT (moved -> $1::text)::jsonb AS moved FROM chain WHERE moved -> $1::text IS NOT NULL
 ORDER BY merged_at
 `
 
@@ -413,7 +415,8 @@ type MovedIntoCandidateParams struct {
 	KeptID string
 }
 
-// What a module moved in each merge into a candidate that can still be undone.
+// What a module moved in each merge into a candidate that can still be undone,
+// and into those merged into them in turn.
 func (q *Queries) MovedIntoCandidate(ctx context.Context, arg MovedIntoCandidateParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, movedIntoCandidate, arg.Module, arg.KeptID)
 	if err != nil {

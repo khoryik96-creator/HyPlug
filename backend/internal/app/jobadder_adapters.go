@@ -110,6 +110,14 @@ func (j jobadderDocuments) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID st
 	return j.d.ReadAgain(ctx, tx, tenantID, ids)
 }
 
+func (j jobadderDocuments) OwnerOf(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	owner, _, err := j.d.DocumentOwner(ctx, tx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return owner, err
+}
+
 func (j jobadderDocuments) RestoreReplaced(ctx context.Context, tx pgx.Tx, ids []string) error {
 	for _, id := range ids {
 		if _, err := j.bin.RestoreReplaced(ctx, tx, id); err != nil {

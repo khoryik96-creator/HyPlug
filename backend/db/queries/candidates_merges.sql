@@ -32,10 +32,13 @@ WHERE m.undo_until > now() AND (sqlc.narg(kept_id)::text IS NULL OR m.kept_id = 
 ORDER BY m.merged_at DESC, m.id DESC
 LIMIT 200;
 
--- What a module moved in each merge into a candidate that can still be undone.
+-- What a module moved in each merge into a candidate that can still be undone,
+-- and into those merged into them in turn.
 -- name: MovedIntoCandidate :many
-SELECT (moved -> @module::text)::jsonb AS moved FROM candidate_merge
-WHERE kept_id = @kept_id AND undo_until > now() AND moved -> @module::text IS NOT NULL
+WITH RECURSIVE chain AS (
+  SELECT m.duplicate_id, m.moved, m.merged_at FROM candidate_merge m WHERE m.kept_id = @kept_id AND m.undo_until > now()
+  UNION ALL SELECT m.duplicate_id, m.moved, m.merged_at FROM candidate_merge m JOIN chain c ON m.kept_id = c.duplicate_id WHERE m.undo_until > now())
+SELECT (moved -> @module::text)::jsonb AS moved FROM chain WHERE moved -> @module::text IS NOT NULL
 ORDER BY merged_at;
 
 -- name: DeleteMerge :exec

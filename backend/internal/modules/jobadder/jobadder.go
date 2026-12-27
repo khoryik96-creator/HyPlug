@@ -128,7 +128,7 @@ type Notes interface {
 // documents module); undo removes a file kept, if the transaction rolls back.
 // The free rules alone read it (1.254.15). MoveCVs moves some of theirs, as
 // MoveNotes, and has them read again for whose they are now; ReadAgain does so
-// for some that stay. RestoreReplaced puts back the CVs that gave their place
+// for some that stay. OwnerOf is whose a CV is now ("": deleted). RestoreReplaced puts back the CVs that gave their place
 // to another by themselves (CVKept.Replaced) where there is room again.
 // GiveAnswers is for what the paid AI answers after they were brought in: that
 // CV is read again with it, and nothing is asked anew. ImportedWaiting is how
@@ -137,6 +137,7 @@ type Documents interface {
 	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (kept CVKept, undo func(), err error)
 	MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID string, ids []string) error
 	ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error
+	OwnerOf(ctx context.Context, tx pgx.Tx, id string) (candidateID string, err error)
 	RestoreReplaced(ctx context.Context, tx pgx.Tx, ids []string) error
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
