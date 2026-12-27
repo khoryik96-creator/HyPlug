@@ -151,7 +151,12 @@ or it gives nothing:
   current role" of it.
 - A job ad's title and company are the page title's own, and something on the
   page must hold its number (the last ad can stay drawn under a new address).
-- Save to PDF: only a More in the profile's own top part is pressed.
+- Save to PDF: only a More in the profile's own top part is pressed, and never a
+  "Save to PDF" that was on the page before its menu opened (a document's in a
+  post, another person's in a window).
+- A person's address can be LinkedIn's number for them (`/in/ACoAAB…`), a company's
+  its number (`/company/12345/`): the page's own links have the readable one. The
+  first is read where the page was loaded at it, the second as LinkedIn sends it on.
 
 `secondway.js` says when it is asked. Today's readers gave nothing for 10
 polls: both are asked from then on, and its answer is taken once it was the

@@ -2655,7 +2655,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   companions older than the newest one in use are folded under *From older
   companions*, as updating comes before copying them, but never one with a
   fix in force or waiting to be decided on.
-- **LinkedIn reads hold when LinkedIn redesigns a page** ✅ (1.267.0,
+- **LinkedIn reads hold when LinkedIn redesigns a page** ✅ (1.277.0,
   companion 1.27.0): every page is also read a second way, by what a redesign
   does not change: LinkedIn's addresses, the page's title, the words a person
   sees and which stand together. It steps in about 6 seconds after a page
@@ -2664,8 +2664,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   An answer of the companion's own readers goes out unchanged; only when the
   page clearly names another company, job ad or person is nothing saved, and it
   says so. A current role it sees but cannot read for sure is told as such, not
-  as no role. Such a
-  read shows as **Coped** in Settings › LinkedIn companion, and HyPlug heals
+  as no role. Such a read shows as **Coped** in Settings › LinkedIn companion, and HyPlug heals
   the companion's own reader meanwhile. No AI, no new permission, nothing
   pressed or opened beyond before. Tried on made-up pages redrawn some 30
   ways (`extension/linkedin-companion/test/drill`). Not read so: job results
