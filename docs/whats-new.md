@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.286.0
 
-- Candidates, Contacts and Companies have a new, clearer table: each row now says when you were last in touch, and call, WhatsApp and email are one press away at its end. Tick the box before a name to choose several. Columns you had set yourself stay as they are.
+- Candidates, Contacts and Companies have a new, clearer table: each row now says when you were last in touch, and call, WhatsApp and email are one press away at its end. Tick the box before a name to choose several. Columns you had set yourself stay: press Columns and tick Last contact.
 - Candidates show pay now and wanted with the raise; companies their open jobs or job ads out, people placed and your fee; contacts whether their company has open jobs. Check the fee and the open jobs of a few companies you know.
 
 ## 1.285.1

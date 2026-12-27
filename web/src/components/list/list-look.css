@@ -100,7 +100,7 @@ main.list-look .list-tools .two-views { margin-left: 8px; }
 main.list-look .pick-row.chosen { background: #f3eefe; }
 main.list-look .pinned-scroll .pick-row.chosen:is(*, :hover) > td:is(*, :first-child) { background: #f3eefe; box-shadow: none; }
 main.list-look .pick-row.chosen :is(.last-how, .co-tile) { background: #fff; }
-main.list-look .name-cell { white-space: normal; }
+main.list-look :is(.name-cell, .contacts-table td) { white-space: normal; }
 main.list-look .wa-who { gap: 12px; }
 main.list-look .wa-name { line-height: 1.35; }
 main.list-look .wa-name a { font-size: 14.5px; font-weight: 650; color: var(--ink); text-decoration: none; }

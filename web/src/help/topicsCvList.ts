@@ -9,7 +9,7 @@ export const TABLE_HELP: HelpSection = {
     "Last contact is the newest call, meeting, WhatsApp, email or note with them that you may see. More than 60 days ago is in amber, and \"Not yet\" means nobody has.",
     "At the end of each row: the phone rings them or opens the page to write a call down, then WhatsApp, email, and their CV beside the list.",
     "Tick the box before a name to choose them, or click anywhere on the row; Shift+click takes everyone in between. The bar at the foot then emails each, or puts them in a folder or on a job.",
-    "The small icons over the table are Columns (what is shown, and in which order), Export, Possible duplicates and, with the AI set up, AI search. Folders are in the row above the table.",
+    "Folders are in the row above the table. At its end are Possible duplicates, AI search (with the AI set up), and small icons for Columns (what is shown, and in which order) and Export.",
   ],
 };
 

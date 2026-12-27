@@ -146,7 +146,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Two candidates cannot have the same email: adding one names the candidate who has it.",
           "A candidate's page warns about others with the same phone (or alternate phone) or a very similar name.",
           "Merge moves the duplicate's CVs, jobs and notes into the one you keep and fills its empty fields.",
-          "\"Possible duplicates\", a small icon over the Candidates list (for those who may merge), lists every pair with the same phone, email or LinkedIn profile, or a name alike, side by side. \"Not the same person\" takes a pair off the list for good.",
+          "\"Possible duplicates\" over the Candidates list (for those who may merge) lists every pair with the same phone, email or LinkedIn profile, or a name alike, side by side. \"Not the same person\" takes a pair off the list for good.",
           "A merge can be undone for 30 days: \"Undo merge\" on the kept candidate's history, or Settings › Merged candidates. The duplicate comes back with their own CVs, notes, jobs and links, unless something changed since. After 30 days they are deleted for good.",
         ],
       },
@@ -155,7 +155,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         needs: ["companies:read", "contacts:read"],
         points: [
           "A company's or contact's page warns about possible duplicates (the same website, LinkedIn page or mobile, or a name much alike).",
-          "\"Possible duplicates\", a small icon over the Companies and Contacts lists, lists every group across the agency.",
+          "\"Possible duplicates\" over the Companies and Contacts lists shows every group across the agency.",
           "\"Merge into this one\" keeps one record and moves the other's contacts, jobs, emails, notes and documents to it.",
         ],
       },

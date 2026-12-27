@@ -62,6 +62,19 @@ describe("column widths, like a spreadsheet", () => {
     expect(window.localStorage.getItem("hiringplug.columnWidths.people")).toBeNull();
   });
 
+  it("give a column that came after them the room it needs", () => {
+    window.localStorage.setItem("hiringplug.columnWidths.people", JSON.stringify({ name: 240 }));
+    function Newer() {
+      const ref = useRef<HTMLTableElement>(null);
+      const w = useColumnWidths("people", ["name", "city", "acts"], ref);
+      return <table ref={ref} style={w.tableStyle}><thead><tr><th {...w.head("name", "Name")} /><th {...w.head("city", "City")} /><th {...w.head("acts", "Actions")} /></tr></thead></table>;
+    }
+    render(<Newer />);
+    expect(header("Actions").style.width, "a row's actions stay in sight").toBe("165px");
+    expect(header("City").style.width).toBe("");
+    expect(screen.getByRole("table").style.width).toBe("525px");
+  });
+
   it("does not sort or choose when the edge is clicked", () => {
     let clicks = 0;
     function Clickable() {

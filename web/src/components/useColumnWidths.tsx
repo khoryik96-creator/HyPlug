@@ -6,6 +6,9 @@ import { type CSSProperties, type ReactNode, type RefObject, useState } from "re
 
 const MIN = 48; // narrowest a column goes, in pixels
 const KEY = "hiringplug.columnWidths.";
+// Columns that came later than widths someone kept (1.286.0) need this much; any other gets PLAIN.
+const NEEDS: Record<string, number> = { acts: 165, lastContact: 165, pay: 175 };
+const PLAIN = 120;
 
 type Widths = Record<string, number>;
 
@@ -90,16 +93,20 @@ export function useColumnWidths(table: string, columns: string[], ref: RefObject
     resize(column, widest);
   };
 
-  const style = (column: string) => (widths[column] !== undefined && set ? { width: widths[column], minWidth: widths[column], maxWidth: widths[column] } : undefined);
+  const kept = (column: string) => widths[column] ?? NEEDS[column];
+  const style = (column: string) => {
+    const width = set ? kept(column) : undefined;
+    return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
+  };
   return {
     set,
     style,
     head: (column, label) => ({ "data-column": column, style: style(column), "aria-label": label }),
-    tableStyle: set ? { width: columns.reduce((sum, c) => sum + (widths[c] ?? 120), 0) } : undefined,
+    tableStyle: set ? { width: columns.reduce((sum, c) => sum + (kept(c) ?? PLAIN), 0) } : undefined,
     reset: () => { save({}); },
     handle: (column, label) => (
       <span role="separator" aria-orientation="vertical" tabIndex={0} className="col-resize"
-        aria-valuenow={Math.round(widths[column] ?? 120)} aria-valuemin={MIN} aria-valuemax={2000}
+        aria-valuenow={Math.round(kept(column) ?? PLAIN)} aria-valuemin={MIN} aria-valuemax={2000}
         aria-label={`Width of ${label}: drag, or ← →; double-click to fit`} title="Drag to resize · double-click to fit"
         onClick={(e) => { e.stopPropagation(); }}
         onDoubleClick={(e) => { e.stopPropagation(); fit(column); }}
@@ -107,7 +114,7 @@ export function useColumnWidths(table: string, columns: string[], ref: RefObject
           if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Shift moves the column
           e.preventDefault();
           const th = e.currentTarget.parentElement;
-          resize(column, (widths[column] ?? th?.getBoundingClientRect().width ?? 120) + (e.key === "ArrowRight" ? 16 : -16));
+          resize(column, (widths[column] ?? th?.getBoundingClientRect().width ?? PLAIN) + (e.key === "ArrowRight" ? 16 : -16));
         }}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -115,7 +122,7 @@ export function useColumnWidths(table: string, columns: string[], ref: RefObject
           e.stopPropagation();
           const th = e.currentTarget.parentElement;
           const start = e.clientX;
-          const from = widths[column] ?? th?.getBoundingClientRect().width ?? 120;
+          const from = widths[column] ?? th?.getBoundingClientRect().width ?? PLAIN;
           const base = drawn();
           const handle = e.currentTarget;
           handle.setPointerCapture(e.pointerId);

@@ -127,7 +127,7 @@ it("says under each name what no column says, the open jobs of their company, an
   await screen.findByText("2 open jobs");
   const row = (name: string) => screen.getByRole("link", { name }).closest("tr") as HTMLElement;
   expect(row("Mei Tan").querySelector(".name-cell")?.textContent).toContain("HR Manager");
-  expect(row("Mei Tan").querySelector(".col-email")?.textContent).toBe("mei@maju.example ✓+60 12-555 0001");
+  expect(row("Mei Tan").querySelector(".col-email")?.textContent).toBe("mei@maju.example\u00a0✓+60 12-555 0001");
   expect(within(row("Mei Tan")).getByRole("img", { name: "Mailbox exists" })).toBeTruthy();
   expect(row("Ali Hassan").querySelector(".col-company")?.textContent).toContain("No open job");
   expect(within(row("Ali Hassan")).getByText("Has left")).toBeTruthy();

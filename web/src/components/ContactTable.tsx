@@ -45,7 +45,7 @@ const openJobs = (f: CompanyFacts | null | undefined) => f?.openJobs && (f.openJ
 function EmailCell({ c, withPhone }: { c: ContactSummary; withPhone: boolean }) {
   const asked = c.mailboxCheckedAt ? `Mail server asked ${formatWhen(c.mailboxCheckedAt)}` : undefined;
   if (withPhone && c.mailboxStatus === "accepted") {
-    return <Two under={phoneOf(c)}>{c.email} <span className="mail-ok" role="img" aria-label="Mailbox exists" title={["Mailbox exists", asked].filter(Boolean).join(". ")}>✓</span></Two>;
+    return <Two under={phoneOf(c)}>{c.email}{"\u00a0"}<span className="mail-ok" role="img" aria-label="Mailbox exists" title={["Mailbox exists", asked].filter(Boolean).join(". ")}>✓</span></Two>;
   }
   return (
     <>

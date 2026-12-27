@@ -270,8 +270,8 @@ hover or keyboard focus (and for screen readers). There is no AI assistant tab
 
 **The three lists' table** (1.286.0): Candidates, Contacts and Companies look
 and work alike. At the top the title with how many are shown, Table | CVs
-(Candidates) and Add; then the search with Filters, owner and the small icons
-(Columns, Export, Possible duplicates, ✦ AI search); then the folders. A row
+(Candidates), the search, Filters and Add; then the folders, with Possible
+duplicates, ✦ AI search, Columns and Export at their end. A row
 starts with its tick box (a click on the row chooses too; the bar with what to
 do with those chosen floats at the foot) and ends with its actions:
 
