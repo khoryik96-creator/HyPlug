@@ -104,13 +104,13 @@ func (im *importer) writeNotes(ctx context.Context, tx pgx.Tx, notes []note) err
 	if err != nil {
 		return err
 	}
-	person, erased := make(map[string]string, len(people)), map[string]bool{}
+	person, erased, inHyPlug := make(map[string]string, len(people)), map[string]bool{}, map[string]bool{}
 	for _, p := range people {
 		if p.ErasedAt != nil { // deleted for good in HyPlug: nothing more is kept about them
 			erased[p.JobadderID] = true
 			continue
 		}
-		person[p.JobadderID] = p.ID
+		person[p.JobadderID], inHyPlug[p.JobadderID] = p.ID, p.CandidateID != nil
 	}
 	rows, err := q.JobadderNotesByJobadderIDs(ctx, ids)
 	if err != nil {
@@ -138,7 +138,8 @@ func (im *importer) writeNotes(ctx context.Context, tx pgx.Tx, notes []note) err
 		default:
 			c.Added++
 		}
-		if im.opts.DryRun {
+		// A dry run keeps those of people in HyPlug until it is rolled back: later looks at them.
+		if im.opts.DryRun && !slices.ContainsFunc(n.about, func(c string) bool { return inHyPlug[c] }) {
 			continue
 		}
 		id := old.ID

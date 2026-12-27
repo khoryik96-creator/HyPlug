@@ -148,6 +148,14 @@ func (m *Module) RecordDocument(ctx context.Context, tx pgx.Tx, tenantID, id, na
 	return m.service.recordDocument(ctx, tx, tenantID, id, name, actorID)
 }
 
+// RestoreReplaced takes a CV that gave its place to another by itself (nobody
+// put it in the Bin) out of it, when its profile has room again, in the
+// caller's transaction (which sees what is in the Bin from then on). It says
+// whether it did.
+func (m *Module) RestoreReplaced(ctx context.Context, tx pgx.Tx, documentID string) (bool, error) {
+	return m.service.restoreReplaced(ctx, tx, documentID)
+}
+
 // ForgetDocument takes a document deleted for good while in the Bin out of
 // it, in the caller's transaction (the document's deletion is audited where
 // it is deleted). Its purge, when due, finds nothing to do.

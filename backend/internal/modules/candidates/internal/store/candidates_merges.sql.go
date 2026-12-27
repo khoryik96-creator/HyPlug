@@ -402,6 +402,41 @@ func (q *Queries) MoveWork(ctx context.Context, arg MoveWorkParams) error {
 	return err
 }
 
+const movedIntoCandidate = `-- name: MovedIntoCandidate :many
+WITH RECURSIVE chain AS (
+  SELECT m.duplicate_id, m.moved, m.merged_at FROM candidate_merge m WHERE m.kept_id = $2 AND m.undo_until > now()
+  UNION ALL SELECT m.duplicate_id, m.moved, m.merged_at FROM candidate_merge m JOIN chain c ON m.kept_id = c.duplicate_id WHERE m.undo_until > now())
+SELECT (moved -> $1::text)::jsonb AS moved FROM chain WHERE moved -> $1::text IS NOT NULL
+ORDER BY merged_at
+`
+
+type MovedIntoCandidateParams struct {
+	Module string
+	KeptID string
+}
+
+// What a module moved in each merge into a candidate that can still be undone,
+// and into those merged into them in turn.
+func (q *Queries) MovedIntoCandidate(ctx context.Context, arg MovedIntoCandidateParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, movedIntoCandidate, arg.Module, arg.KeptID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var moved []byte
+		if err := rows.Scan(&moved); err != nil {
+			return nil, err
+		}
+		items = append(items, moved)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const restoreFieldSources = `-- name: RestoreFieldSources :exec
 INSERT INTO candidate_field_source SELECT (jsonb_populate_record(NULL::candidate_field_source, x)).* FROM jsonb_array_elements($1::jsonb) AS x
 `

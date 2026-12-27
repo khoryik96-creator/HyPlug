@@ -2,8 +2,9 @@ package jobadder
 
 // An import and Bring into HyPlug, one at a time (1.262.0). An import writes
 // the people first, then their notes, then their files: someone brought in
-// between would be a candidate without their notes and résumé for good, as
-// nobody is brought in twice. So the import holds everyone while it writes
+// between would be a candidate without their notes and résumé until the
+// import gives them theirs (bring_later.go), or the next one when it stopped
+// before. So the import holds everyone while it writes
 // those three (holdPeople, until peopleIn): one press and a batch of 200 are
 // refused meanwhile, and Bring in all, which cannot start beside an import,
 // waits for one that starts later. One that stopped half way leaves some

@@ -89,6 +89,16 @@ func (m *Module) Exists(ctx context.Context, tx pgx.Tx, candidateID string) (boo
 	return m.service.Exists(ctx, tx, candidateID)
 }
 
+// HoldMerging has every merge of a candidate, and its undo, wait until the
+// caller's transaction ends, and says whether they are still there (not in
+// the Bin, nor merged into another): what it adds to them stays theirs.
+func (m *Module) HoldMerging(ctx context.Context, tx pgx.Tx, candidateID string) (there bool, err error) {
+	if err := lockMerging(ctx, store.New(tx), candidateID); err != nil {
+		return false, err
+	}
+	return m.service.Exists(ctx, tx, candidateID)
+}
+
 // Count returns how many candidates the company has, in the caller's
 // transaction (the data protection dashboard).
 func (m *Module) Count(ctx context.Context, tx pgx.Tx) (int, error) {

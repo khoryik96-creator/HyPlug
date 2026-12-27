@@ -50,6 +50,13 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 	return "a note that moved was deleted", nil
 }
 
+// MoveNotes moves some of candidate fromID's notes to toID (sensitive ones
+// too), in the caller's transaction; one deleted since is passed over.
+func (m *Module) MoveNotes(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
+	_, err := store.New(tx).MoveCandidateNotesNoted(ctx, store.MoveCandidateNotesNotedParams{FromID: fromID, ToID: toID, OnlyIds: ids})
+	return err
+}
+
 // MoveCompany moves the notes about company fromID to toID (sensitive ones
 // too), inside the transaction merging two duplicate companies.
 func (m *Module) MoveCompany(ctx context.Context, tx pgx.Tx, fromID, toID string) error {

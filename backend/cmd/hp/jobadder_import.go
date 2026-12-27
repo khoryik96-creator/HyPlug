@@ -99,6 +99,12 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 	for _, key := range f.NotKept {
 		_, _ = fmt.Fprintf(w, "  not kept (too large, or a virus found): %s\n", key)
 	}
+	if l := c.Later; l != (jobadder.LaterCounts{}) {
+		_, _ = fmt.Fprintf(w, "in HyPlug already %d people given %d new notes and %d new CVs, %d CVs left on their JobAdder page (no room, or not taken)\n",
+			l.People, l.Notes, l.CVs, l.CVsLeft)
+		_, _ = fmt.Fprintf(w, "                  %d in HyPlug's Bin (given theirs by the import after they are restored), %d not given theirs (the next import tries again)\n",
+			l.InBin, l.Failed)
+	}
 	co, ct, j, pl, inv := c.Companies, c.Contacts, c.Jobs, c.Placements, c.Invoices
 	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched: only what is empty in them is filled), %d unchanged\n", co.Added, co.Matched, co.Unchanged)
 	printJobAdderCompanyDetails(w, c)

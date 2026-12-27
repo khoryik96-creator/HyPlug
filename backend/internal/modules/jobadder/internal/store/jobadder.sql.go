@@ -164,7 +164,7 @@ func (q *Queries) GetJobadderCompensation(ctx context.Context, personID string) 
 }
 
 const getJobadderFile = `-- name: GetJobadderFile :one
-SELECT f.id, f.tenant_id, f.source_key, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.sha256, f.storage_key, f.meta, f.import_id, f.imported_at, f.is_resume, f.record_id, f.placed_at, f.document_id FROM jobadder_file f
+SELECT f.id, f.tenant_id, f.source_key, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.sha256, f.storage_key, f.meta, f.import_id, f.imported_at, f.is_resume, f.record_id, f.placed_at, f.document_id, f.made_document, f.replaced_document FROM jobadder_file f
 WHERE f.id = $1
   AND (f.person_id = $2::text
     OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = $2::text))
@@ -196,6 +196,8 @@ func (q *Queries) GetJobadderFile(ctx context.Context, arg GetJobadderFileParams
 		&i.RecordID,
 		&i.PlacedAt,
 		&i.DocumentID,
+		&i.MadeDocument,
+		&i.ReplacedDocument,
 	)
 	return i, err
 }

@@ -8,7 +8,7 @@
 -- name: InsertNote :one
 INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, save_key, save_print, created_at)
 VALUES (CASE WHEN sqlc.narg(written_at)::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least(sqlc.narg(written_at)::timestamptz, now())) END,
-  app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, app_current_user(), @author_name, sqlc.narg(outcome),
+  app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, coalesce(sqlc.narg(author_id)::text, app_current_user()), @author_name, sqlc.narg(outcome),
   sqlc.narg(imported_from), sqlc.narg(save_key), sqlc.narg(save_print), least(sqlc.narg(written_at)::timestamptz, now()))
 RETURNING *;
 

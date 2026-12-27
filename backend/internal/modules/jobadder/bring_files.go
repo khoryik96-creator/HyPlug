@@ -6,8 +6,11 @@ package jobadder
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -18,10 +21,14 @@ import (
 
 // bringNotes writes each archive note as the candidate's notes (one, or
 // several when its text is longer than a note holds); one about two of their
-// records once.
+// records once, also when the other was brought in before.
 func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, records []*record) error {
-	written := map[string]bool{}
+	written, err := notesOn(ctx, tx, p.TenantID, candidateID, records)
+	if err != nil {
+		return err
+	}
 	for _, r := range records {
+		r.wrote = map[string][]string{}
 		attached := map[string]int{}
 		for _, f := range r.files {
 			if f.NoteID != nil {
@@ -29,19 +36,140 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 			}
 		}
 		for _, n := range slices.Backward(r.notes) { // oldest first, as they were written
-			if written[n.ID] {
-				continue
-			}
-			written[n.ID] = true
-			for part, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: n.NotedAt}, attached[n.ID]) {
-				if _, err := s.deps.Notes.ImportNote(ctx, tx, p, "candidate", candidateID, body, "jobadder", PartWritten(n.NotedAt, part)); err != nil {
-					return err
+			ids, there := written[n.ID]
+			if !there {
+				for part, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: n.NotedAt}, attached[n.ID]) {
+					id, err := s.deps.Notes.ImportNote(ctx, tx, p, "candidate", candidateID, body, "jobadder", PartWritten(n.NotedAt, part))
+					if err != nil {
+						return err
+					}
+					ids = append(ids, id)
 				}
+				written[n.ID] = ids
+				r.notesAdded++
 			}
-			r.notesAdded++
+			if len(ids) > 0 {
+				r.wrote[n.ID] = ids
+			}
 		}
 	}
 	return nil
+}
+
+// notesOn are the records' notes that are on the candidate already, each with
+// the notes it is there (none known for one brought in before 1.280.0).
+func notesOn(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, records []*record) (map[string][]string, error) {
+	on := map[string][]string{}
+	var ids []string
+	for _, r := range records {
+		ids = append(ids, r.noteIDs()...)
+	}
+	if len(ids) == 0 {
+		return on, nil
+	}
+	return on, database.AsSystem(ctx, tx, tenantID, func() error {
+		there, err := store.New(tx).JobadderNotesOnCandidate(ctx, store.JobadderNotesOnCandidateParams{CandidateID: candidateID, NoteIds: ids})
+		for _, n := range there {
+			on[n.NoteID] = n.LiveNotes
+		}
+		return err
+	})
+}
+
+func (r *record) noteIDs() []string {
+	ids := make([]string, len(r.notes))
+	for i, n := range r.notes {
+		ids[i] = n.ID
+	}
+	return ids
+}
+
+// given marks what the records had for their candidate as given: their notes,
+// with those each became, and the files offered to the profile with the CV each became. What comes
+// later is not marked, and is given by the import that brings it
+// (bring_later.go).
+func given(ctx context.Context, tx pgx.Tx, tenantID string, records []*record) error {
+	return database.AsSystem(ctx, tx, tenantID, func() error {
+		q := store.New(tx)
+		for _, r := range records {
+			if ids := r.noteIDs(); len(ids) > 0 {
+				written, err := json.Marshal(r.wrote)
+				if err != nil {
+					return err
+				}
+				if err := q.SetJobadderNotesLive(ctx, store.SetJobadderNotesLiveParams{PersonID: r.ID, NoteIds: ids, Written: written}); err != nil {
+					return err
+				}
+			}
+			for _, id := range r.offered {
+				if err := q.SetJobadderResumePlaced(ctx, store.SetJobadderResumePlacedParams{ID: id,
+					DocumentID: opt(r.kept[id].ID), MadeDocument: r.kept[id].Added, ReplacedDocument: opt(r.kept[id].Replaced)}); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// cvsHow is how bringFiles gives someone their résumés.
+type cvsHow struct {
+	waited bool // CVIn's
+	// later: they are in HyPlug already (bring_later.go), and made are the
+	// CVs the archive made for them (CVIn's). A file gone from the file
+	// store is then passed over: it would keep the others from them for good.
+	// They come by their dates alone, also those of no type in JobAdder: one
+	// newer than all of theirs is their newest, whatever came with it.
+	later bool
+	made  []madeCV
+	dry   bool // counts what would come (its files are not in the file store)
+}
+
+// madeCV is a CV the archive made for someone, by its date in JobAdder.
+type madeCV struct {
+	id string
+	at *time.Time
+}
+
+// byAge are those of them that are older in JobAdder than one dated at, the
+// oldest first (those of no date before all), and those newer: none when it
+// has no date to tell by.
+func byAge(cvs []madeCV, at *time.Time) (older, newer []string) {
+	if at == nil {
+		return nil, nil
+	}
+	when := func(c madeCV) time.Time {
+		if c.at == nil {
+			return time.Time{}
+		}
+		return *c.at
+	}
+	for _, c := range slices.SortedStableFunc(slices.Values(cvs), func(a, b madeCV) int { return when(a).Compare(when(b)) }) {
+		switch when(c).Compare(*at) {
+		case -1:
+			older = append(older, c.id)
+		case 1:
+			newer = append(newer, c.id)
+		}
+	}
+	return older, newer
+}
+
+// byDate puts some files (their places in listed, NewestFirst) in the order of
+// their dates in JobAdder, the newest first, those without one last.
+func byDate(places []int, listed []ResumeFile) {
+	slices.SortStableFunc(places, func(a, b int) int {
+		at, bt := FileDate(listed[a].Meta), FileDate(listed[b].Meta)
+		switch {
+		case at != nil && bt != nil:
+			return bt.Compare(*at)
+		case at != nil:
+			return -1
+		case bt != nil:
+			return 1
+		}
+		return 0
+	})
 }
 
 // ownFile is a file of one of the person's records.
@@ -57,12 +185,12 @@ type ownFile struct {
 // rules read them (1.254.15: bringing people over uses no paid AI); what the
 // AI answered about the one read in the archive is given back, and what it
 // answers later (it was chosen for them, and still waits) goes to the CV that
-// one became (GiveAnswers, when it is in). waited: CVIn's.
-func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, records []*record, waited bool, undo *[]func()) error {
+// one became (GiveAnswers, when it is in).
+func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, records []*record, how cvsHow, undo *[]func()) error {
 	var own []ownFile
 	var listed []ResumeFile
 	for _, r := range records {
-		r.docs = map[string]string{}
+		r.kept = map[string]CVKept{}
 		for _, f := range r.files {
 			if f.NoteID != nil {
 				continue // a note's: stays with the note, on the archive page
@@ -76,36 +204,51 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		}
 	}
 	behind := "" // the last one added: the next is older
-	var added []string
-	for _, i := range NewestFirst(listed) {
+	order := NewestFirst(listed)
+	if how.later {
+		byDate(order, listed)
+	}
+	for _, i := range order {
 		f, r := own[i], own[i].of
+		if how.dry {
+			r.offered = append(r.offered, f.ID)
+			r.filesLeft, r.filesAdded = r.filesLeft-1, r.filesAdded+1
+			continue
+		}
 		data, err := s.readFile(f.StorageKey)
+		if how.later && errors.Is(err, fs.ErrNotExist) {
+			r.filesGone++ // not offered: the next import tries again
+			continue
+		}
 		if err != nil {
 			return err
 		}
-		cv := CVIn{FileName: f.FileName, Data: data, Dated: FileDate(listed[i].Meta), Behind: behind, Waited: waited}
+		r.offered = append(r.offered, f.ID)
+		dated := FileDate(listed[i].Meta)
+		over, under := byAge(how.made, dated)
+		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Behind: behind, Waited: how.waited, Over: over, Under: under}
 		if f.ID == r.answered.FileID {
 			cv.Known = Answered{TextSHA256: r.answered.TextSha256, Answers: r.answered.AiAnswers}
 		}
-		doc, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, cv)
+		kept, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, cv)
 		if u != nil {
 			*undo = append(*undo, u)
 		}
 		if err != nil {
 			return err
 		}
-		if doc == "" {
+		if kept.ID == "" {
 			r.resumesLeft++
 			continue
 		}
-		r.filesLeft, r.docs[f.ID] = r.filesLeft-1, doc
-		if !slices.Contains(added, doc) { // the same file twice is one CV, where it was added first
-			behind, added = doc, append(added, doc)
+		r.filesLeft, r.kept[f.ID] = r.filesLeft-1, kept
+		if kept.Added { // one they had already (the same file twice, or someone uploaded it) stays where it is
+			behind = kept.ID
 			r.filesAdded++
 		}
 		if f.ID == r.answered.FileID {
 			if err := database.AsSystem(ctx, tx, p.TenantID, func() error {
-				return store.New(tx).SetJobadderCvDocument(ctx, store.SetJobadderCvDocumentParams{PersonID: r.ID, FileID: f.ID, DocumentID: &doc})
+				return store.New(tx).SetJobadderCvDocument(ctx, store.SetJobadderCvDocumentParams{PersonID: r.ID, FileID: f.ID, DocumentID: &kept.ID})
 			}); err != nil {
 				return err
 			}

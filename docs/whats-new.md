@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.280.0
+
+- JobAdder import: people you already brought into HyPlug now also get their new notes and CVs with each import. A newer CV on a full profile takes the place of their oldest one from JobAdder, which goes to the Bin; CVs your team added are never moved.
+- Press Import again once to catch up those you brought in before. Settings › JobAdder import says under Runs what they were given.
+
 ## 1.279.0
 
 - Bola has a new look: light pulses inside the ball, and a trail to match follows it. Pick yours in Settings › Bola: Northern lights (the one you start with), Silk light, Liquid colour, Pearl, or Classic, the ball from before. Only yours changes, never a colleague's.

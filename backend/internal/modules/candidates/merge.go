@@ -32,6 +32,13 @@ type UndoableMover interface {
 	MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID string, moved json.RawMessage) (string, error)
 }
 
+// SettledMover is an UndoableMover told when a merge can no longer be undone:
+// what it moved (moved) is for good whose it is now.
+type SettledMover interface {
+	UndoableMover
+	MergeSettled(ctx context.Context, tx pgx.Tx, moved json.RawMessage) error
+}
+
 // MoveRecordsWith sets the modules whose records follow a merge. Called by
 // internal/app once every module exists (they depend on this one).
 func (m *Module) MoveRecordsWith(movers ...RecordMover) { m.service.movers = movers }

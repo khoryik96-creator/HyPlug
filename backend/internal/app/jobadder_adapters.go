@@ -8,11 +8,13 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/bin"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
@@ -66,31 +68,67 @@ func (j jobadderCandidates) WhoIs(ctx context.Context, tx pgx.Tx, candidateID st
 	return jobadder.Looking(who), err
 }
 
-type jobadderDocuments struct{ d *documents.Module }
+func (j jobadderCandidates) HoldMerging(ctx context.Context, tx pgx.Tx, candidateID string) (bool, error) {
+	return j.c.HoldMerging(ctx, tx, candidateID)
+}
+
+func (j jobadderCandidates) MergedIn(ctx context.Context, tx pgx.Tx, candidateID string) ([]json.RawMessage, error) {
+	return j.c.MovedInto(ctx, tx, candidateID, "jobadder")
+}
+
+type jobadderDocuments struct {
+	d   *documents.Module
+	bin *bin.Module
+}
 
 // AddCV keeps a file as one of the candidate's CVs (its document id); one
 // the profile has no room for, of a kind HyPlug does not take, too large to
 // upload, or with a virus in it stays on the archive page (""). It came
 // with an import: no paid AI reads it (documents.AddImported).
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv jobadder.CVIn) (string, func(), error) {
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv jobadder.CVIn) (jobadder.CVKept, func(), error) {
 	if int64(len(cv.Data)) > j.d.MaxUploadBytes() {
-		return "", nil, nil
+		return jobadder.CVKept{}, nil, nil
 	}
-	id, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
+	added, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
 		documents.Imported{TextSHA256: cv.Known.TextSHA256, Answers: cv.Known.Answers, Waited: cv.Waited,
-			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}})
+			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}, Over: cv.Over, Under: cv.Under})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {
 		case api.ErrorCodeDOCUMENTLIMIT, api.ErrorCodeFILELIMIT, api.ErrorCodeUNSUPPORTEDMEDIATYPE, api.ErrorCodeFILEINFECTED:
-			return "", undo, nil
+			return jobadder.CVKept{}, undo, nil
 		default: // any other refusal stops the bring-in
 		}
 	}
 	if err != nil {
-		return "", undo, err
+		return jobadder.CVKept{}, undo, err
 	}
-	return id, undo, nil
+	return jobadder.CVKept{ID: added.ID, Added: added.New, Replaced: added.Replaced}, undo, nil
+}
+
+func (j jobadderDocuments) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
+	return j.d.ReadAgain(ctx, tx, tenantID, ids)
+}
+
+func (j jobadderDocuments) OwnerOf(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	owner, _, err := j.d.DocumentOwner(ctx, tx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return owner, err
+}
+
+func (j jobadderDocuments) RestoreReplaced(ctx context.Context, tx pgx.Tx, ids []string) error {
+	for _, id := range ids {
+		if _, err := j.bin.RestoreReplaced(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (j jobadderDocuments) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
+	return j.d.MoveCVs(ctx, tx, fromID, toID, ids)
 }
 
 func (j jobadderDocuments) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known jobadder.Answered) error {

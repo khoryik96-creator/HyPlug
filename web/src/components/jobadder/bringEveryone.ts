@@ -124,7 +124,7 @@ export function noRoomText(p: BringPlan): string | null {
 /** Why an import has to end first (it writes people before their notes and CVs); null: nothing to wait for. */
 export function importText(p: BringPlan): string | null {
   if (p.importRunning) return "JobAdder data is being imported now, and people come in before their notes and CVs. This can start once that is done.";
-  if (p.importUnfinished) return "The last JobAdder import stopped before everyone's notes and CVs were in. Run it again first: anyone brought in without theirs stays without them.";
+  if (p.importUnfinished) return "The last JobAdder import stopped before everyone's notes and CVs were in. Run it again first, so that everyone comes in with theirs.";
   return null;
 }
 

@@ -155,7 +155,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "Everyone's CVs are read after they come in, which takes longer than bringing them in. Until a CV is read, search finds that person by name and details, not by the words in the CV.",
         ],
       },
-      { // last, so the parts before keep their numbers
+      { // after them, so the parts before keep their numbers
         heading: "LinkedIn companion",
         needs: ["companion.actions:manage"],
         points: [
@@ -163,6 +163,16 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "When LinkedIn changes a page: choose Try a fix by itself, Only suggest a fix, or Do nothing until I ask. Tried by itself, a fix is kept only if the read works again, and taken back if not; you are told in the bell either way.",
           "Each fix shows how it was checked. During a trial press Keep it now or Stop; one that waits for you has Apply and Dismiss; one in use has Undo. HyPlug does not try one you said no to again by itself for a month. A fix only changes where the companion looks, never what it clicks or sends.",
           "Fixes are tried by companions from version 1.26.0: ask your team to update theirs on the same page.",
+        ],
+      },
+      { // last, so the parts before keep their numbers
+        heading: "New JobAdder notes and CVs of people already in HyPlug",
+        needs: ["jobadder.transfer:manage"],
+        points: [
+          "People you brought into HyPlug already get what is new of them with each import: new notes, dated as written in JobAdder, and new CVs. A newer CV updates the profile once it is read, as one you upload does; what your team filled in itself stays. What someone changes in JobAdder's own fields (a phone, a job title), or in a note copied before, is not copied.",
+          "A profile keeps four CVs of their own, and eight files in all. When it is full, a newer CV from JobAdder takes the place of their oldest one from JobAdder, which goes to the Bin; a CV your team added, or the main CV, is never moved.",
+          "Settings › JobAdder import says under Runs what they were given. A CV with no room, or of a kind HyPlug does not take, stays on their JobAdder page. Someone in the Bin gets theirs with the first import after they are restored.",
+          "What comes for someone you merged into another goes to the one you kept. While that merge can be undone (30 days), such a CV does not change the profile by itself: open it and press Review details to use it sooner. Undo the merge, and it goes back with them; a CV that went to the Bin to make room comes back too.",
         ],
       },
     ],
