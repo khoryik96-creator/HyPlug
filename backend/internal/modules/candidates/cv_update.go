@@ -123,7 +123,11 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 		return err
 	}
 	cv.Profile.Phone = cvPhone(cv.Profile)
-	edited, err := audit.Since(ctx, tx, historyReplaced, "candidate", id, cv.ReadAt)
+	merged, err := q.MergedInto(ctx, id) // their history may be here now
+	if err != nil {
+		return err
+	}
+	edited, err := audit.Since(ctx, tx, historyReplaced, "candidate", append(merged, id), cv.ReadAt)
 	if err != nil {
 		return err
 	}

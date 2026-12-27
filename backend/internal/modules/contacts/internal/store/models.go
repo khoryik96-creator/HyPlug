@@ -1214,6 +1214,7 @@ type DocumentReading struct {
 	UpdatedAt     time.Time
 	AiChecksSaved int16
 	Missed        bool
+	FirstReadAt   time.Time
 }
 
 type DocumentRecheck struct {

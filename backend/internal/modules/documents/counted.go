@@ -117,7 +117,8 @@ func (m *Module) SetMissed(ctx context.Context, tx pgx.Tx, documentID string, mi
 	return store.New(tx).SetReadingMissed(ctx, store.SetReadingMissedParams{DocumentID: documentID, Missed: missed})
 }
 
-// ReadAt is when the details of a CV were last read (the zero time: not known).
+// ReadAt is when a CV being used was read: now, for a reading the caller's
+// transaction saved, or the first time (the zero time: not known).
 func (m *Module) ReadAt(ctx context.Context, tx pgx.Tx, documentID string) (time.Time, error) {
 	at, err := store.New(tx).ReadingSavedAt(ctx, documentID)
 	if database.IsNoRows(err) {

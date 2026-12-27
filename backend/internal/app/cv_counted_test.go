@@ -129,6 +129,8 @@ func TestACVCountsForAProfileSavedMeanwhile(t *testing.T) {
 		assert.Fail(t, "counted beside the save")
 	case <-time.After(700 * time.Millisecond): // it waits
 	}
+	_, err = saving.Exec(ctx, `SELECT 1 FROM document WHERE id = $1 FOR KEY SHARE`, doc) // a correction of what the CV says names it
+	require.NoError(t, err, "nor does the save wait for it in turn")
 	require.NoError(t, saving.Commit(ctx))
 	<-done
 	assert.Equal(t, "Accountant", a.onlyJob(t, owner, id))
@@ -152,6 +154,35 @@ func TestACVThatCountsLateLeavesAHistoryChangedSince(t *testing.T) {
 	require.Len(t, c.Experience, 1)
 	assert.Equal(t, "Senior Accountant", given(c.Experience[0].Title))
 	assert.Equal(t, "Accountant", given(c.CurrentTitle), "what was empty is filled")
+}
+
+// Nor what was changed on someone merged into them since, whose history is now
+// theirs; and a CV read again by itself since was still read before the change.
+func TestAHistoryChangedBeforeAnotherMergeStays(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	first := a.mergeAway(owner, kept, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+	require.Equal(t, 1, a.later(tenant.ID, e).CVs)
+	doc := cvNamed(t, kept, "Arif 2025.pdf")
+	a.readSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+	a.jobsOf(owner, getCandidate(t, a, owner, kept), job("Finance Lead", "XYZ Berhad", "2025-02", nil, true))
+	_, err = testutil.Current.Admin.Exec(context.Background(), `UPDATE document_reading SET updated_at = now() WHERE document_id = $1`, doc)
+	require.NoError(t, err)
+
+	last := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim"}).Id
+	a.mergeAway(owner, last, kept)
+	a.settled(t, first)
+	a.countsNow(t, doc)
+	c := getCandidate(t, a, owner, last)
+	require.Len(t, c.Experience, 1)
+	assert.Equal(t, "Finance Lead", given(c.Experience[0].Title))
 }
 
 // One that is no longer their newest by then waits no more: it does not come

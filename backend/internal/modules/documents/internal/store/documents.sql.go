@@ -1512,11 +1512,12 @@ func (q *Queries) LockCandidateCVs(ctx context.Context, candidateID string) erro
 }
 
 const lockDocument = `-- name: LockDocument :one
-SELECT id FROM document WHERE id = $1 FOR UPDATE
+SELECT id FROM document WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // The document, locked until the transaction ends: ending a reading waits
-// for one asked for at the same moment (and then sees its job).
+// for one asked for at the same moment (and then sees its job). Not its key: a
+// save that names the document (cv_reading_correction) does not wait for it.
 func (q *Queries) LockDocument(ctx context.Context, id string) (string, error) {
 	row := q.db.QueryRow(ctx, lockDocument, id)
 	var id_2 string
@@ -1525,7 +1526,7 @@ func (q *Queries) LockDocument(ctx context.Context, id string) (string, error) {
 }
 
 const lockOwnCVs = `-- name: LockOwnCVs :exec
-SELECT 1 FROM document WHERE candidate_id = $1 AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR UPDATE
+SELECT 1 FROM document WHERE candidate_id = $1 AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR NO KEY UPDATE
 `
 
 // A candidate's own CVs, held until the transaction ends.
@@ -2130,14 +2131,15 @@ func (q *Queries) ReadWithAI(ctx context.Context, id string) error {
 }
 
 const readingSavedAt = `-- name: ReadingSavedAt :one
-SELECT updated_at FROM document_reading WHERE document_id = $1
+SELECT (CASE WHEN updated_at = now() THEN updated_at ELSE first_read_at END)::timestamptz AS at FROM document_reading WHERE document_id = $1
 `
 
+// When a CV was read: now, for a reading this transaction saved, or the first time.
 func (q *Queries) ReadingSavedAt(ctx context.Context, documentID string) (time.Time, error) {
 	row := q.db.QueryRow(ctx, readingSavedAt, documentID)
-	var updated_at time.Time
-	err := row.Scan(&updated_at)
-	return updated_at, err
+	var at time.Time
+	err := row.Scan(&at)
+	return at, err
 }
 
 const readingStuck = `-- name: ReadingStuck :many

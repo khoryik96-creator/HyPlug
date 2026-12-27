@@ -428,9 +428,10 @@ RETURNING *;
 UPDATE document SET pdf_status = 'queued', pdf_error = NULL WHERE id = @id AND pdf_status = 'failed' RETURNING storage_key;
 
 -- The document, locked until the transaction ends: ending a reading waits
--- for one asked for at the same moment (and then sees its job).
+-- for one asked for at the same moment (and then sees its job). Not its key: a
+-- save that names the document (cv_reading_correction) does not wait for it.
 -- name: LockDocument :one
-SELECT id FROM document WHERE id = @id FOR UPDATE;
+SELECT id FROM document WHERE id = @id FOR NO KEY UPDATE;
 
 -- Documents left "being read" with no job to finish them, in every company,
 -- oldest first, leaving out skip (ones the upkeep could not set right lately).
@@ -483,7 +484,7 @@ SET reader = EXCLUDED.reader,
 
 -- A candidate's own CVs, held until the transaction ends.
 -- name: LockOwnCVs :exec
-SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR UPDATE;
+SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR NO KEY UPDATE;
 
 -- Read while its candidate was in the Bin (00372), or not (any more).
 -- name: SetReadingMissed :exec
@@ -493,8 +494,9 @@ UPDATE document_reading SET missed = @missed WHERE document_id = @document_id AN
 SELECT r.document_id FROM document_reading r JOIN document d ON d.id = r.document_id
 WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.missed ORDER BY r.document_id;
 
+-- When a CV was read: now, for a reading this transaction saved, or the first time.
 -- name: ReadingSavedAt :one
-SELECT updated_at FROM document_reading WHERE document_id = @document_id;
+SELECT (CASE WHEN updated_at = now() THEN updated_at ELSE first_read_at END)::timestamptz AS at FROM document_reading WHERE document_id = @document_id;
 
 -- CV readings corrected (cv_reading_correction): the field, the CV, the
 -- candidate, the reader that read it, who and when; never the values.
