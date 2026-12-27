@@ -277,7 +277,7 @@ func (s *Service) settled(ctx context.Context, tx pgx.Tx, m store.CandidateMerge
 			continue
 		}
 		if got, ok := moved[moverName(u)]; ok {
-			if err := u.MergeSettled(ctx, tx, m.KeptID, got); err != nil {
+			if err := u.MergeSettled(ctx, tx, got); err != nil {
 				return err
 			}
 		}

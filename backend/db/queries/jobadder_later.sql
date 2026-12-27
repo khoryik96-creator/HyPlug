@@ -83,9 +83,11 @@ FROM jobadder_file f JOIN jobadder_person r ON r.id = f.person_id
 WHERE f.person_id = ANY(@people::text[]) AND f.placed_at > greatest(@since::timestamptz, r.brought_at);
 
 -- The CVs given since to either of the two, the last first: whose each file is
--- now, whether its CV was made from it, and the one that went to the Bin for it.
+-- now, whether its CV is one the archive made (from this file, or the same of
+-- another record), and the one that went to the Bin for it.
 -- name: JobadderCVsGivenSince :many
-SELECT f.id AS file_id, f.document_id::text AS document_id, p.candidate_id::text AS candidate_id, f.made_document,
+SELECT f.id AS file_id, f.document_id::text AS document_id, p.candidate_id::text AS candidate_id,
+  EXISTS (SELECT 1 FROM jobadder_file o WHERE o.document_id = f.document_id AND o.made_document) AS made,
   coalesce(f.replaced_document, '')::text AS replaced
 FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
 WHERE p.candidate_id = ANY(@candidate_ids::text[]) AND f.document_id IS NOT NULL AND f.placed_at > greatest(@since::timestamptz, p.brought_at)
@@ -122,10 +124,9 @@ UPDATE jobadder_note_person SET live_at = NULL, live_notes = '{}' WHERE person_i
 -- name: ForgetJobadderResumesPlaced :exec
 UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false, replaced_document = NULL WHERE id = ANY(@ids::text[]);
 
--- Whose CV one the archive made is, and when it was given (not with them, when
--- they were brought in).
--- name: JobadderResumeGivenLater :one
-SELECT f.person_id::text AS person_id, f.placed_at::timestamptz AS placed_at
+-- The files a CV is, with whose each is and when it was given: later, not with
+-- them when they were brought in.
+-- name: JobadderFilesOfCV :many
+SELECT f.person_id::text AS person_id, f.made_document, f.placed_at::timestamptz AS placed_at, coalesce(f.placed_at > p.brought_at, false)::boolean AS later
 FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE f.document_id = @document_id::text AND f.made_document AND f.placed_at > p.brought_at
-ORDER BY f.placed_at DESC LIMIT 1;
+WHERE f.document_id = @document_id::text AND f.placed_at IS NOT NULL;

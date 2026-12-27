@@ -127,8 +127,8 @@ func (j jobadderDocuments) RestoreReplaced(ctx context.Context, tx pgx.Tx, ids [
 	return nil
 }
 
-func (j jobadderDocuments) MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID string, ids []string) error {
-	return j.d.MoveCVs(ctx, tx, tenantID, fromID, toID, ids)
+func (j jobadderDocuments) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
+	return j.d.MoveCVs(ctx, tx, fromID, toID, ids)
 }
 
 func (j jobadderDocuments) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known jobadder.Answered) error {

@@ -58,7 +58,8 @@ func (q *Queries) ForgetJobadderResumesPlaced(ctx context.Context, ids []string)
 }
 
 const jobadderCVsGivenSince = `-- name: JobadderCVsGivenSince :many
-SELECT f.id AS file_id, f.document_id::text AS document_id, p.candidate_id::text AS candidate_id, f.made_document,
+SELECT f.id AS file_id, f.document_id::text AS document_id, p.candidate_id::text AS candidate_id,
+  EXISTS (SELECT 1 FROM jobadder_file o WHERE o.document_id = f.document_id AND o.made_document) AS made,
   coalesce(f.replaced_document, '')::text AS replaced
 FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
 WHERE p.candidate_id = ANY($1::text[]) AND f.document_id IS NOT NULL AND f.placed_at > greatest($2::timestamptz, p.brought_at)
@@ -71,15 +72,16 @@ type JobadderCVsGivenSinceParams struct {
 }
 
 type JobadderCVsGivenSinceRow struct {
-	FileID       string
-	DocumentID   string
-	CandidateID  string
-	MadeDocument bool
-	Replaced     string
+	FileID      string
+	DocumentID  string
+	CandidateID string
+	Made        bool
+	Replaced    string
 }
 
 // The CVs given since to either of the two, the last first: whose each file is
-// now, whether its CV was made from it, and the one that went to the Bin for it.
+// now, whether its CV is one the archive made (from this file, or the same of
+// another record), and the one that went to the Bin for it.
 func (q *Queries) JobadderCVsGivenSince(ctx context.Context, arg JobadderCVsGivenSinceParams) ([]JobadderCVsGivenSinceRow, error) {
 	rows, err := q.db.Query(ctx, jobadderCVsGivenSince, arg.CandidateIds, arg.Since)
 	if err != nil {
@@ -93,7 +95,7 @@ func (q *Queries) JobadderCVsGivenSince(ctx context.Context, arg JobadderCVsGive
 			&i.FileID,
 			&i.DocumentID,
 			&i.CandidateID,
-			&i.MadeDocument,
+			&i.Made,
 			&i.Replaced,
 		); err != nil {
 			return nil, err
@@ -208,6 +210,46 @@ func (q *Queries) JobadderDocumentsOfCandidate(ctx context.Context, candidateID 
 	for rows.Next() {
 		var i JobadderDocumentsOfCandidateRow
 		if err := rows.Scan(&i.ID, &i.Meta); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderFilesOfCV = `-- name: JobadderFilesOfCV :many
+SELECT f.person_id::text AS person_id, f.made_document, f.placed_at::timestamptz AS placed_at, coalesce(f.placed_at > p.brought_at, false)::boolean AS later
+FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE f.document_id = $1::text AND f.placed_at IS NOT NULL
+`
+
+type JobadderFilesOfCVRow struct {
+	PersonID     string
+	MadeDocument bool
+	PlacedAt     time.Time
+	Later        bool
+}
+
+// The files a CV is, with whose each is and when it was given: later, not with
+// them when they were brought in.
+func (q *Queries) JobadderFilesOfCV(ctx context.Context, documentID string) ([]JobadderFilesOfCVRow, error) {
+	rows, err := q.db.Query(ctx, jobadderFilesOfCV, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderFilesOfCVRow
+	for rows.Next() {
+		var i JobadderFilesOfCVRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.MadeDocument,
+			&i.PlacedAt,
+			&i.Later,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -402,27 +444,6 @@ func (q *Queries) JobadderNotesOnCandidate(ctx context.Context, arg JobadderNote
 		return nil, err
 	}
 	return items, nil
-}
-
-const jobadderResumeGivenLater = `-- name: JobadderResumeGivenLater :one
-SELECT f.person_id::text AS person_id, f.placed_at::timestamptz AS placed_at
-FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE f.document_id = $1::text AND f.made_document AND f.placed_at > p.brought_at
-ORDER BY f.placed_at DESC LIMIT 1
-`
-
-type JobadderResumeGivenLaterRow struct {
-	PersonID string
-	PlacedAt time.Time
-}
-
-// Whose CV one the archive made is, and when it was given (not with them, when
-// they were brought in).
-func (q *Queries) JobadderResumeGivenLater(ctx context.Context, documentID string) (JobadderResumeGivenLaterRow, error) {
-	row := q.db.QueryRow(ctx, jobadderResumeGivenLater, documentID)
-	var i JobadderResumeGivenLaterRow
-	err := row.Scan(&i.PersonID, &i.PlacedAt)
-	return i, err
 }
 
 const jobadderResumesGivenSince = `-- name: JobadderResumesGivenSince :many

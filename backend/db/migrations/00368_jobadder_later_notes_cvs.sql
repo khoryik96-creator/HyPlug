@@ -19,6 +19,8 @@
 -- notes (none of its date or text is; of its subject, when it has no text) and
 -- comes with the next import, unless a note brought in with them was deleted
 -- since: it may be that one. One with neither text nor subject says nothing.
+-- One JobAdder gave no date (or one still to come) was dated the day they were
+-- brought in, and is told by that when either side was reworded.
 -- A CV was made when they were brought in when the log says so: at the very
 -- moment (now(), the transaction's) of brought_at.
 --
@@ -38,7 +40,7 @@ WHERE p.tenant_id = l.tenant_id AND p.id = l.person_id AND p.candidate_id IS NOT
   AND (said.words IS NULL
     OR EXISTS (SELECT 1 FROM note v WHERE v.tenant_id = l.tenant_id AND v.subject_type = 'candidate' AND v.subject_id = p.candidate_id
       AND (v.imported_from = 'jobadder' OR v.body LIKE 'From JobAdder%')
-      AND (v.created_at = n.noted_at OR strpos(v.body, left(said.words, 200)) > 0))
+      AND (v.created_at = least(n.noted_at, p.brought_at) OR strpos(v.body, left(said.words, 200)) > 0))
     OR EXISTS (SELECT 1 FROM audit_log a WHERE a.tenant_id = l.tenant_id AND a.action = 'note.created' AND a.created_at = p.brought_at
       AND a.changes ->> 'importedFrom' = 'jobadder' AND NOT EXISTS (SELECT 1 FROM note v WHERE v.id = a.changes ->> 'noteId')));
 

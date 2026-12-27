@@ -12,16 +12,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // giveBack moves the notes and CVs that came from JobAdder for the duplicate
 // since the merge (bring_later.go) from the candidate kept to them. One that
 // is the kept one's too stays, and the next import gives the duplicate
 // theirs, as it does a CV that found no room. A CV of either's that went to the
-// Bin for one of the other's comes back where there is room now, and the kept
-// one's own that came since are read again: beside the duplicate's, one may
-// not have been their newest. A note or CV of the duplicate's from before that
+// Bin for one of the other's comes back where there is room now, and all that
+// came since are read again, each for whose it is now: beside the other's, one
+// may not have been their newest. A note or CV of the duplicate's from before that
 // counted as the kept one's too, meanwhile, went back with them: the next
 // import gives the kept one theirs.
 func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dupID, keptID string, moved mergeMoved) error {
@@ -57,12 +56,8 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 			again = append(again, f.ID)
 		}
 	}
-	tenant, err := q.ArchiveTenant(ctx)
-	if err != nil {
-		return err
-	}
 	if len(cvs) > 0 {
-		if err := s.deps.Documents.MoveCVs(ctx, tx, tenant, keptID, dupID, cvs); err != nil {
+		if err := s.deps.Documents.MoveCVs(ctx, tx, keptID, dupID, cvs); err != nil {
 			return err
 		}
 	}
@@ -70,16 +65,15 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 	if err != nil {
 		return err
 	}
-	var replaced, kepts []string
+	var replaced, made []string
 	for _, cv := range since {
 		if cv.Replaced != "" {
 			replaced = append(replaced, cv.Replaced)
 		}
-		if cv.CandidateID != keptID {
-			continue
+		if cv.Made && !slices.Contains(made, cv.DocumentID) {
+			made = append(made, cv.DocumentID)
 		}
-		if cv.MadeDocument {
-			kepts = append(kepts, cv.DocumentID)
+		if cv.CandidateID != keptID {
 			continue
 		}
 		owner, err := s.deps.Documents.OwnerOf(ctx, tx, cv.DocumentID)
@@ -93,7 +87,11 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 	if err := s.deps.Documents.RestoreReplaced(ctx, tx, replaced); err != nil {
 		return err
 	}
-	if err := s.deps.Documents.ReadAgain(ctx, tx, tenant, kepts); err != nil {
+	tenant, err := q.ArchiveTenant(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.deps.Documents.ReadAgain(ctx, tx, tenant, made); err != nil {
 		return err
 	}
 	if len(again) == 0 {
@@ -106,10 +104,11 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 }
 
 // MergeSettled is told that a merge can no longer be undone
-// (candidates.SettledMover): the CVs that came for the duplicate since are the
-// kept one's for good, and are read again to count for their profile, as they
-// did not before (GivenForDuplicate).
-func (m *Module) MergeSettled(ctx context.Context, tx pgx.Tx, keptID string, raw json.RawMessage) error {
+// (candidates.SettledMover): the CVs that came for the duplicate since are for
+// good those of whoever has them now (the one kept, or who they were merged
+// into since), and are read again to count for their profile, as they did not
+// before (GivenForDuplicate).
+func (m *Module) MergeSettled(ctx context.Context, tx pgx.Tx, raw json.RawMessage) error {
 	moved, err := readMoved(raw)
 	if err != nil || len(moved.People) == 0 {
 		return err
@@ -119,49 +118,39 @@ func (m *Module) MergeSettled(ctx context.Context, tx pgx.Tx, keptID string, raw
 		if err != nil || len(made) == 0 {
 			return err
 		}
-		var theirs []string
-		for _, id := range made {
-			owner, err := m.service.deps.Documents.OwnerOf(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if owner == keptID {
-				theirs = append(theirs, id)
-			}
-		}
 		tenant, err := q.ArchiveTenant(ctx)
 		if err != nil {
 			return err
 		}
-		return m.service.deps.Documents.ReadAgain(ctx, tx, tenant, theirs)
+		return m.service.deps.Documents.ReadAgain(ctx, tx, tenant, made)
 	})
 }
 
 // GivenForDuplicate says whether one of a candidate's CVs came from JobAdder
-// for someone merged into them since the merge, while it can still be undone:
-// it does not change their profile by itself until then, as an undo could not
-// take that back (it moves the CV, giveBack). A person can still use what it
-// says.
+// only for someone merged into them since the merge, while it can still be
+// undone: it does not change their profile by itself until then, as an undo
+// could not take that back (it moves the CV, giveBack). A person can still use
+// what it says.
 func (m *Module) GivenForDuplicate(ctx context.Context, tx pgx.Tx, candidateID, documentID string) (yes bool, err error) {
 	err = asSystem(ctx, tx, func(q *store.Queries) error {
-		given, err := q.JobadderResumeGivenLater(ctx, documentID)
-		if database.IsNoRows(err) {
-			return nil
+		files, err := q.JobadderFilesOfCV(ctx, documentID)
+		if err != nil || !slices.ContainsFunc(files, func(f store.JobadderFilesOfCVRow) bool { return f.MadeDocument }) {
+			return err // none: the team's own
 		}
+		raws, err := m.service.deps.Candidates.MergedIn(ctx, tx, candidateID)
 		if err != nil {
 			return err
 		}
-		merges, err := m.service.deps.Candidates.MergedIn(ctx, tx, candidateID)
-		if err != nil {
-			return err
-		}
-		for _, raw := range merges {
-			moved, err := readMoved(raw)
-			if err != nil {
+		merges := make([]mergeMoved, len(raws))
+		for i, raw := range raws {
+			if merges[i], err = readMoved(raw); err != nil {
 				return err
 			}
-			yes = yes || (slices.Contains(moved.People, given.PersonID) && given.PlacedAt.After(moved.At))
 		}
+		theirs := slices.ContainsFunc(files, func(f store.JobadderFilesOfCVRow) bool { // also of a record of the kept one's own
+			return !f.Later || !slices.ContainsFunc(merges, func(m mergeMoved) bool { return slices.Contains(m.People, f.PersonID) && f.PlacedAt.After(m.At) })
+		})
+		yes = !theirs
 		return nil
 	})
 	return yes, err

@@ -156,7 +156,7 @@ other's stays there, and the next import gives the duplicate theirs. While the
 merge can be undone, such a CV changes nothing on the kept one's profile by
 itself (`GivenForDuplicate`: the undo could not take that back); after the undo
 it is read again, for the duplicate, and once the merge can no longer be undone,
-for the one kept (`follow_undo.go`). The kept one's own newest CV counts
+for whoever has it then (`follow_undo.go`). The kept one's own newest CV counts
 beside it meanwhile. What only counted as the kept one's because the duplicate
 had it already comes for them with the next import after an undo. A CV of either's that went to the Bin to make room comes
 back with the undo where there is room, unless someone put it there. A file

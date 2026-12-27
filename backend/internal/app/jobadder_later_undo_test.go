@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
@@ -23,6 +24,16 @@ func (a *testApp) readSaying(t *testing.T, documentID, title, company, since str
 	t.Helper()
 	text := "Kuala Lumpur\n" + title + " | " + company + " | " + since + " - Present\nIFRS\n"
 	readNewCV(t, a, aiConnFor(t), documentID, text, cvProfile("Kuala Lumpur", cvJob(title, company, since+" - Present", since, true)))
+}
+
+// settled lets the 30 days of a merge pass.
+func (a *testApp) settled(t *testing.T, mergeID string) {
+	t.Helper()
+	ctx := context.Background()
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE candidate_merge SET merged_at = now() - interval '31 days', undo_until = now() - interval '1 day' WHERE id = $1`, mergeID)
+	require.NoError(t, err)
+	_, err = a.modules.Candidates.PurgeExpiredMerges(ctx, 500)
+	require.NoError(t, err)
 }
 
 // readAgainSaying has a CV, read before, read again the same way.
@@ -139,11 +150,7 @@ func TestACVForAMergedDuplicateCountsOnceTheMergeIsSettled(t *testing.T) {
 	a.readSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
 	require.Empty(t, given(getCandidate(t, a, owner, kept).CurrentTitle))
 
-	ctx := context.Background()
-	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE candidate_merge SET merged_at = now() - interval '31 days', undo_until = now() - interval '1 day' WHERE id = $1`, id)
-	require.NoError(t, err)
-	_, err = a.modules.Candidates.PurgeExpiredMerges(ctx, 500)
-	require.NoError(t, err)
+	a.settled(t, id)
 	a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
 	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
 }
@@ -158,7 +165,7 @@ func TestACVForAMergedDuplicateIsHeldThroughAnotherMerge(t *testing.T) {
 	_, err := a.importJobAdder(tenant.ID, e, false)
 	require.NoError(t, err)
 	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
-	a.mergeAway(owner, kept, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
+	first := a.mergeAway(owner, kept, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
 	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
 	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
 	last := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim Mei"}).Id
@@ -166,6 +173,11 @@ func TestACVForAMergedDuplicateIsHeldThroughAnotherMerge(t *testing.T) {
 
 	a.readSaying(t, cvNamed(t, last, "Arif 2025.pdf"), "Finance Manager", "XYZ Berhad", "2025-02")
 	assert.Empty(t, given(getCandidate(t, a, owner, last).CurrentTitle))
+
+	// And counts for them once the merge it came after is settled.
+	a.settled(t, first)
+	a.readAgainSaying(t, cvNamed(t, last, "Arif 2025.pdf"), "Finance Manager", "XYZ Berhad", "2025-02")
+	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, last).CurrentTitle))
 }
 
 // What the duplicate had already when it came for the kept one too is not
@@ -226,4 +238,97 @@ func TestACVThatStaysAfterAnUndoneMergeIsStillJobAdders(t *testing.T) {
 	assert.Equal(t, 0, a.later(tenant.ID, e).CVsLeft)
 	assert.Equal(t, "Dana 2024.pdf, added 1.pdf, added 2.pdf, added 3.pdf", inUse(t, kept))
 	assert.Equal(t, "Both.pdf", inBinNow(t, kept))
+}
+
+// A CV that came for both of them is the kept one's own too: it counts for
+// them at once, whichever record it was made from.
+func TestACVForBothMergedCountsForTheKeptOne(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	a.mergeAway(owner, kept, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
+	resume(e, "2", "20", "Both.pdf", "Resume", "2025-05-02")
+	e.CandidateFile("1", "10", "Both.pdf", "application/pdf", pdfWith("20"), `{"attachmentId":10,"fileName":"Both.pdf","type":"Resume","dateCreated":"2025-05-01T00:00:00Z"}`)
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+
+	a.readSaying(t, cvNamed(t, kept, "Both.pdf"), "Finance Manager", "XYZ Berhad", "2025-02")
+	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
+}
+
+// A CV of the duplicate's that made room on the one profile counts for them
+// once an undone merge took it out of the Bin.
+func TestAnUndoneMergeReadsACVFromTheBinAgain(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+	id := a.mergeAway(owner, kept, dup)
+	for _, name := range []string{"added 1.pdf", "added 2.pdf", "added 3.pdf"} {
+		require.Equal(t, http.StatusCreated, a.upload("/v1/candidates/"+kept+"/documents", owner, "original", name, pdfWith(name)).Status)
+	}
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	doc := cvNamed(t, kept, "Arif 2025.pdf")
+	a.readSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+	resume(e, "1", "10", "Dana 2026.pdf", "Resume", "2026-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	require.Equal(t, "Arif 2025.pdf", inBinNow(t, kept))
+
+	a.undone(owner, id)
+	assert.Equal(t, "Arif 2025.pdf", inUse(t, dup))
+	a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, dup).CurrentTitle))
+}
+
+// A reading of the kept one's CV that is being saved as the merge is undone
+// may have found it was not their newest: the undo waits for it, and has the
+// CV read again.
+func TestAnUndoneMergeWaitsForAReadingBeingSaved(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	id := a.mergeAway(owner, kept, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
+	resume(e, "1", "10", "Dana 2025.pdf", "Resume", "2025-03-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	doc := cvNamed(t, kept, "Dana 2025.pdf")
+	a.readSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+
+	job := adminText(t, `INSERT INTO job (tenant_id, queue, kind, payload, status, locked_until) VALUES ($1, 'core', $2, jsonb_build_object('documentId', $3::text), 'running', now() + interval '1 hour') RETURNING id::text`,
+		tenant.ID, string(api.JobKindDocumentCvParsed), doc)
+	saving, err := testutil.Current.Admin.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = saving.Rollback(ctx) }()
+	_, err = saving.Exec(ctx, `SELECT 1 FROM document WHERE id = $1 FOR UPDATE`, doc)
+	require.NoError(t, err)
+	_, err = saving.Exec(ctx, `DELETE FROM job WHERE id::text = $1`, job)
+	require.NoError(t, err)
+
+	done := make(chan *response, 1)
+	go func() { done <- a.undoMerge(owner, id) }()
+	select {
+	case res := <-done:
+		assert.Fail(t, "undone beside the reading", "%s", res.Body)
+		done <- res
+	case <-time.After(700 * time.Millisecond): // it waits
+	}
+	require.NoError(t, saving.Commit(ctx))
+	res := <-done
+	require.Less(t, res.Status, 300, "%s", res.Body)
+	a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
 }

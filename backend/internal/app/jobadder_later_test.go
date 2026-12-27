@@ -338,7 +338,11 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 		return id
 	}
 	copied(candidate, "From JobAdder\n\nCalled, and reworded since.", "2026-04-30T01:00:00Z")
-	copied(candidate, "From JobAdder\n\nHer own words.", "2026-06-01T00:00:00Z")
+	copied(candidate, "From JobAdder\n\nReworded here since.", "2026-06-01T00:00:00Z")
+	// Copied before notes kept JobAdder's date (1.196.0): told by its text.
+	first := note("n9", "2026-05-08T00:00:00Z", brought)
+	set(`UPDATE jobadder_note SET body = 'Among the first.', noted_at = '2025-02-01T01:00:00Z' WHERE id = $1`, first)
+	copied(candidate, "From JobAdder · 1 Feb 2025\n\nAmong the first.", "2026-06-01T00:00:00Z")
 	copied(candidate, "From JobAdder · Call · 20 Jun 2026\nFollow-up call", "2026-06-01T00:00:00Z")
 	copied(candidate, "From JobAdder · 21 Jun 2026", "2026-06-01T00:00:00Z")
 	// Someone else, whose copied note was deleted in HyPlug since: it does not come back.
@@ -375,7 +379,7 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 		require.NoError(t, sqlDB.QueryRowContext(ctx, query).Scan(&s))
 		return s
 	}
-	assert.Equal(t, strings.Join([]string{before + " " + brought, undated + " " + brought, deleted + " " + cleaned, subject + " " + brought, empty + " " + brought}, ", "),
+	assert.Equal(t, strings.Join([]string{before + " " + brought, undated + " " + brought, deleted + " " + cleaned, subject + " " + brought, empty + " " + brought, first + " " + brought}, ", "),
 		text(`SELECT string_agg(note_id || ' ' || person_id, ', ' ORDER BY note_id) FROM jobadder_note_person WHERE live_at IS NOT NULL`))
 	assert.Equal(t, strings.Join([]string{linked, linkedSubject, since}, ", "), text(`SELECT string_agg(note_id, ', ' ORDER BY note_id) FROM jobadder_note_person WHERE live_at IS NULL AND person_id = '`+brought+`'`))
 	assert.Equal(t, "cv "+document+", dropped "+theirs+", too many none", text(`SELECT string_agg(file_name || ' ' || coalesce(document_id, 'none'), ', ' ORDER BY file_name) FROM jobadder_file WHERE placed_at IS NOT NULL`))
