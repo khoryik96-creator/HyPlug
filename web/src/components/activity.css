@@ -32,7 +32,7 @@
 .activity-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .activity-kind { font-weight: 600; color: var(--k, #475569); }
 .k-general { --k: #475569; }
-.k-screening, .k-call, .k-transcript { --k: #0d8a8a; }
+.k-screening, .k-call, .k-transcript { --k: #0b7a7a; }
 .k-bd_call, .k-update_call { --k: #1d64d8; }
 .k-internal_interview { --k: #0f766e; }
 .k-client_meeting { --k: #7c3aed; }

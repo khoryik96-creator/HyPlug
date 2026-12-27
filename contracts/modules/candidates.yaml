@@ -1221,6 +1221,13 @@ components:
       additionalProperties: false
       properties:
         q: { type: string, maxLength: 200, description: "Name, email, phone, title or company, as the quick search." }
+        qInCvs:
+          type: boolean
+          description: >-
+            With q: also finds those whose CV, or profile, has every word of q (1.284.0). Those q finds as the
+            quick search come first, then the others, each newest first (page with offset), unless a sort or a
+            role orders them. Each hit says where the words are and terms has them, as with a boolean. False
+            unless given; ignored with meaning.
         meaning:
           type: string
           maxLength: 500
@@ -1276,7 +1283,7 @@ components:
         limit: { type: integer, minimum: 1, maximum: 100, default: 25 }
         cursor: { $ref: '#/components/schemas/CandidateId' }
         sort: { $ref: '#/components/schemas/CandidateSort' }
-        offset: { type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, or a role, the nextOffset of the previous page." }
+        offset: { type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, a role, or qInCvs, the nextOffset of the previous page." }
         includeSalary:
           type: boolean
           description: >
@@ -1305,7 +1312,7 @@ components:
         candidate: { $ref: '#/components/schemas/CandidateSummary' }
         matchedIn:
           type: array
-          description: Where the boolean was found (empty without one).
+          description: Where the boolean was found, or q's words with qInCvs (empty without either).
           items: { type: string, enum: [cv, profile] }
         cvSnippet:
           type: string
@@ -1352,7 +1359,7 @@ components:
       type: object
       required: [items, nextCursor, terms]
       properties:
-        nextOffset: { type: integer, nullable: true, description: "With a sort other than newest, or a role, pass as offset for the next page." }
+        nextOffset: { type: integer, nullable: true, description: "With a sort other than newest, a role, or qInCvs, pass as offset for the next page." }
         items:
           type: array
           items: { $ref: '#/components/schemas/CandidateSearchHit' }
@@ -1361,7 +1368,7 @@ components:
           nullable: true
         terms:
           type: array
-          description: The boolean's words and phrases to highlight (not those left out with NOT).
+          description: The boolean's words and phrases to highlight (not those left out with NOT), and with qInCvs those of q.
           items: { type: string }
         meaning:
           description: With a search by meaning, how it went and how it was read.

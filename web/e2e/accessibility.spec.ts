@@ -92,14 +92,25 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     const pages = ["#/", "#/jobs", "#/candidates", "#/companies", "#/contacts", "#/placements", "#/import",
       ...await records(page), ...await settingsPaths(page)];
     const found: string[] = [];
-    for (const hash of pages) {
-      await settle(page, hash);
-      for (const p of await problems(page)) found.push(`${hash}  ${p}`);
+    const check = async (what: string) => {
+      for (const p of await problems(page)) found.push(`${what}  ${p}`);
       if (size === "phone") {
         const over = await sideways(page);
-        if (over) found.push(`${hash}  ${over}`);
+        if (over) found.push(`${what}  ${over}`);
       }
+    };
+    for (const hash of pages) {
+      await settle(page, hash);
+      await check(hash);
     }
+    // Candidates with the CVs beside the list (kept on the computer); on a phone the CV takes the list's place.
+    await page.evaluate(() => { localStorage.setItem("hiringplug.candidates.openAs", "resume"); });
+    await settle(page, "#/candidates");
+    await check("#/candidates, CVs");
+    await page.getByRole("list", { name: "Candidates" }).getByRole("button", { name: /^Ben Tan/ }).first().click();
+    await expect(page.getByRole("region", { name: /^Resume of Ben Tan/ })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await check("#/candidates, a CV");
     expect(found, found.join("\n")).toEqual([]);
   });
 }

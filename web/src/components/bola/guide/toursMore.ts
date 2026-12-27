@@ -12,14 +12,15 @@ export const MORE_TOURS: readonly WrittenTour[] = [
     id: "many-candidates", title: "Do something for several candidates at once", on: "#/candidates", needs: ["candidates:read"],
     words: [[...MANY, "select", "selected", "tick"], ["candidate", "candidates", "calon", "people", "email", "emails", "cvs", "select"]], not: ["upload", "import", "reject", "move", "pipeline", "stage", "client", "delete", "drop"],
     steps: [
-      { at: { role: "record", name: "#/candidates/cand_" }, say: "Click beside a name, on its row, to pick it. Shift and click picks all up to there; Ctrl and A picks them all." },
-      { at: { role: "button", name: "✉ Email each separately" }, maybe: true, say: "This writes to all of them. Each gets a copy of their own, with their own name in it." },
+      { at: { role: "button", name: "Choose *", near: ".cvs-people" }, maybe: true, say: "The circle beside a name picks it. Pick as many as you like: their CVs stay open beside the list." },
+      { at: { role: "record", name: "#/candidates/cand_", near: "table" }, maybe: true, say: "Click beside a name, on its row, to pick it. Shift and click picks all up to there; Ctrl and A picks them all." },
+      { at: { role: "button", name: ["✉ Email each separately", "Email each"] }, maybe: true, say: "This writes to all of them. Each gets a copy of their own, with their own name in it." },
       { say: "With people picked, a bar shows here: Email each separately, Add to folder, Add to a job and Format CVs." }],
   },
   {
     id: "read-cvs", title: "Read CVs straight from the list", on: "#/candidates", needs: ["documents:read"],
-    words: [["read", "see", "view", "browse", "preview", "flip through", "look"], ["cvs", "cv", "resume", "resumes"], ["without opening", "from the list", "in the list", "one by one", "full resume", "quickly", "straight", "preview", "browse"]],
-    steps: [{ at: { role: "button", name: "Full resume" }, say: "Full resume shows each CV beside the list. Prev and Next, or the arrow keys, go through them." }],
+    words: [["read", "see", "view", "browse", "preview", "flip through", "look"], ["cvs", "cv", "resume", "resumes"], ["without opening", "from the list", "in the list", "beside the list", "one by one", "full resume", "quickly", "straight", "preview", "browse"]],
+    steps: [{ at: { role: "button", name: "CVs", near: ".two-views" }, say: "CVs shows each one's CV beside the list, with their notes and jobs. Previous and Next, or the arrow keys, go through them." }],
   },
   {
     id: "review-cv", title: "Check what was read from a CV", on: "candidate", needs: ["documents:read", "candidates:update"],

@@ -103,11 +103,11 @@ export function WaName({ c, href, children }: { c: Summary; href: string; childr
 }
 
 /** Their initials in a disc of their status's colours (Looking out, Placed...), as their page's banner; named: the status said to screen readers too. */
-export function StatusDisc({ c, named = false, big = false }: { c: Summary; named?: boolean; big?: boolean }) {
+export function StatusDisc({ c, named = false }: { c: Summary; named?: boolean }) {
   const look = statusLook(c.availability);
   const said = named ? { role: "img", "aria-label": `Status: ${look.label}`, title: `Status: ${look.label}` } : { "aria-hidden": true };
   return (
-    <span className={big ? "wa-disc big" : "wa-disc"} style={{ background: look.bg, color: "#1F2937", boxShadow: `0 0 0 2px #fff, 0 0 0 4px ${look.edge}` }} {...said}>
+    <span className="wa-disc" style={{ background: look.bg, color: "#1F2937", boxShadow: `0 0 0 2px #fff, 0 0 0 4px ${look.edge}` }} {...said}>
       {initials(c.fullName)}
     </span>
   );

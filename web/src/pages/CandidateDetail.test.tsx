@@ -107,6 +107,16 @@ describe("candidate page", () => {
     await show(c, ["candidates:read", "documents:read"]);
     expect(screen.getByRole("tab", { name: "Activity" }).getAttribute("aria-selected")).toBe("true");
   });
+  it("opens on their jobs when come from the Jobs tab beside their CV, if they may see them", async () => {
+    const c = testCandidate();
+    window.location.hash = `#/candidates/${c.id}?tab=jobs`;
+    await show(c, ["candidates:read", "pipeline:read"]);
+    expect(screen.getByRole("tab", { name: "Jobs" }).getAttribute("aria-selected")).toBe("true");
+    cleanup();
+    sessionStorage.clear();
+    await show(c, ["candidates:read"]);
+    expect(screen.getByRole("tab", { name: "Details" }).getAttribute("aria-selected")).toBe("true");
+  });
   it("opens Details first and exposes only permitted workspaces", async () => {
     await show(testCandidate(), ["candidates:read", "documents:read"]);
     expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Details", "CV & files", "Activity", "Salary"]);

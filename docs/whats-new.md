@@ -19,6 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.285.1
+
+- Bola's ball now starts as Silk light, at one and a half times the size. If you already picked a look or a size in Settings › Bola, yours stays as you chose it; to change it, pick another there.
+
+## 1.285.0
+
+- On Candidates, press CVs above the list to read each one's CV beside it, with the words you searched for marked. Their formatted CV, details, notes, activity and jobs are there too. Next, or the arrow keys, go to the next person; Table brings the usual list back.
+- With CVs open, the search box also looks inside the CVs, not only at names and job titles. It takes the place of Full resume, and HyPlug remembers which one you chose. Try it: search a skill, such as SAP, and go through the CVs.
+
 ## 1.284.0
 
 - Bringing someone in from JobAdder now fills in their work authorization (from Residential Status), their IT skills, and their salary. What the profile already has is never changed.

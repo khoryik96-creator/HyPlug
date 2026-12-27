@@ -1354,61 +1354,68 @@ SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_pho
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
        (CASE WHEN $1::jsonb IS NOT NULL THEN (matches.hits & 1) <> 0
-             ELSE $2::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', $2::text) END)::boolean AS profile_hit,
+             WHEN $2::text IS NOT NULL THEN c.profile_terms @@ to_tsquery('english', $2::text)
+             ELSE $3::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', $3::text) END)::boolean AS profile_hit,
        (CASE WHEN $1::jsonb IS NOT NULL THEN (matches.hits & 2) <> 0
-             ELSE cv.candidate_id IS NOT NULL END)::boolean AS cv_hit
+             WHEN $2::text IS NOT NULL THEN cv.candidate_id IS NOT NULL
+             ELSE worded.candidate_id IS NOT NULL END)::boolean AS cv_hit
 FROM candidate c
 CROSS JOIN LATERAL (SELECT app_candidate_boolean_matches(c.id, c.profile_terms, $1::jsonb) AS hits OFFSET 0) matches
 LEFT JOIN app_cv_candidate_matches(
-  CASE WHEN $1::jsonb IS NULL THEN $2::text ELSE $3::text END
+  CASE WHEN $1::jsonb IS NULL THEN $2::text ELSE $4::text END
 ) cv ON cv.candidate_id = c.id
-WHERE ($4::text IS NULL OR c.id < $4::text)
-  AND ($5::text IS NULL
-       OR c.search_text LIKE ALL (app_search_patterns($5::text))
-       OR c.phone = ANY ($6::text[]) OR c.alt_phone = ANY ($6::text[]))
-  AND ($3::text IS NULL OR c.profile_terms @@ to_tsquery('english', $3::text)
+LEFT JOIN app_cv_candidate_matches($3::text) worded ON worded.candidate_id = c.id
+WHERE ($5::text IS NULL OR c.id < $5::text)
+  AND (CASE WHEN $3::text IS NOT NULL -- also looked for in CVs and profiles
+       THEN c.search_text LIKE ALL (app_search_patterns($6::text)) OR c.phone = ANY ($7::text[]) OR c.alt_phone = ANY ($7::text[])
+            OR c.profile_terms @@ to_tsquery('english', $3::text) OR worded.candidate_id IS NOT NULL
+       ELSE $6::text IS NULL
+            OR c.search_text LIKE ALL (app_search_patterns($6::text))
+            OR c.phone = ANY ($7::text[]) OR c.alt_phone = ANY ($7::text[]) END)
+  AND ($4::text IS NULL OR c.profile_terms @@ to_tsquery('english', $4::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN $1::jsonb IS NOT NULL THEN matches.hits <> 0
             ELSE $2::text IS NULL OR c.profile_terms @@ to_tsquery('english', $2::text)
                  OR cv.candidate_id IS NOT NULL END)
-  AND (cardinality($7::text[]) = 0 OR c.availability = ANY ($7::text[]))
-  AND (cardinality($8::text[]) = 0 OR (CASE
+  AND (cardinality($8::text[]) = 0 OR c.availability = ANY ($8::text[]))
+  AND (cardinality($9::text[]) = 0 OR (CASE
          WHEN c.work_authorization = 'local' THEN 'local'
          WHEN c.work_authorization = 'requires_visa' THEN 'needs_pass'
          WHEN c.work_authorization = 'expat_eligible' AND c.work_authorization_basis = 'permanent_resident' THEN 'pr'
          WHEN c.work_authorization = 'expat_eligible' THEN 'expat'
-         ELSE 'unknown' END) = ANY ($8::text[]))
-  AND (cardinality($9::text[]) = 0 OR c.nationality = ANY ($9::text[]))
-  AND (cardinality($10::text[]) = 0 OR c.residence_country = ANY ($10::text[]))
-  AND (cardinality($11::text[]) = 0 OR c.source = ANY ($11::text[]))
-  AND (cardinality($12::text[]) = 0 OR lower(c.industry) = ANY (app_lower_array($12::text[])) OR c.id = ANY($13::text[]))
-  AND (cardinality($14::text[]) = 0
-       OR ($15::boolean AND app_lower_array(c.skills) @> app_lower_array($14::text[]))
-       OR (NOT $15::boolean AND app_lower_array(c.skills) && app_lower_array($14::text[])))
-  AND (cardinality($16::text[]) = 0 OR app_lower_array(c.tags) @> app_lower_array($16::text[]))
-  AND (cardinality($17::text[]) = 0 OR lower(c.specialization) = ANY (app_lower_array($17::text[])))
-  AND (cardinality($18::text[]) = 0 OR app_lower_array(c.certifications) @> app_lower_array($18::text[]))
-  AND ($19::text IS NULL
-       OR c.location ILIKE '%' || replace(replace(replace($19::text, '\', '\\'), '%', '\%'), '_', '\_') || '%')
-  AND ($20::int IS NULL OR (c.notice_period_value IS NOT NULL AND
-       c.notice_period_value * CASE c.notice_period_unit WHEN 'day' THEN 1 WHEN 'week' THEN 7 ELSE 30 END <= $20::int))
+         ELSE 'unknown' END) = ANY ($9::text[]))
+  AND (cardinality($10::text[]) = 0 OR c.nationality = ANY ($10::text[]))
+  AND (cardinality($11::text[]) = 0 OR c.residence_country = ANY ($11::text[]))
+  AND (cardinality($12::text[]) = 0 OR c.source = ANY ($12::text[]))
+  AND (cardinality($13::text[]) = 0 OR lower(c.industry) = ANY (app_lower_array($13::text[])) OR c.id = ANY($14::text[]))
+  AND (cardinality($15::text[]) = 0
+       OR ($16::boolean AND app_lower_array(c.skills) @> app_lower_array($15::text[]))
+       OR (NOT $16::boolean AND app_lower_array(c.skills) && app_lower_array($15::text[])))
+  AND (cardinality($17::text[]) = 0 OR app_lower_array(c.tags) @> app_lower_array($17::text[]))
+  AND (cardinality($18::text[]) = 0 OR lower(c.specialization) = ANY (app_lower_array($18::text[])))
+  AND (cardinality($19::text[]) = 0 OR app_lower_array(c.certifications) @> app_lower_array($19::text[]))
+  AND ($20::text IS NULL
+       OR c.location ILIKE '%' || replace(replace(replace($20::text, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+  AND ($21::int IS NULL OR (c.notice_period_value IS NOT NULL AND
+       c.notice_period_value * CASE c.notice_period_unit WHEN 'day' THEN 1 WHEN 'week' THEN 7 ELSE 30 END <= $21::int))
   -- Row-level security shows salaries only to roles that may see them (the service refuses this filter to others).
-  AND ($21::text IS NULL OR EXISTS (
+  AND ($22::text IS NULL OR EXISTS (
        SELECT 1 FROM candidate_compensation cc
-       WHERE cc.candidate_id = c.id AND cc.expected_currency = $22::text
+       WHERE cc.candidate_id = c.id AND cc.expected_currency = $23::text
          AND cc.expected_min * CASE cc.expected_period WHEN 'year' THEN 1.0 / 12 WHEN 'day' THEN 22 WHEN 'hour' THEN 176 ELSE 1 END
-             <= ($21::text)::numeric))
-  AND ($23::text[] IS NULL OR c.owner_id = ANY ($23::text[])
-       OR ($24::boolean AND c.owner_id IS NULL))
-  AND ($25::text[] IS NULL OR c.id = ANY ($25::text[])) -- a folder's
-  AND ($26::int IS NULL OR c.updated_at >= now() - make_interval(days => $26::int))
+             <= ($22::text)::numeric))
+  AND ($24::text[] IS NULL OR c.owner_id = ANY ($24::text[])
+       OR ($25::boolean AND c.owner_id IS NULL))
+  AND ($26::text[] IS NULL OR c.id = ANY ($26::text[])) -- a folder's
+  AND ($27::int IS NULL OR c.updated_at >= now() - make_interval(days => $27::int))
 ORDER BY c.id DESC
-LIMIT $27
+LIMIT $28
 `
 
 type SearchCandidatesParams struct {
 	BooleanPlan          []byte
 	Ts                   *string
+	Words                *string
 	Prefilter            *string
 	Cursor               *string
 	Query                *string
@@ -1467,11 +1474,14 @@ type SearchCandidatesRow struct {
 // search as a text search query), a candidate is found when their profile
 // matches or they are one of @cv_ids (whose CVs match, found by the
 // documents module). Searches with NOT evaluate the full expression over
-// each source, checking exclusions across the candidate. Newest first.
+// each source, checking exclusions across the candidate. With @words (the
+// typed text's words as a text search query), the text is looked for in CVs
+// and profiles too. Newest first.
 func (q *Queries) SearchCandidates(ctx context.Context, arg SearchCandidatesParams) ([]SearchCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, searchCandidates,
 		arg.BooleanPlan,
 		arg.Ts,
+		arg.Words,
 		arg.Prefilter,
 		arg.Cursor,
 		arg.Query,
@@ -1543,83 +1553,94 @@ func (q *Queries) SearchCandidates(ctx context.Context, arg SearchCandidatesPara
 
 const searchCandidatesSorted = `-- name: SearchCandidatesSorted :many
 WITH anchor AS MATERIALIZED (
-  SELECT CASE WHEN $4::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
-    THEN jsonb_build_array(extract(epoch FROM a.updated_at) * CASE WHEN $4::text = 'updated_desc' THEN -1 ELSE 1 END)
-    ELSE app_candidate_order_key($4::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
+  SELECT CASE WHEN $5::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM a.updated_at) * CASE WHEN $5::text = 'updated_desc' THEN -1 ELSE 1 END)
+    WHEN $5::text = 'match' -- those the quick search finds, then those whose CV or profile has the words
+    THEN to_jsonb(CASE WHEN a.search_text LIKE ALL (app_search_patterns($6::text)) OR a.phone = ANY ($7::text[]) OR a.alt_phone = ANY ($7::text[]) THEN 0 ELSE 1 END)
+    ELSE app_candidate_order_key($5::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
-  WHERE a.id = $27::text
+  WHERE a.id = $28::text
 )
 SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
        (CASE WHEN $1::jsonb IS NOT NULL THEN (matches.hits & 1) <> 0
-             ELSE $2::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', $2::text) END)::boolean AS profile_hit,
+             WHEN $2::text IS NOT NULL THEN c.profile_terms @@ to_tsquery('english', $2::text)
+             ELSE $3::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', $3::text) END)::boolean AS profile_hit,
        (CASE WHEN $1::jsonb IS NOT NULL THEN (matches.hits & 2) <> 0
-             ELSE cv.candidate_id IS NOT NULL END)::boolean AS cv_hit
+             WHEN $2::text IS NOT NULL THEN cv.candidate_id IS NOT NULL
+             ELSE worded.candidate_id IS NOT NULL END)::boolean AS cv_hit
 FROM candidate c
 CROSS JOIN LATERAL (SELECT app_candidate_boolean_matches(c.id, c.profile_terms, $1::jsonb) AS hits OFFSET 0) matches
 LEFT JOIN candidate_compensation cc ON cc.candidate_id = c.id
 LEFT JOIN app_cv_candidate_matches(
-  CASE WHEN $1::jsonb IS NULL THEN $2::text ELSE $3::text END
+  CASE WHEN $1::jsonb IS NULL THEN $2::text ELSE $4::text END
 ) cv ON cv.candidate_id = c.id
-CROSS JOIN LATERAL (SELECT CASE WHEN $4::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
-    THEN jsonb_build_array(extract(epoch FROM c.updated_at) * CASE WHEN $4::text = 'updated_desc' THEN -1 ELSE 1 END)
-    ELSE app_candidate_order_key($4::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) END AS key) ordered
-WHERE ($5::text IS NULL
-       OR c.search_text LIKE ALL (app_search_patterns($5::text))
-       OR c.phone = ANY ($6::text[]) OR c.alt_phone = ANY ($6::text[]))
-  AND ($3::text IS NULL OR c.profile_terms @@ to_tsquery('english', $3::text)
+LEFT JOIN app_cv_candidate_matches($3::text) worded ON worded.candidate_id = c.id
+CROSS JOIN LATERAL (SELECT CASE WHEN $5::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM c.updated_at) * CASE WHEN $5::text = 'updated_desc' THEN -1 ELSE 1 END)
+    WHEN $5::text = 'match' -- those the quick search finds, then those whose CV or profile has the words
+    THEN to_jsonb(CASE WHEN c.search_text LIKE ALL (app_search_patterns($6::text)) OR c.phone = ANY ($7::text[]) OR c.alt_phone = ANY ($7::text[]) THEN 0 ELSE 1 END)
+    ELSE app_candidate_order_key($5::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) END AS key) ordered
+WHERE (CASE WHEN $3::text IS NOT NULL -- also looked for in CVs and profiles
+       THEN c.search_text LIKE ALL (app_search_patterns($6::text)) OR c.phone = ANY ($7::text[]) OR c.alt_phone = ANY ($7::text[])
+            OR c.profile_terms @@ to_tsquery('english', $3::text) OR worded.candidate_id IS NOT NULL
+       ELSE $6::text IS NULL
+            OR c.search_text LIKE ALL (app_search_patterns($6::text))
+            OR c.phone = ANY ($7::text[]) OR c.alt_phone = ANY ($7::text[]) END)
+  AND ($4::text IS NULL OR c.profile_terms @@ to_tsquery('english', $4::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN $1::jsonb IS NOT NULL THEN matches.hits <> 0
             ELSE $2::text IS NULL OR c.profile_terms @@ to_tsquery('english', $2::text)
                  OR cv.candidate_id IS NOT NULL END)
-  AND (cardinality($7::text[]) = 0 OR c.availability = ANY ($7::text[]))
-  AND (cardinality($8::text[]) = 0 OR (CASE
+  AND (cardinality($8::text[]) = 0 OR c.availability = ANY ($8::text[]))
+  AND (cardinality($9::text[]) = 0 OR (CASE
          WHEN c.work_authorization = 'local' THEN 'local'
          WHEN c.work_authorization = 'requires_visa' THEN 'needs_pass'
          WHEN c.work_authorization = 'expat_eligible' AND c.work_authorization_basis = 'permanent_resident' THEN 'pr'
          WHEN c.work_authorization = 'expat_eligible' THEN 'expat'
-         ELSE 'unknown' END) = ANY ($8::text[]))
-  AND (cardinality($9::text[]) = 0 OR c.nationality = ANY ($9::text[]))
-  AND (cardinality($10::text[]) = 0 OR c.residence_country = ANY ($10::text[]))
-  AND (cardinality($11::text[]) = 0 OR c.source = ANY ($11::text[]))
-  AND (cardinality($12::text[]) = 0 OR lower(c.industry) = ANY (app_lower_array($12::text[])) OR c.id = ANY($13::text[]))
-  AND (cardinality($14::text[]) = 0
-       OR ($15::boolean AND app_lower_array(c.skills) @> app_lower_array($14::text[]))
-       OR (NOT $15::boolean AND app_lower_array(c.skills) && app_lower_array($14::text[])))
-  AND (cardinality($16::text[]) = 0 OR app_lower_array(c.tags) @> app_lower_array($16::text[]))
-  AND (cardinality($17::text[]) = 0 OR lower(c.specialization) = ANY (app_lower_array($17::text[])))
-  AND (cardinality($18::text[]) = 0 OR app_lower_array(c.certifications) @> app_lower_array($18::text[]))
-  AND ($19::text IS NULL
-       OR c.location ILIKE '%' || replace(replace(replace($19::text, '\', '\\'), '%', '\%'), '_', '\_') || '%')
-  AND ($20::int IS NULL OR (c.notice_period_value IS NOT NULL AND
-       c.notice_period_value * CASE c.notice_period_unit WHEN 'day' THEN 1 WHEN 'week' THEN 7 ELSE 30 END <= $20::int))
+         ELSE 'unknown' END) = ANY ($9::text[]))
+  AND (cardinality($10::text[]) = 0 OR c.nationality = ANY ($10::text[]))
+  AND (cardinality($11::text[]) = 0 OR c.residence_country = ANY ($11::text[]))
+  AND (cardinality($12::text[]) = 0 OR c.source = ANY ($12::text[]))
+  AND (cardinality($13::text[]) = 0 OR lower(c.industry) = ANY (app_lower_array($13::text[])) OR c.id = ANY($14::text[]))
+  AND (cardinality($15::text[]) = 0
+       OR ($16::boolean AND app_lower_array(c.skills) @> app_lower_array($15::text[]))
+       OR (NOT $16::boolean AND app_lower_array(c.skills) && app_lower_array($15::text[])))
+  AND (cardinality($17::text[]) = 0 OR app_lower_array(c.tags) @> app_lower_array($17::text[]))
+  AND (cardinality($18::text[]) = 0 OR lower(c.specialization) = ANY (app_lower_array($18::text[])))
+  AND (cardinality($19::text[]) = 0 OR app_lower_array(c.certifications) @> app_lower_array($19::text[]))
+  AND ($20::text IS NULL
+       OR c.location ILIKE '%' || replace(replace(replace($20::text, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+  AND ($21::int IS NULL OR (c.notice_period_value IS NOT NULL AND
+       c.notice_period_value * CASE c.notice_period_unit WHEN 'day' THEN 1 WHEN 'week' THEN 7 ELSE 30 END <= $21::int))
   -- Row-level security shows salaries only to roles that may see them (the service refuses this filter to others).
-  AND ($21::text IS NULL OR EXISTS (
+  AND ($22::text IS NULL OR EXISTS (
        SELECT 1 FROM candidate_compensation cc
-       WHERE cc.candidate_id = c.id AND cc.expected_currency = $22::text
+       WHERE cc.candidate_id = c.id AND cc.expected_currency = $23::text
          AND cc.expected_min * CASE cc.expected_period WHEN 'year' THEN 1.0 / 12 WHEN 'day' THEN 22 WHEN 'hour' THEN 176 ELSE 1 END
-             <= ($21::text)::numeric))
-  AND ($23::text[] IS NULL OR c.owner_id = ANY ($23::text[])
-       OR ($24::boolean AND c.owner_id IS NULL))
-  AND ($25::text[] IS NULL OR c.id = ANY ($25::text[])) -- a folder's
-  AND ($26::int IS NULL OR c.updated_at >= now() - make_interval(days => $26::int))
+             <= ($22::text)::numeric))
+  AND ($24::text[] IS NULL OR c.owner_id = ANY ($24::text[])
+       OR ($25::boolean AND c.owner_id IS NULL))
+  AND ($26::text[] IS NULL OR c.id = ANY ($26::text[])) -- a folder's
+  AND ($27::int IS NULL OR c.updated_at >= now() - make_interval(days => $27::int))
 AND (NOT EXISTS (SELECT 1 FROM anchor) OR (
-  CASE WHEN $4::text = 'name_desc' THEN ordered.key < (SELECT key FROM anchor)
+  CASE WHEN $5::text = 'name_desc' THEN ordered.key < (SELECT key FROM anchor)
        ELSE ordered.key > (SELECT key FROM anchor) END
-  OR (ordered.key = (SELECT key FROM anchor) AND c.id < $27::text)
+  OR (ordered.key = (SELECT key FROM anchor) AND c.id < $28::text)
 ))
 ORDER BY
-  CASE WHEN $4::text = 'name_desc' THEN ordered.key END DESC,
-  CASE WHEN $4::text <> 'name_desc' THEN ordered.key END ASC,
+  CASE WHEN $5::text = 'name_desc' THEN ordered.key END DESC,
+  CASE WHEN $5::text <> 'name_desc' THEN ordered.key END ASC,
   c.id DESC
-LIMIT $29 OFFSET CASE WHEN EXISTS (SELECT 1 FROM anchor) THEN 0 ELSE $28::int END
+LIMIT $30 OFFSET CASE WHEN EXISTS (SELECT 1 FROM anchor) THEN 0 ELSE $29::int END
 `
 
 type SearchCandidatesSortedParams struct {
 	BooleanPlan          []byte
 	Ts                   *string
+	Words                *string
 	Prefilter            *string
 	Sort                 string
 	Query                *string
@@ -1676,14 +1697,15 @@ type SearchCandidatesSortedRow struct {
 	CvHit                  bool
 }
 
-// SearchCandidates in another order (CandidateSort, not newest), paged by
-// offset. A separate query so the newest-first search keeps its index plan.
+// SearchCandidates in another order (CandidateSort, not newest, or 'match'
+// for a text looked for in CVs too), paged by offset. A separate query so the newest-first search keeps its index plan.
 // Keep its filters in step with SearchCandidates (a test runs both).
 // Salaries only for roles that may see them (row-level security); for others the sort is newest first.
 func (q *Queries) SearchCandidatesSorted(ctx context.Context, arg SearchCandidatesSortedParams) ([]SearchCandidatesSortedRow, error) {
 	rows, err := q.db.Query(ctx, searchCandidatesSorted,
 		arg.BooleanPlan,
 		arg.Ts,
+		arg.Words,
 		arg.Prefilter,
 		arg.Sort,
 		arg.Query,

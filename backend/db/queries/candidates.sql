@@ -144,25 +144,33 @@ LIMIT @row_limit;
 -- search as a text search query), a candidate is found when their profile
 -- matches or they are one of @cv_ids (whose CVs match, found by the
 -- documents module). Searches with NOT evaluate the full expression over
--- each source, checking exclusions across the candidate. Newest first.
+-- each source, checking exclusions across the candidate. With @words (the
+-- typed text's words as a text search query), the text is looked for in CVs
+-- and profiles too. Newest first.
 -- name: SearchCandidates :many
 SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
        (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN (matches.hits & 1) <> 0
-             ELSE sqlc.narg(ts)::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', sqlc.narg(ts)::text) END)::boolean AS profile_hit,
+             WHEN sqlc.narg(ts)::text IS NOT NULL THEN c.profile_terms @@ to_tsquery('english', sqlc.narg(ts)::text)
+             ELSE sqlc.narg(words)::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', sqlc.narg(words)::text) END)::boolean AS profile_hit,
        (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN (matches.hits & 2) <> 0
-             ELSE cv.candidate_id IS NOT NULL END)::boolean AS cv_hit
+             WHEN sqlc.narg(ts)::text IS NOT NULL THEN cv.candidate_id IS NOT NULL
+             ELSE worded.candidate_id IS NOT NULL END)::boolean AS cv_hit
 FROM candidate c
 CROSS JOIN LATERAL (SELECT app_candidate_boolean_matches(c.id, c.profile_terms, sqlc.narg(boolean_plan)::jsonb) AS hits OFFSET 0) matches
 LEFT JOIN app_cv_candidate_matches(
   CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NULL THEN sqlc.narg(ts)::text ELSE sqlc.narg(prefilter)::text END
 ) cv ON cv.candidate_id = c.id
+LEFT JOIN app_cv_candidate_matches(sqlc.narg(words)::text) worded ON worded.candidate_id = c.id
 WHERE (sqlc.narg(cursor)::text IS NULL OR c.id < sqlc.narg(cursor)::text)
-  AND (sqlc.narg(query)::text IS NULL
-       OR c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
-       OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]))
+  AND (CASE WHEN sqlc.narg(words)::text IS NOT NULL -- also looked for in CVs and profiles
+       THEN c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text)) OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[])
+            OR c.profile_terms @@ to_tsquery('english', sqlc.narg(words)::text) OR worded.candidate_id IS NOT NULL
+       ELSE sqlc.narg(query)::text IS NULL
+            OR c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
+            OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]) END)
   AND (sqlc.narg(prefilter)::text IS NULL OR c.profile_terms @@ to_tsquery('english', sqlc.narg(prefilter)::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN matches.hits <> 0
@@ -412,13 +420,15 @@ ORDER BY
   c.id DESC
 LIMIT @row_limit OFFSET CASE WHEN EXISTS (SELECT 1 FROM anchor) THEN 0 ELSE @row_offset::int END;
 
--- SearchCandidates in another order (CandidateSort, not newest), paged by
--- offset. A separate query so the newest-first search keeps its index plan.
+-- SearchCandidates in another order (CandidateSort, not newest, or 'match'
+-- for a text looked for in CVs too), paged by offset. A separate query so the newest-first search keeps its index plan.
 -- Keep its filters in step with SearchCandidates (a test runs both).
 -- name: SearchCandidatesSorted :many
 WITH anchor AS MATERIALIZED (
   SELECT CASE WHEN @sort::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
     THEN jsonb_build_array(extract(epoch FROM a.updated_at) * CASE WHEN @sort::text = 'updated_desc' THEN -1 ELSE 1 END)
+    WHEN @sort::text = 'match' -- those the quick search finds, then those whose CV or profile has the words
+    THEN to_jsonb(CASE WHEN a.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text)) OR a.phone = ANY (@phones::text[]) OR a.alt_phone = ANY (@phones::text[]) THEN 0 ELSE 1 END)
     ELSE app_candidate_order_key(@sort::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = sqlc.narg(cursor)::text
@@ -428,9 +438,11 @@ SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_pho
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
        (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN (matches.hits & 1) <> 0
-             ELSE sqlc.narg(ts)::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', sqlc.narg(ts)::text) END)::boolean AS profile_hit,
+             WHEN sqlc.narg(ts)::text IS NOT NULL THEN c.profile_terms @@ to_tsquery('english', sqlc.narg(ts)::text)
+             ELSE sqlc.narg(words)::text IS NOT NULL AND c.profile_terms @@ to_tsquery('english', sqlc.narg(words)::text) END)::boolean AS profile_hit,
        (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN (matches.hits & 2) <> 0
-             ELSE cv.candidate_id IS NOT NULL END)::boolean AS cv_hit
+             WHEN sqlc.narg(ts)::text IS NOT NULL THEN cv.candidate_id IS NOT NULL
+             ELSE worded.candidate_id IS NOT NULL END)::boolean AS cv_hit
 FROM candidate c
 CROSS JOIN LATERAL (SELECT app_candidate_boolean_matches(c.id, c.profile_terms, sqlc.narg(boolean_plan)::jsonb) AS hits OFFSET 0) matches
 -- Salaries only for roles that may see them (row-level security); for others the sort is newest first.
@@ -438,12 +450,18 @@ LEFT JOIN candidate_compensation cc ON cc.candidate_id = c.id
 LEFT JOIN app_cv_candidate_matches(
   CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NULL THEN sqlc.narg(ts)::text ELSE sqlc.narg(prefilter)::text END
 ) cv ON cv.candidate_id = c.id
+LEFT JOIN app_cv_candidate_matches(sqlc.narg(words)::text) worded ON worded.candidate_id = c.id
 CROSS JOIN LATERAL (SELECT CASE WHEN @sort::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
     THEN jsonb_build_array(extract(epoch FROM c.updated_at) * CASE WHEN @sort::text = 'updated_desc' THEN -1 ELSE 1 END)
+    WHEN @sort::text = 'match' -- those the quick search finds, then those whose CV or profile has the words
+    THEN to_jsonb(CASE WHEN c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text)) OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]) THEN 0 ELSE 1 END)
     ELSE app_candidate_order_key(@sort::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) END AS key) ordered
-WHERE (sqlc.narg(query)::text IS NULL
-       OR c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
-       OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]))
+WHERE (CASE WHEN sqlc.narg(words)::text IS NOT NULL -- also looked for in CVs and profiles
+       THEN c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text)) OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[])
+            OR c.profile_terms @@ to_tsquery('english', sqlc.narg(words)::text) OR worded.candidate_id IS NOT NULL
+       ELSE sqlc.narg(query)::text IS NULL
+            OR c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
+            OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]) END)
   AND (sqlc.narg(prefilter)::text IS NULL OR c.profile_terms @@ to_tsquery('english', sqlc.narg(prefilter)::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN matches.hits <> 0

@@ -128,3 +128,25 @@ func TestCandidatePrefilterKeepsOnlyNecessaryPositiveTerms(t *testing.T) {
 		assert.Equal(t, want, q.CandidatePrefilter(), input)
 	}
 }
+
+func TestAllOfReadsATextAsTyped(t *testing.T) {
+	for text, want := range map[string]string{
+		"sap":                  "'sap'",
+		"  SAP  month-end ":    "('sap' & ('month' <-> 'end'))",
+		`payroll not "sap" (`:  "(('payroll' & 'not') & 'sap')",
+		"node.js OR manag*":    "((('node' <-> 'js') & 'or') & 'manag')",
+		"财务 经理":                "('财务' & '经理')",
+		"dana.lim@example.com": "('dana' <-> 'lim' <-> 'example' <-> 'com')",
+	} {
+		q, ok := AllOf(text)
+		require.True(t, ok, text)
+		assert.Equal(t, want, q.TSQuery(), text)
+	}
+	for _, none := range []string{"", "  ", "+ - ()"} {
+		_, ok := AllOf(none)
+		assert.False(t, ok, "%q has no words", none)
+	}
+	q, ok := AllOf(strings.Repeat("a b ", 60))
+	require.True(t, ok)
+	assert.Len(t, q.Terms, MaxTerms, "no search asks for more")
+}

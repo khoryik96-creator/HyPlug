@@ -19,7 +19,8 @@ export const FIND_TOURS: readonly WrittenTour[] = [
       { way: "#/candidates", say: "Sourcing starts here, on Candidates. There are three ways: Boolean, meaning and AI." },
       { at: { role: "box", name: ["Search candidates", "Search candidates by meaning"] }, say: "One, Boolean: AND, OR and NOT in capitals, like SAP AND (BW OR BPC) NOT intern. The bar turns blue. Best when a skill is a must." },
       { at: { role: "button", name: ["Meaning", "≈ Meaning"] }, maybe: true, say: "Two, meaning: press this, then describe the person, like \"ran payroll for a factory\". It finds who did that work, even in other words." },
-      { at: { role: "link", name: "✦ AI" }, maybe: true, say: "Three, AI: press this and paste the client's JD. The AI scores your own candidates for it, with the reasons and the gaps." }],
+      { at: { role: "fold", name: "AI search and more" }, press: true, maybe: true, say: "The third is under these three dots." },
+      { at: { role: "link", name: ["✦ AI", "✦ AI search"] }, maybe: true, say: "Three, AI: press this and paste the client's JD. The AI scores your own candidates for it, with the reasons and the gaps." }],
   },
   {
     id: "filters", title: "Filter the candidates", on: "#/candidates", needs: ["candidates:read"],
@@ -33,7 +34,8 @@ export const FIND_TOURS: readonly WrittenTour[] = [
     id: "ai-search", title: "Let the AI find candidates for a JD", on: "#/candidates", needs: ["matching:create"],
     words: [["ai", "jd", "job description", "ai search"], ["search", "find", "match", "rank", "candidate", "candidates", "calon"]], not: ["add", "upload", "key", "provider", "set up", "switch", "turn", "off", "usage", "cost", "leads", "write", "ad"],
     steps: [
-      { at: { role: "link", name: "✦ AI" }, press: true, opens: "#/candidates/ai-search", say: "AI search reads the client's JD, and ranks your own candidates for it." },
+      { at: { role: "fold", name: "AI search and more" }, press: true, maybe: true, say: "It is under these three dots." },
+      { at: { role: "link", name: ["✦ AI", "✦ AI search"] }, press: true, opens: "#/candidates/ai-search", say: "AI search reads the client's JD, and ranks your own candidates for it." },
       { at: { role: "box", name: "Job description*" }, say: "Paste the JD here, or drop the file above. Names and salaries are never sent to the AI." },
       { at: { role: "button", name: "Find candidates" }, say: "Then press this. Each person gets a score, with the reasons and the gaps." }],
   },

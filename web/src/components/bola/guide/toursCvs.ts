@@ -38,7 +38,7 @@ export const CV_TOURS: readonly WrittenTour[] = [
     id: "upload-cv", title: "Add candidates from CVs", on: "#/candidates", needs: ["intake:create"],
     words: [["upload", "import", "add", "drop", "create", "new", "tambah"], [...CV, "candidate", "candidates", "calon"]],
     not: ["job", "folder", "tag", "tags", "skill", "skills", "company", "contact", "note", "bullet", "bullets", "bullet points", "shortlist", "existing", "phone", "number", "photo", "picture", "salary", "address", "language", "certification", "reference", "interview", "template", "status", "owner", "spreadsheet", "excel", "csv", "linkedin", "file", "files", "document", "main"],
-    steps: [{ at: { role: "box", name: "Drop CVs anywhere to upload" }, say: "Drop CVs anywhere on this page, or press here to pick files. Each CV becomes a candidate, filled in from it." }],
+    steps: [{ at: { role: "box", name: ["Drop CVs anywhere to upload", "Add CVs"] }, say: "Drop CVs anywhere on this page, or press here to pick files. Each CV becomes a candidate, filled in from it." }],
   },
   {
     id: "attach-cv", title: "Add a CV or file to a candidate you already have", on: "candidate", needs: ["documents:create"],
