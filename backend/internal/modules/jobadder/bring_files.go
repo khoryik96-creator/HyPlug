@@ -267,6 +267,9 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		dated := FileDate(listed[i].Meta)
 		over, under := byAge(how.has, dated, added)
 		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Waited: how.waited, Over: over, Under: under, Replace: how.later}
+		if n := len(added); n > 0 && !how.later {
+			cv.Behind = added[n-1]
+		}
 		if f.ID == r.answered.FileID {
 			cv.Known = Answered{TextSHA256: r.answered.TextSha256, Answers: r.answered.AiAnswers}
 		}

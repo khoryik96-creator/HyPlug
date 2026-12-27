@@ -244,6 +244,26 @@ func TestBringingSomeoneInPutsANewerFileOfNoTypeInFront(t *testing.T) {
 	assert.Equal(t, "Dana 2026.pdf, cv.pdf", cvsOf(t, a, owner, candidate))
 }
 
+// A file of no type stays behind the résumé that came with it, though it is
+// newer than that and than what the team had: a certificate is not their CV.
+func TestBringingSomeoneInKeepsAFileOfNoTypeBehindTheResume(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	candidate := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim", "email": "dana.lim@example.test"}).Id
+	uploadedIn(t, a, owner, candidate, "9", "team 2024.pdf", "2024-01-10")
+	e := people(dana)
+	resume(e, "1", "10", "Resume.pdf", "Resume", "2023-01-10")
+	for id, day := range map[string]string{"11": "2026-06-01", "12": "2025-06-01"} {
+		e.CandidateFile("1", id, day+".pdf", "application/pdf", pdfWith(id), `{"attachmentId":`+id+`,"fileName":"`+day+`.pdf","dateCreated":"`+day+`T00:00:00Z"}`)
+	}
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	require.Equal(t, candidate, a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId)
+	assert.Equal(t, "team 2024.pdf, Resume.pdf, 2026-06-01.pdf, 2025-06-01.pdf", cvsOf(t, a, owner, candidate))
+}
+
 // A CV attached in JobAdder again is as new as the last time: an older one
 // takes the place of another, whether it came with it or in a later import.
 func TestACVAttachedAgainInJobAdderIsNotTheirOldest(t *testing.T) {

@@ -49,8 +49,12 @@ type Imported struct {
 // is newer than: there, for those the archive has too (Imported.Over, Under:
 // before 1.262.0 an archive's CVs were dated the day they were brought in), and
 // by their date here for the rest. Their newest CV is what search, the AI and
-// the page open, so an old one brought in never passes for it.
-type Place struct{ At *time.Time }
+// the page open, so an old one brought in never passes for it. Behind is one
+// it stays behind whatever their dates (a document; "": none).
+type Place struct {
+	At     *time.Time
+	Behind string
+}
 
 // newID is a new document's id and when it counts as added (nil: now).
 func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID string) (id string, at *time.Time, err error) {
@@ -58,7 +62,7 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 		id, err = q.NewDocumentID(ctx)
 		return id, nil, err
 	}
-	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Over: i.Over, Under: i.Under})
+	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind, Over: i.Over, Under: i.Under})
 	return placed.ID, &placed.CreatedAt, err
 }
 

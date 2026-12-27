@@ -1903,21 +1903,24 @@ func (q *Queries) ParsedCVsOf(ctx context.Context, candidateID string) ([]Parsed
 const placeArchivedDocument = `-- name: PlaceArchivedDocument :one
 WITH own AS (
   SELECT d.id, d.created_at AS at,
-    d.id = ANY(coalesce($2::text[], '{}')) OR (NOT d.id = ANY(coalesce($3::text[], '{}')) AND coalesce(d.created_at >= $1::timestamptz, true)) AS ahead
+    d.id = ANY(coalesce($3::text[], '{}')) OR (NOT d.id = ANY(coalesce($4::text[], '{}')) AND coalesce(d.created_at >= $1::timestamptz, true)) AS ahead
   FROM document d
-  WHERE d.candidate_id = $4 AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
+  WHERE d.candidate_id = $5 AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
 )
-SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
+SELECT new_id_at('doc', p.at)::text AS id, p.at::timestamptz AS created_at
+FROM (SELECT CASE WHEN m.at >= b.at THEN b.at - interval '1 second' ELSE m.at END AS at
 FROM (SELECT least(now(),
     CASE WHEN o.at >= $1::timestamptz THEN o.at + interval '1 minute' ELSE $1::timestamptz END,
     CASE WHEN o.at < u.at THEN greatest(u.at - interval '1 second', o.at + (u.at - o.at) / 2) ELSE u.at - interval '1 second' END) AS at
   FROM (SELECT 1) one
   LEFT JOIN (SELECT own.at, own.id FROM own WHERE NOT own.ahead ORDER BY own.at DESC, own.id DESC LIMIT 1) o ON true
   LEFT JOIN LATERAL (SELECT min(own.at) AS at FROM own WHERE o.id IS NULL OR (own.at, own.id) > (o.at, o.id)) u ON true) m
+  LEFT JOIN own b ON b.id = $2::text) p
 `
 
 type PlaceArchivedDocumentParams struct {
 	At          *time.Time
+	Behind      string
 	Under       []string
 	Over        []string
 	CandidateID string
@@ -1938,9 +1941,12 @@ type PlaceArchivedDocumentRow struct {
 // asked by either: a minute after o, as the ids were made as each was added, a
 // little after their created_at; a second before u, or half way when that is
 // nearer. Those in the Bin, and files that are not their own CVs, do not count.
+// One brought in with others stays behind the one added just before it (behind)
+// whatever their dates: that one is more surely their CV (a certificate is not).
 func (q *Queries) PlaceArchivedDocument(ctx context.Context, arg PlaceArchivedDocumentParams) (PlaceArchivedDocumentRow, error) {
 	row := q.db.QueryRow(ctx, placeArchivedDocument,
 		arg.At,
+		arg.Behind,
 		arg.Under,
 		arg.Over,
 		arg.CandidateID,
