@@ -91,6 +91,16 @@ describe("a new contact from LinkedIn", () => {
     expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Farah");
   });
 
+  it("a role LinkedIn shows and the companion could not read for sure: said so, never as none", async () => {
+    serve();
+    vi.spyOn(companion, "companionCall").mockResolvedValue({ url: "https://www.linkedin.com/in/farah-aziz", name: "Farah Aziz", roles: [], roles_unread: true });
+    renderWithClient(<ContactForm contact={null} onDone={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("LinkedIn profile"), { target: { value: "linkedin.com/in/farah-aziz" } });
+    expect(await screen.findByText(/shows a current role, but HyPlug could not read it for sure/)).toBeTruthy();
+    expect(screen.queryByText("LinkedIn shows no current role.")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Farah");
+  });
+
   it("a contact in HyPlug: Update from LinkedIn, on a click only, takes their job title there now and keeps their name", async () => {
     const get = serve();
     get.mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings())

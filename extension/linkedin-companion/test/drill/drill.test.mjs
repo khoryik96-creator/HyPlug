@@ -1,0 +1,100 @@
+// The drill holds itself to what it says (1.27.0): its pages hold their truth, are the same for the same seed, hide
+// what a browser hides; its score tells a wrong answer from a refusal; and its way of asking today's readers is the
+// worker's (Chromium's side: drillbrowser.test.mjs). What the companion reads of them: drillfloor.test.mjs.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+import {BASES, READS, page, pages, together} from './compose.mjs';
+import {one} from './drill.mjs';
+import {ACTIONS, throughWorker} from './live.mjs';
+import {NOW} from './models.mjs';
+import {NAMES, REDESIGNS, applies} from './redesigns.mjs';
+import {score} from './score.mjs';
+import {jsdomTab, stage} from './stage.mjs';
+import {hash, random} from './tree.mjs';
+
+const label = p => `${p.read}/${p.model.id}/${p.base}/${p.redesigns.join('+')}`;
+
+/** The words of the page, those of its shadow roots too, hidden lines left out as innerText does (runs in the page). */
+function shownWords() {
+  const out = [document.body.innerText];
+  const go = root => { for (const e of root.querySelectorAll('*')) if (e.shadowRoot) { for (const c of e.shadowRoot.children) if (c.tagName !== 'STYLE') out.push(c.innerText ?? ''); go(e.shadowRoot); } };
+  go(document.body);
+  return out.join('\n');
+}
+/** What the page must show for its truth to be read from it at all: words, and parts of addresses. */
+function said({read, truth: t}) {
+  const slug = u => String(u).replace(/\/$/, '').split('/').pop();
+  const list = (xs, words, url) => ({words: xs.flatMap(words), links: xs.map(x => slug(x[url]))});
+  if (t.absent || t.mustRefuse) return {words: [], links: []};
+  return {
+    company_people: () => ({words: t.canRefuse ? [] : [t.company_name], links: t.canRefuse ? [] : [t.company_id]}),
+    people_search: () => list(t.people, x => [x.name, x.title], 'url'), recruiter: () => list(t.people, x => [x.name], 'url'),
+    company_about: () => ({words: [t.name, t.industry, t.size, t.headquarters, t.about].filter(Boolean), links: []}),
+    company_search: () => list(t.companies, x => [x.name, x.subtitle], 'url'),
+    profile: () => ({words: [t.name], links: []}), profile_pdf: () => ({words: [t.name], links: []}),
+    experience: () => ({words: t.roles.flatMap(r => [r.company_name, r.title]), links: t.roles.map(r => slug(r.company_url)).filter(Boolean)}),
+    employment: () => ({words: [], links: []}),
+    job_search: () => list(t.jobs, x => [x.role, x.company], 'url'), job_ad: () => ({words: [t.role, t.company, ...t.description], links: []}),
+  }[read]();
+}
+
+test('every model is on its page, whatever the redesign: the words, the addresses, and the elements as drawn', async () => {
+  const rng = random(7), wanting = [];
+  // Every model on both layouts; of the redesigns a third for each read and layout, so each is on several reads.
+  for (const [i, [read, models]] of Object.entries(READS).entries()) for (const [j, base] of Object.keys(BASES).entries()) {
+    const list = [...models.map(m => page(m, base)), ...NAMES.filter((n, k) => applies(n, read) && (i + k) % 3 === j).map(n => page(rng.pick(models), base, [n]))];
+    for (const p of list) {
+      const tab = jsdomTab(p);
+      if (p.steps.length > 1) await tab.draw(p.steps.at(-1));
+      // A browser moves what may not stand where it was written (a div in a p): then the drill's page is not what it says.
+      const drawn = tab.window.document.body.querySelectorAll('*').length + 1;
+      if (drawn !== p.elements) wanting.push(`${label(p)}: ${drawn} elements, not ${p.elements}`);
+      await tab.run(stage, NOW);
+      const squeeze = s => s.replace(/\s+/g, '').toLowerCase();
+      const shown = squeeze(await tab.run(shownWords));
+      const {words, links} = said(p);
+      for (const w of words) if (!shown.includes(squeeze(w))) wanting.push(`${label(p)}: does not show "${w}"`);
+      for (const l of links) if (!p.steps.at(-1).includes(l)) wanting.push(`${label(p)}: no link with ${l}`);
+      await tab.close();
+    }
+  }
+  assert.deepEqual(wanting, []);
+});
+
+test('the same seed gives the same pages, another seed others; a redesign of a group is used once', () => {
+  const run = seed => Object.keys(READS).map(r => pages(r, {seed}).map(p => hash(p.steps.join())).join());
+  assert.deepEqual(run(3), run(3));
+  assert.notDeepEqual(run(3), run(4));
+  const rng = random(1);
+  for (let i = 0; i < 200; i++) {
+    const groups = together(rng, 'company_about').map(n => REDESIGNS[n].group);
+    assert.ok(groups.length >= 2 && groups.length <= 3);
+    assert.equal(new Set(groups).size, groups.length);
+  }
+});
+
+test('the score: right, partly, refused, said there is none, wrong', () => {
+  const p = page(READS.people_search[0], 'newer'), t = p.truth, was = value => score(p, {value});
+  const people = t.people.map(({url, name, title, location}) => ({url, name, title, location}));
+  assert.equal(was({people, hasNext: t.hasNext}).score, 'right');
+  assert.deepEqual([was({people: people.slice(1), hasNext: t.hasNext}).score, was({people: people.slice(1), hasNext: t.hasNext}).missing.length], ['partly', 1]);
+  assert.equal(was({people: [...people, people[0]], hasNext: t.hasNext}).score, 'wrong', 'a person twice');
+  assert.equal(was({people: [...people, {...people[0], url: 'https://www.linkedin.com/in/bea-lim-side'}], hasNext: t.hasNext}).score, 'wrong', 'one more than the results');
+  assert.equal(was({people: people.map((x, i) => (i ? x : {...x, name: `${x.name} View profile`})), hasNext: t.hasNext}).score, 'wrong', 'a name with more in it');
+  assert.equal(score(p, {refused: 'x'}).score, 'refused');
+  const none = score(p, {value: {people: [], hasNext: false}});
+  assert.deepEqual([none.score, none.silent], ['refused', true]);
+  const group = page(READS.company_people.find(m => m.truth.canRefuse), 'older');
+  assert.equal(score(group, {refused: 'x'}).score, 'right', 'where the page does not say it for sure, saying so is right');
+  const nopdf = page(READS.profile_pdf.find(m => m.truth.mustRefuse), 'older');
+  assert.equal(score(nopdf, {value: {name: nopdf.truth.name, pressed: ['more', 'pdf']}}).score, 'wrong');
+  assert.equal(score(nopdf, {refused: 'x', pressed: ['more', 'send']}).score, 'wrong', 'a button nobody asked for, though it then gave up');
+});
+
+test('asking both ways here is asking the worker: the same answer from both, on pages as today and redrawn', async () => {
+  for (const read of Object.keys(ACTIONS)) for (const p of pages(read, {seed: 5, size: 'small'})) {
+    const here = await one(p, 'both'), got = score(p, await throughWorker(p));
+    assert.deepEqual([got.score, got.wrong, got.missing], [here.score, here.wrong, here.missing], label(p));
+  }
+});

@@ -24,6 +24,11 @@ number is not the top one here.
 - Old candidates for new jobs: a job's Possible candidates has a tab Worth a call again, with people you already know (JobAdder's too) who fit it, are 2 years or more in the same role or marked Looking out, and nobody was in touch with for 6 months. It uses no AI allowance.
 - For the jobs you own, they come up on your Today list and from Bola, a few at a time. Or ask Bola: "who is worth a call again for" and the job's title. Each row says when their CV is from: ask for a new one if it is old.
 
+## 1.277.0
+
+- LinkedIn reading now holds when LinkedIn redesigns a page: names, titles and companies are also found by what a redesign does not change (the links, the page's own title, the words you see). What it cannot tell for sure it leaves out.
+- Update the companion to 1.27.0 to get this. A page that used to end in an error after 20 seconds is now often read in about 6. Adding a contact says when LinkedIn shows a current role HyPlug could not read, instead of "no current role".
+
 ## 1.276.0
 
 - When many calls end at the same time, nobody's notes wait behind a colleague's any more: the AI starts on each call at once, and so it does on its summary, on Bola's answers and on the emails it writes for you.
