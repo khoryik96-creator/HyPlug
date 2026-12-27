@@ -211,7 +211,9 @@ def main() -> None:
         queues.append(q)
         waited.append(slot)
     # And the lane, for what someone waits for while the AI provider writes.
-    waited.append(lane.thread(config, deps, process, functools.partial(lower_priority, NICE_MEANING), stop))
+    reading, begin = tuple(waited), functools.partial(lower_priority, NICE_MEANING)
+    goes_on = lambda: any(t.is_alive() for t in reading)  # noqa: E731 - read by the lane alone
+    waited.append(lane.thread(config, deps, process, begin, stop, goes_on=goes_on))
     # Says every half minute that it runs, and which version (Settings > System).
     beat = Heartbeat(config.database_url, heartbeat_version)  # read at every beat
     threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()

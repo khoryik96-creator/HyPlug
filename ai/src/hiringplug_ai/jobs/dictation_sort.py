@@ -169,11 +169,6 @@ AI_OFF = "Sorting the notes needs the AI, which is off or has used its limit: yo
 # In the words Go has for a number lost or made up (sort_domain.go).
 LOST = "The AI did not keep every number in the notes: nothing was sorted, the notes stay as spoken."
 
-# The AI is asked again only when its first answer took no longer than this: then a second one that takes
-# all its time (90 seconds, 300 for a long text) still comes while the page waits (2 minutes, 6 for a long
-# text).
-AGAIN_WITHIN, AGAIN_WITHIN_LONG = 30.0, 60.0
-
 
 @dataclass
 class Spent:
@@ -221,7 +216,9 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
 
     began = time.monotonic()
     first = answer()
-    in_time = time.monotonic() - began <= (AGAIN_WITHIN_LONG if is_long(payload) else AGAIN_WITHIN)
+    # Again only while half of the job's time is left (lane.within: shorter than its page waits), the first
+    # answer's waits for a busy provider counted too.
+    in_time = not deps.within or time.monotonic() - began <= deps.within / 2
     if not (first.fit.wrong and in_time):
         return first
     deps.keep_alive()  # a second answer may take its whole time: the job is still this worker's

@@ -302,8 +302,4 @@ def test_the_page_still_waits_when_a_jobs_time_is_over() -> None:
         payload = {**notes("note"), "text": "x" * length}
         long = dictation_sort.is_long(DictationSortJob.model_validate(payload))
         assert of(SORT, payload) == (300 if long else 150)
-    # A second answer asked for at the last moment has a minute and more.
-    assert of(SORT, {"kind": "notes"}) - dictation_sort.AGAIN_WITHIN >= 60
-    assert of(SORT, {"kind": "note"}) - dictation_sort.AGAIN_WITHIN >= 60
-    assert of(SORT, {"kind": "call"}) - dictation_sort.AGAIN_WITHIN_LONG >= 60
     assert {kind.value for kind in WAITED_KINDS} == {SORT.value, *lane.OTHERS}, "no kind is without a limit"

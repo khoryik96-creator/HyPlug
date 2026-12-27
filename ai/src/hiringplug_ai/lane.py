@@ -33,6 +33,9 @@ log = logging.getLogger(__name__)
 AT_ONCE = 160  # a limit, not a pool: a thread lives as long as its job
 LEASE = 40  # seconds, renewed every third of it
 GRACE = 6.0  # seconds a stopping lane waits for what runs, before giving it back
+# But while the worker itself goes on (a piece of a call is still read), so
+# does the lane, for so many seconds: no other worker would take it meanwhile.
+MOST = 120.0
 # A result is handed in again while the database is away (it restarts with
 # an update), for so many seconds, a pause between two tries: the answer is paid for.
 HAND_IN, PAUSE = 30.0, 0.5
@@ -142,16 +145,20 @@ class Lane:
         poll: float,
         at_once: int = AT_ONCE,
         lease: int = LEASE,
+        goes_on: Callable[[], bool] = lambda: False,
     ) -> None:
+        """goes_on: whether the stopping worker still has something of its own to end."""
         self.shared = Shared(conninfo, worker_id)
         self.taker = Queue(conninfo, worker_id)  # the same worker's, so shared may complete what it takes
         self.work, self.poll, self.lease = work, poll, lease
+        self.goes_on = goes_on
         self.free = threading.Semaphore(at_once)
         self.running: dict[str, ClaimedJob] = {}
+        self.over = threading.Event()  # what still ran was let go
 
     def run(self, stop: threading.Event) -> None:
         """Takes jobs until stop is set, then lets go of those that still run."""
-        threading.Thread(target=self._keep, args=(stop,), name="lane-keep", daemon=True).start()
+        threading.Thread(target=self._keep, name="lane-keep", daemon=True).start()
         away = False  # the database was: the leases of what runs may be over
         while not stop.is_set():
             if not self.free.acquire(timeout=0.5):
@@ -200,10 +207,10 @@ class Lane:
             self.running.pop(job.id, None)
             self.free.release()
 
-    def _keep(self, stop: threading.Event) -> None:
-        """Renews the leases of what runs, until stop is set."""
+    def _keep(self) -> None:
+        """Renews the leases of what runs, until it is let go."""
         pause = self.lease / 3
-        while not stop.wait(pause):
+        while not self.over.wait(pause):
             try:
                 self._renew()
                 pause = self.lease / 3
@@ -219,11 +226,13 @@ class Lane:
                 log.info("a job of the lane is not its own any more", extra={"job_id": job.id})
 
     def _let_go(self) -> None:
-        """Waits a little for what still runs, then gives it back: its attempt
-        refunded, taken again at once by the next worker."""
-        until = time.monotonic() + GRACE
-        while self.running and time.monotonic() < until:
+        """Waits a little for what still runs (longer while the worker goes on
+        anyway), then gives it back: its attempt refunded, taken again at once
+        by the next worker."""
+        began = time.monotonic()
+        while self.running and time.monotonic() - began < (MOST if self.goes_on() else GRACE):
             time.sleep(0.05)
+        self.over.set()
         for job in list(self.running.values()):
             try:
                 given = self.taker.give_back(job)
@@ -243,16 +252,19 @@ def thread(
     work: Callable[[Queue, ClaimedJob, Deps, int], None],
     begin: Callable[[], None],
     stop: threading.Event,
+    *,
+    goes_on: Callable[[], bool] = lambda: False,
 ) -> threading.Thread:
     """The lane's thread, to be started; it ends by itself once stop is set.
     work runs one job (worker.process); begin is called first, on the thread
-    itself (its priority: the threads it starts have it too)."""
+    itself (its priority: the threads it starts have it too); goes_on: as Lane's."""
 
     def one(queue: Queue, job: ClaimedJob) -> None:
         work(queue, job, dataclasses.replace(deps, within=within(job)), LEASE)
 
     def run() -> None:
         begin()
-        Lane(config.database_url, f"{config.worker_id}/lane", one, poll=config.poll_seconds).run(stop)
+        worker_id = f"{config.worker_id}/lane"
+        Lane(config.database_url, worker_id, one, poll=config.poll_seconds, goes_on=goes_on).run(stop)
 
     return threading.Thread(target=run, name="lane")

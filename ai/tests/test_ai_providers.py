@@ -154,15 +154,13 @@ def test_a_rate_limit_is_tried_again_but_a_server_error_is_not() -> None:
     assert len(seen) == 1
 
 
-def test_busy_after_a_minute_of_tries() -> None:
-    sleeps: list[float] = []
+def test_busy_after_three_tries() -> None:
     seen, client = recording([error(429)])
     with pytest.raises(ProviderError, match="busy"):
-        Messages("claude", KEY, "claude-opus-5-5", http_client=client, sleep=sleeps.append).complete(
+        Messages("claude", KEY, "claude-opus-5-5", http_client=client, sleep=lambda s: None).complete(
             "s", "u", max_tokens=10
         )
-    assert len(seen) == len(sleeps) + 1
-    assert 48 <= sum(sleeps) <= 60, "its pauses together, never longer (retry.PATIENCE)"
+    assert len(seen) == 3
 
 
 @pytest.mark.parametrize(

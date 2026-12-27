@@ -12,10 +12,14 @@ from collections.abc import Callable
 # after sending, may have run it: never sent again (CV Studio's rule).
 REJECTED_BEFORE_WORK = frozenset({429, 503, 529})
 
-# How long a request waits for its turn, in seconds: its pauses together.
-# Twenty calls that end at once are more than a provider may take at once,
-# and one turned away for good is sorted by rules instead of the AI.
+# How long a request someone waits for (it has an `until`: the lane's) waits
+# for its turn, in seconds: its pauses together. Twenty calls that end at once
+# are more than a provider may take at once, and one turned away for good is
+# sorted by rules instead of the AI.
 PATIENCE = 60.0
+# Any other is tried so many times in all: it holds one of the few general
+# slots, and while the provider is down the CVs behind it would wait as well.
+TRIES = 3
 
 
 class RejectedError(Exception):
@@ -44,8 +48,9 @@ def with_retries[T](
     until: float | None = None,
 ) -> T:
     """What `send` returns: sent again after a pause each time it was turned
-    away, until the pauses would pass PATIENCE, or the next one `until`
-    (a time.monotonic(): when the answer must be in)."""
+    away, TRIES times in all; with a time by which the answer must be in
+    (`until`, a time.monotonic()), until the pauses would pass PATIENCE, or the
+    next one that time."""
     waited = 0.0
     for attempt in itertools.count():
         try:
@@ -53,7 +58,11 @@ def with_retries[T](
         except RejectedError as exc:
             pause = delay(exc.retry_after, attempt)
             waited += pause
-            if waited > PATIENCE or (until is not None and time.monotonic() + pause > until):
+            if until is None:
+                over = attempt + 1 >= TRIES
+            else:
+                over = waited > PATIENCE or time.monotonic() + pause > until
+            if over:
                 raise (exc.error or on_give_up()) from exc
         sleep(pause)
     raise AssertionError("unreachable")

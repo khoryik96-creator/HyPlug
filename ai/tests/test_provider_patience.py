@@ -1,6 +1,8 @@
 """A provider that has no room for a request, or cannot be reached, is asked
-again until it takes it, for up to a minute: twenty calls that end at once are
-more than it may take at once. A request it may have read is never sent again.
+again until it takes it, for up to a minute, when someone waits for the answer
+(it has a time by which it must be in): twenty calls that end at once are more
+than it may take at once. Any other request is tried three times, for others
+wait behind it. A request it may have read is never sent again.
 And an answer has a time by which it must be in, even when the provider keeps
 the line alive meanwhile. Stand-ins only; no real API is called."""
 
@@ -30,7 +32,7 @@ from hiringplug_ai.providers import (
 from hiringplug_ai.providers.messages import Messages
 from hiringplug_ai.providers.qwen import Qwen
 from hiringplug_ai.providers.responses import Responses
-from hiringplug_ai.providers.retry import PATIENCE
+from hiringplug_ai.providers.retry import PATIENCE, TRIES
 from hiringplug_ai.providers.stream import complete_streaming
 
 from .test_ai_providers import message
@@ -38,6 +40,8 @@ from .test_provider_streams import EVENTS, KEY, WORDS, chat_stream, messages_str
 
 SAID = "".join(WORDS)
 BUSY, REFUSED, NEVER_ANSWERED, READ_AND_SILENT = 429, "refused", "never answered", "read, then silent"
+
+WAITED = 300.0  # seconds until an answer someone waits for must be in
 
 every_way = pytest.mark.parametrize("streamed", [False, True], ids=["whole", "streamed"])
 # The server's own provider, then each a company can choose.
@@ -106,7 +110,7 @@ def asked(ai: Provider, streamed: bool, on_text: Callable[[str], None]) -> Compl
 @every_provider
 def test_a_provider_without_room_is_asked_until_it_answers(name: str, streamed: bool) -> None:
     line = Line(name, streamed, 429, 503, 529, REFUSED, NEVER_ANSWERED, "an answer")
-    assert line.ask().text == SAID
+    assert line.ask(until=time.monotonic() + WAITED).text == SAID
     assert len(line.tries) == 6
     longer = [0.5, 1, 2, 4, 8]
     for pause, about in zip(line.pauses, longer, strict=True):
@@ -124,11 +128,24 @@ def test_a_provider_without_room_is_asked_until_it_answers(name: str, streamed: 
 def test_it_is_given_up_after_a_minute(name: str, streamed: bool, reply: int | str, why: str) -> None:
     line = Line(name, streamed, reply)
     with pytest.raises(ProviderError, match=why) as exc:
-        line.ask()
+        line.ask(until=time.monotonic() + WAITED)
     assert not isinstance(exc.value, ProviderTimeoutError), "it did no work: no tokens are counted for it"
     assert KEY not in str(exc.value)
     assert PATIENCE - 12 <= sum(line.pauses) <= PATIENCE == 60
     assert len(line.tries) == len(line.pauses) + 1 >= 9
+
+
+@pytest.mark.parametrize("reply", [429, 503, REFUSED, NEVER_ANSWERED])
+@every_way
+@every_provider
+def test_what_nobody_waits_for_holds_up_no_other(name: str, streamed: bool, reply: int | str) -> None:
+    line = Line(name, streamed, reply)
+    with pytest.raises(ProviderError):
+        line.ask()
+    assert len(line.tries) == TRIES == 3
+    assert sum(line.pauses) <= 2.25, "a CV's reading gives up in seconds, and the next one behind it starts"
+    line = Line(name, streamed, reply, reply, "an answer")
+    assert line.ask().text == SAID
 
 
 @every_way
@@ -139,7 +156,7 @@ def test_the_pause_it_asks_for_is_kept(name: str, streamed: bool) -> None:
     assert line.pauses == [7.0, 7.0]
     line = Line(name, streamed, 429, headers={"retry-after": "3600"})
     with pytest.raises(ProviderError, match="is busy"):
-        line.ask()
+        line.ask(until=time.monotonic() + WAITED)
     assert line.pauses == [30.0, 30.0], "never longer than half a minute, nor a minute in all"
 
 

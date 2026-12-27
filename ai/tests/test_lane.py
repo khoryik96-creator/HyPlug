@@ -39,11 +39,16 @@ def db(database: Database, monkeypatch: pytest.MonkeyPatch) -> Database:  # noqa
 
 @contextlib.contextmanager
 def running(
-    url: str, work: Callable[[Queue, ClaimedJob], None], *, at_once: int = 20, lease: int = 40
+    url: str,
+    work: Callable[[Queue, ClaimedJob], None],
+    *,
+    at_once: int = lane.AT_ONCE,
+    lease: int = 40,
+    goes_on: Callable[[], bool] = lambda: False,
 ) -> Iterator[threading.Event]:
     """A lane that runs its jobs with `work`, and the event that stops it."""
     stop = threading.Event()
-    one = Lane(url, "pytest/lane", work, poll=0.1, at_once=at_once, lease=lease)
+    one = Lane(url, "pytest/lane", work, poll=0.1, at_once=at_once, lease=lease, goes_on=goes_on)
     thread = threading.Thread(target=one.run, args=(stop,), daemon=True)
     thread.start()
     try:
@@ -195,6 +200,31 @@ def test_a_stopping_worker_gives_back_what_still_runs(db: Database) -> None:
     until(lambda: held.lost == [slow])
     assert state(db, slow) == ("running", 1), "what the old one hands in late is not taken"
     following.close()
+
+
+def test_an_answer_is_waited_for_while_the_stopping_worker_reads_on(db: Database) -> None:
+    ends, reading = queued(db), threading.Event()
+
+    def work(queue: Queue, claimed: ClaimedJob) -> None:
+        time.sleep(3)  # past its lease, and past the moment a stopping lane waits
+        finish(queue, claimed)
+
+    reading.set()
+    with running(db["ai"], work, lease=1, goes_on=reading.is_set) as stop:
+        until(lambda: state(db, ends)[0] == "running")
+        stop.set()
+        until(lambda: state(db, ends) == ("done", 1))
+        held = Held()
+    assert state(db, ends) == ("done", 1), "nobody else would have taken it: its answer is not paid for twice"
+    late = queued(db)
+    with running(db["ai"], held, goes_on=reading.is_set) as stop:
+        until(lambda: held.started == [late])
+        stop.set()
+        time.sleep(2)
+        assert state(db, late)[0] == "running"
+        reading.clear()  # the piece of the call is read: the worker ends
+        until(lambda: state(db, late) == ("pending", 0))
+    held.go_on.set()
 
 
 def test_a_claim_that_fails_does_not_end_the_lane(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:

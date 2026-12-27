@@ -637,8 +637,10 @@ here only when both are true of it; one that works the processor does not.
   or one job's result at a time.
 - **A short lease, renewed while the job runs** (40 seconds, every 13): what a
   worker that died has left is taken again within a minute. A worker that
-  stops takes nothing more, waits six seconds for what runs and gives the
-  rest back (`Queue.give_back`), so the next worker starts them at once.
+  stops takes nothing more, waits six seconds for what runs (up to two
+  minutes while it still reads a piece of a call, as no other worker would
+  take it meanwhile) and gives the rest back (`Queue.give_back`), so the next
+  worker starts them at once.
 - **A database that restarts costs no answer.** A result is handed in again
   for half a minute, on a new connection. When an earlier try was in after
   all, nothing is counted twice. Once the database is back the lane renews
@@ -659,8 +661,7 @@ here only when both are true of it; one that works the processor does not.
 
   In it are the tries while the provider has no room, and a sort's second
   answer when the figures of the first do not fit: that one is asked for only
-  within the first 30 seconds (60 for a long text, the tries of the first
-  counted), so it has more than a minute left. What the page waits beyond it
+  while half of the time is left. What the page waits beyond it
   is for the rough sort. `HP_AI_TIMEOUT_SECONDS` and
   `HP_AI_LONG_TIMEOUT_SECONDS` are for the other jobs.
 
@@ -774,11 +775,14 @@ servers): `HP_AI_PROVIDER` (off / openai_compatible), `HP_AI_PROVIDER_URL`,
 `HP_AI_TIMEOUT_SECONDS` (`HP_AI_LONG_TIMEOUT_SECONDS` for CV Studio's whole-CV
 answers; the lane's jobs have times of their own, above).
 
-**A busy provider is asked again, for a minute** (`providers/retry.py`), by
-every job and streamed or not, as long as it did none of the work: it said
-there is no room (429, 503, which is DeepSeek's "overloaded", or 529), or no
-connection was made. The pauses add up to 60 seconds at most, and end before
-the job's own time does: each as long as the provider asks (1 to 30 seconds),
+**A busy provider is asked again** (`providers/retry.py`), streamed or not, as
+long as it did none of the work: it said there is no room (429, 503, which is
+DeepSeek's "overloaded", or 529), or no connection was made. A job of the lane
+goes on for a minute: its pauses add up to 60 seconds at most, and end before
+the job's own time does. Any other tries three times in all, about two seconds,
+for it holds one of the few general slots: with the provider down, six CVs
+dropped in together would take two minutes instead of ten seconds. Each pause
+is as long as the provider asks (1 to 30 seconds),
 else half a second and then twice as long each time, up to 8, give or take
 half, so that twenty calls turned away together do not come back together. An
 answer that broke off, a server error or a timeout after the request was sent

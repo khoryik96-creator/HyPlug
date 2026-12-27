@@ -1246,8 +1246,8 @@ API (`/v1/assistant/answers` with a candidate or a job) is as it was.
   older one is saved: 1.261.10), ChatGPT through the Responses API, Qwen through Model
   Studio's OpenAI-compatible chat API (the international endpoint in
   Singapore, thinking off; keys from its international console); a request is sent again
-  only on 429/529 (the provider did no work), never after an error that might
-  have billed. The server's own provider (`HP_AI_PROVIDER`,
+  only when the provider did no work (429, 503, 529, or no connection), never
+  after an error that might have billed. The server's own provider (`HP_AI_PROVIDER`,
   `HP_AI_PROVIDER_URL`, `HP_AI_PROVIDER_KEY`, `HP_AI_MODEL`: any
   OpenAI-compatible chat API, e.g. a host running DeepSeek's open model in a
   region you choose) serves companies that chose none. Data location matters
