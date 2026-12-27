@@ -6,9 +6,10 @@
 -- (extras_at), asked once: joined whole, not looked up person by person.
 -- name: JobadderCandidatesWithMore :many
 SELECT p.candidate_id::text FROM jobadder_person p
-WHERE p.candidate_id IS NOT NULL AND p.erased_at IS NULL AND (p.extras_at IS NULL OR p.id IN (
+WHERE p.candidate_id IS NOT NULL AND p.erased_at IS NULL AND p.id IN (
   SELECT l.person_id FROM jobadder_note_person l WHERE l.live_at IS NULL
-  UNION ALL SELECT f.person_id FROM jobadder_file f WHERE f.person_id IS NOT NULL AND f.is_resume AND f.placed_at IS NULL))
+  UNION ALL SELECT f.person_id FROM jobadder_file f WHERE f.person_id IS NOT NULL AND f.is_resume AND f.placed_at IS NULL
+  UNION ALL SELECT b.id FROM jobadder_person b WHERE b.candidate_id IS NOT NULL AND b.extras_at IS NULL)
 GROUP BY 1 ORDER BY 1;
 
 -- The JobAdder records a candidate was brought in from, held until the

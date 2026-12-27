@@ -177,3 +177,26 @@ func TestAMergeThatCanBeUndoneIsNotFilledInOver(t *testing.T) {
 	assert.Equal(t, jobadder.LaterCounts{People: 1, Filled: 1}, a.later(tenant.ID, e))
 	assert.Equal(t, []string{"Java", "React js"}, a.candidate(owner, id).Skills)
 }
+
+// Their other JobAdder record adds what the first lacks.
+func TestBringInTakesWhatTheFirstRecordLacksFromTheirOther(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	first := `"firstName":"Devi","lastName":"Menon","email":"devi.menon@example.test","custom":[{"name":"IT Skills","value":["PHP"]},{"name":"Residential Status","value":"Permanent Resident"}]`
+	_, err := a.importJobAdder(tenant.ID, people(first, devi), false)
+	require.NoError(t, err)
+	b := a.bringIn(owner, archivePerson(t, tenant.ID, "1"))
+	require.Equal(t, 1, b.AlsoBrought)
+	want := func() {
+		c := a.candidate(owner, b.CandidateId)
+		assert.Equal(t, []string{"PHP", "Java", "React js"}, c.Skills)
+		assert.Equal(t, api.WorkAuthorizationBasis("permanent_resident"), given(given(c.WorkAuthorization).Basis))
+		assert.Equal(t, deviSalary, salaryText(t, b.CandidateId))
+	}
+	want()
+	asBefore(t, b.CandidateId)
+	assert.Equal(t, jobadder.LaterCounts{People: 1, Filled: 1}, a.later(tenant.ID, people(first, devi)), "one person, both records")
+	want()
+}

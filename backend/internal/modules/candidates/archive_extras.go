@@ -81,13 +81,12 @@ func (m *Module) GiveExtras(ctx context.Context, tx pgx.Tx, p authz.Principal, c
 	if err != nil {
 		return nil, false, err
 	}
-	before := fromRow(row).Profile
-	after := before
+	theirs := Profile{}
 	for _, e := range records {
-		var more []string
-		after, more = FillFrom(after, e.profile())
-		filled = append(filled, more...)
+		theirs, _ = FillFrom(theirs, e.profile())
 	}
+	before := fromRow(row).Profile
+	after, filled := FillFrom(before, theirs)
 	if len(filled) > 0 {
 		if _, err := q.UpdateCandidate(ctx, updateParams(row.ID, int(row.Version), after)); err != nil {
 			return nil, false, err

@@ -529,10 +529,10 @@ JobAdder's dates, as CVs while the profile has room for four, behind the CVs
 added here that are newer (other files stay on the archive page, which the
 candidate's CV tab links to). Since 1.284.0 the drop-downs the agency added to
 its JobAdder come along too, for what the profile lacks: **Residential Status**
-becomes the work authorization (Local Citizen: Local; Permanent Resident:
-Expat, can work here, permanent resident; Expat, no visa required: Expat, can
-work here, other pass, with JobAdder's words as the note; Expat, work visa
-required: Requires a visa), **IT Skills** are added to theirs, and **Currency**
+becomes the work authorization (Local Citizen: Local; Permanent Resident: PR;
+Expat, no visa required: Spousal / RP-T, its pass kept as "other" with
+JobAdder's words as the note, as JobAdder does not say which; Expat, work visa
+required: Needs pass), **IT Skills** are added to theirs, and **Currency**
 makes the salary JobAdder has of them whole: current and expected salary come
 over with it when HyPlug has no salary of theirs at all. A salary with no
 Currency there, or that HyPlug cannot hold as written, stays on the archive
