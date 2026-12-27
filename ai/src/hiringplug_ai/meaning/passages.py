@@ -11,7 +11,7 @@ PASSAGE_WORDS = 90  # a passage ends at the first line break after this many wor
 MIN_WORDS = 8  # fewer: a heading or a name, nothing to compare
 MAX_CHARS = 1500
 MAX_PASSAGES = 16  # the newest work and the summary come first in a CV
-MAX_NEEDS = 12
+MAX_NEEDS = 40  # every line of nearly every job description, those at its end too
 
 _BULLET = re.compile(r"^\s*(?:[-*•▪●◦‣►▶✓✔·o]|\d{1,2}[.)])\s+")
 _CONTACT = re.compile(r"@|https?://|www\.|linkedin\.com/|(?:\+?\d[\d\s().-]{7,}\d)")
@@ -111,6 +111,17 @@ _NEEDS_HEADING = re.compile(
     r")\s*[:：.\-–]?[*_\s]*$",
     re.IGNORECASE,
 )
+# One of what the job needs to know or to have, with or without those: "Tech stack", "Skills & Tools".
+_TOOLS_WORD = (
+    rf"(?:{_NEEDS_WORD}|(?:(?:key|our|your|the|technical|programming|required|preferred)\s+)*"
+    r"(?:knowledge|education|certifications?|licen[cs]es?|languages?|tools?|software|systems?|"
+    r"technolog(?:y|ies)|frameworks?|(?:tech(?:nology)? )?stack))"
+)
+_TOOLS_HEADING = re.compile(
+    rf"^[*_#\s]*{_TOOLS_WORD}(?:\s*(?:,|&|/|\band\b)\s*{_TOOLS_WORD})*(?:\s+(?:required|needed|used))?"
+    r"\s*[:：.\-–]?[*_\s]*$",
+    re.IGNORECASE,
+)
 # A heading with its first need on the same line: "Requirements: Degree in Accounting".
 _NEEDS_LABEL = re.compile(rf"^[*_#\s]*(?:{_NEEDS_WORDS})\s*[:：]\s*\S", re.IGNORECASE)
 _OTHER_HEADING = re.compile(
@@ -124,6 +135,18 @@ _OTHER_HEADING = re.compile(
     r"(?:additional|other) information|note)\s*[:：.\-–]?[*_\s]*$",
     re.IGNORECASE,
 )
+# Benefits or perks, with whatever else is offered: "Perks & Benefits", "Employee benefits package".
+_OFFER_WORD = (
+    r"(?:(?:the|our|your|job|key|main|other|additional|attractive|great|competitive|company|corporate|"
+    r"employee|employment|staff|team|fringe|medical|health|welfare)\s+)*"
+    r"(?:benefits?|perks?|salary|pay|remuneration|compensation|allowances?|incentives?|rewards?|welfare|leave)"
+)
+_OFFER_HEADING = re.compile(
+    r"^(?=.*\b(?:benefits?|perks?)\b)[*_#\s]*"
+    rf"{_OFFER_WORD}(?:\s*(?:,|&|/|\+|\band\b)\s*{_OFFER_WORD})*(?:\s+(?:package|offered|provided))*"
+    r"\s*[:：.\-–]?[*_\s]*$",
+    re.IGNORECASE,
+)
 _NOT_A_NEED = re.compile(
     r"\b(salary|bonus|allowance|insurance|annual leave|benefits?|apply now|send your|equal opportunit|"
     r"shortlisted candidates|working hours|located at|office in)\b|"
@@ -131,35 +154,48 @@ _NOT_A_NEED = re.compile(
     re.IGNORECASE,
 )
 HEADING_WORDS = 7  # a heading is a short line
+FEW_WORDS = 3  # a bullet of fewer names a tool or a qualification ("SAP"): those in a row are read together,
+LIST_WORDS = 8  # ... about this many words of them
 
 
 def needs(description: str, limit: int = MAX_NEEDS) -> list[str]:
     """What a job description asks for, line by line: the lines under its
     requirements and responsibilities headings and its bulleted lines (unless
     under a heading such as benefits or about us), in the description's order,
-    else its sentences; never benefits, pay or how to apply."""
+    else its sentences; never benefits, pay or how to apply. Tools and
+    qualifications listed one a bullet ("SAP", "ACCA") are one line together;
+    under no heading of what is asked for, such a bullet may be anything
+    ("Full-time", "EPF") and is left out."""
     lines = _lines(description)
     raw = description.replace("\r", "").split("\n")
     bulleted = {re.sub(r"\s+", " ", _BULLET.sub("", r)).strip() for r in raw if _BULLET.match(r)}
     chosen: list[str] = []
     section = ""  # "needs", "other", or "" (no heading yet, or one that says neither)
+    listing = False  # the last line chosen is such a list
     for line in lines:
         if not line:
             continue
-        if len(line.split()) <= HEADING_WORDS and (
-            _NEEDS_HEADING.match(line)
-            or _OTHER_HEADING.match(line)
-            or (line.endswith((":", "：")) and line not in bulleted)  # a bullet ending ":" leads its list
-        ):
-            section = "needs" if _NEEDS_HEADING.match(line) else "other" if _OTHER_HEADING.match(line) else ""
-            continue
+        plain = line not in bulleted  # a bullet "Software" is one of a list, and one ending ":" leads its own
+        if len(line.split()) <= HEADING_WORDS:
+            asks = _NEEDS_HEADING.match(line) or (plain and _TOOLS_HEADING.match(line))
+            offers = _OTHER_HEADING.match(line) or (plain and _OFFER_HEADING.match(line))
+            if asks or offers or (plain and line.endswith((":", "："))):
+                section = "needs" if asks else "other" if offers else ""
+                listing = False
+                continue
         if _NEEDS_LABEL.match(line):
             section = "needs"
-        if _NOT_A_NEED.search(line) or len(line.split()) < 3:
+        few = len(line.split()) < FEW_WORDS
+        if _NOT_A_NEED.search(line) or (few and plain):  # no bullet: a place, a job type
             continue
-        if section == "needs" or (section == "" and line in bulleted):
-            chosen.append(line)
+        if section == "needs" or (section == "" and not plain and not few):
+            if few and listing and len(chosen[-1].split()) < LIST_WORDS:
+                chosen[-1] += f", {line}"
+            else:
+                chosen.append(line)
+            listing = few
     if not chosen:
         chosen = [s for line in lines for s in _SENTENCE.split(line) if len(s.split()) >= 4]
         chosen = [s for s in chosen if not _NOT_A_NEED.search(s)]
+    chosen = list(dict.fromkeys(chosen))  # said again in the ad: once
     return [line[:600] for line in chosen[:limit]]

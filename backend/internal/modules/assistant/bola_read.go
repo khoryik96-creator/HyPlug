@@ -31,6 +31,7 @@ type ReadAsk struct {
 	ReferredUnlessNamed bool
 	Document            string // a CV dropped on Bola, read for DocumentOf instead of their newest ("": none)
 	DocumentOf          string // whose CV Document is
+	Editing             string // the formatted CV of OnPage open in the CV editor ("": none, 1.268.0)
 }
 
 // Read is what Bola read of the candidates a question is about.
@@ -50,6 +51,7 @@ type Read struct {
 	Plural                         []string
 	Dropped                        string
 	MeantWeak                      bool
+	Editing                        *EditedCV // the CV open in the editor beside the chat (nil: none)
 }
 
 // ReadPerson is one candidate read.
@@ -226,6 +228,7 @@ func readSections(r *Read, labels Labels) []Section {
 			out = append(out, Section{Title: label + ": " + s.Title, Text: redact.WithoutMoney(s.Text)})
 		}
 	}
+	out = append(out, editingSections(r, labels)...)
 	if r.Job != nil {
 		for _, s := range JobSections(*r.Job) {
 			out = append(out, Section{Title: "The job asked about: " + s.Title, Text: s.Text})

@@ -104,7 +104,7 @@ describe("leaving records out of Make live", () => {
   });
 
   it("leaves a company out from its opened record, and closes it", async () => {
-    serve(undefined, () => ({ item: NORTHWIND, inHyplug: null, version: 0, editedBy: null, editedAt: null, editable: [], fields: [] }));
+    serve(undefined, () => ({ item: NORTHWIND, inHyplug: null, version: 0, editedBy: null, editedAt: null, editable: [], fields: [], files: [] }));
     const post = change({ check: { contacts: 14 } });
     show();
     fireEvent.click(await screen.findByRole("tab", { name: "Companies 2" }));
@@ -167,7 +167,7 @@ describe("putting records back", () => {
   });
 
   it("puts back from the opened record, which cannot be edited while left out", async () => {
-    serve((q) => list(q.view ? [MEI] : [DANA]), () => ({ item: MEI, inHyplug: null, version: 1, editedBy: null, editedAt: null, fields: [],
+    serve((q) => list(q.view ? [MEI] : [DANA]), () => ({ item: MEI, inHyplug: null, version: 1, editedBy: null, editedAt: null, fields: [], files: [],
       editable: [{ field: "email", value: null, sent: null, shown: null, sentShown: null, changed: false, required: false, hidesMoney: false, locked: false }] }));
     let refuse = true;
     const post = change({ put: () => (refuse ? failure("JOBADDER_TRANSFER_BUSY", "A run is going.", {}, 409) : undefined) });

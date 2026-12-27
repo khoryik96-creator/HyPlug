@@ -77,7 +77,11 @@ func (s *Service) doRun(ctx context.Context, run store.JobadderTransferRun, prog
 		if len(run.Buckets) > 0 {
 			buckets = run.Buckets
 		}
-		out, err := s.Release(ctx, ReleaseOptions{Tenant: run.TenantID, Progress: progress, Buckets: buckets})
+		opts := ReleaseOptions{Tenant: run.TenantID, Progress: progress, Buckets: buckets}
+		if run.Chosen != nil {
+			opts.ChosenRun = run.ID
+		}
+		out, err := s.Release(ctx, opts)
 		summary := countsSummary(out.Counts)
 		summary["held"] = map[string]int{"companies": out.Companies, "contacts": out.Contacts, "jobs": out.Jobs,
 			"placements": out.Placements, "invoicesOnNoJob": out.InvoicesHeld}
@@ -131,7 +135,7 @@ func (s *Service) finishRun(ctx context.Context, sys authz.Principal, run store.
 	var drop []string
 	err = database.InTx(ctx, s.pool, sys, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.FinishJobadderTransferRun(ctx, store.FinishJobadderTransferRunParams{ID: run.ID, Status: status, Summary: raw, Error: why}); err != nil {
+		if err := endTransferRun(ctx, q, store.FinishJobadderTransferRunParams{ID: run.ID, Status: status, Summary: raw, Error: why}); err != nil {
 			return err
 		}
 		if status == "done" && run.Action == "import" {
@@ -173,7 +177,15 @@ func (s *Service) transferDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		return err
 	}
 	why := runError(errors.New("It stopped on every try: " + job.LastError))
-	return q.FinishJobadderTransferRun(ctx, store.FinishJobadderTransferRunParams{ID: run.ID, Status: "failed", Summary: []byte("{}"), Error: &why})
+	return endTransferRun(ctx, q, store.FinishJobadderTransferRunParams{ID: run.ID, Status: "failed", Summary: []byte("{}"), Error: &why})
+}
+
+// endTransferRun ends a run, and lets go of the records it was for.
+func endTransferRun(ctx context.Context, q *store.Queries, end store.FinishJobadderTransferRunParams) error {
+	if err := q.FinishJobadderTransferRun(ctx, end); err != nil {
+		return err
+	}
+	return q.DropJobadderTransferRunRecords(ctx, end.ID)
 }
 
 // runProgress keeps a run's progress: the last line it said, at most every

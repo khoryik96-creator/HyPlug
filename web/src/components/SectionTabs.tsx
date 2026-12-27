@@ -2,11 +2,8 @@ import { useContext, useState, type ReactNode } from "react";
 
 import { TabHiddenContext } from "./tabHidden";
 
-/**
- * keep: mounted from the start, not on first opening (the AI assistant, which may be docked on the right whatever tab is open).
- * count: shown beside the label as a small chip (a job's client links).
- */
-export type Section<T extends string> = { id: T; label: string; content: ReactNode; keep?: boolean; count?: number };
+/** count: shown beside the label as a small chip (a job's client links). */
+export type Section<T extends string> = { id: T; label: string; content: ReactNode; count?: number };
 
 /**
  * A record's sections as tabs (a candidate's, a company's, a contact's). Tabs
@@ -31,7 +28,7 @@ export function SectionTabs<T extends string>({ name, label, sections, active, o
           if (next) { event.preventDefault(); select(next.id); document.getElementById(`${name}-tab-${next.id}`)?.focus(); }
         }}>{section.label}{section.count !== undefined && <> <span className="count-chip tab-count">{section.count}</span></>}</button>)}
     </div>
-    {sections.filter(s => s.id === current || visited.has(s.id) || s.keep).map(s => <div key={s.id} role="tabpanel" id={`${name}-panel-${s.id}`}
+    {sections.filter(s => s.id === current || visited.has(s.id)).map(s => <div key={s.id} role="tabpanel" id={`${name}-panel-${s.id}`}
       aria-labelledby={`${name}-tab-${s.id}`} hidden={s.id !== current} tabIndex={0}>
       <TabHiddenContext.Provider value={outerHidden || s.id !== current}>{s.content}</TabHiddenContext.Provider>
     </div>)}

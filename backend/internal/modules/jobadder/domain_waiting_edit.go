@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
@@ -32,7 +33,7 @@ type WaitingField struct {
 // waitingLimits are the longest values HyPlug's own forms take, in
 // characters (their contracts'), by entity and field.
 var waitingLimits = map[string]map[string]int{
-	"companies":  {"name": 200, "website": 300, "phone": 40},
+	"companies":  {"name": 200, "website": 300, "phone": 40, "linkedinUrl": 300, "industry": 100, "address": 500, "city": 100, "about": 4000},
 	"contacts":   {"firstName": 100, "lastName": 100, "position": 200, "email": 254, "mobile": 40, "phone": 40},
 	"jobs":       {"title": 200, "location": 200, "description": 20000},
 	"placements": {"jobTitle": 200, "companyName": 200},
@@ -114,6 +115,22 @@ func textEdit(entity string, f EditField, typed, checked *string, wrong string, 
 }
 
 func tooLong(s string, limit int) bool { return limit > 0 && len([]rune(s)) > limit }
+
+// checkChoices says what is wrong with a company's fields that are chosen
+// from a list: its category (the agency's), size and country.
+func checkChoices(c CompanyIn, categories []Category) apperr.FieldErrors {
+	var errs apperr.FieldErrors
+	if k := ptr(c.Category); k != "" && !slices.ContainsFunc(categories, func(c Category) bool { return c.Key == k }) {
+		errs.Add("category", "is not one of your company categories (Settings)")
+	}
+	if s := ptr(c.Size); s != "" && !slices.Contains([]string{"micro", "small", "medium", "large", "enterprise"}, s) {
+		errs.Add("size", "must be micro, small, medium, large or enterprise")
+	}
+	if code := ptr(c.Country); code != "" && country.Code(code) != code {
+		errs.Add("country", "is not a country's two-letter code")
+	}
+	return errs
+}
 
 // checkPlacement is a placement's own checks: the values tidied, and what
 // is wrong by field.

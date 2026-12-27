@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Permission } from "../../api/client";
 import { ok, renderWithClient, testFieldSettings } from "../../test-utils";
 import { Bola } from "./Bola";
-import { READING_PATIENCE_MS } from "./BolaBenefits";
+import { READING_PATIENCE_MS } from "../useReading";
 import { clearFill } from "./bolaFill";
 
 vi.mock("../dictation/Dictate", () => ({ DictateButton: () => null }));

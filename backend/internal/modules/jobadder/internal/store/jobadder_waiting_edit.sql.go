@@ -238,6 +238,36 @@ func (q *Queries) JobadderRecordKept(ctx context.Context, id string) (bool, erro
 	return column_1, err
 }
 
+const jobadderRecordTexts = `-- name: JobadderRecordTexts :many
+SELECT id, coalesce(edited_record, record)::text AS record FROM jobadder_record WHERE id = ANY($1::text[])
+`
+
+type JobadderRecordTextsRow struct {
+	ID     string
+	Record string
+}
+
+// What some records say, as edited (the caller asks for a part at a time).
+func (q *Queries) JobadderRecordTexts(ctx context.Context, ids []string) ([]JobadderRecordTextsRow, error) {
+	rows, err := q.db.Query(ctx, jobadderRecordTexts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderRecordTextsRow
+	for rows.Next() {
+		var i JobadderRecordTextsRow
+		if err := rows.Scan(&i.ID, &i.Record); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderStayingWith = `-- name: JobadderStayingWith :one
 WITH waiting AS MATERIALIZED (
   SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
@@ -364,6 +394,47 @@ func (q *Queries) JobadderStillWaiting(ctx context.Context, arg JobadderStillWai
 	return items, nil
 }
 
+const jobadderWaitingNamed = `-- name: JobadderWaitingNamed :many
+SELECT r.id, r.jobadder_id FROM jobadder_record r
+WHERE r.entity = $1 AND r.jobadder_id = ANY($2::text[]) AND r.set_aside_at IS NULL
+  AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+  AND NOT EXISTS (SELECT 1 FROM jobadder_contact_health h
+    WHERE h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead'))
+ORDER BY r.id
+`
+
+type JobadderWaitingNamedParams struct {
+	Entity      string
+	JobadderIds []string
+}
+
+type JobadderWaitingNamedRow struct {
+	ID         string
+	JobadderID string
+}
+
+// Of these JobAdder ids of a kind, those waiting: what a record chosen hangs
+// off, which goes live with it (no contact sorted as moved or dead).
+func (q *Queries) JobadderWaitingNamed(ctx context.Context, arg JobadderWaitingNamedParams) ([]JobadderWaitingNamedRow, error) {
+	rows, err := q.db.Query(ctx, jobadderWaitingNamed, arg.Entity, arg.JobadderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderWaitingNamedRow
+	for rows.Next() {
+		var i JobadderWaitingNamedRow
+		if err := rows.Scan(&i.ID, &i.JobadderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderWaitingOf = `-- name: JobadderWaitingOf :many
 SELECT r.id FROM jobadder_record r
 WHERE r.id = ANY($1::text[]) AND r.entity = $2
@@ -391,6 +462,75 @@ func (q *Queries) JobadderWaitingOf(ctx context.Context, arg JobadderWaitingOfPa
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderWaitingWith = `-- name: JobadderWaitingWith :many
+WITH waiting AS MATERIALIZED (
+  SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
+  WHERE (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged')) AND r.set_aside_at IS NULL
+), gone AS MATERIALIZED (
+  SELECT h.record_id AS id FROM jobadder_contact_health h JOIN jobadder_record r ON r.id = h.record_id
+  WHERE $2::boolean AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead')
+), picked AS MATERIALIZED (
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.id = ANY($1::text[])
+), of AS MATERIALIZED (
+  SELECT p.jobadder_id FROM picked p WHERE $2::boolean AND p.entity = 'companies'
+), all_jobs AS MATERIALIZED (
+  SELECT w.id, w.entity, w.jobadder_id, w.company_ref, w.job_ref FROM waiting w WHERE w.entity = 'jobs' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
+), found AS (
+  SELECT p.id FROM picked p
+  UNION
+  SELECT j.id FROM all_jobs j
+  UNION
+  SELECT w.id FROM waiting w WHERE w.entity = 'contacts' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
+    AND NOT EXISTS (SELECT 1 FROM gone g WHERE g.id = w.id)
+  UNION
+  SELECT w.id FROM waiting w WHERE w.entity = 'placements' AND (w.company_ref IN (SELECT o.jobadder_id FROM of o)
+    OR w.job_ref IN (SELECT p.jobadder_id FROM picked p WHERE $2::boolean AND p.entity = 'jobs' UNION SELECT j.jobadder_id FROM all_jobs j))
+)
+SELECT r.id, r.entity, r.jobadder_id, (r.id = ANY($1::text[]))::boolean AS picked
+FROM found f JOIN jobadder_record r ON r.id = f.id ORDER BY r.id
+`
+
+type JobadderWaitingWithParams struct {
+	Ids     []string
+	WithAll bool
+}
+
+type JobadderWaitingWithRow struct {
+	ID         string
+	Entity     string
+	JobadderID string
+	Picked     bool
+}
+
+// These waiting records, and, with_all, all that waits with the companies
+// and jobs among them (their contacts, jobs and placements): picked says
+// which were asked for. A contact sorted as moved or dead comes only when
+// asked for.
+func (q *Queries) JobadderWaitingWith(ctx context.Context, arg JobadderWaitingWithParams) ([]JobadderWaitingWithRow, error) {
+	rows, err := q.db.Query(ctx, jobadderWaitingWith, arg.Ids, arg.WithAll)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderWaitingWithRow
+	for rows.Next() {
+		var i JobadderWaitingWithRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Entity,
+			&i.JobadderID,
+			&i.Picked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -441,8 +581,9 @@ LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = 
 WHERE r.entity = $1::text
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND (r.set_aside_at IS NOT NULL) = $2::boolean
-  AND ($3::text = '' OR ($3::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $3::text)
-  AND (cardinality($4::text[]) = 0 OR concat_ws(' ', r.list_words,
+  AND (NOT $3::boolean OR r.id = ANY($4::text[]))
+  AND ($5::text = '' OR ($5::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = $5::text)
+  AND (cardinality($6::text[]) = 0 OR concat_ws(' ', r.list_words,
         (SELECT c.list_words FROM jobadder_record c
          WHERE $1::text IN ('jobs', 'placements') AND c.entity = 'companies' AND c.jobadder_id = r.company_ref),
         (SELECT concat_ws(' ', j.list_words, c.list_words) FROM jobadder_record j
@@ -451,12 +592,14 @@ WHERE r.entity = $1::text
         CASE WHEN $1::text = 'placements' THEN coalesce(
           (SELECT CASE WHEN p.erased_at IS NULL THEN concat_ws(' ', r.person_words, p.search_text) ELSE '' END
            FROM jobadder_person p WHERE p.jobadder_id = r.person_ref), r.person_words) END)
-      LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($4::text[]) AS w)))
+      LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($6::text[]) AS w)))
 `
 
 type MatchJobadderWaitingParams struct {
 	Entity   string
 	SetAside bool
+	Narrowed bool
+	OnlyIds  []string
 	Bucket   string
 	Words    []string
 }
@@ -468,6 +611,8 @@ func (q *Queries) MatchJobadderWaiting(ctx context.Context, arg MatchJobadderWai
 	rows, err := q.db.Query(ctx, matchJobadderWaiting,
 		arg.Entity,
 		arg.SetAside,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.Bucket,
 		arg.Words,
 	)

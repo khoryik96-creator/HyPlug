@@ -141,7 +141,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
             }} />
           </div>
         )}
-        {data && notesShown && <CallNotesAside candidateId={data.candidateId} />}
+        {data && notesShown && <CallNotesAside candidateId={data.candidateId} cvId={data.documentId} />}
         </div>
       </section>
     </div>

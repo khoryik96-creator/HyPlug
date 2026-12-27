@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { BENEFITS, type Message, MORE_BENEFITS, MORE_NOT, NOT_BENEFITS } from "./benefitsMessagesFixtures";
 import { namesInWords, saysCompany } from "./benefitsNames";
-import { isTextFile, pasteHint, spotFile, spotPaste, spotTyped } from "./benefitsSpot";
+import { isTextFile, spotFile, spotPaste, spotTyped } from "./benefitsSpot";
+import { pasteHint } from "./termsSpot";
 import { B_EN, B_MALAY, CV_MEDICAL, JD_SHORT_BENEFITS } from "./benefitsTextsFixtures";
 import { LISTS, NOT_ONE, SAID, TYPED, type Way } from "./benefitsWaysFixtures";
 

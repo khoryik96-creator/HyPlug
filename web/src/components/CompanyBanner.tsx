@@ -4,11 +4,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, api, type Permission, type Schemas, unwrap } from "../api/client";
-import { companiesKey, companyKey, jobsKey } from "../api/keys";
+import { companiesKey, companyKey, companyTermsKey, jobsKey } from "../api/keys";
 import { COMPANY_SIZE, COMPANY_TYPE, countryName } from "../labels";
 import { EditIcon } from "./ActionIcons";
 import { billingText, useCompanyBilling } from "./companyBilling";
-import { companyTermsKey } from "./CompanyTerms";
 import { cardGradient, UNKNOWN_CATEGORY } from "./companyCategory";
 import { ErrorMessage } from "./ErrorMessage";
 import { bySalary, guaranteeLabel } from "./termsTiers";

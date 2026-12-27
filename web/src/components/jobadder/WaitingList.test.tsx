@@ -77,7 +77,7 @@ describe("the JobAdder Waiting list", () => {
     const row = (await screen.findByRole("button", { name: "Dana Lim" })).closest("tr") as HTMLElement;
     const heads = [...row.querySelectorAll("td[data-head]")].map((c) => c.getAttribute("data-head"));
     expect(heads).toEqual(["Company", "Email and phone", "Last active", "Sorted"]);
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "Contact", ...heads, "Leave out"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "Contact", ...heads, "Make live or leave out"]);
   });
 
   it("is shown for what was left out alone, with it on each tab under Left out", async () => {

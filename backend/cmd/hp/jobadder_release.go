@@ -63,7 +63,8 @@ func printJobAdderReleased(w io.Writer, dry, triage bool, r jobadder.Released) {
 	c := r.Counts
 	co, ct, j, pl := c.Companies, c.Contacts, c.Jobs, c.Placements
 	_, _ = fmt.Fprintf(w, "\n%s\n", verb)
-	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched, left as they are)\n", co.Added, co.Matched)
+	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched: only what is empty in them is filled)\n", co.Added, co.Matched)
+	printJobAdderCompanyDetails(w, c)
 	_, _ = fmt.Fprintf(w, "contacts          %d added, %d already in HyPlug (matched, left as they are), %d with no company (archive only)\n",
 		ct.Added, ct.Matched, ct.NoCompany)
 	if ct.Triaged > 0 {

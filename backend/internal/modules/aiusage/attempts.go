@@ -32,6 +32,7 @@ var featureOfJob = map[api.JobKind]string{
 	api.JobKindJobadderCvRead:      "cv_reading",
 	api.JobKindCompanionSuggestFix: "linkedin_fix",
 	api.JobKindCompanyReadBenefits: "assistant", // Bola reading a client's benefits (1.249.0)
+	api.JobKindCompanyReadTerms:    "assistant", // and its terms of business (1.270.0)
 }
 
 // FeatureOfJob is the feature an AI job kind spends for ("" for one that

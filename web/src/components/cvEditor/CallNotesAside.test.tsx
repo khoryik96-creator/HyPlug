@@ -17,7 +17,7 @@ it("shows the candidate's call notes beside the CV, newest first, one kind at a 
     note("note_2", "general", "Sent the CV to the client", "2026-12-02T09:00:00Z"),
     note("note_1", "screening", "RFL: No growth since the merger\nLF: Regional finance role", "2026-12-01T09:00:00Z"),
   ] }));
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const aside = await screen.findByRole("complementary", { name: "Call notes" });
   const calls = await within(aside).findAllByRole("article");
   expect(calls.map((c) => c.querySelector("strong")?.textContent)).toEqual(["Update call", "Screening"]); // not a general note
@@ -31,7 +31,7 @@ it("shows an internal interview among the call notes, and on its own if asked (1
     note("note_2", "internal_interview", "Motivation: Wants a regional role", "2026-12-02T09:00:00Z"),
     note("note_1", "screening", "RFL: No growth since the merger", "2026-12-01T09:00:00Z"),
   ] }));
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const aside = await screen.findByRole("complementary", { name: "Call notes" });
   expect((await within(aside).findAllByRole("article")).map((c) => c.querySelector("strong")?.textContent)).toEqual(["Internal interview", "Screening"]);
   fireEvent.click(within(aside).getByRole("radio", { name: "Internal interview" }));
@@ -52,7 +52,7 @@ it("shows salary and notice now at the top, and the salary given on each screeni
           salarySnapshot: { currentSalary: { amount: "8500", currency: "MYR", period: "month" }, expectedSalary: null, salaryNotes: null } }] }
           : {},
   ))) as never);
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const now = await screen.findByRole("region", { name: "Salary and notice" });
   expect(within(now).getByText("1 month")).toBeTruthy();
   expect(within(now).getByText("RM9,000 + 1 month of performance bonus")).toBeTruthy(); // the breakdown, written one way
@@ -67,7 +67,7 @@ it("says who made a call and when, not who logged it later (review of 1.136.0)",
     path === "/v1/notes" ? { hiddenSensitive: 0, items: [note("note_1", "screening", "Call on 8 Nov 2026 by Hafiz\n\nRFL: Contract role", "2026-11-09T09:00:00Z")] }
       : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [] } : {},
   ))) as never);
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const call = await screen.findByRole("article", { name: "Screening, 8 Nov 2026" });
   expect(call.querySelector("header")?.textContent).toBe("Screening8 Nov 2026 · Hafiz");
 });
@@ -78,12 +78,12 @@ it("asks for the calls' salaries only while a call that may have one is shown: e
     path === "/v1/notes" ? { hiddenSensitive: 1, items } : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [] } : {},
   ))) as never);
   const asked = () => get.mock.calls.some((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls");
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   await screen.findByRole("article");
   expect(asked(), "no such call shown (none, or hidden for this role)").toBe(false);
   cleanup();
   items = [...items, note("note_1", "screening", "RFL: Contract role", "2026-12-01T09:00:00Z")];
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   await screen.findByText("Contract role");
   await waitFor(() => { expect(asked()).toBe(true); });
 });
@@ -94,7 +94,7 @@ it("shows the salary given on an update call under it, one without having none (
     path === "/v1/notes" ? { hiddenSensitive: 0, items: [note("note_2", "update_call", "Next steps: Monday", "2026-12-03T09:00:00Z"), note("note_1", "update_call", "Next steps: Friday", "2026-12-01T09:00:00Z")] }
       : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [call("scl_2", "note_2", { currentSalary: null, expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month" }, salaryNotes: null }), call("scl_1", "note_1", null)] } : {},
   ))) as never);
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   expect(await screen.findByText("RM 11,000 / month")).toBeTruthy();
   const [latest, before] = screen.getAllByRole("article");
   expect(latest?.textContent).toContain("RM 11,000 / month");
@@ -115,7 +115,7 @@ it("asks for the calls' salaries once, however often the calls shown are switche
         : {},
   ))) as never);
   const asks = () => get.mock.calls.filter((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls").length;
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const aside = await screen.findByRole("complementary", { name: "Call notes" });
   expect(await within(aside).findByText("RM 8,500 / month")).toBeTruthy();
   for (const k of ["Update call", "All", "Update call", "Screening", "Update call", "All"]) {
@@ -135,10 +135,10 @@ it("does not carry the salaries asked for over to another candidate with no such
   ))) as never);
   const askedFor = () => get.mock.calls.filter((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls")
     .map((c) => (c[1] as { params: { path: { candidateId: string } } }).params.path.candidateId);
-  const { rerender } = renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  const { rerender } = renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   await screen.findByText("Contract role");
   await waitFor(() => { expect(askedFor()).toEqual(["cand_1"]); });
-  rerender(<CallNotesAside candidateId="cand_2" />);
+  rerender(<CallNotesAside candidateId="cand_2" cvId="doc_2" />);
   await screen.findByText(/Prompt/);
   await new Promise((r) => setTimeout(r, 0));
   expect(askedFor()).toEqual(["cand_1"]);

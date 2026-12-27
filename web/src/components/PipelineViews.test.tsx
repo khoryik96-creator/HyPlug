@@ -74,6 +74,73 @@ describe("pipeline steps", () => {
     expect(within(column).getAllByRole("listitem")).toHaveLength(12);
   });
 
+  describe("Rejected, left of the button that moves them on (1.268.0, the owner's ask)", () => {
+    /** Two at Submitted; a move answers as the API does, and the lists follow. */
+    function two() {
+      let items = [app(2, "submitted", 18), app(5, "submitted", 8)];
+      vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok({ items }))) as never);
+      const post = vi.spyOn(api, "POST").mockImplementation(((_: string, init: { params: { path: { applicationId: string } }; body: { stage: Application["stage"]; version: number } }) => {
+        const was = items.find((a) => a.id === init.params.path.applicationId) as Application;
+        const moved = { ...was, stage: init.body.stage, version: init.body.version + 1 };
+        items = items.map((a) => (a.id === moved.id ? moved : a));
+        return Promise.resolve(ok(moved));
+      }) as never);
+      renderWithClient(<PipelineBoard jobId="jo_1" canUpdate permissions={["pipeline:read", "pipeline:update", "documents:read"]} />);
+      return post;
+    }
+    const rows = () => within(screen.getByRole("list", { name: "Submitted" })).queryAllByRole("listitem");
+    const rejectOf = (row: HTMLElement) => within(row).getByRole("button", { name: "Rejected" });
+
+    it("rejects in one press without asking a reason, and Undo puts them back where they were", async () => {
+      const post = two();
+      await screen.findByRole("list", { name: "Submitted" });
+      const first = rows()[0] as HTMLElement;
+      expect(within(first).getAllByRole("button").map((b) => b.textContent)).toEqual(["Rejected", "Interview"]);
+      fireEvent.click(rejectOf(first));
+      const undo = await screen.findByRole("button", { name: "Undo: put Person 2 back" });
+      expect(sentBody(post), "straight away, no reason").toEqual({ version: 2, stage: "rejected" });
+      expect(undo.closest("[role=status]")?.textContent).toBe("Person 2 is rejected. Undo");
+      await waitFor(() => { expect(rows().map((r) => within(r).getByRole("link").textContent)).toEqual(["Person 5"]); });
+
+      fireEvent.click(undo);
+      await waitFor(() => { expect(rows()).toHaveLength(2); });
+      expect(post.mock.lastCall?.[1]).toMatchObject({ params: { path: { applicationId: "appl_2" } }, body: { version: 3, stage: "submitted", step: "submitted" } });
+      expect(screen.queryByText(/is rejected/)).toBeNull();
+    });
+
+    it("rejects one person for a double-click, not the next one too", async () => {
+      const post = two();
+      await screen.findByRole("list", { name: "Submitted" });
+      fireEvent.click(rejectOf(rows()[0] as HTMLElement), { detail: 1 });
+      await waitFor(() => { expect(rows()).toHaveLength(1); });
+      fireEvent.click(rejectOf(rows()[0] as HTMLElement), { detail: 2 });
+      await waitFor(() => { expect((rejectOf(rows()[0] as HTMLElement) as HTMLButtonElement).disabled).toBe(false); });
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it("unchooses the one rejected, so a move of those chosen never brings them back", async () => {
+      two();
+      await screen.findByRole("list", { name: "Submitted" });
+      for (const n of ["Person 2", "Person 5"]) fireEvent.click(screen.getByRole("link", { name: n }), { detail: 1 });
+      expect(screen.getByText("2 chosen")).toBeTruthy();
+      fireEvent.click(rejectOf(rows()[0] as HTMLElement));
+      expect(await screen.findByText("1 chosen")).toBeTruthy();
+    });
+
+    it("offers no Undo once they were moved again, and no Rejected for someone placed", async () => {
+      two();
+      await screen.findByRole("list", { name: "Submitted" });
+      fireEvent.click(rejectOf(rows()[0] as HTMLElement));
+      await screen.findByText(/is rejected/);
+      fireEvent.change(screen.getByLabelText("Move Person 2 on Risk Analyst"), { target: { value: "screening" } }); // from Rejected or withdrawn
+      await waitFor(() => { expect(screen.queryByText(/is rejected/)).toBeNull(); });
+      cleanup();
+      show([app(1, "placed", 1)]);
+      await screen.findByRole("link", { name: "Person 1" });
+      expect(screen.queryByRole("button", { name: "Rejected" })).toBeNull();
+    });
+  });
+
   it("keeps room for the move arrow on a board line only for those who may move people", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [app(1, "submitted", 3)] }));
     renderWithClient(<PipelineBoard jobId="jo_1" canUpdate={false} permissions={["pipeline:read"]} />);

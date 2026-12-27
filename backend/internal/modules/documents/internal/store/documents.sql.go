@@ -50,6 +50,113 @@ func (q *Queries) CVForLeads(ctx context.Context, id string) (CVForLeadsRow, err
 	return i, err
 }
 
+const cVLineShares = `-- name: CVLineShares :many
+WITH word AS (
+  SELECT u.line, x AS lexeme, 1.0::real / count(*) OVER (PARTITION BY u.line) AS part
+  FROM unnest($1::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(app_cv_words(u.said))) AS x
+), asked AS MATERIALIZED (
+  SELECT quote_literal(lexeme)::tsquery AS q, sum(part) / (SELECT count(DISTINCT line) FROM word) AS part
+  FROM word GROUP BY lexeme
+), cv AS MATERIALIZED (
+  SELECT c.candidate_id, c.words || ''::tsvector AS words
+  FROM unnest($2::text[]) AS who(id) JOIN cv_search c ON c.candidate_id = who.id
+)
+SELECT cv.candidate_id::text AS candidate_id, max(said.share)::real AS share
+FROM cv CROSS JOIN LATERAL (SELECT sum(asked.part) AS share FROM asked WHERE cv.words @@ asked.q) AS said
+WHERE said.share IS NOT NULL
+GROUP BY cv.candidate_id
+`
+
+type CVLineSharesParams struct {
+	Lines        []string
+	CandidateIds []string
+}
+
+type CVLineSharesRow struct {
+	CandidateID string
+	Share       float32
+}
+
+// How much of these lines (what a job asks for) each of these candidates'
+// CVs says, on average: of each line, the share of its words the CV has (0 to
+// 1; none at all: left out). The words are app_cv_words' (00367), not the
+// search's. Each CV's are unpacked once (|| ” in a list of its own), not
+// again for every word asked for.
+func (q *Queries) CVLineShares(ctx context.Context, arg CVLineSharesParams) ([]CVLineSharesRow, error) {
+	rows, err := q.db.Query(ctx, cVLineShares, arg.Lines, arg.CandidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CVLineSharesRow
+	for rows.Next() {
+		var i CVLineSharesRow
+		if err := rows.Scan(&i.CandidateID, &i.Share); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cVLineWords = `-- name: CVLineWords :many
+WITH word AS (
+  SELECT u.line, x AS lexeme, count(*) OVER (PARTITION BY u.line) AS words
+  FROM unnest($2::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(app_cv_words(u.said))) AS x
+)
+SELECT c.candidate_id::text AS candidate_id, c.document_id::text AS document_id, word.line::int AS line, word.words::int AS words,
+       word.lexeme::text AS lexeme, has.positions::int[] AS places
+FROM cv_search c CROSS JOIN LATERAL unnest(c.words) AS has(lexeme, positions, weights) JOIN word ON word.lexeme = has.lexeme
+WHERE c.candidate_id = ANY ($1::text[])
+ORDER BY c.candidate_id, c.document_id, word.line
+`
+
+type CVLineWordsParams struct {
+	CandidateIds []string
+	Lines        []string
+}
+
+type CVLineWordsRow struct {
+	CandidateID string
+	DocumentID  string
+	Line        int32
+	Words       int32
+	Lexeme      string
+	Places      []int32
+}
+
+// ... and where in each CV the words of each line stand: a row for each word
+// (lexeme) of a line a CV has (words: how many the line has).
+func (q *Queries) CVLineWords(ctx context.Context, arg CVLineWordsParams) ([]CVLineWordsRow, error) {
+	rows, err := q.db.Query(ctx, cVLineWords, arg.CandidateIds, arg.Lines)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CVLineWordsRow
+	for rows.Next() {
+		var i CVLineWordsRow
+		if err := rows.Scan(
+			&i.CandidateID,
+			&i.DocumentID,
+			&i.Line,
+			&i.Words,
+			&i.Lexeme,
+			&i.Places,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cVSnippets = `-- name: CVSnippets :many
 WITH q AS (SELECT to_tsquery('english', $1::text) AS query),
 best AS (
@@ -111,6 +218,64 @@ func (q *Queries) CVTextOf(ctx context.Context, id string) (CVTextOfRow, error) 
 	var i CVTextOfRow
 	err := row.Scan(&i.CandidateID, &i.Source, &i.Text)
 	return i, err
+}
+
+const cVWordRanks = `-- name: CVWordRanks :many
+WITH t AS (
+  SELECT ($1::real[])[u.i] AS weight, phraseto_tsquery('english', u.term) AS q
+  FROM unnest($2::text[]) WITH ORDINALITY AS u(term, i)
+), terms AS (
+  SELECT q, max(weight) AS weight FROM t WHERE numnode(q) > 0 GROUP BY q
+), n AS (
+  SELECT greatest(count(*), 1)::real AS total FROM cv_search
+), w AS (
+  SELECT terms.q, terms.weight, terms.weight * ln(1 + n.total / (1 + (SELECT count(*) FROM cv_search s WHERE s.terms @@ terms.q)))::real AS score
+  FROM terms, n
+), scored AS (
+  SELECT s.candidate_id, s.document_id, sum(w.score)::real AS rank, count(*) AS hits, max(w.weight) AS top
+  FROM cv_search s JOIN w ON s.terms @@ w.q
+  WHERE s.candidate_id = ANY ($3::text[])
+  GROUP BY s.candidate_id, s.document_id
+), worth AS (
+  SELECT greatest(sum(score), 0.0001)::real AS total FROM w
+)
+SELECT scored.candidate_id::text AS candidate_id, (max(scored.rank) / max(worth.total))::real AS rank
+FROM scored, worth
+WHERE scored.hits >= 2 OR scored.top >= 2.5
+GROUP BY scored.candidate_id
+`
+
+type CVWordRanksParams struct {
+	Weights      []float32
+	Terms        []string
+	CandidateIds []string
+}
+
+type CVWordRanksRow struct {
+	CandidateID string
+	Rank        float32
+}
+
+// How much of the terms' worth each of these candidates' CVs has: SearchCVs'
+// rank (change both together), of everyone asked for and without the snippets.
+func (q *Queries) CVWordRanks(ctx context.Context, arg CVWordRanksParams) ([]CVWordRanksRow, error) {
+	rows, err := q.db.Query(ctx, cVWordRanks, arg.Weights, arg.Terms, arg.CandidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CVWordRanksRow
+	for rows.Next() {
+		var i CVWordRanksRow
+		if err := rows.Scan(&i.CandidateID, &i.Rank); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const cVsForClient = `-- name: CVsForClient :many

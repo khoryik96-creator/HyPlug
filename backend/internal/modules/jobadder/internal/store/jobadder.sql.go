@@ -131,7 +131,7 @@ func (q *Queries) GetJobadderCompensation(ctx context.Context, personID string) 
 }
 
 const getJobadderFile = `-- name: GetJobadderFile :one
-SELECT f.id, f.tenant_id, f.source_key, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.sha256, f.storage_key, f.meta, f.import_id, f.imported_at, f.is_resume FROM jobadder_file f
+SELECT f.id, f.tenant_id, f.source_key, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.sha256, f.storage_key, f.meta, f.import_id, f.imported_at, f.is_resume, f.record_id, f.placed_at, f.document_id FROM jobadder_file f
 WHERE f.id = $1
   AND (f.person_id = $2::text
     OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = $2::text))
@@ -160,6 +160,9 @@ func (q *Queries) GetJobadderFile(ctx context.Context, arg GetJobadderFileParams
 		&i.ImportID,
 		&i.ImportedAt,
 		&i.IsResume,
+		&i.RecordID,
+		&i.PlacedAt,
+		&i.DocumentID,
 	)
 	return i, err
 }
@@ -202,9 +205,9 @@ func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPer
 }
 
 const insertJobadderFile = `-- name: InsertJobadderFile :one
-INSERT INTO jobadder_file (id, tenant_id, source_key, person_id, note_id, file_name, content_type, size_bytes, sha256, storage_key, meta, import_id)
-VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8,
-  $9, $10, $11)
+INSERT INTO jobadder_file (id, tenant_id, source_key, person_id, note_id, record_id, file_name, content_type, size_bytes, sha256, storage_key, meta, import_id)
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, $9,
+  $10, $11, $12)
 RETURNING id
 `
 
@@ -213,6 +216,7 @@ type InsertJobadderFileParams struct {
 	SourceKey   string
 	PersonID    *string
 	NoteID      *string
+	RecordID    *string
 	FileName    string
 	ContentType string
 	SizeBytes   int64
@@ -228,6 +232,7 @@ func (q *Queries) InsertJobadderFile(ctx context.Context, arg InsertJobadderFile
 		arg.SourceKey,
 		arg.PersonID,
 		arg.NoteID,
+		arg.RecordID,
 		arg.FileName,
 		arg.ContentType,
 		arg.SizeBytes,

@@ -97,15 +97,15 @@ def _in_place(page: Any, box: Box, grids: list[Grid], read: Callable[[Any], str]
     for g in grids:
         for end in (g.box[1], g.box[3]):
             if end - top > 1:
-                parts.append(read(_part(page, (x0, top, x1, end))))
+                parts.append(read(part(page, (x0, top, x1, end))))
                 top = end
         parts.append("\n".join(g.lines))
     if bottom - top > 1:
-        parts.append(read(_part(page, (x0, top, x1, bottom))))
+        parts.append(read(part(page, (x0, top, x1, bottom))))
     return "\n".join(p for p in parts if p.strip())
 
 
-def _part(page: Any, box: Box) -> Any:
+def part(page: Any, box: Box) -> Any:
     """A part of the page holding the characters whose middle is in it."""
 
     def inside(obj: dict[str, Any]) -> bool:

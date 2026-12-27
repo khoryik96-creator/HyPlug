@@ -125,7 +125,7 @@ describe("ticking records of the Waiting list", () => {
     const { result } = renderHook(() => useTicks(page));
     act(() => { result.current.tick(page, true); });
     expect(result.current.ids.size).toBe(MAX_TICKED);
-    render(<SelectionBar selection={result.current} matched={900} view="waiting" busy={false} onAct={() => undefined} />);
+    render(<SelectionBar selection={result.current} matched={900} view="waiting" busy={false} onAct={() => undefined} onMakeLive={() => undefined} />);
     expect(screen.getByText("At most 500 can be ticked one by one. Use Select all that match.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Select all 900 that match" })).toBeTruthy();
   });

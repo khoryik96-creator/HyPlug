@@ -1,7 +1,7 @@
 // "Save as a new template" under an email being written: its subject and
-// message become a template for everyone, the candidate's details put back
-// as fields, the sender's signature left out. Changing the company's
-// templates stays with admins (Settings).
+// message become a template of their own (1.269.0: only they see it; the
+// company's are made in Settings), the candidate's details put back as
+// fields, the sender's signature left out.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -28,7 +28,7 @@ export function SaveAsTemplate({ subject, html, values }: { subject: string; htm
   if (!naming) {
     return (
       <span className="save-template">
-        {save.isSuccess && <span className="muted small" role="status">Saved as &ldquo;{save.data.name}&rdquo;. </span>}
+        {save.isSuccess && <span className="muted small" role="status">Saved as &ldquo;{save.data.name}&rdquo;, for you only. </span>}
         <IconButton label="Save as template" icon={<PlusIcon />} className="icon-outline template-icon" onClick={() => { setName(""); save.reset(); setNaming(true); }} />
       </span>
     );

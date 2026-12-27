@@ -65,7 +65,11 @@ func printJobAdderHeld(w io.Writer, company string, c jobadder.ImportCounts) {
 	if c.HeldSince != nil {
 		since = " (since " + c.HeldSince.UTC().Format("2 Jan 2006 15:04 UTC") + ")"
 	}
-	_, _ = fmt.Fprintf(w, "\nheld in the archive%s: nothing was made or changed in HyPlug\n", since)
+	did := "nothing was made or changed in HyPlug"
+	if d := c.Detailed; d.Filled+d.Files > 0 {
+		did = "nothing was made in HyPlug, and only companies live already were given what was empty in them, and their files"
+	}
+	_, _ = fmt.Fprintf(w, "\nheld in the archive%s: %s\n", since, did)
 	_, _ = fmt.Fprintf(w, "held              %d companies, %d contacts, %d jobs, %d placements, %d invoices of jobs held\n",
 		c.Companies.Held, c.Contacts.Held, c.Jobs.Held, c.Placements.Held, c.Invoices.Held)
 	_, _ = fmt.Fprintf(w, "                  (a job or placement already in HyPlug is left as it is; a run after the release brings its newer extraction)\n")
@@ -96,7 +100,8 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 		_, _ = fmt.Fprintf(w, "  not kept (too large, or a virus found): %s\n", key)
 	}
 	co, ct, j, pl, inv := c.Companies, c.Contacts, c.Jobs, c.Placements, c.Invoices
-	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched, left as they are), %d unchanged\n", co.Added, co.Matched, co.Unchanged)
+	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched: only what is empty in them is filled), %d unchanged\n", co.Added, co.Matched, co.Unchanged)
+	printJobAdderCompanyDetails(w, c)
 	_, _ = fmt.Fprintf(w, "contacts          %d added, %d already in HyPlug (matched, left as they are), %d unchanged, %d with no company (archive only)\n",
 		ct.Added, ct.Matched, ct.Unchanged, ct.NoCompany)
 	if ct.Triaged > 0 {
@@ -121,6 +126,24 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 		_, _ = fmt.Fprintf(w, "                  %d with no amount and currency to add up (not counted)\n", inv.AmountsUnread)
 	}
 	printJobAdderYears(w, c.Years)
+}
+
+// printJobAdderCompanyDetails says what the companies made live were given
+// besides their name, and what their files came to.
+func printJobAdderCompanyDetails(w io.Writer, c jobadder.ImportCounts) {
+	d, f := c.Detailed, c.CompanyFiles
+	if n := f.Added + f.Unchanged + f.NoOwner + len(f.NotKept); n > 0 {
+		_, _ = fmt.Fprintf(w, "                  their files: %d added to the archive, %d unchanged, %d of no company in the archive, %d not kept\n",
+			f.Added, f.Unchanged, f.NoOwner, len(f.NotKept))
+	}
+	for _, key := range f.NotKept {
+		_, _ = fmt.Fprintf(w, "  not kept (too large, or a virus found): %s\n", key)
+	}
+	_, _ = fmt.Fprintf(w, "                  %d live given what else JobAdder has of them (%d a category), and %d files with their documents\n",
+		d.Filled, d.Categories, d.Files)
+	if d.FilesNotPlaced > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d files could not go with them (empty, or a virus found): they stay in the archive\n", d.FilesNotPlaced)
+	}
 }
 
 // printJobAdderLeftOut says how many companies, contacts, jobs and

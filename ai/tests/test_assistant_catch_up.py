@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pytest
 
@@ -127,3 +128,31 @@ def test_other_kinds_are_not_reshaped() -> None:
     )
     out = run(job, FakeModel("Risks\n- Short stays."))
     assert out.answer == "Risks\n- Short stays."
+
+
+# Bola's chat (1.268.0): the history comes with the question, under one title.
+GO = Path(__file__).parents[2] / "backend/internal/modules/assistant/bola_catch_up.go"
+
+
+def in_chat(*titles: str) -> AssistantAskJob:
+    return AssistantAskJob.model_validate(
+        {
+            "answerId": "ask_01jbz6w0m0k8q9x2r3s4t5v6w7",
+            "kind": "question",
+            "subjectType": "chat",
+            "question": "Catch me up",
+            "sections": [{"title": t, "text": "- 3 Dec 2026: Note"} for t in titles],
+        }
+    )
+
+
+def test_a_chat_question_with_a_records_history_gets_the_four_parts() -> None:
+    caught = assistant_ask.system_for(in_chat(assistant_catch_up.CHAT_TITLE, "History of Candidate 1: Notes"))
+    assert caught.endswith(assistant_catch_up.CHAT_RULE)
+    for part in assistant_catch_up.PARTS:
+        assert f"**{part}**" in caught
+    assert assistant_catch_up.CHAT_RULE not in assistant_ask.system_for(in_chat("Your Today list"))
+
+
+def test_the_chats_title_is_the_one_hyplug_sends() -> None:
+    assert f'const CatchUpTitle = "{assistant_catch_up.CHAT_TITLE}"' in GO.read_text(encoding="utf-8")

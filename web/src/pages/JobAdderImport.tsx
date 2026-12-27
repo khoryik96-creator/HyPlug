@@ -17,12 +17,12 @@ import { BUCKET, BUCKETS } from "../components/jobadder/buckets";
 import { MakeLive } from "../components/jobadder/MakeLive";
 import { NoPaidAi } from "../components/jobadder/NoPaidAi";
 import { WaitingList } from "../components/jobadder/WaitingList";
+import { transferKey } from "../components/jobadder/waitingQuery";
 import { formatWhen } from "../labels";
 import { fileSize } from "./Backups";
 import "./jobadder-import.css";
 
 type Run = Schemas["JobadderTransferRun"];
-const transferKey = ["jobadder", "transfer"] as const;
 
 export const RUN_ACTION: Record<Schemas["JobadderTransferAction"], string> = {
   import: "Import", score_contacts: "Sort contacts", release: "Make live",
@@ -151,7 +151,7 @@ function RunRow({ run }: { run: Run }) {
   const when = run.finishedAt ?? run.startedAt ?? run.createdAt;
   return (
     <li className={`jobadder-import-run ${run.status}`}>
-      <span className="jobadder-import-run-what"><b>{RUN_ACTION[run.action]}</b> · {RUN_STATUS[run.status]}</span>
+      <span className="jobadder-import-run-what"><b>{RUN_ACTION[run.action]}</b>{run.chosen ? ` (${String(run.chosen)} chosen)` : ""} · {RUN_STATUS[run.status]}</span>
       <span className="muted small"> {formatWhen(when)}</span>
       {run.status === "running" && run.progress && <p className="small">{run.progress}</p>}
       {run.error && <p className="error small">{run.error}</p>}
@@ -188,6 +188,7 @@ export function runSummary(run: Run): string {
     part("Notes", "notes", [["added", "added"], ["updated", "updated"]]),
     part("Files", "files", [["added", "added"]]),
     part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], LEFT_OUT, IN_BIN]),
+    part("Companies’ details", "companyDetails", [["filled", "filled in"], ["categories", "given a category"], ["files", "files added"], ["filesNotPlaced", "files not taken (empty, too large or with a virus)"]]),
     part("Contacts", "contacts", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], ["triaged", "left in the archive"],
       ["noCompany", "left in the archive with no company"], LEFT_OUT, leftOutWith("company"), IN_BIN]),
     part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noCompany", "left in the archive with no company"], LEFT_OUT, leftOutWith("company"), IN_BIN]),

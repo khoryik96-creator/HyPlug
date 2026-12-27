@@ -33,7 +33,7 @@ it("shows a recorded call's AI summary among the calls, newest first, under All 
     ]) }),
     note("note_1", "screening", "RFL: No growth since the merger", "2026-12-01T09:00:00Z"),
   ]);
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const aside = await screen.findByRole("complementary", { name: "Call notes" });
   const calls = await within(aside).findAllByRole("article");
   expect(calls.map((c) => c.querySelector("strong")?.textContent)).toEqual(["Update call", "AI summary 🔒", "Screening"]);
@@ -59,7 +59,7 @@ it("says a recorded call has no summary yet, with Summarize for a role that may 
     note("note_1", "transcript", RECORDED, "2026-11-02T09:00:00Z", { summary: { status: "ai_off", sections: [] } }),
   ], ["notes:read", "notes:create"]);
   const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ status: "writing", sections: [] }));
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const aside = await screen.findByRole("complementary", { name: "Call notes" });
   const calls = await within(aside).findAllByRole("article");
   expect(calls).toHaveLength(1);
@@ -71,7 +71,7 @@ it("says a recorded call has no summary yet, with Summarize for a role that may 
 
 it("offers no Summarize to a role that may not write notes", async () => {
   serve([note("note_2", "transcript", RECORDED, "2026-12-02T09:00:00Z", { summary: { status: "none", sections: [] } })], ["notes:read"]);
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   expect(await screen.findByText(/No summary yet/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Summarize" })).toBeNull();
 });
@@ -80,7 +80,7 @@ it("shows the summary's words as plain text, never markup", async () => {
   serve([note("note_2", "transcript", RECORDED, "2026-12-02T09:00:00Z", { summary: done([
     { heading: "concerns", points: ['<img src="x" onerror="alert(1)"><b>Long commute</b>'] },
   ]) })]);
-  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
   const call = await screen.findByRole("article");
   expect(within(call).getByText('<img src="x" onerror="alert(1)"><b>Long commute</b>')).toBeTruthy();
   expect(call.querySelector("img")).toBeNull();

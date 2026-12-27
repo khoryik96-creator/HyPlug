@@ -67,9 +67,9 @@ func (m *Module) ScheduleWatch(ctx context.Context, tenantID string) (bool, erro
 }
 
 // OutsideJobHandlers run the check outside a transaction: each job is
-// checked in its own, as its owner.
+// checked in its own, as its owner; so does learning from the AI's scores.
 func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
-	return jobqueue.OutsideHandlers{api.JobKindMatchWatch: m.service.watch}
+	return jobqueue.OutsideHandlers{api.JobKindMatchWatch: m.service.watch, api.JobKindMatchLearn: m.service.learn}
 }
 
 // dueJob is a job to check and who it is checked as.
@@ -158,7 +158,9 @@ func (s *Service) actAs(ctx context.Context, tx pgx.Tx, userID string) (authz.Pr
 // a model comes.
 func (s *Service) watchJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	q := store.New(tx)
-	possible, err := s.suggestIn(ctx, tx, d.as, d.id)
+	// The best by meaning, who are alerted: only so many are listed, and in
+	// the learned order one of them may come after those.
+	possible, err := s.suggestIn(ctx, tx, d.as, d.id, byFixedRules)
 	if err != nil {
 		return err
 	}

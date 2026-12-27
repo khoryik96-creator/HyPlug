@@ -13,14 +13,17 @@ import re
 
 ROWS = "--psm 4 -c preserve_interword_spaces=1"  # one column of rows, the gaps in them kept
 APART = "--psm 11"  # words wherever they stand
-MIN_ROWS = 4  # lines of figures alone, one after another, of a table read a column at a time
+MIN_ROWS = 3  # lines of figures alone, one after another, of a table read a column at a time
 MIN_LINES = 12  # lines from which a page's scraps say something
 SCRAPS = 0.4  # of a page's words: it was read in pieces
 MIN_CENTS = 2  # amounts with cents on a line: a table's row
 CELL = " | "
 
-_FIGURE = r"[^\W_]{0,3}[$\u20ac\u00a3\u20b9]?\d[\d.,]*\d%?"
-_FIGURES = re.compile(rf"[^\w|]*{_FIGURE}(?:[^\w|]+{_FIGURE})*[^\w|]*")
+_FIGURE = (
+    r"(?:\d+\s?(?:days?|weeks?|months?|mths?|years?|hari|minggu|bulan|tahun)|\d%|"  # "60 days", "8%"
+    r"[^\W_]{0,3}[$\u20ac\u00a3\u20b9]?\d[\d.,]*\d%?)"
+)
+_FIGURES = re.compile(rf"[^\w|]*{_FIGURE}(?:[^\w|]+{_FIGURE})*[^\w|]*", re.IGNORECASE)
 _WIDE = re.compile(r"\s{3,}|\s{2,}(?=\W{0,2}\d)")
 _CENTS = r"\d[\d,]*[.,]\d\d(?!\d)"
 _BESIDE = re.compile(  # "Senior Manager 45.00 130.00": a gap lost; "RM 45.00 - 60.00" has none

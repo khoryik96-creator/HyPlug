@@ -4,6 +4,7 @@ package app_test
 // independent so that adding or changing one cannot break another.
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const modulePath = "github.com/khoryik96-creator/hiringplug/backend/"
@@ -113,5 +115,34 @@ func TestFilesStaySmall(t *testing.T) {
 	const limit = 500
 	for _, f := range sourceFiles(t) {
 		assert.LessOrEqual(t, f.lines, limit, "%s has %d lines; split it (big files are where regressions hide)", f.path, f.lines)
+	}
+}
+
+// What the worker does for every company at once (its hourly round, a sweep)
+// would, beside other tests, act on their companies in the middle of what
+// they check: Go runs the tests that are not parallel before the others.
+func TestWhatActsOnEveryCompanyIsTestedAlone(t *testing.T) {
+	files, err := filepath.Glob("*_test.go")
+	require.NoError(t, err)
+	for _, path := range files {
+		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		require.NoError(t, err)
+		for _, d := range parsed.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			calls := map[string]bool{}
+			ast.Inspect(fn, func(n ast.Node) bool {
+				if called, ok := n.(*ast.SelectorExpr); ok {
+					calls[called.Sel.Name] = true
+				}
+				return true
+			})
+			for _, everyone := range []string{"UpkeepOnce", "upkeep", "HealSweep"} {
+				assert.False(t, calls["Parallel"] && calls[everyone],
+					"%s: %s calls %s, which acts on every company: leave out t.Parallel(), and say why", path, fn.Name.Name, everyone)
+			}
+		}
 	}
 }
