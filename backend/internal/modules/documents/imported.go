@@ -36,18 +36,21 @@ type Imported struct {
 	Waited     bool
 	Place      *Place // one of an archive's; nil: added now
 	// Over are the candidate's CVs from the same archive that are older than
-	// this one there, the oldest first: it comes in front of them all, and on
-	// a full profile in the place of the oldest (makeRoom). Under are those
-	// newer there: it never comes in front of one.
+	// this one there, the oldest first, and Under their CVs newer there, also
+	// one uploaded here that the archive has too: it comes in front of the
+	// first, and behind the others (Place). Replace: on a full profile it takes
+	// the place of the oldest of Over (makeRoom).
 	Over, Under []string
+	Replace     bool
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
-// has there (At; nil: behind them all), in front of those that are older there
-// (Imported.Over: before 1.262.0 an archive's CVs were dated the day they were
-// brought in), and behind the one of theirs added just before it (Behind, a
-// document). Their newest CV is what search, the
-// AI and the page open, so an old one brought in never passes for it.
+// has there (At; nil: behind them all), in front of the first of theirs that it
+// is newer than: there, for those the archive has too (Imported.Over, Under:
+// before 1.262.0 an archive's CVs were dated the day they were brought in), and
+// by their date here for the rest. Their newest CV is what search, the AI and
+// the page open, so an old one brought in never passes for it. Behind is one
+// it stays behind whatever their dates (a document; "": none).
 type Place struct {
 	At     *time.Time
 	Behind string
@@ -68,7 +71,7 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 // own CVs, or its files altogether), the oldest of those it may (Over). With
 // none (""), this one stays out.
 func (s *Service) makeRoom(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, i *Imported) (string, error) {
-	if i == nil || len(i.Over) == 0 {
+	if i == nil || !i.Replace || len(i.Over) == 0 {
 		return "", nil
 	}
 	q := store.New(tx)

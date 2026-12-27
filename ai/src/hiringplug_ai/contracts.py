@@ -365,6 +365,7 @@ class JobKind(StrEnum):
     dictation_transcribe = "dictation.transcribe"
     dictation_transcribed = "dictation.transcribed"
     dictation_whisper = "dictation.whisper"
+    document_count_reading = "document.count_reading"
     document_cv_parsed = "document.cv_parsed"
     document_cv_rechecked = "document.cv_rechecked"
     document_extract_text = "document.extract_text"
@@ -5096,6 +5097,13 @@ class DocumentTextExtractedJob(BaseModel):
 
 class Industry(RootModel[str]):
     root: Annotated[str, Field(max_length=120)]
+
+
+class DocumentCountReadingJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
 
 
 class AiAnswer(BaseModel):

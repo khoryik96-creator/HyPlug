@@ -127,7 +127,7 @@ type Notes interface {
 // Documents keeps a CV for a candidate in the caller's transaction (the
 // documents module); undo removes a file kept, if the transaction rolls back.
 // The free rules alone read it (1.254.15). MoveCVs moves some of theirs, as
-// MoveNotes; ReadAgain has some read again for whose they are now, and OwnerOf
+// MoveNotes; CountAgain has what some say count for whose they are now, and OwnerOf
 // is who that is ("": deleted). RestoreReplaced puts back the CVs that gave
 // their place to another by themselves (CVKept.Replaced) where there is room
 // again. GiveAnswers is for what the paid AI answers after they were brought
@@ -136,7 +136,7 @@ type Notes interface {
 type Documents interface {
 	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (kept CVKept, undo func(), err error)
 	MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error
-	ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error
+	CountAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error
 	OwnerOf(ctx context.Context, tx pgx.Tx, id string) (candidateID string, err error)
 	RestoreReplaced(ctx context.Context, tx pgx.Tx, ids []string) error
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
@@ -154,9 +154,10 @@ type CVKept struct {
 }
 
 // CVIn is a résumé of the archive, to be one of a candidate's CVs. It comes
-// among them by its date in JobAdder (Dated; nil: behind them all), and
-// behind the one added before it (Behind: that document; ""): one from an
-// archive never passes for their newest over one a recruiter uploaded since.
+// among them by its date in JobAdder (Dated; nil: behind them all): one from
+// an archive never passes for their newest over one a recruiter uploaded since.
+// Behind is the one added just before it, more surely a résumé (NewestFirst),
+// when it is brought in with their others: it stays behind that one ("": none).
 type CVIn struct {
 	FileName string
 	Data     []byte
@@ -167,11 +168,12 @@ type CVIn struct {
 	// it: it is read with people's own work, not after the rest of the import.
 	Waited bool
 	// Over are the CVs the archive made for them that are older than this one
-	// in JobAdder, the oldest first, for one that came after they were brought
-	// in: it comes in front of them, and on a full profile the oldest goes to
-	// the Bin for it (none: it is left out). Under are those newer there: it
-	// never comes in front of one.
+	// in JobAdder, the oldest first, and Under their CVs newer there, and those
+	// that came just before it: it comes in front of the first, and behind the
+	// others. Replace: it came after they were brought in, and on a full profile
+	// the oldest of Over goes to the Bin for it (none: it is left out).
 	Over, Under []string
+	Replace     bool
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and

@@ -23,13 +23,16 @@ import (
 // UpdateFrom is the profile and history after a newer CV: before with the
 // CV's current job, industry and location in place of its own (when the CV
 // names them and is not older than the history), empty fields filled, skills
-// joined, and the CV's history when it is at least as long. The email and the
-// name are left to the caller (the email may be someone else's).
-func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History) {
+// joined, and the CV's history when it is at least as long; when a person
+// changed the history since the CV was read (edited), only where there is none.
+// The email and the name are left to the caller (the email may be someone
+// else's).
+func UpdateFrom(before Profile, history History, cv FromCV, edited bool) (Profile, History) {
 	fromCV := cv.Profile
 	fromCV.Email = nil
 	after := fillFromCV(before, fromCV)
-	if !olderThan(cv.History.Work, history.Work) {
+	older := olderThan(cv.History.Work, history.Work)
+	if !older {
 		replace := func(field **string, v *string) {
 			if v != nil && strings.TrimSpace(*v) != "" && !sameText(*field, v) {
 				*field = v
@@ -39,19 +42,13 @@ func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History) {
 		replace(&after.CurrentCompany, cv.Profile.CurrentCompany)
 		replace(&after.Industry, cv.Profile.Industry)
 		replace(&after.Location, cv.Profile.Location)
-		if len(cv.History.Work) > 0 && len(cv.History.Work) >= len(history.Work) {
-			history.Work = withDescriptions(cv.History.Work, history.Work)
-		}
-		if len(cv.History.Education) > 0 && len(cv.History.Education) >= len(history.Education) {
-			history.Education = cv.History.Education
-		}
-	} else {
-		if len(history.Work) == 0 {
-			history.Work = cv.History.Work
-		}
-		if len(history.Education) == 0 {
-			history.Education = cv.History.Education
-		}
+	}
+	takes := func(says, has int) bool { return says > 0 && (has == 0 || (says >= has && !older && !edited)) }
+	if takes(len(cv.History.Work), len(history.Work)) {
+		history.Work = withDescriptions(cv.History.Work, history.Work)
+	}
+	if takes(len(cv.History.Education), len(history.Education)) {
+		history.Education = cv.History.Education
 	}
 	return after, history
 }
@@ -126,7 +123,15 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 		return err
 	}
 	cv.Profile.Phone = cvPhone(cv.Profile)
-	after, newHistory := UpdateFrom(before, history, cv)
+	merged, err := q.MergedInto(ctx, id) // their history may be here now
+	if err != nil {
+		return err
+	}
+	edited, err := audit.Since(ctx, tx, historyReplaced, "candidate", append(merged, id), cv.ReadAt)
+	if err != nil {
+		return err
+	}
+	after, newHistory := UpdateFrom(before, history, cv, edited)
 	if e := cv.Profile.Email; e != nil && after.Email == nil {
 		lower := strings.ToLower(strings.TrimSpace(*e))
 		if err := q.LockCandidateEmail(ctx, lower); err != nil { // as checkEmailsFree

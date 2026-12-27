@@ -115,39 +115,79 @@ func given(ctx context.Context, tx pgx.Tx, tenantID string, records []*record) e
 // cvsHow is how bringFiles gives someone their résumés.
 type cvsHow struct {
 	waited bool // CVIn's
-	// later: they are in HyPlug already (bring_later.go), and made are the
-	// CVs the archive made for them (CVIn's). A file gone from the file
+	// has are the CVs they have already that JobAdder has too (byAge).
+	has []datedCV
+	// later: they are in HyPlug already (bring_later.go), and a newer CV may
+	// take the place of their oldest on a full profile. A file gone from the file
 	// store is then passed over: it would keep the others from them for good.
 	// They come by their dates alone, also those of no type in JobAdder: one
 	// newer than all of theirs is their newest, whatever came with it.
 	later bool
-	made  []madeCV
 	dry   bool // counts what would come (its files are not in the file store)
 }
 
-// madeCV is a CV the archive made for someone, by its date in JobAdder.
-type madeCV struct {
-	id string
-	at *time.Time
+// datedCV is one of someone's CVs that JobAdder has too, by its date there: the
+// last, of one it has more than once (attached again, it was their CV then).
+// made: the archive made it; else they had that very file already.
+type datedCV struct {
+	id   string
+	at   *time.Time
+	made bool
 }
 
-// byAge are those of them that are older in JobAdder than one dated at, the
-// oldest first (those of no date before all), and those newer: none when it
-// has no date to tell by.
-func byAge(cvs []madeCV, at *time.Time) (older, newer []string) {
-	if at == nil {
+// hadBefore are the CVs of someone a record joins that came with another of
+// their records, or that JobAdder has too: none for someone new.
+func (s *Service) hadBefore(ctx context.Context, tx pgx.Tx, tenantID string, who Brought) (has []datedCV, err error) {
+	if !who.Joined {
 		return nil, nil
 	}
-	when := func(c madeCV) time.Time {
-		if c.at == nil {
-			return time.Time{}
-		}
-		return *c.at
+	err = database.AsSystem(ctx, tx, tenantID, func() error {
+		has, err = cvsThere(ctx, store.New(tx), who.CandidateID)
+		return err
+	})
+	return has, err
+}
+
+// newest is c's date in JobAdder, its first of all when it has none.
+func (c datedCV) newest() time.Time {
+	if c.at == nil {
+		return time.Time{}
 	}
-	for _, c := range slices.SortedStableFunc(slices.Values(cvs), func(a, b madeCV) int { return when(a).Compare(when(b)) }) {
-		switch when(c).Compare(*at) {
+	return *c.at
+}
+
+// alsoThere is has with one more time that JobAdder has a CV of theirs.
+func alsoThere(has []datedCV, cv datedCV) []datedCV {
+	i := slices.IndexFunc(has, func(c datedCV) bool { return c.id == cv.id })
+	if i < 0 {
+		return append(has, cv)
+	}
+	has[i].made = has[i].made || cv.made
+	if cv.newest().After(has[i].newest()) {
+		has[i].at = cv.at
+	}
+	return has
+}
+
+// byAge are the CVs a file dated at is newer than in JobAdder, of those the
+// archive made, the oldest first (those of no date before all), and those it is
+// older than: any newer there, and all that were added before it in this run.
+// One the team uploaded that is older there keeps the place its date here gives
+// it: it may have come from the candidate since.
+func byAge(has []datedCV, at *time.Time, added []string) (older, newer []string) {
+	newer = slices.Clone(added)
+	if at == nil {
+		return nil, newer
+	}
+	for _, c := range slices.SortedStableFunc(slices.Values(has), func(a, b datedCV) int { return a.newest().Compare(b.newest()) }) {
+		if slices.Contains(added, c.id) {
+			continue
+		}
+		switch c.newest().Compare(*at) {
 		case -1:
-			older = append(older, c.id)
+			if c.made {
+				older = append(older, c.id)
+			}
 		case 1:
 			newer = append(newer, c.id)
 		}
@@ -203,7 +243,7 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 			r.filesLeft++
 		}
 	}
-	behind := "" // the last one added: the next is older
+	var added []string // the next comes behind each
 	order := NewestFirst(listed)
 	if how.later {
 		byDate(order, listed)
@@ -225,8 +265,11 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		}
 		r.offered = append(r.offered, f.ID)
 		dated := FileDate(listed[i].Meta)
-		over, under := byAge(how.made, dated)
-		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Behind: behind, Waited: how.waited, Over: over, Under: under}
+		over, under := byAge(how.has, dated, added)
+		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Waited: how.waited, Over: over, Under: under, Replace: how.later}
+		if n := len(added); n > 0 && !how.later {
+			cv.Behind = added[n-1]
+		}
 		if f.ID == r.answered.FileID {
 			cv.Known = Answered{TextSHA256: r.answered.TextSha256, Answers: r.answered.AiAnswers}
 		}
@@ -242,9 +285,11 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 			continue
 		}
 		r.filesLeft, r.kept[f.ID] = r.filesLeft-1, kept
-		if kept.Added { // one they had already (the same file twice, or someone uploaded it) stays where it is
-			behind = kept.ID
+		if kept.Added {
+			added = append(added, kept.ID)
 			r.filesAdded++
+		} else { // they had it already (the same file twice, or someone uploaded it): it stays where it is
+			how.has = alsoThere(how.has, datedCV{id: kept.ID, at: dated})
 		}
 		if f.ID == r.answered.FileID {
 			if err := database.AsSystem(ctx, tx, p.TenantID, func() error {
