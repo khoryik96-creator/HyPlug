@@ -51,6 +51,17 @@ func (m *Module) IDsOfCompany(ctx context.Context, tx pgx.Tx, companyID string) 
 	return store.New(tx).ContactIDsOfCompany(ctx, companyID)
 }
 
+// OfCompanies returns the contacts of several companies (not those in the
+// Bin), by id with their company.
+func (m *Module) OfCompanies(ctx context.Context, tx pgx.Tx, companyIDs []string) (map[string]string, error) {
+	rows, err := store.New(tx).ContactIDsOfCompanies(ctx, companyIDs)
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.CompanyID
+	}
+	return out, err
+}
+
 // MoveToCompany moves a company's contacts to another company.
 func (m *Module) MoveToCompany(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
 	_, err := store.New(tx).MoveContactsToCompany(ctx, store.MoveContactsToCompanyParams{FromID: fromID, ToID: toID})

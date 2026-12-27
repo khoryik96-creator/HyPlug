@@ -66,16 +66,3 @@ func (m *Module) RecentPlain(ctx context.Context, tx pgx.Tx, subjectType, subjec
 	}
 	return out, err
 }
-
-// LastContacts returns when someone was last in touch with each of these
-// candidates, by the notes the user may read (calls, meetings, WhatsApp and
-// plain notes, as the candidate page's Last contact counts them; none: left
-// out), in the caller's transaction (who is worth a call again, 1.278.0).
-func (m *Module) LastContacts(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]time.Time, error) {
-	rows, err := store.New(tx).LastContactNotes(ctx, candidateIDs)
-	out := make(map[string]time.Time, len(rows))
-	for _, r := range rows {
-		out[r.CandidateID] = r.At
-	}
-	return out, err
-}

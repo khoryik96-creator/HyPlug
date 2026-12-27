@@ -224,10 +224,11 @@ SELECT * FROM call_summary WHERE note_id = @note_id FOR UPDATE;
 UPDATE call_summary SET status = @status, sections = sqlc.narg(sections), error = sqlc.narg(error), model = sqlc.narg(model), written_at = now()
 WHERE note_id = @note_id AND run = @run AND status = 'writing';
 
--- When someone was last in touch with each of these candidates, by their notes (who is worth a call again for a job,
--- 1.278.0): the kinds the candidate page's Last contact counts, one copied from JobAdder by its date there.
+-- The newest note of being in touch with each of these candidates, contacts or companies (who is worth a call again for a
+-- job, 1.278.0; the lists' Last contact, 1.286.0): the kinds the candidate page's Last contact counts, and a business
+-- development call; one copied from JobAdder by its date there.
 -- name: LastContactNotes :many
-SELECT subject_id AS candidate_id, max(created_at)::timestamptz AS at FROM note
-WHERE subject_type = 'candidate' AND subject_id = ANY(@candidate_ids::text[])
-  AND kind IN ('general', 'screening', 'call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting')
-GROUP BY subject_id;
+SELECT DISTINCT ON (subject_id) subject_id, kind, created_at AS at FROM note
+WHERE subject_type = @subject_type AND subject_id = ANY(@subject_ids::text[])
+  AND kind IN ('general', 'screening', 'call', 'bd_call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting')
+ORDER BY subject_id, created_at DESC, id DESC;

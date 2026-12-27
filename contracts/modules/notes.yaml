@@ -162,6 +162,32 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/notes/last-contacts:
+    post:
+      operationId: lastContacts
+      tags: [notes]
+      summary: When each of these records was last in touch, and how
+      description: >
+        For the lists: the newest call, meeting, message or note on each of
+        these candidates, contacts or companies that you may see, or the
+        newest email sent to them (with emails:read). A company counts its
+        contacts' too. Those nobody was in touch with are left out.
+      x-permission: notes:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LastContactsQuery' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LastContacts' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/notes/reference-file:
     post:
       operationId: createReferenceFromFile
@@ -468,6 +494,34 @@ components:
     NoteSubjectType:
       type: string
       enum: [candidate, job, company, contact]
+    LastContactsQuery:
+      type: object
+      additionalProperties: false
+      required: [subjectType, ids]
+      properties:
+        subjectType: { type: string, enum: [candidate, contact, company] }
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, maxLength: 40 }
+    LastContacts:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, at, how]
+            properties:
+              id: { type: string }
+              at: { type: string, format: date-time }
+              how: { $ref: '#/components/schemas/LastContactHow' }
+    LastContactHow:
+      type: string
+      description: The kind of the note, or an email sent.
+      enum: [general, screening, interview, call, whatsapp, bd_call, update_call, internal_interview, client_meeting, email]
     NoteKind:
       type: string
       description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call: a business development call with a client's contact; update_call: an update call with a client's contact or with a candidate; internal_interview: an interview of a candidate by the agency itself; client_meeting: a meeting with a client's contact; each written in the sections set in Settings."

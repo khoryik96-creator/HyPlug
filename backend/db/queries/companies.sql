@@ -520,3 +520,9 @@ UPDATE company_linkedin_number SET linkedin_company_id = @linkedin_company_id, r
   linkedin_name = coalesce(sqlc.narg(linkedin_name), CASE WHEN linkedin_company_id = @linkedin_company_id THEN linkedin_name END)
 WHERE page = @page
 RETURNING *;
+
+-- The lists' few facts of each company (1.286.0): its name, and the rates of its terms.
+-- name: CompanyFactsRows :many
+SELECT c.id, c.name, t.tiers FROM company c
+LEFT JOIN company_terms t ON t.tenant_id = c.tenant_id AND t.company_id = c.id
+WHERE c.id = ANY(@ids::text[]) AND c.binned_at IS NULL;

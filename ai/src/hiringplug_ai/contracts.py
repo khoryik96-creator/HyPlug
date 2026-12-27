@@ -2828,6 +2828,16 @@ class CompanyDocumentList(BaseModel):
     items: list[CompanyDocument]
 
 
+class OpenJobs(BaseModel):
+    count: Annotated[int, Field(ge=0)]
+    titles: Annotated[list[str], Field(max_length=2)]
+
+
+class Fee(BaseModel):
+    lowest: DecimalAmount
+    highest: DecimalAmount
+
+
 class CompanyTermsTier(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -6199,6 +6209,7 @@ class CandidateColumn(StrEnum):
     currentRole = "currentRole"
     status = "status"
     noticePeriod = "noticePeriod"
+    pay = "pay"
     currentSalary = "currentSalary"
     expectedSalary = "expectedSalary"
     workAuthorization = "workAuthorization"
@@ -6212,6 +6223,7 @@ class CandidateColumn(StrEnum):
     phone = "phone"
     altEmail = "altEmail"
     altPhone = "altPhone"
+    lastContact = "lastContact"
     updated = "updated"
 
 
@@ -10354,6 +10366,37 @@ class NoteSubjectType(StrEnum):
     contact = "contact"
 
 
+class SubjectType(StrEnum):
+    candidate = "candidate"
+    contact = "contact"
+    company = "company"
+
+
+class Id(RootModel[str]):
+    root: Annotated[str, Field(max_length=40)]
+
+
+class LastContactsQuery(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    subjectType: SubjectType
+    ids: Annotated[list[Id], Field(max_length=200, min_length=1)]
+
+
+class LastContactHow(StrEnum):
+    general = "general"
+    screening = "screening"
+    interview = "interview"
+    call = "call"
+    whatsapp = "whatsapp"
+    bd_call = "bd_call"
+    update_call = "update_call"
+    internal_interview = "internal_interview"
+    client_meeting = "client_meeting"
+    email = "email"
+
+
 class NoteKind(StrEnum):
     general = "general"
     screening = "screening"
@@ -14183,6 +14226,39 @@ class ClaimList(BaseModel):
     items: list[Claim]
 
 
+class CompanyFactsQuery(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    ids: Annotated[list[CompanyId], Field(max_length=200, min_length=1)]
+
+
+class CompanyFacts(BaseModel):
+    id: CompanyId
+    openJobs: Annotated[
+        OpenJobs | None,
+        Field(
+            description="Its jobs open or on hold here, and the titles of the two last changed; null without jobs:read."
+        ),
+    ]
+    placed: Annotated[
+        int | None, Field(description="The placements there that stand; null without placements:read.", ge=0)
+    ]
+    jobAds: Annotated[
+        int | None,
+        Field(
+            description="The jobs it advertises now, by the job leads (a job on several sites counts once); null without leads:read.",
+            ge=0,
+        ),
+    ]
+    fee: Annotated[
+        Fee | None,
+        Field(
+            description="The lowest and highest fee of its terms, as percentages of a year's salary; null without terms."
+        ),
+    ]
+
+
 class CompanyTermsReading(BaseModel):
     id: CompanyTermsReadingId
     companyId: CompanyId
@@ -16504,6 +16580,16 @@ class MeaningOutcome(BaseModel):
     ] = None
 
 
+class Item1(BaseModel):
+    id: str
+    at: AwareDatetime
+    how: LastContactHow
+
+
+class LastContacts(BaseModel):
+    items: list[Item1]
+
+
 class Note(BaseModel):
     id: NoteId
     subjectType: NoteSubjectType
@@ -17394,6 +17480,10 @@ class CareersPage(BaseModel):
         ),
     ]
     ads: list[PublicJobAd]
+
+
+class CompanyFactsList(BaseModel):
+    items: list[CompanyFacts]
 
 
 class CompanyBenefitsReading(BaseModel):

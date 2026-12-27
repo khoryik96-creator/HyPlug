@@ -243,6 +243,9 @@ RETURNING *;
 -- name: JobOrderIDsOfCompany :many
 SELECT id FROM job_order WHERE company_id = @company_id;
 
+-- name: JobOrderIDsOfCompanies :many
+SELECT id, company_id FROM job_order WHERE company_id = ANY(@company_ids::text[]);
+
 -- The Bin (bin module): a company's jobs go to the Bin with it, or move to another company.
 -- name: BinJobs :exec
 UPDATE job_order SET binned_at = now() WHERE id = ANY(@ids::text[]) AND binned_at IS NULL;

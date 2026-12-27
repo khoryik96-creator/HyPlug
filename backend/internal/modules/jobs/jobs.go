@@ -204,3 +204,14 @@ func (m *Module) OpenOfCompanies(ctx context.Context, tx pgx.Tx, companyIDs []st
 	}
 	return out, err
 }
+
+// OfCompanies returns every job of some companies, by id with its company,
+// in the caller's transaction.
+func (m *Module) OfCompanies(ctx context.Context, tx pgx.Tx, companyIDs []string) (map[string]string, error) {
+	rows, err := store.New(tx).JobOrderIDsOfCompanies(ctx, companyIDs)
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.CompanyID
+	}
+	return out, err
+}

@@ -234,6 +234,35 @@ func (q *Queries) ContactIDsByEmails(ctx context.Context, emails []string) ([]st
 	return items, nil
 }
 
+const contactIDsOfCompanies = `-- name: ContactIDsOfCompanies :many
+SELECT id, company_id::text AS company_id FROM contact WHERE company_id = ANY($1::text[]) AND binned_at IS NULL
+`
+
+type ContactIDsOfCompaniesRow struct {
+	ID        string
+	CompanyID string
+}
+
+func (q *Queries) ContactIDsOfCompanies(ctx context.Context, companyIds []string) ([]ContactIDsOfCompaniesRow, error) {
+	rows, err := q.db.Query(ctx, contactIDsOfCompanies, companyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ContactIDsOfCompaniesRow
+	for rows.Next() {
+		var i ContactIDsOfCompaniesRow
+		if err := rows.Scan(&i.ID, &i.CompanyID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contactIDsOfCompany = `-- name: ContactIDsOfCompany :many
 SELECT id FROM contact WHERE company_id = $1 AND binned_at IS NULL ORDER BY id
 `

@@ -114,6 +114,16 @@ func (m *Module) PlacedOnJobs(ctx context.Context, tx pgx.Tx, jobIDs []string) (
 	return store.New(tx).PlacedApplicationIDsOnJobs(ctx, jobIDs)
 }
 
+// PlacedByJob returns the same applications, by id with their job.
+func (m *Module) PlacedByJob(ctx context.Context, tx pgx.Tx, jobIDs []string) (map[string]string, error) {
+	rows, err := store.New(tx).PlacedApplicationsByJob(ctx, jobIDs)
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.JobOrderID
+	}
+	return out, err
+}
+
 // OnJobOf is an application of a candidate, with its job.
 type OnJobOf struct {
 	OnJob

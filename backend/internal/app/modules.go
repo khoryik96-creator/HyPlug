@@ -265,7 +265,10 @@ func NewModules(d Deps) *Modules {
 	})
 	m.Bin = bin.New(d.Pool, binDeps(m, d.Files.Delete))
 	m.Documents.BinWith(m.Bin)
-	m.Folders = folders.New(d.Pool, folderUsers{m.Identity}, folderRecords{m.Candidates, m.Contacts, m.Companies, m.Leads})
+	records := folderRecords{m.Candidates, m.Contacts, m.Companies, m.Leads}
+	m.Folders = folders.New(d.Pool, folderUsers{m.Identity}, records)
+	m.Notes.ReachedBy(reached{records, m}) // the lists' Last contact (1.286.0)
+	m.Companies.UseDealings(dealings{m})   // and what they say beside a company
 	m.Leads.ForgetInFoldersWith(m.Folders) // a deleted lead leaves its folders (1.182.1)
 	// The lists show a folder's records.
 	m.Candidates.UseFolders(m.Folders.ItemsOf(folders.Candidates))

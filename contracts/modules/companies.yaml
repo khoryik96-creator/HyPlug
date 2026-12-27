@@ -314,6 +314,31 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/companies/facts:
+    post:
+      operationId: companyFacts
+      tags: [companies]
+      summary: What the lists say beside some companies
+      description: >
+        For each of these companies you may see: its open jobs, the people
+        placed there, the job ads it has out and its fee. What you may not
+        read is null.
+      x-permission: companies:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyFactsQuery' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyFactsList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/companies/duplicates:
     get:
       operationId: listCompanyDuplicates
@@ -888,6 +913,46 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/CompanyDocument' } }
+    CompanyFactsQuery:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { $ref: '#/components/schemas/CompanyId' }
+    CompanyFactsList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CompanyFacts' }
+    CompanyFacts:
+      type: object
+      required: [id, openJobs, placed, jobAds, fee]
+      properties:
+        id: { $ref: '#/components/schemas/CompanyId' }
+        openJobs:
+          type: object
+          nullable: true
+          description: Its jobs open or on hold here, and the titles of the two last changed; null without jobs:read.
+          required: [count, titles]
+          properties:
+            count: { type: integer, minimum: 0 }
+            titles: { type: array, maxItems: 2, items: { type: string } }
+        placed: { type: integer, minimum: 0, nullable: true, description: "The placements there that stand; null without placements:read." }
+        jobAds: { type: integer, minimum: 0, nullable: true, description: "The jobs it advertises now, by the job leads (a job on several sites counts once); null without leads:read." }
+        fee:
+          type: object
+          nullable: true
+          description: The lowest and highest fee of its terms, as percentages of a year's salary; null without terms.
+          required: [lowest, highest]
+          properties:
+            lowest: { $ref: '#/components/schemas/DecimalAmount' }
+            highest: { $ref: '#/components/schemas/DecimalAmount' }
     CompanyTermsTier:
       type: object
       additionalProperties: false

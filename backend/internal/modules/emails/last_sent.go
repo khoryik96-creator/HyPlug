@@ -30,3 +30,14 @@ func (m *Module) LastSentTo(ctx context.Context, tx pgx.Tx, addresses map[string
 	}
 	return out, err
 }
+
+// LastSentToContacts is the same for contacts: by the emails linked to them
+// (the lists' Last contact, 1.286.0).
+func (m *Module) LastSentToContacts(ctx context.Context, tx pgx.Tx, contactIDs []string) (map[string]time.Time, error) {
+	rows, err := store.New(tx).LastEmailedContacts(ctx, contactIDs)
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.ContactID] = r.At
+	}
+	return out, err
+}
