@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from "vitest";
 
-import { actorOf, describe } from "./activityText";
+import { actorOf, briefly, describe } from "./activityText";
 
 const entry = (action: string, changes: Record<string, unknown>) =>
   (({ id: "aud_1", action, at: "2026-11-12T04:00:00Z", actorName: "Aina", changes }));
@@ -103,5 +103,25 @@ group("the JobAdder archive in the timeline (1.196.0)", () => {
     expect(describe(entry("candidate.created", {}))).toBe("added this record");
     expect(describe(entry("candidate.joined", { by: "email", via: "jobadder", filled: ["phone"] })))
       .toBe("added their JobAdder record to this candidate (the same email), filling in phone");
+  });
+});
+
+group("what a CV changed in the timeline", () => {
+  const read = entry("candidate.updated_from_cv", {
+    documentId: "doc_01jbz6w0m0k8q9x2r3s4t5v6w7", location: { from: null, to: "Penang" }, skills: { from: ["SPC"], to: ["SPC", "Audits"] }, workHistory: { from: 0, to: 3 },
+  });
+
+  it("says it was their CV, never the document's id", () => {
+    expect(describe(read)).toBe("changed location from — to Penang; changed skills from SPC to SPC, Audits; changed work history from 0 to 3, read from their CV");
+    expect(describe(entry("candidate.updated_from_cv", { documentId: "doc_01jbz6w0m0k8q9x2r3s4t5v6w7" }))).toBe("updated_from_cv");
+  });
+
+  it("names only which details changed where there is little room", () => {
+    expect(briefly(read)).toBe("changed location, skills and work history, read from their CV");
+    expect(briefly(entry("candidate.updated", { currentTitle: { from: "Accountant", to: "Senior Accountant" } }))).toBe("changed current title");
+    expect(briefly(entry("candidate.owner_changed", { ownerId: { from: null, to: "usr_1" } }))).toBe("changed owner");
+    expect(briefly(entry("candidate.compensation_updated", { compensation: { changed: true, redacted: true } }))).toBe("changed the salary details");
+    expect(briefly(entry("note.created", {}))).toBeNull();
+    expect(briefly(entry("candidate.tagged", { tag: "night shifts" }))).toBe("tag: night shifts");
   });
 });

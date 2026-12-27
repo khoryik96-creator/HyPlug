@@ -37,8 +37,42 @@ export function actorOf(entry: ActivityEntry): string {
 const JOINED_VIA: Record<string, string> = { cv_import: "a CV import", careers: "an application", spreadsheet: "a spreadsheet row", add_candidate: "Add candidate", jobadder: "their JobAdder record" };
 const JOINED_BY: Record<string, string> = { email: "email", linkedin: "LinkedIn profile", phone: "phone and name" };
 
+type Entry = Pick<ActivityEntry, "action" | "changes">;
+
 /** What happened, in words; null for entries the timeline shows another way (notes). */
-export function describe(entry: Pick<ActivityEntry, "action" | "changes">): string | null {
+export function describe(entry: Entry): string | null {
+  const own = ownWords(entry);
+  if (own !== undefined) return own;
+  // Entries are written by many modules over time: any shape must read, never break the page.
+  const changes = changesOf(entry).map(([field, change]) => {
+    // The owner is kept by user id (*.owner_changed, and merges): an id means nothing to a reader.
+    if (field === "ownerId") return "changed the owner";
+    if (change === null || typeof change !== "object" || Array.isArray(change)) return `${fieldName(field)}: ${show(change)}`;
+    const c = change as { from?: unknown; to?: unknown; redacted?: boolean };
+    if (c.redacted) return `changed ${fieldName(field)}`;
+    if (!("from" in c) && !("to" in c)) return `changed ${fieldName(field)}`;
+    return `changed ${fieldName(field)} from ${show(c.from)} to ${show(c.to)}`;
+  });
+  return changes.length > 0 ? `${changes.join("; ")}${byCv(entry)}` : plainly(entry);
+}
+
+/** The same where there is little room (beside a CV): which details changed, not from what to what. */
+export function briefly(entry: Entry): string | null {
+  const own = ownWords(entry);
+  if (own !== undefined) return own;
+  const named = changesOf(entry).flatMap(([field, change]) => (change !== null && typeof change === "object" && !Array.isArray(change) ? [field === "ownerId" ? "owner" : fieldName(field)] : []));
+  if (named.length === 0) return describe(entry);
+  const last = named.pop() ?? "";
+  return `changed ${named.length > 0 ? `${named.join(", ")} and ${last}` : last}${byCv(entry)}`;
+}
+
+/** The details changed. Which document they were read from is only an id, which means nothing to a reader. */
+const changesOf = (entry: Entry) => Object.entries(entry.changes).filter(([field]) => field !== "documentId");
+const byCv = (entry: Entry) => (entry.action === "candidate.updated_from_cv" ? ", read from their CV" : "");
+const plainly = ({ action }: Entry) => action.split(".")[1] ?? action;
+
+/** The entries with words of their own; undefined for the others. */
+function ownWords(entry: Entry): string | null | undefined {
   const [, verb] = entry.action.split(".");
   switch (entry.action) {
     case "candidate.screened": {
@@ -178,17 +212,5 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
         ? "could not read their LinkedIn profile"
         : `read their LinkedIn profile${"linkedinUrl" in entry.changes ? " and added their LinkedIn address" : ""}`;
   }
-  if (verb === "created") return "added this record";
-  // Entries are written by many modules over time: any shape must read, never break the page.
-  const changes = Object.entries(entry.changes)
-    .map(([field, change]) => {
-      // The owner is kept by user id (*.owner_changed, and merges): an id means nothing to a reader.
-      if (field === "ownerId") return "changed the owner";
-      if (change === null || typeof change !== "object" || Array.isArray(change)) return `${fieldName(field)}: ${show(change)}`;
-      const c = change as { from?: unknown; to?: unknown; redacted?: boolean };
-      if (c.redacted) return `changed ${fieldName(field)}`;
-      if (!("from" in c) && !("to" in c)) return `changed ${fieldName(field)}`;
-      return `changed ${fieldName(field)} from ${show(c.from)} to ${show(c.to)}`;
-    });
-  return changes.length > 0 ? changes.join("; ") : verb ?? entry.action;
+  return verb === "created" ? "added this record" : undefined;
 }

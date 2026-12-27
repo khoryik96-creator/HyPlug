@@ -101,9 +101,9 @@ function useNextCv(candidateId: string | undefined, now: boolean) {
     const wanted = { still: true };
     void (async () => {
       const { queryKey, queryFn } = cvListQuery(candidateId);
-      const list = await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 60_000 });
+      const list = await queryClient.query({ queryKey, queryFn, staleTime: 60_000 });
       const { enabled, ...file } = cvFileQuery(latestCv(list));
-      if (wanted.still && enabled) await queryClient.prefetchQuery(file);
+      if (wanted.still && enabled) await queryClient.query(file);
     })().catch(() => undefined); // only ahead of time: opened, it is asked for again
     return () => { wanted.still = false; };
   }, [candidateId, now, queryClient]);

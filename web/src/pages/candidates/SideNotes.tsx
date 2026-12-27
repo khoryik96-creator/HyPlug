@@ -13,6 +13,7 @@ import { CallReader, CallRow, NoteReader, NoteRow } from "../../components/Timel
 import { myUserId } from "../../components/AttendeePicker";
 import { useCandidateCalls } from "../../components/useCandidateCalls";
 import { useNotesOf } from "../../components/useNotesOf";
+import "../../components/activity.css";
 
 export function SideNotes({ candidateId, permissions }: { candidateId: string; permissions: Permission[] }) {
   const [me] = useState(myUserId);

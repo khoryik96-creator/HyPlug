@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { loadApplications } from "../../api/applications";
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { activityKey, candidateApplicationsKey, stageMovesKey } from "../../api/keys";
-import { actorOf, describe } from "../../components/activityText";
+import { actorOf, briefly } from "../../components/activityText";
 import { stageName, useStageCategories } from "../../components/stages/categories";
 import { liveApplications } from "../../components/whereNowRules";
 
@@ -47,7 +47,7 @@ export function useHappened(candidateId: string, permissions: readonly Permissio
   const cats = useStageCategories(canMoves).data?.items;
   const items: Happened[] = [
     ...(changes.data?.items ?? []).flatMap((a) => {
-      const what = describe(a);
+      const what = briefly(a);
       return what ? [{ key: a.id, at: a.at, who: actorOf(a), what }] : [];
     }),
     ...(moves.data?.items ?? []).map((m) => {

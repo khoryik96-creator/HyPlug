@@ -79,10 +79,10 @@ export function CvBrowser({ search, permissions, canAddToJob, head, chosenBar, a
   const place = hits.length === 0 ? "Nobody" : `${String(person.at + 1)} of ${String(hits.length)}${search.hasMore ? "+" : ""}`;
   const go = (
     <>
-      <button type="button" className="cvs-go" disabled={person.at === 0} onClick={() => { step(-1); }}><Chevron back />Previous</button>
+      <button type="button" className="cvs-go" disabled={person.at === 0} onClick={() => { step(-1); }}><Chevron back /><span>Previous</span></button>
       <span className="cvs-place" role="status">{place}</span>
       <button type="button" className="cvs-go" disabled={person.ends || person.loading} onClick={() => { step(1); }}>
-        {person.loading ? "Loading…" : person.loads ? "Load more" : "Next"}<Chevron />
+        <span>{person.loading ? "Loading…" : person.loads ? "Load more" : "Next"}</span><Chevron />
       </button>
     </>
   );

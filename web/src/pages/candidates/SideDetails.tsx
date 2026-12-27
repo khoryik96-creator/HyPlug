@@ -42,9 +42,11 @@ function Facts({ c }: { c: Summary }) {
   const rates = useExchangeRates(!c.salaryRestricted && wantsRates(cur?.currency, exp?.currency));
   // A month is what is meant when nothing is said.
   const per = ([, period]: [string, string], pay: { period: string }) => (pay.period === "month" ? null : period);
-  const country = c.residenceCountry ? regionName(c.residenceCountry) ?? c.residenceCountry : null;
-  const place = c.location ?? country;
-  const pass = c.workAuthorizationStatus ? waColumnLabel(workAuth(c)) : null;
+  // The town in large, the rest under it: "Penang", "Malaysia · Local".
+  const country = c.residenceCountry ? regionName(c.residenceCountry) ?? c.residenceCountry : "";
+  const [town = "", ...rest] = (c.location ?? country).split(",").map((part) => part.trim()).filter(Boolean);
+  if (country && ![town, ...rest].some((part) => part.toLowerCase() === country.toLowerCase())) rest.push(country);
+  const pass = c.workAuthorizationStatus ? waColumnLabel(workAuth(c)) : "";
   return (
     <dl className="cvs-facts">
       {c.salaryRestricted ? <><Fact label="Earns now">Restricted</Fact><Fact label="Wants">Restricted</Fact></> : <>
@@ -54,7 +56,7 @@ function Facts({ c }: { c: Summary }) {
           {exp ? rangeText(exp)[0] : "Not known"}</Fact>
       </>}
       <Fact label="Can start" more={!notice ? "Ask them" : notice.value === 0 ? "No notice" : "Notice"}>{!notice ? "Not known" : notice.value === 0 ? "Now" : formatNotice(notice)}</Fact>
-      <Fact label="Lives in" more={[place && country && !place.toLowerCase().includes(country.toLowerCase()) ? country : null, pass].filter(Boolean).join(" · ")}>{place ?? "Not known"}</Fact>
+      <Fact label="Lives in" more={[rest.join(", "), pass].filter(Boolean).join(" · ")}>{town || "Not known"}</Fact>
     </dl>
   );
 }

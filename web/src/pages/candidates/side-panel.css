@@ -48,8 +48,14 @@
 .cvs-notes { list-style: none; margin: 0; padding: 0; }
 .cvs-notes .activity-row { padding: 9px 8px; border-radius: 8px; }
 .cvs-notes > li:not(.cvs-note-open) + li:not(.cvs-note-open) { border-top: 1px solid #ece7f7; }
-.cvs-note-open .activity-reader { padding: 8px 10px 14px; border: 0; border-left: 3px solid var(--accent); border-radius: 0; }
-.cvs-note-open .activity-reader-head { gap: 6px 10px; }
+/* Opened, a note's row is its heading, and what is under it goes on from there. */
+.cvs-notes .activity-row[aria-pressed="true"] { border-radius: 8px 8px 0 0; }
+.cvs-notes .activity-row[aria-pressed="true"] .activity-preview { display: none; }
+.cvs-notes .activity-row[aria-pressed="true"] .activity-row-top { min-height: 28px; align-items: center; }
+.cvs-note-open .activity-reader { padding: 8px 10px 14px 10px; border: 0; border-left: 3px solid var(--accent); border-radius: 0 0 8px 8px; background: #faf9fe; }
+.cvs-note-open .activity-reader-head { gap: 4px 10px; }
+.cvs-note-open .activity-reader-head > :is(.activity-icon, .activity-kind) { display: none; }
+.cvs-note-open .activity-reader-when { margin: 2px 0 8px; }
 
 /* One line that grows once used (NoteForm's compact look). */
 .cvs-note-boxes { flex: none; padding: 10px 12px 12px; border-top: 1px solid #ece7f7; background: #fff; }
