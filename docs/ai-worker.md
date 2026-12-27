@@ -933,6 +933,8 @@ process of its own with one thread. On a laptop nothing changes
   once every child asks for work, and says who reads: `parakeet`, `off`
   (turned off, or a lighter Whisper model without it) or `whisper` (it read the known
   clip wrong here). With the last two the children hand every recording on.
+  A check that does not finish, or models that read right but cannot be loaded
+  (no memory just then), end the program: Docker starts it again, and it tries again.
 - **The AI worker beside it** (`HP_AI_SPEECH=apart`) does not load the fast
   reader and keeps Whisper's slots only. They also read what nobody has
   taken for 45 seconds (`job_claim_waiting`), should the program be away. While
