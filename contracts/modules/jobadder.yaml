@@ -7,8 +7,8 @@ x-module:
     on the server, reads MigratorX's export (its manifest ZIP and object
     parts, checked the way MigratorX checks them) and keeps each candidate
     exactly as extracted: their fields as JobAdder sent them, their notes,
-    their files (in the file store, checked for viruses as uploads are), and
-    the fields that hold pay in their own table, shown only with
+    their files (in the file store, checked for viruses as uploads are), the
+    jobs they were on, and the fields that hold pay in their own table, shown only with
     candidates.compensation:read. Nothing is cleaned, renamed, merged or
     worked out by AI on the way in, and imported dates fire no emails,
     automations, reminders or invoices. It can run again: keyed by
@@ -175,7 +175,7 @@ paths:
         Their fields as JobAdder sent them; the fields that hold pay only
         with candidates.compensation:read (compensationRestricted says when
         they are left out); their notes with notes:read; their files with
-        documents:read.
+        documents:read; the jobs they were on with pipeline:read.
       x-permission: candidates:read
       responses:
         '200':
@@ -1212,11 +1212,26 @@ components:
         kind: { type: string, nullable: true, description: "Its type in JobAdder (Resume, CoverLetter, ...), as written." }
         noteId: { nullable: true, allOf: [{ $ref: '#/components/schemas/JobadderNoteId' }], description: "The note it was attached to; null for the person's own file." }
         importedAt: { type: string, format: date-time }
+    JobadderApplication:
+      type: object
+      required: [id, jobadderId, jobTitle, company, jobReference, status, source, addedAt, updatedAt, jobId, onJob]
+      properties:
+        id: { type: string }
+        jobadderId: { type: string }
+        jobTitle: { type: string, nullable: true }
+        company: { type: string, nullable: true, description: "The client, as JobAdder names it." }
+        jobReference: { type: string, nullable: true }
+        status: { type: string, nullable: true, description: "How far they got, in JobAdder's words." }
+        source: { type: string, nullable: true, description: "Where it came from, as written." }
+        addedAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true, description: "Last changed in JobAdder." }
+        jobId: { type: string, nullable: true, description: "The job in HyPlug, once it is live." }
+        onJob: { type: boolean, description: "They were put on that job in HyPlug (or were on it already)." }
     JobadderPerson:
       type: object
       required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt, fields, record,
-        compensation, compensationRestricted, notes, notesRestricted, files, filesRestricted, candidateId, broughtAt, importedAt,
-        inHyplug, alsoInJobadder]
+        compensation, compensationRestricted, notes, notesRestricted, files, filesRestricted, applications, applicationsRestricted,
+        candidateId, broughtAt, importedAt, inHyplug, alsoInJobadder]
       properties:
         id: { $ref: '#/components/schemas/JobadderPersonId' }
         jobadderId: { type: string }
@@ -1245,6 +1260,11 @@ components:
           type: array
           items: { $ref: '#/components/schemas/JobadderFile' }
         filesRestricted: { type: boolean, description: "The user may not read files: none are given." }
+        applications:
+          type: array
+          description: "The jobs JobAdder had them on, the one added last first (1.285.0)."
+          items: { $ref: '#/components/schemas/JobadderApplication' }
+        applicationsRestricted: { type: boolean, description: "The user may not read who is on which job: none are given." }
         candidateId: { nullable: true, allOf: [{ $ref: '#/components/schemas/CandidateId' }], description: "The live candidate once brought into HyPlug." }
         broughtAt: { type: string, format: date-time, nullable: true }
         importedAt: { type: string, format: date-time }
@@ -1426,7 +1446,7 @@ components:
         next: { type: string, nullable: true, description: "after for the next page (null: no more)." }
     JobadderBrought:
       type: object
-      required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft, alsoBrought]
+      required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft, alsoBrought, applications]
       properties:
         candidateId: { $ref: '#/components/schemas/CandidateId' }
         joined: { type: boolean, description: "They were here already: joined, not made." }
@@ -1439,6 +1459,7 @@ components:
         filesAdded: { type: integer }
         filesLeft: { type: integer, description: "Files that stayed on the archive page (the profile had no room for the older ones, or HyPlug does not take the kind)." }
         alsoBrought: { type: integer, description: "Their other JobAdder records brought in with them (their notes and files too), as the same candidate." }
+        applications: { type: integer, description: "The live jobs JobAdder had them on: they are on them now, as far as they got there." }
 
     # --- The archive's CV check (1.206.0) ---
     JobadderCvField:

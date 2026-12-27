@@ -5,6 +5,7 @@ package pipeline
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -73,9 +74,18 @@ func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.T
 
 // AtStages returns the applications now at any of stages (at most 5,000),
 // with their job, candidate, category and version, in the caller's
-// transaction.
+// transaction. Those that stand as JobAdder had them only on open jobs, and
+// not once placed: old ones are done with, and a fee was invoiced there.
 func (m *Module) AtStages(ctx context.Context, tx pgx.Tx, stages []string) ([]Brief, error) {
-	rows, err := store.New(tx).ApplicationsAtStages(ctx, stages)
+	open, err := m.service.jobs.OpenJobs(ctx, tx, math.MaxInt32, nil)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(open))
+	for i, j := range open {
+		ids[i] = j.ID
+	}
+	rows, err := store.New(tx).ApplicationsAtStages(ctx, store.ApplicationsAtStagesParams{Stages: stages, OpenJobs: ids})
 	if err != nil {
 		return nil, err
 	}

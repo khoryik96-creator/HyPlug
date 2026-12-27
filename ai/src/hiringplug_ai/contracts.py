@@ -7502,6 +7502,20 @@ class JobadderFile(BaseModel):
     importedAt: AwareDatetime
 
 
+class JobadderApplication(BaseModel):
+    id: str
+    jobadderId: str
+    jobTitle: Annotated[str | None, Field(...)]
+    company: Annotated[str | None, Field(description="The client, as JobAdder names it.")]
+    jobReference: Annotated[str | None, Field(...)]
+    status: Annotated[str | None, Field(description="How far they got, in JobAdder's words.")]
+    source: Annotated[str | None, Field(description="Where it came from, as written.")]
+    addedAt: Annotated[AwareDatetime | None, Field(...)]
+    updatedAt: Annotated[AwareDatetime | None, Field(description="Last changed in JobAdder.")]
+    jobId: Annotated[str | None, Field(description="The job in HyPlug, once it is live.")]
+    onJob: Annotated[bool, Field(description="They were put on that job in HyPlug (or were on it already).")]
+
+
 class JobadderPerson(BaseModel):
     id: JobadderPersonId
     jobadderId: str
@@ -7529,6 +7543,13 @@ class JobadderPerson(BaseModel):
     notesRestricted: Annotated[bool, Field(description="The user may not read notes: none are given.")]
     files: list[JobadderFile]
     filesRestricted: Annotated[bool, Field(description="The user may not read files: none are given.")]
+    applications: Annotated[
+        list[JobadderApplication],
+        Field(description="The jobs JobAdder had them on, the one added last first (1.285.0)."),
+    ]
+    applicationsRestricted: Annotated[
+        bool, Field(description="The user may not read who is on which job: none are given.")
+    ]
     candidateId: Annotated[
         CandidateId | None, Field(description="The live candidate once brought into HyPlug.")
     ]
@@ -7782,6 +7803,12 @@ class JobadderBrought(BaseModel):
         int,
         Field(
             description="Their other JobAdder records brought in with them (their notes and files too), as the same candidate."
+        ),
+    ]
+    applications: Annotated[
+        int,
+        Field(
+            description="The live jobs JobAdder had them on: they are on them now, as far as they got there."
         ),
     ]
 

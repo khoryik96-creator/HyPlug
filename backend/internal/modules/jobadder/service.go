@@ -53,18 +53,22 @@ type Detail struct {
 	NotesRestricted        bool
 	Files                  []store.JobadderPersonFilesRow
 	FilesRestricted        bool
+	Applications           []store.JobadderPersonApplicationsRow
+	ApplicationsRestricted bool
 	InHyPlug               *Match  // who they already are in HyPlug (nil once brought in, or no one)
 	Alike                  []Alike // their other JobAdder records
 }
 
 // Get is an archive person's page: their fields as extracted, their pay
 // (only with candidates.compensation:read; the database refuses it to
-// anyone else too), notes (notes:read) and files (documents:read).
+// anyone else too), notes (notes:read), files (documents:read) and the jobs
+// they were on (pipeline:read).
 func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Detail, error) {
 	d := Detail{
 		CompensationRestricted: !p.Can(api.PermissionCandidatesCompensationRead),
 		NotesRestricted:        !p.Can(api.PermissionNotesRead),
 		FilesRestricted:        !p.Can(api.PermissionDocumentsRead),
+		ApplicationsRestricted: !p.Can(api.PermissionPipelineRead),
 	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -110,6 +114,10 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Detail
 			if d.Files, err = q.JobadderPersonFiles(ctx, id); err != nil {
 				return err
 			}
+		}
+		if !d.ApplicationsRestricted {
+			d.Applications, err = q.JobadderPersonApplications(ctx, row.JobadderID)
+			return err
 		}
 		return nil
 	})

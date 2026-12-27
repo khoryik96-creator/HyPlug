@@ -15,7 +15,8 @@ SELECT * FROM application WHERE id = @id;
 
 -- Optimistic concurrency: no row returned = stale version (or not found).
 -- stage_changed_at: now, or when it entered the stage it is put back at (a
--- client's answer taken back).
+-- client's answer taken back). One that stood as JobAdder had it is HyPlug's
+-- own from here on.
 -- name: MoveApplication :one
 UPDATE application SET
   stage = @stage,
@@ -24,6 +25,7 @@ UPDATE application SET
   reason = sqlc.narg(reason),
   reason_note = sqlc.narg(reason_note),
   stage_changed_at = coalesce(sqlc.narg(stage_changed_at)::timestamptz, now()),
+  as_in_jobadder = NULL,
   version = version + 1,
   updated_at = now()
 WHERE id = @id AND version = @expected_version
@@ -60,12 +62,14 @@ SELECT job_order_id, stage, count(*)::integer AS n
 FROM application WHERE job_order_id = ANY(@job_ids::text[])
 GROUP BY job_order_id, stage;
 
--- Longest in one open stage (offer and earlier), past the cutoff.
+-- Longest in one open stage (offer and earlier), past the cutoff. Those that
+-- stand as JobAdder had them wait for no one here (nor in the other lists of
+-- who waits, below).
 -- name: StuckApplications :many
 SELECT * FROM application
 WHERE job_order_id = ANY(@job_ids::text[])
   AND stage IN ('applied', 'screening', 'submitted', 'interview', 'offer')
-  AND stage_changed_at < now() - make_interval(days => @stuck_days::integer)
+  AND stage_changed_at < now() - make_interval(days => @stuck_days::integer) AND as_in_jobadder IS NULL
 ORDER BY stage_changed_at LIMIT 10;
 
 -- scoped: only the applications on job_ids (some people's jobs).
@@ -180,7 +184,7 @@ WHERE a.job_order_id = ANY(@job_order_ids::text[])
 -- name: JobActivity :many
 SELECT job_order_id, stage, max(stage_changed_at)::timestamptz AS last_moved,
   count(*) FILTER (WHERE stage IN ('applied', 'screening', 'submitted', 'interview', 'offer')
-                     AND stage_changed_at < now() - interval '7 days')::integer AS waiting
+                     AND stage_changed_at < now() - interval '7 days' AND as_in_jobadder IS NULL)::integer AS waiting
 FROM application WHERE job_order_id = ANY(@job_ids::text[])
 GROUP BY job_order_id, stage;
 
@@ -263,15 +267,16 @@ DELETE FROM job_stage_plan WHERE job_order_id = @job_order_id AND version = @exp
 
 -- name: PipelineColumnCounts :many
 SELECT stage, step, count(*)::int AS n,
-  count(*) FILTER (WHERE stage <> 'placed' AND stage_changed_at <= now() - interval '7 days')::int AS waiting
+  count(*) FILTER (WHERE stage <> 'placed' AND stage_changed_at <= now() - interval '7 days' AND as_in_jobadder IS NULL)::int AS waiting
 FROM application WHERE job_order_id = @job_order_id
 GROUP BY stage, step;
 
 -- People who applied (a careers page, a job board, a referral: not added by
--- a recruiter) to these jobs since a time, newest first (notifications).
+-- a recruiter) to these jobs since a time, newest first (notifications). Not
+-- those who applied in JobAdder.
 -- name: ApplicantsSince :many
 SELECT id, created_at FROM application
-WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND created_at > @since
+WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND created_at > @since AND as_in_jobadder IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 50;
 
@@ -298,9 +303,14 @@ WHERE c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS
 ORDER BY c.changed_at, c.id
 LIMIT 200000;
 
--- Applications now at some stages (reports: the revenue forecast).
+-- Applications now at some stages (reports: the revenue forecast). Of those
+-- that stand as JobAdder had them, only the ones going on now: on open_jobs,
+-- and not placed yet (its fee was invoiced there).
 -- name: ApplicationsAtStages :many
-SELECT * FROM application WHERE stage = ANY(@stages::text[]) ORDER BY id LIMIT 5000;
+SELECT * FROM application
+WHERE stage = ANY(@stages::text[])
+  AND (as_in_jobadder IS NULL OR (stage <> 'placed' AND job_order_id = ANY(@open_jobs::text[])))
+ORDER BY id LIMIT 5000;
 
 -- Stage categories (empty: the standard ones), in order.
 -- name: ListStageCategories :many
@@ -350,7 +360,7 @@ SELECT id, candidate_id, job_order_id AS job_id FROM application WHERE id = ANY(
 -- and is still at applied, newest first.
 -- name: TodayApplicants :many
 SELECT * FROM application
-WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > @since
+WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > @since AND as_in_jobadder IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 50;
 
@@ -358,7 +368,7 @@ LIMIT 50;
 -- then (e.g. at submitted for 7 days), longest first.
 -- name: TodayAtStage :many
 SELECT * FROM application
-WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before
+WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before AND as_in_jobadder IS NULL
 ORDER BY stage_changed_at, id
 LIMIT 200;
 

@@ -78,7 +78,7 @@ sql:
         <<: *go
         out: internal/modules/jobs/internal/store
   - <<: *module
-    queries: db/queries/pipeline.sql
+    queries: [db/queries/pipeline.sql, db/queries/pipeline_imported.sql]
     gen:
       go:
         <<: *go
@@ -361,7 +361,7 @@ sql:
         <<: *go
         out: internal/modules/today/internal/store
   - <<: *module
-    queries: [db/queries/jobadder.sql, db/queries/jobadder_holding.sql, db/queries/jobadder_cv.sql, db/queries/jobadder_health.sql, db/queries/jobadder_transfer.sql, db/queries/jobadder_waiting.sql, db/queries/jobadder_waiting_edit.sql, db/queries/jobadder_bring_all.sql, db/queries/jobadder_companies.sql, db/queries/jobadder_later.sql]
+    queries: [db/queries/jobadder.sql, db/queries/jobadder_holding.sql, db/queries/jobadder_cv.sql, db/queries/jobadder_health.sql, db/queries/jobadder_transfer.sql, db/queries/jobadder_waiting.sql, db/queries/jobadder_waiting_edit.sql, db/queries/jobadder_bring_all.sql, db/queries/jobadder_companies.sql, db/queries/jobadder_later.sql, db/queries/jobadder_applications.sql]
     gen:
       go:
         <<: *go

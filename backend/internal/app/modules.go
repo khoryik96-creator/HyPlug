@@ -319,7 +319,7 @@ func NewModules(d Deps) *Modules {
 	m.Leads.WhenPitched(m.Today.Pitched)                                                      // ... and each candidate pitched (1.283.0)
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents, m.Bin},
-		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},
+		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements}, Applications: jobadderApplications{m.Pipeline},
 		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)
 		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.15)

@@ -1,7 +1,7 @@
 package jobadder
 
 // A candidate deleted for good (the Bin) takes the archive's record of them
-// along: their fields, pay, files and the notes about no one else go, and
+// along: their fields, pay, applications, files and the notes about no one else go, and
 // the row stays emptied, keyed by their JobAdder id, so that running the
 // import again leaves them out instead of bringing them back. That is so of
 // the people brought in as them, and (1.262.0) of those still in the archive
@@ -43,7 +43,7 @@ func (m *Module) ForgetCandidate(ctx context.Context, tx pgx.Tx, candidateID str
 		}
 		for _, step := range []func(context.Context, []string) error{
 			q.DeleteJobadderNotesOnlyAbout, q.UnlinkJobadderNotePeople, q.DeleteJobadderFilesOfPeople,
-			q.DeleteJobadderCompensations, q.DeleteJobadderCvFixesOfPeople, q.EraseJobadderPeople,
+			q.DeleteJobadderCompensations, q.DeleteJobadderCvFixesOfPeople, q.DeleteJobadderApplicationsOf, q.EraseJobadderPeople,
 		} {
 			if err := step(ctx, ids); err != nil {
 				return err

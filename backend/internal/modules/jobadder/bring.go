@@ -5,7 +5,8 @@ package jobadder
 // filled), with their notes as notes and their résumés as CVs, in one
 // transaction; the archive row then points at the candidate, and so do their
 // other JobAdder records (bring_group.go). What else HyPlug has a place for
-// comes along too: their work status, IT skills and salary (domain_extras.go).
+// comes along too: their work status, IT skills and salary (domain_extras.go),
+// and their applications to jobs that are live (import_applications.go).
 // Pay it cannot hold as written (one per week, say) stays on the
 // archive, as do files HyPlug does not take as CVs and files of their notes.
 // Nothing brought in fires an email, an automation, a reminder
@@ -28,6 +29,7 @@ type Outcome struct {
 	NotesAdded, FilesAdded, FilesLeft int
 	ResumesLeft                       int // of FilesLeft, their résumés
 	AlsoBrought                       int // their other JobAdder records, brought in with them
+	Applications                      int // the live jobs JobAdder had them on: they are on them now
 }
 
 // Bring brings an archive person into HyPlug.
@@ -76,6 +78,12 @@ func (s *Service) bring(ctx context.Context, p authz.Principal, id string, how b
 			return err
 		}
 		if err := s.setBrought(ctx, tx, p, records, &out); err != nil {
+			return err
+		}
+		if err := database.AsSystem(ctx, tx, p.TenantID, func() (err error) { // on their jobs, whatever p may see of those
+			out.Applications, err = s.putApplications(ctx, tx, out.CandidateID)
+			return err
+		}); err != nil {
 			return err
 		}
 		if how.done != nil {

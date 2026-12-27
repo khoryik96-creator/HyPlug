@@ -135,9 +135,12 @@ DELETE FROM jobadder_file WHERE person_id = ANY(@person_ids::text[]);
 DELETE FROM jobadder_person WHERE id = ANY(@person_ids::text[]);
 
 -- Companies, contacts, jobs and placements not made live (held, in
--- HyPlug's Bin, with no company, job or start date).
+-- HyPlug's Bin, with no company, job or start date), and the applications
+-- of those cleared before them (of someone brought in they stay, on their page).
 -- name: ClearJobadderRecords :many
-WITH gone AS (DELETE FROM jobadder_record WHERE target_id IS NULL RETURNING entity)
+WITH gone AS (DELETE FROM jobadder_record r WHERE r.target_id IS NULL
+  AND (r.entity <> 'applications' OR NOT EXISTS (SELECT 1 FROM jobadder_person p WHERE p.jobadder_id = r.person_ref))
+  RETURNING r.entity)
 SELECT entity, count(*)::int AS removed FROM gone GROUP BY entity;
 
 -- name: ClearJobadderInvoices :execrows

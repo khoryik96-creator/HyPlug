@@ -197,6 +197,88 @@ func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Plac
 	return out, gone, nil
 }
 
+// importedOn are the imported placements that stand of some applications,
+// by application: the one on its job whose archive person is its candidate
+// now (applications come over from JobAdder on their own, 1.285.0).
+func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]store.Placement, error) {
+	if len(applicationIDs) == 0 || s.archive == nil {
+		return nil, nil
+	}
+	apps, err := s.applications.Briefs(ctx, tx, applicationIDs)
+	if err != nil {
+		return nil, err
+	}
+	type place struct{ job, candidate string }
+	of, jobIDs := make(map[place]string, len(apps)), make([]string, 0, len(apps))
+	for id, a := range apps {
+		of[place{a.JobID, a.CandidateID}] = id
+		jobIDs = append(jobIDs, a.JobID)
+	}
+	rows, err := store.New(tx).ImportedPlacementsStanding(ctx, jobIDs)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = *r.JobadderPersonID
+	}
+	people, err := s.archive.People(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]store.Placement{}
+	for _, r := range rows {
+		if c := people[*r.JobadderPersonID].CandidateID; c != nil {
+			if id, ok := of[place{*r.JobOrderID, *c}]; ok && out[id].ID == "" {
+				out[id] = r
+			}
+		}
+	}
+	return out, nil
+}
+
+// importedAnyway is importedOn whatever the user may see: row-level security
+// shows imported placements only to roles that see every candidate.
+func (s *Service) importedAnyway(ctx context.Context, tx pgx.Tx, applicationIDs []string) (out map[string]store.Placement, err error) {
+	if len(applicationIDs) == 0 {
+		return nil, nil
+	}
+	tenantID, err := store.New(tx).CurrentTenant(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = database.AsSystem(ctx, tx, tenantID, func() (err error) {
+		out, err = s.importedOn(ctx, tx, applicationIDs)
+		return err
+	})
+	return out, err
+}
+
+// notInJobAdder refuses a placement for an application JobAdder has one of:
+// that one stands, and its fee is counted.
+func (s *Service) notInJobAdder(ctx context.Context, tx pgx.Tx, applicationID string) error {
+	there, err := s.importedAnyway(ctx, tx, []string{applicationID})
+	if err == nil && len(there) > 0 {
+		return notAllowed("This placement came over from JobAdder already, with its fee: it is on the Placements page.")
+	}
+	return err
+}
+
+// Recorded reports which of some applications have their placement recorded
+// already, here or in JobAdder (its fee is counted), in the caller's
+// transaction (the revenue forecast).
+func (m *Module) Recorded(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]bool, error) {
+	out, err := m.OnApplications(ctx, tx, applicationIDs)
+	if err != nil {
+		return nil, err
+	}
+	imported, err := m.service.importedAnyway(ctx, tx, applicationIDs)
+	for id := range imported {
+		out[id] = true
+	}
+	return out, err
+}
+
 // importedFeeLines are the fees of the imported placements on some jobs (a
 // client's) that stood, from a day on (or all).
 func importedFeeLines(ctx context.Context, q *store.Queries, jobIDs []string, from, to *time.Time) ([]FeeLine, error) {

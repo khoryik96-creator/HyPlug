@@ -116,6 +116,7 @@ type ImportCounts struct {
 		AmountsUnread             int // not added to the totals (not an amount as written)
 		Held                      int // of a job held in the archive: on it once released
 	}
+	Applications ApplicationCounts // JobAdder's job applications (import_applications.go)
 	// Years are the export's jobs (by when made), placements (by start) and
 	// invoices (by date) per year, with the fees and invoiced amounts: only
 	// the command prints them; they are never logged, kept or audited.
@@ -265,7 +266,7 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (ImportCounts,
 
 // steps writes the archive's people, notes and files, gives what is new to
 // those in HyPlug already, then writes the companies, contacts, jobs,
-// placements and invoices.
+// placements, invoices and job applications.
 func (im *importer) steps(ctx context.Context) error {
 	for _, step := range []struct {
 		what string
@@ -273,7 +274,8 @@ func (im *importer) steps(ctx context.Context) error {
 	}{{"people", im.people}, {"notes", im.notes}, {"files", im.filesThenPeopleIn},
 		{"new notes and CVs of people in HyPlug already", im.later}, {"companies", im.companies},
 		{"companies' files", im.companyFiles}, {"companies' details", im.companyDetails}, {"contacts", im.contacts},
-		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices}} {
+		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices},
+		{"job applications", im.applications}, {"applications of people in HyPlug onto their jobs", im.putApplications}} {
 		im.say("Importing %s…", step.what)
 		if err := step.run(ctx); err != nil {
 			return err
@@ -387,6 +389,9 @@ func countsSummary(c ImportCounts) map[string]any {
 			"held": c.Placements.Held, "leftOut": c.Placements.LeftOut, "leftOutWith": c.Placements.LeftOutWith},
 		"invoices": map[string]int{"added": c.Invoices.Added, "updated": c.Invoices.Updated, "unchanged": c.Invoices.Unchanged,
 			"noJob": c.Invoices.NoJob, "inBin": c.Invoices.InBin, "held": c.Invoices.Held},
+		"applications": map[string]int{"added": c.Applications.Added, "updated": c.Applications.Updated, "unchanged": c.Applications.Unchanged,
+			"noPerson": c.Applications.NoPerson, "noJob": c.Applications.NoJob, "put": c.Applications.Put, "moved": c.Applications.Moved,
+			"held": c.Applications.Held, "failed": c.Applications.Failed},
 	}
 }
 

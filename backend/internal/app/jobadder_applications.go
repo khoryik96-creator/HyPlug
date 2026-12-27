@@ -1,0 +1,31 @@
+package app
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
+)
+
+// jobadderApplications puts people on jobs as JobAdder had them (1.285.0),
+// in the pipeline module, under JobAdder's own steps.
+type jobadderApplications struct{ p *pipeline.Module }
+
+func (j jobadderApplications) Put(ctx context.Context, tx pgx.Tx, in jobadder.ApplicationIn) (string, bool, error) {
+	from := pipeline.ImportedSteps{Name: jobadder.StepsName}
+	for _, s := range jobadder.ApplicationSteps() {
+		from.Steps = append(from.Steps, pipeline.ImportedStep{Label: s.Label, Stage: s.Stage, Category: s.Round})
+	}
+	return j.p.ImportApplication(ctx, tx, importedApplication(in), from)
+}
+
+func (j jobadderApplications) Move(ctx context.Context, tx pgx.Tx, id string, in jobadder.ApplicationIn) (bool, error) {
+	return j.p.MoveImported(ctx, tx, id, importedApplication(in))
+}
+
+func importedApplication(in jobadder.ApplicationIn) pipeline.ImportedApplication {
+	return pipeline.ImportedApplication{JobID: in.JobID, CandidateID: in.CandidateID, Stage: in.Stage, Step: in.Step, Note: in.Note,
+		Channel: in.Channel, AddedAt: in.AddedAt, StageAt: in.StageAt}
+}

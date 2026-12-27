@@ -75,6 +75,7 @@ func (h *HTTP) GetJobadderPerson(ctx context.Context, req api.GetJobadderPersonR
 		CompensationRestricted: d.CompensationRestricted, NotesRestricted: d.NotesRestricted, FilesRestricted: d.FilesRestricted,
 		Notes: make([]api.JobadderNote, len(d.Notes)), Files: make([]api.JobadderFile, len(d.Files)),
 		CandidateId: orNull(r.CandidateID), BroughtAt: orNull(r.BroughtAt), ImportedAt: r.ImportedAt,
+		Applications: make([]api.JobadderApplication, len(d.Applications)), ApplicationsRestricted: d.ApplicationsRestricted,
 		InHyplug: matchToAPI(d.InHyPlug), AlsoInJobadder: make([]api.JobadderAlike, len(d.Alike))}
 	for i, a := range d.Alike {
 		out.AlsoInJobadder[i] = api.JobadderAlike{Id: a.ID, JobadderId: a.JobadderID, FullName: a.FullName, By: api.JobadderAlikeBy(a.By),
@@ -96,6 +97,12 @@ func (h *HTTP) GetJobadderPerson(ctx context.Context, req api.GetJobadderPersonR
 		}
 		out.Files[i] = api.JobadderFile{Id: f.ID, FileName: f.FileName, ContentType: f.ContentType, SizeBytes: f.SizeBytes,
 			Kind: orNull(FileKind(meta)), NoteId: orNull(f.NoteID), ImportedAt: f.ImportedAt}
+	}
+	for i, r := range d.Applications {
+		a := ReadApplication([]byte(r.Record))
+		out.Applications[i] = api.JobadderApplication{Id: r.ID, JobadderId: r.JobadderID, JobTitle: orNull(a.JobTitle), Company: orNull(a.Company),
+			JobReference: orNull(a.JobReference), Status: orNull(a.Status), Source: orNull(a.Source), AddedAt: orNull(a.AddedAt),
+			UpdatedAt: orNull(a.UpdatedAt), JobId: orNull(r.JobID), OnJob: r.TargetID != nil}
 	}
 	return api.GetJobadderPerson200JSONResponse(out), nil
 }
@@ -128,7 +135,8 @@ func (h *HTTP) BringJobadderPerson(ctx context.Context, req api.BringJobadderPer
 		filled = []string{}
 	}
 	return api.BringJobadderPerson200JSONResponse{CandidateId: out.CandidateID, Joined: out.Joined, By: by, Filled: filled,
-		NotesAdded: out.NotesAdded, FilesAdded: out.FilesAdded, FilesLeft: out.FilesLeft, AlsoBrought: out.AlsoBrought}, nil
+		NotesAdded: out.NotesAdded, FilesAdded: out.FilesAdded, FilesLeft: out.FilesLeft, AlsoBrought: out.AlsoBrought,
+		Applications: out.Applications}, nil
 }
 
 // StartJobadderBringBatch handles POST /v1/jobadder/bring-batches.

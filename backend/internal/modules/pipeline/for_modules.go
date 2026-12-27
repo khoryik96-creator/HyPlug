@@ -64,6 +64,7 @@ func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[strin
 // OnJob is an application as seen from its job (e.g. for CV vs job matching).
 type OnJob struct {
 	ID, CandidateID, Stage string
+	AsInJobAdder           bool // it stands as JobAdder had it: no one has moved it in HyPlug
 }
 
 // OpenOnJob returns the job's applications that are not rejected or
@@ -130,7 +131,8 @@ func (m *Module) OpenOfCandidate(ctx context.Context, tx pgx.Tx, candidateID str
 	var out []OnJobOf
 	for _, r := range rows {
 		if !IsClosed(r.Stage) {
-			out = append(out, OnJobOf{OnJob: OnJob{ID: r.ID, CandidateID: r.CandidateID, Stage: r.Stage}, JobID: r.JobOrderID})
+			out = append(out, OnJobOf{JobID: r.JobOrderID, OnJob: OnJob{ID: r.ID, CandidateID: r.CandidateID, Stage: r.Stage,
+				AsInJobAdder: r.AsInJobadder != nil}})
 		}
 	}
 	return out, nil

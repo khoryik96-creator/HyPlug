@@ -147,10 +147,11 @@ type Application struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	// NULL when a recruiter added the candidate
-	Channel  *string
-	Binned   bool
-	Step     *string
-	Category *string
+	Channel      *string
+	Binned       bool
+	Step         *string
+	Category     *string
+	AsInJobadder *bool
 }
 
 type ApplicationStageChange struct {

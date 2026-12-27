@@ -103,6 +103,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, appID string, d
 		if err := s.checkRecruiter(ctx, tx, d.RecruiterID); err != nil {
 			return err
 		}
+		if err := s.notInJobAdder(ctx, tx, appID); err != nil {
+			return err
+		}
 		q := store.New(tx)
 		row, again, err := s.insertOrRevive(ctx, q, appID, d)
 		if err != nil {

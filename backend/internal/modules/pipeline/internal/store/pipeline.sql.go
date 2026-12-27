@@ -12,7 +12,7 @@ import (
 
 const applicantsSince = `-- name: ApplicantsSince :many
 SELECT id, created_at FROM application
-WHERE job_order_id = ANY($1::text[]) AND channel IS NOT NULL AND created_at > $2
+WHERE job_order_id = ANY($1::text[]) AND channel IS NOT NULL AND created_at > $2 AND as_in_jobadder IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 50
 `
@@ -28,7 +28,8 @@ type ApplicantsSinceRow struct {
 }
 
 // People who applied (a careers page, a job board, a referral: not added by
-// a recruiter) to these jobs since a time, newest first (notifications).
+// a recruiter) to these jobs since a time, newest first (notifications). Not
+// those who applied in JobAdder.
 func (q *Queries) ApplicantsSince(ctx context.Context, arg ApplicantsSinceParams) ([]ApplicantsSinceRow, error) {
 	rows, err := q.db.Query(ctx, applicantsSince, arg.JobIds, arg.Since)
 	if err != nil {
@@ -136,12 +137,22 @@ func (q *Queries) ApplicationLinks(ctx context.Context, ids []string) ([]Applica
 }
 
 const applicationsAtStages = `-- name: ApplicationsAtStages :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE stage = ANY($1::text[]) ORDER BY id LIMIT 5000
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application
+WHERE stage = ANY($1::text[])
+  AND (as_in_jobadder IS NULL OR (stage <> 'placed' AND job_order_id = ANY($2::text[])))
+ORDER BY id LIMIT 5000
 `
 
-// Applications now at some stages (reports: the revenue forecast).
-func (q *Queries) ApplicationsAtStages(ctx context.Context, stages []string) ([]Application, error) {
-	rows, err := q.db.Query(ctx, applicationsAtStages, stages)
+type ApplicationsAtStagesParams struct {
+	Stages   []string
+	OpenJobs []string
+}
+
+// Applications now at some stages (reports: the revenue forecast). Of those
+// that stand as JobAdder had them, only the ones going on now: on open_jobs,
+// and not placed yet (its fee was invoiced there).
+func (q *Queries) ApplicationsAtStages(ctx context.Context, arg ApplicationsAtStagesParams) ([]Application, error) {
+	rows, err := q.db.Query(ctx, applicationsAtStages, arg.Stages, arg.OpenJobs)
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +177,7 @@ func (q *Queries) ApplicationsAtStages(ctx context.Context, stages []string) ([]
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}
@@ -573,7 +585,7 @@ func (q *Queries) ForgetStageTemplate(ctx context.Context, templateID *string) e
 }
 
 const getApplication = `-- name: GetApplication :one
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE id = $1
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application WHERE id = $1
 `
 
 func (q *Queries) GetApplication(ctx context.Context, id string) (Application, error) {
@@ -596,6 +608,7 @@ func (q *Queries) GetApplication(ctx context.Context, id string) (Application, e
 		&i.Binned,
 		&i.Step,
 		&i.Category,
+		&i.AsInJobadder,
 	)
 	return i, err
 }
@@ -646,7 +659,7 @@ const insertApplication = `-- name: InsertApplication :one
 INSERT INTO application (tenant_id, job_order_id, candidate_id, stage, category, channel, created_by)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user())
 ON CONFLICT (tenant_id, job_order_id, candidate_id) DO NOTHING
-RETURNING id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category
+RETURNING id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder
 `
 
 type InsertApplicationParams struct {
@@ -685,6 +698,7 @@ func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationPa
 		&i.Binned,
 		&i.Step,
 		&i.Category,
+		&i.AsInJobadder,
 	)
 	return i, err
 }
@@ -743,7 +757,7 @@ func (q *Queries) InsertStageTemplate(ctx context.Context, arg InsertStageTempla
 const jobActivity = `-- name: JobActivity :many
 SELECT job_order_id, stage, max(stage_changed_at)::timestamptz AS last_moved,
   count(*) FILTER (WHERE stage IN ('applied', 'screening', 'submitted', 'interview', 'offer')
-                     AND stage_changed_at < now() - interval '7 days')::integer AS waiting
+                     AND stage_changed_at < now() - interval '7 days' AND as_in_jobadder IS NULL)::integer AS waiting
 FROM application WHERE job_order_id = ANY($1::text[])
 GROUP BY job_order_id, stage
 `
@@ -1008,7 +1022,7 @@ func (q *Queries) LastMovedCandidates(ctx context.Context, candidateIds []string
 }
 
 const listCandidateApplications = `-- name: ListCandidateApplications :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE candidate_id = $1 ORDER BY id DESC
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application WHERE candidate_id = $1 ORDER BY id DESC
 `
 
 func (q *Queries) ListCandidateApplications(ctx context.Context, candidateID string) ([]Application, error) {
@@ -1037,6 +1051,7 @@ func (q *Queries) ListCandidateApplications(ctx context.Context, candidateID str
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}
@@ -1049,7 +1064,7 @@ func (q *Queries) ListCandidateApplications(ctx context.Context, candidateID str
 }
 
 const listJobApplications = `-- name: ListJobApplications :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE job_order_id = $1 ORDER BY id
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application WHERE job_order_id = $1 ORDER BY id
 `
 
 // A job's pipeline, oldest first (the order cards were added).
@@ -1079,6 +1094,7 @@ func (q *Queries) ListJobApplications(ctx context.Context, jobOrderID string) ([
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}
@@ -1174,7 +1190,7 @@ func (q *Queries) ListStageTemplates(ctx context.Context) ([]ListStageTemplatesR
 }
 
 const lockApplication = `-- name: LockApplication :one
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application WHERE id = $1 FOR UPDATE
 `
 
 // The application, held until the transaction ends: an interview, an offer
@@ -1200,6 +1216,7 @@ func (q *Queries) LockApplication(ctx context.Context, id string) (Application, 
 		&i.Binned,
 		&i.Step,
 		&i.Category,
+		&i.AsInJobadder,
 	)
 	return i, err
 }
@@ -1222,10 +1239,11 @@ UPDATE application SET
   reason = $4,
   reason_note = $5,
   stage_changed_at = coalesce($6::timestamptz, now()),
+  as_in_jobadder = NULL,
   version = version + 1,
   updated_at = now()
 WHERE id = $7 AND version = $8
-RETURNING id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category
+RETURNING id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder
 `
 
 type MoveApplicationParams struct {
@@ -1241,7 +1259,8 @@ type MoveApplicationParams struct {
 
 // Optimistic concurrency: no row returned = stale version (or not found).
 // stage_changed_at: now, or when it entered the stage it is put back at (a
-// client's answer taken back).
+// client's answer taken back). One that stood as JobAdder had it is HyPlug's
+// own from here on.
 func (q *Queries) MoveApplication(ctx context.Context, arg MoveApplicationParams) (Application, error) {
 	row := q.db.QueryRow(ctx, moveApplication,
 		arg.Stage,
@@ -1271,6 +1290,7 @@ func (q *Queries) MoveApplication(ctx context.Context, arg MoveApplicationParams
 		&i.Binned,
 		&i.Step,
 		&i.Category,
+		&i.AsInJobadder,
 	)
 	return i, err
 }
@@ -1499,7 +1519,7 @@ func (q *Queries) OverlappingApplications(ctx context.Context, arg OverlappingAp
 }
 
 const pageCandidateApplications = `-- name: PageCandidateApplications :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE candidate_id = $1
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application WHERE candidate_id = $1
   AND ($2::text IS NULL OR id < $2::text)
 ORDER BY id DESC LIMIT $3
 `
@@ -1536,6 +1556,7 @@ func (q *Queries) PageCandidateApplications(ctx context.Context, arg PageCandida
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}
@@ -1548,7 +1569,7 @@ func (q *Queries) PageCandidateApplications(ctx context.Context, arg PageCandida
 }
 
 const pageJobApplications = `-- name: PageJobApplications :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE job_order_id = $1
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application WHERE job_order_id = $1
   AND ($2::text IS NULL OR stage = $2::text)
   AND ($3::text IS NULL OR id > $3::text)
 ORDER BY id LIMIT $4
@@ -1592,6 +1613,7 @@ func (q *Queries) PageJobApplications(ctx context.Context, arg PageJobApplicatio
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}
@@ -1605,7 +1627,7 @@ func (q *Queries) PageJobApplications(ctx context.Context, arg PageJobApplicatio
 
 const pipelineColumnCounts = `-- name: PipelineColumnCounts :many
 SELECT stage, step, count(*)::int AS n,
-  count(*) FILTER (WHERE stage <> 'placed' AND stage_changed_at <= now() - interval '7 days')::int AS waiting
+  count(*) FILTER (WHERE stage <> 'placed' AND stage_changed_at <= now() - interval '7 days' AND as_in_jobadder IS NULL)::int AS waiting
 FROM application WHERE job_order_id = $1
 GROUP BY stage, step
 `
@@ -1923,10 +1945,10 @@ func (q *Queries) StageMoves(ctx context.Context, arg StageMovesParams) ([]Stage
 }
 
 const stuckApplications = `-- name: StuckApplications :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application
 WHERE job_order_id = ANY($1::text[])
   AND stage IN ('applied', 'screening', 'submitted', 'interview', 'offer')
-  AND stage_changed_at < now() - make_interval(days => $2::integer)
+  AND stage_changed_at < now() - make_interval(days => $2::integer) AND as_in_jobadder IS NULL
 ORDER BY stage_changed_at LIMIT 10
 `
 
@@ -1935,7 +1957,9 @@ type StuckApplicationsParams struct {
 	StuckDays int32
 }
 
-// Longest in one open stage (offer and earlier), past the cutoff.
+// Longest in one open stage (offer and earlier), past the cutoff. Those that
+// stand as JobAdder had them wait for no one here (nor in the other lists of
+// who waits, below).
 func (q *Queries) StuckApplications(ctx context.Context, arg StuckApplicationsParams) ([]Application, error) {
 	rows, err := q.db.Query(ctx, stuckApplications, arg.JobIds, arg.StuckDays)
 	if err != nil {
@@ -1962,6 +1986,7 @@ func (q *Queries) StuckApplications(ctx context.Context, arg StuckApplicationsPa
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}
@@ -1974,8 +1999,8 @@ func (q *Queries) StuckApplications(ctx context.Context, arg StuckApplicationsPa
 }
 
 const todayApplicants = `-- name: TodayApplicants :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application
-WHERE job_order_id = ANY($1::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > $2
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application
+WHERE job_order_id = ANY($1::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > $2 AND as_in_jobadder IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 50
 `
@@ -2013,6 +2038,7 @@ func (q *Queries) TodayApplicants(ctx context.Context, arg TodayApplicantsParams
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}
@@ -2025,8 +2051,8 @@ func (q *Queries) TodayApplicants(ctx context.Context, arg TodayApplicantsParams
 }
 
 const todayAtStage = `-- name: TodayAtStage :many
-SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application
-WHERE job_order_id = ANY($1::text[]) AND stage = $2 AND stage_changed_at < $3
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category, as_in_jobadder FROM application
+WHERE job_order_id = ANY($1::text[]) AND stage = $2 AND stage_changed_at < $3 AND as_in_jobadder IS NULL
 ORDER BY stage_changed_at, id
 LIMIT 200
 `
@@ -2065,6 +2091,7 @@ func (q *Queries) TodayAtStage(ctx context.Context, arg TodayAtStageParams) ([]A
 			&i.Binned,
 			&i.Step,
 			&i.Category,
+			&i.AsInJobadder,
 		); err != nil {
 			return nil, err
 		}

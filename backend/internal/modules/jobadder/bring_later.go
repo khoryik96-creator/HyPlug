@@ -51,20 +51,32 @@ func (im *importer) later(ctx context.Context) error {
 	}); err != nil {
 		return err
 	}
-	for _, id := range ids {
+	return im.forEach(ctx, ids, "what the archive has of", func(ctx context.Context, id string) error {
 		did, err := im.giveMore(ctx, id)
+		if err == nil {
+			im.counts.Later.add(did)
+		}
+		return err
+	}, func() { im.counts.Later.Failed++ })
+}
+
+// forEach gives each candidate something (what), again when others were at
+// work on the same; one whose own trouble it is (failed) is passed over.
+func (im *importer) forEach(ctx context.Context, ids []string, what string, give func(ctx context.Context, id string) error, failed func()) error {
+	for _, id := range ids {
+		err := give(ctx, id)
 		for try := 1; try < 3 && err != nil && troubleOf(err) == troubleAgain && ctx.Err() == nil; try++ {
 			time.Sleep(time.Duration(try) * 100 * time.Millisecond)
-			did, err = im.giveMore(ctx, id)
+			err = give(ctx, id)
 		}
-		if err != nil {
-			if ctx.Err() != nil || !aboutOne(err) {
-				return fmt.Errorf("what the archive has of candidate %s: %w", id, err)
-			}
-			logx.From(ctx).Warn("someone in HyPlug was not given what JobAdder sent of them since", "candidate_id", id, "error", err)
-			did = LaterCounts{Failed: 1}
+		if err == nil {
+			continue
 		}
-		im.counts.Later.add(did)
+		if ctx.Err() != nil || !aboutOne(err) {
+			return fmt.Errorf("%s candidate %s: %w", what, id, err)
+		}
+		logx.From(ctx).Warn("someone in HyPlug was not given what JobAdder has of them", "what", what, "candidate_id", id, "error", err)
+		failed()
 	}
 	return nil
 }
