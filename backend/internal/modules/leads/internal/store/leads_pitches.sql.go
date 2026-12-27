@@ -16,7 +16,7 @@ SELECT job_lead_fresh_tenants($1::timestamptz)::text
 `
 
 // leads module: queries over its own tables only (rule 3). Pitching a
-// candidate to a company that is hiring (1.281.0, 00373).
+// candidate to a company that is hiring (1.283.0, 00374).
 // The agencies with a fresh open lead nobody contacted yet (ids only).
 func (q *Queries) FreshLeadTenants(ctx context.Context, since time.Time) ([]string, error) {
 	rows, err := q.db.Query(ctx, freshLeadTenants, since)

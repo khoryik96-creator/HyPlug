@@ -23,7 +23,7 @@ const show = (permissions: Permission[]) => {
   return within(screen.getByRole("list", { name: "Bola can do" }));
 };
 
-describe("the companies a candidate can be pitched to, under Bola's answer (1.281.0)", () => {
+describe("the companies a candidate can be pitched to, under Bola's answer (1.283.0)", () => {
   it("are one card, each with what its ad is and a link to the email drafted for it; nothing is sent from it", () => {
     const post = vi.spyOn(api, "POST");
     const card = show(["leads:manage", "notes:create"]);

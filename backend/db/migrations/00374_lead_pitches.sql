@@ -1,4 +1,4 @@
--- leads (1.281.0): pitching a candidate to a company that is hiring. The
+-- leads (1.283.0): pitching a candidate to a company that is hiring. The
 -- candidates who fit a lead's ad are found as before (00283). Of a fresh
 -- lead, one person is told once of those worth pitching to its company
 -- (told_to, told_at: their Today list shows it), and who was pitched is

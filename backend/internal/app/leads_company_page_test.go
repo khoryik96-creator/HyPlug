@@ -43,7 +43,7 @@ func TestALeadKeepsTheCompanyPageItsAdNamed(t *testing.T) {
 	assert.Equal(t, "https://www.linkedin.com/company/lavu-tech/", plain.CompanyLinkedinUrl.MustGet(), "saved again: the page it lacked is filled in")
 	assert.Greater(t, plain.Version, 1)
 
-	// A company in HyPlug of its name is its company before anyone links it (1.281.0), unless LinkedIn has them as two.
+	// A company in HyPlug of its name is its company before anyone links it (1.283.0), unless LinkedIn has them as two.
 	lavu := a.createCompany(token, map[string]any{"name": "Lavu Tech Sdn. Bhd."})
 	assert.Equal(t, lavu.Id, a.jobLead(token, plain.Id).CompanyId.MustGet())
 	nexsap := a.createCompany(token, map[string]any{"name": "NexSap Solution Sdn Bhd", "linkedinUrl": "https://www.linkedin.com/company/nexsap/"})

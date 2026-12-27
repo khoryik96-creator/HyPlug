@@ -13383,10 +13383,10 @@ class AssistantAction(BaseModel):
         ),
     ] = None
     company: Annotated[
-        str | None, Field(description="pitch: the company that is hiring (1.281.0).", max_length=200)
+        str | None, Field(description="pitch: the company that is hiring (1.283.0).", max_length=200)
     ] = None
     leadId: Annotated[
-        JobLeadId | None, Field(description="pitch: the lead that holds the company's ad (1.281.0).")
+        JobLeadId | None, Field(description="pitch: the lead that holds the company's ad (1.283.0).")
     ] = None
     search: AssistantSearch | None = None
     folder: Annotated[
@@ -16128,7 +16128,7 @@ class LeadPerson(BaseModel):
     pitch: Annotated[
         LeadPitch | None,
         Field(
-            description="Whether they can be pitched to the lead's company, or why not (1.281.0; for those who may manage leads)."
+            description="Whether they can be pitched to the lead's company, or why not (1.283.0; for those who may manage leads)."
         ),
     ] = None
 
@@ -17288,7 +17288,7 @@ class AssistantAnswer(BaseModel):
     actions: Annotated[
         list[AssistantAction],
         Field(
-            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.281.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.\n",
+            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.\n",
             max_length=10,
         ),
     ]
@@ -18064,13 +18064,13 @@ class LeadPeople(BaseModel):
     people: Annotated[
         list[LeadPerson],
         Field(
-            description="Those pitched to the company first (1.281.0), then the best 5 others.", max_length=15
+            description="Those pitched to the company first (1.283.0), then the best 5 others.", max_length=15
         ),
     ]
     openJob: Annotated[
         JobLeadJob | None,
         Field(
-            description="The lead's company has this very job open or on hold in HyPlug (the same title, 1.281.0): put its candidates on it rather than pitch them.\n"
+            description="The lead's company has this very job open or on hold in HyPlug (the same title, 1.283.0): put its candidates on it rather than pitch them.\n"
         ),
     ] = None
 

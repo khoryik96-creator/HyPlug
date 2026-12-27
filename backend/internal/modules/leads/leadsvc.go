@@ -35,7 +35,7 @@ type LeadView struct {
 // withPages fills in each lead's company's LinkedIn page (1.161.0), so every
 // lead links to its company on LinkedIn, and the job it became (1.188.0). A
 // company in HyPlug of the lead's very name is its company, linked or not
-// (1.281.0): a client's lead says so, and its follow-up can go to a contact.
+// (1.283.0): a client's lead says so, and its follow-up can go to a contact.
 func (s *Service) withPages(ctx context.Context, tx pgx.Tx, views []*LeadView) error {
 	if err := s.withJobs(ctx, tx, views); err != nil {
 		return err

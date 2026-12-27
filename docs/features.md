@@ -1510,7 +1510,7 @@ it does the same; and whatever the words, it says of each person found whether
 they are **worth a call again** (section 3.6), why, and when anybody last was
 in touch, with up to five more of them from further down the job's best
 matches. Where they work is not said to the AI.
-Asked **whom a candidate can be pitched to** (1.281.0: "who can I pitch Dana
+Asked **whom a candidate can be pitched to** (1.283.0: "who can I pitch Dana
 to?", "which clients need someone like her?"), it reads the companies with an
 open ad in Leads that the candidate fits, clients first, at most five, and
 those they were pitched to lately, says which and why, and HyPlug puts a card
@@ -2966,7 +2966,7 @@ this lead** (1.188.0, for those who add jobs and change leads) opens Add job
 on Jobs filled in from the lead for checking (title, company, place, the ad's
 text as the description); adding it links the job to the lead and marks the
 lead as became a client, and the panel then shows **Job** with a link to it
-(one job per lead; see [leads.md](leads.md)). **Pitch** (1.281.0), beside a
+(one job per lead; see [leads.md](leads.md)). **Pitch** (1.283.0), beside a
 candidate who fits the ad, opens an email to the company, already written:
 their role, the skills the ad asks for, where they live and their notice,
 never their name, employer, contact details or pay, and without AI. It goes to

@@ -35,7 +35,7 @@ export function BolaActions({ answer, permissions }: { answer: Answer; permissio
     <ul className="bola-actions" aria-label="Bola can do">
       {answer.actions.map((a, i) => {
         const key = `${answer.id}-${String(i)}`;
-        if (a.kind === "pitch") return null; // 1.281.0: together, below
+        if (a.kind === "pitch") return null; // 1.283.0: together, below
         // 1.250.0: a search Bola wrote, run as the recruiter, and a candidate to put in a folder.
         if (a.kind === "search") return <BolaSearchOffer key={key} a={a} answerId={answer.id} index={i} permissions={permissions} />;
         if (a.kind === "folder") {
