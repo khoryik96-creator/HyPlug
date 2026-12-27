@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### JobAdder: later notes and CVs reach people already brought in (next free minor at merge)
+### JobAdder: later notes and CVs reach people already brought in (1.280.0, migration 00371; the next free ones if another merges first)
 - Who: Claude, session "MigratorX / JobAdder import"
-- Branch: claude/jobadder-later-notes
-- Touches: jobadder module (the import, Bring into HyPlug), documents module (imported.go, retention.go only), the runs on Settings › JobAdder import, one migration (the next free number at merge)
+- Branch: claude/jobadder-later-notes (main 1.279.0 joined)
+- Touches: jobadder module (the import, Bring into HyPlug, what follows a merge), documents module (imported.go, retention.go, merge.go), small parts of the bin, notes and candidates modules (undoing a merge) and internal/app's CV reading hooks, the runs on Settings › JobAdder import, one migration
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
-- State: in progress
-- Next: build, review of the whole branch, then ask the owner to merge.
+- State: built and reviewed; waits for the owner
+- Next: the owner says merge; then remove this entry.
 
 ### Bola pitches candidates to clients who are hiring (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
