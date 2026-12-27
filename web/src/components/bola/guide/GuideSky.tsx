@@ -4,7 +4,7 @@ import type { Vec } from "../bolaThrow";
 import { BolaTrail } from "../look/BolaTrail";
 import { type DrawnLook, useShownLook } from "../look/looks";
 import type { Trail } from "../look/trailSky";
-import { drift, GUIDE_BALL, type Sparkle, sparkles } from "./flight";
+import { drift, guideBall, type Sparkle, sparkles } from "./flight";
 
 /** Lets sparkles go at a spot: a few as the ball flies, a burst when it opens something (from: off the edge of a larger ball, its radius). */
 export type Sky = {
@@ -27,7 +27,7 @@ function LookTrail({ skyRef, look }: { skyRef: RefObject<Sky | null>; look: Draw
     sparkle: (at, n, burst, from) => { if (burst) trail.current?.press(at, Math.ceil(n * 0.7), from); else trail.current?.to({ x: at.x, y: at.y }); },
     ready: () => trail.current?.warm() ?? true,
   }), []);
-  return <BolaTrail look={look} r={GUIDE_BALL / 2} trailRef={trail} />;
+  return <BolaTrail look={look} r={guideBall() / 2} trailRef={trail} />;
 }
 
 /** The sparkles, drawn over the page; nothing in it can be pressed. */

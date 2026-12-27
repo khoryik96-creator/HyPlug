@@ -197,6 +197,13 @@ export const WORK_TOURS: readonly WrittenTour[] = [
     steps: [{ at: { role: "tick", name: "Northern lights" }, say: "These are my looks. Press the ball you like and its trail comes with it. It is saved at once, for you alone." }],
   },
   {
+    id: "bola-size", title: "Change Bola's size", on: "#/settings/bola", needs: ["assistant:use"],
+    words: [["change", "choose", "pick", "set", "adjust", "make", "increase", "enlarge", "reduce", "shrink", "edit", "tukar"], ["bola", "bola's", "ball", "orb", "yourself"],
+      ["size", "large", "larger", "big", "bigger", "small", "smaller", "besar", "kecil"]],
+    not: ["cv", "cvs", "candidate", "candidates", "template", "templates", "job", "company", "client", "email", "contact", "text", "font", "file", "photo", "logo", "column", "columns", "chat", "team"],
+    steps: [{ at: { role: "box", name: "Bola's size" }, say: "Slide this and watch me in the top bar. The size is saved when you let go, for you alone." }],
+  },
+  {
     id: "sign-out", title: "Sign out", words: [["sign out", "log out", "logout", "signout", "log keluar"]],
     steps: [
       { at: { role: "button", name: "Menu", near: ".topbar-tools" }, press: true, maybe: "phone", say: "On a phone, it is in this menu." },

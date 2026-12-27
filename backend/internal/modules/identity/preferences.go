@@ -3,7 +3,7 @@ package identity
 // Each person's own settings, such as the columns of their candidate list,
 // whether they hid the dashboard's getting-started checklist, the newest
 // version whose What's new they have seen, how they last formatted a CV and
-// how Bola looks for them.
+// how Bola looks and how large it is for them.
 // The database lets a person see and change only their own.
 
 import (
@@ -151,6 +151,15 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 				changes["bolaLook"] = *in.BolaLook
 			}
 		}
+		if in.BolaSize != nil {
+			changed, err := q.SetBolaSize(ctx, int32(*in.BolaSize)) //nolint:gosec // bounded by the contract
+			if err != nil {
+				return err
+			}
+			if changed > 0 {
+				changes["bolaSize"] = *in.BolaSize
+			}
+		}
 		row, err := q.GetPreferences(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -184,6 +193,10 @@ func preferencesOf(row store.GetPreferencesRow) api.Preferences {
 		if look := api.BolaLook(*row.BolaLook); look.Valid() { // a look since retired reads as none chosen
 			out.BolaLook = &look
 		}
+	}
+	if row.BolaSize != nil {
+		size := int(*row.BolaSize)
+		out.BolaSize = &size
 	}
 	if row.CandidateColumns != nil {
 		cols := make([]api.CandidateColumn, 0, len(row.CandidateColumns))

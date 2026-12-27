@@ -174,7 +174,7 @@ SELECT EXISTS (SELECT 1 FROM revoked_session WHERE id = @id);
 
 -- The signed-in person's own settings (none until they change one).
 -- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format, bola_look FROM user_preference WHERE user_id = app_current_user();
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format, bola_look, bola_size FROM user_preference WHERE user_id = app_current_user();
 
 -- name: SetCandidateColumns :exec
 INSERT INTO user_preference (tenant_id, user_id, candidate_columns)
@@ -226,6 +226,13 @@ INSERT INTO user_preference (tenant_id, user_id, bola_look)
 VALUES (app_current_tenant(), app_current_user(), @bola_look::text)
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET bola_look = EXCLUDED.bola_look, updated_at = now()
 WHERE user_preference.bola_look IS DISTINCT FROM EXCLUDED.bola_look;
+
+-- How large Bola is for them. 0 rows: as it was already (nothing to audit).
+-- name: SetBolaSize :execrows
+INSERT INTO user_preference (tenant_id, user_id, bola_size)
+VALUES (app_current_tenant(), app_current_user(), @bola_size::integer)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET bola_size = EXCLUDED.bola_size, updated_at = now()
+WHERE user_preference.bola_size IS DISTINCT FROM EXCLUDED.bola_size;
 
 -- name: ResetCandidateColumns :exec
 UPDATE user_preference SET candidate_columns = NULL, updated_at = now() WHERE user_id = app_current_user();

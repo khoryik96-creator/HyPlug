@@ -122,6 +122,7 @@ export const settingsParts: Record<string, SettingsPart[]> = {
   ],
   "settings-bola": [
     part("How Bola looks", "Bola ball orb look colour color design theme trail aurora northern lights silk liquid pearl classic"),
+    part("Bola's size", "Bola ball orb size large larger big bigger small smaller slider gauge"),
     { ...part("What Bola learned", "Bola corrections thumbs up down feedback ratings delete teach learns"), needs: "assistant.lessons:manage" },
   ],
   problems: [

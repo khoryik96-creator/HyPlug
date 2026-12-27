@@ -17956,6 +17956,14 @@ class Preferences(BaseModel):
     ] = None
     cvFormat: CvFormatChoices | None = None
     bolaLook: BolaLook | None = None
+    bolaSize: Annotated[
+        int | None,
+        Field(
+            description="How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 32 then.\n",
+            ge=24,
+            le=56,
+        ),
+    ] = None
 
 
 class Session(BaseModel):
