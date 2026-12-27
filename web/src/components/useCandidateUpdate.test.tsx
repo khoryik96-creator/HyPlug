@@ -80,7 +80,7 @@ describe("a change of tags while a colleague changed the candidate", () => {
 
 it("still sends any other choice from the version it was made on: a colleague's change is a conflict", async () => {
   const { patch } = page();
-  fireEvent.click(await screen.findByRole("button", { name: "Specialization: not set. Change" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Specialization: not set. Choose" }));
   await screen.findByRole("button", { name: "Cybersecurity" });
   // The tag's save brings the newest version while the choice waits for it.
   fireEvent.click(screen.getByRole("button", { name: "Remove Audit" }));

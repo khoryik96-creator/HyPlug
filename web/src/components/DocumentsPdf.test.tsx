@@ -7,7 +7,7 @@ import { api, type Document } from "../api/client";
 import { ok, renderWithClient, testCandidate } from "../test-utils";
 import { Documents } from "./Documents";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const formatted = (id: string, fileName: string, pdfStatus: Document["pdfStatus"]): Document => ({
@@ -22,6 +22,7 @@ it("offers a formatted CV as PDF from its menu once its PDF copy is made, named 
     path === "/v1/documents/{documentId}" ? items.find((d) => d.id === init?.params?.path?.documentId) ?? items[0] : { items },
   ))) as never);
   const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response("pdf", { status: 200 })));
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:pdf", revokeObjectURL: vi.fn() }));
   const saved: string[] = [];
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
   renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["cvformats:create"]} />);

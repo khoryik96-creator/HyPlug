@@ -1303,7 +1303,7 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .source-logos button:hover { border-color: var(--accent); }
 .source-logos button[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-dark); }
 .source-logos[aria-invalid="true"] button { border-color: var(--danger, #b42318); }
-.source-logos button[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px;
+.source-logos button[data-tip]::after { content: attr(data-tip); content: attr(data-tip) / ""; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px;
   border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 30; }
 .source-logos button[data-tip]:hover::after, .source-logos button[data-tip]:focus-visible::after { opacity: 1; }
 .source-select-label { font-weight: 600; }

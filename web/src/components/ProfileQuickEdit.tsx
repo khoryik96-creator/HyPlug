@@ -44,7 +44,7 @@ export function QuickSpecialization({ candidate, canEdit }: { candidate: Candida
   const current = candidate.specialization ?? "";
   return (
     <div className={`quick-edit${current ? "" : " fav-dropdown-add"}`}>
-      <FavDropdown inline aria-label={`Specialization: ${current || "not set"}. Change`} text={current || "+ Choose"} clear="— None" noun="specializations"
+      <FavDropdown inline aria-label={`Specialization: ${current ? `${current}. Change` : "not set. Choose"}`} text={current || "+ Choose"} clear="— None" noun="specializations"
         disabled={save.busy} fav={favs.of("specialization")}
         choices={fs.options("specialization", current || null).map((o) => ({ value: o.key, label: o.label }))}
         onPick={(v) => { if (v !== current) save.mutate({ specialization: v || null }); }} />
@@ -117,7 +117,7 @@ export function QuickSource({ candidate, canEdit }: { candidate: Candidate; canE
   if (!canEdit) return <>{label || "—"}</>;
   return (
     <div className={`quick-edit${current ? "" : " fav-dropdown-add"}`}>
-      <FavDropdown inline aria-label={`Source: ${label || "not set"}. Change`} text={label || "+ Choose"} noun="sources" disabled={save.busy}
+      <FavDropdown inline aria-label={`Source: ${label ? `${label}. Change` : "not set. Choose"}`} text={label || "+ Choose"} noun="sources" disabled={save.busy}
         clear={fs.mandatory("candidate", "source") ? undefined : "— None"}
         choices={fs.options("candidate_source", current || null).map((o) => ({ value: o.key, label: o.label }))}
         onPick={(v) => { if (v !== current) save.mutate({ source: v || null }); }} />

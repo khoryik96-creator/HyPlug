@@ -43,7 +43,7 @@ export function DictateButton({ onText, onPiece, what }: { onText: (text: string
         </button>
       )}
       {d.state !== "recording" && d.state !== "reading" && lang && next && (
-        <button type="button" className="dictate-lang" aria-label={`Language spoken: ${lang.name} (change to ${next.name})`}
+        <button type="button" className="dictate-lang" aria-label={`${lang.short}, language spoken: ${lang.name} (change to ${next.name})`}
           data-tip={`Spoken in ${lang.name}`} onClick={() => { d.pickLanguage(next.code); }}>{lang.short}</button>
       )}
       {d.error && (

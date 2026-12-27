@@ -54,7 +54,7 @@ for (const role of ["owner", "recruiter", "viewer"] as const) {
     const errors = await signIn(page, role);
     for (const [hash, heading] of MAIN) await opens(page, hash, heading);
     // Every part of Settings this role has, from the Settings menu itself.
-    await page.getByLabel(/^Your account:/).click(); // Settings is under the person's name
+    await page.locator(".profile-button").click(); // Settings is under the person's name
     await page.getByRole("link", { name: "Settings" }).click();
     const menu = page.getByRole("navigation", { name: "Settings" });
     await expect(menu).toBeVisible();
@@ -135,7 +135,7 @@ test("signing out ends the session on the server", async ({ page, request }) => 
     await route.continue().catch(() => undefined); // dropped meanwhile
   });
   const errors = await signIn(page, "viewer", token);
-  await page.getByLabel(/^Your account:/).click(); // Sign out is under the person's name
+  await page.locator(".profile-button").click(); // Sign out is under the person's name
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect.poll(() => late).toBe(0); // the last would have reached the server by now

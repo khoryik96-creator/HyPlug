@@ -41,8 +41,9 @@ export function ProfileMenu({ name, detail, initials, current, onSignOut }: {
   return (
     <details ref={menu} className="who profile-menu" onToggle={track}
       onKeyDown={(e) => { if (e.key === "Escape" && menu.current?.open) { e.preventDefault(); close(); menu.current.querySelector("summary")?.focus(); } }}>
-      <summary className="profile-button" aria-label={`Your account: ${name}`} aria-expanded={open}>
+      <summary className="profile-button" aria-expanded={open}>
         <span className="avatar" aria-hidden="true">{initials}</span>
+        <span className="visually-hidden">Your account: </span>
         <span className="name"><strong>{name}</strong><small>{detail}</small></span>
         <Chevron />
       </summary>

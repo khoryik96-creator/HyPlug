@@ -36,8 +36,8 @@ it("shows each contact's role and whether they still work there, and filters by 
   // Their initials in a disc of their role's colour, beside the name (as a candidate's in their status's).
   const disc = within(mei).getByRole("img", { name: "Role: HR" });
   expect(disc.textContent).toBe("MT");
-  expect(disc.getAttribute("style")).toContain("0 0 0 4px #db2777"); // its ring the HR chip's pink
-  expect(within(ali).getByRole("img", { name: "Role: Not set" }).getAttribute("style")).toContain("0 0 0 4px #6b7280");
+  expect(disc.getAttribute("style")).toContain("rgb(219, 39, 119) 0px 0px 0px 4px"); // its ring the HR chip's pink
+  expect(within(ali).getByRole("img", { name: "Role: Not set" }).getAttribute("style")).toContain("rgb(107, 114, 128) 0px 0px 0px 4px");
   expect(within(mei).queryByText("Works there"), "only what stands out").toBeNull();
   expect(within(ali).getByText("Not set")).toBeTruthy();
   expect(within(ali).getByText("Has left")).toBeTruthy();

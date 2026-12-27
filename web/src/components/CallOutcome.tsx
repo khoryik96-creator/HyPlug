@@ -7,13 +7,12 @@ import type { Schemas } from "../api/client";
 import "./call-outcome.css";
 
 type Outcome = Schemas["CallOutcome"];
-type Kind = Schemas["NoteKind"];
 
 /**
  * A call's outcome on its form: only the one the note already had (a note
  * edited), never chosen there any more, nor brought back from a draft (1.204.1).
  */
-export function useCallOutcome({ initial = null }: { kind: Kind; text: string; initial?: Outcome | null; initialDay?: string | null }) {
+export function useCallOutcome(initial: Outcome | null = null) {
   return {
     outcome: initial,
     /** Call back's reminder days: none, as no outcome is chosen on the form. */

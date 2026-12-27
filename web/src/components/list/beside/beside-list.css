@@ -52,7 +52,7 @@ main:is(.candidates-page, .list-page).in-cvs { max-width: none; margin: 14px 0; 
 .cvs-people li:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .cvs-people li.chosen { background: #f5f1fe; }
 .cvs-people li.open { background: #e6dffa; }
-.cvs-pick { flex: none; display: grid; place-items: center; width: 58px; min-height: 64px; padding: 0; border: 0; border-radius: 11px; background: transparent; box-shadow: none; }
+.cvs-pick { position: relative; flex: none; display: grid; place-items: center; width: 58px; min-height: 64px; padding: 0; border: 0; border-radius: 11px; background: transparent; box-shadow: none; }
 button.cvs-pick { cursor: pointer; }
 button.cvs-pick:hover { background: transparent; }
 button.cvs-pick:hover .cvs-face { outline: 3px solid var(--accent); outline-offset: 1px; }

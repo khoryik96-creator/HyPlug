@@ -9,7 +9,7 @@ import { allTokens, costText, FEATURE, type FeatureUse, type Usage } from "./for
 export function FeatureTable({ rows, currency, label }: { rows: FeatureUse[]; currency: string; label: string }) {
   if (rows.length === 0) return <p className="muted">No AI use.</p>;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={`${label} table`}>
       <table className="ai-usage-table" aria-label={label}>
         <thead>
           <tr><th>Feature</th><th className="num">Uses</th><th className="num">Tokens in</th><th className="num">Tokens out</th><th className="num">Cost</th></tr>
@@ -41,7 +41,7 @@ function PersonTable({ usage }: { usage: Usage }) {
   const currency = usage.limit.currency;
   if (usage.byPerson.length === 0) return <p className="muted">No one has used the AI this month.</p>;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="This month by person table">
       <table className="ai-usage-table" aria-label="This month by person">
         <thead>
           <tr><th>Who</th><th className="num">Uses</th><th className="num">Tokens</th><th className="num">Cost</th></tr>

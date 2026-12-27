@@ -40,7 +40,7 @@ async function signIn(page: Page) {
   await page.goto("/");
   await page.evaluate((t) => { sessionStorage.setItem("hiringplug.token", t); }, TOKEN);
   await page.reload();
-  await expect(page.getByLabel(/^Your account:/).or(page.getByRole("button", { name: /Menu/ })).first()).toBeVisible();
+  await expect(page.locator(".profile-button").or(page.getByRole("button", { name: /Menu/ })).first()).toBeVisible();
 }
 
 /** Every part of Settings the owner has, as listed by the Settings menu. */
@@ -124,3 +124,11 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     expect(found, found.join("\n")).toEqual([]);
   });
 }
+
+test("a source's logo is called by its name, read aloud once (its hover label left out)", async ({ page }) => {
+  await signIn(page);
+  await settle(page, "#/import");
+  const sources = page.getByRole("group", { name: "Source" });
+  await expect(sources.getByRole("button", { name: "Referral", exact: true })).toBeVisible();
+  await expect(sources.getByRole("button", { name: "LinkedIn", exact: true })).toBeVisible();
+});

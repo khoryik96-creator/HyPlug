@@ -32,7 +32,7 @@ it("puts a contact's mobile right after the email, and shows Copied without movi
   const strip = document.querySelector<HTMLElement>(".banner-strip");
   if (!strip) throw new Error("not rendered");
   // The email and the mobile are as wide as what they hold; the office phone takes what is left.
-  expect(getComputedStyle(strip).gridTemplateColumns).toBe("minmax(0, max-content) minmax(0, max-content) minmax(140px, 1fr)");
+  expect(getComputedStyle(strip).gridTemplateColumns).toBe("minmax(0px, max-content) minmax(0px, max-content) minmax(140px, 1fr)");
   const done = document.createElement("span");
   done.className = "copy-done";
   document.querySelector(".figure")?.append(done);

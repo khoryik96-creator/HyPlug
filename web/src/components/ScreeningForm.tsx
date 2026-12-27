@@ -100,7 +100,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   // What was spoken and not sorted yet is kept with the other notes.
   const noteText = callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n"));
   // How it ended, in one tap (1.195.0), and Call back's day: kept through a reload too.
-  const ended = useCallOutcome({ kind: "screening", text: noteText, initial: start?.outcome ?? null, initialDay: start?.remindOn ?? null });
+  const ended = useCallOutcome(start?.outcome);
   const kept = { saveKey, ...asked, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other: notes, spoken, sensitive, call,
     outcome: canNote ? ended.outcome : null, remindOn: canNote ? ended.remindOn : null };
   const empty = noScreeningDraft({ ...kept, waits: null }); // a call's words waiting to be sorted are in the call notes (spoken)

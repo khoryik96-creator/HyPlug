@@ -1,13 +1,14 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./api/client";
 import { App, initials } from "./App";
 import { clearToken, getToken, setToken } from "./auth";
 import { OPEN_A_CALL } from "./components/dictation/callShortcuts";
-import { ok, RECRUITER, testCandidate, testFieldSettings, testMe } from "./test-utils";
+import { ok, RECRUITER, testCandidate, testFieldSettings, testMe, wideScreen } from "./test-utils";
 
+beforeEach(wideScreen);
 afterEach(() => {
   cleanup();
   clearToken();
@@ -92,13 +93,13 @@ describe("app", () => {
     expect(firstSession).toBeInstanceOf(QueryClient);
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/contacts/apollo", { body: { action: "start" } }); });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByLabelText(/^Your account:/)); // the person's menu
+    fireEvent.click(screen.getByText("Your account:")); // the person's menu
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     const signIn = await screen.findByRole("form", { name: "Sign in" });
     fireEvent.change(within(signIn).getByLabelText("Email"), { target: { value: "second@example.test" } });
     fireEvent.change(within(signIn).getByLabelText("Password"), { target: { value: "fixture-password" } });
     fireEvent.submit(signIn);
-    await screen.findByLabelText("Your account: Second recruiter");
+    await waitFor(() => { expect(screen.getByText("Your account:").closest("summary")?.textContent).toContain("Second recruiter"); });
     await openApollo();
     expect(mounted.mock.contexts.at(-1)).not.toBe(firstSession);
     await act(async () => {
@@ -169,7 +170,7 @@ describe("top bar", () => {
 
   it("has one Settings button, leading to every part of Settings the user may open", async () => {
     signedIn([...RECRUITER, "settings:manage", "aiproviders:manage", "identity.team:manage"]);
-    fireEvent.click(await screen.findByLabelText(/^Your account:/)); // under the person's name
+    fireEvent.click(await screen.findByText("Your account:")); // under the person's name
     const button = within(screen.getByRole("group", { name: "Your account" })).getByRole("link", { name: "Settings" });
     expect(button.getAttribute("href")).toBe("#/settings");
     expect(within(screen.getByRole("group", { name: "Your account" })).getByRole("link", { name: "Your account" }).getAttribute("aria-current")).toBe("page");
@@ -192,8 +193,8 @@ describe("top bar", () => {
   it("shows Leads on the bar itself (1.197.3), keeps Reports and Import under More, which names the one open", async () => {
     signedIn([...RECRUITER, "leads:read", "reports:read"], "#/reports");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    const more = await within(nav).findByLabelText("More pages");
-    await waitFor(() => { expect(more.textContent).toContain("Reports"); }); // on the Reports page
+    const more = await within(nav).findByLabelText("More pages: Reports"); // on the Reports page
+    expect(more.textContent).toContain("Reports");
     expect(within(nav).getByRole("link", { name: "Leads" }).closest(".menu-list"), "on the bar, one click away").toBeNull();
     fireEvent.click(more);
     const list = nav.querySelector(".menu-list") as HTMLElement;
@@ -226,7 +227,7 @@ describe("top bar", () => {
 
   it("keeps Settings and Help under the person's name (ProfileMenu), not on the bar", async () => {
     signedIn(RECRUITER, "#/help");
-    const tools = (await screen.findByLabelText("Your account: Demo")).closest("header")?.querySelector(".topbar-tools") as HTMLElement;
+    const tools = (await screen.findByText("Your account:")).closest("header")?.querySelector(".topbar-tools") as HTMLElement;
     expect(within(tools).queryByRole("link", { name: /^(Settings|Help)$/ })).toBeNull();
     expect(within(screen.getByRole("group", { name: "Your account" })).getByRole("link", { name: "Help" }).getAttribute("aria-current")).toBe("page");
   });
@@ -317,7 +318,7 @@ describe("top bar", () => {
   it("ends the session on the server when signing out", async () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(undefined));
     signedIn(RECRUITER);
-    fireEvent.click(await screen.findByLabelText(/^Your account:/));
+    fireEvent.click(await screen.findByText("Your account:"));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/auth/sign-out"); });
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();

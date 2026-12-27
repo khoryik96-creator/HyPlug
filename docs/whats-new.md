@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.289.2
+
+- Behind the scenes: the ready-made parts HyPlug is built from are on their newest versions. Nothing looks different. For people who use a screen reader, a few buttons now say all that is written on them, such as your name at the top and a candidate's source.
+
 ## 1.289.1
 
 - Behind the scenes: three of HyPlug's own checks no longer fail by chance, on a busy machine or in the first minute after midnight, so updates are not held up by them. Nothing changes on your screens.

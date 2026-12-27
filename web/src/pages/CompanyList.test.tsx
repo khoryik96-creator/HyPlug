@@ -153,10 +153,10 @@ it("shows each company's initials in a disc of its category's colour, beside its
   if (!soft || !micro) throw new Error("rows");
   const signed = await within(soft).findByRole("img", { name: "Category: Signed client" });
   expect(signed.textContent).toBe("SS");
-  expect(signed.getAttribute("style")).toContain("0 0 0 4px #16a34a"); // the Signed client chip's green
+  expect(signed.getAttribute("style")).toContain("rgb(22, 163, 74) 0px 0px 0px 4px"); // the Signed client chip's green
   const unknown = within(micro).getByRole("img", { name: "Category: Unknown" });
   expect(unknown.textContent).toBe("MS"); // its legal ending left out
-  expect(unknown.getAttribute("style")).toContain("0 0 0 4px #6b7280");
+  expect(unknown.getAttribute("style")).toContain("rgb(107, 114, 128) 0px 0px 0px 4px");
 });
 
 it("writes a company's initials from its first two words, its legal ending left out", () => {

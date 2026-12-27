@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import * as files from "../api/files";
 import { failure, ok, renderWithClient, testFieldSettings } from "../test-utils";
+import { nameOf } from "../components/bola/guide/findTarget";
 import { CvImports } from "../components/CvImports";
 import { ImportPage } from "./ImportPage";
 
@@ -142,7 +143,9 @@ describe("importing CVs and LinkedIn PDFs", () => {
     const referral = await within(sources).findByRole("button", { name: "Referral" });
     const buttons = within(sources).getAllByRole("button");
     expect(buttons.map((b) => b.getAttribute("data-tip"))).toEqual(["JobStreet", "LinkedIn", "Referral", "Careers page", "Direct", "Other"]); // the tooltips
-    expect(buttons.map((b) => b.textContent)).toEqual(["JS", "in", "", "", "", ""]); // logos only: no names, no numbers
+    const seen = (b: Element) => [...b.children].filter((c) => !c.classList.contains("visually-hidden")).map((c) => c.textContent).join("");
+    expect(buttons.map(seen)).toEqual(["JS", "in", "", "", "", ""]); // logos only: no names, no numbers
+    expect(buttons.map(nameOf), "read aloud by its name alone").toEqual(["JobStreet", "LinkedIn", "Referral", "Careers page", "Direct", "Other"]);
     fireEvent.keyDown(document.body, { key: "3" });
     expect(referral.getAttribute("aria-pressed"), "no keys: only a click picks").toBe("false");
     fireEvent.click(referral);

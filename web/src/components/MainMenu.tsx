@@ -17,7 +17,7 @@ export function MainMenu({ routes, current }: { routes: Route[]; current: string
     <nav id="topbar-menu" aria-label="Main">
       {routes.filter((r) => !r.menu?.more).map((r) => link(r))}
       {more.length > 0 && (
-        <Menu label={<>{open?.menu?.label ?? "More"} <span aria-hidden="true">▾</span></>} ariaLabel="More pages"
+        <Menu label={<>{open?.menu?.label ?? "More"} <span aria-hidden="true">▾</span></>} ariaLabel={open?.menu ? `More pages: ${open.menu.label}` : "More pages"}
           className={open ? "more-pages here" : "more-pages"}>
           {(close) => more.map((r) => link(r, close))}
         </Menu>

@@ -121,7 +121,7 @@ function CallEdit({ note, list, items, onDone, notice }: {
   const body = callNote(items, answers, other);
   const sameJoined = attendees.length === was.length && attendees.every((id, i) => id === was[i]);
   const dates = useDateShortcut({ value: other, onValue: setOther });
-  const ended = useCallOutcome({ kind: note.kind, text: body, initial: note.outcome ?? null });
+  const ended = useCallOutcome(note.outcome);
   const tooMany = new Set([...dates.reminders, ...ended.reminders]).size > MAX_REMINDERS;
   const form = useRef<HTMLFormElement>(null);
   useFocusFirst(form);
@@ -171,7 +171,7 @@ function TextEdit({ note, onDone, notice }: { note: Note; onDone: () => void; no
   const was = note.mentions.map((m) => m.id);
   const sameTags = ids.length === was.length && ids.every((id) => was.includes(id));
   const dates = useDateShortcut({ value: text, onValue: setText });
-  const ended = useCallOutcome({ kind: note.kind, text, initial: note.outcome ?? null });
+  const ended = useCallOutcome(note.outcome);
   const blocked = tags.cannotReadIt.length > 0 || new Set([...dates.reminders, ...ended.reminders]).size > MAX_REMINDERS;
   const form = useRef<HTMLFormElement>(null);
   useFocusFirst(form);

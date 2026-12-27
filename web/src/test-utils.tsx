@@ -175,6 +175,11 @@ export function testClaim(over: Partial<Schemas["Claim"]> = {}): Schemas["Claim"
   };
 }
 
+/** A wide desktop window: jsdom's own is 1024 pixels wide, where the docked mail and calendar cover the page. Undone by vi.unstubAllGlobals. */
+export function wideScreen() {
+  vi.stubGlobal("matchMedia", (media: string) => ({ matches: false, media, addEventListener: () => undefined, removeEventListener: () => undefined }));
+}
+
 /** The browser's microphone permission for this site, which the person can change while the page is open. */
 export function fakeMicPermission(state: PermissionState) {
   const status = Object.assign(new EventTarget(), { state });

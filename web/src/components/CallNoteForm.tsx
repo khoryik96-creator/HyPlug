@@ -103,7 +103,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const notes = callNote(items, answers, [spoken.trim(), other.trim(), gone].filter(Boolean).join("\n"));
   const written = notes || (call?.keep ? keptLine : "");
   // How it ended, in one tap (a contact's or candidate's update call, a business development call; 1.195.0): kept through a reload too.
-  const ended = useCallOutcome({ kind, text: written, initial: start?.outcome ?? null, initialDay: start?.remindOn ?? null });
+  const ended = useCallOutcome(start?.outcome);
   const parts = { saveKey, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other, spoken, sensitive, call, waits: null,
     outcome: ended.outcome, remindOn: ended.remindOn };
   const nothingElse = attendees.length === 0 && !asks?.typed;

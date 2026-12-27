@@ -40,7 +40,7 @@ describe("the CV viewer's own files", () => {
     (pdfFiles().configureServer as (server: ViteDevServer) => void)({ middlewares: { use: (f: never) => { uses.push(f); } } } as unknown as ViteDevServer);
     const get = (url: string) => {
       const setHeader = vi.fn(), end = vi.fn(), next = vi.fn();
-      uses[0]?.({ url } as IncomingMessage, { setHeader, end } as unknown as ServerResponse, next);
+      uses[0]?.({ url } as unknown as IncomingMessage, { setHeader, end } as unknown as ServerResponse, next);
       return { setHeader, end, next };
     };
     const reader = get(`/assets/pdfjs-${version}/wasm/jbig2_nowasm_fallback.js?import`);
