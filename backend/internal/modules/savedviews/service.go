@@ -119,10 +119,14 @@ func record(ctx context.Context, tx pgx.Tx, action, id, kind string) error {
 	return audit.Record(ctx, tx, audit.Entry{Action: action, EntityType: "saved_view", EntityID: id, Changes: map[string]any{"kind": kind}})
 }
 
-// takenOr says when the name is one of the person's views already.
+// takenOr says when the name is one of the person's views already, or when
+// what it keeps is longer as the database writes it than it takes.
 func takenOr(err error) error {
 	if database.IsUniqueViolation(err, "saved_view_name_key") {
 		return refused("you have a view with this name already")
+	}
+	if database.IsCheckViolation(err, "saved_view_query_check") {
+		return apperr.Validation(apperr.FieldErrors{{Field: "query", Message: "is too long to keep"}})
 	}
 	return err
 }

@@ -191,6 +191,17 @@ describe("the views over a list", () => {
     expect(onNow(), "the words typed are what it keeps").toEqual(["Sales"]);
   });
 
+  it("offer no saving over one's own once all was cleared: what is chosen next is a new search", async () => {
+    serve({ saved: [view("Bosses", { filters: { role: "hiring_manager", status: "active" } })] });
+    await openList();
+    fireEvent.click(await screen.findByRole("button", { name: /^Bosses/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear all" }));
+    expect(onNow()).toEqual(["All"]);
+    choose("Role", "hr");
+    expect(onNow()).toEqual(["HR"]);
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  });
+
   it("whose folder is gone cannot be opened, and say why", async () => {
     const { counted } = serve({ saved: [view("In KL", { filters: {}, folder: FOLDER })] });
     await openList();

@@ -66,6 +66,7 @@ export function useListViews<F extends object>({ kind, listKey, ready, none, sho
     unwrap(await api.PATCH("/v1/saved-views/{savedViewId}", { params: { path: { savedViewId: id } }, body: name === undefined ? { query: { ...shown } } : { name } })) });
   const remove = useMutation({ ...after, mutationFn: async (id: string) => { unwrap(await api.DELETE("/v1/saved-views/{savedViewId}", { params: { path: { savedViewId: id } } })); } });
 
+  if (last !== null && !isNarrowed(shown, none)) setLast(null); // all cleared: what is chosen next is no change of it
   // Which one is on: an own view that holds just what a ready-made one does only once it was opened itself.
   const same = own.filter((v) => sameFind(v.holds, shown)), likeReady = ready.find((v) => isReady(v, shown));
   const oneOfMine = same.find((v) => v.id === last) ?? (likeReady && !shown.q.trim() ? undefined : same[0]);

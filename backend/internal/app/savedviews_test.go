@@ -94,3 +94,17 @@ func TestAPersonKeepsAtMostFiftyViewsOfAList(t *testing.T) {
 	assert.Contains(t, string(res.Body), "delete one first")
 	assert.Equal(t, http.StatusCreated, one("company", "One more").Status, "each list has its own")
 }
+
+func TestAViewLongerThanTheDatabaseTakesIsRefusedInWords(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	numbers := make([]int, 3900) // 2 characters each as sent, 3 as the database writes them
+	long := map[string]any{"filters": numbers}
+	res := a.request(http.MethodPost, "/v1/saved-views", token, map[string]any{"kind": "contact", "name": "Long", "query": long})
+	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+	assert.Contains(t, string(res.Body), "too long to keep")
+	short := a.saveView(token, "contact", "Short", map[string]any{})
+	res = a.request(http.MethodPatch, "/v1/saved-views/"+short.Id, token, map[string]any{"query": long})
+	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+}

@@ -10,8 +10,9 @@
 .view-chip.changed { border-style: dashed; border-color: var(--accent); }
 .view-chip:disabled { color: var(--muted); cursor: default; }
 .view-name { overflow: hidden; text-overflow: ellipsis; }
-.view-count { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
-.view-down { font-size: 0.75em; opacity: 0.8; }
+.view-count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.on > .view-count { color: #dcd5f0; }
+.view-down { font-size: 0.75em; }
 .view-own { flex: none; display: inline-flex; align-items: center; gap: 2px; }
 .view-add { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--accent-dark); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .view-add:hover:not(:disabled) { background: var(--accent-soft); }
