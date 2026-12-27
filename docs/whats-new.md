@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.281.1
+
+- One CV with a page that is very slow to draw no longer holds up everyone else's CVs and previews. HyPlug gives that page up after 40 seconds, reads the others and says which page is missing.
+
 ## 1.281.0
 
 - Pitch your candidates to companies that are hiring: a lead's candidates now have a Pitch button. It opens an email already written, without their name, employer or pay, for you to read, change and send. New ads your people fit show on your Today list, your clients first.
