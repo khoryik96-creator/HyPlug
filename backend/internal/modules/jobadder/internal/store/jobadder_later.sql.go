@@ -188,18 +188,20 @@ func (q *Queries) JobadderClock(ctx context.Context) (time.Time, error) {
 }
 
 const jobadderDocumentsOfCandidate = `-- name: JobadderDocumentsOfCandidate :many
-SELECT f.document_id::text AS id, f.meta FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE p.candidate_id = $1::text AND f.document_id IS NOT NULL AND f.made_document
+SELECT f.document_id::text AS id, f.meta, f.made_document FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id = $1::text AND f.document_id IS NOT NULL
 ORDER BY f.id
 `
 
 type JobadderDocumentsOfCandidateRow struct {
-	ID   string
-	Meta *string
+	ID           string
+	Meta         *string
+	MadeDocument bool
 }
 
-// The CVs made for a candidate from JobAdder's archive (some may be deleted
-// since), and what JobAdder says of each (its date).
+// A candidate's CVs that JobAdder has too (some may be deleted since), once for
+// each time it has that very file: what it says of it then (its date), and
+// whether the archive made the CV, or they had it already.
 func (q *Queries) JobadderDocumentsOfCandidate(ctx context.Context, candidateID string) ([]JobadderDocumentsOfCandidateRow, error) {
 	rows, err := q.db.Query(ctx, jobadderDocumentsOfCandidate, candidateID)
 	if err != nil {
@@ -209,7 +211,7 @@ func (q *Queries) JobadderDocumentsOfCandidate(ctx context.Context, candidateID 
 	var items []JobadderDocumentsOfCandidateRow
 	for rows.Next() {
 		var i JobadderDocumentsOfCandidateRow
-		if err := rows.Scan(&i.ID, &i.Meta); err != nil {
+		if err := rows.Scan(&i.ID, &i.Meta, &i.MadeDocument); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -3,21 +3,34 @@
 -- name: NewDocumentID :one
 SELECT new_id('doc')::text AS id;
 
--- A CV from an archive, put among the candidate's by the date it has there
--- (at; none: behind them all), and behind the one added just before it: an old
--- CV never passes for their newest. Its id is made from that date too, as
--- which is the newest is asked by either. Those that are older there (over)
--- are behind it whatever they are dated here (a minute: their ids were made as
--- each was added, a little after their created_at), and those newer there
--- (under) in front of it all the same.
+-- A CV from an archive, put among the candidate's own by the date it has there
+-- (at; none: behind them all): in front of the first of them, from the newest
+-- on, that it is newer than (o), and so behind the one before that (u). It is
+-- newer than those that are older there (over) and older than those newer there
+-- (under), whatever they are dated here; for the others their date here says.
+-- So an old CV never passes for their newest, nor does one stay it that is
+-- older than this. Its id is made from its date too, as which is the newest is
+-- asked by either: a minute after o, as the ids were made as each was added, a
+-- little after their created_at; a second before u, or half way when that is
+-- nearer. Those in the Bin, and files that are not their own CVs, do not count.
+-- One brought in with others stays behind the one added just before it (behind)
+-- whatever their dates: that one is more surely their CV (a certificate is not).
 -- name: PlaceArchivedDocument :one
-SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
+WITH own AS (
+  SELECT d.id, d.created_at AS at,
+    d.id = ANY(coalesce(@under::text[], '{}')) OR (NOT d.id = ANY(coalesce(@over::text[], '{}')) AND coalesce(d.created_at >= sqlc.narg(at)::timestamptz, true)) AS ahead
+  FROM document d
+  WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
+)
+SELECT new_id_at('doc', p.at)::text AS id, p.at::timestamptz AS created_at
+FROM (SELECT CASE WHEN m.at >= b.at THEN b.at - interval '1 second' ELSE m.at END AS at
 FROM (SELECT least(now(),
-  coalesce(greatest(sqlc.narg(at)::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
-      WHERE d.candidate_id = @candidate_id AND d.id = ANY(@over::text[]) AND d.created_at >= sqlc.narg(at)::timestamptz)),
-    (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id), now()),
-  (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id AND d.id = ANY(@under::text[])),
-  (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = @behind::text)) AS at) m;
+    CASE WHEN o.at >= sqlc.narg(at)::timestamptz THEN o.at + interval '1 minute' ELSE sqlc.narg(at)::timestamptz END,
+    CASE WHEN o.at < u.at THEN greatest(u.at - interval '1 second', o.at + (u.at - o.at) / 2) ELSE u.at - interval '1 second' END) AS at
+  FROM (SELECT 1) one
+  LEFT JOIN (SELECT own.at, own.id FROM own WHERE NOT own.ahead ORDER BY own.at DESC, own.id DESC LIMIT 1) o ON true
+  LEFT JOIN LATERAL (SELECT min(own.at) AS at FROM own WHERE o.id IS NULL OR (own.at, own.id) > (o.at, o.id)) u ON true) m
+  LEFT JOIN own b ON b.id = @behind::text) p;
 
 -- name: InsertDocument :one
 -- created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
@@ -415,9 +428,10 @@ RETURNING *;
 UPDATE document SET pdf_status = 'queued', pdf_error = NULL WHERE id = @id AND pdf_status = 'failed' RETURNING storage_key;
 
 -- The document, locked until the transaction ends: ending a reading waits
--- for one asked for at the same moment (and then sees its job).
+-- for one asked for at the same moment (and then sees its job). Not its key: a
+-- save that names the document (cv_reading_correction) does not wait for it.
 -- name: LockDocument :one
-SELECT id FROM document WHERE id = @id FOR UPDATE;
+SELECT id FROM document WHERE id = @id FOR NO KEY UPDATE;
 
 -- Documents left "being read" with no job to finish them, in every company,
 -- oldest first, leaving out skip (ones the upkeep could not set right lately).
@@ -467,6 +481,22 @@ SET reader = EXCLUDED.reader,
                       ELSE '[]'::jsonb END,
     text_sha256 = EXCLUDED.text_sha256,
     updated_at = now();
+
+-- A candidate's own CVs, held until the transaction ends.
+-- name: LockOwnCVs :exec
+SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR NO KEY UPDATE;
+
+-- Read while its candidate was in the Bin (00372), or not (any more).
+-- name: SetReadingMissed :exec
+UPDATE document_reading SET missed = @missed WHERE document_id = @document_id AND missed <> @missed;
+
+-- name: MissedReadings :many
+SELECT r.document_id FROM document_reading r JOIN document d ON d.id = r.document_id
+WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.missed ORDER BY r.document_id;
+
+-- When a CV was read: now, for a reading this transaction saved, or the first time.
+-- name: ReadingSavedAt :one
+SELECT (CASE WHEN updated_at = now() THEN updated_at ELSE first_read_at END)::timestamptz AS at FROM document_reading WHERE document_id = @document_id;
 
 -- CV readings corrected (cv_reading_correction): the field, the CV, the
 -- candidate, the reader that read it, who and when; never the values.

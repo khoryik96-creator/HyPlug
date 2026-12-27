@@ -265,6 +265,34 @@ func (q *Queries) MergedAway(ctx context.Context, keptID string) ([]string, erro
 	return items, nil
 }
 
+const mergedInto = `-- name: MergedInto :many
+WITH RECURSIVE chain AS (
+  SELECT m.duplicate_id FROM candidate_merge m WHERE m.kept_id = $1
+  UNION SELECT m.duplicate_id FROM candidate_merge m JOIN chain c ON m.kept_id = c.duplicate_id)
+SELECT duplicate_id FROM chain
+`
+
+// Who was merged into a candidate, and into those in turn.
+func (q *Queries) MergedInto(ctx context.Context, keptID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, mergedInto, keptID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var duplicate_id string
+		if err := rows.Scan(&duplicate_id); err != nil {
+			return nil, err
+		}
+		items = append(items, duplicate_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mergesExpired = `-- name: MergesExpired :many
 SELECT tenant_id::text AS tenant_id, id::text AS id FROM candidate_merges_expired($1::integer)
 `

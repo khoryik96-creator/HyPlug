@@ -41,6 +41,13 @@ WITH RECURSIVE chain AS (
 SELECT (moved -> @module::text)::jsonb AS moved FROM chain WHERE moved -> @module::text IS NOT NULL
 ORDER BY merged_at;
 
+-- Who was merged into a candidate, and into those in turn.
+-- name: MergedInto :many
+WITH RECURSIVE chain AS (
+  SELECT m.duplicate_id FROM candidate_merge m WHERE m.kept_id = @kept_id
+  UNION SELECT m.duplicate_id FROM candidate_merge m JOIN chain c ON m.kept_id = c.duplicate_id)
+SELECT duplicate_id FROM chain;
+
 -- name: DeleteMerge :exec
 DELETE FROM candidate_merge WHERE id = @id;
 

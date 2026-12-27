@@ -11,8 +11,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 // MoveCandidate moves this module's records about candidate fromID to toID,
@@ -139,40 +137,4 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, id
 		_, err := store.New(tx).MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids})
 		return err
 	})
-}
-
-// ReadAgain has some CVs read already read again (nothing paid), in the
-// caller's transaction: what they say counts now for whose they are, and did
-// not before. One deleted or in the Bin is passed over.
-func (m *Module) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
-	return m.service.readAgain(ctx, tx, tenantID, ids)
-}
-
-func (s *Service) readAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
-	q := store.New(tx)
-	for _, id := range ids {
-		// Locked first: a reading being saved ends before (saveParse), or sees what is so now.
-		if _, err := q.LockDocument(ctx, id); database.IsNoRows(err) {
-			continue
-		} else if err != nil {
-			return err
-		}
-		row, err := q.GetDocument(ctx, id)
-		if err != nil {
-			return err
-		}
-		if row.BinnedAt != nil || !hasText(row.ExtractedText) {
-			continue
-		}
-		if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil {
-			return err
-		} else if active {
-			continue // not saved yet: it ends for whose it is then
-		}
-		row.ReadFree = true
-		if err := s.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal); err != nil {
-			return err
-		}
-	}
-	return nil
 }

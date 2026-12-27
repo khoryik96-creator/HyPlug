@@ -19,7 +19,7 @@ import (
 // is the kept one's too stays, and the next import gives the duplicate
 // theirs, as it does a CV that found no room. A CV of either's that went to the
 // Bin for one of the other's comes back where there is room now, and all that
-// came since are read again, each for whose it is now: beside the other's, one
+// came since counts again, each for whose it is now: beside the other's, one
 // may not have been their newest. A note or CV of the duplicate's from before that
 // counted as the kept one's too, meanwhile, went back with them: the next
 // import gives the kept one theirs.
@@ -91,7 +91,7 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 	if err != nil {
 		return err
 	}
-	if err := s.deps.Documents.ReadAgain(ctx, tx, tenant, made); err != nil {
+	if err := s.deps.Documents.CountAgain(ctx, tx, tenant, made); err != nil {
 		return err
 	}
 	if len(again) == 0 {
@@ -106,7 +106,7 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 // MergeSettled is told that a merge can no longer be undone
 // (candidates.SettledMover): the CVs that came for the duplicate since are for
 // good those of whoever has them now (the one kept, or who they were merged
-// into since), and are read again to count for their profile, as they did not
+// into since), and count for their profile now, as they did not
 // before (GivenForDuplicate).
 func (m *Module) MergeSettled(ctx context.Context, tx pgx.Tx, raw json.RawMessage) error {
 	moved, err := readMoved(raw)
@@ -122,7 +122,7 @@ func (m *Module) MergeSettled(ctx context.Context, tx pgx.Tx, raw json.RawMessag
 		if err != nil {
 			return err
 		}
-		return m.service.deps.Documents.ReadAgain(ctx, tx, tenant, made)
+		return m.service.deps.Documents.CountAgain(ctx, tx, tenant, made)
 	})
 }
 

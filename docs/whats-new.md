@@ -24,6 +24,11 @@ number is not the top one here.
 - Pitch your candidates to companies that are hiring: a lead's candidates now have a Pitch button. It opens an email already written, without their name, employer or pay, for you to read, change and send. New ads your people fit show on your Today list, your clients first.
 - Or ask Bola "who can I pitch", their name and "to": it names the companies with an open ad they fit and gives a Write email button for each. HyPlug never writes to a company by itself, and no AI writes the email.
 
+## 1.280.1
+
+- JobAdder CVs: an older CV no longer takes the place of a newer one when the same file was attached in JobAdder twice, or when your team had already uploaded it to HyPlug.
+- A CV read while its candidate was in the Bin now updates their profile once you restore them. Undoing a merge no longer overwrites work history you corrected since.
+
 ## 1.280.0
 
 - JobAdder import: people you already brought into HyPlug now also get their new notes and CVs with each import. A newer CV on a full profile takes the place of their oldest one from JobAdder, which goes to the Bin; CVs your team added are never moved.
