@@ -172,7 +172,8 @@ func TestTodayADoneRowComesBackOnlyForSomethingNew(t *testing.T) {
 	done(rec, api.TodayKindNoFeedback)
 	todaySQL(t, `UPDATE application SET stage_changed_at = now() - interval '6 days' WHERE id = $1`, s.app("Mira"))
 	assert.Nil(t, row(rec, api.TodayKindNoFeedback), "Mira has waited 6 days")
-	todaySQL(t, `UPDATE application SET stage_changed_at = now() - interval '7 days 1 minute' WHERE id = $1`, s.app("Mira"))
+	// To the second, here and below: a minute more would be the day before when midnight has only just passed.
+	todaySQL(t, `UPDATE application SET stage_changed_at = now() - interval '7 days' WHERE id = $1`, s.app("Mira"))
 	back := row(rec, api.TodayKindNoFeedback)
 	require.NotNil(t, back, "and now 7")
 	assert.Equal(t, "Daniel Ong (9 days), Mira Lee (7 days)", back.Why)
@@ -185,7 +186,7 @@ func TestTodayADoneRowComesBackOnlyForSomethingNew(t *testing.T) {
 	done(rec, api.TodayKindClientQuiet)
 	todaySQL(t, `UPDATE client_shortlist SET last_opened_at = now() - interval '1 hour' WHERE id = $1`, s.quietLinkID)
 	assert.Nil(t, row(rec, api.TodayKindClientQuiet), "opened again an hour ago: they may still answer")
-	todaySQL(t, `UPDATE client_shortlist SET last_opened_at = now() - interval '3 days 1 minute' WHERE id = $1`, s.quietLinkID)
+	todaySQL(t, `UPDATE client_shortlist SET last_opened_at = now() - interval '3 days' WHERE id = $1`, s.quietLinkID)
 	back = row(rec, api.TodayKindClientQuiet)
 	require.NotNil(t, back)
 	assert.Contains(t, back.Why, "1 candidate waiting on that link · opened again ")

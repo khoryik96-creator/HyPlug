@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.289.1
 
-- Behind the scenes: two of HyPlug's own checks no longer fail by chance on a busy machine, so updates are not held up by them. Nothing changes on your screens.
+- Behind the scenes: three of HyPlug's own checks no longer fail by chance, on a busy machine or in the first minute after midnight, so updates are not held up by them. Nothing changes on your screens.
 
 ## 1.289.0
 
