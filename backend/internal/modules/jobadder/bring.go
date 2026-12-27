@@ -66,7 +66,7 @@ func (s *Service) bring(ctx context.Context, p authz.Principal, id string, how b
 		if err := s.bringNotes(ctx, tx, p, out.CandidateID, records); err != nil {
 			return err
 		}
-		if err := s.bringFiles(ctx, tx, p, out.CandidateID, records, waited, &undo); err != nil {
+		if err := s.bringFiles(ctx, tx, p, out.CandidateID, records, cvsHow{waited: waited}, &undo); err != nil {
 			return err
 		}
 		if err := s.setBrought(ctx, tx, p, records, &out); err != nil {

@@ -171,6 +171,29 @@ func (q *Queries) ListBinEntries(ctx context.Context) ([]BinEntry, error) {
 	return items, nil
 }
 
+const replacedDocumentBinEntry = `-- name: ReplacedDocumentBinEntry :one
+SELECT id, tenant_id, kind, record_id, label, went_with, binned_by, binned_name, binned_at, purge_after FROM bin_entry WHERE kind = 'document' AND record_id = $1 AND binned_by = '' AND purge_after > now() FOR UPDATE
+`
+
+// A CV in the Bin that nobody put there: it gave its place to another by itself.
+func (q *Queries) ReplacedDocumentBinEntry(ctx context.Context, recordID string) (BinEntry, error) {
+	row := q.db.QueryRow(ctx, replacedDocumentBinEntry, recordID)
+	var i BinEntry
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Kind,
+		&i.RecordID,
+		&i.Label,
+		&i.WentWith,
+		&i.BinnedBy,
+		&i.BinnedName,
+		&i.BinnedAt,
+		&i.PurgeAfter,
+	)
+	return i, err
+}
+
 const showBinned = `-- name: ShowBinned :exec
 
 SELECT set_config('app.show_binned', 'on', true)

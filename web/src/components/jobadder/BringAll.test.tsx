@@ -71,7 +71,7 @@ describe("Bring in everyone: offered, asked once, started once", () => {
     fireEvent.click(button("Cancel"));
     server.plan = plan({ importUnfinished: true });
     dialog = await ask();
-    expect(dialog.textContent).toContain("The last JobAdder import stopped before everyone's notes and CVs were in. Run it again first: anyone brought in without theirs stays without them.");
+    expect(dialog.textContent).toContain("The last JobAdder import stopped before everyone's notes and CVs were in. Run it again first, so that everyone comes in with theirs.");
     // One that began after the question opened: the server refuses, and the question says so once.
     server.plan = plan({ importRunning: true });
     fireEvent.click(button("Bring in 5,995 people"));

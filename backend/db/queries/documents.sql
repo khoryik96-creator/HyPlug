@@ -6,11 +6,17 @@ SELECT new_id('doc')::text AS id;
 -- A CV from an archive, put among the candidate's by the date it has there
 -- (at; none: behind them all), and behind the one added just before it: an old
 -- CV never passes for their newest. Its id is made from that date too, as
--- which is the newest is asked by either.
+-- which is the newest is asked by either. Those that are older there (over)
+-- are behind it whatever they are dated here (a minute: their ids were made as
+-- each was added, a little after their created_at), and those newer there
+-- (under) in front of it all the same.
 -- name: PlaceArchivedDocument :one
 SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
 FROM (SELECT least(now(),
-  coalesce(sqlc.narg(at)::timestamptz, (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id), now()),
+  coalesce(greatest(sqlc.narg(at)::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
+      WHERE d.candidate_id = @candidate_id AND d.id = ANY(@over::text[]) AND d.created_at >= sqlc.narg(at)::timestamptz)),
+    (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id), now()),
+  (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = @candidate_id AND d.id = ANY(@under::text[])),
   (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = @behind::text)) AS at) m;
 
 -- name: InsertDocument :one
@@ -108,12 +114,11 @@ LIMIT 1;
 -- name: CountImportedWaiting :one
 SELECT document_imported_waiting();
 
--- The candidate's newest CV (not one the app made, not in the bin), by when it was added.
--- name: NewestCVID :one
+-- The candidate's CVs (none the app made, none in the bin), the last added first.
+-- name: OwnCVIDs :many
 SELECT id FROM document
 WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND binned_at IS NULL
-ORDER BY id DESC
-LIMIT 1;
+ORDER BY id DESC;
 
 -- The candidate's newest CV of some types that they sent (not one the app
 -- made, not in the bin): their CV first, then a LinkedIn or JobStreet one,
@@ -336,6 +341,14 @@ SELECT pg_advisory_xact_lock(hashtextextended(app_current_tenant() || ':candidat
 -- name: CVsInCategory :many
 SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source <> 'reference'
   AND (source = 'formatted') = @formatted::boolean;
+
+-- The first of an archive's CVs on a full profile that a newer one from there
+-- may take the place of (over: the oldest there first); never their main CV.
+-- name: OldestArchivedCV :one
+SELECT id FROM document
+WHERE candidate_id = @candidate_id AND id = ANY(@over::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
+  AND NOT is_main
+ORDER BY array_position(@over::text[], id) LIMIT 1;
 
 -- How many files a candidate keeps now (all of them, those the caller may not see too).
 -- name: CandidateFileCount :one

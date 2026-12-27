@@ -57,8 +57,9 @@ type ImportCounts struct {
 		Added, Updated, Unchanged int
 		NotAboutPeople            int // about no one in the archive (a company's, a job's): not kept yet
 	}
-	Files        FileCounts // people's and their notes'
-	CompanyFiles FileCounts // companies' (1.271.0)
+	Files        FileCounts  // people's and their notes'
+	Later        LaterCounts // what of it went to people already in HyPlug (bring_later.go)
+	CompanyFiles FileCounts  // companies' (1.271.0)
 	// Detailed counts the companies given what else JobAdder has of them, in what was empty in HyPlug
 	// (Filled), those given a category among them, and the files put with their documents.
 	Detailed struct{ Filled, Categories, Files, FilesNotPlaced int }
@@ -262,13 +263,15 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (ImportCounts,
 	return im.counts, nil
 }
 
-// steps writes the archive's people, notes and files, then the companies,
-// contacts, jobs, placements and invoices.
+// steps writes the archive's people, notes and files, gives what is new to
+// those in HyPlug already, then writes the companies, contacts, jobs,
+// placements and invoices.
 func (im *importer) steps(ctx context.Context) error {
 	for _, step := range []struct {
 		what string
 		run  func(context.Context) error
-	}{{"people", im.people}, {"notes", im.notes}, {"files", im.filesThenPeopleIn}, {"companies", im.companies},
+	}{{"people", im.people}, {"notes", im.notes}, {"files", im.filesThenPeopleIn},
+		{"new notes and CVs of people in HyPlug already", im.later}, {"companies", im.companies},
 		{"companies' files", im.companyFiles}, {"companies' details", im.companyDetails}, {"contacts", im.contacts},
 		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices}} {
 		im.say("Importing %s…", step.what)
@@ -363,6 +366,8 @@ func countsSummary(c ImportCounts) map[string]any {
 		"notes": map[string]int{"added": c.Notes.Added, "updated": c.Notes.Updated, "unchanged": c.Notes.Unchanged,
 			"notAboutPeople": c.Notes.NotAboutPeople},
 		"files": map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
+		"later": map[string]int{"people": c.Later.People, "notes": c.Later.Notes, "cvs": c.Later.CVs, "cvsLeft": c.Later.CVsLeft,
+			"inBin": c.Later.InBin, "failed": c.Later.Failed},
 		"companyFiles": map[string]int{"added": c.CompanyFiles.Added, "unchanged": c.CompanyFiles.Unchanged, "noOwner": c.CompanyFiles.NoOwner,
 			"notKept": len(c.CompanyFiles.NotKept)},
 		"companyDetails": map[string]int{"filled": c.Detailed.Filled, "categories": c.Detailed.Categories, "files": c.Detailed.Files,

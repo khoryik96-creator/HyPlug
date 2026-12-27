@@ -99,8 +99,9 @@ hp jobadder-import -company tnt_... [-dry-run] manifest.zip part-1.zip part-2.zi
 - **Idempotent.** People, notes and files are keyed by JobAdder's ids within
   the company: a second run adds what is new, changes what changed and leaves
   the rest; a person already brought into HyPlug keeps their archive row as
-  it was. `-dry-run` checks everything and prints the same counts, writing
-  nothing.
+  it was, and gets their new notes and CVs (below, "People brought in
+  already"). `-dry-run` checks everything and prints the same counts, writing
+  nothing (it counts every new CV as taken: no file is kept to try).
 
 Archive people are found by candidate search and the top search ("From
 JobAdder · last active <year>"); their read-only page offers **Bring into
@@ -129,6 +130,41 @@ tab links to. Each CV is placed by its own date (`document.id`, as a note's,
 and `created_at`), so what search, the AI and formatting take as the newest
 CV is: joined to a candidate, an old JobAdder CV goes behind the one a
 recruiter uploaded.
+
+**People brought in already** (`bring_later.go`). A team goes on in JobAdder
+while it moves over, so each import also gives people already in HyPlug what
+the archive has of them since: right after the files, whether or not the rest
+is held. What was given is marked, a note per person
+(`jobadder_note_person.live_at`, with the notes it became) and a résumé by
+itself (`jobadder_file.placed_at`, with the CV it became), so it is given once,
+and an import that stopped half way, or someone who was in the Bin meanwhile,
+is caught up by the next. Each candidate is a transaction of their own that
+waits for a merge of them (bringing in another record of theirs waits for it
+likewise), and one that fails keeps only theirs for the next import. Notes are copied as Bring into HyPlug copies them, by whoever brought
+the person in (the audit log says the import, `jobadder.brought_more`); a note
+about two records of one candidate once. A new CV takes its place by its date
+in JobAdder, in front of those the archive made that are older there (before
+1.262.0 these were dated the day they were brought in) and never of one that is
+newer there. On a full profile (four CVs of their own, or eight files) it
+takes the place of the oldest of them, which goes to the Bin and stays on the
+JobAdder page (`replaced_document` says which); never of one a person added, also when JobAdder has the same
+file (`made_document` tells them apart), nor the main CV. When there is
+none, it has no date or HyPlug does not take it, it stays on the JobAdder page
+and is counted, and no CV gives its place. Undoing a merge takes what came for
+the duplicate since the merge back to them; a note or file that is also the
+other's stays there, and the next import gives the duplicate theirs. While the
+merge can be undone, such a CV changes nothing on the kept one's profile by
+itself (`GivenForDuplicate`: the undo could not take that back); after the undo
+it is read again, for the duplicate, and once the merge can no longer be undone,
+for whoever has it then (`follow_undo.go`). The kept one's own newest CV counts
+beside it meanwhile. What only counted as the kept one's because the duplicate
+had it already comes for them with the next import after an undo. A CV of either's that went to the Bin to make room comes
+back with the undo where there is room, unless someone put it there. A file
+gone from the server's disk is tried again by the next import. A newer CV updates the profile once it is read, as one uploaded
+does. No webhook is told of what the import wrote and no paid AI reads the
+CVs. What changed in JobAdder's own fields (a phone, a title), a note copied
+before and changed there since, files that are not CVs and notes' own files
+are not passed on: once here, the candidate's details are HyPlug's own.
 
 A copied note is history, not new work. It keeps the date JobAdder gave it
 (today's when JobAdder gave none, never a date still to come), so the

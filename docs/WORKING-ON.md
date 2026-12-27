@@ -20,34 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Recorded calls for 20 consultants at once (1.276.0)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/calls-nobody-waits (PR 264; contains claude/fonts-wait-when-asked, 1.275.2, PR 263)
-- Touches: ai/src/hiringplug_ai/worker.py, lane.py, providers/ and jobs/dictation_*.py, dictations module and contract, web/src/components/dictation, the call pages' Sort, deploy (AI worker settings), deploy/fonts/fetch_fonts.py, migration 00368
-- Started: 23 Dec 2026    Last update: 27 Dec 2026
-- State: done, joined with 1.275.1, every check green; waits for the owner's word to merge
-- Next: merge, server update.
-
-### LinkedIn reading that survives LinkedIn's redesigns (1.277.0, companion 1.27.0)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/linkedin-lasting (PR 265; stands on PR 264)
-- Touches: extension/linkedin-companion (all its LinkedIn readers, a drill of made-up redesigns in its tests); the line under a contact's LinkedIn link
-- Started: 23 Dec 2026    Last update: 27 Dec 2026
-- State: done and reviewed; its checks are running
-- Next: merge after PR 264, server update, the companion to the Chrome Web Store.
-
-### Worth a call again: old candidates for open jobs (1.278.0)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-old-candidates (PR 266; stands on PR 264)
-- Touches: matching module (possible.go, watch.go, again.go) and contract, today module (a new kind of row), assistant/bola_find.go, web/src/components/possible, migration 00369; small read-only questions to notes, emails, candidates, pipeline and placements
-- Started: 27 Dec 2026    Last update: 27 Dec 2026
-- State: done and reviewed; its checks are running
-- Next: the owner's word, then merge after PR 265 (join main first), server update.
-
 ### Bola pitches candidates to clients who are hiring (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-pitches (stands on PR 266)
-- Touches: leads module (a lead's ad compared with the candidates), today module (a new kind of row), web lead pages and Bola's nudges, one migration after 00369; small read-only questions to matching, meaning, pipeline and contacts
+- Touches: leads module (a lead's ad compared with the candidates), today module (a new kind of row), web lead pages and Bola's nudges, one migration after 00370; small read-only questions to matching, meaning, pipeline and contacts
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
-- State: in progress
-- Next: a lead's job ad that a candidate fits: Bola says so, and drafts the email for a person to edit and send. Never sent by itself.
+- State: in progress again; half done and pushed
+- Next: the hourly step, the Today row, the screens, Bola's nudge, tests. A lead's job ad that a candidate fits: Bola says so, and drafts the email for a person to edit and send. Never sent by itself.

@@ -277,7 +277,10 @@ def test_nothing_of_the_terms_is_logged(caplog: pytest.LogCaptureFixture) -> Non
     with caplog.at_level(logging.DEBUG):
         read(FakeProvider(json.dumps(ANSWER)))
         read(FakeProvider("I cannot."))
-    logged = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+    clock = ("created", "msecs", "relativeCreated")  # the log's own: 161201.523855 has a "1.5" too
+    said = [{k: v for k, v in r.__dict__.items() if k not in clock} for r in caplog.records]
+    logged = " ".join([*(r.getMessage() for r in caplog.records), str(said)])
+    assert "terms read" in logged
     for words in ("60,000", "Northwind", "replacement", "1.5"):
         assert words not in logged
 

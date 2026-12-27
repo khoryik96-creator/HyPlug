@@ -33,7 +33,10 @@ type record struct {
 	answered store.JobadderCvAnswersOfRow // by the paid AI, about the résumé read in the archive
 
 	notesAdded, filesAdded, filesLeft, resumesLeft int
-	docs                                           map[string]string // the CVs its files became, by file
+	filesGone                                      int                 // its résumés gone from the file store, passed over
+	wrote                                          map[string][]string // the candidate's notes its notes are, by note
+	kept                                           map[string]CVKept   // the CVs its files became, by file
+	offered                                        []string            // its files offered to the profile, those left out too
 }
 
 // keyedRow is an archive row with what tells who they are.
@@ -120,8 +123,11 @@ func incomingRest(records []*record) []Incoming {
 // counts what came with them.
 func (s *Service) setBrought(ctx context.Context, tx pgx.Tx, p authz.Principal, records []*record, out *Outcome) error {
 	q := store.New(tx)
+	if err := given(ctx, tx, p.TenantID, records); err != nil {
+		return err
+	}
 	for i, r := range records {
-		if err := s.nameCorrected(ctx, tx, p, r.ID, out.CandidateID, r.docs); err != nil {
+		if err := s.nameCorrected(ctx, tx, p, r.ID, out.CandidateID, r.kept); err != nil {
 			return err
 		}
 		if err := q.SetJobadderPersonBrought(ctx, store.SetJobadderPersonBroughtParams{ID: r.ID, CandidateID: &out.CandidateID, BroughtBy: &p.UserID}); err != nil {

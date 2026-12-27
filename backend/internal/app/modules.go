@@ -237,8 +237,8 @@ func NewModules(d Deps) *Modules {
 	}, d.Config.MaxUploadBytes)
 	// Imported CVs fill their candidates in; every CV read suggests a work authorization.
 	// Last: search by meaning reads the candidate as the CV left them.
-	m.Documents.WhenReadDone(m.Intake.ReadDone, workAuthFromCV{m.Documents, m.Candidates}.ReadDone,
-		profileFromNewestCV{m.Documents, m.Candidates}.ReadDone, m.Meaning.ReadDone)
+	m.Documents.WhenReadDone(m.Intake.ReadDone, notForDuplicate(m, workAuthFromCV{m.Documents, m.Candidates}.ReadDone),
+		notForDuplicate(m, profileFromNewestCV{m}.ReadDone), m.Meaning.ReadDone)
 	m.Documents.WhenCVBinned(m.Meaning.CVBinned)
 	m.Market = market.New(d.Pool, market.Deps{
 		Jobs: marketJobs{m.Jobs}, Candidates: marketCandidates{m.Candidates}, Insights: marketInsights{m.Assistant},
@@ -318,7 +318,7 @@ func NewModules(d Deps) *Modules {
 	m.Leads.WhenFollowedUp(m.Today.FollowedUp)                                                // ... whose Archive keeps each follow-up sent (1.259.0)
 	m.Leads.WhenPitched(m.Today.Pitched)                                                      // ... and each candidate pitched (1.281.0)
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
-		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},
+		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents, m.Bin},
 		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},
 		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)

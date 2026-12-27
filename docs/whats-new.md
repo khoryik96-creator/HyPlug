@@ -24,6 +24,11 @@ number is not the top one here.
 - Pitch your candidates to companies that are hiring: a lead's candidates now have a Pitch button. It opens an email already written, without their name, employer or pay, for you to read, change and send. New ads your people fit show on your Today list, your clients first.
 - Or ask Bola "who can I pitch", their name and "to": it names the companies with an open ad they fit and gives a Write email button for each. HyPlug never writes to a company by itself, and no AI writes the email.
 
+## 1.280.0
+
+- JobAdder import: people you already brought into HyPlug now also get their new notes and CVs with each import. A newer CV on a full profile takes the place of their oldest one from JobAdder, which goes to the Bin; CVs your team added are never moved.
+- Press Import again once to catch up those you brought in before. Settings › JobAdder import says under Runs what they were given.
+
 ## 1.279.0
 
 - Bola has a new look: light pulses inside the ball, and a trail to match follows it. Pick yours in Settings › Bola: Northern lights (the one you start with), Silk light, Liquid colour, Pearl, or Classic, the ball from before. Only yours changes, never a colleague's.

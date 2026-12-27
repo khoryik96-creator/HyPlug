@@ -5,7 +5,8 @@ package app
 // small enough for a newly generated module's lines).
 func followRecords(m *Modules) {
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests, salary views and JobAdder archive rows follow it.
-	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads, m.Jobadder)
+	// An undo goes the other way round: JobAdder last, once each of the two has their own CVs again (follow.go).
+	m.Candidates.MoveRecordsWith(m.Jobadder, m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
 	// A merged duplicate company's contacts, jobs, notes and the rest follow it;
 	// a merged contact's emails, jobs, invoices and notes follow them. So do
 	// the JobAdder records that are one, or wait to be put on one.

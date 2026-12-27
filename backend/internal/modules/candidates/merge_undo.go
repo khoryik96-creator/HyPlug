@@ -246,6 +246,9 @@ func (m *Module) PurgeExpiredMerges(ctx context.Context, limit int) (int, error)
 			if _, err := q.PurgeCandidate(ctx, mg.DuplicateID); err != nil {
 				return err
 			}
+			if err := m.service.settled(ctx, tx, mg); err != nil {
+				return err
+			}
 			gone = true
 			return audit.Record(ctx, tx, audit.Entry{Action: "candidate.merge_purged", EntityType: "candidate", EntityID: mg.DuplicateID,
 				Changes: map[string]any{"keptId": mg.KeptID, "mergeId": mg.ID}})
@@ -259,4 +262,25 @@ func (m *Module) PurgeExpiredMerges(ctx context.Context, limit int) (int, error)
 		}
 	}
 	return purged, errors.Join(failed...)
+}
+
+// settled tells the modules that want to know (SettledMover) that a merge can
+// no longer be undone.
+func (s *Service) settled(ctx context.Context, tx pgx.Tx, m store.CandidateMerge) error {
+	moved := map[string]json.RawMessage{}
+	if err := json.Unmarshal(m.Moved, &moved); err != nil {
+		return err
+	}
+	for _, mover := range s.movers {
+		u, ok := mover.(SettledMover)
+		if !ok {
+			continue
+		}
+		if got, ok := moved[moverName(u)]; ok {
+			if err := u.MergeSettled(ctx, tx, got); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

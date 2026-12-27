@@ -35,11 +35,18 @@ type Imported struct {
 	Answers    []byte
 	Waited     bool
 	Place      *Place // one of an archive's; nil: added now
+	// Over are the candidate's CVs from the same archive that are older than
+	// this one there, the oldest first: it comes in front of them all, and on
+	// a full profile in the place of the oldest (makeRoom). Under are those
+	// newer there: it never comes in front of one.
+	Over, Under []string
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
-// has there (At; nil: behind them all), and behind the one of theirs added
-// just before it (Behind, a document). Their newest CV is what search, the
+// has there (At; nil: behind them all), in front of those that are older there
+// (Imported.Over: before 1.262.0 an archive's CVs were dated the day they were
+// brought in), and behind the one of theirs added just before it (Behind, a
+// document). Their newest CV is what search, the
 // AI and the page open, so an old one brought in never passes for it.
 type Place struct {
 	At     *time.Time
@@ -52,8 +59,38 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 		id, err = q.NewDocumentID(ctx)
 		return id, nil, err
 	}
-	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind})
+	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind, Over: i.Over, Under: i.Under})
 	return placed.ID, &placed.CreatedAt, err
+}
+
+// makeRoom moves the CV this one takes the place of to the Bin, as one a
+// person replaces, and says which: on a profile with no room for another (its
+// own CVs, or its files altogether), the oldest of those it may (Over). With
+// none (""), this one stays out.
+func (s *Service) makeRoom(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, i *Imported) (string, error) {
+	if i == nil || len(i.Over) == 0 {
+		return "", nil
+	}
+	q := store.New(tx)
+	if err := q.LockCandidateCVs(ctx, candidateID); err != nil {
+		return "", err
+	}
+	own, err := q.CVsInCategory(ctx, store.CVsInCategoryParams{CandidateID: candidateID, Formatted: false})
+	if err != nil {
+		return "", err
+	}
+	files, err := q.CandidateFileCount(ctx, candidateID)
+	if err != nil || (len(own) < originalLimit && files < FileLimit) {
+		return "", err
+	}
+	id, err := q.OldestArchivedCV(ctx, store.OldestArchivedCVParams{CandidateID: candidateID, Over: i.Over})
+	if database.IsNoRows(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return id, s.binReplaced(ctx, tx, tenantID, "", []string{id})
 }
 
 // rank is where a new CV's first jobs go in the queue (nil: one uploaded):
@@ -169,9 +206,26 @@ func (s *Service) cvChanged(ctx context.Context, tx pgx.Tx, tenantID string, row
 	return nil
 }
 
-// AddImported is AddFileAs for a CV that came with an import.
-func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, known Imported) (documentID string, undo func(), err error) {
-	return m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
+// Added is what became of a file that came with an import: the CV it is
+// (ID), whether it is new (else the candidate had that very file already), and
+// the CV that went to the Bin for it (Replaced; "" for none).
+type Added struct {
+	ID       string
+	New      bool
+	Replaced string
+}
+
+// AddImported is AddFileAs for a CV that came with an import. One refused (no
+// room, a virus in it) changes nothing, though the caller's transaction goes
+// on: the CV it was to take the place of stays.
+func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID, candidateID, source, fileName string, data []byte, known Imported) (added Added, undo func(), err error) {
+	undo = func() {}
+	err = pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error { // a savepoint
+		var err error
+		added, undo, err = m.addFileAs(ctx, tx, tenantID, candidateID, source, fileName, data, &known)
+		return err
+	})
+	return added, undo, err
 }
 
 // ImportedWaiting is how many CVs that came with an import have still to be

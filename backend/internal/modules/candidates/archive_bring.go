@@ -63,7 +63,7 @@ func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Ar
 			return Brought{}, err
 		}
 	}
-	who, err := s.whoArchived(ctx, tx, in)
+	who, err := s.whoHeld(ctx, tx, in)
 	if err != nil {
 		return Brought{}, err
 	}
@@ -103,6 +103,25 @@ func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Ar
 	}
 	flagged, err := s.flagArchived(ctx, tx, row.ID, who)
 	return Brought{CandidateID: row.ID, Filled: []string{}, Flagged: flagged}, err
+}
+
+// whoHeld is whoArchived with merges of the one matched, and their undo, held
+// until the transaction ends (lockMerging), as the import that gives them
+// what came since holds them (HoldMerging): the two never add the same at
+// once. Someone merged away while waiting is asked for again.
+func (s *Service) whoHeld(ctx context.Context, tx pgx.Tx, in Incoming) (who archivedWho, err error) {
+	for range 3 {
+		if who, err = s.whoArchived(ctx, tx, in); err != nil || who.ID == "" {
+			return who, err
+		}
+		if err := lockMerging(ctx, store.New(tx), who.ID); err != nil {
+			return who, err
+		}
+		if there, err := s.Exists(ctx, tx, who.ID); err != nil || there {
+			return who, err
+		}
+	}
+	return who, nil // one the user may not see: refused, as Add candidate does
 }
 
 // archivedProfile is an archive's person as a profile HyPlug keeps: each

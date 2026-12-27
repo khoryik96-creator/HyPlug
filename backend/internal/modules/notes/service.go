@@ -103,8 +103,12 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	if author == "" {
 		author = p.Email
 	}
+	var authorID *string // nil: whoever is at work
+	if d.ImportedFrom != "" {
+		authorID = &p.UserID // an import working by itself copies it for whoever brought the person in
+	}
 	row, err := store.New(tx).InsertNote(ctx, store.InsertNoteParams{
-		SubjectType: d.SubjectType, SubjectID: d.SubjectID, Kind: d.Kind, Body: d.Body, Sensitive: d.Sensitive, AuthorName: author,
+		SubjectType: d.SubjectType, SubjectID: d.SubjectID, Kind: d.Kind, Body: d.Body, Sensitive: d.Sensitive, AuthorID: authorID, AuthorName: author,
 		Outcome: optional(d.Outcome), ImportedFrom: optional(d.ImportedFrom), WrittenAt: d.WrittenAt,
 		SaveKey: optional(d.SaveKey), SavePrint: optional(d.savePrint),
 	})

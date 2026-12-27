@@ -189,7 +189,7 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 	for _, h := range have {
 		kept[h.SourceKey] = true
 	}
-	owners, err := im.owners(ctx, q, candidates, notes, companies)
+	owners, inHyPlug, err := im.owners(ctx, q, candidates, notes, companies)
 	if err != nil {
 		return err
 	}
@@ -210,7 +210,8 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 		}
 		if im.opts.DryRun {
 			c.Added++
-			if f.company != "" { // kept as a row until the dry run is rolled back: the companies' details look at it
+			// Kept as a row until the dry run is rolled back: the companies' details, and later, look at it.
+			if f.company != "" || inHyPlug[f.of()] {
 				id, err := q.NewJobadderFileID(ctx)
 				if err != nil {
 					return err
@@ -240,23 +241,25 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 
 // owners are the archive rows the files belong to, by "candidates/<id>",
 // "notes/<id>" and "companies/<id>" (on a dry run, also those the run would
-// keep; its companies it wrote already).
-func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, notes, companies []string) (map[string]string, error) {
-	out, erased := map[string]string{}, map[string]bool{}
+// keep; its companies it wrote already), and which are people brought into
+// HyPlug.
+func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, notes, companies []string) (out map[string]string, inHyPlug map[string]bool, err error) {
+	out, inHyPlug = map[string]string{}, map[string]bool{}
+	erased := map[string]bool{}
 	people, err := q.JobadderPeopleByJobadderIDs(ctx, candidates)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, p := range people {
 		if p.ErasedAt != nil { // deleted for good in HyPlug: no file of theirs is kept
 			erased["candidates/"+p.JobadderID] = true
 			continue
 		}
-		out["candidates/"+p.JobadderID] = p.ID
+		out["candidates/"+p.JobadderID], inHyPlug["candidates/"+p.JobadderID] = p.ID, p.CandidateID != nil
 	}
 	kept, err := q.JobadderNotesByJobadderIDs(ctx, notes)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, n := range kept {
 		out["notes/"+n.JobadderID] = n.ID
@@ -264,32 +267,32 @@ func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, no
 	if len(companies) > 0 {
 		records, err := q.JobadderCompanyRecordIDs(ctx, companies)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, r := range records {
 			out["companies/"+r.JobadderID] = r.ID
 		}
 	}
 	if !im.opts.DryRun {
-		return out, nil
+		return out, inHyPlug, nil
 	}
 	rows, err := im.stage.db.Query(ctx, `
 		SELECT 'candidates/' || source_id FROM ja_profile WHERE source_id = ANY($1)
 		UNION ALL SELECT 'notes/' || source_id FROM ja_note_kept WHERE source_id = ANY($2)`, candidates, notes)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var key string
 		if err := rows.Scan(&key); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if out[key] == "" && !erased[key] {
 			out[key] = "(would be kept)"
 		}
 	}
-	return out, rows.Err()
+	return out, inHyPlug, rows.Err()
 }
 
 // keepFile puts a file in the file store and keeps its row: its id, or ""

@@ -31,6 +31,7 @@ package jobadder
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"time"
 
@@ -92,12 +93,18 @@ type Match struct {
 // names are one person's, as the check reads them, AnotherName whether two
 // with one address have clearly different ones, and WhoIs what tells who a
 // candidate is (also one in the Bin, in the Bin's own transaction).
+// HoldMerging has merges of a candidate wait until tx ends, and says whether
+// they are still there (not in the Bin, nor merged away). MergedIn is what
+// each merge into a candidate that can still be undone moved here
+// (MoveCandidateKeeping).
 type Candidates interface {
+	MergedIn(ctx context.Context, tx pgx.Tx, candidateID string) ([]json.RawMessage, error)
 	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming, others ...Incoming) (Brought, error)
 	InHyPlug(ctx context.Context, tx pgx.Tx, people []Looking) ([]Match, error)
 	SameName(a, b string) bool
 	AnotherName(a, b string) bool
 	WhoIs(ctx context.Context, tx pgx.Tx, candidateID string) (Looking, error)
+	HoldMerging(ctx context.Context, tx pgx.Tx, candidateID string) (there bool, err error)
 }
 
 // Users acts for a user who started a bulk Bring into HyPlug (the identity
@@ -111,21 +118,39 @@ type Users interface {
 // Notes writes a note copied from JobAdder in the caller's transaction (the
 // notes module): a plain note marked as from JobAdder, dated as JobAdder
 // dated it (writtenAt; today when nil), never counted as anyone's activity.
+// MoveNotes moves some of a candidate's notes to another (an undone merge).
 type Notes interface {
+	MoveNotes(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error
 	ImportNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, body, from string, writtenAt *time.Time) (string, error)
 }
 
 // Documents keeps a CV for a candidate in the caller's transaction (the
-// documents module): documentID is "" when the profile has no room for it
-// or HyPlug does not take its kind; undo removes a file kept, if the
-// transaction rolls back. The free rules alone read it (1.254.15). GiveAnswers
-// is for what the paid AI answers after they were brought in: that CV is read
-// again with it, and nothing is asked anew. ImportedWaiting is how many
-// imported CVs the free rules have still to read.
+// documents module); undo removes a file kept, if the transaction rolls back.
+// The free rules alone read it (1.254.15). MoveCVs moves some of theirs, as
+// MoveNotes; ReadAgain has some read again for whose they are now, and OwnerOf
+// is who that is ("": deleted). RestoreReplaced puts back the CVs that gave
+// their place to another by themselves (CVKept.Replaced) where there is room
+// again. GiveAnswers is for what the paid AI answers after they were brought
+// in: that CV is read again with it, and nothing is asked anew.
+// ImportedWaiting is how many imported CVs the free rules have still to read.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (documentID string, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (kept CVKept, undo func(), err error)
+	MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error
+	ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error
+	OwnerOf(ctx context.Context, tx pgx.Tx, id string) (candidateID string, err error)
+	RestoreReplaced(ctx context.Context, tx pgx.Tx, ids []string) error
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
+}
+
+// CVKept is what became of a résumé: the candidate's CV it is (ID; "" when the
+// profile has no room for it or HyPlug does not take its kind), whether it is
+// new (else they had that very file already), and the CV that went to the Bin
+// for it ("" for none).
+type CVKept struct {
+	ID       string
+	Added    bool
+	Replaced string
 }
 
 // CVIn is a résumé of the archive, to be one of a candidate's CVs. It comes
@@ -141,6 +166,12 @@ type CVIn struct {
 	// Waited: its person was brought in on their own, so someone waits for
 	// it: it is read with people's own work, not after the rest of the import.
 	Waited bool
+	// Over are the CVs the archive made for them that are older than this one
+	// in JobAdder, the oldest first, for one that came after they were brought
+	// in: it comes in front of them, and on a full profile the oldest goes to
+	// the Bin for it (none: it is left out). Under are those newer there: it
+	// never comes in front of one.
+	Over, Under []string
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and
