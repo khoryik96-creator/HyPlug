@@ -205,7 +205,7 @@ def test_the_job_is_kept_while_each_stretch_is_read() -> None:
 
 
 def test_the_dictation_slot_takes_its_jobs_on_a_short_lease() -> None:
-    from hiringplug_ai import worker  # noqa: PLC0415
+    from hiringplug_ai import dictation_slots, worker  # noqa: PLC0415
 
     leases: list[int] = []
     stop = threading.Event()
@@ -228,10 +228,10 @@ def test_the_dictation_slot_takes_its_jobs_on_a_short_lease() -> None:
         config,  # type: ignore[arg-type]
         stop,
         only=DICTATION_KINDS,
-        lease_seconds=worker.DICTATION_LEASE_SECONDS,
+        lease_seconds=dictation_slots.LEASE_SECONDS,
     )
-    assert leases == [worker.DICTATION_LEASE_SECONDS]
-    assert worker.DICTATION_LEASE_SECONDS <= 180, "a read cut short is read again within minutes"
+    assert leases == [dictation_slots.LEASE_SECONDS]
+    assert dictation_slots.LEASE_SECONDS <= 180, "a read cut short is read again within minutes"
 
 
 def test_dictation_has_its_own_slot() -> None:

@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from hiringplug_ai import worker
+from hiringplug_ai import dictation_slots
 from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import audio, check, cpp, fetch, folder
 from hiringplug_ai.dictation.check import Choice
@@ -430,16 +430,21 @@ def test_the_worker_gives_whisper_cpp_to_the_check_and_to_the_engine(
         "HP_AI_DICTATION_CPP": str(whisper.home),
     }
     stop = threading.Event()
-    eng = worker.speech_engine(load_config(env), stop)
+    eng = dictation_slots.speech_engine(load_config(env), stop)
     assert eng is not None
     assert eng.cpp == whisper, "the engine reads with it once chosen"
     assert isinstance(eng._prepare, functools.partial)
     assert eng._prepare.keywords == {"stop": stop, "cpp": whisper}, "the check may choose it"
 
-    eng = worker.speech_engine(load_config({**env, "HP_AI_DICTATION_CPP": str(tmp_path / "none")}), stop)
+    eng = dictation_slots.speech_engine(
+        load_config({**env, "HP_AI_DICTATION_CPP": str(tmp_path / "none")}), stop
+    )
     assert eng is not None
     assert eng.cpp is None
     assert eng._prepare.keywords["cpp"] is None  # type: ignore[union-attr]
     empty = tmp_path / "empty"
     empty.mkdir()
-    assert worker.speech_engine(load_config({**env, "HP_AI_DICTATION_MODEL_DIR": str(empty)}), stop) is None
+    assert (
+        dictation_slots.speech_engine(load_config({**env, "HP_AI_DICTATION_MODEL_DIR": str(empty)}), stop)
+        is None
+    )

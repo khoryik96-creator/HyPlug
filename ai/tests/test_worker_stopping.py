@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from hiringplug_ai import worker
+from hiringplug_ai import dictation_slots, worker
 from hiringplug_ai.config import load_config
 from hiringplug_ai.jobs import DICTATION_KINDS
 from hiringplug_ai.queue import BACKGROUND, ClaimedJob
@@ -128,8 +128,10 @@ def test_a_slot_says_which_job_it_runs(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_only_dictation_slots_keep_a_stopping_worker() -> None:
     config = load_config({**DB, "HP_AI_CONCURRENCY": "2", "HP_AI_DICTATION_READERS": "2"})
     stop = threading.Event()
-    queues, general = worker.general_slots(config, None, stop, queue=lambda url, wid: Q())  # type: ignore[arg-type,return-value]
-    dictation = worker.dictation_slots(config, None, stop, queue=lambda url, wid: Q())  # type: ignore[arg-type,return-value]
+    none: Any = None
+    queue: Any = lambda url, wid: Q()
+    queues, general = worker.general_slots(config, none, stop, queue)
+    dictation = dictation_slots.dictation_slots(config, none, stop, worker.run_slot, queue)
     assert len(queues) == len(general) == 3, "two general slots and the meaning one"
     assert all(t.daemon for t in general), "a stopping worker does not wait for CVs, AI calls or searches"
     assert dictation

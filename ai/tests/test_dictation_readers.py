@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from hiringplug_ai import worker
+from hiringplug_ai import dictation_slots, worker
 from hiringplug_ai.config import ConfigError, load_config
 from hiringplug_ai.dictation.engine import SAFE_COMPUTE, SAMPLE_RATE, Engine
 from hiringplug_ai.jobs import DICTATION_KINDS
@@ -144,13 +144,13 @@ def test_the_worker_has_a_dictation_slot_per_reader() -> None:
         names.append(worker_id)
         return object()
 
-    slots = worker.dictation_slots(config, None, threading.Event(), queue)  # type: ignore[arg-type]
+    slots = dictation_slots.dictation_slots(config, None, threading.Event(), worker.run_slot, queue)  # type: ignore[arg-type]
     assert len(slots) == 3
     assert len(set(names)) == 3, "each slot holds its own leases"
     for _q, slot in slots:
         assert slot._kwargs == {  # type: ignore[attr-defined]
             "only": DICTATION_KINDS,
-            "lease_seconds": worker.DICTATION_LEASE_SECONDS,
+            "lease_seconds": dictation_slots.LEASE_SECONDS,
             "ready": None,
         }
 

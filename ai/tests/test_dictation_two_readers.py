@@ -6,6 +6,7 @@ that hears Malay and Chinese words, what the fast one is unsure of
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import threading
 from datetime import UTC, datetime, timedelta
@@ -16,7 +17,7 @@ import numpy as np
 import psycopg
 import pytest
 
-from hiringplug_ai import worker
+from hiringplug_ai import dictation_slots, worker
 from hiringplug_ai.config import ConfigError, load_config
 from hiringplug_ai.contracts import (
     DictationReader,
@@ -310,14 +311,17 @@ def test_the_worker_gives_each_reader_its_own_slots() -> None:
         names.append(worker_id)
         return object()
 
-    slots = worker.dictation_slots(config, None, threading.Event(), queue, ready=ready, fast=fast)  # type: ignore[arg-type]
+    made = functools.partial(
+        dictation_slots.dictation_slots, config, None, threading.Event(), worker.run_slot
+    )  # type: ignore[arg-type]
+    slots = made(queue, ready=ready, fast=fast)
     got = [(s._kwargs["only"], s._kwargs["ready"]) for _q, s in slots]  # type: ignore[attr-defined]
     assert got == [((JobKind.dictation_transcribe,), fast)] * 2 + [(WHISPER_KINDS, ready)] * 2, (
         "English goes on while Whisper reads Malay for a minute, and while its check runs"
     )
     assert len(set(names)) == 4
     # Without the fast reader Whisper's slots take both, jobs handed over before included.
-    slots = worker.dictation_slots(config, None, threading.Event(), queue, ready=ready)  # type: ignore[arg-type]
+    slots = made(queue, ready=ready)
     assert [(s._kwargs["only"], s._kwargs["ready"]) for _q, s in slots] == [(DICTATION_KINDS, ready)] * 2  # type: ignore[attr-defined]
 
 
@@ -360,27 +364,27 @@ def test_the_fast_reader_is_warmed_first_and_whispers_model_loaded_ahead_only_wi
     stop = threading.Event()
     for fast, load in ((One("fast"), False), (One("fast", usable=False), True)):
         order.clear()
-        worker.warm(fast, One("whisper"), stop)  # type: ignore[arg-type]
+        dictation_slots.warm(fast, One("whisper"), stop)  # type: ignore[arg-type]
         # Its check, if it did not finish, only after Whisper's: until the worker stops.
         assert order == [("fast", {}), ("whisper", {"load": load}), ("checked again", stop)]
     order.clear()
-    worker.warm(None, One("whisper"), stop)  # type: ignore[arg-type]
+    dictation_slots.warm(None, One("whisper"), stop)  # type: ignore[arg-type]
     assert order == [("whisper", {"load": True})]
-    worker.warm(None, None, stop)
+    dictation_slots.warm(None, None, stop)
     order.clear()
-    worker.let_go_when_idle(One("fast"), One("whisper"), stop, every=0.01)  # type: ignore[arg-type]
+    dictation_slots.let_go_when_idle(One("fast"), One("whisper"), stop, every=0.01)  # type: ignore[arg-type]
     assert order == ["fast", "whisper"]
 
 
 def test_the_fast_reader_is_used_when_installed_and_not_turned_off(tmp_path: Path) -> None:
     env = {**DB, "HP_AI_DICTATION_PARAKEET_DIR": str(tmp_path), "HP_AI_DICTATION_IDLE_MINUTES": "3"}
-    assert worker.fast_reader(load_config(env)) is None, "not installed"
+    assert dictation_slots.fast_reader(load_config(env)) is None, "not installed"
     for file in ("config.json", "vocab.txt", "encoder-model.int8.onnx", "decoder_joint-model.int8.onnx"):
         (tmp_path / file).write_bytes(b"")
-    fast = worker.fast_reader(load_config(env))
+    fast = dictation_slots.fast_reader(load_config(env))
     assert fast is not None
     assert (fast.folder, fast.idle_seconds) == (tmp_path, 180)
-    assert worker.fast_reader(load_config({**env, "HP_AI_DICTATION_PARAKEET": "off"})) is None
+    assert dictation_slots.fast_reader(load_config({**env, "HP_AI_DICTATION_PARAKEET": "off"})) is None
     with pytest.raises(ConfigError, match="HP_AI_DICTATION_PARAKEET must be on or off"):
         load_config({**DB, "HP_AI_DICTATION_PARAKEET": "maybe"})
 

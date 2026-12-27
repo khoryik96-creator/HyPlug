@@ -8,7 +8,7 @@ import functools
 import threading
 from pathlib import Path
 
-from hiringplug_ai import worker
+from hiringplug_ai import dictation_slots
 from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import check, cpp, remember
 from hiringplug_ai.dictation.check import Choice
@@ -139,7 +139,7 @@ def test_the_worker_remembers_the_check_where_it_is_told(tmp_path: Path) -> None
         "HP_AI_STATE_DIR": str(tmp_path / "state"),
     }
     stop = threading.Event()
-    eng = worker.speech_engine(load_config(env), stop)
+    eng = dictation_slots.speech_engine(load_config(env), stop)
     assert eng is not None
     inner = eng._prepare.choose  # type: ignore[union-attr]
     assert isinstance(inner, functools.partial)
