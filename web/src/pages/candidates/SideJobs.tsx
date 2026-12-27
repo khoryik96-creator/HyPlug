@@ -11,7 +11,7 @@ import { daysInStage, timeInStage, waitTone, when } from "../../components/Appli
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { type Column, stageLabel, useColumnsOfJobs } from "../../components/stages/columns";
 import { nextInterview } from "../../components/whereNowRules";
-import { CLOSE_REASON, formatDay, STAGE } from "../../labels";
+import { CLOSE_REASON, STAGE } from "../../labels";
 import { useTheirJobs } from "./theirs";
 
 type Application = Schemas["Application"];
@@ -37,7 +37,7 @@ export function SideJobs({ candidateId, permissions }: { candidateId: string; pe
         <section>
           <h4>Earlier</h4>
           <ul className="cvs-over">
-            {over.map((a) => <li key={a.id}><a href={`#/jobs/${a.jobId}`}>{a.jobTitle}</a><span className="cvs-more">{a.companyName}</span><span className="cvs-more">{ended(a)}, {formatDay(a.stageChangedAt)}</span></li>)}
+            {over.map((a) => <li key={a.id}><a href={`#/jobs/${a.jobId}`}>{a.jobTitle}</a><span className="cvs-more">{a.companyName}</span><span className="cvs-more">{ended(a)}, {day(a.stageChangedAt)}</span></li>)}
           </ul>
         </section>
       )}
@@ -45,6 +45,8 @@ export function SideJobs({ candidateId, permissions }: { candidateId: string; pe
     </>
   );
 }
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** Why a job is over for them: how it ended for them, or for the job itself. */
 function ended(a: Application): string {
