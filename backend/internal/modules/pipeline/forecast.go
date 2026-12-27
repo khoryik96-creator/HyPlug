@@ -24,14 +24,23 @@ type MovedBy struct {
 // transaction.
 func (m *Module) MovesTo(ctx context.Context, tx pgx.Tx, stage string, from, to time.Time, by []string) ([]MovedBy, error) {
 	rows, err := store.New(tx).MovesToStageBetween(ctx, store.MovesToStageBetweenParams{Stage: stage, FromTime: from, ToTime: to, UserIds: nonNil(by)})
-	if err == nil && len(rows) >= MaxReportMoves {
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) >= MaxReportMoves {
 		return nil, ErrTooManyMoves
 	}
-	out := make([]MovedBy, len(rows))
-	for i, r := range rows {
-		out[i] = MovedBy{By: r.ChangedBy, CandidateID: r.CandidateID, ApplicationID: r.ApplicationID, JobID: r.JobID, At: r.ChangedAt}
+	apps, err := applicationsNow(ctx, tx, rows, func(r store.MovesToStageBetweenRow) string { return r.ApplicationID })
+	if err != nil {
+		return nil, err
 	}
-	return out, err
+	out := make([]MovedBy, 0, len(rows))
+	for _, r := range rows {
+		if a, ok := apps[r.ApplicationID]; ok {
+			out = append(out, MovedBy{By: r.ChangedBy, CandidateID: a.CandidateID, ApplicationID: a.ID, JobID: a.JobOrderID, At: r.ChangedAt})
+		}
+	}
+	return out, nil
 }
 
 // CategoryMove is a user moving an application into a stage of a category.
@@ -52,6 +61,10 @@ func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.T
 	if len(rows) >= MaxReportMoves {
 		return nil, ErrTooManyMoves
 	}
+	apps, err := applicationsNow(ctx, tx, rows, func(r store.MovesToCategoryBetweenRow) string { return r.ApplicationID })
+	if err != nil {
+		return nil, err
+	}
 	cats, _, err := categories(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -59,15 +72,16 @@ func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.T
 	history := historyOf(cats)
 	var out []CategoryMove
 	for _, r := range rows {
+		a, seen := apps[r.ApplicationID]
 		into := history.categoryOf(r.ToStage, r.ToCategory)
 		was := ""
 		if r.FromStage != nil {
 			was = history.categoryOf(*r.FromStage, r.FromCategory)
 		}
-		if into == "" || into == was {
+		if !seen || into == "" || into == was {
 			continue
 		}
-		out = append(out, CategoryMove{By: r.ChangedBy, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, JobID: r.JobID, Category: into, At: r.ChangedAt})
+		out = append(out, CategoryMove{By: r.ChangedBy, ApplicationID: a.ID, CandidateID: a.CandidateID, JobID: a.JobOrderID, Category: into, At: r.ChangedAt})
 	}
 	return out, nil
 }

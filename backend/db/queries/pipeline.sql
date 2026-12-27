@@ -92,65 +92,46 @@ ORDER BY a.id;
 -- name: DeleteApplications :execrows
 DELETE FROM application WHERE id = ANY(@ids::text[]);
 
--- Applications created in a period, with every stage they have been at (in
--- order) and when they were first placed (reports).
--- name: ApplicationFacts :many
-SELECT a.id, a.job_order_id, a.candidate_id, a.channel, a.created_at,
-  array_agg(c.to_stage ORDER BY c.changed_at, c.id)::text[] AS stages,
-  array_agg(coalesce(c.to_category, '') ORDER BY c.changed_at, c.id)::text[] AS categories
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id
-WHERE a.created_at >= @from_time AND a.created_at < @to_time
-GROUP BY a.id
+-- What reports read of a whole company, in single reads: moves, then the
+-- applications they are of, never joined. The database may take the company to
+-- have a handful of applications just after an import has brought years of
+-- them, and joined, it then compares every one with every move (1.285.0).
+
+-- Applications created in a period.
+-- name: ApplicationsCreatedBetween :many
+SELECT id, job_order_id, candidate_id, channel, created_at FROM application
+WHERE created_at >= @from_time AND created_at < @to_time
 LIMIT 200000;
 
--- The "first" queries below read only the moves in the period (by
--- application_stage_change_to_idx) and look back for an earlier one through
--- each application's or job's own moves (application_job_idx,
--- application_stage_change_idx), never the whole history.
+-- Every stage and category these applications have been at, in order.
+-- name: StagesOfApplications :many
+SELECT application_id, array_agg(to_stage ORDER BY changed_at, id)::text[] AS stages,
+  array_agg(coalesce(to_category, '') ORDER BY changed_at, id)::text[] AS categories
+FROM application_stage_change WHERE application_id = ANY(@application_ids::text[])
+GROUP BY application_id;
 
--- Applications first placed in a period (reports: time to fill).
--- name: FirstPlacedBetween :many
-SELECT a.id, a.job_order_id, a.created_at, min(c.changed_at)::timestamptz AS placed_at
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = 'placed' AND c.changed_at >= @from_time AND c.changed_at < @to_time
-  AND NOT EXISTS (SELECT 1 FROM application_stage_change e
-    WHERE e.tenant_id = c.tenant_id AND e.application_id = c.application_id AND e.to_stage = 'placed' AND e.changed_at < @from_time)
-GROUP BY a.id
+-- The applications moved to a stage in a period, each with its first move
+-- there in it.
+-- name: FirstMovesTo :many
+SELECT application_id, min(changed_at)::timestamptz AS first_at FROM application_stage_change
+WHERE to_stage = @stage AND changed_at >= @from_time AND changed_at < @to_time
+GROUP BY application_id
 LIMIT 200000;
 
--- Jobs whose first CV was sent (first move to submitted) between two instants.
--- name: FirstSubmittedBetween :many
-SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = 'submitted' AND c.changed_at >= @from_time AND c.changed_at < @to_time
-  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
-    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'submitted' AND e.changed_at < @from_time)
-GROUP BY a.job_order_id
-ORDER BY a.job_order_id
-LIMIT 50000;
+-- Those of some applications moved to a stage before an instant.
+-- name: MovedToBefore :many
+SELECT DISTINCT application_id FROM application_stage_change
+WHERE application_id = ANY(@application_ids::text[]) AND to_stage = @stage AND changed_at < @before;
 
--- Jobs whose first placement (first move to placed on any of their
--- applications) was between two instants.
--- name: FirstPlacedJobsBetween :many
-SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = 'placed' AND c.changed_at >= @from_time AND c.changed_at < @to_time
-  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
-    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'placed' AND e.changed_at < @from_time)
-GROUP BY a.job_order_id
-ORDER BY a.job_order_id
-LIMIT 50000;
+-- name: ApplicationsNow :many
+SELECT id, job_order_id, candidate_id, created_at FROM application WHERE id = ANY(@ids::text[]);
+
+-- name: ApplicationsOnJobs :many
+SELECT id, job_order_id FROM application WHERE job_order_id = ANY(@job_ids::text[]);
 
 -- The jobs of some applications (reports: CVs emailed from a candidate on a job).
 -- name: JobsOfApplications :many
 SELECT id, job_order_id FROM application WHERE id = ANY(@ids::text[]);
-
--- Of some jobs, those with a move to a stage before an instant (reports: a
--- job's first CV was before the period).
--- name: JobsMovedToBefore :many
-SELECT DISTINCT a.job_order_id FROM application a
-WHERE a.job_order_id = ANY(@job_ids::text[]) AND EXISTS (SELECT 1 FROM application_stage_change e
-  WHERE e.tenant_id = a.tenant_id AND e.application_id = a.id AND e.to_stage = @stage AND e.changed_at < @before);
 
 -- For each of some applications, each stage and category it got to and the
 -- last time (reports: conversions ask whether it got there after a moment).
@@ -281,26 +262,24 @@ ORDER BY created_at DESC, id DESC
 LIMIT 50;
 
 -- Moves to a stage in a period by a person (by some people: user_ids, or
--- anyone when empty), with the candidate (reports: CVs sent are moves to
--- submitted).
+-- anyone when empty; reports: CVs sent are moves to submitted).
 -- name: MovesToStageBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id, c.application_id, a.job_order_id AS job_id
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = @stage AND c.from_stage IS DISTINCT FROM c.to_stage AND c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
-  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR c.changed_by = ANY(@user_ids::text[]))
-ORDER BY c.changed_at, c.id
+SELECT changed_by::text AS changed_by, changed_at, application_id FROM application_stage_change
+WHERE to_stage = @stage AND from_stage IS DISTINCT FROM to_stage AND changed_at >= @from_time AND changed_at < @to_time AND changed_by IS NOT NULL
+  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR changed_by = ANY(@user_ids::text[]))
+ORDER BY changed_at, id
 LIMIT 200000;
 
 -- Stage moves by people in a period (by some people: user_ids, or anyone
--- when empty), with the candidate (reports: targets per category). The caller works out each side's category: a move recorded
--- without one (before categories) is in its stage's first.
+-- when empty; reports: targets per category). The caller works out each side's
+-- category: a move recorded without one (before categories) is in its stage's
+-- first.
 -- name: MovesToCategoryBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candidate_id, a.job_order_id AS job_id,
-  c.from_stage, c.from_category, c.to_stage, c.to_category
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
-  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR c.changed_by = ANY(@user_ids::text[]))
-ORDER BY c.changed_at, c.id
+SELECT changed_by::text AS changed_by, changed_at, application_id, from_stage, from_category, to_stage, to_category
+FROM application_stage_change
+WHERE changed_at >= @from_time AND changed_at < @to_time AND changed_by IS NOT NULL
+  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR changed_by = ANY(@user_ids::text[]))
+ORDER BY changed_at, id
 LIMIT 200000;
 
 -- Applications now at some stages (reports: the revenue forecast). Of those

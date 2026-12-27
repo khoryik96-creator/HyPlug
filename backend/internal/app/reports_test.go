@@ -96,7 +96,7 @@ func TestReportsCountEveryApplication(t *testing.T) {
 	_, err := testutil.Current.Admin.Exec(t.Context(), `
 		WITH c AS (INSERT INTO candidate (tenant_id, first_name, created_by) SELECT $1, 'Person ' || g, $2 FROM generate_series(1, 20050) g RETURNING id),
 		     a AS (INSERT INTO application (tenant_id, job_order_id, candidate_id, stage, created_by) SELECT $1, $3, id, 'applied', $2 FROM c RETURNING id)
-		INSERT INTO application_stage_change (tenant_id, application_id, to_stage, changed_by) SELECT $1, id, 'applied', $2 FROM a`, tenant.ID, recruiter.ID, job.Id)
+		INSERT INTO application_stage_change (tenant_id, application_id, to_stage, changed_by) SELECT $1, id, s, $2 FROM a, unnest(ARRAY['applied', 'placed']) s`, tenant.ID, recruiter.ID, job.Id)
 	require.NoError(t, err)
 	assert.Equal(t, 20050, a.report(recruiter.Token, "").Funnel[0].Reached)
 }

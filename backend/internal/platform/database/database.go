@@ -71,10 +71,10 @@ func InTx(ctx context.Context, pool interface {
 
 // PlanAfresh has PostgreSQL plan each query of the rest of tx for the tables
 // as they are now. It otherwise goes on with the plan a connection made
-// earlier, until the tables' statistics are next gathered: one made while they
-// were nearly empty compares every row with every other, and takes hours once
-// an import has filled them (1.285.0). For a query over a whole company's
-// records, where planning costs next to nothing.
+// earlier, until the tables are next counted: one made while they were nearly
+// empty compares every row with every other, and takes hours once an import
+// has filled them (1.285.0). For a query over a whole company's records, where
+// planning costs next to nothing.
 func PlanAfresh(ctx context.Context, tx pgx.Tx) error {
 	if _, err := tx.Exec(ctx, `SELECT set_config('plan_cache_mode', 'force_custom_plan', true)`); err != nil {
 		return fmt.Errorf("database: planning afresh: %w", err)
