@@ -124,7 +124,9 @@ describe("pitching a lead's candidates to its company (1.283.0)", () => {
     const { calls } = serve({ pitches: () => (up ? ok(lead) : failure("INTERNAL", "Something went wrong.")) });
     renderWithClient(<JobLeads permissions={PERMS} titleId="t" />);
     fireEvent.click(await (await panel()).findByRole("button", { name: "Pitch Aina Yusof to Northwind Trading" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    const send = await screen.findByRole<HTMLButtonElement>("button", { name: "Send" });
+    await waitFor(() => { expect(send.disabled, "their CVs are listed").toBe(false); });
+    fireEvent.click(send);
     const again = await screen.findByRole("button", { name: "Note it on the lead" });
     expect(screen.getByText("The message went out, but the lead does not say so yet.")).toBeTruthy();
     expect(screen.queryByRole("form", { name: "Write email" }), "sent once").toBeNull();

@@ -54,9 +54,9 @@ describe("a candidate added by hand from the import box", () => {
     vi.spyOn(companion, "companionCall").mockRejectedValue(new Error("LinkedIn did not finish loading. Check again."));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(dana));
     renderWithClient(<CvImports />);
-    await openAfterFailure();
+    const opened = within(await openAfterFailure());
     expect([value("First name"), value("Last name"), value("LinkedIn profile")]).toEqual(["Dana", "Lim", page]);
-    expect(screen.getByRole("button", { name: "LinkedIn", pressed: true, hidden: false }), "the source is chosen").toBeTruthy();
+    expect(opened.getByRole("button", { name: "LinkedIn", pressed: true, hidden: false }), "the source is chosen").toBeTruthy();
     type("Current title", "Finance Manager");
     type("Current company", "Contoh Logistik");
     add();
