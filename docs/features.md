@@ -272,8 +272,9 @@ hover or keyboard focus (and for screen readers). There is no AI assistant tab
 and work alike. At the top the title with how many are shown, Table | CVs
 (Candidates), the search, Filters and Add; then the folders, with Possible
 duplicates, ✦ AI search, Columns and Export at their end. A row
-starts with its tick box (a click on the row chooses too; the bar with what to
-do with those chosen floats at the foot) and ends with its actions:
+is chosen by a click anywhere on it: its initials turn into a tick (no small
+box to aim at), and the bar with what to do with those chosen floats at the
+foot, with *Select all*. It ends with its actions:
 
 - **Candidates**: under the name their job (and why the search found them);
   status; *Can start*; *Pay a month* now and wanted, with the raise; *Lives in*

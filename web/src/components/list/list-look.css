@@ -13,7 +13,14 @@
 .last-how svg { width: 14px; height: 14px; }
 .last-contact.quiet { color: #8a4b00; }
 .last-contact.quiet .last-how { background: #fdf0dc; color: #8a4b00; }
-.row-tick { flex: none; width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--accent); cursor: pointer; }
+/* A row is chosen by a click anywhere on it: its initials turn into a tick. */
+.pick-disc { position: relative; flex: none; display: inline-grid; border-radius: 50%; }
+.pick-box { position: absolute; inset: -6px; width: auto; height: auto; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pick-mark { position: absolute; inset: -4px; display: none; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; pointer-events: none; }
+.pick-mark svg { width: 20px; height: 20px; }
+.pick-box:checked + .pick-mark { display: grid; }
+.pick-row:hover .pick-disc { outline: 2px solid var(--accent); outline-offset: 5px; }
+.pick-disc:has(.pick-box:focus-visible) { outline: 3px solid var(--accent-dark); outline-offset: 5px; }
 .mail-ok { color: #166534; font-weight: 700; }
 .co-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .co-tile { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-dark); font-size: 12px; font-weight: 700; }
@@ -94,7 +101,6 @@ main.list-look .list-tools .two-views { margin-left: 8px; }
   main.list-look .pinned-scroll td { padding: 11px 14px; border-bottom-color: #ece7f7; font-size: 14px; }
   main.list-look .pinned-scroll tbody tr:hover td { background: #faf8ff; }
   main.list-look .pinned-scroll .col-acts { width: 1%; padding-left: 0; }
-  main.list-look .pinned-scroll th > .row-tick { margin-right: 14px; vertical-align: middle; }
   main.list-look :is(.col-status, .col-noticePeriod, .col-pay) .cell-two { white-space: nowrap; }
 }
 main.list-look .pick-row.chosen { background: #f3eefe; }

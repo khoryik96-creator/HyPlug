@@ -87,7 +87,7 @@ describe("choosing rows with the usual shortcuts", () => {
     expect(chosen(), "Esc from the list clears").toBe("");
   });
 
-  it("chooses by a row's tick box, with Shift every row from the last one", () => {
+  it("chooses by a row's initials, with Shift every row from the last one", () => {
     render(<List />);
     const tick = (n: string) => screen.getByRole<HTMLInputElement>("checkbox", { name: `Choose ${n}` });
     fireEvent.click(tick("Aina"));
@@ -96,11 +96,11 @@ describe("choosing rows with the usual shortcuts", () => {
     expect(chosen()).toBe("Aina,Ben,Chris");
     expect(tick("Ben").checked).toBe(true);
     fireEvent.click(cell("Dina"), { shiftKey: true });
-    expect(chosen(), "a click on a row goes on from the tick box").toBe("Aina,Ben,Chris,Dina");
+    expect(chosen(), "a click on a row goes on from the initials").toBe("Aina,Ben,Chris,Dina");
     fireEvent.click(tick("Aina"));
     expect(chosen()).toBe("Ben,Chris,Dina");
     fireEvent.keyDown(tick("Ben"), { key: "a", ctrlKey: true });
-    expect(chosen(), "Ctrl+A from a tick box too").toBe("Aina,Ben,Chris,Dina,Eve");
+    expect(chosen(), "Ctrl+A from the initials too").toBe("Aina,Ben,Chris,Dina,Eve");
   });
 
   it("leaves a row's own menu alone: a click on it, its Space and its arrow keys", () => {

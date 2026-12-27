@@ -1,12 +1,12 @@
 // The cells the three lists share: a value with a quiet line under it, when a
-// record was last in touch, the tick box before a name, and the actions at a
-// row's end.
+// record was last in touch, the initials a chosen row's tick shows on, and the
+// actions at a row's end.
 import type { InputHTMLAttributes, ReactNode } from "react";
 
 import type { Schemas } from "../../api/client";
 import { timeAgo } from "../../labels";
 import { companyInitials } from "../ColourDisc";
-import { MailIcon, MeetingIcon, PhoneIcon, TextIcon } from "../ActionIcons";
+import { CheckIcon, MailIcon, MeetingIcon, PhoneIcon, TextIcon } from "../ActionIcons";
 import type { ColumnWidths } from "../useColumnWidths";
 import { WhatsAppIcon } from "../WhatsApp";
 import { fullWhen } from "../when";
@@ -53,14 +53,18 @@ export function LastContactCell({ last, now }: { last: LastContact | null | unde
 /** A company's initials in a tile, before its name in another record's row. */
 export const CompanyTile = ({ name }: { name: string }) => <span className="co-tile" aria-hidden="true">{companyInitials(name)}</span>;
 
-/** The tick box before a name (useRowPicking's tickProps): a row is chosen by it, or by a click anywhere on the row. */
-export function RowTick({ name, ...rest }: { name: string } & Pick<InputHTMLAttributes<HTMLInputElement>, "checked" | "onChange">) {
-  return <input type="checkbox" className="row-tick" aria-label={`Choose ${name}`} {...rest} />;
-}
-
-/** The tick box over a list: everyone shown, or no one. */
-export function AllTick({ what, checked, onChange }: { what: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return <input type="checkbox" className="row-tick" aria-label={`Choose all ${what} shown`} checked={checked} onChange={(e) => { onChange(e.target.checked); }} />;
+/**
+ * A row's initials where rows can be chosen (useRowPicking): a click anywhere on the row chooses it, and its initials
+ * turn into a tick. There is no box to aim at: the one here is for the keyboard and screen readers.
+ */
+export function PickDisc({ name, children, ...rest }: { name: string; children: ReactNode } & Pick<InputHTMLAttributes<HTMLInputElement>, "checked" | "onChange">) {
+  return (
+    <span className="pick-disc" title={`Click anywhere on the row to choose ${name}`}>
+      {children}
+      <input type="checkbox" className="pick-box" aria-label={`Choose ${name}`} {...rest} />
+      <span className="pick-mark" aria-hidden="true"><CheckIcon /></span>
+    </span>
+  );
 }
 
 /** The actions' column: it has no heading to see. */

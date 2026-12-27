@@ -32,7 +32,7 @@ function answer(items: unknown[], columns: string[] | null | (() => string[] | n
 }
 
 describe("candidate list", () => {
-  it("chooses candidates by their tick boxes or by clicking their rows (one, or all shown) to email each separately", async () => {
+  it("chooses candidates by clicking anywhere on their rows (one, or all shown) to email each separately", async () => {
     const wei = { ...summary, id: "cand_01jbz6w0m0k8q9x2r3s4t5v6w8", fullName: "Wei Tan", email: "wei@example.com" };
     vi.spyOn(api, "GET").mockImplementation(answer([summary, wei]));
     renderWithClient(<CandidateList canEmail />);
@@ -41,7 +41,10 @@ describe("candidate list", () => {
     expect(screen.getByText("1 chosen")).toBeTruthy();
     expect(row.className).toContain("chosen");
     const tick = within(row).getByRole<HTMLInputElement>("checkbox", { name: "Choose Wei Tan" });
-    expect(tick.checked, "said to screen readers by its tick box").toBe(true);
+    expect(tick.checked, "said to screen readers").toBe(true);
+    expect(tick.className, "no box to see: it lies over their initials, which turn into a tick").toBe("pick-box");
+    expect(tick.closest(".pick-disc")?.textContent).toContain("WT");
+    expect(within(screen.getAllByRole("rowgroup")[0] as HTMLElement).queryByRole("checkbox"), "nor one over the list").toBeNull();
     fireEvent.click(tick);
     expect(screen.queryByText("1 chosen")).toBeNull();
     fireEvent.click(tick);
@@ -66,7 +69,7 @@ describe("candidate list", () => {
     expect(screen.queryByRole("button", { name: "Select all 2" }), "all are chosen").toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "✕ Clear" }));
     expect(screen.queryByText("2 chosen")).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Choose all candidates shown" }));
+    fireEvent.keyDown(row, { key: "a", ctrlKey: true });
     fireEvent.click(screen.getByRole("button", { name: "✉ Email each separately" }));
     const panel = await screen.findByRole("region", { name: "Email each separately" });
     expect(panel.querySelectorAll(".person-chip")).toHaveLength(2);
