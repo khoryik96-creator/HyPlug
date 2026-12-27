@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### JobAdder: later notes and CVs reach people already brought in (next free minor at merge)
+- Who: Claude, session "MigratorX / JobAdder import"
+- Branch: claude/jobadder-later-notes
+- Touches: jobadder module (the import, Bring into HyPlug), documents module (imported.go, retention.go only), the runs on Settings › JobAdder import, one migration (the next free number at merge)
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: in progress
+- Next: build, review of the whole branch, then ask the owner to merge.
+
 ### Recorded calls for 20 consultants at once (1.276.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-nobody-waits (PR 264; contains claude/fonts-wait-when-asked, 1.275.2, PR 263)
