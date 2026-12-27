@@ -5,6 +5,7 @@ import { api, type Permission, type Schemas } from "../api/client";
 import { JobList } from "../pages/JobList";
 import { failure, ok, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
 import { takeLead } from "./jdHandover";
+import { giveAgain } from "./bola/bolaFound";
 import { JobLeads } from "./JobLeads";
 import { pitchedLine } from "./LeadPeople";
 import { allowDialogs } from "./whatsAppTestApi";
@@ -151,6 +152,28 @@ describe("pitching a lead's candidates to its company (1.280.0)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pitch Aina Yusof to Northwind Trading" }));
     fireEvent.click(await within(await screen.findByRole("dialog", { name: "Pitch Aina Yusof to Northwind Trading" })).findByRole("button", { name: "Find HR" }));
     expect(await screen.findByRole("complementary", { name: "Find HR for Northwind Trading" })).toBeTruthy();
+  });
+
+  it("someone whose role cannot send emails is told so, not that there is nobody to write to", async () => {
+    const permissions = PERMS.filter((p) => p !== "emails:send");
+    serve({ permissions });
+    renderWithClient(<JobLeads permissions={permissions} titleId="t" />);
+    fireEvent.click(await (await panel()).findByRole("button", { name: "Pitch Aina Yusof to Northwind Trading" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pitch Aina Yusof to Northwind Trading" }));
+    expect(await dialog.findByText("Your role cannot send emails from HyPlug: copy the message, and send it another way.")).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Find HR" })).toBeNull();
+    expect(dialog.getByRole("button", { name: "Copy" })).toBeTruthy();
+  });
+
+  it("closed, and its address asked for again (Bola's card pressed twice), opens again", async () => {
+    serve();
+    window.location.hash = "#/leads?lead=lead_1&pitch=cand_aina";
+    renderWithClient(<JobLeads permissions={PERMS} titleId="t" />);
+    const name = "Pitch Aina Yusof to Northwind Trading";
+    fireEvent.click(within(await screen.findByRole("dialog", { name })).getByRole("button", { name: "Close" }));
+    await waitFor(() => { expect(screen.queryByRole("dialog", { name })).toBeNull(); });
+    giveAgain(window.location.hash);
+    expect(await screen.findByRole("dialog", { name })).toBeTruthy();
   });
 
   it("opens from Today's address, and says why someone can no longer be pitched", async () => {

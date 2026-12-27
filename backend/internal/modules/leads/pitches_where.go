@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
@@ -38,10 +39,11 @@ type PitchedTo struct {
 
 // PitchesOpen is whom a candidate can be pitched to.
 type PitchesOpen struct {
-	Hiring  []Hiring    // the companies hiring someone like them, clients first, then where they fit best
-	Pitched []PitchedTo // whom they were pitched to lately, the last first: not again
-	Reading int         // open ads HyPlug is still reading: more may turn up in a moment
-	Unread  bool        // the candidate could not be compared with the ads yet
+	Off     api.LeadPitchState // placed or not looking: pitched to nobody ("": they can be)
+	Hiring  []Hiring           // the companies hiring someone like them, clients first, then where they fit best
+	Pitched []PitchedTo        // whom they were pitched to lately, the last first: not again
+	Reading int                // open ads HyPlug is still reading: more may turn up in a moment
+	Unread  bool               // the candidate could not be compared with the ads yet
 }
 
 // MayPitch says whether a user may pitch candidates to companies.
@@ -69,6 +71,18 @@ func (m *Module) HiringFor(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 	}
 	for _, d := range done {
 		out.Pitched = append(out.Pitched, PitchedTo{Title: d.Title, CompanyName: d.CompanyName, At: d.PitchedAt})
+	}
+	standing, err := s.pitch.Standings(ctx, tx, []PitchTo{{Candidates: []string{candidateID}}})
+	if err != nil {
+		return out, false, err
+	}
+	switch st := standing[""][candidateID]; {
+	case st.Placed:
+		out.Off = api.LeadPitchStatePlaced
+		return out, true, nil
+	case st.NotLooking:
+		out.Off = api.LeadPitchStateNotLooking
+		return out, true, nil
 	}
 	title := ""
 	if who.Title != nil {

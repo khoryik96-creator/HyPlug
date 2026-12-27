@@ -173,6 +173,13 @@ func TestBolaPitchesOnlyTheCandidateMeant(t *testing.T) {
 	_, section = d.whomTo(conn, rec, "who can I pitch her to?", map[string]any{"candidateId": other.Id})
 	assert.Contains(t, section, "None now: no open ad in the agency's Leads fits", "an accountant")
 
+	// Not looking: the reason given is that, not that no ad fits.
+	d.exec(`UPDATE candidate SET availability = 'not_looking' WHERE id = $1`, mei.Id)
+	_, section = d.whomTo(conn, rec, "who can I pitch her to?", map[string]any{"candidateId": mei.Id})
+	assert.Contains(t, section, "None: this candidate is marked Not looking")
+	assert.NotContains(t, section, "Maju Foods")
+	assert.Empty(t, d.pitchCards(rec))
+
 	d.setConsent(rec, mei.Id, map[string]any{"expectedVersion": 0, "status": "withdrawn", "method": "email", "day": klDay(t, 0)}, http.StatusOK)
 	_, section = d.whomTo(conn, rec, "who can I pitch her to?", map[string]any{"candidateId": mei.Id})
 	assert.Contains(t, section, "None: this candidate cannot be pitched to anyone (their consent was withdrawn)")

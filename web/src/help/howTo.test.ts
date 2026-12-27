@@ -35,6 +35,12 @@ describe("the Help sent with a how-to question", () => {
     expect(headings("what is the red dot on the bola ball on the dashboard").flat()).toContain("Bola's ball");
   });
 
+  it("finds how to pitch a candidate to a company that is hiring (1.280.0)", () => {
+    for (const q of ["how do I pitch a candidate to a client?", "how does pitching work?", "how do I pitch Dana Lim to companies?", "how to pitch candidates to leads"]) {
+      expect(first(q), q).toBe("Pitching to companies that are hiring");
+    }
+  });
+
   it("finds things on the screen by any of the words people use for them", () => {
     for (const word of ["icon", "indicator", "dot", "orb", "ball", "bubble", "marker", "handle"]) {
       expect(headings(`what is the bola ${word} beside the name?`)[0], word).toContain("The Bola icon beside a name or file");

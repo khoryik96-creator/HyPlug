@@ -44,7 +44,8 @@ export function LeadPitch({ lead, candidateId, onFindHR, onClose }: {
     queryKey: [...contactsKey, "company", companyId], enabled: canContacts && !!companyId,
     queryFn: async () => unwrap(await api.GET("/v1/contacts", { params: { query: { companyId: companyId ?? "", limit: 100 } } })).items,
   });
-  const people = permissions.includes("emails:send") ? toWriteTo(contacts.data ?? []) : [];
+  const canSend = permissions.includes("emails:send");
+  const people = canSend ? toWriteTo(contacts.data ?? []) : [];
   const [chosen, setChosen] = useState("");
   const to = chosen === COPY ? undefined : people.find((c) => c.id === chosen) ?? people[0];
 
@@ -108,8 +109,10 @@ export function LeadPitch({ lead, candidateId, onFindHR, onClose }: {
               onSent={() => { went.current = true; closeRef.current = null; setSent(true); note.mutate(); }} onDone={() => { if (!went.current) onClose(); }} closeRef={closeRef}
               canManageTemplates={permissions.includes("emails.templates:manage")} canCreateTemplates={permissions.includes("emails.templates:create")} />
           ) : (
-            <ToCopy body={draft.body} company={lead.companyName} nobody={people.length === 0}
-              onFindHR={canContacts && permissions.includes("companies:read") ? findHR : undefined}
+            <ToCopy body={draft.body} why={!canSend ? "Your role cannot send emails from HyPlug: copy the message, and send it another way."
+              : !canContacts ? `Your role cannot see the contacts at ${lead.companyName}: copy the message, and send it another way.`
+                : people.length === 0 ? `No one at ${lead.companyName} has an email in HyPlug yet. Find HR, or send it another way.` : ""}
+              onFindHR={canSend && canContacts && permissions.includes("companies:read") ? findHR : undefined}
               busy={note.isPending} error={note.error} onSent={() => { note.mutate(); }} />
           )}
         </>
@@ -120,9 +123,13 @@ export function LeadPitch({ lead, candidateId, onFindHR, onClose }: {
 }
 
 /** The message to send another way: copied, then marked as sent. */
-function ToCopy({ body: drafted, company, nobody, onFindHR, busy, error, onSent }: {
-  body: string; company: string; nobody: boolean; onFindHR: (() => void) | undefined; busy: boolean; error: unknown; onSent: () => void;
+function ToCopy({ body: drafted, why, onFindHR, busy, error, onSent }: {
+  body: string;
+  /** Why it is not an email from here ("": they chose another way). */
+  why: string;
+  onFindHR: (() => void) | undefined; busy: boolean; error: unknown; onSent: () => void;
 }) {
+  const findFirst = why ? onFindHR : undefined;
   const [body, setBody] = useState(drafted);
   const [copied, setCopied] = useState<"" | "yes" | "no">("");
   const copy = async () => {
@@ -135,13 +142,13 @@ function ToCopy({ body: drafted, company, nobody, onFindHR, busy, error, onSent 
   };
   return (
     <div className="lead-pitch-copy">
-      {nobody && <p className="small">No one at {company} has an email in HyPlug yet. {onFindHR && "Find HR, or send"}{!onFindHR && "Send"} it another way.</p>}
+      {why && <p className="small">{why}</p>}
       <label className="field">Message
         <textarea rows={12} value={body} onChange={(e) => { setBody(e.target.value); setCopied(""); }} />
       </label>
       <div className="row">
-        {nobody && onFindHR && <button type="button" className="primary" onClick={onFindHR}>Find HR</button>}
-        <button type="button" className={nobody && onFindHR ? "secondary" : "primary"} onClick={() => { void copy(); }}>{copied === "yes" ? "Copied" : "Copy"}</button>
+        {findFirst && <button type="button" className="primary" onClick={findFirst}>Find HR</button>}
+        <button type="button" className={findFirst ? "secondary" : "primary"} onClick={() => { void copy(); }}>{copied === "yes" ? "Copied" : "Copy"}</button>
         <button type="button" className="secondary" disabled={busy} title="Keeps it on the lead, and reminds you in four days" onClick={onSent}>I sent it</button>
       </div>
       {copied === "no" && <p className="error small" role="alert">Could not copy: select the message and copy it.</p>}

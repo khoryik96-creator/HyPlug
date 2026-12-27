@@ -28,7 +28,8 @@ import { useRowPicking } from "./useRowPicking";
 type Lead = Schemas["JobLead"];
 type Site = "" | "linkedin" | "jobstreet";
 type Filters = { status: Schemas["LeadStatus"] | ""; site: Site; closedToo: boolean; q: string; favorites: boolean };
-type Panel = { lead: Lead; mode: PanelMode; pitch?: string };
+/** asked: which time an address asked for a pitch, so that asking again opens it again. */
+type Panel = { lead: Lead; mode: PanelMode; pitch?: string; asked?: number };
 
 const PAGE = 100;
 /** The sites leads come from (another is added here once it is wanted). */
@@ -90,9 +91,10 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
   };
   // A lead's own address (#/leads?lead=<id>: the companion's Open in HyPlug) opens its panel.
   useEffect(() => {
+    let asked = 0;
     const follow = () => {
       const id = hashParam("lead"), pitch = hashParam("pitch");
-      if (id) void openSaved(id, hashParam("hr") ? { mode: "hr" } : { mode: "detail", ...(pitch ? { pitch } : {}) }).catch(() => undefined);
+      if (id) void openSaved(id, hashParam("hr") ? { mode: "hr" } : { mode: "detail", ...(pitch ? { pitch, asked: ++asked } : {}) }).catch(() => undefined);
     };
     follow();
     window.addEventListener("hashchange", follow);
@@ -191,7 +193,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
           )}
         </section>
         {shown?.mode === "hr" && <LeadFindHR key={`hr-${shown.lead.id}`} lead={shown.lead} permissions={permissions} onClose={closePanel} onSaved={savedLead} />}
-        {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}-${shown.pitch ?? ""}`} lead={shown.lead} pitch={shown.pitch} canManage={canManage} onClose={closePanel} onSaved={savedLead}
+        {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}-${String(shown.asked ?? 0)}`} lead={shown.lead} pitch={shown.pitch} canManage={canManage} onClose={closePanel} onSaved={savedLead}
           canSeePeople={permissions.includes("candidates:read")} canCreateJob={canManage && permissions.includes("jobs:create")}
           // Whoever saved it, or an owner or admin (1.181.0).
           canDelete={canManage && (shown.lead.savedBy === meId || permissions.includes("leads.any:delete"))}
