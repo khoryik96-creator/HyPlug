@@ -404,6 +404,39 @@ func (q *Queries) CVsInCategory(ctx context.Context, arg CVsInCategoryParams) ([
 	return items, nil
 }
 
+const cVsReadSince = `-- name: CVsReadSince :many
+SELECT d.id FROM document d JOIN document_reading r ON r.document_id = d.id
+WHERE d.candidate_id = $1 AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
+  AND d.parse_status = 'parsed' AND r.updated_at >= $2
+ORDER BY d.id
+`
+
+type CVsReadSinceParams struct {
+	CandidateID string
+	Since       time.Time
+}
+
+// A candidate's own CVs whose reading was saved since a time.
+func (q *Queries) CVsReadSince(ctx context.Context, arg CVsReadSinceParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, cVsReadSince, arg.CandidateID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cVsStillThere = `-- name: CVsStillThere :many
 SELECT id, file_name, content_type, created_at, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
 FROM document WHERE id = ANY($1::text[]) AND source <> 'reference' AND binned_at IS NULL
@@ -1860,11 +1893,12 @@ func (q *Queries) ParsedCVsOf(ctx context.Context, candidateID string) ([]Parsed
 const placeArchivedDocument = `-- name: PlaceArchivedDocument :one
 SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
 FROM (SELECT least(now(),
-  coalesce(greatest($1::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
-      WHERE d.candidate_id = $2 AND d.id = ANY($3::text[]) AND d.created_at >= $1::timestamptz)),
-    (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = $2), now()),
-  (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = $2 AND d.id = ANY($4::text[])),
-  (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = $5::text)) AS at) m
+    coalesce(greatest($1::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
+        WHERE d.candidate_id = $2 AND d.id = ANY($3::text[]) AND d.created_at >= $1::timestamptz)),
+      (SELECT min(d.created_at) - interval '1 second' FROM document d WHERE d.candidate_id = $2), now()),
+    greatest(u.at - interval '1 second', (SELECT max(d.created_at) + (u.at - max(d.created_at)) / 2 FROM document d
+      WHERE d.candidate_id = $2 AND d.id = ANY($3::text[]) AND d.created_at < u.at))) AS at
+  FROM (SELECT min(d.created_at) AS at FROM document d WHERE d.candidate_id = $2 AND d.id = ANY($4::text[])) u) m
 `
 
 type PlaceArchivedDocumentParams struct {
@@ -1872,7 +1906,6 @@ type PlaceArchivedDocumentParams struct {
 	CandidateID string
 	Over        []string
 	Under       []string
-	Behind      string
 }
 
 type PlaceArchivedDocumentRow struct {
@@ -1881,19 +1914,18 @@ type PlaceArchivedDocumentRow struct {
 }
 
 // A CV from an archive, put among the candidate's by the date it has there
-// (at; none: behind them all), and behind the one added just before it: an old
-// CV never passes for their newest. Its id is made from that date too, as
-// which is the newest is asked by either. Those that are older there (over)
-// are behind it whatever they are dated here (a minute: their ids were made as
-// each was added, a little after their created_at), and those newer there
-// (under) in front of it all the same.
+// (at; none: behind them all): an old CV never passes for their newest. Its id
+// is made from that date too, as which is the newest is asked by either. Those
+// that are older there (over) are behind it whatever they are dated here (a
+// minute: their ids were made as each was added, a little after their
+// created_at), and those newer there (under) in front of it all the same: by a
+// second, or half way to the first of the older ones that is nearer than that.
 func (q *Queries) PlaceArchivedDocument(ctx context.Context, arg PlaceArchivedDocumentParams) (PlaceArchivedDocumentRow, error) {
 	row := q.db.QueryRow(ctx, placeArchivedDocument,
 		arg.At,
 		arg.CandidateID,
 		arg.Over,
 		arg.Under,
-		arg.Behind,
 	)
 	var i PlaceArchivedDocumentRow
 	err := row.Scan(&i.ID, &i.CreatedAt)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -145,6 +146,17 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, id
 // caller's transaction: what they say counts now for whose they are, and did
 // not before. One deleted or in the Bin is passed over.
 func (m *Module) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
+	return m.service.readAgain(ctx, tx, tenantID, ids)
+}
+
+// ReadMissed has a candidate's CVs that were read while they were in the Bin
+// (since) read again (nothing paid), in the caller's transaction, once they are
+// back: nobody's profile was there to bring up to date.
+func (m *Module) ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, since time.Time) error {
+	ids, err := store.New(tx).CVsReadSince(ctx, store.CVsReadSinceParams{CandidateID: candidateID, Since: since})
+	if err != nil {
+		return err
+	}
 	return m.service.readAgain(ctx, tx, tenantID, ids)
 }
 

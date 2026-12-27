@@ -37,21 +37,19 @@ type Imported struct {
 	Place      *Place // one of an archive's; nil: added now
 	// Over are the candidate's CVs from the same archive that are older than
 	// this one there, the oldest first: it comes in front of them all, and on
-	// a full profile in the place of the oldest (makeRoom). Under are those
-	// newer there: it never comes in front of one.
+	// a full profile in the place of the oldest (makeRoom). Under are their
+	// CVs newer there, also one uploaded here that the archive has too: it
+	// never comes in front of one.
 	Over, Under []string
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
 // has there (At; nil: behind them all), in front of those that are older there
 // (Imported.Over: before 1.262.0 an archive's CVs were dated the day they were
-// brought in), and behind the one of theirs added just before it (Behind, a
-// document). Their newest CV is what search, the
-// AI and the page open, so an old one brought in never passes for it.
-type Place struct {
-	At     *time.Time
-	Behind string
-}
+// brought in), and behind those newer there (Imported.Under). Their newest CV
+// is what search, the AI and the page open, so an old one brought in never
+// passes for it.
+type Place struct{ At *time.Time }
 
 // newID is a new document's id and when it counts as added (nil: now).
 func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID string) (id string, at *time.Time, err error) {
@@ -59,7 +57,7 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 		id, err = q.NewDocumentID(ctx)
 		return id, nil, err
 	}
-	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind, Over: i.Over, Under: i.Under})
+	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Over: i.Over, Under: i.Under})
 	return placed.ID, &placed.CreatedAt, err
 }
 

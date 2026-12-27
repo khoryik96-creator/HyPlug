@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.280.1
+
+- JobAdder CVs: an older CV no longer takes the place of a newer one when the same file was attached in JobAdder twice, or when your team had already uploaded it to HyPlug.
+- A CV that was read while its candidate was in the Bin now updates their profile once you restore them.
+
 ## 1.280.0
 
 - JobAdder import: people you already brought into HyPlug now also get their new notes and CVs with each import. A newer CV on a full profile takes the place of their oldest one from JobAdder, which goes to the Bin; CVs your team added are never moved.

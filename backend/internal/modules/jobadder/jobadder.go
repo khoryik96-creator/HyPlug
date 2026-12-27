@@ -154,14 +154,12 @@ type CVKept struct {
 }
 
 // CVIn is a résumé of the archive, to be one of a candidate's CVs. It comes
-// among them by its date in JobAdder (Dated; nil: behind them all), and
-// behind the one added before it (Behind: that document; ""): one from an
-// archive never passes for their newest over one a recruiter uploaded since.
+// among them by its date in JobAdder (Dated; nil: behind them all): one from
+// an archive never passes for their newest over one a recruiter uploaded since.
 type CVIn struct {
 	FileName string
 	Data     []byte
 	Dated    *time.Time
-	Behind   string
 	Known    Answered // what the paid AI answered about it in the archive, given back
 	// Waited: its person was brought in on their own, so someone waits for
 	// it: it is read with people's own work, not after the rest of the import.
@@ -169,8 +167,8 @@ type CVIn struct {
 	// Over are the CVs the archive made for them that are older than this one
 	// in JobAdder, the oldest first, for one that came after they were brought
 	// in: it comes in front of them, and on a full profile the oldest goes to
-	// the Bin for it (none: it is left out). Under are those newer there: it
-	// never comes in front of one.
+	// the Bin for it (none: it is left out). Under are their CVs newer there,
+	// and those that came just before it: it never comes in front of one.
 	Over, Under []string
 }
 
