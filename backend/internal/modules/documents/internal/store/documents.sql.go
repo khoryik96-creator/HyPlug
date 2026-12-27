@@ -1757,6 +1757,29 @@ func (q *Queries) NewestCVTexts(ctx context.Context, candidateIds []string) ([]N
 	return items, nil
 }
 
+const oldestArchivedCV = `-- name: OldestArchivedCV :one
+SELECT id FROM document
+WHERE candidate_id = $1 AND id = ANY($2::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
+  AND imported AND NOT is_main AND created_at < $3::timestamptz
+ORDER BY created_at, id LIMIT 1
+`
+
+type OldestArchivedCVParams struct {
+	CandidateID string
+	Over        []string
+	At          time.Time
+}
+
+// The oldest of an archive's CVs on a full profile that a newer one from there
+// (at: its date) may take the place of; never their main CV, nor one a person
+// added (Imported.Over).
+func (q *Queries) OldestArchivedCV(ctx context.Context, arg OldestArchivedCVParams) (string, error) {
+	row := q.db.QueryRow(ctx, oldestArchivedCV, arg.CandidateID, arg.Over, arg.At)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const parsedCVsOf = `-- name: ParsedCVsOf :many
 SELECT id, parsed_profile, coalesce(parser, '') AS parser FROM document
 WHERE candidate_id = $1 AND source <> 'reference' AND source <> 'formatted' AND parsed_profile IS NOT NULL

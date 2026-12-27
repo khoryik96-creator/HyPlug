@@ -2173,6 +2173,7 @@ type JobadderNotePerson struct {
 	TenantID string
 	NoteID   string
 	PersonID string
+	LiveAt   *time.Time
 }
 
 type JobadderPerson struct {

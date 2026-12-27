@@ -34,7 +34,8 @@ type Imported struct {
 	TextSHA256 string
 	Answers    []byte
 	Waited     bool
-	Place      *Place // one of an archive's; nil: added now
+	Place      *Place   // one of an archive's; nil: added now
+	Over       []string // the candidate's CVs from the same archive: a full profile gives the oldest one's place to this newer one (makeRoom)
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
@@ -54,6 +55,29 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 	}
 	placed, err := q.PlaceArchivedDocument(ctx, store.PlaceArchivedDocumentParams{At: i.Place.At, CandidateID: candidateID, Behind: i.Place.Behind})
 	return placed.ID, &placed.CreatedAt, err
+}
+
+// makeRoom is the CV that goes to the Bin for this one, as one a person
+// replaces does: on a profile with no room for another, the oldest of those
+// from the same archive that is older than this one. None without a date to
+// tell by, or when all of theirs are newer: this one then stays out.
+func (i *Imported) makeRoom(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
+	if i == nil || len(i.Over) == 0 || i.Place == nil || i.Place.At == nil {
+		return nil, nil
+	}
+	q := store.New(tx)
+	if err := q.LockCandidateCVs(ctx, candidateID); err != nil {
+		return nil, err
+	}
+	own, err := q.CVsInCategory(ctx, store.CVsInCategoryParams{CandidateID: candidateID, Formatted: false})
+	if err != nil || len(own) < originalLimit {
+		return nil, err
+	}
+	id, err := q.OldestArchivedCV(ctx, store.OldestArchivedCVParams{CandidateID: candidateID, Over: i.Over, At: *i.Place.At})
+	if database.IsNoRows(err) {
+		return nil, nil
+	}
+	return []string{id}, err
 }
 
 // rank is where a new CV's first jobs go in the queue (nil: one uploaded):

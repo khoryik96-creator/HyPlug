@@ -97,7 +97,11 @@ func (m *Module) addFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 		}
 		return same.DocumentID, func() {}, err
 	}
-	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, nil, imported)
+	replace, err := imported.makeRoom(ctx, tx, candidateID)
+	if err != nil {
+		return "", func() {}, err
+	}
+	doc, key, err := m.service.add(ctx, tx, tenantID, "", candidateID, source, fileName, contentType, data, replace, imported)
 	undo = func() {
 		if key != "" {
 			_ = m.service.files.Delete(key)

@@ -337,6 +337,15 @@ SELECT pg_advisory_xact_lock(hashtextextended(app_current_tenant() || ':candidat
 SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source <> 'reference'
   AND (source = 'formatted') = @formatted::boolean;
 
+-- The oldest of an archive's CVs on a full profile that a newer one from there
+-- (at: its date) may take the place of; never their main CV, nor one a person
+-- added (Imported.Over).
+-- name: OldestArchivedCV :one
+SELECT id FROM document
+WHERE candidate_id = @candidate_id AND id = ANY(@over::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
+  AND imported AND NOT is_main AND created_at < @at::timestamptz
+ORDER BY created_at, id LIMIT 1;
+
 -- How many files a candidate keeps now (all of them, those the caller may not see too).
 -- name: CandidateFileCount :one
 SELECT app_candidate_file_count(@candidate_id::text)::integer AS files;

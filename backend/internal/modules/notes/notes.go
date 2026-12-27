@@ -123,7 +123,8 @@ func (m *Module) SavedUnder(ctx context.Context, tx pgx.Tx, saveKey string) (boo
 }
 
 // ImportNote writes a note copied from elsewhere (from: "jobadder", Bring
-// into HyPlug) as a plain note for p in the caller's transaction: history,
+// into HyPlug) as a plain note by p (whoever brought it in, also when an
+// import working as the system writes it) in the caller's transaction: history,
 // not new work, so it keeps the date it was written there (writtenAt; now
 // when nil, never later), is marked as imported, and is never counted as
 // p's activity (reports, Catch me up) nor touches its record. No one is

@@ -530,7 +530,9 @@ added here that are newer (other files stay on the archive page, which the
 candidate's CV tab links to; JobAdder's pay is
 not copied); the archive page then says "Brought into
 HyPlug on …" with a link, and the candidate's history says who brought them
-in. A person is brought in once. JobAdder's dates never send an email or start
+in. A person is brought in once; each later import gives them their new notes
+and CVs (1.276.0: on a full profile a newer CV takes the place of their oldest
+from JobAdder, which goes to the Bin). JobAdder's dates never send an email or start
 an automation, a reminder or an invoice. Audited with ids, counts and field
 names only.
 

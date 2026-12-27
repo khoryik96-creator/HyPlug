@@ -410,8 +410,8 @@ const insertNote = `-- name: InsertNote :one
 
 INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, save_key, save_print, created_at)
 VALUES (CASE WHEN $1::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least($1::timestamptz, now())) END,
-  app_current_tenant(), $2, $3, $4, $5, $6, app_current_user(), $7, $8,
-  $9, $10, $11, least($1::timestamptz, now()))
+  app_current_tenant(), $2, $3, $4, $5, $6, coalesce($7::text, app_current_user()), $8, $9,
+  $10, $11, $12, least($1::timestamptz, now()))
 RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print
 `
 
@@ -422,6 +422,7 @@ type InsertNoteParams struct {
 	Kind         string
 	Body         string
 	Sensitive    bool
+	AuthorID     *string
 	AuthorName   string
 	Outcome      *string
 	ImportedFrom *string
@@ -443,6 +444,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		arg.Kind,
 		arg.Body,
 		arg.Sensitive,
+		arg.AuthorID,
 		arg.AuthorName,
 		arg.Outcome,
 		arg.ImportedFrom,

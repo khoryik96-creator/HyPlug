@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.276.0
+
+- JobAdder import: people you already brought into HyPlug now also get their new notes and CVs with each import. A newer CV on a full profile takes the place of their oldest one from JobAdder, which goes to the Bin; CVs your team added are never moved.
+- Press Import again once to catch up those you brought in before. Settings › JobAdder import says under Runs what they were given.
+
 ## 1.275.1
 
 - Possible candidates: the reasons beside a ~ score are right more often. Excel is no longer seen in “excellent”, IT audit in any audit, nor .NET in “net profit”. HTML/CSS, payable/receivable and certified (for certification) are now recognised, and “SAP or Oracle” takes only one of them.

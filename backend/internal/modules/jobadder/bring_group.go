@@ -34,6 +34,7 @@ type record struct {
 
 	notesAdded, filesAdded, filesLeft, resumesLeft int
 	docs                                           map[string]string // the CVs its files became, by file
+	offered                                        []string          // its files offered to the profile, those left out too
 }
 
 // keyedRow is an archive row with what tells who they are.
@@ -120,6 +121,9 @@ func incomingRest(records []*record) []Incoming {
 // counts what came with them.
 func (s *Service) setBrought(ctx context.Context, tx pgx.Tx, p authz.Principal, records []*record, out *Outcome) error {
 	q := store.New(tx)
+	if err := given(ctx, tx, p.TenantID, records); err != nil {
+		return err
+	}
 	for i, r := range records {
 		if err := s.nameCorrected(ctx, tx, p, r.ID, out.CandidateID, r.docs); err != nil {
 			return err
