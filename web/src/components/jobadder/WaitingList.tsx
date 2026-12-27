@@ -1,7 +1,7 @@
 // Settings › JobAdder import's Waiting list (1.254.0): the companies,
 // contacts, jobs and placements waiting in the archive until Make live, a
 // tab each with its count. A record can be corrected here before it goes
-// live, or left out of it (and put back). Shown whenever anything is waiting
+// live, made live by itself (1.271.0), or left out of it (and put back). Shown whenever anything is waiting
 // or left out: also after a Make live, for what it left in the archive.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -33,6 +33,7 @@ export function WaitingList({ running, holding }: { running: boolean; holding: b
       <h3>Waiting list</h3>
       <p className="muted small">
         {holding ? "What Make live would bring into HyPlug." : "What is still waiting in the archive after an earlier Make live."}
+        {" "}Tick the ones you want and press Make live to bring in only those, or bring in everything under Make it live, below.
         {" "}Open a row to correct its details, or leave out what you do not want: it stays in the archive and can be put back.
         {" "}A row that says it stays in the archive is not brought in, whatever you tick.
         {" "}{holding ? "Nothing goes into HyPlug until you press Make live."

@@ -21,7 +21,8 @@ import { useFieldSettings } from "../components/useFieldSettings";
 import { COMPANY_TYPE, keysOf } from "../labels";
 import { hashParam } from "../hashQuery";
 import { PinnedScroll } from "../components/StickyScrollbar";
-import { useColumnMove, useStoredOrder } from "../components/useColumnMove";
+import { useColumnMove } from "../components/useColumnMove";
+import { ListColumnPicker, ListSortHeader, onceEach, useListColumns, useListSort } from "../components/listColumns";
 import { useColumnWidths } from "../components/useColumnWidths";
 import { CountryTag } from "../components/CountryTag";
 
@@ -47,6 +48,11 @@ const CELLS = {
   ) },
   owner: { label: "Owner", cell: (c: Company) => (c.ownerId ? c.ownerName ?? "Someone who left" : <span className="muted">Nobody</span>) },
 };
+type Cell = keyof typeof CELLS;
+const LABELS = Object.fromEntries(Object.entries(CELLS).map(([k, v]) => [k, v.label])) as Record<Cell, string>;
+/** The columns the list sorts by, each way (CompanySort), the name too. */
+const SORTS: Schemas["CompanySort"][] = ["name", "name_desc", "category", "category_desc", "type", "type_desc", "industry", "industry_desc", "city", "city_desc"];
+const SORTED_BY = new Set<string>(["name", "category", "type", "industry", "city"]);
 
 export function CompanyList({ canCreate, canExport = false, canFolders = false, meId = "" }: { canCreate: boolean; canExport?: boolean; canFolders?: boolean; meId?: string }) {
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
@@ -69,13 +75,19 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
     });
   };
   const typed = useDebounced(q, 350); // one search once typing pauses
+  const sorting = useListSort<Schemas["CompanySort"]>("companies", SORTS);
+  const sorted = sorting.sort !== "newest";
   const list = useInfiniteQuery({
-    queryKey: [...companiesKey, typed, type, category, stale, folder, owners],
+    queryKey: [...companiesKey, typed, type, category, stale, folder, owners, sorting.sort],
     enabled: folders.ready,
-    initialPageParam: null as string | null,
+    initialPageParam: null as string | number | null,
     queryFn: async ({ pageParam }) => {
-      const query: { q?: string; boolean?: string; type?: Schemas["CompanyType"]; category?: string; stale?: boolean; folder?: string; owner?: string[]; limit: number; cursor?: string } = { limit: 100 };
-      if (pageParam) query.cursor = pageParam;
+      const query: { q?: string; boolean?: string; type?: Schemas["CompanyType"]; category?: string; stale?: boolean; folder?: string; owner?: string[]; limit: number;
+        cursor?: string; sort?: Schemas["CompanySort"]; offset?: number } = { limit: 100 };
+      // A sorted list pages by position, the newest first by cursor.
+      if (typeof pageParam === "number") query.offset = pageParam;
+      else if (pageParam) query.cursor = pageParam;
+      if (sorted) query.sort = sorting.sort;
       if (folder) query.folder = folder;
       if (typed.trim()) query[looksBoolean(typed) ? "boolean" : "q"] = typed.trim(); // AND, OR, NOT…: a boolean search
       if (type) query.type = type;
@@ -84,16 +96,17 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
       if (owners.length > 0) query.owner = owners;
       return unwrap(await api.GET("/v1/companies", { params: { query } }));
     },
-    getNextPageParam: (last) => last.nextCursor,
+    getNextPageParam: (last) => (sorted ? last.nextOffset ?? null : last.nextCursor),
   });
-  const items = list.data?.pages.flatMap((page) => page.items);
+  // A sorted list pages by position: a company that moved between pages is shown once (review of 1.265.0).
+  const items = list.data && onceEach(list.data.pages.flatMap((page) => page.items));
   const picking = useRowPicking({ ids: items?.map((c) => c.id) ?? [], chosen, set: choose, clear: () => { setChosen(new Set()); }, enabled: canFolders });
   const inFolders = useInFolders(folders, items?.map((c) => c.id) ?? []);
-  // After the name, the columns are in the order the person dragged them into.
-  const columns = useStoredOrder("companies", Object.keys(CELLS) as (keyof typeof CELLS)[]);
+  // After the name, the columns are in the order the person dragged them into, less those they hid (Columns).
+  const columns = useListColumns<Cell>("companies", Object.keys(CELLS) as Cell[]);
   const tableRef = useRef<HTMLTableElement>(null);
-  const moveColumn = useColumnMove(tableRef, columns.order, columns.save);
-  const widths = useColumnWidths("companies", ["name", ...columns.order, ...(folders.hasFolders ? ["folders"] : [])], tableRef);
+  const moveColumn = useColumnMove(tableRef, columns.shown, columns.move);
+  const widths = useColumnWidths("companies", ["name", ...columns.shown, ...(folders.hasFolders ? ["folders"] : [])], tableRef);
   // The filters on, as chips under the search bar; their number is on the Filters button.
   const chips: FilterChip[] = [
     ...(type ? [{ label: `Type: ${COMPANY_TYPE[type]}`, clear: () => { setType(""); } }] : []),
@@ -142,7 +155,10 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
       )}
       {!filtering && <FilterChips chips={chips} onClearAll={clearAll} />}
       <ListSearchError error={list.error} />
-      <WithFolders view={folders} tools={<a className="dupes-link" href="#/companies/duplicates">Possible duplicates</a>}>
+      <WithFolders view={folders} tools={<>
+        <a className="dupes-link" href="#/companies/duplicates">Possible duplicates</a>
+        <ListColumnPicker columns={columns} labels={LABELS} />
+      </>}>
       {canFolders && items && (
         <div className="list-meta">
           <span role="status">{items.length}{list.hasNextPage ? "+" : ""} compan{items.length === 1 ? "y" : "ies"}</span>
@@ -152,9 +168,9 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
           </PickBar>
         </div>
       )}
-      {(widths.set || columns.changed) && (
+      {(widths.set || columns.orderChanged) && (
         <div className="widths-reset">
-          {columns.changed && <button type="button" className="link small" onClick={columns.reset}>Reset column order</button>}
+          {columns.orderChanged && <button type="button" className="link small" onClick={columns.resetOrder}>Reset column order</button>}
           {widths.set && <button type="button" className="link small" onClick={widths.reset}>Reset column widths</button>}
         </div>
       )}
@@ -162,11 +178,9 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
       <table ref={tableRef} {...picking.tableProps} className={[canFolders ? "pick-table" : "", widths.set ? "sized" : ""].filter(Boolean).join(" ") || undefined} style={widths.tableStyle}>
         <thead>
           <tr>
-            <th {...widths.head("name", "Name")}>Name{widths.handle("name", "Name")}</th>
-            {columns.order.map((k) => {
-              const label = CELLS[k].label;
-              return <th key={k} {...widths.head(k, label)} {...moveColumn.props(k)}>{label}{widths.handle(k, label)}</th>;
-            })}
+            <ListSortHeader column="name" label="Name" sort={sorting.sort} sortable onSort={(s) => { sorting.set(s as Schemas["CompanySort"]); }} widths={widths} />
+            {columns.shown.map((k) => <ListSortHeader key={k} column={k} label={CELLS[k].label} sort={sorting.sort} sortable={SORTED_BY.has(k)}
+              onSort={(s) => { sorting.set(s as Schemas["CompanySort"]); }} widths={widths} move={moveColumn.props(k)} />)}
             {folders.hasFolders && <th {...widths.head("folders", "In folders")}>In folders{widths.handle("folders", "In folders")}</th>}
           </tr>
         </thead>
@@ -182,12 +196,12 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
                 </span>
                 {chosen.has(c.id) && <span className="visually-hidden"> (chosen)</span>}
               </td>
-              {columns.order.map((k) => <td key={k}>{CELLS[k].cell(c, fs)}</td>)}
+              {columns.shown.map((k) => <td key={k}>{CELLS[k].cell(c, fs)}</td>)}
               {folders.hasFolders && <td className="col-folders"><InFolders names={inFolders(c.id)} /></td>}
             </tr>
           ))}
           {items?.length === 0 && (
-            <tr><td colSpan={columns.order.length + (folders.hasFolders ? 2 : 1)} className="muted">
+            <tr><td colSpan={columns.shown.length + (folders.hasFolders ? 2 : 1)} className="muted">
               {q || type || category || stale || owners.length > 0 ? "No companies match." : folder ? "Nothing in this folder yet: choose companies under All companies, then Add to folder (or drag them onto it)." : "No companies yet."}
             </td></tr>
           )}

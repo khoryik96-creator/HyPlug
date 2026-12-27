@@ -1911,6 +1911,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/{companyId}/terms/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bola reads a client's terms of business from a file or pasted text, to fill its Terms form
+         * @description Send either `file` (a PDF, a Word file, a picture or a scan, or text) or `text` (pasted). The AI reads the rates, guarantee, payment terms, signing date and conditions in the background: read the reading again until it is done. Nothing is saved to the client's terms: the recruiter reviews what was read in the Terms form and saves it there (1.270.0). Seen only by the person who asked.
+         */
+        post: operations["readCompanyTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{companyId}/terms/readings/{readingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+                readingId: components["schemas"]["CompanyTermsReadingId"];
+            };
+            cookie?: never;
+        };
+        /** What Bola read of a client's terms of business (yours only) */
+        get: operations["getCompanyTermsReading"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companies/{companyId}/terms": {
         parameters: {
             query?: never;
@@ -3608,10 +3650,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The company's email templates (starter templates are added the first time) */
+        /**
+         * The company's email templates and your own (starter templates are added the first time)
+         * @description The company's (shared) are seen by everyone who writes emails; your own by you alone, owners and admins included. Of two with one name, yours comes first.
+         */
         get: operations["listEmailTemplates"];
         put?: never;
-        /** Add a template */
+        /**
+         * Add a template of your own, or the company's (shared)
+         * @description shared needs emails.templates:manage.
+         */
         post: operations["createEmailTemplate"];
         delete?: never;
         options?: never;
@@ -3629,10 +3677,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a template */
+        /**
+         * Change a template
+         * @description Your own needs emails.templates:create; the company's (shared), emails.templates:manage. Someone else's own is not found.
+         */
         put: operations["updateEmailTemplate"];
         post?: never;
-        /** Delete a template */
+        /**
+         * Delete a template
+         * @description Your own needs emails.templates:create; the company's (shared), emails.templates:manage. Someone else's own is not found.
+         */
         delete: operations["deleteEmailTemplate"];
         options?: never;
         head?: never;
@@ -5804,7 +5858,7 @@ export interface paths {
         put?: never;
         /**
          * Import the newest export sent, sort the archive's contacts, or make live what the archive holds, on the job queue
-         * @description import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact).
+         * @description import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact). release with chosen: only those records, with the companies, jobs and contacts they hang off that wait too; the rest goes on waiting, and so does what a later export brings while an import is held.
          */
         post: operations["startJobadderTransferRun"];
         delete?: never;
@@ -5941,6 +5995,23 @@ export interface paths {
         get: operations["getJobadderWaitingStaying"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/make-live/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What making only these waiting records live would bring into HyPlug (nothing is changed) */
+        post: operations["checkJobadderMakeLive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7677,7 +7748,7 @@ export interface paths {
         put?: never;
         /**
          * Move an application to another stage
-         * @description Moving to rejected or withdrawn needs a `reason`. `version` must be the version you loaded, so two people moving the same card cannot overwrite each other.
+         * @description Moving to rejected or withdrawn may give a `reason` (optional since 1.265.0) and a note. `version` must be the version you loaded, so two people moving the same card cannot overwrite each other.
          */
         post: operations["moveApplication"];
         delete?: never;
@@ -9060,9 +9131,9 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.bring_all:manage" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_IN_BIN" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANION_SELF_HEAL_CHANGED" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_BRING_ALL_BUSY" | "JOBADDER_BRING_ALL_DISK_FULL" | "JOBADDER_BRING_ALL_ENDED" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_IN_BIN" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANION_SELF_HEAL_CHANGED" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "COMPANY_TERMS_AI_LIMIT" | "COMPANY_TERMS_AI_OFF" | "COMPANY_TERMS_UNREADABLE" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_BRING_ALL_BUSY" | "JOBADDER_BRING_ALL_DISK_FULL" | "JOBADDER_BRING_ALL_ENDED" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.contact_check" | "cv.contacts_found" | "cv.find_contacts" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "dictation.whisper" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_all" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "company.read_terms" | "company.terms_read" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.contact_check" | "cv.contacts_found" | "cv.find_contacts" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "dictation.whisper" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_all" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.learn" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -9461,7 +9532,7 @@ export interface components {
             subjectType: components["schemas"]["AssistantSubjectType"];
             subjectId: string;
             kind: components["schemas"]["AssistantKind"];
-            /** @description Your question (for kind question). */
+            /** @description Your question (for kind question), with a part of a CV pasted into it if you like. */
             question?: string;
             /** @description Owl's Read page (chat only): what the page in front shows. */
             page?: components["schemas"]["AssistantPage"];
@@ -9469,6 +9540,8 @@ export interface components {
             candidateId?: string;
             /** @description Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV. */
             documentId?: string;
+            /** @description Bola beside the CV editor (1.268.0, chat only, with candidateId): the formatted CV of that candidate open in the editor. That CV (as last saved), the candidate and their original CV are always read, whatever the question says, and what is written is ready to paste into it. Never with documentId, dropped or page. */
+            editingCvId?: string;
             /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details. */
             onScreen?: components["schemas"]["AssistantOnScreen"];
             /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */
@@ -11269,10 +11342,10 @@ export interface components {
         /** @example cdoc_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CompanyDocumentId: string;
         /**
-         * @description terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure).
+         * @description terms: with the terms of business (e.g. the signed terms); benefits: with the benefits (e.g. a brochure); other: neither (1.271.0).
          * @enum {string}
          */
-        CompanyDocumentSection: "terms" | "benefits";
+        CompanyDocumentSection: "terms" | "benefits" | "other";
         CompanyDocument: {
             id: components["schemas"]["CompanyDocumentId"];
             section: components["schemas"]["CompanyDocumentSection"];
@@ -11324,6 +11397,62 @@ export interface components {
             /** Format: date */
             signedOn: string | null;
             notes: string | null;
+        };
+        /** @example trd_01jbz6w0m0k8q9x2r3s4t5v6w7 */
+        CompanyTermsReadingId: string;
+        CompanyTermsReading: {
+            id: components["schemas"]["CompanyTermsReadingId"];
+            companyId: components["schemas"]["CompanyId"];
+            /**
+             * @description reading: the AI is at it; done: read; failed: see error.
+             * @enum {string}
+             */
+            status: "reading" | "done" | "failed";
+            /** @enum {string} */
+            source: "text" | "file";
+            fileName: string | null;
+            /** @description Why nothing was read (failed). */
+            error: string | null;
+            /** @description The rates it found, lowest salary first; a field the document says nothing of is null. */
+            tiers: components["schemas"]["CompanyTermsTier"][];
+            /** @description The currency of the salary limits, when the document says one. */
+            salaryCurrency: string | null;
+            /** Format: date */
+            signedOn: string | null;
+            /** @description Conditions that have no field of their own (replacement, refund, exclusivity). */
+            notes: string | null;
+            /** @description What the reader's own check of its answer against the document found to look at: a figure it left empty as the document does not have it, a percentage it did not place, a scan. Never saved. */
+            checkThese: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CompanyReadTermsJob: {
+            readingId: components["schemas"]["CompanyTermsReadingId"];
+            companyName: string;
+            /** @description Short-lived signed URL of the text or file to read (pasted text is kept as a text file). */
+            downloadUrl: string;
+            contentType: string;
+            fileName: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
+            ai?: components["schemas"]["AiAccess"];
+        };
+        CompanyTermsReadJob: {
+            readingId: components["schemas"]["CompanyTermsReadingId"];
+            /** @enum {string} */
+            status: "done" | "failed";
+            /** @description Why nothing was read, in words for the recruiter (never the text). */
+            error: string | null;
+            tiers: components["schemas"]["CompanyTermsTier"][];
+            salaryCurrency: string | null;
+            /** Format: date */
+            signedOn: string | null;
+            notes: string | null;
+            checkThese: string[];
+            model: string | null;
+            inputTokens: number;
+            outputTokens: number;
         };
         /** @example brd_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CompanyBenefitsReadingId: string;
@@ -11639,9 +11768,16 @@ export interface components {
         };
         CompanyPage: {
             items: components["schemas"]["CompanySummary"][];
-            /** @description Pass as `cursor` to get the next page; null on the last page. */
+            /** @description Pass as `cursor` to get the next page; null on the last page (and on a sorted list). */
             nextCursor: components["schemas"]["CompanyId"] | null;
+            /** @description A sorted list's next page, to pass as `offset`; absent or null on the last page. */
+            nextOffset?: number | null;
         };
+        /**
+         * @description A company list's order: newest (the default), or by name, category (its key), type, industry or city, A to Z, or with _desc Z to A; empty values come last either way.
+         * @enum {string}
+         */
+        CompanySort: "newest" | "name" | "name_desc" | "category" | "category_desc" | "type" | "type_desc" | "industry" | "industry_desc" | "city" | "city_desc";
         /** @example csug_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CompanySuggestionId: string;
         /** @enum {string} */
@@ -12417,9 +12553,16 @@ export interface components {
         };
         ContactPage: {
             items: components["schemas"]["ContactSummary"][];
-            /** @description Pass as `cursor` to get the next page; null on the last page. */
+            /** @description Pass as `cursor` to get the next page; null on the last page (and on a sorted list). */
             nextCursor: components["schemas"]["ContactId"] | null;
+            /** @description A sorted list's next page, to pass as `offset`; absent or null on the last page. */
+            nextOffset?: number | null;
         };
+        /**
+         * @description A contact list's order: newest (the default), or by name (accents ignored), role (its key), status, job title or email, A to Z, or with _desc Z to A; empty values come last either way.
+         * @enum {string}
+         */
+        ContactSort: "newest" | "name" | "name_desc" | "role" | "role_desc" | "status" | "status_desc" | "title" | "title_desc" | "email" | "email_desc";
         /**
          * @description checking = being checked; accepted = the mail server takes this mailbox and refused a made-up one (delivery is still not guaranteed); catch_all = the server takes any address, so the mailbox is not established; invalid = the mailbox does not exist or the domain takes no mail (an email would bounce); unknown = no conclusion (the server restricts checks, was busy or unreachable): not a sign it is invalid.
          * @enum {string}
@@ -14149,6 +14292,8 @@ export interface components {
             id: components["schemas"]["EmailTemplateId"];
             version: number;
             name: string;
+            /** @description One of the company's, which everyone sees (Settings, Email templates); false: your own, which only you see. */
+            shared: boolean;
             subject: string;
             /** @description Plain text with placeholders such as {{candidate.firstName}}; see GET /v1/email-templates for the list in `placeholders`. */
             body: string;
@@ -14172,6 +14317,8 @@ export interface components {
             subject: string;
             body?: string;
             bodyHtml?: string;
+            /** @description For everyone in the company (needs emails.templates:manage). Left out or false: your own, which only you see. */
+            shared?: boolean;
         };
         /** @description Give body (plain text), bodyHtml (formatted), or both. */
         EmailTemplateUpdate: {
@@ -14180,6 +14327,8 @@ export interface components {
             subject: string;
             body?: string;
             bodyHtml?: string;
+            /** @description Make it the company's (true) or your own (false). Left out: as it is. */
+            shared?: boolean;
         };
         /** @description For a candidate (candidateId) or one of a client's contacts (contactId). */
         EmailDraftRequest: {
@@ -15847,6 +15996,8 @@ export interface components {
             status: components["schemas"]["JobadderTransferRunStatus"];
             /** @description A release's contact buckets (none: every contact). */
             buckets?: components["schemas"]["JobadderContactBucket"][];
+            /** @description A release of only some records: how many, with what they hang off (null: everything waiting). */
+            chosen?: number | null;
             /** @description The step it is on, in plain words ("Importing people…"). */
             progress: string;
             /** @description What it did: numbers only (as the audit trail has them), never a value. */
@@ -15865,6 +16016,7 @@ export interface components {
             action: components["schemas"]["JobadderTransferAction"];
             /** @description release only: the contacts' buckets made live (none: every contact). */
             buckets?: components["schemas"]["JobadderContactBucket"][];
+            chosen?: components["schemas"]["JobadderMakeLiveChosen"];
         };
         JobadderTransferRunJob: {
             runId: string;
@@ -15986,6 +16138,18 @@ export interface components {
          * @enum {string}
          */
         JobadderWaitingStays: "in_bin" | "no_company" | "no_job" | "no_start_date" | "company_left_out" | "job_left_out";
+        /** @description A company category's key (Settings), or none. */
+        JobadderWaitingCategory: string;
+        /** @enum {string} */
+        JobadderWaitingLinkedin: "none";
+        /** @description A file JobAdder keeps of a company, and which of its documents in HyPlug it goes with. */
+        JobadderCompanyFile: {
+            name: string;
+            /** @enum {string} */
+            section: "terms" | "benefits" | "other";
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         /** @description A record waiting in the archive: what is read from it as JobAdder wrote it, or as edited since (null: not in the record). */
         JobadderWaitingItem: {
             id: components["schemas"]["JobadderRecordId"];
@@ -16038,6 +16202,12 @@ export interface components {
             edited: boolean;
             /** @description Who left it out of Make live, and when (null: it is waiting). */
             leftOut: components["schemas"]["JobadderLeftOut"] | null;
+            /** @description The category a company goes into HyPlug with (a key of the company_category list), read from its status and client fields in JobAdder or its signed terms, or as chosen here (null: none). */
+            category: string | null;
+            /** @description A company's LinkedIn page. */
+            linkedinUrl: string | null;
+            /** @description How many files JobAdder keeps of a company: they go with its documents. */
+            files: number;
         };
         JobadderLeftOut: {
             /** @description The person's name (null: no longer in HyPlug). */
@@ -16053,8 +16223,18 @@ export interface components {
             items: components["schemas"]["JobadderWaitingItem"][];
             /** @description How many of this kind match the search and bucket. */
             matched: number;
+            /** @description entity=companies only: how many of the view asked for go in with each category (of those without a LinkedIn page when only they are asked for), and how many have no LinkedIn page (of the category asked for). */
+            companies: components["schemas"]["JobadderWaitingCompanies"] | null;
             /** @description The after that goes on from here (null at the end). */
             next: number | null;
+        };
+        JobadderWaitingCompanies: {
+            /** @description In the agency's order; none (without one) last. */
+            categories: {
+                category: components["schemas"]["JobadderWaitingCategory"];
+                count: number;
+            }[];
+            noLinkedin: number;
         };
         JobadderWaitingRecord: {
             item: components["schemas"]["JobadderWaitingItem"];
@@ -16070,27 +16250,29 @@ export interface components {
             editable: components["schemas"]["JobadderWaitingField"][];
             /** @description Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text). */
             fields: components["schemas"]["JobadderField"][];
+            /** @description A company's files, which go with its documents in HyPlug. */
+            files: components["schemas"]["JobadderCompanyFile"][];
         };
-        /** @description Make live uses it as it is: nothing in it changes, by an edit made here either. */
+        /** @description Make live uses it as it is: what is filled in there stays. A company's empty fields are filled, and its files added (1.271.0). */
         JobadderWaitingInHyplug: {
             id: string;
             /** @enum {string} */
-            by: "website" | "name" | "email";
+            by: "website" | "linkedin" | "name" | "email";
         };
         /**
-         * @description companies: name, website, phone. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
+         * @description companies: name, category, website, linkedinUrl, phone, industry, size, address, city, country, about. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
          * @enum {string}
          */
-        JobadderWaitingFieldName: "name" | "website" | "phone" | "firstName" | "lastName" | "position" | "company" | "email" | "mobile" | "title" | "contact" | "location" | "status" | "description" | "startDate" | "endDate" | "jobTitle" | "companyName" | "type" | "guaranteeDays";
+        JobadderWaitingFieldName: "name" | "website" | "phone" | "firstName" | "lastName" | "position" | "company" | "email" | "mobile" | "title" | "contact" | "location" | "status" | "description" | "startDate" | "endDate" | "jobTitle" | "companyName" | "type" | "guaranteeDays" | "category" | "linkedinUrl" | "industry" | "size" | "address" | "city" | "country" | "about";
         JobadderWaitingField: {
             field: components["schemas"]["JobadderWaitingFieldName"];
-            /** @description What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of). */
+            /** @description What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; a company's category a key of the agency's list, its size micro, small, medium, large or enterprise, its country a two-letter code; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of). */
             value: string | null;
             /** @description The same, as JobAdder sent it. */
             sent: string | null;
             /** @description company and contact: the name of value. */
             shown: string | null;
-            /** @description company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). */
+            /** @description company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). category: the words or file it was read from. */
             sentShown: string | null;
             /** @description Edited here (it wins over any newer export until it is reset). */
             changed: boolean;
@@ -16120,9 +16302,34 @@ export interface components {
             /** @enum {string} */
             where: "waiting" | "hyplug";
         };
+        /** @description A release of only some of what waits: either ids or match, without buckets. */
+        JobadderMakeLiveChosen: {
+            entity: components["schemas"]["JobadderWaitingEntity"];
+            ids?: components["schemas"]["JobadderRecordId"][];
+            match?: components["schemas"]["JobadderWaitingMatch"];
+            /** @description companies and jobs: also all that waits with them (contacts sorted as moved or dead only when chosen themselves). */
+            withAll?: boolean;
+        };
+        JobadderMakeLiveCheck: {
+            /** @description The records chosen. */
+            count: number;
+            /** @description What goes live: the records chosen, and the companies, jobs and contacts they hang off that wait too. */
+            goes: components["schemas"]["JobadderWaitingCounts"];
+            /** @description The same with all that waits with the companies or jobs chosen. */
+            withAll: components["schemas"]["JobadderWaitingCounts"];
+            /** @description Of the records chosen, those that stay in the archive. */
+            stays: number;
+            /** @description Why they stay, as the Waiting list says it of each (1.271.1). */
+            staysWhy: {
+                why: components["schemas"]["JobadderWaitingStays"];
+                count: number;
+            }[];
+        };
         /** @description All that match, as the list shows them now: decided by HyPlug from the same search and bucket. */
         JobadderWaitingMatch: {
             bucket?: components["schemas"]["JobadderWaitingBucket"];
+            category?: components["schemas"]["JobadderWaitingCategory"];
+            linkedin?: components["schemas"]["JobadderWaitingLinkedin"];
             q?: string;
             /** @description The list's matched, as shown: another number now is refused. */
             matched: number;
@@ -17384,6 +17591,11 @@ export interface components {
              * @default false
              */
             lean: boolean;
+            /**
+             * @description List the job's key requirements too (until an answer about this version of its text brought them): what every CV is then compared with, at no AI use.
+             * @default false
+             */
+            listKeyRequirements: boolean;
             candidates: components["schemas"]["TalentCandidate"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
@@ -17401,11 +17613,15 @@ export interface components {
         TalentNote: string;
         /** @description A must-have or nice-to-have the AI read in the job. */
         TalentRequirement: string;
+        /** @description One thing that tells a fit for the job apart, as a CV would name it: "month-end closing", "SAP FICO", "ACCA". */
+        TalentKeyRequirement: string;
         TalentRankedJob: {
             searchId: components["schemas"]["TalentSearchId"];
             summary: string | null;
             mustHaves: components["schemas"]["TalentRequirement"][];
             niceToHaves: components["schemas"]["TalentRequirement"][];
+            /** @description Only when asked for (listKeyRequirements), the most telling first. */
+            keyRequirements?: components["schemas"]["TalentKeyRequirement"][];
             suggestedBoolean: string | null;
             results: components["schemas"]["TalentRanked"][];
             error: string | null;
@@ -17517,6 +17733,12 @@ export interface components {
             why?: components["schemas"]["MeaningWhy"] | null;
             /** @description The AI scope check's reading of them for this job (null when not checked yet). */
             scope?: components["schemas"]["ScopeResult"] | null;
+            /** @description The score the AI would likely give them, learned from its scores so far (null when it has read them, or there is not enough to go by). */
+            expected?: number | null;
+            /** @description What speaks for them in that score, the most telling first. */
+            expectedReasons?: string[];
+            /** @description What speaks against them in it. */
+            expectedGaps?: string[];
             /** @description The latest time this job's client turned them down (null when never). */
             turnedDown?: components["schemas"]["ClientTurnedDown"] | null;
             /**
@@ -17588,12 +17810,40 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string | null;
+            learning?: components["schemas"]["MatchLearning"];
+        };
+        /** @description What possible candidates learned from the AI's scores (never from what the team decides). */
+        MatchLearning: {
+            /** @description Whether those the AI has not read are ordered by it (enough scores, and it beat the fixed rules on jobs left out). */
+            inUse: boolean;
+            /** @description The AI scores it learned from. */
+            scores: number;
+            /** @description The jobs they were for. */
+            jobs: number;
+            /** @description Of 100 pairs of people the AI scored apart, how many it puts in the AI's order, on jobs left out of the learning. */
+            agreement: number;
+            /** @description The same by the fixed rules. */
+            before: number;
+            /** @description How many points an expected score is from the AI's, on average. */
+            offBy: number;
+            /**
+             * Format: date-time
+             * @description When it last learned (null before the first time).
+             */
+            learnedAt: string | null;
         };
         MatchAutoCheckUpdate: {
             enabled: boolean;
             dailyPairs: number;
             /** @description The version you loaded (0 before first saved). */
             version: number;
+        };
+        MatchLearnJob: {
+            /**
+             * @description What to learn from: the AI's scores (one job per company at a time).
+             * @enum {string}
+             */
+            learn: "scores";
         };
         MatchAutoProfilesJob: {
             /**
@@ -17612,6 +17862,9 @@ export interface components {
             /** @description Those marked not for this job, newest first (the job's possible candidates leave them out). */
             dismissed: components["schemas"]["DismissedCandidate"][];
             scopeCheck: components["schemas"]["ScopeCheckProgress"];
+            learning?: components["schemas"]["MatchLearning"];
+            /** @description What the AI listed the job asks for when it read it, the most telling first: every CV is compared with it (left out before the AI has read this version of the job's text). */
+            keyRequirements?: string[];
             /** @description How the job was read by meaning (null for a job without text). */
             meaning?: components["schemas"]["MeaningOutcome"] | null;
             /** @description The job has no description or ad text to search with yet, so there are no suggestions (items is empty). */
@@ -17779,6 +18032,11 @@ export interface components {
             title?: string;
             /** @description The search's words, or the job's description. */
             body: string;
+            /**
+             * @description The body is a list, one thing to look for on each line (a job's key requirements): each is read by itself, as one of the needs, and nothing else is.
+             * @default false
+             */
+            eachLine: boolean;
         };
         MeaningNeedRead: {
             need: string;
@@ -23640,6 +23898,10 @@ export interface operations {
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["schemas"]["CompanyId"];
+                /** @description The order: newest first (the default), or by a column, A to Z or (_desc) Z to A, empty values last. Sorted, the list pages by position: pass `nextOffset` as `offset` (no cursor). */
+                sort?: components["schemas"]["CompanySort"];
+                /** @description The `nextOffset` of the previous page of a sorted list. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -24192,6 +24454,95 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    readCompanyTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description The terms as pasted. */
+                    text?: string;
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reading */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTermsReading"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The AI is off (COMPANY_TERMS_AI_OFF). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["PayloadTooLarge"];
+            /** @description Nothing to read (COMPANY_TERMS_UNREADABLE). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The AI allowance is used up (COMPANY_TERMS_AI_LIMIT). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCompanyTermsReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+                readingId: components["schemas"]["CompanyTermsReadingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTermsReading"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getCompanyTerms: {
         parameters: {
             query?: never;
@@ -24676,6 +25027,10 @@ export interface operations {
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["schemas"]["ContactId"];
+                /** @description The order: newest first (the default), or by a column, A to Z or (_desc) Z to A, empty values last. Sorted, the list pages by position: pass `nextOffset` as `offset` (no cursor). */
+                sort?: components["schemas"]["ContactSort"];
+                /** @description The `nextOffset` of the previous page of a sorted list. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -31749,7 +32104,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description A run is queued or running, or transfers are off on this server (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF). */
+            /** @description A run is queued or running, transfers are off on this server, or what was chosen is not as it was shown (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF, JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31935,6 +32290,10 @@ export interface operations {
                 view?: components["schemas"]["JobadderWaitingView"];
                 /** @description contacts only: those of this bucket, or not sorted yet (unsorted). */
                 bucket?: components["schemas"]["JobadderWaitingBucket"];
+                /** @description companies only (1.271.0): those that go into HyPlug with this category (a key of the company_category list; none: without one). */
+                category?: components["schemas"]["JobadderWaitingCategory"];
+                /** @description companies only (1.271.0): none: those without a LinkedIn page, in JobAdder or added since. */
+                linkedin?: components["schemas"]["JobadderWaitingLinkedin"];
                 q?: string;
                 /** @description How many of this list (in its order) were shown already: the last page's next. */
                 after?: number;
@@ -32073,6 +32432,42 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    checkJobadderMakeLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderWaitingChosen"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderMakeLiveCheck"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description One is not waiting any more, or another number matches now (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     checkJobadderLeaveOut: {

@@ -9,6 +9,7 @@ export const jobadderPersonKey = (id: string) => ["jobadder", "person", id] as c
 export const claimsKey = ["claims"] as const;
 export const companyKey = (id: string) => ["company", id] as const;
 export const companyBenefitsKey = (id: string) => ["company", id, "benefits"] as const;
+export const companyTermsKey = (id: string) => ["company", id, "terms"] as const;
 export const companiesKey = ["companies"] as const;
 export const contactKey = (id: string) => ["contact", id] as const;
 export const contactsKey = ["contacts"] as const;

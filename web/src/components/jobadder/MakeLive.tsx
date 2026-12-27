@@ -85,11 +85,12 @@ export function MakeLive({ holding, busy, onStart }: {
               {unsorted > 0 && !busy && <p className="warning" role="status">{countOf(unsorted, "contacts")} {unsorted === 1 ? "is" : "are"} not sorted yet. Press Sort contacts first.</p>}
             </>
           )}
+          <p className="muted small">This brings in everything that waits. To bring in only some, tick them in the Waiting list above and press Make live there.</p>
           <button type="button" className="primary" disabled={busy || (!noContacts && ticked.length === 0) || unsorted > 0 || nothing || (some && stayRead.isPending)}
             onClick={() => {
               if (window.confirm(holding ? `${ASK} From then on, what is new in each upload from MigratorX goes live by itself, without waiting first.` : ASK)) onStart({ action: "release", buckets });
             }}>
-            Make live
+            Make everything live
           </button>
         </>
       )}

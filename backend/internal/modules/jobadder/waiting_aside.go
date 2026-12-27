@@ -35,6 +35,7 @@ const (
 // many it showed (another number now is refused: JOBADDER_WAITING_CHANGED).
 type WaitingMatch struct {
 	Bucket, Q string
+	Companies CompaniesFilter
 	Matched   int
 }
 
@@ -59,7 +60,7 @@ func (s *Service) CheckLeaveOut(ctx context.Context, p authz.Principal, c Waitin
 	var with WithThem
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		ids, err := chosenOf(ctx, q, c, false)
+		ids, err := s.chosenOf(ctx, tx, q, c, false)
 		if err != nil {
 			return err
 		}
@@ -75,7 +76,7 @@ func (s *Service) LeaveOut(ctx context.Context, p authz.Principal, c WaitingChos
 	var with WithThem
 	change := ""
 	err := s.changeWaiting(ctx, p, func(tx pgx.Tx, q *store.Queries) error {
-		ids, err := chosenOf(ctx, q, c, false)
+		ids, err := s.chosenOf(ctx, tx, q, c, false)
 		if err != nil {
 			return err
 		}
@@ -115,7 +116,7 @@ func (s *Service) PutBack(ctx context.Context, p authz.Principal, c WaitingChose
 			count, err = s.undo(ctx, tx, q, c)
 			return err
 		}
-		ids, err := chosenOf(ctx, q, c, true)
+		ids, err := s.chosenOf(ctx, tx, q, c, true)
 		if err != nil {
 			return err
 		}
@@ -165,7 +166,7 @@ func oneOf(field string) error {
 
 // chosenOf are the ids of the records chosen, all of them waiting (or left
 // out): refused when one is not, or another number matches than was shown.
-func chosenOf(ctx context.Context, q *store.Queries, c WaitingChosen, leftOut bool) ([]string, error) {
+func (s *Service) chosenOf(ctx context.Context, tx pgx.Tx, q *store.Queries, c WaitingChosen, leftOut bool) ([]string, error) {
 	if (len(c.IDs) > 0) == (c.Match != nil) {
 		return nil, oneOf("ids")
 	}
@@ -179,7 +180,18 @@ func chosenOf(ctx context.Context, q *store.Queries, c WaitingChosen, leftOut bo
 			errs.Add("bucket", "only contacts have buckets")
 			return nil, errs.Err()
 		}
+		if err := m.Companies.refused(c.Entity); err != nil {
+			return nil, err
+		}
+		only := []string{}
+		if m.Companies.any() {
+			var err error
+			if only, _, err = s.companiesIn(ctx, tx, q, leftOut, m.Companies); err != nil {
+				return nil, err
+			}
+		}
 		ids, err := q.MatchJobadderWaiting(ctx, store.MatchJobadderWaitingParams{Entity: c.Entity, SetAside: leftOut, Bucket: m.Bucket,
+			Narrowed: m.Companies.any(), OnlyIds: only,
 			Words: WaitingWords(m.Q)})
 		if err != nil {
 			return nil, err

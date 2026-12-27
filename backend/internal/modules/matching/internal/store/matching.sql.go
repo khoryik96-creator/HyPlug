@@ -213,9 +213,10 @@ func (q *Queries) FinishSearchWriting(ctx context.Context, arg FinishSearchWriti
 const finishTalentSearch = `-- name: FinishTalentSearch :execrows
 UPDATE talent_search
    SET status = $1, results = $2, summary = $3, must_haves = $4,
-       nice_to_haves = $5, suggested_boolean = $6, error = $7,
-       model = $8, tokens = $9, finished_at = now()
- WHERE id = $10 AND status = 'queued'
+       nice_to_haves = $5, key_requirements = $6,
+       suggested_boolean = $7, error = $8,
+       model = $9, tokens = $10, finished_at = now()
+ WHERE id = $11 AND status = 'queued'
 `
 
 type FinishTalentSearchParams struct {
@@ -224,6 +225,7 @@ type FinishTalentSearchParams struct {
 	Summary          *string
 	MustHaves        []string
 	NiceToHaves      []string
+	KeyRequirements  []string
 	SuggestedBoolean *string
 	Error            *string
 	Model            *string
@@ -238,6 +240,7 @@ func (q *Queries) FinishTalentSearch(ctx context.Context, arg FinishTalentSearch
 		arg.Summary,
 		arg.MustHaves,
 		arg.NiceToHaves,
+		arg.KeyRequirements,
 		arg.SuggestedBoolean,
 		arg.Error,
 		arg.Model,
@@ -248,6 +251,15 @@ func (q *Queries) FinishTalentSearch(ctx context.Context, arg FinishTalentSearch
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const forgetJobMemories = `-- name: ForgetJobMemories :exec
+DELETE FROM match_memory
+`
+
+func (q *Queries) ForgetJobMemories(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetJobMemories)
+	return err
 }
 
 const forgetPairChecks = `-- name: ForgetPairChecks :exec
@@ -287,6 +299,44 @@ func (q *Queries) GetAutoSetting(ctx context.Context) ([]GetAutoSettingRow, erro
 			&i.DailyPairs,
 			&i.Version,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getLearning = `-- name: GetLearning :many
+SELECT tenant_id, active, readings, jobs, agreement, before, off_by, space, learned, learned_at, waits, due_at FROM match_learning
+`
+
+// What possible candidates learned from the AI's scores (no row: nothing yet).
+func (q *Queries) GetLearning(ctx context.Context) ([]MatchLearning, error) {
+	rows, err := q.db.Query(ctx, getLearning)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MatchLearning
+	for rows.Next() {
+		var i MatchLearning
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.Active,
+			&i.Readings,
+			&i.Jobs,
+			&i.Agreement,
+			&i.Before,
+			&i.OffBy,
+			&i.Space,
+			&i.Learned,
+			&i.LearnedAt,
+			&i.Waits,
+			&i.DueAt,
 		); err != nil {
 			return nil, err
 		}
@@ -349,7 +399,7 @@ func (q *Queries) GetSearchWriting(ctx context.Context, id string) (TalentSearch
 }
 
 const getTalentSearch = `-- name: GetTalentSearch :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
 `
 
 // A search (not one of its next rounds).
@@ -379,6 +429,8 @@ func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch,
 		&i.FinishedAt,
 		&i.JobID,
 		&i.FirstID,
+		&i.JobHash,
+		&i.KeyRequirements,
 	)
 	return i, err
 }
@@ -504,10 +556,10 @@ func (q *Queries) InsertSearchWriting(ctx context.Context, arg InsertSearchWriti
 }
 
 const insertTalentSearch = `-- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, first_id)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, job_hash, first_id)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7,
-        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END, $9, $10)
-RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id
+        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END, $9, $10, $11)
+RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements
 `
 
 type InsertTalentSearchParams struct {
@@ -520,6 +572,7 @@ type InsertTalentSearchParams struct {
 	Sent       []string
 	Summary    *string
 	JobID      *string
+	JobHash    *string
 	FirstID    *string
 }
 
@@ -535,6 +588,7 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		arg.Sent,
 		arg.Summary,
 		arg.JobID,
+		arg.JobHash,
 		arg.FirstID,
 	)
 	var i TalentSearch
@@ -561,6 +615,8 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		&i.FinishedAt,
 		&i.JobID,
 		&i.FirstID,
+		&i.JobHash,
+		&i.KeyRequirements,
 	)
 	return i, err
 }
@@ -591,6 +647,80 @@ func (q *Queries) JobDismissals(ctx context.Context, jobID string) ([]JobDismiss
 			&i.Reason,
 			&i.DismissedBy,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobKeyRequirements = `-- name: JobKeyRequirements :many
+SELECT key_requirements FROM talent_search
+ WHERE job_id = $1 AND job_hash = $2 AND cardinality(key_requirements) > 0
+ ORDER BY finished_at, id LIMIT 1
+`
+
+type JobKeyRequirementsParams struct {
+	JobID   *string
+	JobHash *string
+}
+
+// What the AI listed this version of a job asks for (none: not yet): the
+// first answer that brought it, for good.
+func (q *Queries) JobKeyRequirements(ctx context.Context, arg JobKeyRequirementsParams) ([][]string, error) {
+	rows, err := q.db.Query(ctx, jobKeyRequirements, arg.JobID, arg.JobHash)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]string
+	for rows.Next() {
+		var key_requirements []string
+		if err := rows.Scan(&key_requirements); err != nil {
+			return nil, err
+		}
+		items = append(items, key_requirements)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobMemories = `-- name: JobMemories :many
+SELECT job_id, whole, taste, people, points, above FROM match_memory ORDER BY job_id
+`
+
+type JobMemoriesRow struct {
+	JobID  string
+	Whole  []float32
+	Taste  []float32
+	People []string
+	Points []float32
+	Above  []float32
+}
+
+// What the scores of the AI for past jobs said beyond the numbers, all made anew at each learning.
+func (q *Queries) JobMemories(ctx context.Context) ([]JobMemoriesRow, error) {
+	rows, err := q.db.Query(ctx, jobMemories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobMemoriesRow
+	for rows.Next() {
+		var i JobMemoriesRow
+		if err := rows.Scan(
+			&i.JobID,
+			&i.Whole,
+			&i.Taste,
+			&i.People,
+			&i.Points,
+			&i.Above,
 		); err != nil {
 			return nil, err
 		}
@@ -639,6 +769,33 @@ func (q *Queries) JobScopeBatches(ctx context.Context, jobID *string) ([]JobScop
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobsWithScores = `-- name: JobsWithScores :many
+SELECT job_id::text AS job_id FROM talent_search
+WHERE job_id IS NOT NULL AND status = 'done' AND jsonb_array_length(results) > 0
+GROUP BY talent_search.job_id ORDER BY max(finished_at) DESC, talent_search.job_id LIMIT $1
+`
+
+// The jobs with AI scores to learn from, those the AI read last first.
+func (q *Queries) JobsWithScores(ctx context.Context, rowLimit int32) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobsWithScores, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_id string
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -814,7 +971,7 @@ func (q *Queries) LatestForJob(ctx context.Context, jobID string) ([]LatestForJo
 }
 
 const listTalentSearches = `-- name: ListTalentSearches :many
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
  ORDER BY created_at DESC, id DESC LIMIT 10
 `
 
@@ -850,6 +1007,8 @@ func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error
 			&i.FinishedAt,
 			&i.JobID,
 			&i.FirstID,
+			&i.JobHash,
+			&i.KeyRequirements,
 		); err != nil {
 			return nil, err
 		}
@@ -873,7 +1032,7 @@ func (q *Queries) LockAutoCheck(ctx context.Context) error {
 }
 
 const lockTalentSearch = `-- name: LockTalentSearch :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
    FOR UPDATE
 `
 
@@ -904,6 +1063,8 @@ func (q *Queries) LockTalentSearch(ctx context.Context, id string) (TalentSearch
 		&i.FinishedAt,
 		&i.JobID,
 		&i.FirstID,
+		&i.JobHash,
+		&i.KeyRequirements,
 	)
 	return i, err
 }
@@ -1068,6 +1229,67 @@ func (q *Queries) QueueAutoProfile(ctx context.Context, candidateID string) erro
 	return err
 }
 
+const saveJobMemory = `-- name: SaveJobMemory :exec
+INSERT INTO match_memory (tenant_id, job_id, whole, taste, people, points, above)
+VALUES (app_current_tenant(), $1, $2::real[], $3::real[], $4::text[], $5::real[], $6::real[])
+`
+
+type SaveJobMemoryParams struct {
+	JobID  string
+	Whole  []float32
+	Taste  []float32
+	People []string
+	Points []float32
+	Above  []float32
+}
+
+func (q *Queries) SaveJobMemory(ctx context.Context, arg SaveJobMemoryParams) error {
+	_, err := q.db.Exec(ctx, saveJobMemory,
+		arg.JobID,
+		arg.Whole,
+		arg.Taste,
+		arg.People,
+		arg.Points,
+		arg.Above,
+	)
+	return err
+}
+
+const saveLearning = `-- name: SaveLearning :exec
+INSERT INTO match_learning (tenant_id, active, readings, jobs, agreement, before, off_by, space, learned, learned_at, due_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, now(), $9)
+ON CONFLICT (tenant_id) DO UPDATE SET active = excluded.active, readings = excluded.readings, jobs = excluded.jobs,
+  agreement = excluded.agreement, before = excluded.before, off_by = excluded.off_by, space = excluded.space,
+  learned = excluded.learned, learned_at = excluded.learned_at, waits = 0, due_at = excluded.due_at
+`
+
+type SaveLearningParams struct {
+	Active    bool
+	Readings  int32
+	Jobs      int32
+	Agreement float32
+	Before    float32
+	OffBy     float32
+	Space     string
+	Learned   []byte
+	DueAt     time.Time
+}
+
+func (q *Queries) SaveLearning(ctx context.Context, arg SaveLearningParams) error {
+	_, err := q.db.Exec(ctx, saveLearning,
+		arg.Active,
+		arg.Readings,
+		arg.Jobs,
+		arg.Agreement,
+		arg.Before,
+		arg.OffBy,
+		arg.Space,
+		arg.Learned,
+		arg.DueAt,
+	)
+	return err
+}
+
 const saveScore = `-- name: SaveScore :execrows
 UPDATE job_match
 SET status = $1, score = $2, summary = $3, reasons = $4, dropped = $5,
@@ -1156,7 +1378,7 @@ func (q *Queries) SetAutoJobHash(ctx context.Context, arg SetAutoJobHashParams) 
 }
 
 const talentSearchForAnswer = `-- name: TalentSearchForAnswer :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE id = $1
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE id = $1
 `
 
 // The AI's answer (in the Go worker: no user, so by id).
@@ -1186,12 +1408,14 @@ func (q *Queries) TalentSearchForAnswer(ctx context.Context, id string) (TalentS
 		&i.FinishedAt,
 		&i.JobID,
 		&i.FirstID,
+		&i.JobHash,
+		&i.KeyRequirements,
 	)
 	return i, err
 }
 
 const talentSearchRounds = `-- name: TalentSearchRounds :many
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE first_id = $1 ORDER BY created_at, id
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE first_id = $1 ORDER BY created_at, id
 `
 
 // A search's next rounds, oldest first.
@@ -1227,6 +1451,8 @@ func (q *Queries) TalentSearchRounds(ctx context.Context, firstID *string) ([]Ta
 			&i.FinishedAt,
 			&i.JobID,
 			&i.FirstID,
+			&i.JobHash,
+			&i.KeyRequirements,
 		); err != nil {
 			return nil, err
 		}
@@ -1273,6 +1499,17 @@ func (q *Queries) UpdateAutoSetting(ctx context.Context, arg UpdateAutoSettingPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const waitToLearn = `-- name: WaitToLearn :exec
+INSERT INTO match_learning (tenant_id, waits, due_at) VALUES (app_current_tenant(), 1, $1)
+ON CONFLICT (tenant_id) DO UPDATE SET waits = least(match_learning.waits + 1, 100), due_at = excluded.due_at
+`
+
+// Jobs still being read by meaning: tried again soon.
+func (q *Queries) WaitToLearn(ctx context.Context, dueAt time.Time) error {
+	_, err := q.db.Exec(ctx, waitToLearn, dueAt)
+	return err
 }
 
 const watchCheckedAt = `-- name: WatchCheckedAt :many

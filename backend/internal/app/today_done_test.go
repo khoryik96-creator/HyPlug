@@ -259,7 +259,8 @@ func TestTodayDoneOnAStaleListHidesNothingUnseen(t *testing.T) {
 	assert.Contains(t, todayItem(t, a.today(s.rec.Token, ""), api.TodayKindNoFeedback).Why, "Mira Lee")
 
 	priya := todayItem(t, a.today(s.rec.Token, ""), api.TodayKindInterview)
-	todaySQL(t, `UPDATE interview SET starts_at = starts_at - interval '5 minutes', ends_at = ends_at - interval '5 minutes' WHERE id = $1`, *priya.Refs.InterviewId)
+	// Half a minute: just after midnight it is at 00:01 (newTodaySetup), and any more would make it yesterday's.
+	todaySQL(t, `UPDATE interview SET starts_at = starts_at - interval '30 seconds', ends_at = ends_at - interval '30 seconds' WHERE id = $1`, *priya.Refs.InterviewId)
 	a.pressDone(s.rec.Token, priya)
 	assert.Contains(t, todayKinds(a.today(s.rec.Token, "")), api.TodayKindInterview, "moved forward since they looked")
 }

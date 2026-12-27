@@ -590,6 +590,47 @@ func (q *Queries) FillCompanyOwner(ctx context.Context, arg FillCompanyOwnerPara
 	return err
 }
 
+const fillImportedCompany = `-- name: FillImportedCompany :exec
+UPDATE company SET
+  category = coalesce(category, $1), website = coalesce(website, $2),
+  linkedin_url = coalesce(linkedin_url, $3), size = coalesce(size, $4),
+  phone = coalesce(phone, $5), address = coalesce(address, $6),
+  city = coalesce(city, $7), country = coalesce(country, $8),
+  about = coalesce(about, $9), version = version + 1, updated_at = now()
+WHERE id = $10
+`
+
+type FillImportedCompanyParams struct {
+	Category    *string
+	Website     *string
+	LinkedinUrl *string
+	Size        *string
+	Phone       *string
+	Address     *string
+	City        *string
+	Country     *string
+	About       *string
+	ID          string
+}
+
+// What JobAdder has of a company HyPlug has, in what is empty only
+// (1.271.0). Not touched_at: nobody did anything with it.
+func (q *Queries) FillImportedCompany(ctx context.Context, arg FillImportedCompanyParams) error {
+	_, err := q.db.Exec(ctx, fillImportedCompany,
+		arg.Category,
+		arg.Website,
+		arg.LinkedinUrl,
+		arg.Size,
+		arg.Phone,
+		arg.Address,
+		arg.City,
+		arg.Country,
+		arg.About,
+		arg.ID,
+	)
+	return err
+}
+
 const findCompanyIDByName = `-- name: FindCompanyIDByName :one
 SELECT id FROM company WHERE name_key = app_normalize_text($1::text)
 `
@@ -609,6 +650,32 @@ RETURNING coalesce(storage_key, '')::text AS storage_key
 // The asker's readings older than a week go (with their files, if never read).
 func (q *Queries) ForgetOldBenefitReadings(ctx context.Context) ([]string, error) {
 	rows, err := q.db.Query(ctx, forgetOldBenefitReadings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const forgetOldTermsReadings = `-- name: ForgetOldTermsReadings :many
+DELETE FROM company_terms_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
+RETURNING coalesce(storage_key, '')::text AS storage_key
+`
+
+// The asker's readings older than a week go (with their files, if never read).
+func (q *Queries) ForgetOldTermsReadings(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, forgetOldTermsReadings)
 	if err != nil {
 		return nil, err
 	}
@@ -830,6 +897,38 @@ func (q *Queries) GetSuggestion(ctx context.Context, arg GetSuggestionParams) (C
 		&i.Source,
 		&i.Status,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getTermsReading = `-- name: GetTermsReading :one
+SELECT id, tenant_id, company_id, asked_by, source, file_name, storage_key, status, result, error, model, input_tokens, output_tokens, created_at, read_at FROM company_terms_reading WHERE id = $1 AND company_id = $2
+`
+
+type GetTermsReadingParams struct {
+	ID        string
+	CompanyID string
+}
+
+func (q *Queries) GetTermsReading(ctx context.Context, arg GetTermsReadingParams) (CompanyTermsReading, error) {
+	row := q.db.QueryRow(ctx, getTermsReading, arg.ID, arg.CompanyID)
+	var i CompanyTermsReading
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CompanyID,
+		&i.AskedBy,
+		&i.Source,
+		&i.FileName,
+		&i.StorageKey,
+		&i.Status,
+		&i.Result,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.ReadAt,
 	)
 	return i, err
 }
@@ -1186,6 +1285,49 @@ func (q *Queries) InsertSuggestion(ctx context.Context, arg InsertSuggestionPara
 	return err
 }
 
+const insertTermsReading = `-- name: InsertTermsReading :one
+INSERT INTO company_terms_reading (tenant_id, company_id, source, file_name, storage_key)
+VALUES (app_current_tenant(), $1, $2, $3, $4)
+RETURNING id, tenant_id, company_id, asked_by, source, file_name, storage_key, status, result, error, model, input_tokens, output_tokens, created_at, read_at
+`
+
+type InsertTermsReadingParams struct {
+	CompanyID  string
+	Source     string
+	FileName   *string
+	StorageKey *string
+}
+
+// Bola reads a client's terms of business (1.270.0): each reading is its
+// asker's own, as a benefits reading is.
+func (q *Queries) InsertTermsReading(ctx context.Context, arg InsertTermsReadingParams) (CompanyTermsReading, error) {
+	row := q.db.QueryRow(ctx, insertTermsReading,
+		arg.CompanyID,
+		arg.Source,
+		arg.FileName,
+		arg.StorageKey,
+	)
+	var i CompanyTermsReading
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CompanyID,
+		&i.AskedBy,
+		&i.Source,
+		&i.FileName,
+		&i.StorageKey,
+		&i.Status,
+		&i.Result,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.ReadAt,
+	)
+	return i, err
+}
+
 const legacyIndustries = `-- name: LegacyIndustries :many
 SELECT id, industry::text FROM company WHERE industry IS NOT NULL
 `
@@ -1235,8 +1377,18 @@ WHERE ($1::text IS NULL OR id < $1::text)
   -- The expression of company_search_doc_idx (00116), so the index answers.
   AND ($10::text IS NULL
        OR app_search_doc(name, website, industry, industry_terms, industry_hint, city, about) @@ to_tsquery('english', $10::text))
-ORDER BY id DESC
-LIMIT $11
+ORDER BY CASE WHEN $11::text = 'name' THEN lower(name) END ASC,
+  CASE WHEN $11::text = 'name_desc' THEN lower(name) END DESC,
+  CASE WHEN $11::text = 'category' THEN category END ASC NULLS LAST,
+  CASE WHEN $11::text = 'category_desc' THEN category END DESC NULLS LAST,
+  CASE WHEN $11::text = 'type' THEN type END ASC,
+  CASE WHEN $11::text = 'type_desc' THEN type END DESC,
+  CASE WHEN $11::text = 'industry' THEN nullif(lower(industry), '') END ASC NULLS LAST,
+  CASE WHEN $11::text = 'industry_desc' THEN nullif(lower(industry), '') END DESC NULLS LAST,
+  CASE WHEN $11::text = 'city' THEN nullif(lower(city), '') END ASC NULLS LAST,
+  CASE WHEN $11::text = 'city_desc' THEN nullif(lower(city), '') END DESC NULLS LAST,
+  id DESC
+OFFSET $12 LIMIT $13
 `
 
 type ListCompaniesParams struct {
@@ -1250,6 +1402,8 @@ type ListCompaniesParams struct {
 	LinkedinCompany *string
 	Query           *string
 	Tsquery         *string
+	Sort            string
+	RowOffset       int32
 	RowLimit        int32
 }
 
@@ -1271,6 +1425,7 @@ type ListCompaniesRow struct {
 // Newest first, keyset pagination on id (IDs sort by creation time). With
 // @owners (even empty), only those these users own, and with @no_owner also
 // those nobody owns.
+// Sorted by a column (CompanySort; newest: by id), empty values last; a sorted list pages by position (row_offset).
 func (q *Queries) ListCompanies(ctx context.Context, arg ListCompaniesParams) ([]ListCompaniesRow, error) {
 	rows, err := q.db.Query(ctx, listCompanies,
 		arg.Cursor,
@@ -1283,6 +1438,8 @@ func (q *Queries) ListCompanies(ctx context.Context, arg ListCompaniesParams) ([
 		arg.LinkedinCompany,
 		arg.Query,
 		arg.Tsquery,
+		arg.Sort,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -1382,26 +1539,30 @@ func (q *Queries) MarkCompanyTouched(ctx context.Context, id string) error {
 
 const matchImportedCompanies = `-- name: MatchImportedCompanies :many
 WITH wanted AS MATERIALIZED (
-  SELECT n, app_site_key(NULLIF(($1::text[])[n], '')) AS site_key, app_normalize_text(($2::text[])[n]) AS name_key
+  SELECT n, app_site_key(NULLIF(($1::text[])[n], '')) AS site_key, app_normalize_text(($2::text[])[n]) AS name_key,
+    lower(rtrim(NULLIF(($3::text[])[n], ''), '/')) AS linkedin_key
   FROM generate_subscripts($2::text[], 1) AS n
 ), found AS (
-  SELECT w.n, c.id, true AS by_website, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
+  SELECT w.n, c.id, 1 AS strength, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
   UNION ALL
-  SELECT w.n, c.id, false, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
+  SELECT w.n, c.id, 2, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.linkedin_url IS NOT NULL AND lower(rtrim(c.linkedin_url, '/')) = w.linkedin_key
+  UNION ALL
+  SELECT w.n, c.id, 3, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
 )
-SELECT DISTINCT ON (n) n::int AS n, id, by_website::boolean AS by_website, binned::boolean AS binned
-FROM found ORDER BY n, by_website DESC, binned, id
+SELECT DISTINCT ON (n) n::int AS n, id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, binned::boolean AS binned
+FROM found ORDER BY n, strength > 1, strength > 1 AND binned, strength, binned, id
 `
 
 type MatchImportedCompaniesParams struct {
-	Websites []string
-	Names    []string
+	Websites  []string
+	Names     []string
+	Linkedins []string
 }
 
 type MatchImportedCompaniesRow struct {
 	N         int32
 	ID        string
-	ByWebsite bool
+	MatchedBy string
 	Binned    bool
 }
 
@@ -1411,7 +1572,7 @@ type MatchImportedCompaniesRow struct {
 // looked for worked out once; an import looks for one at a time, which the
 // query above does in less.
 func (q *Queries) MatchImportedCompanies(ctx context.Context, arg MatchImportedCompaniesParams) ([]MatchImportedCompaniesRow, error) {
-	rows, err := q.db.Query(ctx, matchImportedCompanies, arg.Websites, arg.Names)
+	rows, err := q.db.Query(ctx, matchImportedCompanies, arg.Websites, arg.Names, arg.Linkedins)
 	if err != nil {
 		return nil, err
 	}
@@ -1422,7 +1583,7 @@ func (q *Queries) MatchImportedCompanies(ctx context.Context, arg MatchImportedC
 		if err := rows.Scan(
 			&i.N,
 			&i.ID,
-			&i.ByWebsite,
+			&i.MatchedBy,
 			&i.Binned,
 		); err != nil {
 			return nil, err
@@ -1436,36 +1597,39 @@ func (q *Queries) MatchImportedCompanies(ctx context.Context, arg MatchImportedC
 }
 
 const matchImportedCompany = `-- name: MatchImportedCompany :one
-SELECT id, (site_key IS NOT DISTINCT FROM app_site_key($1::text) AND $1::text IS NOT NULL)::boolean AS by_website,
-  (binned_at IS NOT NULL)::boolean AS binned
-FROM company
-WHERE ($1::text IS NOT NULL AND site_key = app_site_key($1::text))
-   OR name_key = app_normalize_text($2::text)
-ORDER BY ($1::text IS NOT NULL AND site_key = app_site_key($1::text)) DESC, binned_at IS NULL DESC, id
-LIMIT 1
+WITH found AS (
+  SELECT id, 1 AS strength, binned_at FROM company WHERE $1::text IS NOT NULL AND site_key = app_site_key($1::text)
+  UNION ALL
+  SELECT id, 2, binned_at FROM company WHERE linkedin_url IS NOT NULL AND lower(rtrim(linkedin_url, '/')) = lower(rtrim($2::text, '/'))
+  UNION ALL
+  SELECT id, 3, binned_at FROM company WHERE name_key = app_normalize_text($3::text)
+)
+SELECT id, (ARRAY['website', 'linkedin', 'name'])[strength]::text AS matched_by, (binned_at IS NOT NULL)::boolean AS binned
+FROM found ORDER BY strength > 1, strength > 1 AND binned_at IS NOT NULL, strength, binned_at IS NOT NULL, id LIMIT 1
 `
 
 type MatchImportedCompanyParams struct {
-	Website *string
-	Name    string
+	Website  *string
+	Linkedin *string
+	Name     string
 }
 
 type MatchImportedCompanyRow struct {
 	ID        string
-	ByWebsite bool
+	MatchedBy string
 	Binned    bool
 }
 
 // Imported from JobAdder (1.196.0): the company already here by the
-// duplicate rules' exact keys only, its website's address (site_key) or
-// its name (any case or accents), never a lookalike. Binned ones too: one
-// in the Bin is not used, and no other is made beside it (a company of its
-// name would stop its restore). The website first, then one not in the
-// Bin, then the oldest.
+// duplicate rules' exact keys only, its website's address (site_key), its
+// LinkedIn page (1.271.0) or its name (any case or accents), never a
+// lookalike. Binned ones too: one in the Bin is not used, and no other is
+// made beside it (a company of its name would stop its restore). The website
+// first; then one not in the Bin, its page before its name; then the oldest.
 func (q *Queries) MatchImportedCompany(ctx context.Context, arg MatchImportedCompanyParams) (MatchImportedCompanyRow, error) {
-	row := q.db.QueryRow(ctx, matchImportedCompany, arg.Website, arg.Name)
+	row := q.db.QueryRow(ctx, matchImportedCompany, arg.Website, arg.Linkedin, arg.Name)
 	var i MatchImportedCompanyRow
-	err := row.Scan(&i.ID, &i.ByWebsite, &i.Binned)
+	err := row.Scan(&i.ID, &i.MatchedBy, &i.Binned)
 	return i, err
 }
 
@@ -1586,6 +1750,24 @@ func (q *Queries) RestoreCompany(ctx context.Context, id string) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
+const sameCompanyDocument = `-- name: SameCompanyDocument :one
+SELECT id FROM company_document WHERE company_id = $1 AND file_name = $2 AND size_bytes = $3 ORDER BY id LIMIT 1
+`
+
+type SameCompanyDocumentParams struct {
+	CompanyID string
+	FileName  string
+	SizeBytes int32
+}
+
+// A document of the company with this name and size: the same file, kept already.
+func (q *Queries) SameCompanyDocument(ctx context.Context, arg SameCompanyDocumentParams) (string, error) {
+	row := q.db.QueryRow(ctx, sameCompanyDocument, arg.CompanyID, arg.FileName, arg.SizeBytes)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const saveBenefitReading = `-- name: SaveBenefitReading :one
 WITH old AS (SELECT r.id, coalesce(r.storage_key, '') AS read_key FROM company_benefit_reading r
              WHERE r.id = $7 AND r.status = 'reading' FOR UPDATE)
@@ -1659,6 +1841,47 @@ func (q *Queries) SaveIndustryPick(ctx context.Context, arg SaveIndustryPickPara
 	var company_id string
 	err := row.Scan(&company_id)
 	return company_id, err
+}
+
+const saveTermsReading = `-- name: SaveTermsReading :one
+WITH old AS (SELECT r.id, coalesce(r.storage_key, '') AS read_key FROM company_terms_reading r
+             WHERE r.id = $7 AND r.status = 'reading' FOR UPDATE)
+UPDATE company_terms_reading t
+SET status = $1, result = $2, error = $3, model = $4,
+    input_tokens = $5, output_tokens = $6, read_at = now(), storage_key = NULL
+FROM old WHERE t.id = old.id
+RETURNING t.asked_by, old.read_key::text AS read_key
+`
+
+type SaveTermsReadingParams struct {
+	Status       string
+	Result       []byte
+	Error        *string
+	Model        *string
+	InputTokens  int32
+	OutputTokens int32
+	ID           string
+}
+
+type SaveTermsReadingRow struct {
+	AskedBy string
+	ReadKey string
+}
+
+// The AI's reading, once (a repeated delivery changes nothing); the file it read goes.
+func (q *Queries) SaveTermsReading(ctx context.Context, arg SaveTermsReadingParams) (SaveTermsReadingRow, error) {
+	row := q.db.QueryRow(ctx, saveTermsReading,
+		arg.Status,
+		arg.Result,
+		arg.Error,
+		arg.Model,
+		arg.InputTokens,
+		arg.OutputTokens,
+		arg.ID,
+	)
+	var i SaveTermsReadingRow
+	err := row.Scan(&i.AskedBy, &i.ReadKey)
+	return i, err
 }
 
 const setAutofill = `-- name: SetAutofill :exec

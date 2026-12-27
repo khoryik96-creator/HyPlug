@@ -30,6 +30,8 @@ SELECT entity, count(*)::int AS n FROM jobadder_record WHERE set_aside_at IS NOT
 -- written (00340); only their records are read then. (@entity, not
 -- r.entity, in the lookups: known before the first record, a kind that has
 -- none to make is searched without planning for them.)
+-- only_ids: just these (companies by their category or LinkedIn page, read
+-- in Go: JobadderWaitingCompanies); narrowed: whether to.
 -- name: ListJobadderWaiting :many
 WITH page AS MATERIALIZED (
   SELECT r.id, row_number() OVER w AS place, count(*) OVER ()::int AS matched
@@ -38,6 +40,7 @@ WITH page AS MATERIALIZED (
   WHERE r.entity = @entity::text
     AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
     AND (r.set_aside_at IS NOT NULL) = @set_aside::boolean
+    AND (NOT @narrowed::boolean OR r.id = ANY(@only_ids::text[]))
     AND (@bucket::text = '' OR (@bucket::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = @bucket::text)
     AND (cardinality(@words::text[]) = 0 OR concat_ws(' ', r.list_words,
           (SELECT c.list_words FROM jobadder_record c
@@ -86,3 +89,8 @@ WHERE r.entity = @entity AND r.jobadder_id = ANY(@jobadder_ids::text[]);
 -- name: JobadderPeopleNamed :many
 SELECT jobadder_id, first_name, last_name, (erased_at IS NOT NULL)::boolean AS erased
 FROM jobadder_person WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+
+-- Every waiting (or left out) company, to read its category and LinkedIn page.
+-- name: JobadderWaitingCompanies :many
+SELECT id, coalesce(edited_record, record)::text AS record FROM jobadder_record
+WHERE entity = 'companies' AND left_out = 'held' AND (set_aside_at IS NOT NULL) = @set_aside::boolean;

@@ -10,7 +10,7 @@ const headings = readFileSync(join(process.cwd(), "..", "docs", "features.md"), 
 
 describe("Help covers HyPlug's features", () => {
   it("reads a heading as the map keys it", () => {
-    expect(featureKey("## 3.5 AI assistant sidebar ✅ (off until an AI provider is set up)")).toBe("AI assistant sidebar");
+    expect(featureKey("## 3.5 AI assistant ✅ (off until an AI provider is set up)")).toBe("AI assistant");
     expect(featureKey("## 1, 2. Companies and contacts")).toBe("Companies and contacts");
     expect(featureKey("## Audit log and who was shown a salary 🟡 (1.45.0)")).toBe("Audit log and who was shown a salary");
     expect(featureKey("## Booking links (a small Calendly of our own) ✅")).toBe("Booking links (a small Calendly of our own)");

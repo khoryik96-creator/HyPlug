@@ -14,6 +14,8 @@
 //	matching.go     the module's public API and what it needs from other modules
 //	domain.go       the texts sent, the check and the score (unit tested)
 //	service.go      use cases: one transaction each
+//	learned*.go     what possible candidates learn from the AI's scores (unit tested)
+//	key_requirements.go  what the AI listed a job asks for, and every CV beside it (unit tested)
 //	jobs.go         the handler for match.scored on the core queue
 //	http.go         HTTP handlers: contract types <-> service calls
 //	internal/store  generated SQL (db/queries/matching.sql); private to this module
@@ -56,6 +58,13 @@ type Deps struct {
 	CVs interface {
 		LatestCVText(ctx context.Context, tx pgx.Tx, candidateID string) (string, error)
 		SearchCVs(ctx context.Context, tx pgx.Tx, terms []SearchTerm, exclude []string, limit int) ([]CVHit, error)
+		// WordRanks says how much of a job's words each of these candidates' CVs has, 0 to 1 (none: left out).
+		WordRanks(ctx context.Context, tx pgx.Tx, terms []SearchTerm, candidateIDs []string) (map[string]float64, error)
+		// LineShares says how much of these lines each of these candidates' CVs says: of each line, the
+		// share of its words the CV has, on average, 0 to 1 (none: left out).
+		LineShares(ctx context.Context, tx pgx.Tx, lines, candidateIDs []string) (map[string]float64, error)
+		// LinesSaid is that share of each line (from 0; none: left out), anywhere in the CV and together.
+		LinesSaid(ctx context.Context, tx pgx.Tx, lines, candidateIDs []string) (map[string]map[int]LineSaid, error)
 		// RankCVsByText orders candidates by how many words their CVs share with a text, best first.
 		RankCVsByText(ctx context.Context, tx pgx.Tx, text string, candidateIDs []string, limit int) ([]string, error)
 	}
@@ -79,12 +88,26 @@ type Deps struct {
 	// Meaning finds possible candidates for a job by meaning (search by
 	// meaning), the job's words found in CVs counted too. Nil: by words only.
 	Meaning interface {
+		// ForJob finds at most limit candidates; limit 0: everyone it compares, those judged not to match too (Below).
 		ForJob(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, exclude []string, words []CVHit, limit int) (MeaningFound, error)
 		// ForJobAmong reads only these candidates for a job (a new profile against the open jobs, 1.252.0).
 		ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (MeaningFound, error)
+		// Compare compares these candidates with a job, those judged not to match too (what the AI's scores are learned from).
+		Compare(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, words []CVHit, among []string) (MeaningFound, error)
+		// Each is how near each of these candidates' CVs comes to each thing of a list by meaning, in its order (reading: the
+		// list is being read; nobody yet). With nobody given it only has the list read, for later.
+		Each(ctx context.Context, tx pgx.Tx, p authz.Principal, list, among []string) (near map[string][]float64, reading bool, err error)
+		// Near is how near each of these candidates' work is to a text, by meaning (reading: the text is being read; nobody yet).
+		Near(ctx context.Context, tx pgx.Tx, p authz.Principal, text string, among []string) (near map[string]float64, reading bool, err error)
+		// Vectors is how the model reads a job and these candidates, to tell which are alike (whole empty: the job is not read yet).
+		Vectors(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (whole []float32, people map[string][]float32, err error)
+		// Along is how far these candidates lie along a direction among the numbers of a model (MeaningFound.Space).
+		Along(ctx context.Context, tx pgx.Tx, space string, direction []float32, among []string) (map[string]float64, error)
 		// ForRole reads only these candidates for a role a search is for, as typed in a search by meaning (1.254.8).
 		ForRole(ctx context.Context, tx pgx.Tx, p authz.Principal, role string, among []string) (MeaningFound, error)
 	}
+	// Zone is the agency's time zone (HP_TIME_ZONE): the AI's scores are learned from at its night. Nil: UTC.
+	Zone *time.Location
 	// AI is the AI provider the company uses (aiproviders).
 	AI interface {
 		Access(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, error)
@@ -122,7 +145,7 @@ func (m *Module) PossibleIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	if err := m.service.mayFind(p); err != nil {
 		return Possible{}, err
 	}
-	return m.service.suggestIn(ctx, tx, p, jobID)
+	return m.service.suggestIn(ctx, tx, p, jobID, byLikelyScore)
 }
 
 // DeadJobHandlers say a written search failed when its AI job, or the

@@ -67,10 +67,11 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		for id := range st.waiting {
 			exclude = append(exclude, id)
 		}
-		ids, _, _, briefs, err := s.ranked(ctx, tx, p, j, exclude, min(scopeReach, 2*count))
+		list, err := s.ranked(ctx, tx, p, j, exclude, min(scopeReach, 2*count), byLikelyScore)
 		if err != nil {
 			return err
 		}
+		ids := list.ids
 		var batch []scopeCandidate
 		flush := func() error {
 			if len(batch) == 0 {
@@ -86,7 +87,7 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			if sent+len(batch) == count || (len(batch) == 0 && int64(batches) == slots) {
 				break
 			}
-			c, ok, err := s.scopeCandidate(ctx, tx, p, id, briefs[id].Title)
+			c, ok, err := s.scopeCandidate(ctx, tx, p, id, list.briefs[id].Title)
 			if err != nil {
 				return err
 			}
@@ -137,12 +138,19 @@ func (s *Service) scopeCandidate(ctx context.Context, tx pgx.Tx, p authz.Princip
 // sendScope sends a batch (at most 20) to the AI as an AI candidate search
 // tied to the job (its scope check), and notes each pair with the versions
 // of the texts read. An automatic check sends less of the job's text and
-// asks only for the ratings.
+// asks only for the ratings. Until an answer about this version of the job's
+// text has brought its key requirements (key_requirements.go), every batch
+// asks for them too, with the whole text: one may fail, and they are kept.
 func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, jobID, text, version string,
 	batch []scopeCandidate, considered int, automatic bool,
 ) error {
-	asked := 24000
-	if automatic {
+	q := store.New(tx)
+	listed, err := q.JobKeyRequirements(ctx, store.JobKeyRequirementsParams{JobID: &jobID, JobHash: &version})
+	if err != nil {
+		return err
+	}
+	list, asked := len(listed) == 0, 24000
+	if automatic && !list {
 		asked = autoJobText
 	}
 	requirements := clip(redact.WithoutSalary(TalentRequirements(text, api.CandidateSearch{})), asked)
@@ -152,16 +160,15 @@ func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai 
 		ids[i] = c.id
 		cands[i] = api.TalentCandidate{Ref: Ref(i), Profile: c.profile, Cv: c.cv}
 	}
-	q := store.New(tx)
 	row, err := q.InsertTalentSearch(ctx, store.InsertTalentSearchParams{
 		Status: "queued", Jd: nonBlank(clip(text, 20000)), Filters: []byte("{}"), Considered: int32(min(considered, 1<<30)), //nolint:gosec // capped
-		Sent: ids, JobID: &jobID,
+		Sent: ids, JobID: &jobID, JobHash: &version,
 	})
 	if err != nil {
 		return err
 	}
 	if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindTalentRank, api.TalentRankJob{
-		SearchId: row.ID, Requirements: requirements, Candidates: cands, Ai: ai, Lean: &automatic,
+		SearchId: row.ID, Requirements: requirements, Candidates: cands, Ai: ai, Lean: &automatic, ListKeyRequirements: &list,
 	}); err != nil {
 		return err
 	}

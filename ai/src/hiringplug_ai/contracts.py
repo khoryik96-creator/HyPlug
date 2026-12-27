@@ -182,6 +182,9 @@ class ErrorCode(StrEnum):
     COMPANY_BENEFITS_AI_OFF = "COMPANY_BENEFITS_AI_OFF"
     COMPANY_BENEFITS_UNREADABLE = "COMPANY_BENEFITS_UNREADABLE"
     COMPANY_DUPLICATE_NAME = "COMPANY_DUPLICATE_NAME"
+    COMPANY_TERMS_AI_LIMIT = "COMPANY_TERMS_AI_LIMIT"
+    COMPANY_TERMS_AI_OFF = "COMPANY_TERMS_AI_OFF"
+    COMPANY_TERMS_UNREADABLE = "COMPANY_TERMS_UNREADABLE"
     CONFLICT_STALE_VERSION = "CONFLICT_STALE_VERSION"
     CONTACT_DUPLICATE_EMAIL = "CONTACT_DUPLICATE_EMAIL"
     CONTACT_LINKEDIN_CHECK_CLOSED = "CONTACT_LINKEDIN_CHECK_CLOSED"
@@ -340,6 +343,8 @@ class JobKind(StrEnum):
     company_industry = "company.industry"
     company_industry_ask = "company.industry_ask"
     company_read_benefits = "company.read_benefits"
+    company_read_terms = "company.read_terms"
+    company_terms_read = "company.terms_read"
     contact_apollo_lookup = "contact.apollo_lookup"
     contact_check_mailbox = "contact.check_mailbox"
     contact_linkedin_read = "contact.linkedin_read"
@@ -401,6 +406,7 @@ class JobKind(StrEnum):
     lead_titles_suggest = "lead_titles.suggest"
     lead_titles_suggested = "lead_titles.suggested"
     match_auto_profiles = "match.auto_profiles"
+    match_learn = "match.learn"
     match_score = "match.score"
     match_scored = "match.scored"
     match_watch = "match.watch"
@@ -2876,6 +2882,7 @@ class CompanyDocumentId(RootModel[str]):
 class CompanyDocumentSection(StrEnum):
     terms = "terms"
     benefits = "benefits"
+    other = "other"
 
 
 class CompanyDocument(BaseModel):
@@ -2949,9 +2956,9 @@ class CompanyTermsInput(BaseModel):
     notes: Annotated[str | None, Field(max_length=2000)]
 
 
-class CompanyBenefitsReadingId(RootModel[str]):
+class CompanyTermsReadingId(RootModel[str]):
     root: Annotated[
-        str, Field(examples=["brd_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^brd_[0-9a-hjkmnp-tv-z]{26}$")
+        str, Field(examples=["trd_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^trd_[0-9a-hjkmnp-tv-z]{26}$")
     ]
 
 
@@ -2964,6 +2971,63 @@ class Status3(StrEnum):
 class Source1(StrEnum):
     text = "text"
     file = "file"
+
+
+class CompanyReadTermsJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    readingId: CompanyTermsReadingId
+    companyName: str
+    downloadUrl: Annotated[
+        str,
+        Field(
+            description="Short-lived signed URL of the text or file to read (pasted text is kept as a text file)."
+        ),
+    ]
+    contentType: str
+    fileName: str
+    sizeBytes: int
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+
+
+class Status4(StrEnum):
+    done = "done"
+    failed = "failed"
+
+
+class CompanyTermsReadJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    readingId: CompanyTermsReadingId
+    status: Status4
+    error: Annotated[
+        str | None, Field(description="Why nothing was read, in words for the recruiter (never the text).")
+    ]
+    tiers: list[CompanyTermsTier]
+    salaryCurrency: Annotated[str | None, Field(...)]
+    signedOn: Annotated[date_aliased | None, Field(...)]
+    notes: Annotated[str | None, Field(...)]
+    checkThese: list[str]
+    model: Annotated[str | None, Field(...)]
+    inputTokens: Annotated[int, Field(ge=0)]
+    outputTokens: Annotated[int, Field(ge=0)]
+
+
+class CompanyBenefitsReadingId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["brd_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^brd_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class Status5(StrEnum):
+    reading = "reading"
+    done = "done"
+    failed = "failed"
 
 
 class CompanyPreOfferFound(BaseModel):
@@ -3010,7 +3074,7 @@ class CompanyReadBenefitsJob(BaseModel):
     ] = None
 
 
-class Status4(StrEnum):
+class Status6(StrEnum):
     done = "done"
     failed = "failed"
 
@@ -3206,8 +3270,29 @@ class CompanySummary(BaseModel):
 class CompanyPage(BaseModel):
     items: list[CompanySummary]
     nextCursor: Annotated[
-        CompanyId | None, Field(description="Pass as `cursor` to get the next page; null on the last page.")
+        CompanyId | None,
+        Field(
+            description="Pass as `cursor` to get the next page; null on the last page (and on a sorted list)."
+        ),
     ]
+    nextOffset: Annotated[
+        int | None,
+        Field(description="A sorted list's next page, to pass as `offset`; absent or null on the last page."),
+    ] = None
+
+
+class CompanySort(StrEnum):
+    newest = "newest"
+    name = "name"
+    name_desc = "name_desc"
+    category = "category"
+    category_desc = "category_desc"
+    type = "type"
+    type_desc = "type_desc"
+    industry = "industry"
+    industry_desc = "industry_desc"
+    city = "city"
+    city_desc = "city_desc"
 
 
 class CompanySuggestionId(RootModel[str]):
@@ -3924,6 +4009,20 @@ class ContactDuplicateGroups(BaseModel):
     items: list[ContactDuplicateGroup]
 
 
+class ContactSort(StrEnum):
+    newest = "newest"
+    name = "name"
+    name_desc = "name_desc"
+    role = "role"
+    role_desc = "role_desc"
+    status = "status"
+    status_desc = "status_desc"
+    title_ = "title"
+    title_desc = "title_desc"
+    email = "email"
+    email_desc = "email_desc"
+
+
 class MailboxCheckStatus(StrEnum):
     checking = "checking"
     accepted = "accepted"
@@ -4066,7 +4165,7 @@ class LinkedinMove(BaseModel):
     since: Annotated[str, Field(description="YYYY or YYYY-MM; empty when not shown.", max_length=7)]
 
 
-class Status5(StrEnum):
+class Status7(StrEnum):
     pending = "pending"
     observed = "observed"
     failed = "failed"
@@ -4077,7 +4176,7 @@ class ContactLinkedinCheck(BaseModel):
     id: ContactLinkedinCheckId
     contactId: ContactId
     status: Annotated[
-        Status5,
+        Status7,
         Field(description="observed = read (the dates may still be unclear); failed = could not be read."),
     ]
     joined: Annotated[LinkedinYearMonth | None, Field(...)]
@@ -4146,7 +4245,7 @@ class ContactEmploymentCheckId(RootModel[str]):
     ]
 
 
-class Status6(StrEnum):
+class Status8(StrEnum):
     reading = "reading"
     read = "read"
     failed = "failed"
@@ -5196,7 +5295,7 @@ class OutlookScheduleVersion(BaseModel):
     version: Annotated[int, Field(ge=0, le=2147483647)]
 
 
-class Status7(StrEnum):
+class Status9(StrEnum):
     scheduled = "scheduled"
     confirming = "confirming"
     sent = "sent"
@@ -5212,7 +5311,7 @@ class OutlookScheduledSend(BaseModel):
     subject: str
     sendAt: AwareDatetime
     updatedAt: AwareDatetime
-    status: Status7
+    status: Status9
     error: Annotated[str | None, Field(...)]
 
 
@@ -5458,7 +5557,7 @@ class MailAppProvider(StrEnum):
     google = "google"
 
 
-class Source2(StrEnum):
+class Source3(StrEnum):
     agency = "agency"
     server = "server"
     none = "none"
@@ -5466,7 +5565,7 @@ class Source2(StrEnum):
 
 class MailApp(BaseModel):
     source: Annotated[
-        Source2,
+        Source3,
         Field(
             description="agency: entered here; server: the server's own settings file; none: not set up (people cannot connect this provider)."
         ),
@@ -5777,6 +5876,12 @@ class EmailTemplate(BaseModel):
     id: EmailTemplateId
     version: int
     name: str
+    shared: Annotated[
+        bool,
+        Field(
+            description="One of the company's, which everyone sees (Settings, Email templates); false: your own, which only you see."
+        ),
+    ]
     subject: str
     body: Annotated[
         str,
@@ -5808,6 +5913,12 @@ class EmailTemplateInput(BaseModel):
     subject: Annotated[str, Field(max_length=200, min_length=1)]
     body: Annotated[str | None, Field(max_length=20000)] = None
     bodyHtml: Annotated[str | None, Field(max_length=100000)] = None
+    shared: Annotated[
+        bool | None,
+        Field(
+            description="For everyone in the company (needs emails.templates:manage). Left out or false: your own, which only you see."
+        ),
+    ] = None
 
 
 class EmailTemplateUpdate(BaseModel):
@@ -5819,6 +5930,10 @@ class EmailTemplateUpdate(BaseModel):
     subject: Annotated[str, Field(max_length=200, min_length=1)]
     body: Annotated[str | None, Field(max_length=20000)] = None
     bodyHtml: Annotated[str | None, Field(max_length=100000)] = None
+    shared: Annotated[
+        bool | None,
+        Field(description="Make it the company's (true) or your own (false). Left out: as it is."),
+    ] = None
 
 
 class EmailDraft(BaseModel):
@@ -6691,7 +6806,7 @@ class IndustryEmployer(BaseModel):
     current: bool
 
 
-class Status8(StrEnum):
+class Status10(StrEnum):
     ready = "ready"
     needs_review = "needs_review"
 
@@ -6702,7 +6817,7 @@ class IndustrySuggestion(BaseModel):
     )
     catalogueVersion: int
     candidateVersion: int
-    status: Status8
+    status: Status10
     reason: str
     categoryId: IndustryId | None = None
     employerIndex: int | None = None
@@ -7202,7 +7317,7 @@ class InterviewOutlookReminderInput(BaseModel):
     enabled: bool
 
 
-class Status9(StrEnum):
+class Status11(StrEnum):
     none = "none"
     pending = "pending"
     sent = "sent"
@@ -7219,7 +7334,7 @@ class CandidateResponse(StrEnum):
 
 
 class InterviewInvitation(BaseModel):
-    status: Status9
+    status: Status11
     canSend: bool
     teamsAvailable: bool
     teams: bool
@@ -7524,7 +7639,7 @@ class JobadderBringResult(BaseModel):
     message: Annotated[str | None, Field(description="Why they were refused.")]
 
 
-class Status10(StrEnum):
+class Status12(StrEnum):
     queued = "queued"
     running = "running"
     done = "done"
@@ -7533,7 +7648,7 @@ class Status10(StrEnum):
 
 class JobadderBringBatch(BaseModel):
     id: str
-    status: Status10
+    status: Status12
     total: int
     made: int
     joined: int
@@ -7950,6 +8065,12 @@ class JobadderTransferRun(BaseModel):
         list[JobadderContactBucket] | None,
         Field(description="A release's contact buckets (none: every contact)."),
     ] = None
+    chosen: Annotated[
+        int | None,
+        Field(
+            description="A release of only some records: how many, with what they hang off (null: everything waiting)."
+        ),
+    ] = None
     progress: Annotated[str, Field(description='The step it is on, in plain words ("Importing people…").')]
     summary: Annotated[
         dict[str, Any],
@@ -7959,19 +8080,6 @@ class JobadderTransferRun(BaseModel):
     createdAt: AwareDatetime
     startedAt: Annotated[AwareDatetime | None, Field(...)]
     finishedAt: Annotated[AwareDatetime | None, Field(...)]
-
-
-class JobadderTransferRunIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    action: JobadderTransferAction
-    buckets: Annotated[
-        list[JobadderContactBucket] | None,
-        Field(
-            description="release only: the contacts' buckets made live (none: every contact).", max_length=4
-        ),
-    ] = None
 
 
 class JobadderTransferRunJob(BaseModel):
@@ -8096,13 +8204,48 @@ class JobadderWaitingStays(StrEnum):
     job_left_out = "job_left_out"
 
 
+class JobadderWaitingCategory(RootModel[str]):
+    root: Annotated[
+        str, Field(description="A company category's key (Settings), or none.", pattern="^[a-z0-9_]{1,40}$")
+    ]
+
+
+class JobadderWaitingLinkedin(StrEnum):
+    none = "none"
+
+
+class Section(StrEnum):
+    terms = "terms"
+    benefits = "benefits"
+    other = "other"
+
+
+class JobadderCompanyFile(BaseModel):
+    name: str
+    section: Section
+    sizeBytes: int
+
+
 class JobadderLeftOut(BaseModel):
     by: Annotated[str | None, Field(description="The person's name (null: no longer in HyPlug).")]
     at: AwareDatetime
 
 
+class Category(BaseModel):
+    category: JobadderWaitingCategory
+    count: int
+
+
+class JobadderWaitingCompanies(BaseModel):
+    categories: Annotated[
+        list[Category], Field(description="In the agency's order; none (without one) last.")
+    ]
+    noLinkedin: int
+
+
 class By2(StrEnum):
     website = "website"
+    linkedin = "linkedin"
     name = "name"
     email = "email"
 
@@ -8133,6 +8276,14 @@ class JobadderWaitingFieldName(StrEnum):
     companyName = "companyName"
     type = "type"
     guaranteeDays = "guaranteeDays"
+    category = "category"
+    linkedinUrl = "linkedinUrl"
+    industry = "industry"
+    size = "size"
+    address = "address"
+    city = "city"
+    country = "country"
+    about = "about"
 
 
 class JobadderWaitingField(BaseModel):
@@ -8140,7 +8291,7 @@ class JobadderWaitingField(BaseModel):
     value: Annotated[
         str | None,
         Field(
-            description="What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).\n"
+            description="What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; a company's category a key of the agency's list, its size micro, small, medium, large or enterprise, its country a two-letter code; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of).\n"
         ),
     ]
     sent: Annotated[str | None, Field(description="The same, as JobAdder sent it.")]
@@ -8148,7 +8299,7 @@ class JobadderWaitingField(BaseModel):
     sentShown: Annotated[
         str | None,
         Field(
-            description="company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it)."
+            description="company and contact: the name of sent. status: JobAdder's own word for it (sent is how HyPlug reads it). category: the words or file it was read from."
         ),
     ]
     changed: Annotated[
@@ -8213,11 +8364,36 @@ class JobadderWaitingChoice(BaseModel):
     where: Where
 
 
+class StaysWhyItem(BaseModel):
+    why: JobadderWaitingStays
+    count: int
+
+
+class JobadderMakeLiveCheck(BaseModel):
+    count: Annotated[int, Field(description="The records chosen.")]
+    goes: Annotated[
+        JobadderWaitingCounts,
+        Field(
+            description="What goes live: the records chosen, and the companies, jobs and contacts they hang off that wait too."
+        ),
+    ]
+    withAll: Annotated[
+        JobadderWaitingCounts,
+        Field(description="The same with all that waits with the companies or jobs chosen."),
+    ]
+    stays: Annotated[int, Field(description="Of the records chosen, those that stay in the archive.")]
+    staysWhy: Annotated[
+        list[StaysWhyItem], Field(description="Why they stay, as the Waiting list says it of each (1.271.1).")
+    ]
+
+
 class JobadderWaitingMatch(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     bucket: JobadderWaitingBucket | None = None
+    category: JobadderWaitingCategory | None = None
+    linkedin: JobadderWaitingLinkedin | None = None
     q: Annotated[str | None, Field(max_length=200)] = None
     matched: Annotated[
         int, Field(description="The list's matched, as shown: another number now is refused.", ge=1)
@@ -8307,7 +8483,7 @@ class BlindRewriteInput(BaseModel):
     ] = None
 
 
-class Status11(StrEnum):
+class Status13(StrEnum):
     queued = "queued"
     done = "done"
     failed = "failed"
@@ -9229,7 +9405,7 @@ class LeadTitleSuggestionInput(BaseModel):
     countries: Annotated[list[Country] | None, Field(max_length=12)] = None
 
 
-class Status12(StrEnum):
+class Status14(StrEnum):
     asking = "asking"
     done = "done"
     failed = "failed"
@@ -9237,7 +9413,7 @@ class Status12(StrEnum):
 
 class LeadTitleSuggestion(BaseModel):
     id: LeadTitleSuggestionId
-    status: Status12
+    status: Status14
     titles: Annotated[list[str], Field(description="Related job titles to look for too.")]
     keywords: Annotated[list[str], Field(description="Words an ad for the candidate would have.")]
     error: Annotated[str | None, Field(...)]
@@ -9592,6 +9768,12 @@ class TalentRankJob(BaseModel):
             description="Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean."
         ),
     ] = False
+    listKeyRequirements: Annotated[
+        bool,
+        Field(
+            description="List the job's key requirements too (until an answer about this version of its text brought them): what every CV is then compared with, at no AI use."
+        ),
+    ] = False
     candidates: Annotated[list[TalentCandidate], Field(max_length=20)]
     ai: Annotated[
         AiAccess | None,
@@ -9606,6 +9788,17 @@ class TalentNote(RootModel[str]):
 class TalentRequirement(RootModel[str]):
     root: Annotated[
         str, Field(description="A must-have or nice-to-have the AI read in the job.", max_length=200)
+    ]
+
+
+class TalentKeyRequirement(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='One thing that tells a fit for the job apart, as a CV would name it: "month-end closing", "SAP FICO", "ACCA".',
+            max_length=80,
+            min_length=1,
+        ),
     ]
 
 
@@ -9782,27 +9975,31 @@ class ScopeCheckStarted(BaseModel):
     batches: Annotated[int, Field(ge=0)]
 
 
-class MatchAutoCheck(BaseModel):
-    enabled: Annotated[
+class MatchLearning(BaseModel):
+    inUse: Annotated[
         bool,
         Field(
-            description="Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself."
+            description="Whether those the AI has not read are ordered by it (enough scores, and it beat the fixed rules on jobs left out)."
         ),
     ]
-    dailyPairs: Annotated[
+    scores: Annotated[int, Field(description="The AI scores it learned from.", ge=0)]
+    jobs: Annotated[int, Field(description="The jobs they were for.", ge=0)]
+    agreement: Annotated[
         int,
         Field(
-            description="The most candidate and job pairs it checks in a day (the last 24 hours).",
+            description="Of 100 pairs of people the AI scored apart, how many it puts in the AI's order, on jobs left out of the learning.",
             ge=0,
-            le=5000,
+            le=100,
         ),
     ]
-    checkedToday: Annotated[int, Field(description="Pairs it checked by itself in the last 24 hours.", ge=0)]
-    aiOn: Annotated[
-        bool, Field(description="Whether an AI provider is set up (without one nothing is checked).")
+    before: Annotated[int, Field(description="The same by the fixed rules.", ge=0, le=100)]
+    offBy: Annotated[
+        int,
+        Field(description="How many points an expected score is from the AI's, on average.", ge=0, le=100),
     ]
-    version: Annotated[int, Field(description="0 until first saved.")]
-    updatedAt: Annotated[AwareDatetime | None, Field(...)]
+    learnedAt: Annotated[
+        AwareDatetime | None, Field(description="When it last learned (null before the first time).")
+    ]
 
 
 class MatchAutoCheckUpdate(BaseModel):
@@ -9812,6 +10009,19 @@ class MatchAutoCheckUpdate(BaseModel):
     enabled: bool
     dailyPairs: Annotated[int, Field(ge=0, le=5000)]
     version: Annotated[int, Field(description="The version you loaded (0 before first saved).", ge=0)]
+
+
+class Learn(StrEnum):
+    scores = "scores"
+
+
+class MatchLearnJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    learn: Annotated[
+        Learn, Field(description="What to learn from: the AI's scores (one job per company at a time).")
+    ]
 
 
 class Run(StrEnum):
@@ -9925,7 +10135,7 @@ class MeaningStatus(BaseModel):
     ]
 
 
-class Status13(StrEnum):
+class Status15(StrEnum):
     ready = "ready"
     reading = "reading"
     unavailable = "unavailable"
@@ -10083,6 +10293,12 @@ class MeaningReadQueryJob(BaseModel):
         Field(description="A job's title (a job is read as its title and its description).", max_length=300),
     ] = None
     body: Annotated[str, Field(description="The search's words, or the job's description.", max_length=20000)]
+    eachLine: Annotated[
+        bool,
+        Field(
+            description="The body is a list, one thing to look for on each line (a job's key requirements): each is read by itself, as one of the needs, and nothing else is."
+        ),
+    ] = False
 
 
 class MeaningNeedRead(BaseModel):
@@ -10114,7 +10330,7 @@ class MeaningQueryReadJob(BaseModel):
         ),
     ] = None
     understood: MeaningUnderstood | None = None
-    needs: Annotated[list[MeaningNeedRead], Field(max_length=12)]
+    needs: Annotated[list[MeaningNeedRead], Field(max_length=40)]
 
 
 class NoteId(RootModel[str]):
@@ -10804,7 +11020,7 @@ class StageTemplateUpdate(BaseModel):
     steps: Annotated[list[StageStepInput], Field(max_length=20)]
 
 
-class Source3(StrEnum):
+class Source4(StrEnum):
     standard = "standard"
     default = "default"
     template = "template"
@@ -10817,7 +11033,7 @@ class JobStages(BaseModel):
         int, Field(description="0 while the job follows the default (nothing of its own saved).")
     ]
     source: Annotated[
-        Source3,
+        Source4,
         Field(
             description="standard: the standard stages (no template, none default); default: the default template's, followed; template: a template's copy, chosen for this job; custom: changed for this job.\n"
         ),
@@ -12090,7 +12306,7 @@ class WeeklyHours(BaseModel):
     ]
 
 
-class Status14(StrEnum):
+class Status16(StrEnum):
     pending = "pending"
     ok = "ok"
     failed = "failed"
@@ -12103,7 +12319,7 @@ class CalendarFeed(BaseModel):
             description="The address's host only, e.g. calendar.google.com (the address itself is private)."
         ),
     ]
-    status: Status14
+    status: Status16
     error: Annotated[str | None, Field(...)]
     checkedAt: Annotated[AwareDatetime | None, Field(...)]
     busyCount: Annotated[int, Field(description="Busy times found in the next weeks.")]
@@ -12359,7 +12575,7 @@ class OffsiteStatus(StrEnum):
     off = "off"
 
 
-class Status15(StrEnum):
+class Status17(StrEnum):
     running = "running"
     done = "done"
     failed = "failed"
@@ -12379,7 +12595,7 @@ class BackupStatus(BaseModel):
     name: Annotated[str, Field(description="The backup's folder, e.g. hiringplug-20261107-020000.")]
     startedAt: AwareDatetime
     finishedAt: Annotated[AwareDatetime | None, Field(...)]
-    status: Status15
+    status: Status17
     sizeBytes: Annotated[int | None, Field(...)]
     error: Annotated[str | None, Field(...)]
 
@@ -13052,7 +13268,11 @@ class AssistantQuestion(BaseModel):
     subjectId: Annotated[str, Field(max_length=40)]
     kind: AssistantKind
     question: Annotated[
-        str | None, Field(description="Your question (for kind question).", max_length=1000)
+        str | None,
+        Field(
+            description="Your question (for kind question), with a part of a CV pasted into it if you like.",
+            max_length=4000,
+        ),
     ] = None
     page: Annotated[
         AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
@@ -13068,6 +13288,14 @@ class AssistantQuestion(BaseModel):
         str | None,
         Field(
             description="Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV.\n",
+            max_length=40,
+            pattern="^doc_[0-9a-z]+$",
+        ),
+    ] = None
+    editingCvId: Annotated[
+        str | None,
+        Field(
+            description="Bola beside the CV editor (1.268.0, chat only, with candidateId): the formatted CV of that candidate open in the editor. That CV (as last saved), the candidate and their original CV are always read, whatever the question says, and what is written is ready to paste into it. Never with documentId, dropped or page.\n",
             max_length=40,
             pattern="^doc_[0-9a-z]+$",
         ),
@@ -13906,6 +14134,39 @@ class ClaimList(BaseModel):
     items: list[Claim]
 
 
+class CompanyTermsReading(BaseModel):
+    id: CompanyTermsReadingId
+    companyId: CompanyId
+    status: Annotated[Status3, Field(description="reading: the AI is at it; done: read; failed: see error.")]
+    source: Source1
+    fileName: Annotated[str | None, Field(...)]
+    error: Annotated[str | None, Field(description="Why nothing was read (failed).")]
+    tiers: Annotated[
+        list[CompanyTermsTier],
+        Field(
+            description="The rates it found, lowest salary first; a field the document says nothing of is null."
+        ),
+    ]
+    salaryCurrency: Annotated[
+        str | None,
+        Field(
+            description="The currency of the salary limits, when the document says one.", pattern="^[A-Z]{3}$"
+        ),
+    ]
+    signedOn: Annotated[date_aliased | None, Field(...)]
+    notes: Annotated[
+        str | None,
+        Field(description="Conditions that have no field of their own (replacement, refund, exclusivity)."),
+    ]
+    checkThese: Annotated[
+        list[str],
+        Field(
+            description="What the reader's own check of its answer against the document found to look at: a figure it left empty as the document does not have it, a percentage it did not place, a scan. Never saved."
+        ),
+    ]
+    createdAt: AwareDatetime
+
+
 class CompanyBenefitFound(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -13923,7 +14184,7 @@ class CompanyBenefitsReadJob(BaseModel):
         extra="forbid",
     )
     readingId: CompanyBenefitsReadingId
-    status: Status4
+    status: Status6
     error: Annotated[
         str | None, Field(description="Why nothing was read, in words for the recruiter (never the text).")
     ]
@@ -14377,8 +14638,15 @@ class ContactSummary(BaseModel):
 class ContactPage(BaseModel):
     items: list[ContactSummary]
     nextCursor: Annotated[
-        ContactId | None, Field(description="Pass as `cursor` to get the next page; null on the last page.")
+        ContactId | None,
+        Field(
+            description="Pass as `cursor` to get the next page; null on the last page (and on a sorted list)."
+        ),
     ]
+    nextOffset: Annotated[
+        int | None,
+        Field(description="A sorted list's next page, to pass as `offset`; absent or null on the last page."),
+    ] = None
 
 
 class ContactLinkedinChecksStarted(BaseModel):
@@ -14445,7 +14713,7 @@ class ContactEmailSuggestion(BaseModel):
 
 class ContactEmployment(BaseModel):
     id: ContactEmploymentCheckId
-    status: Status6
+    status: Status8
     verdict: Annotated[
         Verdict,
         Field(
@@ -15503,6 +15771,16 @@ class JobadderWaitingItem(BaseModel):
         JobadderLeftOut | None,
         Field(description="Who left it out of Make live, and when (null: it is waiting)."),
     ]
+    category: Annotated[
+        str | None,
+        Field(
+            description="The category a company goes into HyPlug with (a key of the company_category list), read from its status and client fields in JobAdder or its signed terms, or as chosen here (null: none)."
+        ),
+    ]
+    linkedinUrl: Annotated[str | None, Field(description="A company's LinkedIn page.")]
+    files: Annotated[
+        int, Field(description="How many files JobAdder keeps of a company: they go with its documents.")
+    ]
 
 
 class JobadderWaitingList(BaseModel):
@@ -15511,6 +15789,12 @@ class JobadderWaitingList(BaseModel):
     buckets: JobadderWaitingBuckets
     items: list[JobadderWaitingItem]
     matched: Annotated[int, Field(description="How many of this kind match the search and bucket.")]
+    companies: Annotated[
+        JobadderWaitingCompanies | None,
+        Field(
+            description="entity=companies only: how many of the view asked for go in with each category (of those without a LinkedIn page when only they are asked for), and how many have no LinkedIn page (of the category asked for)."
+        ),
+    ]
     next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
 
 
@@ -15541,12 +15825,31 @@ class JobadderWaitingRecord(BaseModel):
             description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
         ),
     ]
+    files: Annotated[
+        list[JobadderCompanyFile],
+        Field(description="A company's files, which go with its documents in HyPlug."),
+    ]
+
+
+class JobadderMakeLiveChosen(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    entity: JobadderWaitingEntity
+    ids: Annotated[list[JobadderRecordId] | None, Field(max_length=500, min_length=1)] = None
+    match: JobadderWaitingMatch | None = None
+    withAll: Annotated[
+        bool | None,
+        Field(
+            description="companies and jobs: also all that waits with them (contacts sorted as moved or dead only when chosen themselves)."
+        ),
+    ] = None
 
 
 class BlindRewrite(BaseModel):
     id: BlindRewriteId
     adId: JobAdId
-    status: Annotated[Status11, Field(description="done: it is now the ad's blind version.")]
+    status: Annotated[Status13, Field(description="done: it is now the ad's blind version.")]
     tone: BlindRewriteTone
     strength: BlindRewriteStrength
     error: Annotated[str | None, Field(description="Why there is no rewrite.")]
@@ -16033,6 +16336,12 @@ class TalentRankedJob(BaseModel):
     summary: Annotated[str | None, Field(max_length=3000)]
     mustHaves: Annotated[list[TalentRequirement], Field(max_length=12)]
     niceToHaves: Annotated[list[TalentRequirement], Field(max_length=12)]
+    keyRequirements: Annotated[
+        list[TalentKeyRequirement] | None,
+        Field(
+            description="Only when asked for (listKeyRequirements), the most telling first.", max_length=12
+        ),
+    ] = None
     suggestedBoolean: Annotated[str | None, Field(max_length=1000)]
     results: Annotated[list[TalentRanked], Field(max_length=20)]
     error: Annotated[str | None, Field(max_length=2000)]
@@ -16062,6 +16371,21 @@ class MatchSuggestion(BaseModel):
         ScopeResult | None,
         Field(description="The AI scope check's reading of them for this job (null when not checked yet)."),
     ] = None
+    expected: Annotated[
+        int | None,
+        Field(
+            description="The score the AI would likely give them, learned from its scores so far (null when it has read them, or there is not enough to go by).",
+            ge=0,
+            le=100,
+        ),
+    ] = None
+    expectedReasons: Annotated[
+        list[str] | None,
+        Field(description="What speaks for them in that score, the most telling first.", max_length=2),
+    ] = None
+    expectedGaps: Annotated[
+        list[str] | None, Field(description="What speaks against them in it.", max_length=2)
+    ] = None
     turnedDown: Annotated[
         ClientTurnedDown | None,
         Field(description="The latest time this job's client turned them down (null when never)."),
@@ -16075,9 +16399,33 @@ class MatchSuggestion(BaseModel):
     ] = None
 
 
+class MatchAutoCheck(BaseModel):
+    enabled: Annotated[
+        bool,
+        Field(
+            description="Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself."
+        ),
+    ]
+    dailyPairs: Annotated[
+        int,
+        Field(
+            description="The most candidate and job pairs it checks in a day (the last 24 hours).",
+            ge=0,
+            le=5000,
+        ),
+    ]
+    checkedToday: Annotated[int, Field(description="Pairs it checked by itself in the last 24 hours.", ge=0)]
+    aiOn: Annotated[
+        bool, Field(description="Whether an AI provider is set up (without one nothing is checked).")
+    ]
+    version: Annotated[int, Field(description="0 until first saved.")]
+    updatedAt: Annotated[AwareDatetime | None, Field(...)]
+    learning: MatchLearning | None = None
+
+
 class MeaningOutcome(BaseModel):
     status: Annotated[
-        Status13,
+        Status15,
         Field(
             description="reading: the words are being read (ask again in a moment); unavailable: no meaning model on this server."
         ),
@@ -16938,7 +17286,7 @@ class CareersPage(BaseModel):
 class CompanyBenefitsReading(BaseModel):
     id: CompanyBenefitsReadingId
     companyId: CompanyId
-    status: Annotated[Status3, Field(description="reading: the AI is at it; done: read; failed: see error.")]
+    status: Annotated[Status5, Field(description="reading: the AI is at it; done: read; failed: see error.")]
     source: Source1
     fileName: Annotated[str | None, Field(...)]
     error: Annotated[str | None, Field(description="Why nothing was read (failed).")]
@@ -17564,6 +17912,20 @@ class JobadderCvReadDoneJob(BaseModel):
     aiChecksSaved: Annotated[int | None, Field(ge=0, le=3)] = None
 
 
+class JobadderTransferRunIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    action: JobadderTransferAction
+    buckets: Annotated[
+        list[JobadderContactBucket] | None,
+        Field(
+            description="release only: the contacts' buckets made live (none: every contact).", max_length=4
+        ),
+    ] = None
+    chosen: JobadderMakeLiveChosen | None = None
+
+
 class JdFile(BaseModel):
     id: JdFileId
     contentType: str
@@ -17702,6 +18064,14 @@ class MatchSuggestionList(BaseModel):
         ),
     ]
     scopeCheck: ScopeCheckProgress
+    learning: MatchLearning | None = None
+    keyRequirements: Annotated[
+        list[str] | None,
+        Field(
+            description="What the AI listed the job asks for when it read it, the most telling first: every CV is compared with it (left out before the AI has read this version of the job's text).",
+            max_length=12,
+        ),
+    ] = None
     meaning: Annotated[
         MeaningOutcome | None,
         Field(description="How the job was read by meaning (null for a job without text)."),

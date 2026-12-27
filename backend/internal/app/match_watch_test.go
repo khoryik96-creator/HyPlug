@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -251,4 +252,61 @@ func TestBolaWatchChecksJobsWithoutTheMeaningModel(t *testing.T) {
 	})
 	watch()
 	assert.True(t, baselined(), "no model: checked on what there is")
+}
+
+// Once the possible candidates come in the order learned from the AI's
+// scores, the owner is still told of the best by meaning, also when more
+// than a list's worth of others come before them there.
+func TestBolaTellsOfAStrongMatchTheLearnedOrderPutsLast(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnFor(t)
+	company := a.createCompany(rec, map[string]any{"name": "Bluewater Logistics"})
+	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "Recruitment Manager", "description": "Lead the hiring of our depots."})
+	for range 24 {
+		a.createCandidate(rec, map[string]any{"firstName": "Example", "currentTitle": "Recruitment Executive"})
+	}
+	a.request(http.MethodGet, "/v1/meaning/status", rec, nil)
+	readByMeaning(t, a, aiConn, tenant.ID)
+	suggestionsFor(t, a, rec, job.Id)
+	_, ok := readSearch(t, a, aiConn, tenant.ID, api.MeaningUnderstood{Role: str("recruitment manager"), Family: str("recruitment")})
+	require.True(t, ok)
+	weight := make([]float64, 15)
+	weight[9] = 10 // for each level below the job's: what the AI liked here
+	lesson, err := json.Marshal(map[string]any{"version": 1, "usual": make([]float64, 15), "spread": slices.Repeat([]float64{1}, 15), "weight": weight, "base": 40, "lineAt0": 0, "lineBy": 100})
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(ctx, `INSERT INTO match_learning (tenant_id, active, readings, jobs, agreement, before, space, learned, learned_at, due_at)
+		VALUES ($1, true, 200, 10, 0.9, 0.8, 'stand-in', $2, now(), now() + interval '7 days')`, tenant.ID, lesson)
+	require.NoError(t, err)
+	watch := func() {
+		t.Helper()
+		_, err := testutil.Current.Admin.Exec(ctx, `UPDATE match_watch SET checked_at = now() - interval '2 hours' WHERE tenant_id = $1`, tenant.ID)
+		require.NoError(t, err)
+		queued, err := a.modules.Matching.ScheduleWatch(ctx, tenant.ID)
+		require.NoError(t, err)
+		require.True(t, queued)
+		runCoreJobsUntilIdle(t, a, tenant.ID)
+	}
+	watch() // the first full check
+
+	bea := a.createCandidate(rec, map[string]any{"firstName": "Bea", "lastName": "Lim", "currentTitle": "Recruitment Manager"})
+	doc := withCV(t, a, aiConn, rec, bea.Id, "Recruitment and talent acquisition: sourcing, headhunting and hiring.")
+	answerAIJob(t, a, aiConn, claimAIJobFor(t, aiConn, doc), api.JobKindDocumentCvParsed, api.DocumentCvParsedJob{
+		DocumentId: doc, Profile: nullable.NewNullNullable[api.ParsedProfile](), ErrorMessage: nullable.NewNullableWithValue("nothing found"),
+	})
+	require.Equal(t, 1, readByMeaning(t, a, aiConn, tenant.ID))
+	listed := suggestionsFor(t, a, rec, job.Id).Items
+	require.Len(t, listed, 20)
+	for _, s := range listed {
+		require.False(t, s.Expected.IsNull(), "in the learned order")
+		require.NotEqual(t, bea.Id, s.CandidateId, "after the twenty the list shows")
+	}
+	watch()
+	var told []string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT coalesce(array_agg(candidate_id), '{}') FROM match_alert WHERE tenant_id = $1 AND job_id = $2 AND NOT baseline`,
+		tenant.ID, job.Id).Scan(&told))
+	assert.Equal(t, []string{bea.Id}, told)
 }

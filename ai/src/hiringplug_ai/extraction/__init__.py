@@ -52,7 +52,7 @@ def extract(
             if grid
             else _add_links(extract_docx(data, limits), lambda: docx_links(data))
         ),
-        "doc": lambda: extract_doc(data, limits),
+        "doc": lambda: extract_doc(data, limits, grid=grid),
         "image": lambda: extract_image(data, limits, ocr, grid=grid),
     }
     read = readers.get(kind)
@@ -61,11 +61,12 @@ def extract(
     try:
         return read()
     except DocumentRejectedError as exc:
-        return Extraction("failed", None, None, kind, error=str(exc))
+        return Extraction("failed", None, None, kind, error=str(exc), refused=True)
     except Exception:
         # A damaged file can make the parsing libraries raise almost anything.
         log.warning("document could not be parsed", exc_info=True, extra={"document_kind": kind})
-        return Extraction("failed", None, None, kind, error="The file is damaged or not a valid document.")
+        damaged = "The file is damaged or not a valid document."
+        return Extraction("failed", None, None, kind, error=damaged, refused=True)
 
 
 def _add_links(result: Extraction, read: Callable[[], list[str]] | None = None) -> Extraction:

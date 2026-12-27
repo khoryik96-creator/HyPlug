@@ -129,7 +129,7 @@ def page_text(page: Any) -> str:
         if t.top - top > 1:
             parts.append(_region_text(_strip(page, (x0, top, x1, t.top)), gutter))
         beside = [
-            _column_text(_strip(page, (a, max(t.top, top), b, t.bottom)))
+            column_text(_strip(page, (a, max(t.top, top), b, t.bottom)))
             for a, b in ((x0, t.left), (t.right, x1))
         ]
         parts += [beside[0], t.text, beside[1]]  # text on its left first, on its right after
@@ -153,9 +153,9 @@ def _columns_with_tables(page: Any, tables: list[Any], gutter: float, outside: l
     for a, b in ((x0, gutter), (gutter, x1)):
         y = head
         for t in [t for t in tables if a - 1 <= t.left and t.right <= b + 1]:
-            parts += [_column_text(_strip(page, (a, y, b, t.top))), t.text]
+            parts += [column_text(_strip(page, (a, y, b, t.top))), t.text]
             y = max(y, t.bottom)
-        parts.append(_column_text(_strip(page, (a, y, b, foot))))
+        parts.append(column_text(_strip(page, (a, y, b, foot))))
     if bottom - foot > 1:
         parts.append(_region_text(_strip(page, (x0, foot, x1, bottom)), gutter))
     return "\n".join(p for p in parts if p.strip())
@@ -179,7 +179,7 @@ def _strip(page: Any, bbox: tuple[float, float, float, float]) -> Any:
     return page.filter(inside).crop((a, t, b, u), strict=False)
 
 
-def _column_text(page: Any) -> str:
+def column_text(page: Any) -> str:
     """One column's text, as it stands (it is not split again)."""
     if page is None:
         return ""

@@ -37,7 +37,7 @@ func (h *HTTP) ListEmailTemplates(ctx context.Context, _ api.ListEmailTemplatesR
 // CreateEmailTemplate handles POST /v1/email-templates.
 func (h *HTTP) CreateEmailTemplate(ctx context.Context, req api.CreateEmailTemplateRequestObject) (api.CreateEmailTemplateResponseObject, error) {
 	b := req.Body
-	row, err := h.svc.CreateTemplate(ctx, authz.MustFromContext(ctx), Template{Name: b.Name, Subject: b.Subject, Body: deref(b.Body), BodyHTML: deref(b.BodyHtml)})
+	row, err := h.svc.CreateTemplate(ctx, authz.MustFromContext(ctx), Template{Name: b.Name, Subject: b.Subject, Body: deref(b.Body), BodyHTML: deref(b.BodyHtml)}, deref(b.Shared))
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +47,7 @@ func (h *HTTP) CreateEmailTemplate(ctx context.Context, req api.CreateEmailTempl
 // UpdateEmailTemplate handles PUT /v1/email-templates/{templateId}.
 func (h *HTTP) UpdateEmailTemplate(ctx context.Context, req api.UpdateEmailTemplateRequestObject) (api.UpdateEmailTemplateResponseObject, error) {
 	b := req.Body
-	row, err := h.svc.UpdateTemplate(ctx, authz.MustFromContext(ctx), req.TemplateId, b.Version, Template{Name: b.Name, Subject: b.Subject, Body: deref(b.Body), BodyHTML: deref(b.BodyHtml)})
+	row, err := h.svc.UpdateTemplate(ctx, authz.MustFromContext(ctx), req.TemplateId, b.Version, Template{Name: b.Name, Subject: b.Subject, Body: deref(b.Body), BodyHTML: deref(b.BodyHtml)}, b.Shared)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func nonNil(s []string) []string {
 func templateToAPI(r store.EmailTemplate) api.EmailTemplate {
 	return api.EmailTemplate{
 		Id: r.ID, Version: int(r.Version), Name: r.Name, Subject: r.Subject, Body: r.Body, BodyHtml: c.OrNull(r.BodyHtml),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Shared: r.OwnedBy == nil, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }
 

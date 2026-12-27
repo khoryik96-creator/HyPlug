@@ -1150,8 +1150,19 @@ WHERE ($1::text IS NULL OR contact.id < $1::text)
   -- The expression of contact_search_doc_idx (00115), so the index answers.
   AND ($12::text IS NULL
        OR app_search_doc(contact.first_name || ' ' || contact.last_name, contact.title, contact.email) @@ to_tsquery('english', $12::text))
-ORDER BY CASE WHEN $11::boolean THEN word_similarity(app_normalize_text(coalesce($10::text, '')), contact.name_text) END DESC, contact.id DESC
-LIMIT $13
+ORDER BY CASE WHEN $11::boolean THEN word_similarity(app_normalize_text(coalesce($10::text, '')), contact.name_text) END DESC,
+  CASE WHEN $13::text = 'name' THEN contact.name_text END ASC,
+  CASE WHEN $13::text = 'name_desc' THEN contact.name_text END DESC,
+  CASE WHEN $13::text = 'role' THEN contact.role END ASC NULLS LAST,
+  CASE WHEN $13::text = 'role_desc' THEN contact.role END DESC NULLS LAST,
+  CASE WHEN $13::text = 'status' THEN contact.status END ASC,
+  CASE WHEN $13::text = 'status_desc' THEN contact.status END DESC,
+  CASE WHEN $13::text = 'title' THEN nullif(lower(contact.title), '') END ASC NULLS LAST,
+  CASE WHEN $13::text = 'title_desc' THEN nullif(lower(contact.title), '') END DESC NULLS LAST,
+  CASE WHEN $13::text = 'email' THEN nullif(lower(contact.email), '') END ASC NULLS LAST,
+  CASE WHEN $13::text = 'email_desc' THEN nullif(lower(contact.email), '') END DESC NULLS LAST,
+  contact.id DESC
+OFFSET $14 LIMIT $15
 `
 
 type ListContactsParams struct {
@@ -1167,6 +1178,8 @@ type ListContactsParams struct {
 	Query          *string
 	SimilarNames   bool
 	Tsquery        *string
+	Sort           string
+	RowOffset      int32
 	RowLimit       int32
 }
 
@@ -1198,6 +1211,7 @@ type ListContactsRow struct {
 // With @similar, names like the query (typos) instead, the closest first.
 // With @role_not_set, only contacts without a role. With @owners (even
 // empty), only those these users own, and with @no_owner also those nobody owns.
+// Sorted by a column (ContactSort; newest: by id), empty values last; a sorted list pages by position (row_offset).
 func (q *Queries) ListContacts(ctx context.Context, arg ListContactsParams) ([]ListContactsRow, error) {
 	rows, err := q.db.Query(ctx, listContacts,
 		arg.Cursor,
@@ -1212,6 +1226,8 @@ func (q *Queries) ListContacts(ctx context.Context, arg ListContactsParams) ([]L
 		arg.Query,
 		arg.SimilarNames,
 		arg.Tsquery,
+		arg.Sort,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {

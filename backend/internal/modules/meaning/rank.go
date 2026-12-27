@@ -36,6 +36,8 @@ type Ranked struct {
 	CandidateID string
 	Score       float64
 	Why         api.MeaningWhy
+	Signals     Signals // the numbers they were compared by
+	Below       bool    // judged not to match: returned only when everyone is asked for
 }
 
 // Result is a ranking: how the words were read, the candidates found (best
@@ -45,6 +47,8 @@ type Result struct {
 	Outcome    api.MeaningOutcome
 	Found      []Ranked
 	NotMatched []string
+	Space      string   // the model everyone was compared with ("" while reading): numbers of another model are on another scale
+	Lines      []string // a job: what its description lists, line by line, as it was read
 }
 
 // Ask is a search or a job to rank candidates for.
@@ -53,7 +57,9 @@ type Ask struct {
 	Exclude     []string // candidates left out (those already on the job)
 	Words       []CVHit  // a job's distinctive words found in CVs (the caller's keyword search)
 	Within      []string // only these candidates (a folder or filters), when not nil
+	Everyone    bool     // those judged not to match are returned too, with their numbers
 	Limit       int
+	eachLine    bool // Body is a list, each line of it read by itself (Each)
 }
 
 // ExactMax is how many candidates a search compares one by one at most: a
@@ -70,10 +76,7 @@ func (m *Module) Rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask Ask
 
 func (s *Service) rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask Ask) (Result, error) {
 	res := Result{Outcome: api.MeaningOutcome{Status: api.MeaningOutcomeStatusReading, Understood: nullable.NewNullNullable[api.MeaningUnderstood]()}}
-	ask.Title, ask.Body = withoutMoney(ask.Title), strings.TrimSpace(redact.WithoutSalary(ask.Body))
-	if ask.Title == "" { // a typed search: any amount goes, salary word or not
-		ask.Body = withoutMoney(ask.Body)
-	}
+	ask = ask.cleaned()
 	sweep, err := s.ensureRunning(ctx, tx, p.TenantID)
 	if err != nil {
 		return res, err
@@ -93,13 +96,27 @@ func (s *Service) rank(ctx context.Context, tx pgx.Tx, p authz.Principal, ask As
 	if err != nil || !ready {
 		return res, err
 	}
-	res.Outcome.Status = api.MeaningOutcomeStatusReady
+	res.Outcome.Status, res.Space = api.MeaningOutcomeStatusReady, Space(model)
 	var understood api.MeaningUnderstood
 	if len(query.Understood) > 0 && json.Unmarshal(query.Understood, &understood) == nil && string(query.Understood) != "null" {
 		res.Outcome.Understood = nullable.NewNullableWithValue(understood)
 	}
+	if query.Needs > 0 {
+		if res.Lines, err = store.New(tx).NeedsOf(ctx, query.ID); err != nil {
+			return res, err
+		}
+	}
 	res.Found, res.NotMatched, err = s.rankFor(ctx, tx, p, query, understood, ask, sweep, model)
 	return res, err
+}
+
+// cleaned is what is asked without any amount of money: it is sent to be read, and kept.
+func (a Ask) cleaned() Ask {
+	a.Title, a.Body = withoutMoney(a.Title), strings.TrimSpace(redact.WithoutSalary(a.Body))
+	if a.Title == "" { // a typed search: any amount goes, salary word or not
+		a.Body = withoutMoney(a.Body)
+	}
+	return a
 }
 
 var placeholders = strings.NewReplacer("[amount removed]", " ", "[salary removed]", " ")
@@ -141,6 +158,9 @@ func (s *Service) progress(ctx context.Context, tx pgx.Tx, out *api.MeaningOutco
 func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model string, ask Ask) (store.QueryByHashRow, bool, error) {
 	q := store.New(tx)
 	hash := QueryHash(model, ask.Title, ask.Body)
+	if ask.eachLine {
+		hash = ListHash(model, ask.Body)
+	}
 	row, err := q.QueryByHash(ctx, hash)
 	if database.IsNoRows(err) {
 		var title *string
@@ -148,7 +168,7 @@ func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model stri
 			t = clipText(t, 300)
 			title = &t
 		}
-		ins, err := q.InsertQuery(ctx, store.InsertQueryParams{TextHash: hash, Title: title, Body: clipText(ask.Body, 20000)})
+		ins, err := q.InsertQuery(ctx, store.InsertQueryParams{TextHash: hash, Title: title, Body: clipText(ask.Body, 20000), EachLine: ask.eachLine})
 		if err != nil {
 			return row, false, err
 		}
@@ -156,7 +176,7 @@ func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model stri
 			row, err = q.QueryByHash(ctx, hash)
 			return row, err == nil, err
 		}
-		return row, false, s.queueQuery(ctx, tx, tenantID, ins.ID, title, ask.Body)
+		return row, false, s.queueQuery(ctx, tx, tenantID, ins.ID, title, ask.Body, ask.eachLine)
 	}
 	if err != nil {
 		return row, false, err
@@ -172,14 +192,14 @@ func (s *Service) readQuery(ctx context.Context, tx pgx.Tx, tenantID, model stri
 		if err != nil {
 			return row, false, err
 		}
-		return row, false, s.queueQuery(ctx, tx, tenantID, row.ID, text.Title, text.Body)
+		return row, false, s.queueQuery(ctx, tx, tenantID, row.ID, text.Title, text.Body, text.EachLine)
 	}
 	return row, false, nil
 }
 
-func (s *Service) queueQuery(ctx context.Context, tx pgx.Tx, tenantID, id string, title *string, body string) error {
+func (s *Service) queueQuery(ctx context.Context, tx pgx.Tx, tenantID, id string, title *string, body string, eachLine bool) error {
 	_, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindMeaningReadQuery,
-		api.MeaningReadQueryJob{QueryId: id, Title: title, Body: clipText(strings.TrimSpace(body), 20000)})
+		api.MeaningReadQueryJob{QueryId: id, Title: title, Body: clipText(strings.TrimSpace(body), 20000), EachLine: &eachLine})
 	return err
 }
 
@@ -231,13 +251,16 @@ func (s *Service) rankFor(ctx context.Context, tx pgx.Tx, p authz.Principal, que
 	for _, id := range ids {
 		e := evidence[id]
 		scored := Score(meta, e, year)
-		if scored.Score < Shown {
-			if e.Read && e.SameRules && len(e.Roles) > 0 {
-				notMatched = append(notMatched, id)
-			}
+		below := scored.Score < Shown
+		if below && e.Read && e.SameRules && len(e.Roles) > 0 {
+			notMatched = append(notMatched, id)
+		}
+		if below && !ask.Everyone {
 			continue
 		}
-		out = append(out, Ranked{CandidateID: id, Score: scored.Score, Why: why(scored, e, p.Can(api.PermissionDocumentsRead))})
+		out = append(out, Ranked{
+			CandidateID: id, Score: scored.Score, Why: why(scored, e, p.Can(api.PermissionDocumentsRead)), Signals: SignalsOf(meta, e, scored), Below: below,
+		})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
 	if ask.Limit > 0 && len(out) > ask.Limit {

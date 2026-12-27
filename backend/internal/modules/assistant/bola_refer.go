@@ -98,7 +98,8 @@ func (r *Refer) mean(id, why string, onPage bool) {
 // one I dropped" is the last drop (30 days); "them" the chat's candidates;
 // "this candidate" the page; "her" the chat's candidate or the page's, by
 // which came last; "this job" the job read last when none is open. With a
-// page from Owl, only "the one I dropped" (a candidate or a CV).
+// page from Owl, only "the one I dropped" (a candidate or a CV). Beside the
+// CV editor, always the one whose CV is open in it.
 func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Refer {
 	var r Refer
 	if q.Dropped { // rule 0
@@ -126,6 +127,10 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 		r.droppedRecord = true
 	}
 	if page { // rule 7: "her" with a page is the page's person, never the one dropped
+		return r
+	}
+	if q.Editing != "" { // beside the CV editor (1.268.0): the one whose CV is open in it, whatever the words
+		r.mean(q.OnPage, whyScreen, true)
 		return r
 	}
 	rest := droppedRef.ReplaceAllString(question, " ")
@@ -205,7 +210,7 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 		if q.Screen == nil {
 			r.Screen = &Screen{Type: prev.Dropped.Kind, ID: prev.Dropped.ID}
 		}
-	case pronounRef.MatchString(rest), !r.droppedRecord && OnPageAsked(rest): // rule 5
+	case pronounRef.MatchString(rest), !r.droppedRecord && (OnPageAsked(rest) || q.Screen == nil && catchUpOnPage(rest)): // rule 5
 		r.Weak = !pronounRef.MatchString(rest)
 		r.singular(top, by, prev, q)
 	}

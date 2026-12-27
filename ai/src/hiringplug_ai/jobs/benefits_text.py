@@ -65,23 +65,43 @@ class Source:
     notes: list[str] = field(default_factory=list)
 
 
-def source_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Limits) -> Source:
+@dataclass(frozen=True)
+class Plain:
+    """A paste's or a file's text as it is, or why there is none; pictured: read from a picture or a scan;
+    scanned: a PDF's pages that were; refused: the file is not to be read at all (too long, damaged)."""
+
+    text: str = ""
+    error: str | None = None
+    pictured: bool = False
+    warnings: list[str] = field(default_factory=list)
+    scanned: tuple[int, ...] = ()
+    refused: bool = False
+
+
+def plain_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Limits) -> Plain:
     if content_type == "text/plain":
         text = clean_text(
             as_cells(data.decode("utf-8", errors="replace").translate(_SIGNS))
         )  # a pasted table kept a table
-        return Source(text, notes=astray(text)) if text.strip() else Source(error=NO_TEXT)
+        return Plain(text) if text.strip() else Plain(error=NO_TEXT)
     result = extract(data, ocr=ocr, limits=limits, grid=True)  # a table: a row a line, its cells apart
     if result.status != "extracted":
-        return Source(error=result.error or NO_TEXT)
+        return Plain(error=result.error or NO_TEXT, scanned=result.scanned, refused=result.refused)
     text = _RUPEE.sub("\u20b9", (result.text or "").translate(_SIGNS))
     pictured = _OCR in result.extractor
     if not text.strip() or (pictured and len(_WORD.findall(text)) < WORDS_LEAST):
-        return Source(error=NO_TEXT)
-    apart = content_type.startswith("image/") and _scattered(text)
-    notes = [SCATTERED if apart else FROM_PICTURE] if pictured else []
-    notes += astray(text)
-    return Source(text, notes=notes + [w for w in result.warnings if not _LITTLE.match(w)])
+        return Plain(error=NO_TEXT, scanned=result.scanned)
+    warnings = [w for w in result.warnings if not _LITTLE.match(w)]
+    return Plain(text, pictured=pictured, warnings=warnings, scanned=result.scanned)
+
+
+def source_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Limits) -> Source:
+    plain = plain_of(content_type, data, ocr, limits)
+    if plain.error is not None:
+        return Source(error=plain.error)
+    apart = content_type.startswith("image/") and _scattered(plain.text)
+    notes = [SCATTERED if apart else FROM_PICTURE] if plain.pictured else []
+    return Source(plain.text, notes=[*notes, *astray(plain.text), *plain.warnings])
 
 
 def _scattered(text: str) -> bool:
@@ -120,7 +140,7 @@ def _heading(lines: list[str], at: int) -> list[str]:
     return [lines[top]] if top < at else []
 
 
-def _split(text: str, size: int) -> list[str]:
+def split_text(text: str, size: int) -> list[str]:
     """The text in pieces of at most about size characters, cut where it reads on least."""
     lines = _lines(text)
     joints = _joints(lines)
@@ -150,7 +170,7 @@ def in_parts(text: str) -> tuple[list[str], list[str]]:
     long file was left out: the pieces that say least about benefits."""
     notes: list[str] = []
     if len(text) > MAX_CHARS:
-        pieces = _split(text, _BLOCK)
+        pieces = split_text(text, _BLOCK)
         room = MAX_CHARS - PART_CHARS // 2  # cut at good places, so parts are not always full
         kept: set[int] = set()
         for i in sorted(range(len(pieces)), key=lambda i: (-_telling(pieces[i]), i)):
@@ -162,4 +182,4 @@ def in_parts(text: str) -> tuple[list[str], list[str]]:
     if len(text) <= PART_CHARS + PART_CHARS // 4:
         return [text], notes
     count = -(-len(text) // PART_CHARS)
-    return _split(text, max(-(-len(text) // count) + _BLOCK, PART_CHARS)), notes
+    return split_text(text, max(-(-len(text) // count) + _BLOCK, PART_CHARS)), notes

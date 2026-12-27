@@ -18,6 +18,8 @@ type IndustryCatalogue interface {
 	SaveIn(context.Context, pgx.Tx, string, string, *classification.Selections, *string) (classification.Selections, error)
 	// ChoicesIn is the catalogue's version and its industries and subindustries in use (not retired).
 	ChoicesIn(context.Context, pgx.Tx) (int, []IndustryChoice, error)
+	// NamedIn is the catalogue's version and the industry in use that another list's words name ("": none).
+	NamedIn(ctx context.Context, tx pgx.Tx, words string) (int, string, error)
 }
 
 // UseIndustries wires the catalogue.

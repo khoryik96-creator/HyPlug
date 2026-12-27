@@ -19,10 +19,85 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.266.0
+## 1.276.0
 
 - When many calls end at the same time, nobody's notes wait behind a colleague's any more: the AI starts on each call at once, and so it does on its summary, on Bola's answers and on the emails it writes for you.
 - If HyPlug updates while your call is being sorted, or while a note or email you said aloud is being tidied, it now finishes by itself and you stay signed in. Longer notes can be saved too: a screening call's may hold 30,000 characters (10,000 before).
+
+## 1.275.1
+
+- Possible candidates: the reasons beside a ~ score are right more often. Excel is no longer seen in “excellent”, IT audit in any audit, nor .NET in “net profit”. HTML/CSS, payable/receivable and certified (for certification) are now recognised, and “SAP or Oracle” takes only one of them.
+- Benefits and job facts in an ad (EPF, medical card, Full-time) no longer count as requirements, and a long ad's requirements are listed from all of it. This takes effect by itself within a few hours of the update.
+
+## 1.275.0
+
+- Possible candidates: the first time the AI reads a job, it now also lists what the job really asks for, such as month-end closing, SAP FICO or ACCA. Every CV is then compared with that list at no AI cost, so the order is closer to the AI's own.
+- The list shows above the ~ scores under a job's Possible candidates, and the reasons say which of it a CV names. A job the AI has read before gets its list the next time the AI reads someone for it.
+
+## 1.274.0
+
+- Possible candidates now go by the whole job description: every line of it is compared with each CV, not only the first twelve, down to a single ACCA or SAP. The reasons beside a ~ score name the job's own lines, such as one the CV says little on.
+- Once the AI has read a few people for a job, others like the good ones now keep their place in the list. All this takes effect by itself within a few hours of the update.
+
+## 1.273.0
+- Possible candidates now remember what the AI said about a person on other jobs, and what it has just read for this job counts at once, so the order is closer to the AI's own. It learns every night, still at no AI cost.
+- People the usual search leaves out, such as someone with an unusual job title, are listed too when the AI would likely score them a fit. Look at the ~ scores under a job's Possible candidates.
+
+## 1.272.1
+
+- Terms of business read more surely: fee tables in thousands, pictures beside scanned pages and cropped pages come in right, a second fee keeps its own guarantee and payment time, and Check these says so when there is more than it lists.
+- Possible candidates: the reasons beside a likely score are always true of the person, and Bola still tells you of every strong new match. JobAdder import: a company's file names show only to people who may read documents.
+
+## 1.272.0
+
+- Possible candidates now learn from the AI's scores and its reasons (never from your team's decisions): people the AI has not read yet show a likely score, like ~72, with why, and come in that order. It costs no AI use.
+- It starts once the AI has given 100 scores on 8 jobs, and only while it beats the usual order. Owners see how good it is in Settings › AI provider.
+
+## 1.271.2
+
+- Terms of business are read from many more layouts: fee tables in scans, pictures and old Word files, small print in columns, monthly salaries, RM'000 and other countries' figures. "Above RM240,000" now fills in right.
+- Check these now also tells you of a second fee for the same salary (kept in the remarks), salaries with no rate, a guarantee taken from a refund scale, and fees charged slice by slice, which the form cannot hold as they are.
+
+## 1.271.1
+
+- JobAdder import: Make live now says exactly what goes into HyPlug, and why any you ticked would stay. Client tags are stricter: former clients, "Signed terms? No" and files such as an NDA or a lease no longer make a Signed client.
+- Find LinkedIn pages: one that could not be saved can be saved again, and a page a colleague chose meanwhile is kept. Before Make live, look once more at the categories under Companies in the Waiting list.
+
+## 1.271.0
+
+- JobAdder import: tick only the companies, contacts or jobs you want and make just those live. Companies bring their files and are tagged Signed or VIP client. In Settings › JobAdder import, press Import again once for the files.
+- Find LinkedIn pages looks up companies without one and suggests theirs. Check each and Save: industry, size, website and place are filled in too.
+
+## 1.270.1
+
+- Bola beside a CV gives a long part back whole, uses your call notes when you ask, and finds clients such as "GHL Payment Services". "Yes, the terms" now reads them at once, into the company you said.
+- Fixed: a terms form a colleague saved first can be opened again on theirs, and starter email templates an admin deleted stay deleted.
+
+## 1.270.0
+- Terms of business fill themselves in: drop the signed terms on the company's page, or give them to Bola. It reads the rates, guarantee, payment days and signing date into the form, each one marked, for you to check and save.
+- Not sure of something, it says so under Check these. Try it with one of your own agreements and compare the figures.
+
+## 1.269.0
+- Email templates: you see your own and the company's, no longer your colleagues'. Save one while writing an email and it is yours alone.
+- Admins make company templates in Settings › Email templates, for everyone or only for themselves. Check there that the templates you share are under Company templates.
+
+## 1.268.0
+- Bola does more. Say "dance". Ask it for help from its own tab while you edit a formatted CV. And ask "how do I…" for 70 more things: three ways to source, uploading benefits, industry tags, making calls, update calls, reference checks and more.
+- Jobs have a Rejected button beside each candidate, with Undo. The AI assistant tab is gone: with a candidate or a job open, Bola has Catch me up and Gaps and red flags.
+
+## 1.267.0
+- Bola shows 36 more how-tos: filter, AI search, import from LinkedIn or a spreadsheet, edit or compare CVs, offers, interview feedback, booking links, who owns what, a job's stages, fees and more. Ask "how do I…".
+- Fixed: with the Add job, Add company or Add contact form already open, Bola could press its button for you. Bola also stops at once now, waits for slow pages and manages better on a phone. If no tutorial quite fits, the AI answers.
+
+## 1.266.0
+
+- Ask Bola "how do I blind a CV?", "how do I send an email?" or "where is the audit log?" and it shows you: the ball flies over the page, sparkles behind it, to each button in turn. Say "show me around" for a tour.
+- Bola opens pages, tabs and forms for you, but never presses Send, Save, Delete or Format: those stay yours. It works without the AI, and Escape stops it.
+
+## 1.265.0
+
+- Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A, a third time for newest first). Both are remembered.
+- Rejecting or withdrawing a candidate in a job's pipeline no longer needs a reason: pick one only when you want to.
 
 ## 1.264.0
 

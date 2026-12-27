@@ -580,7 +580,12 @@ by reference (C1, C2...), each with a profile line and their CV's text cut to
 the responsibilities, requirements, tech stack and nice-to-haves (not the
 company, benefits or culture) and to rate every candidate 0-100 with at most
 4 reasons and 4 gaps, plus sourcing notes, must-haves, nice-to-haves and a
-boolean for the job; "strict" caps a candidate missing a must-have at 50. It
+boolean for the job; "strict" caps a candidate missing a must-have at 50.
+An automatic check of a job asks for no notes (`lean`). Until an answer about
+this version of the job's text has brought them, it is also asked for the job's
+key requirements (`listKeyRequirements`, 1.275.0): 8 to 12 things a CV shows
+that tell a fit apart, a few words each, which HyPlug compares every CV with
+from then on without the AI (features.md, "The job's key requirements"). It
 reads the answer into the contract's shape (unknown references skipped,
 fits held to 0-100, a missing verdict taken from the fit). Go checks every
 reference against who it sent before saving (`talent.ranked`).
@@ -613,7 +618,7 @@ keeps its CV text's fingerprint too (`job_match.cv_hash`, 1.183.0): a CV read
 again with the same text is not scored again while the last score was made
 from the same job text. Possible
 candidates for a job are found by meaning (below; `matching/suggest_meaning.go`
-reads the job's title and the needs its description lists, without salary),
+reads the job's title and every line its description lists, without salary),
 with the job's distinctive words in CVs (`cv_search`, kept by a trigger)
 counted too; the model then explains the ones a recruiter scores.
 
@@ -926,6 +931,11 @@ families a recruiter also looks at for each (sent with the search's reading):
 the Go meaning module counts a candidate whose best title is in any other
 family three quarters. CV passages (`meaning/passages.py`) leave out contact
 lines, headings and the opening name lines.
+
+A job is read as its title and the needs its description lists (up to 40,
+`passages.needs`: not its benefits, nor facts such as "Full-time"); a list
+(`eachLine`: a job's key requirements) line by line as it is written, each as
+what is searched for, and nothing else about it.
 
 A candidate is read as: each title's field (its family's work plus its own
 words), each title with its work, the newest CV's passages, and the whole

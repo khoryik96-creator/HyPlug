@@ -5,6 +5,9 @@
 import type { Schemas } from "../../api/client";
 
 export type Reading = Schemas["CompanyBenefitsReading"];
+/** What of a client's Bola reads: its benefits, or its terms of business (1.270.0). */
+export type Kind = "benefits" | "terms";
+export const KIND_NAME: Record<Kind, string> = { benefits: "benefits", terms: "terms of business" };
 
 /** The most pasted text Bola reads at once (the server's limit too). */
 export const PASTE_MAX = 60000;

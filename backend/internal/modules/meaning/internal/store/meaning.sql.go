@@ -135,7 +135,8 @@ SELECT tenant_id, chain, cursor_id, passes, due_at, ran_at, model, unavailable_u
 
 // meaning module: what the meaning model read of candidates and searches,
 // and the comparisons. Vectors come in as text ('[0.1,0.2,...]') and are
-// compared here; Go never reads them back.
+// compared here; Go reads back only those of a job and of the people the AI
+// scored for it (Vectors), to learn how alike they are.
 // The company's read-through (a plain read: searches never wait on it).
 func (q *Queries) GetSweep(ctx context.Context) (MeaningSweep, error) {
 	row := q.db.QueryRow(ctx, getSweep)
@@ -206,8 +207,8 @@ func (q *Queries) InsertPassages(ctx context.Context, arg InsertPassagesParams) 
 }
 
 const insertQuery = `-- name: InsertQuery :one
-INSERT INTO meaning_query (tenant_id, text_hash, title, body, status)
-VALUES (app_current_tenant(), $1, $2, $3, 'reading')
+INSERT INTO meaning_query (tenant_id, text_hash, title, body, each_line, status)
+VALUES (app_current_tenant(), $1, $2, $3, $4, 'reading')
 ON CONFLICT (tenant_id, text_hash) DO UPDATE SET used_at = now()
 RETURNING id, status, created_at
 `
@@ -216,6 +217,7 @@ type InsertQueryParams struct {
 	TextHash string
 	Title    *string
 	Body     string
+	EachLine bool
 }
 
 type InsertQueryRow struct {
@@ -225,7 +227,12 @@ type InsertQueryRow struct {
 }
 
 func (q *Queries) InsertQuery(ctx context.Context, arg InsertQueryParams) (InsertQueryRow, error) {
-	row := q.db.QueryRow(ctx, insertQuery, arg.TextHash, arg.Title, arg.Body)
+	row := q.db.QueryRow(ctx, insertQuery,
+		arg.TextHash,
+		arg.Title,
+		arg.Body,
+		arg.EachLine,
+	)
 	var i InsertQueryRow
 	err := row.Scan(&i.ID, &i.Status, &i.CreatedAt)
 	return i, err
@@ -478,6 +485,31 @@ func (q *Queries) NeedScores(ctx context.Context, arg NeedScoresParams) ([]NeedS
 	return items, nil
 }
 
+const needsOf = `-- name: NeedsOf :many
+SELECT need FROM meaning_query_need WHERE query_id = $1 ORDER BY ordinal
+`
+
+// What a job's description lists, line by line, as read.
+func (q *Queries) NeedsOf(ctx context.Context, queryID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, needsOf, queryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var need string
+		if err := rows.Scan(&need); err != nil {
+			return nil, err
+		}
+		items = append(items, need)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const passageScores = `-- name: PassageScores :many
 SELECT x.candidate_id::text,
        max(x.whole_sim)::float4 AS whole_sim, max(x.context_sim)::float4 AS context_sim,
@@ -600,6 +632,76 @@ func (q *Queries) ProfileScores(ctx context.Context, arg ProfileScoresParams) ([
 	return items, nil
 }
 
+const profileVectors = `-- name: ProfileVectors :many
+SELECT candidate_id, model, profile::real[] AS profile FROM meaning_candidate
+WHERE candidate_id = ANY($1::text[]) AND profile IS NOT NULL
+`
+
+type ProfileVectorsRow struct {
+	CandidateID string
+	Model       string
+	Profile     []float32
+}
+
+// ... and these candidates.
+func (q *Queries) ProfileVectors(ctx context.Context, candidateIds []string) ([]ProfileVectorsRow, error) {
+	rows, err := q.db.Query(ctx, profileVectors, candidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfileVectorsRow
+	for rows.Next() {
+		var i ProfileVectorsRow
+		if err := rows.Scan(&i.CandidateID, &i.Model, &i.Profile); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const profilesAlong = `-- name: ProfilesAlong :many
+SELECT m.candidate_id::text, m.model, inner_product(m.profile, d.towards)::float4 AS along
+FROM meaning_candidate m, (SELECT $1::text::vector AS towards) d
+WHERE m.candidate_id = ANY($2::text[]) AND m.profile IS NOT NULL
+`
+
+type ProfilesAlongParams struct {
+	Direction    string
+	CandidateIds []string
+}
+
+type ProfilesAlongRow struct {
+	MCandidateID string
+	Model        string
+	Along        float32
+}
+
+// How far these candidates lie along a direction among the numbers of the model.
+func (q *Queries) ProfilesAlong(ctx context.Context, arg ProfilesAlongParams) ([]ProfilesAlongRow, error) {
+	rows, err := q.db.Query(ctx, profilesAlong, arg.Direction, arg.CandidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfilesAlongRow
+	for rows.Next() {
+		var i ProfilesAlongRow
+		if err := rows.Scan(&i.MCandidateID, &i.Model, &i.Along); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const queryByHash = `-- name: QueryByHash :one
 SELECT id, status, level, describes, exact, understood, created_at, read_at, rereads, (role IS NOT NULL)::boolean AS has_role,
        (context IS NOT NULL)::boolean AS has_context,
@@ -644,19 +746,32 @@ func (q *Queries) QueryByHash(ctx context.Context, textHash string) (QueryByHash
 }
 
 const queryText = `-- name: QueryText :one
-SELECT title, body FROM meaning_query WHERE id = $1
+SELECT title, body, each_line FROM meaning_query WHERE id = $1
 `
 
 type QueryTextRow struct {
-	Title *string
-	Body  string
+	Title    *string
+	Body     string
+	EachLine bool
 }
 
 func (q *Queries) QueryText(ctx context.Context, id string) (QueryTextRow, error) {
 	row := q.db.QueryRow(ctx, queryText, id)
 	var i QueryTextRow
-	err := row.Scan(&i.Title, &i.Body)
+	err := row.Scan(&i.Title, &i.Body, &i.EachLine)
 	return i, err
+}
+
+const queryWhole = `-- name: QueryWhole :one
+SELECT coalesce(whole::real[], '{}')::real[] AS whole FROM meaning_query WHERE id = $1
+`
+
+// How the model reads a job (or a search) as a whole.
+func (q *Queries) QueryWhole(ctx context.Context, id string) ([]float32, error) {
+	row := q.db.QueryRow(ctx, queryWhole, id)
+	var whole []float32
+	err := row.Scan(&whole)
+	return whole, err
 }
 
 const readOf = `-- name: ReadOf :many
@@ -942,9 +1057,11 @@ func (q *Queries) SweepRan(ctx context.Context, arg SweepRanParams) error {
 }
 
 const touchQuery = `-- name: TouchQuery :exec
-UPDATE meaning_query SET used_at = now() WHERE id = $1 AND used_at < now() - interval '1 hour'
+UPDATE meaning_query SET used_at = now() WHERE id = (
+  SELECT q.id FROM meaning_query q WHERE q.id = $1 AND q.used_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED)
 `
 
+// Used now (kept 90 days from its last use). Never waits: whoever has the row at this moment is using it too.
 func (q *Queries) TouchQuery(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, touchQuery, id)
 	return err

@@ -1,7 +1,7 @@
 package companies
 
 // Documents kept with a client's terms of business or benefits (the signed
-// terms, a benefits brochure): their files in blob storage, deleted only by
+// terms, a benefits brochure), or beside them (other, 1.271.0): their files in blob storage, deleted only by
 // those given companies.documents:delete.
 
 import (
@@ -32,7 +32,7 @@ type Document struct {
 }
 
 // Sections a document is kept in.
-var documentSections = map[string]bool{"terms": true, "benefits": true}
+var documentSections = map[string]bool{"terms": true, "benefits": true, "other": true}
 
 // Documents lists a client's documents, oldest first.
 func (s *Service) Documents(ctx context.Context, p authz.Principal, companyID string) ([]Document, error) {
@@ -72,7 +72,7 @@ func (s *Service) Documents(ctx context.Context, p authz.Principal, companyID st
 // is told from its bytes, never from its name.
 func (s *Service) AddDocument(ctx context.Context, p authz.Principal, companyID, section, fileName string, data []byte) (Document, error) {
 	if !documentSections[section] {
-		return Document{}, apperr.Validation(apperr.FieldErrors{{Field: "section", Message: "terms or benefits"}})
+		return Document{}, apperr.Validation(apperr.FieldErrors{{Field: "section", Message: "terms, benefits or other"}})
 	}
 	if len(data) == 0 {
 		return Document{}, apperr.Validation(apperr.FieldErrors{{Field: "file", Message: "is required and must not be empty"}})

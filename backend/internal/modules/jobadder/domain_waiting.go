@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/country"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
@@ -32,6 +33,9 @@ type Waiting struct {
 	SetBy, SetByName                                                  *string
 	SetAt                                                             *time.Time // left out of Make live, by whom and when (nil: waiting)
 	InHyPlug                                                          *InPlace   // the company or contact there already that Make live uses as it is
+	LinkedinURL, Category                                             *string    // a company's page, and its category in HyPlug (a key)
+	Files                                                             []WaitingFile
+	company                                                           Company
 
 	// The records it names, to read their names from when it does not give
 	// them, and whether it can go live without them.
@@ -47,10 +51,14 @@ func ReadWaiting(entity, jobadderID string, record []byte) Waiting {
 	case "companies":
 		c := ReadCompany(record)
 		w.Name, w.Website, w.Phone, w.Date = orID(c.Name, jobadderID), c.Website, c.Phone, c.CreatedAt
-		w.Industry = firstNamed(o, "industry", "industries", "category", "sector")
-		w.Location = place(object(o["primaryAddress"]))
+		w.company, w.LinkedinURL = c, c.LinkedinURL
+		w.Industry, w.Location = c.Industry, place(object(o["primaryAddress"]))
 		if w.Location == nil {
 			w.Location = place(object(o["address"]))
+		}
+		if chosen := object(o[hyplugMember]); chosen["city"] != nil || chosen["country"] != nil {
+			w.Location = opt(strings.Join(slices.DeleteFunc([]string{ptr(c.City), country.Name(ptr(c.Country))},
+				func(s string) bool { return s == "" }), ", "))
 		}
 		w.Status = named(o, "status")
 	case "contacts":

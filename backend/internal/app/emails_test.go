@@ -51,12 +51,10 @@ func TestEmailTemplatesAndDrafts(t *testing.T) {
 	t.Run("templates are checked and changed with a version", func(t *testing.T) {
 		res := a.request(http.MethodPost, "/v1/email-templates", recruiter.Token, map[string]any{"name": "Offer", "subject": "Your salary: {{candidate.salary}}", "body": "x"})
 		assert.Equal(t, []string{"subject"}, fieldNames(t, res.Error()), "only known placeholders")
-		res = a.request(http.MethodPost, "/v1/email-templates", recruiter.Token, map[string]any{"name": "interview INVITATION", "subject": "x", "body": "x"})
+		res = a.request(http.MethodPost, "/v1/email-templates", admin.Token, map[string]any{"name": "interview INVITATION", "subject": "x", "body": "x", "shared": true})
 		assert.Equal(t, []string{"name"}, fieldNames(t, res.Error()), "names are unique")
-		assert.Equal(t, http.StatusCreated, a.request(http.MethodPost, "/v1/email-templates", sourcer.Token, map[string]any{"name": "Mine", "subject": "x", "body": "x"}).Status,
-			"anyone who writes emails may add a template")
 
-		res = a.request(http.MethodPost, "/v1/email-templates", recruiter.Token, map[string]any{"name": " Follow  up ", "subject": "Following up on {{job.title}}", "body": "Hi {{candidate.firstName}}"})
+		res = a.request(http.MethodPost, "/v1/email-templates", admin.Token, map[string]any{"name": " Follow  up ", "subject": "Following up on {{job.title}}", "body": "Hi {{candidate.firstName}}", "shared": true})
 		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 		var created api.EmailTemplate
 		res.JSON(&created)

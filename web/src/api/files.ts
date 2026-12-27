@@ -196,17 +196,27 @@ export async function recordReferenceFile(candidateId: string, file: File, field
   return await res.json() as Schemas["Note"];
 }
 
-/** Bola reads a client's benefits (1.249.0): pasted text or a dropped file; ask for the reading until done or failed. */
-export async function readCompanyBenefits(companyId: string, what: { text: string } | { file: File }): Promise<Schemas["CompanyBenefitsReading"]> {
+/** What is given to Bola to read for a company: pasted text or a file. */
+export type ToRead = { text: string } | { file: File };
+
+async function readFor(companyId: string, of: "benefits" | "terms", what: ToRead): Promise<unknown> {
   const body = new FormData();
   if ("text" in what) body.append("text", what.text);
   else body.append("file", what.file, what.file.name);
-  const res = await fetch(`/v1/companies/${encodeURIComponent(companyId)}/benefits/readings`, {
+  const res = await fetch(`/v1/companies/${encodeURIComponent(companyId)}/${of}/readings`, {
     method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` },
   });
   if (!res.ok) await throwFor(res);
-  return await res.json() as Schemas["CompanyBenefitsReading"];
+  return await res.json();
 }
+
+/** Bola reads a client's benefits (1.249.0): pasted text or a dropped file; ask for the reading until done or failed. */
+export const readCompanyBenefits = async (companyId: string, what: ToRead) =>
+  await readFor(companyId, "benefits", what) as Schemas["CompanyBenefitsReading"];
+
+/** Bola reads a client's terms of business the same way (1.270.0). */
+export const readCompanyTerms = async (companyId: string, what: ToRead) =>
+  await readFor(companyId, "terms", what) as Schemas["CompanyTermsReading"];
 
 /** Keeps a file with a client's terms or benefits (its documents). */
 export async function keepCompanyDocument(companyId: string, section: Schemas["CompanyDocumentSection"], file: File): Promise<void> {

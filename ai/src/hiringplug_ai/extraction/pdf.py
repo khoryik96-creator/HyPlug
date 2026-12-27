@@ -26,6 +26,7 @@ from typing import Any
 from .columns import page_text
 from .limits import DocumentRejectedError, Limits
 from .links import ordered, page_links
+from .many_columns import columns_text
 from .ocr import TOOK_TOO_LONG, OcrEngine, OcrPages
 from .pdf_grid import grid_page_text
 from .result import Extraction
@@ -56,7 +57,7 @@ def extract_pdf(data: bytes, limits: Limits, ocr: OcrEngine | None, *, grid: boo
         pages = []
         urls: list[str] = []
         for page in pdf.pages:
-            text = grid_page_text(page, page_text) if grid else page_text(page)
+            text = grid_page_text(page, columns_text) if grid else page_text(page)
             pages.append(_Page(text=text, ocr_reason=page_ocr_reason(page, text)))
             urls += page_links(page)
     return dataclasses.replace(_read(pages, data, limits, ocr, grid=grid), links=ordered(urls))
@@ -84,6 +85,7 @@ def _read(
         else ocr.read_pdf_pages(data, routed, limits)
     )
     text = clean_text(merge_pages(pages, result.texts))
+    scanned = tuple(n for n in routed if _as_picture(pages[n - 1], result.texts.get(n, "")))
     unread = unread_pages(pages, result, routed)
     extractor = f"{extractor}+{ocr.name}"
     if not text:
@@ -96,6 +98,7 @@ def _read(
             if result.slow
             else "OCR could not read this document. It may be blank, too low-quality or rotated; "
             "try a clearer copy or a text-based PDF or Word file.",
+            scanned=scanned,
         )
     warnings = []
     if unread:
@@ -103,7 +106,7 @@ def _read(
             f"OCR could not read {_pages_label(unread)}. Text from the other pages was kept, "
             "but this document may be incomplete; review it or upload a clearer copy."
         )
-    return Extraction("extracted", text, len(pages), extractor, warnings)
+    return Extraction("extracted", text, len(pages), extractor, warnings, scanned=scanned)
 
 
 def _without_ocr(pages: list[_Page], routed: list[int], extractor: str) -> Extraction:
@@ -188,6 +191,12 @@ def choose_page_text(page: _Page, ocr_text: str) -> str:
         return ocr_text
     exact_letters, ocr_letters = letter_count(exact), letter_count(ocr_text)
     return ocr_text if ocr_letters >= max(exact_letters + 10, int(exact_letters * 1.5)) else exact
+
+
+def _as_picture(page: _Page, ocr_text: str) -> bool:
+    """Whether a page OCR looked at is what OCR made of it, not its own text."""
+    exact = page.text.strip()
+    return not exact or choose_page_text(page, ocr_text) != exact
 
 
 def merge_pages(pages: list[_Page], ocr_texts: dict[int, str]) -> str:

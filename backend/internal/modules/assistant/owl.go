@@ -172,6 +172,15 @@ func checkChat(q Question, errs *apperr.FieldErrors) {
 	case q.Document != "" && q.OnPage == "":
 		errs.Add("documentId", "only with candidateId: a CV of that candidate")
 	}
+	switch {
+	case q.Editing == "":
+	case q.SubjectType != SubjectChat:
+		errs.Add("editingCvId", "only for a chat (subjectType chat)")
+	case q.OnPage == "":
+		errs.Add("editingCvId", "only with candidateId: whose CV is open in the editor")
+	case q.Page != nil || q.Dropped || q.Document != "":
+		errs.Add("editingCvId", "never with page, dropped or documentId: the CV open in the editor is what is read")
+	}
 }
 
 func deref(s *string) string {

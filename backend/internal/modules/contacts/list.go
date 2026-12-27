@@ -35,6 +35,10 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 	if similar {
 		cursor = nil // ordered by likeness, not by id: one page
 	}
+	sort, offset := sortedBy(f.Sort, f.Offset, similar)
+	if sort != "" {
+		cursor = nil // a sorted list pages by position
+	}
 	inIDs, err := s.folderItems.IDs(ctx, tx, p, f.Folder)
 	if err != nil {
 		return page, err
@@ -47,7 +51,7 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 	rows, err := store.New(tx).ListContacts(ctx, store.ListContactsParams{
 		Cursor: cursor, CompanyID: f.CompanyID, Query: f.Query, Tsquery: tsquery, Status: f.Status, Role: f.Role, RoleNotSet: f.Role == nil && f.RoleNotSet, InIds: inIDs, UntouchedSince: untouchedSince,
 		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
-		SimilarNames: similar, RowLimit: int32(limit + 1), //nolint:gosec // limit is 1..100 per the contract
+		SimilarNames: similar, Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..10,000,000 and limit 1..100 per the contract
 	})
 	if err != nil {
 		return page, err
@@ -57,8 +61,13 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 	}
 	if len(rows) > limit {
 		rows = rows[:limit]
-		last := rows[len(rows)-1].ID
-		page.NextCursor = &last
+		if sort != "" {
+			next := offset + limit
+			page.NextOffset = &next
+		} else {
+			last := rows[len(rows)-1].ID
+			page.NextCursor = &last
+		}
 	}
 	ids := make([]string, len(rows))
 	owners := make([]*string, len(rows))
@@ -93,4 +102,13 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 		}
 	}
 	return page, nil
+}
+
+// sortedBy is the column a list is sorted by and where its page starts: none (newest first, by cursor) for
+// newest, or when names are matched by likeness (closest first).
+func sortedBy(sort string, offset int, similar bool) (string, int) {
+	if sort == "" || sort == "newest" || similar {
+		return "", 0
+	}
+	return sort, max(offset, 0)
 }

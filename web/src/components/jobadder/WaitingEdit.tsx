@@ -7,14 +7,18 @@ import { type InputHTMLAttributes, type ReactElement, useEffect, useRef, useStat
 
 import { api, unwrap } from "../../api/client";
 import { phoneBox, phonesRead } from "../../phonePlus";
+import { CountryOptions, useFavourites } from "../favourites";
 import { Field } from "../Field";
 import { fieldErrors, FormInvalid } from "../forms";
 import { SaveError } from "../SaveError";
 import { SearchPicker } from "../SearchPicker";
+import { useCategories } from "./companyCategories";
 import {
-  type Box, differs, editOf, FIELD_LABEL, type FieldIn, type FieldName, type Form, inWordsOf, isDay, isPicked, NO_CONTACT, openForm, optionsOf, sentBox,
+  type Box, differs, editOf, FIELD_LABEL, type FieldIn, type FieldName, type Form, inWordsOf, isDay, isPicked, NO_CONTACT, openForm, optionsOf, ROWS, sentBox,
   unchosen, type WaitingRecord, withCompany,
 } from "./waitingForm";
+import { fillFrom, type Laid, withoutLaid } from "./waitingLinkedin";
+import { WaitingLinkedinPage } from "./WaitingLinkedinPage";
 import { ONE, reread, RUN_GOING, waitingKey } from "./waitingQuery";
 
 const WHERE = { waiting: "waiting", hyplug: "in HyPlug" };
@@ -58,16 +62,34 @@ export function WaitingEdit({ record, running, onDirty, onSaved, onCancel, onReo
     onSettled: (_, error) => { void reread(client, error); },
   });
   const errors = fieldErrors(save.error);
+  const categories = useCategories(form.category?.text);
+  const favourites = useFavourites();
+  // What the LinkedIn page put in here filled in goes with it when another is put in, or none.
+  const laid = useRef<Laid>({});
+  const setPage = (url: string) => {
+    const was = laid.current;
+    laid.current = {};
+    setForm((f) => ({ ...withoutLaid(f, was), linkedinUrl: typed(url) }));
+  };
   const put = (field: FieldName, box: Box) => { setForm((f) => (field === "company" ? withCompany(fields, f, box) : { ...f, [field]: box })); };
 
   const control = (f: FieldIn, b: Box): ReactElement<{ id?: string }> => {
-    const options = optionsOf(entity, f.field);
+    const options = optionsOf(entity, f.field, categories);
+    if (f.field === "country") {
+      return (
+        <select value={b.text} onChange={(e) => { put(f.field, typed(e.target.value)); }}>
+          <option value="">—</option>
+          <CountryOptions fav={favourites.of("country")} keep={b.text || null} />
+        </select>
+      );
+    }
     if (options) {
       return <select value={b.text} onChange={(e) => { put(f.field, typed(e.target.value)); }}>{options.map(([k, word]) => <option key={k} value={k}>{word}</option>)}</select>;
     }
     if (isPicked(f.field)) return <ChoicePicker field={f.field} box={b} company={form.company?.pick?.id ?? ""} onChange={(box) => { put(f.field, box); }} />;
     const set = (text: string) => { put(f.field, typed(text)); };
-    if (f.field === "description") return <textarea rows={8} value={b.text} onChange={(e) => { set(e.target.value); }} />;
+    const rows = ROWS[f.field];
+    if (rows) return <textarea rows={rows} value={b.text} onChange={(e) => { set(e.target.value); }} />;
     return <input value={b.text} onChange={(e) => { set(e.target.value); }} {...extras(f, b, set)} />;
   };
 
@@ -81,9 +103,18 @@ export function WaitingEdit({ record, running, onDirty, onSaved, onCancel, onReo
         const b = form[f.field];
         if (!b) return null;
         const label = FIELD_LABEL[f.field];
+        const long = f.field === "description" || f.field === "about";
         return (
-          <div key={f.field} className={f.field === "description" ? "full" : undefined}>
-            {f.locked ? (
+          <div key={f.field} className={ROWS[f.field] || f.field === "linkedinUrl" ? "full" : undefined}>
+            {f.field === "linkedinUrl" ? (
+              <WaitingLinkedinPage name={form.name?.text ?? item.name} value={b.text} error={errors.linkedinUrl} onChange={setPage}
+                onRead={(about) => {
+                  const now = fillFrom(fields, form, about);
+                  laid.current = now.laid;
+                  setForm(now.form);
+                  return now.laid;
+                }} />
+            ) : f.locked ? (
               <div className="field">
                 <span className="field-label">{label}</span>
                 <span className="jobadder-waiting-locked">{f.value ?? "—"}</span>
@@ -91,7 +122,7 @@ export function WaitingEdit({ record, running, onDirty, onSaved, onCancel, onReo
               </div>
             ) : <Field label={f.required ? `${label} *` : label} error={errors[f.field]}>{control(f, b)}</Field>}
             {f.hidesMoney && !f.locked && <small className="muted">An amount of money is not shown.</small>}
-            {differs(f, b) && <Sent label={label} words={inWordsOf(entity, f.field, f.sent, f.sentShown)} long={f.field === "description"} onBack={() => { put(f.field, sentBox(f)); }} />}
+            {differs(f, b) && <Sent label={label} words={inWordsOf(entity, f.field, f.sent, f.sentShown, categories)} long={long} onBack={() => { put(f.field, sentBox(f)); }} />}
           </div>
         );
       })}

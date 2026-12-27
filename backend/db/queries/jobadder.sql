@@ -90,8 +90,8 @@ ON CONFLICT DO NOTHING;
 SELECT id, source_key FROM jobadder_file WHERE source_key = ANY(@source_keys::text[]);
 
 -- name: InsertJobadderFile :one
-INSERT INTO jobadder_file (id, tenant_id, source_key, person_id, note_id, file_name, content_type, size_bytes, sha256, storage_key, meta, import_id)
-VALUES (@id, app_current_tenant(), @source_key, sqlc.narg(person_id), sqlc.narg(note_id), @file_name, @content_type, @size_bytes, @sha256,
+INSERT INTO jobadder_file (id, tenant_id, source_key, person_id, note_id, record_id, file_name, content_type, size_bytes, sha256, storage_key, meta, import_id)
+VALUES (@id, app_current_tenant(), @source_key, sqlc.narg(person_id), sqlc.narg(note_id), sqlc.narg(record_id), @file_name, @content_type, @size_bytes, @sha256,
   @storage_key, sqlc.narg(meta), @import_id)
 RETURNING id;
 

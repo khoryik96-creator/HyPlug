@@ -74,6 +74,15 @@ func (h *HTTP) StartJobadderTransferRun(ctx context.Context, req api.StartJobadd
 			in.Buckets = append(in.Buckets, string(b))
 		}
 	}
+	if c := req.Body.Chosen; c != nil {
+		var fields apperr.FieldErrors
+		if in.Action != "release" || len(in.Buckets) > 0 {
+			fields.Add("chosen", "only a release takes chosen, and without buckets")
+			return nil, fields.Err()
+		}
+		chosen := chosenFromAPI(api.JobadderWaitingChosen{Entity: c.Entity, Ids: c.Ids, Match: c.Match})
+		in.Chosen, in.WithAll = &chosen, c.WithAll != nil && *c.WithAll
+	}
 	run, err := h.svc.StartRun(ctx, authz.MustFromContext(ctx), in)
 	if err != nil {
 		return nil, err
@@ -176,6 +185,7 @@ func runToAPI(r store.JobadderTransferRun) api.JobadderTransferRun {
 	out := api.JobadderTransferRun{Id: r.ID, Action: api.JobadderTransferAction(r.Action), Status: api.JobadderTransferRunStatus(r.Status),
 		Progress: r.Progress, Summary: map[string]any{}, Error: orNull(r.Error), CreatedAt: r.CreatedAt,
 		StartedAt: orNull(r.StartedAt), FinishedAt: orNull(r.FinishedAt)}
+	out.Chosen = nullable.NewNullNullable[int]()
 	if len(r.Summary) > 0 {
 		_ = json.Unmarshal(r.Summary, &out.Summary) // written by this module: always an object
 	}
@@ -185,6 +195,9 @@ func runToAPI(r store.JobadderTransferRun) api.JobadderTransferRun {
 			buckets[i] = api.JobadderContactBucket(b)
 		}
 		out.Buckets = &buckets
+	}
+	if r.Chosen != nil {
+		out.Chosen = nullable.NewNullableWithValue(int(*r.Chosen))
 	}
 	return out
 }

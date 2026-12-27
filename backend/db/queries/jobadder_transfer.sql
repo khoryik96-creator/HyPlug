@@ -62,9 +62,18 @@ WHERE completed_at IS NOT NULL AND created_at < @before::timestamptz
 DELETE FROM jobadder_transfer_file;
 
 -- name: InsertJobadderTransferRun :one
-INSERT INTO jobadder_transfer_run (tenant_id, action, manifest, buckets, started_by)
-VALUES (app_current_tenant(), @action, sqlc.narg(manifest), @buckets, @started_by)
+INSERT INTO jobadder_transfer_run (tenant_id, action, manifest, buckets, chosen, started_by)
+VALUES (app_current_tenant(), @action, sqlc.narg(manifest), @buckets, sqlc.narg(chosen), @started_by)
 RETURNING *;
+
+-- The records a release is to make live (none: everything waiting).
+-- name: ChooseJobadderTransferRunRecords :exec
+INSERT INTO jobadder_transfer_run_record (tenant_id, run_id, record_id)
+SELECT app_current_tenant(), @run_id, r.id FROM unnest(@ids::text[]) AS r (id);
+
+-- A run ended: what it was for is on it (chosen, its summary).
+-- name: DropJobadderTransferRunRecords :exec
+DELETE FROM jobadder_transfer_run_record WHERE run_id = @run_id;
 
 -- name: GetJobadderTransferRun :one
 SELECT * FROM jobadder_transfer_run WHERE id = @id;

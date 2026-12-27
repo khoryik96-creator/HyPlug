@@ -49,9 +49,9 @@ WHERE id = @id AND status = 'queued';
 
 -- AI candidate searches (CV Studio's AI Crawler). A user sees only their own.
 -- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, first_id)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, job_hash, first_id)
 VALUES (app_current_tenant(), app_current_user(), @status, sqlc.narg(jd), sqlc.narg(boolean), @filters, @strict, @considered, @sent,
-        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id), sqlc.narg(first_id))
+        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id), sqlc.narg(job_hash), sqlc.narg(first_id))
 RETURNING *;
 
 -- A search (not one of its next rounds).
@@ -76,6 +76,13 @@ SELECT * FROM talent_search WHERE first_id = @first_id ORDER BY created_at, id;
 SELECT id, status, sent, results, error, created_at, finished_at FROM talent_search
  WHERE job_id = @job_id ORDER BY created_at, id;
 
+-- What the AI listed this version of a job asks for (none: not yet): the
+-- first answer that brought it, for good.
+-- name: JobKeyRequirements :many
+SELECT key_requirements FROM talent_search
+ WHERE job_id = @job_id AND job_hash = @job_hash AND cardinality(key_requirements) > 0
+ ORDER BY finished_at, id LIMIT 1;
+
 -- Those marked not for a job, newest first.
 -- name: JobDismissals :many
 SELECT candidate_id, reason, dismissed_by, created_at FROM job_dismissal WHERE job_id = @job_id ORDER BY created_at DESC;
@@ -95,7 +102,8 @@ SELECT * FROM talent_search WHERE id = @id;
 -- name: FinishTalentSearch :execrows
 UPDATE talent_search
    SET status = @status, results = @results, summary = sqlc.narg(summary), must_haves = @must_haves,
-       nice_to_haves = @nice_to_haves, suggested_boolean = sqlc.narg(suggested_boolean), error = sqlc.narg(error),
+       nice_to_haves = @nice_to_haves, key_requirements = @key_requirements,
+       suggested_boolean = sqlc.narg(suggested_boolean), error = sqlc.narg(error),
        model = sqlc.narg(model), tokens = @tokens, finished_at = now()
  WHERE id = @id AND status = 'queued';
 
@@ -218,3 +226,36 @@ SELECT job_hash FROM match_auto_job WHERE job_id = @job_id;
 -- name: SetAutoJobHash :exec
 INSERT INTO match_auto_job (tenant_id, job_id, job_hash) VALUES (app_current_tenant(), @job_id, @job_hash)
 ON CONFLICT (tenant_id, job_id) DO UPDATE SET job_hash = excluded.job_hash, checked_at = now();
+
+-- What possible candidates learned from the AI's scores (no row: nothing yet).
+-- name: GetLearning :many
+SELECT * FROM match_learning;
+
+-- The jobs with AI scores to learn from, those the AI read last first.
+-- name: JobsWithScores :many
+SELECT job_id::text AS job_id FROM talent_search
+WHERE job_id IS NOT NULL AND status = 'done' AND jsonb_array_length(results) > 0
+GROUP BY talent_search.job_id ORDER BY max(finished_at) DESC, talent_search.job_id LIMIT @row_limit;
+
+-- name: SaveLearning :exec
+INSERT INTO match_learning (tenant_id, active, readings, jobs, agreement, before, off_by, space, learned, learned_at, due_at)
+VALUES (app_current_tenant(), @active, @readings, @jobs, @agreement, @before, @off_by, @space, sqlc.narg(learned), now(), @due_at)
+ON CONFLICT (tenant_id) DO UPDATE SET active = excluded.active, readings = excluded.readings, jobs = excluded.jobs,
+  agreement = excluded.agreement, before = excluded.before, off_by = excluded.off_by, space = excluded.space,
+  learned = excluded.learned, learned_at = excluded.learned_at, waits = 0, due_at = excluded.due_at;
+
+-- Jobs still being read by meaning: tried again soon.
+-- name: WaitToLearn :exec
+INSERT INTO match_learning (tenant_id, waits, due_at) VALUES (app_current_tenant(), 1, @due_at)
+ON CONFLICT (tenant_id) DO UPDATE SET waits = least(match_learning.waits + 1, 100), due_at = excluded.due_at;
+
+-- What the scores of the AI for past jobs said beyond the numbers, all made anew at each learning.
+-- name: JobMemories :many
+SELECT job_id, whole, taste, people, points, above FROM match_memory ORDER BY job_id;
+
+-- name: ForgetJobMemories :exec
+DELETE FROM match_memory;
+
+-- name: SaveJobMemory :exec
+INSERT INTO match_memory (tenant_id, job_id, whole, taste, people, points, above)
+VALUES (app_current_tenant(), @job_id, @whole::real[], @taste::real[], @people::text[], @points::real[], @above::real[]);

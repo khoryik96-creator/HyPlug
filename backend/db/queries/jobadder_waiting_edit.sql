@@ -30,6 +30,7 @@ LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = 
 WHERE r.entity = @entity::text
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
   AND (r.set_aside_at IS NOT NULL) = @set_aside::boolean
+  AND (NOT @narrowed::boolean OR r.id = ANY(@only_ids::text[]))
   AND (@bucket::text = '' OR (@bucket::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = @bucket::text)
   AND (cardinality(@words::text[]) = 0 OR concat_ws(' ', r.list_words,
         (SELECT c.list_words FROM jobadder_record c
@@ -136,6 +137,51 @@ SELECT (SELECT count(*) FROM people)::int AS contacts,
        (SELECT count(*) FROM stay)::int AS jobs,
        (SELECT count(*) FROM waiting w WHERE w.entity = 'placements' AND (w.job_ref IN (SELECT jobadder_id FROM jobless)) IS TRUE)::int AS placements,
        (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM jobless)) IS TRUE)::int AS invoices;
+
+-- These waiting records, and, with_all, all that waits with the companies
+-- and jobs among them (their contacts, jobs and placements): picked says
+-- which were asked for. A contact sorted as moved or dead comes only when
+-- asked for.
+-- name: JobadderWaitingWith :many
+WITH waiting AS MATERIALIZED (
+  SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
+  WHERE (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged')) AND r.set_aside_at IS NULL
+), gone AS MATERIALIZED (
+  SELECT h.record_id AS id FROM jobadder_contact_health h JOIN jobadder_record r ON r.id = h.record_id
+  WHERE @with_all::boolean AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead')
+), picked AS MATERIALIZED (
+  SELECT w.* FROM waiting w WHERE w.id = ANY(@ids::text[])
+), of AS MATERIALIZED (
+  SELECT p.jobadder_id FROM picked p WHERE @with_all::boolean AND p.entity = 'companies'
+), all_jobs AS MATERIALIZED (
+  SELECT w.* FROM waiting w WHERE w.entity = 'jobs' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
+), found AS (
+  SELECT p.id FROM picked p
+  UNION
+  SELECT j.id FROM all_jobs j
+  UNION
+  SELECT w.id FROM waiting w WHERE w.entity = 'contacts' AND w.company_ref IN (SELECT o.jobadder_id FROM of o)
+    AND NOT EXISTS (SELECT 1 FROM gone g WHERE g.id = w.id)
+  UNION
+  SELECT w.id FROM waiting w WHERE w.entity = 'placements' AND (w.company_ref IN (SELECT o.jobadder_id FROM of o)
+    OR w.job_ref IN (SELECT p.jobadder_id FROM picked p WHERE @with_all::boolean AND p.entity = 'jobs' UNION SELECT j.jobadder_id FROM all_jobs j))
+)
+SELECT r.id, r.entity, r.jobadder_id, (r.id = ANY(@ids::text[]))::boolean AS picked
+FROM found f JOIN jobadder_record r ON r.id = f.id ORDER BY r.id;
+
+-- What some records say, as edited (the caller asks for a part at a time).
+-- name: JobadderRecordTexts :many
+SELECT id, coalesce(edited_record, record)::text AS record FROM jobadder_record WHERE id = ANY(@ids::text[]);
+
+-- Of these JobAdder ids of a kind, those waiting: what a record chosen hangs
+-- off, which goes live with it (no contact sorted as moved or dead).
+-- name: JobadderWaitingNamed :many
+SELECT r.id, r.jobadder_id FROM jobadder_record r
+WHERE r.entity = @entity AND r.jobadder_id = ANY(@jobadder_ids::text[]) AND r.set_aside_at IS NULL
+  AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+  AND NOT EXISTS (SELECT 1 FROM jobadder_contact_health h
+    WHERE h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256) AND h.bucket IN ('moved', 'dead'))
+ORDER BY r.id;
 
 -- The companies and jobs left out now: what waits with them stays.
 -- name: JobadderLeftOutWithOthers :many

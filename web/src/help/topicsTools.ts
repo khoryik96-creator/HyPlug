@@ -3,6 +3,7 @@
 // notifications, exports, reports, AI, automations, claims and leads.
 // Summarised from docs/features.md; keep them short and in the screens' words.
 import type { HelpTopic } from "./help";
+import { CLAIMS_TOPIC } from "./topicsClaims";
 import { EXPORTS_TOPIC } from "./topicsExports";
 import { LEADS_TOPIC } from "./topicsLeads";
 
@@ -21,7 +22,8 @@ export const TOOL_TOPICS: HelpTopic[] = [
         points: [
           "Companies › Add company. Find on LinkedIn fills it in with the LinkedIn companion; when LinkedIn is slow or finds nothing, Fill it in by hand takes you to the first empty box. A company added without its LinkedIn page has Find on LinkedIn too, in Edit company: it fills only the empty boxes. \"Fill in from website\" on its page reads its website for the details.",
           "Industries (Add company, or the pencil on its page): press the box and pick from your favourites, press an industry for its subindustries, or type part of a name. With several, press one's name for Make current; × takes it out.",
-          "A company's page has its contacts, jobs, terms of business (fee rates by salary), benefits and documents.",
+          "A company's page has its contacts, jobs, terms of business (fee rates by salary), benefits and documents. Drop the signed terms under Terms of business, or give them to Bola, and the form opens filled in for you to check.",
+          "Columns (the small icon beside Possible duplicates) picks which columns the Companies and Contacts lists show. Press a column's heading, such as Name, Role or Category, to sort the whole list by it; press again for Z to A, and a third time for newest first. Both are remembered in this browser.",
           "In the Companies list, each company's initials are in a circle of its category's colour (Signed client, Prospective client, Unknown…); in Contacts, each contact's in their role's (HR, Hiring manager…).",
           "Each company has an owner: whoever added it, shown under Companies on its page and changeable there by anyone who may edit it (or Nobody).",
           "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates, No owner or Former teammates (someone who has left keeps what they owned until it is given to someone else). It works with every other filter and the export.",
@@ -76,7 +78,8 @@ export const TOOL_TOPICS: HelpTopic[] = [
       {
         heading: "Templates",
         points: [
-          "Settings › Email templates: the agency's templates, with fields, ready in every email window.",
+          "Settings › Email templates holds the company's templates, which everyone sees, and your own, which only you see. Both are ready in every email window, with fields filled in for the person you write to.",
+          "Writing an email? The + beside Template keeps it as your own template. Admins add company templates in Settings, and choose Everyone in the company or Only me.",
           "Outlook Mail (the envelope icon) shows your mailbox inside HyPlug.",
           "In Outlook Mail, Forward opens the draft at once, as in Outlook: choose who it goes to, and cut or change any part of the forwarded email below.",
           "A meeting invitation in Outlook Mail shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline (Add a note sends the organiser a few words). Change response answers again. Answering uses your Outlook calendar: connect it in Calendar with the same Microsoft account.",
@@ -218,13 +221,13 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "ai",
     title: "AI features and the AI provider",
     summary: "The assistant, CV vs job match, AI search and formatted CVs, and how to switch the AI on.",
-    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit possible candidates cv auto check not a fit seniority level",
+    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit possible candidates cv auto check not a fit seniority level learn learning machine likely score",
     links: [{ label: "AI provider", href: "#/ai-provider" }],
     sections: [
       {
         heading: "What the AI does",
         points: [
-          "The AI assistant (a tab on candidate and job pages, and beside a screening call) answers questions about the record, and anything else you ask (a skill, a company, what to ask).",
+          "Bola is the AI assistant: with a candidate or a job open, ask it about them, or anything else (a skill, a company, what to ask). Catch me up and Gaps and red flags are above its box (see Ask Bola).",
           "Answers never say which AI wrote them: the provider is named only in Settings › AI provider.",
           "Each candidate on a job gets a fit score with reasons quoting the job and the CV.",
           "AI search ranks candidates against a JD, and \"Make formatted CV\" lays a CV out in your template.",
@@ -239,6 +242,10 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Under the job's Possible candidates the AI's score and one line on level and job function come first; those it scored under 40 fold away under Not a fit, with its reason.",
           "Strong fits (70 or more) come as match alerts from Bola. Without the AI, someone two or more levels away or in another job function is moved down the list.",
           "Owners choose it in Settings › AI provider (Checking new CVs), with the most checks a day. Each pair is checked once, until the CV or the job changes.",
+          "HyPlug learns from the AI's scores and reasons every night, and remembers what the AI said about each person on other jobs: candidates the AI has not read yet show a likely score (~72, in a dashed circle) with why, and come in that order. It costs no AI use, and learns only from the AI, never from what your team decides.",
+          "The likely score goes by the whole job description, line by line, not only the title, and by the job's key requirements (month-end closing, ACCA). The AI lists those when it first reads the job, and they show above the likely scores. The reasons say which of them the CV names, or a line it says little on.",
+          "What the AI reads for a job reorders the rest of its list at once: those like the ones it praised come next. People the usual search leaves out (an unusual job title, say) are listed too when the AI would likely score them a fit.",
+          "It starts once the AI has given 100 scores on 8 jobs, and only while it beats the usual order. Settings › AI provider says how good it is (Learning from the AI's scores).",
         ],
       },
       {
@@ -277,28 +284,6 @@ export const TOOL_TOPICS: HelpTopic[] = [
       },
     ],
   },
-  {
-    id: "claims",
-    title: "Expense claims",
-    summary: "Claim expenses from receipt photos, and approve your team's claims.",
-    words: "claim claims expense expenses receipt receipts grab mileage parking reimbursement approve",
-    needs: ["claims:create", "claims:approve"],
-    links: [{ label: "Claims", href: "#/claims" }],
-    sections: [
-      {
-        heading: "Claims",
-        points: [
-          "More › Claims: drop receipt photos or PDFs; each becomes a draft claim with the date, total and merchant read from it.",
-          "Check the suggested values (striped until you change them), add the purpose and claim type, then submit.",
-          "Approvers approve or reject with a reason, and mark approved claims paid.",
-        ],
-      },
-      {
-        heading: "Where receipts are kept",
-        needs: ["claims.storage:manage"],
-        points: ["Settings › Claims storage files every submitted receipt in your Google Drive, OneDrive or Dropbox."],
-      },
-    ],
-  },
+  CLAIMS_TOPIC,
   LEADS_TOPIC,
 ];

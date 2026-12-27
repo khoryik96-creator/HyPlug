@@ -20,6 +20,7 @@
 //	sweep.go        reading the company's candidates in the background
 //	rank.go         reading a search or a job, and ranking candidates for it
 //	gather.go       who a search compares: everyone when few enough, else the nearest by the indexes
+//	each.go         how near CVs come to each thing of a list (a job's key requirements)
 //	jobs.go         handlers for the module's jobs on the core queue
 //	http.go         HTTP handlers: contract types <-> service calls
 //	internal/store  generated SQL (db/queries/meaning.sql); private to this module

@@ -5,6 +5,7 @@
 // Pure: unit tested with benefitsMessagesFixtures.ts.
 import { benefitSpans, HEADING, kindsIn, kindsOf, plainForms } from "./benefitsKinds";
 import { PLAIN, wordKind } from "./ordinaryWords";
+import { termsName } from "./termsKinds";
 
 /**
  * What the text is: benefits or not; told: the words ask to put them in
@@ -94,6 +95,9 @@ function somethingElse(t: string): boolean {
   return PERSONAL.some((re) => re.test(t)) || isCv(t);
 }
 
+/** The same of a whole text as pasted. */
+export const isOther = (text: string) => somethingElse(linesOf(text).join("\n"));
+
 // --- What a line is --------------------------------------------------------------
 
 // Lines that name benefits but give none: a job's duty, a person, a question, what someone wants, a leave record.
@@ -149,17 +153,17 @@ function score(items: string[]) {
 
 // --- The words with it -----------------------------------------------------------
 
-const QUESTION = /^\s*(?:hi|hey|hello|bola)?[,\s]*(?:what|how|does|do|did|is|are|can|could|should|would|will|which|who|why|when|where|any|berapa|adakah|ada|apa|bila|kenapa|mengapa|boleh|mana)\b|(?:\?|\bor not)\s*$/i;
-const PUT_IN = /\b(?:parse|put|fill|update|save|add|key(?:ed)?|enter|load|import|upload|record|store|insert|include|input|extract|process|change|replace|edit|masukkan|masuk|isi|isikan|kemaskini|simpan|tambah)\b/i;
+export const QUESTION = /^\s*(?:hi|hey|hello|bola)?[,\s]*(?:what|how|does|do|did|is|are|can|could|should|would|will|which|who|why|when|where|any|berapa|adakah|ada|apa|bila|kenapa|mengapa|boleh|mana)\b|(?:\?|\bor not)\s*$/i;
+export const PUT_IN = /\b(?:parse|put|fill|update|save|add|key(?:ed)?|enter|load|import|upload|record|store|insert|include|input|extract|process|change|replace|edit|masukkan|masuk|isi|isikan|kemaskini|simpan|tambah)\b/i;
 const ATS = /\b(?:ats|hyplug|hy plug|system|sistem)\b/i;
 /** Words that make something else of what is pasted, or put it somewhere else: never a client's benefits to put in. */
-const MAKES_OTHER = /\b(?:job (?:ad|advert|description|post\w*)s?|jd|offer letter|linkedin post|remind(?:er)?|calendar|(?:as a|call|screening|interview) notes?|note for|(?:find|search|source|shortlist|suggest|match)\b.*\b(?:candidates?|people|talents?))\b/i;
+export const MAKES_OTHER = /\b(?:job (?:ad|advert|description|post\w*)s?|jd|offer letter|linkedin post|remind(?:er)?|calendar|(?:as a|call|screening|interview) notes?|note for|(?:find|search|source|shortlist|suggest|match)\b.*\b(?:candidates?|people|talents?))\b/i;
 /** Asking for something else to be done with what is pasted, wherever it is said ("pls draft …", "can you summarise …"). */
-const TASK = /\b(?:remind|find|search|open|show|list down|compar\w+|draft|(?:re)?write|tell|explain\w*|summar(?:ise|ize)|reply|respond|translate|check|highlight|mention|make|discuss|answer|help me (?:with|answer)|add (?:a|one|some|more) \w+)\b|^\s*(?:list|email|whatsapp|message)\b/i;
+export const TASK = /\b(?:remind|find|search|open|show|list down|compar\w+|draft|(?:re)?write|tell|explain\w*|summar(?:ise|ize)|reply|respond|translate|check|highlight|mention|make|discuss|answer|help me (?:with|answer)|add (?:a|one|some|more) \w+)\b|^\s*(?:list|email|whatsapp|message)\b/i;
 /** Words about one person. */
-const ABOUT_ONE = /\b(?:candidates?|cv|resume|her|his|she|he|expect(?:s|ed|ing)?|counter(?:offer)?|negotiat\w*)\b/i;
+export const ABOUT_ONE = /\b(?:candidates?|cv|resume|her|his|she|he|expect(?:s|ed|ing)?|counter(?:offer)?|negotiat\w*)\b/i;
 
-const putsIn = (words: string) => PUT_IN.test(words) || ATS.test(words);
+export const putsIn = (words: string) => PUT_IN.test(words) || ATS.test(words);
 const wordsIn = (t: string) => t.toLowerCase().replace(/[’']s\b/g, "").split(/[^\p{L}'’-]+/u).filter(Boolean);
 /** Words that ask for benefits to be filled in, or only say whose they are ("Northwind perks 2027"): enough by themselves, whatever was pasted. */
 const asksToFill = (w: string) => HEADING.test(w) && !TASK.test(w) && !MAKES_OTHER.test(w)
@@ -236,23 +240,18 @@ export function spotPaste(words: string, text: string, nameOnly = false): Spotte
   return ABOUT_ONE.test(words) || /\bpackage\b/i.test(words) ? NOT : { benefits: true, told: false, ifCompany: true };
 }
 
-let last = { text: "", benefits: false };
-/** What the box says beside a pasted text that waits for Send: a client's benefits need only their company. Asked at every key typed, so the last text's answer is kept. */
-export function pasteHint(text: string, mayChange: boolean): string {
-  if (last.text !== text) last = { text, benefits: spotPaste("", text).benefits };
-  return mayChange && last.benefits ? "looks like benefits: type the company, or just press Send" : "type your question about it, or just press Send";
-}
-
 /** The kinds of file Bola cannot read, by their ending. Any other is tried: HyPlug tells a file by what is in it, whatever it is called. */
 const CANNOT = /\.(?:xls[xmb]?|csv|tsv|ods|numbers|ppt[xm]?|key|odp|odt|rtf|pages|msg|eml|html?|json|xml|zip|rar|7z|mp[34]|m4[av]|mov|avi|wav|ogg|opus|gif|svg|exe)$/i;
 const OTHER_FILE = /\b(?:cv|resume|curriculum|offer|payslip|pay slip|invoice|quotation|jd|job description|shortlist|nric|passport)\b/i;
 /** A text file, whose words can be looked at here. */
 export const isTextFile = (name: string) => /\.(?:txt|text|md)$/i.test(name);
 
-/** A file by its name alone: one Bola cannot read, one that says it is something else, one that says benefits, or no telling. */
-export function spotFile(name: string): "unreadable" | "other" | "benefits" | "unsaid" {
+/** A file by its name alone: one Bola cannot read, one that says it is something else, one that says benefits or terms of business (1.270.0), or no telling. */
+export function spotFile(name: string): "unreadable" | "other" | "benefits" | "terms" | "unsaid" {
   const base = name.replace(/\.[a-z0-9]+$/i, "").replace(/_+/g, " ").normalize("NFD").replace(/\p{M}/gu, ""); // "Résumé" too
   if (CANNOT.test(name)) return "unreadable";
-  if (HEADING.test(base)) return "benefits";
-  return OTHER_FILE.test(base) ? "other" : "unsaid";
+  const terms = termsName(base);
+  if (HEADING.test(base)) return terms === "sure" ? "unsaid" : "benefits"; // "TOB and benefits": either
+  if (terms === "sure") return "terms";
+  return OTHER_FILE.test(base) ? "other" : terms ? "terms" : "unsaid";
 }

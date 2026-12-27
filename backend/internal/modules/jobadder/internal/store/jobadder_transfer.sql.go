@@ -21,6 +21,22 @@ func (q *Queries) ActiveJobadderTransferRun(ctx context.Context) (bool, error) {
 	return column_1, err
 }
 
+const chooseJobadderTransferRunRecords = `-- name: ChooseJobadderTransferRunRecords :exec
+INSERT INTO jobadder_transfer_run_record (tenant_id, run_id, record_id)
+SELECT app_current_tenant(), $1, r.id FROM unnest($2::text[]) AS r (id)
+`
+
+type ChooseJobadderTransferRunRecordsParams struct {
+	RunID string
+	Ids   []string
+}
+
+// The records a release is to make live (none: everything waiting).
+func (q *Queries) ChooseJobadderTransferRunRecords(ctx context.Context, arg ChooseJobadderTransferRunRecordsParams) error {
+	_, err := q.db.Exec(ctx, chooseJobadderTransferRunRecords, arg.RunID, arg.Ids)
+	return err
+}
+
 const completeJobadderTransferFile = `-- name: CompleteJobadderTransferFile :exec
 UPDATE jobadder_transfer_file SET received = size, completed_at = now(), exported_at = $1, updated_at = now()
 WHERE id = $2
@@ -98,6 +114,16 @@ func (q *Queries) DeleteJobadderTransferFiles(ctx context.Context) error {
 	return err
 }
 
+const dropJobadderTransferRunRecords = `-- name: DropJobadderTransferRunRecords :exec
+DELETE FROM jobadder_transfer_run_record WHERE run_id = $1
+`
+
+// A run ended: what it was for is on it (chosen, its summary).
+func (q *Queries) DropJobadderTransferRunRecords(ctx context.Context, runID string) error {
+	_, err := q.db.Exec(ctx, dropJobadderTransferRunRecords, runID)
+	return err
+}
+
 const finishJobadderTransferRun = `-- name: FinishJobadderTransferRun :exec
 UPDATE jobadder_transfer_run SET status = $1, progress = '', summary = $2, error = $3, finished_at = now()
 WHERE id = $4
@@ -121,7 +147,7 @@ func (q *Queries) FinishJobadderTransferRun(ctx context.Context, arg FinishJobad
 }
 
 const getJobadderTransferRun = `-- name: GetJobadderTransferRun :one
-SELECT id, tenant_id, action, manifest, buckets, status, progress, summary, error, started_by, created_at, started_at, finished_at FROM jobadder_transfer_run WHERE id = $1
+SELECT id, tenant_id, action, manifest, buckets, status, progress, summary, error, started_by, created_at, started_at, finished_at, chosen FROM jobadder_transfer_run WHERE id = $1
 `
 
 func (q *Queries) GetJobadderTransferRun(ctx context.Context, id string) (JobadderTransferRun, error) {
@@ -141,6 +167,7 @@ func (q *Queries) GetJobadderTransferRun(ctx context.Context, id string) (Jobadd
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Chosen,
 	)
 	return i, err
 }
@@ -224,15 +251,16 @@ func (q *Queries) InsertJobadderTransferFile(ctx context.Context, arg InsertJoba
 }
 
 const insertJobadderTransferRun = `-- name: InsertJobadderTransferRun :one
-INSERT INTO jobadder_transfer_run (tenant_id, action, manifest, buckets, started_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4)
-RETURNING id, tenant_id, action, manifest, buckets, status, progress, summary, error, started_by, created_at, started_at, finished_at
+INSERT INTO jobadder_transfer_run (tenant_id, action, manifest, buckets, chosen, started_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5)
+RETURNING id, tenant_id, action, manifest, buckets, status, progress, summary, error, started_by, created_at, started_at, finished_at, chosen
 `
 
 type InsertJobadderTransferRunParams struct {
 	Action    string
 	Manifest  *string
 	Buckets   []string
+	Chosen    *int32
 	StartedBy string
 }
 
@@ -241,6 +269,7 @@ func (q *Queries) InsertJobadderTransferRun(ctx context.Context, arg InsertJobad
 		arg.Action,
 		arg.Manifest,
 		arg.Buckets,
+		arg.Chosen,
 		arg.StartedBy,
 	)
 	var i JobadderTransferRun
@@ -258,6 +287,7 @@ func (q *Queries) InsertJobadderTransferRun(ctx context.Context, arg InsertJobad
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Chosen,
 	)
 	return i, err
 }
@@ -402,7 +432,7 @@ func (q *Queries) ListJobadderTransferCodes(ctx context.Context) ([]JobadderTran
 }
 
 const listJobadderTransferRuns = `-- name: ListJobadderTransferRuns :many
-SELECT id, tenant_id, action, manifest, buckets, status, progress, summary, error, started_by, created_at, started_at, finished_at FROM jobadder_transfer_run ORDER BY id DESC LIMIT $1
+SELECT id, tenant_id, action, manifest, buckets, status, progress, summary, error, started_by, created_at, started_at, finished_at, chosen FROM jobadder_transfer_run ORDER BY id DESC LIMIT $1
 `
 
 // The newest runs first.
@@ -429,6 +459,7 @@ func (q *Queries) ListJobadderTransferRuns(ctx context.Context, lim int32) ([]Jo
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Chosen,
 		); err != nil {
 			return nil, err
 		}

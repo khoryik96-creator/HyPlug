@@ -21,7 +21,7 @@ afterEach(() => {
 const signature = `<p><strong>Nadia Aziz</strong> · Senior Consultant</p>`;
 const template = {
   id: "etp_profiles", name: "Profiles for client", subject: "Profiles for [Job title]", body: "",
-  bodyHtml: "<p>Hi, please find the profile of [Full name], expecting [Expected salary].</p>", version: 3,
+  bodyHtml: "<p>Hi, please find the profile of [Full name], expecting [Expected salary].</p>", version: 3, shared: true,
 };
 const fields: Schemas["EmailField"][] = [
   { token: "[Full name]", key: "candidate.fullName", label: "Full name", salary: false },
@@ -88,7 +88,9 @@ describe("HyPlug tools in the Outlook editor", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("Profiles for [Job title]");
     expect(screen.getByRole("combobox", { name: "Insert field" })).toBeTruthy();
 
+    expect(within(tools).getByRole("link", { name: "Edit templates" }).getAttribute("href")).toBe("#/email-templates");
     fireEvent.click(within(tools).getByRole("button", { name: "Save as template" }));
+    expect(within(tools).queryByRole("button", { name: /Save changes to/ }), "the company's: not theirs to change").toBeNull();
     fireEvent.change(within(tools).getByLabelText("Template name"), { target: { value: "Shortlist follow-up" } });
     fireEvent.click(within(tools).getByRole("button", { name: "Save as new template" }));
     await waitFor(() => { expect(bodiesTo(post, "/v1/email-templates")).toHaveLength(1); });

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
@@ -215,6 +215,33 @@ describe("possible candidates", () => {
     expect(screen.getByRole("button", { name: "Check the next 100 with AI" })).toHaveProperty("disabled", true);
   });
 
+  it("show what the AI listed the job asks for over those it has not read, looking once more after its last answer (1.275.0)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const learning = { inUse: true, scores: 160, jobs: 8, agreement: 92, before: 85, offBy: 10, learnedAt: "2026-12-25T06:00:00Z" };
+      const one = { candidateId: "cand_1", candidateName: "Aina", currentTitle: "Accountant", rank: 0.6, snippet: "", expected: 72,
+        expectedReasons: ["CV names “SAP FICO” (1 of 2 key requirements)"], expectedGaps: ["CV doesn't name “ACCA”"] };
+      const list = (waiting: number, more: object) => ok({ items: [one], needsText: false, learning, dismissed: [], scopeCheck: { checked: 20, waiting, failed: 0 }, ...more });
+      const get = vi.spyOn(api, "GET").mockResolvedValueOnce(list(20, {})).mockResolvedValueOnce(list(20, {})).mockResolvedValueOnce(list(0, {}))
+        .mockResolvedValue(list(0, { keyRequirements: ["SAP FICO", "ACCA"] }));
+      renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+      expect(await screen.findByText("Aina")).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(get, "not while the list is folded").toHaveBeenCalledTimes(1);
+      screen.getByRole<HTMLDetailsElement>("group", { name: "Possible candidates" }).open = true; // looks at once
+      await vi.advanceTimersByTimeAsync(5100);
+      expect(get).toHaveBeenCalledTimes(3);
+      expect(screen.queryByRole("group", { name: "What the job asks for" })).toBeNull();
+      await vi.advanceTimersByTimeAsync(5100);
+      const asks = await screen.findByRole("group", { name: "What the job asks for" });
+      expect(asks.textContent).toBe("This job asks for (as the AI read it):SAP FICOACCA");
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(get, "and then leaves it").toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("highlight only what is marked", () => {
     renderWithClient(<p data-testid="t"><Highlighted text="no marks [[here]] and [[there]]." /></p>);
     expect(screen.getByTestId("t").innerHTML).toBe("no marks <mark>here</mark> and <mark>there</mark>.");
@@ -223,5 +250,38 @@ describe("possible candidates", () => {
   it("hide contact details from snippets, but keep dates", () => {
     expect(tidySnippet("Call +60 12-345 6789 or siti@maju.test • Accountant [[2018]] - 2020, 2015 - 2018 2018 - 2020"))
       .toBe("Call or · Accountant [[2018]] - 2020, 2015 - 2018 2018 - 2020");
+  });
+
+  it("show the score the AI would likely give those it has not read, once that is learned (1.272.0)", async () => {
+    const learning = { inUse: true, scores: 160, jobs: 8, agreement: 89, before: 85, offBy: 10, learnedAt: "2026-12-25T06:00:00Z" };
+    const items = [
+      { candidateId: "cand_1", candidateName: "Aina", currentTitle: "Auditor", rank: 0.6, snippet: "", expected: 72,
+        expectedReasons: ["Same line of work", "Like the people the AI scored best for this job"], expectedGaps: ["1 level below the job"] },
+      { candidateId: "cand_2", candidateName: "Badrul", currentTitle: "Clerk", rank: 0.5, snippet: "", expected: null },
+      { candidateId: "cand_3", candidateName: "Chong", currentTitle: "Audit Manager", rank: 0.9, snippet: "",
+        scope: { fit: 81, verdict: "strong", reasons: ["Leads audits"], gaps: [], checkedAt: learning.learnedAt } },
+    ];
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items, needsText: false, learning }));
+    renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+    expect(await screen.findByText("Chong")).toBeTruthy();
+    expect(screen.queryByText(/would likely give/), "not over those the AI read").toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Not checked yet · 2" }));
+    expect(screen.getByRole("img", { name: "Likely AI score about 72: not checked by the AI yet" }).textContent).toBe("~72");
+    expect(screen.getByRole("img", { name: "Not checked by the AI yet" }).textContent).toBe("");
+    expect(screen.getByText("Ordered by the score the AI would likely give (~), learned from its 160 scores and reasons on 8 jobs.")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Why about 72" })).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(["Same line of work", "Like the people the AI scored best for this job", "Against: 1 level below the job"]);
+    expect(screen.getAllByRole("list", { name: /^Why about/ }), "nothing to say of the other").toHaveLength(1);
+    cleanup();
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: items.slice(0, 2), needsText: false, learning: { ...learning, inUse: false } }));
+    renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+    expect(await screen.findByText("Aina")).toBeTruthy();
+    expect(screen.queryByText(/would likely give/)).toBeNull();
+    cleanup();
+    // Learned, but this job is not compared with it yet: still the usual order.
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: items.slice(1, 2), needsText: false, learning }));
+    renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+    expect(await screen.findByText("Badrul")).toBeTruthy();
+    expect(screen.queryByText(/would likely give/)).toBeNull();
   });
 });

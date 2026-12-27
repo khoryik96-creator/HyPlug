@@ -24,6 +24,8 @@ import { RichEditor } from "./RichEditor";
 import { useSpokenEmail } from "../dictation/useSpokenEmail";
 import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, valuesToTokens, withoutCaretMarks } from "./richText";
 import { SaveAsTemplate } from "./SaveAsTemplate";
+import { TemplateOptions } from "./TemplateOptions";
+import { mayChangeTemplate } from "./templateRights";
 import { type Shortlisted, ShortlistPanel, useShortlist } from "./Shortlist";
 import { useCandidatePackages } from "./useCandidatePackages";
 import { useFieldValues } from "./useFieldValues";
@@ -89,6 +91,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   useEffect(() => { showBanners(previewBox.current, urls); }, [preview, urls]);
 
   const selected = templates.data?.items.find((t) => t.id === picked);
+  const mayChange = mayChangeTemplate(selected, { manage: canManage, create: canCreate });
   const values = context.values;
   const fields = templates.data?.fields ?? [];
   // "Insert field" puts a field where the cursor last was: the subject or the message.
@@ -169,18 +172,18 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
         <label className="row grow">Template
           <select value={picked} onChange={(e) => { setPicked(e.target.value); }}>
             <option value="">No template</option>
-            {templates.data?.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <TemplateOptions items={templates.data?.items} />
           </select>
         </label>
         <button type="button" disabled={!selected} onClick={useTemplate}>Use selected template</button>
         <button type="button" onClick={() => { void templates.refetch(); }}>Refresh templates</button>
       </div>
-      {canManage && (
+      {(canManage || mayChange) && (
         <details><summary>Manage template</summary><div className="row">
           <label className="row grow">Template name <input ref={nameField} required value={name} onChange={(e) => { setName(e.target.value); }} /></label>
-          <button type="button" disabled={!selected || saveTemplate.isPending} onClick={() => { if (filledIn(nameField.current)) saveTemplate.mutate(false); }}>Save changes</button>
+          <button type="button" disabled={!mayChange || saveTemplate.isPending} onClick={() => { if (filledIn(nameField.current)) saveTemplate.mutate(false); }}>Save changes</button>
           <button type="button" disabled={saveTemplate.isPending} onClick={() => { if (filledIn(nameField.current)) saveTemplate.mutate(true); }}>Save as new</button>
-          <button type="button" disabled={!selected || deleteTemplate.isPending}
+          <button type="button" disabled={!mayChange || deleteTemplate.isPending}
             onClick={() => { if (selected && window.confirm(`Delete the template "${selected.name}"?`)) deleteTemplate.mutate(selected.id); }}>Delete template</button>
         </div></details>
       )}

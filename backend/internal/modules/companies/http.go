@@ -28,11 +28,13 @@ func (h *HTTP) ListCompanies(ctx context.Context, req api.ListCompaniesRequestOb
 		Query: req.Params.Q, Boolean: req.Params.Boolean, Type: c.Convert[string](req.Params.Type), Category: req.Params.Category,
 		LinkedinCompany: req.Params.LinkedinCompany, Folder: req.Params.Folder, Stale: req.Params.Stale != nil && *req.Params.Stale,
 		Owners: ownerfilter.Of(req.Params.Owner, authz.MustFromContext(ctx).UserID),
+		Sort:   deref((*string)(req.Params.Sort)), Offset: orZero(req.Params.Offset),
 	}, req.Params.Cursor, limit)
 	if err != nil {
 		return nil, err
 	}
-	out := api.ListCompanies200JSONResponse{Items: make([]api.CompanySummary, len(page.Items)), NextCursor: c.OrNull(page.NextCursor)}
+	out := api.ListCompanies200JSONResponse{Items: make([]api.CompanySummary, len(page.Items)), NextCursor: c.OrNull(page.NextCursor),
+		NextOffset: c.OrNull(page.NextOffset)}
 	for i, s := range page.Items {
 		out.Items[i] = api.CompanySummary{
 			Id: s.ID, Name: s.Name, Type: api.CompanyType(s.Type), Category: c.OrNull(s.Category), Industry: c.OrNull(s.Industry),
@@ -127,4 +129,13 @@ func choicesToAPI(v *classification.Selections) *api.IndustrySelections {
 	}
 	out := api.IndustrySelections(*v)
 	return &out
+}
+
+// orZero is what p points to, or the zero value when it is nil.
+func orZero[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
 }

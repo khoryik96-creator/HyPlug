@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 const template = (name: string, id: string): Schemas["EmailTemplate"] => ({
-  id, version: 1, name, subject: "s", body: "b", bodyHtml: null, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
+  id, version: 1, name, subject: "s", body: "b", bodyHtml: null, shared: true, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
 });
 const sent: Schemas["Email"] = {
   id: "eml_1", candidateId: "cand_1", contactId: null, applicationId: null, to: ["siti@example.com"], cc: [], bcc: [], bodyHtml: null, attachments: [], salary: false, subject: "Your application",
@@ -180,7 +180,7 @@ describe("candidate emails", () => {
       : template("Follow-up", "etpl_9")))) as never);
     renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "emails.templates:create"]} />);
     fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
-    expect(screen.queryByRole("link", { name: "Edit templates" }), "changing them is for admins").toBeNull();
+    expect(screen.getByRole("link", { name: "Edit templates" }), "their own are theirs to change (1.269.0)").toBeTruthy();
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/email-previews", expect.anything()); });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Siti Aisyah, Siti: next steps" } });
     typeMessage('<p>Hi <span data-field="candidate.firstName">Siti</span></p>');
@@ -191,7 +191,7 @@ describe("candidate emails", () => {
     expect(bodyTo(post, "/v1/email-templates")).toEqual({
       name: "Follow-up", subject: "[Full name], [First name]: next steps", bodyHtml: '<p>Hi <span data-field="candidate.firstName">Siti</span></p>',
     });
-    expect(await screen.findByText(/Saved as/)).toBeTruthy();
+    expect((await screen.findByText(/Saved as/)).textContent).toContain("for you only");
   });
 
   it("is compact: templates beside their dropdown, no candidate's-details link, no attachments bar (1.133.0)", async () => {
