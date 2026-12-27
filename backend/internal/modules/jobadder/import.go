@@ -366,7 +366,7 @@ func countsSummary(c ImportCounts) map[string]any {
 		"notes": map[string]int{"added": c.Notes.Added, "updated": c.Notes.Updated, "unchanged": c.Notes.Unchanged,
 			"notAboutPeople": c.Notes.NotAboutPeople},
 		"files": map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
-		"later": map[string]int{"people": c.Later.People, "notes": c.Later.Notes, "cvs": c.Later.CVs, "cvsLeft": c.Later.CVsLeft,
+		"later": map[string]int{"people": c.Later.People, "filled": c.Later.Filled, "notes": c.Later.Notes, "cvs": c.Later.CVs, "cvsLeft": c.Later.CVsLeft,
 			"inBin": c.Later.InBin, "failed": c.Later.Failed},
 		"companyFiles": map[string]int{"added": c.CompanyFiles.Added, "unchanged": c.CompanyFiles.Unchanged, "noOwner": c.CompanyFiles.NoOwner,
 			"notKept": len(c.CompanyFiles.NotKept)},

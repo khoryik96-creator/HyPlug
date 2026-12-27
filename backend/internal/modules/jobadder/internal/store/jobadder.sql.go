@@ -203,7 +203,7 @@ func (q *Queries) GetJobadderFile(ctx context.Context, arg GetJobadderFileParams
 }
 
 const getJobadderPerson = `-- name: GetJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key FROM jobadder_person WHERE id = $1 AND erased_at IS NULL
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key, extras_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL
 `
 
 func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPerson, error) {
@@ -235,6 +235,7 @@ func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPer
 		&i.LinkedinKey,
 		&i.PhoneKey,
 		&i.MobileKey,
+		&i.ExtrasAt,
 	)
 	return i, err
 }
@@ -927,6 +928,19 @@ func (q *Queries) JobadderPersonNotes(ctx context.Context, personID string) ([]J
 	return items, nil
 }
 
+const jobadderPersonWhole = `-- name: JobadderPersonWhole :one
+SELECT original FROM jobadder_person_compensation WHERE person_id = $1
+`
+
+// Their whole record, with its pay (Bring into HyPlug, as the system: what it
+// says goes behind the candidate's own candidates.compensation:read).
+func (q *Queries) JobadderPersonWhole(ctx context.Context, personID string) (string, error) {
+	row := q.db.QueryRow(ctx, jobadderPersonWhole, personID)
+	var original string
+	err := row.Scan(&original)
+	return original, err
+}
+
 const jobadderRecordsByJobadderIDs = `-- name: JobadderRecordsByJobadderIDs :many
 SELECT r.id, r.jobadder_id, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
        r.edits, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
@@ -1043,7 +1057,7 @@ func (q *Queries) LinkJobadderNotePerson(ctx context.Context, arg LinkJobadderNo
 }
 
 const lockJobadderPerson = `-- name: LockJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key FROM jobadder_person WHERE id = $1 AND erased_at IS NULL FOR UPDATE
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key, extras_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL FOR UPDATE
 `
 
 // Bring into HyPlug: the row held until the transaction ends (two people
@@ -1077,6 +1091,7 @@ func (q *Queries) LockJobadderPerson(ctx context.Context, id string) (JobadderPe
 		&i.LinkedinKey,
 		&i.PhoneKey,
 		&i.MobileKey,
+		&i.ExtrasAt,
 	)
 	return i, err
 }
@@ -1169,7 +1184,7 @@ func (q *Queries) SetJobadderCompensation(ctx context.Context, arg SetJobadderCo
 }
 
 const setJobadderPersonBrought = `-- name: SetJobadderPersonBrought :exec
-UPDATE jobadder_person SET candidate_id = $1, brought_by = $2, brought_at = now() WHERE id = $3
+UPDATE jobadder_person SET candidate_id = $1, brought_by = $2, brought_at = now(), extras_at = now() WHERE id = $3
 `
 
 type SetJobadderPersonBroughtParams struct {

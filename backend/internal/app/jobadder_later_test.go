@@ -124,7 +124,7 @@ func TestNewNotesAndCVsFromJobAdderReachPeopleInHyPlugAlready(t *testing.T) {
 	var summary map[string]map[string]int
 	kept := adminText(t, `SELECT jsonb_build_object('later', counts->'later')::text FROM jobadder_import WHERE tenant_id = $1 AND (counts->'later'->>'people')::int > 0`, tenant.ID)
 	require.NoError(t, json.Unmarshal([]byte(kept), &summary))
-	assert.Equal(t, map[string]int{"people": 1, "notes": 1, "cvs": 1, "cvsLeft": 0, "inBin": 0, "failed": 0}, summary["later"])
+	assert.Equal(t, map[string]int{"people": 1, "filled": 0, "notes": 1, "cvs": 1, "cvsLeft": 0, "inBin": 0, "failed": 0}, summary["later"])
 	logged := adminText(t, `SELECT string_agg(entity_id || ' ' || changes::text, ',') FROM audit_log WHERE tenant_id = $1 AND action = 'jobadder.brought_more'`, tenant.ID)
 	assert.Contains(t, logged, archivePerson(t, tenant.ID, "1"))
 	assert.NotContains(t, logged, "Dana")

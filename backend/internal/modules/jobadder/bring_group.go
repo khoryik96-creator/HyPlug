@@ -86,6 +86,9 @@ func (s *Service) recordsOf(ctx context.Context, tx pgx.Tx, p authz.Principal, i
 				return err
 			}
 			r.incoming = r.fixed.Apply(incomingOf(ReadPerson([]byte(r.Record)), r.JobadderID))
+			if r.incoming.Extras, err = extrasOf(ctx, q, r.JobadderPerson); err != nil {
+				return err
+			}
 			r.incoming.KnownName = knownName(r.incoming.FirstName + " " + r.incoming.LastName)
 			if r.notes, err = q.JobadderPersonNotes(ctx, r.ID); err != nil {
 				return err
@@ -108,6 +111,16 @@ func (s *Service) recordsOf(ctx context.Context, tx pgx.Tx, p authz.Principal, i
 		}
 	}
 	return records, err
+}
+
+// extrasOf is what else HyPlug has a place for in a person's record, their pay
+// with it: as the system (someone who may not see it brings it in all the same).
+func extrasOf(ctx context.Context, q *store.Queries, p store.JobadderPerson) (Extras, error) {
+	whole, err := q.JobadderPersonWhole(ctx, p.ID)
+	if err != nil && !database.IsNoRows(err) {
+		return Extras{}, err
+	}
+	return ReadExtras([]byte(p.Record), []byte(whole)), nil
 }
 
 // incomingRest are the others' values, for what the first lacks.

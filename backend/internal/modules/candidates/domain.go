@@ -240,7 +240,7 @@ func checkLengths(p Profile, errs *apperr.FieldErrors) {
 		errs.Add("tags", "must be at most 50")
 	}
 	for i, s := range p.Skills {
-		long(fmt.Sprintf("skills[%d]", i), &s, 60)
+		long(fmt.Sprintf("skills[%d]", i), &s, maxSkill)
 	}
 	for i, t := range p.Tags {
 		long(fmt.Sprintf("tags[%d]", i), &t, 60)
@@ -298,6 +298,7 @@ func trimmedOrNil(s *string) *string {
 // How many skills, tags and certifications a profile may hold.
 const (
 	maxSkills         = 100
+	maxSkill          = 60
 	maxTags           = 50
 	maxCertifications = 50
 )

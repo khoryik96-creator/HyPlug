@@ -2,18 +2,23 @@
 -- the candidates they became by the import that brings it (bring_later.go).
 
 -- The candidates with a note or a résumé in the archive that is not on them
--- yet, asked once: joined whole, not looked up person by person.
+-- yet, or brought in before what else HyPlug has a place for came with them
+-- (extras_at), asked once: joined whole, not looked up person by person.
 -- name: JobadderCandidatesWithMore :many
 SELECT p.candidate_id::text FROM jobadder_person p
 WHERE p.candidate_id IS NOT NULL AND p.erased_at IS NULL AND p.id IN (
   SELECT l.person_id FROM jobadder_note_person l WHERE l.live_at IS NULL
-  UNION ALL SELECT f.person_id FROM jobadder_file f WHERE f.person_id IS NOT NULL AND f.is_resume AND f.placed_at IS NULL)
+  UNION ALL SELECT f.person_id FROM jobadder_file f WHERE f.person_id IS NOT NULL AND f.is_resume AND f.placed_at IS NULL
+  UNION ALL SELECT b.id FROM jobadder_person b WHERE b.candidate_id IS NOT NULL AND b.extras_at IS NULL)
 GROUP BY 1 ORDER BY 1;
 
 -- The JobAdder records a candidate was brought in from, held until the
 -- transaction ends.
 -- name: LockJobadderPeopleOfCandidate :many
 SELECT * FROM jobadder_person WHERE candidate_id = @candidate_id::text AND erased_at IS NULL ORDER BY id FOR UPDATE;
+
+-- name: SetJobadderExtrasGiven :exec
+UPDATE jobadder_person SET extras_at = now() WHERE id = ANY(@ids::text[]);
 
 -- A person's notes not on their candidate yet, newest first.
 -- name: JobadderLaterNotes :many

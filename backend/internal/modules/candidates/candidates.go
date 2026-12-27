@@ -91,8 +91,14 @@ func (m *Module) Exists(ctx context.Context, tx pgx.Tx, candidateID string) (boo
 
 // HoldMerging has every merge of a candidate, and its undo, wait until the
 // caller's transaction ends, and says whether they are still there (not in
-// the Bin, nor merged into another): what it adds to them stays theirs.
+// the Bin, nor merged into another): what it adds to them stays theirs. As in
+// a merge, the industries are held first, for what it changes of theirs.
 func (m *Module) HoldMerging(ctx context.Context, tx pgx.Tx, candidateID string) (there bool, err error) {
+	if m.service.industries != nil {
+		if err := m.service.industries.LockIn(ctx, tx); err != nil {
+			return false, err
+		}
+	}
 	if err := lockMerging(ctx, store.New(tx), candidateID); err != nil {
 		return false, err
 	}

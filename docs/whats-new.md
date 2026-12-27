@@ -24,6 +24,11 @@ number is not the top one here.
 - On Candidates, press CVs above the list to read each one's CV beside it, with the words you searched for marked. Their formatted CV, details, notes, activity and jobs are there too. Next, or the arrow keys, go to the next person; Table brings the usual list back.
 - With CVs open, the search box also looks inside the CVs, not only at names and job titles. It takes the place of Full resume, and HyPlug remembers which one you chose. Try it: search a skill, such as SAP, and go through the CVs.
 
+## 1.284.0
+
+- Bringing someone in from JobAdder now fills in their work authorization (from Residential Status), their IT skills, and their salary. What the profile already has is never changed.
+- People you brought in before get theirs with the next JobAdder import. A salary with no Currency in JobAdder counts as RM (Malaysia, or no country) or S$ (Singapore); from other countries it stays on their JobAdder page. Check a few of them.
+
 ## 1.283.2
 
 - HyPlug now uses the newest safe versions of the parts it is built on, such as the virus check, the reading of CVs and the connection to its database. Nothing changes on your screens.

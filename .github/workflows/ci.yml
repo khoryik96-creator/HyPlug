@@ -196,7 +196,7 @@ jobs:
   web:
     name: Web app
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # lint ~2 min, tests ~5 to 9 (317 files), build ~1
+    timeout-minutes: 30 # lint ~4 min, tests ~10 to 15 (597 files), build ~1: 15 to 20 in all, by how fast GitHub's machine is
     defaults:
       run: { working-directory: web }
     steps:

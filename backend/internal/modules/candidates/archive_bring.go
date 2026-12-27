@@ -29,6 +29,7 @@ type Archived struct {
 	FirstName, LastName                                                         string
 	KnownName                                                                   string // the name, as far as it is a person's ("" not): what is compared
 	Email, Phone, AltPhone, LinkedinURL, CurrentTitle, CurrentCompany, Location *string
+	Extras                                                                      Extras
 }
 
 // Brought is who someone brought in is now: the candidate, whether they
@@ -51,7 +52,9 @@ func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Ar
 	s := m.service
 	profile := s.archivedProfile(a)
 	in := incomingOf(profile)
+	extras := []Extras{a.Extras}
 	for _, o := range others {
+		extras = append(extras, o.Extras)
 		theirs := s.archivedProfile(o)
 		profile, _ = FillFrom(profile, theirs)
 		more := incomingOf(theirs)
@@ -75,7 +78,11 @@ func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Ar
 				if err != nil {
 					return Brought{}, err
 				}
-				return Brought{CandidateID: row.ID, Joined: true, By: match.By, Filled: joined.Filled}, nil
+				gave, err := s.giveSalary(ctx, tx, p, row.ID, extras)
+				if gave {
+					joined.Filled = append(joined.Filled, salaryFilled)
+				}
+				return Brought{CandidateID: row.ID, Joined: true, By: match.By, Filled: joined.Filled}, err
 			}
 			if !database.IsNoRows(err) {
 				return Brought{}, err
@@ -99,6 +106,10 @@ func (m *Module) BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, a Ar
 	if err := audit.Record(ctx, tx, audit.Entry{
 		Action: "candidate.created", EntityType: "candidate", EntityID: row.ID, Changes: map[string]any{"via": ViaJobAdder},
 	}); err != nil {
+		return Brought{}, err
+	}
+	s.used.learnAny(profile)
+	if _, err := s.giveSalary(ctx, tx, p, row.ID, extras); err != nil {
 		return Brought{}, err
 	}
 	flagged, err := s.flagArchived(ctx, tx, row.ID, who)
@@ -128,8 +139,9 @@ func (s *Service) whoHeld(ctx context.Context, tx pgx.Tx, in Incoming) (who arch
 // value its rules refuse left out (a name always stays: the archive gives
 // one, else its own id).
 func (s *Service) archivedProfile(a Archived) Profile {
-	p := Profile{FirstName: a.FirstName, LastName: a.LastName, Email: a.Email, Phone: a.Phone, AltPhone: a.AltPhone,
-		LinkedinURL: a.LinkedinURL, CurrentTitle: a.CurrentTitle, CurrentCompany: a.CurrentCompany, Location: a.Location}
+	p := a.Extras.profile()
+	p.FirstName, p.LastName, p.Email, p.Phone, p.AltPhone = a.FirstName, a.LastName, a.Email, a.Phone, a.AltPhone
+	p.LinkedinURL, p.CurrentTitle, p.CurrentCompany, p.Location = a.LinkedinURL, a.CurrentTitle, a.CurrentCompany, a.Location
 	if p.Phone == nil {
 		p.Phone, p.AltPhone = p.AltPhone, nil
 	}

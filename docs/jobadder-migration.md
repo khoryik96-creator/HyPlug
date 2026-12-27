@@ -123,6 +123,27 @@ same goes for JobAdder's own duplicates. Someone in HyPlug's **Bin** is not
 brought in beside themselves: refused with why (`CANDIDATE_IN_BIN`), and
 joined once restored.
 
+**What else of their record** (1.284.0, `domain_extras.go`). The agency's own
+drop-downs are read by their labels in `custom` (case and spacing aside):
+Residential Status becomes the work authorization, IT Skills are added to the
+skills (as JobAdder has them, also one not in the company's IT skills list),
+and Currency goes with the salary, as JobAdder's own salary fields
+(`employment.current.salary` and `employment.ideal.salary`: `rate`, `rateLow`,
+`rateHigh`, `ratePer`) have none and HyPlug holds no amount without one. Only
+what the profile lacks is filled, and a salary only when HyPlug has none of
+theirs, current or expected: one it has is newer. Hardly any salary there has
+its Currency chosen, so the agency decided what one without is in, by the
+person's address: MYR for Malaysia or no country, SGD for Singapore (also when
+only the city says so), and none for any other country. A Currency that is
+chosen always comes first. A salary with no currency by these, no period or one
+per week, or an amount with more than two decimals stays on the archive page,
+and so does a Currency with no salary.
+It is written as the system on behalf of whoever brings them in, so that their
+own right to see salaries does not decide what comes along; the audit log says
+that the salary changed, never the amount. Another of their JobAdder records
+adds what the first lacks. The others (Industry, Industry Sub-Category,
+Professional Qualifications) stay on the archive page.
+
 **Which résumés** (1.262.0). A profile holds four CVs, so the newest come
 along, by JobAdder's dates (one without a date last); the older ones, and one
 larger than HyPlug takes, stay on the archive page, which the candidate's CV
@@ -166,7 +187,11 @@ read. A work history that a person changed since the CV was read stays. The kept
 beside it meanwhile. What only counted as the kept one's because the duplicate
 had it already comes for them with the next import after an undo. A CV of either's that went to the Bin to make room comes
 back with the undo where there is room, unless someone put it there. A file
-gone from the server's disk is tried again by the next import. A newer CV updates the profile once it is read, as one uploaded
+gone from the server's disk is tried again by the next import. Someone brought
+in before their work status, IT skills and salary came along (1.284.0) is given
+those once (`jobadder_person.extras_at`), from their record as it was then; not
+while a merge into them can be undone, as the undo needs the profile as the
+merge left it. A newer CV updates the profile once it is read, as one uploaded
 does. No webhook is told of what the import wrote and no paid AI reads the
 CVs. What changed in JobAdder's own fields (a phone, a title), a note copied
 before and changed there since, files that are not CVs and notes' own files
