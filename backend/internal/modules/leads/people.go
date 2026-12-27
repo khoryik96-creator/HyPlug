@@ -35,6 +35,14 @@ type PeopleAd struct {
 	Title, Text, CompanyName, Location string
 }
 
+func peopleAd(title, text, company string, place *string) PeopleAd {
+	ad := PeopleAd{Title: title, Text: text, CompanyName: company}
+	if place != nil {
+		ad.Location = *place
+	}
+	return ad
+}
+
 // PeopleMatch is a candidate who fits an ad: why meaning found them (nil:
 // by the ad's words only) and where their CV has the ad's words.
 type PeopleMatch struct {
@@ -44,11 +52,20 @@ type PeopleMatch struct {
 	Fits        bool // a strong or good match by meaning, at the ad's level: worth telling someone of (pitches.go)
 }
 
+// AdsFit is which of some ads one candidate fits well.
+type AdsFit struct {
+	Fits    []int // by their place among the ads, where they fit best first
+	Reading int   // ads meaning is still reading: ask again in a moment
+	Unread  bool  // nothing could be compared: meaning has not read the candidate yet, or cannot read now
+}
+
 // People finds the candidates who fit an ad (matching module), best first,
 // in the caller's transaction, as p may see them; reading: meaning is still
 // reading the ad (ask again in a moment).
 type People interface {
 	ForAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad PeopleAd, limit int) (found []PeopleMatch, reading bool, err error)
+	// AdsFor says which of these ads one candidate fits well, whoever fits them better.
+	AdsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, ads []PeopleAd) (AdsFit, error)
 }
 
 // PersonBrief is how a candidate is shown on a lead.
@@ -216,11 +233,7 @@ func (s *Service) findFor(ctx context.Context, tx pgx.Tx, system authz.Principal
 	if err != nil {
 		return nil, false, err
 	}
-	ad := PeopleAd{Title: lead.Title, Text: lead.Ad, CompanyName: lead.CompanyName}
-	if lead.Location != nil {
-		ad.Location = *lead.Location
-	}
-	found, reading, err := s.people.ForAd(ctx, tx, system, ad, peopleKept)
+	found, reading, err := s.people.ForAd(ctx, tx, system, peopleAd(lead.Title, lead.Ad, lead.CompanyName, lead.Location), peopleKept)
 	if err != nil {
 		return nil, false, err
 	}
@@ -244,7 +257,7 @@ func keepPeople(ctx context.Context, q *store.Queries, leadID string, found []Pe
 		return err
 	}
 	for i, f := range found {
-		params := store.InsertLeadPersonParams{LeadID: leadID, CandidateID: f.CandidateID, Position: int16(i), Fits: f.Fits} //nolint:gosec // at most peopleKept
+		params := store.InsertLeadPersonParams{LeadID: leadID, CandidateID: f.CandidateID, Position: int16(i)} //nolint:gosec // at most peopleKept
 		if f.Why != nil {
 			why, err := json.Marshal(f.Why)
 			if err != nil {

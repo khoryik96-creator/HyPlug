@@ -1,8 +1,8 @@
 package leads
 
 // Whom one candidate can be pitched to (1.280.0), asked of Bola ("who can I
-// pitch Dana to?"): the companies with an open ad they fit well, and those
-// they were pitched to lately.
+// pitch Dana to?"): the companies with an open ad they fit well, whoever
+// fits it better, and those they were pitched to lately.
 
 import (
 	"context"
@@ -17,7 +17,8 @@ import (
 
 const (
 	hiringFor   = 30 * 24 * time.Hour // how long ago an ad was first seen, at most
-	hiringRead  = 40                  // ads they fit, looked at
+	hiringRead  = 200                 // open ads read, those with a title like theirs first
+	hiringFit   = 120                 // of them (other agencies' aside), compared with the candidate
 	hiringShown = 5                   // companies given
 	pitchesRead = 10                  // companies they were pitched to, given
 )
@@ -35,59 +36,97 @@ type PitchedTo struct {
 	At                 time.Time
 }
 
-// MayPitch says whether a user may pitch candidates to companies.
-func (m *Module) MayPitch(p authz.Principal) bool { return m.service.pitch != nil && mayPitch(p) }
+// PitchesOpen is whom a candidate can be pitched to.
+type PitchesOpen struct {
+	Hiring  []Hiring    // the companies hiring someone like them, clients first, then where they fit best
+	Pitched []PitchedTo // whom they were pitched to lately, the last first: not again
+	Reading int         // open ads HyPlug is still reading: more may turn up in a moment
+	Unread  bool        // the candidate could not be compared with the ads yet
+}
 
-// HiringFor returns the companies that are hiring someone like a candidate,
-// clients first, then where they fit best (one ad a company, none they
-// cannot be pitched to), and those they were pitched to lately. ok is false
-// when p may not pitch, may not see them, or they withdrew consent.
-func (m *Module) HiringFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (hiring []Hiring, pitched []PitchedTo, ok bool, err error) {
+// MayPitch says whether a user may pitch candidates to companies.
+func (m *Module) MayPitch(p authz.Principal) bool {
+	return m.service.pitch != nil && m.service.people != nil && mayPitch(p)
+}
+
+// HiringFor returns whom a candidate can be pitched to now, one ad a
+// company. ok is false when p may not pitch, may not see them, or they
+// withdrew consent.
+func (m *Module) HiringFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (out PitchesOpen, ok bool, err error) {
 	s := m.service
 	if !m.MayPitch(p) {
-		return nil, nil, false, nil
+		return out, false, nil
 	}
 	briefs, err := s.candidates.Briefs(ctx, tx, []string{candidateID})
-	if _, ok = briefs[candidateID]; err != nil || !ok {
-		return nil, nil, false, err
+	who, ok := briefs[candidateID]
+	if err != nil || !ok {
+		return out, false, err
 	}
 	q := store.New(tx)
 	done, err := q.PitchesOfCandidate(ctx, store.PitchesOfCandidateParams{CandidateID: candidateID, Since: pitchedLately(), RowLimit: pitchesRead})
 	if err != nil {
-		return nil, nil, false, err
+		return out, false, err
 	}
 	for _, d := range done {
-		pitched = append(pitched, PitchedTo{Title: d.Title, CompanyName: d.CompanyName, At: d.PitchedAt})
+		out.Pitched = append(out.Pitched, PitchedTo{Title: d.Title, CompanyName: d.CompanyName, At: d.PitchedAt})
 	}
-	rows, err := q.LeadsFittingCandidate(ctx, store.LeadsFittingCandidateParams{CandidateID: candidateID, Since: time.Now().Add(-hiringFor), RowLimit: hiringRead})
+	title := ""
+	if who.Title != nil {
+		title = *who.Title
+	}
+	rows, err := q.OpenLeadsLike(ctx, store.OpenLeadsLikeParams{Since: time.Now().Add(-hiringFor), Title: title, RowLimit: hiringRead})
 	if err != nil {
-		return nil, nil, false, err
+		return out, false, err
 	}
-	fit := make([]store.JobLead, len(rows))
-	who := make(map[string][]string, len(rows))
+	rows = slices.DeleteFunc(rows, func(r store.OpenLeadsLikeRow) bool { return IsAgency(r.JobLead.CompanyName) })
+	rows = rows[:min(len(rows), hiringFit)]
+	ads := make([]PeopleAd, len(rows))
 	for i, r := range rows {
-		fit[i], who[r.JobLead.ID] = r.JobLead, []string{candidateID}
+		ads[i] = peopleAd(r.JobLead.Title, r.Ad, r.JobLead.CompanyName, r.JobLead.Location)
 	}
-	if err := s.inHyPlug(ctx, tx, fit); err != nil {
-		return nil, nil, false, err
-	}
-	worth, err := s.worthPitching(ctx, tx, fit, who)
+	fit, err := s.people.AdsFor(ctx, tx, p, candidateID, ads)
 	if err != nil {
-		return nil, nil, false, err
+		return out, false, err
 	}
-	hiring, err = s.hiring(ctx, tx, fit, worth)
-	return hiring, pitched, true, err
+	out.Reading, out.Unread = fit.Reading, fit.Unread
+	leads := make([]store.JobLead, len(fit.Fits))
+	for i, at := range fit.Fits {
+		leads[i] = rows[at].JobLead
+	}
+	if leads, err = s.canPitch(ctx, tx, leads, candidateID); err != nil {
+		return out, false, err
+	}
+	text := make(map[string]string, len(rows))
+	for _, r := range rows {
+		text[r.JobLead.ID] = r.Ad
+	}
+	out.Hiring, err = s.hiring(ctx, tx, leads, text)
+	return out, true, err
 }
 
-// hiring is the companies of those of these ads (best first) worth pitching to.
-func (s *Service) hiring(ctx context.Context, tx pgx.Tx, fit []store.JobLead, worth map[string][]string) ([]Hiring, error) {
+// canPitch is those of these leads a candidate can be pitched for as things stand now.
+func (s *Service) canPitch(ctx context.Context, tx pgx.Tx, leads []store.JobLead, candidateID string) ([]store.JobLead, error) {
+	if err := s.inHyPlug(ctx, tx, leads); err != nil {
+		return nil, err
+	}
+	who := make(map[string][]string, len(leads))
+	for _, l := range leads {
+		who[l.ID] = []string{candidateID}
+	}
+	worth, err := s.worthPitching(ctx, tx, leads, who)
+	return slices.DeleteFunc(leads, func(l store.JobLead) bool { return len(worth[l.ID]) == 0 }), err
+}
+
+// hiring is the companies of these leads (best first), one lead each,
+// clients first; text is each one's ad.
+func (s *Service) hiring(ctx context.Context, tx pgx.Tx, leads []store.JobLead, text map[string]string) ([]Hiring, error) {
 	var views []*LeadView
 	companies := map[string]bool{}
-	for _, l := range fit {
-		if len(worth[l.ID]) == 0 || l.CompanyKey != nil && companies[*l.CompanyKey] {
-			continue
-		}
+	for _, l := range leads {
 		if l.CompanyKey != nil {
+			if companies[*l.CompanyKey] {
+				continue
+			}
 			companies[*l.CompanyKey] = true
 		}
 		views = append(views, &LeadView{Lead: l})
@@ -95,30 +134,28 @@ func (s *Service) hiring(ctx context.Context, tx pgx.Tx, fit []store.JobLead, wo
 	if err := s.withSignals(ctx, tx, views); err != nil {
 		return nil, err
 	}
-	client := func(v *LeadView) bool { return v.Signals != nil && v.Signals.Client }
-	slices.SortStableFunc(views, func(a, b *LeadView) int {
+	out := make([]Hiring, len(views))
+	for i, v := range views {
+		h := Hiring{LeadID: v.Lead.ID, Title: v.Lead.Title, CompanyName: v.Lead.CompanyName, Ad: text[v.Lead.ID]}
+		if v.Lead.Location != nil {
+			h.Place = *v.Lead.Location
+		}
+		if v.Signals != nil {
+			h.Client = v.Signals.Client
+			if v.Lead.PostedAt != nil {
+				h.PostedDays = v.Signals.OpenDays
+			}
+		}
+		out[i] = h
+	}
+	slices.SortStableFunc(out, func(a, b Hiring) int {
 		switch {
-		case client(a) == client(b):
+		case a.Client == b.Client:
 			return 0
-		case client(a):
+		case a.Client:
 			return -1
 		}
 		return 1
 	})
-	var out []Hiring
-	for _, v := range views[:min(len(views), hiringShown)] {
-		ad, err := store.New(tx).LeadForPeople(ctx, v.Lead.ID)
-		if err != nil {
-			return nil, err
-		}
-		h := Hiring{LeadID: v.Lead.ID, Title: ad.Title, CompanyName: ad.CompanyName, Ad: ad.Ad, Client: client(v)}
-		if ad.Location != nil {
-			h.Place = *ad.Location
-		}
-		if v.Lead.PostedAt != nil && v.Signals != nil {
-			h.PostedDays = v.Signals.OpenDays
-		}
-		out = append(out, h)
-	}
-	return out, nil
+	return out[:min(len(out), hiringShown)], nil
 }

@@ -29,8 +29,8 @@ WHERE l.id = @id;
 DELETE FROM lead_person WHERE lead_id = @lead_id;
 
 -- name: InsertLeadPerson :exec
-INSERT INTO lead_person (tenant_id, lead_id, candidate_id, position, why, snippet, fits)
-VALUES (app_current_tenant(), @lead_id, @candidate_id, @position, sqlc.narg(why), sqlc.narg(snippet), @fits);
+INSERT INTO lead_person (tenant_id, lead_id, candidate_id, position, why, snippet)
+VALUES (app_current_tenant(), @lead_id, @candidate_id, @position, sqlc.narg(why), sqlc.narg(snippet));
 
 -- name: LeadPeopleFound :exec
 UPDATE job_lead SET people_at = now() WHERE id = @id;

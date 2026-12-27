@@ -66,16 +66,16 @@ WHERE p.told_to = app_current_user() AND p.told_at >= @since::timestamptz
 ORDER BY p.told_at DESC, p.lead_id DESC, p.position
 LIMIT @row_limit;
 
--- The open leads first seen since then whose ad a candidate fits well (one
--- per job), where they fit best first, then the newest: whom they may be
--- pitched to.
--- name: LeadsFittingCandidate :many
-SELECT sqlc.embed(l) FROM lead_person p JOIN job_lead l ON l.id = p.lead_id
-WHERE p.candidate_id = @candidate_id AND p.fits AND l.closed_at IS NULL AND l.status <> 'ignored' AND l.job_id IS NULL
-  AND l.first_seen_at >= @since
+-- The open leads first seen since then (one per job), with their ads'
+-- words, to tell which of them a candidate fits: those with a title like
+-- theirs first, then the others, the newest first.
+-- name: OpenLeadsLike :many
+SELECT sqlc.embed(l), coalesce(e.description, '')::text AS ad
+FROM job_lead l LEFT JOIN job_lead_evidence e ON e.lead_id = l.id
+WHERE l.closed_at IS NULL AND l.status <> 'ignored' AND l.job_id IS NULL AND l.first_seen_at >= @since
   AND (l.job_key IS NULL OR NOT EXISTS (SELECT 1 FROM job_lead o
     WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.closed_at IS NULL AND o.id < l.id))
-ORDER BY p.position, l.first_seen_at DESC, l.id DESC
+ORDER BY (similarity(l.title, @title::text) >= 0.2) DESC, l.first_seen_at DESC, l.id DESC
 LIMIT @row_limit;
 
 -- Whom a candidate was pitched to since then, the newest first.

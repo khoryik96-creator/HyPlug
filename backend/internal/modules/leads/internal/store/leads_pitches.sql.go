@@ -152,82 +152,6 @@ func (q *Queries) LeadsByID(ctx context.Context, ids []string) ([]JobLead, error
 	return items, nil
 }
 
-const leadsFittingCandidate = `-- name: LeadsFittingCandidate :many
-SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, l.company_page, l.company_key, l.job_key, l.people_at, l.people_asked_at, l.contacted_at, l.nudges, l.nudged_at, l.job_id, l.followed_by FROM lead_person p JOIN job_lead l ON l.id = p.lead_id
-WHERE p.candidate_id = $1 AND p.fits AND l.closed_at IS NULL AND l.status <> 'ignored' AND l.job_id IS NULL
-  AND l.first_seen_at >= $2
-  AND (l.job_key IS NULL OR NOT EXISTS (SELECT 1 FROM job_lead o
-    WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.closed_at IS NULL AND o.id < l.id))
-ORDER BY p.position, l.first_seen_at DESC, l.id DESC
-LIMIT $3
-`
-
-type LeadsFittingCandidateParams struct {
-	CandidateID string
-	Since       time.Time
-	RowLimit    int32
-}
-
-type LeadsFittingCandidateRow struct {
-	JobLead JobLead
-}
-
-// The open leads first seen since then whose ad a candidate fits well (one
-// per job), where they fit best first, then the newest: whom they may be
-// pitched to.
-func (q *Queries) LeadsFittingCandidate(ctx context.Context, arg LeadsFittingCandidateParams) ([]LeadsFittingCandidateRow, error) {
-	rows, err := q.db.Query(ctx, leadsFittingCandidate, arg.CandidateID, arg.Since, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LeadsFittingCandidateRow
-	for rows.Next() {
-		var i LeadsFittingCandidateRow
-		if err := rows.Scan(
-			&i.JobLead.ID,
-			&i.JobLead.TenantID,
-			&i.JobLead.Version,
-			&i.JobLead.SourceID,
-			&i.JobLead.SourceKind,
-			&i.JobLead.ExternalID,
-			&i.JobLead.CompanyName,
-			&i.JobLead.CompanyID,
-			&i.JobLead.Title,
-			&i.JobLead.Location,
-			&i.JobLead.Url,
-			&i.JobLead.PostedAt,
-			&i.JobLead.FirstSeenAt,
-			&i.JobLead.LastSeenAt,
-			&i.JobLead.ClosedAt,
-			&i.JobLead.Status,
-			&i.JobLead.Notes,
-			&i.JobLead.CreatedBy,
-			&i.JobLead.UpdatedAt,
-			&i.JobLead.Origin,
-			&i.JobLead.UrlKey,
-			&i.JobLead.FollowUpOn,
-			&i.JobLead.CompanyPage,
-			&i.JobLead.CompanyKey,
-			&i.JobLead.JobKey,
-			&i.JobLead.PeopleAt,
-			&i.JobLead.PeopleAskedAt,
-			&i.JobLead.ContactedAt,
-			&i.JobLead.Nudges,
-			&i.JobLead.NudgedAt,
-			&i.JobLead.JobID,
-			&i.JobLead.FollowedBy,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const leadsToFindPeopleFor = `-- name: LeadsToFindPeopleFor :many
 SELECT l.id FROM job_lead l
 WHERE l.status IN ('new', 'to_contact') AND l.closed_at IS NULL AND l.first_seen_at >= $1
@@ -300,6 +224,84 @@ type NotePitchedParams struct {
 func (q *Queries) NotePitched(ctx context.Context, arg NotePitchedParams) error {
 	_, err := q.db.Exec(ctx, notePitched, arg.LeadID, arg.CandidateID)
 	return err
+}
+
+const openLeadsLike = `-- name: OpenLeadsLike :many
+SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, l.company_page, l.company_key, l.job_key, l.people_at, l.people_asked_at, l.contacted_at, l.nudges, l.nudged_at, l.job_id, l.followed_by, coalesce(e.description, '')::text AS ad
+FROM job_lead l LEFT JOIN job_lead_evidence e ON e.lead_id = l.id
+WHERE l.closed_at IS NULL AND l.status <> 'ignored' AND l.job_id IS NULL AND l.first_seen_at >= $1
+  AND (l.job_key IS NULL OR NOT EXISTS (SELECT 1 FROM job_lead o
+    WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.closed_at IS NULL AND o.id < l.id))
+ORDER BY (similarity(l.title, $2::text) >= 0.2) DESC, l.first_seen_at DESC, l.id DESC
+LIMIT $3
+`
+
+type OpenLeadsLikeParams struct {
+	Since    time.Time
+	Title    string
+	RowLimit int32
+}
+
+type OpenLeadsLikeRow struct {
+	JobLead JobLead
+	Ad      string
+}
+
+// The open leads first seen since then (one per job), with their ads'
+// words, to tell which of them a candidate fits: those with a title like
+// theirs first, then the others, the newest first.
+func (q *Queries) OpenLeadsLike(ctx context.Context, arg OpenLeadsLikeParams) ([]OpenLeadsLikeRow, error) {
+	rows, err := q.db.Query(ctx, openLeadsLike, arg.Since, arg.Title, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenLeadsLikeRow
+	for rows.Next() {
+		var i OpenLeadsLikeRow
+		if err := rows.Scan(
+			&i.JobLead.ID,
+			&i.JobLead.TenantID,
+			&i.JobLead.Version,
+			&i.JobLead.SourceID,
+			&i.JobLead.SourceKind,
+			&i.JobLead.ExternalID,
+			&i.JobLead.CompanyName,
+			&i.JobLead.CompanyID,
+			&i.JobLead.Title,
+			&i.JobLead.Location,
+			&i.JobLead.Url,
+			&i.JobLead.PostedAt,
+			&i.JobLead.FirstSeenAt,
+			&i.JobLead.LastSeenAt,
+			&i.JobLead.ClosedAt,
+			&i.JobLead.Status,
+			&i.JobLead.Notes,
+			&i.JobLead.CreatedBy,
+			&i.JobLead.UpdatedAt,
+			&i.JobLead.Origin,
+			&i.JobLead.UrlKey,
+			&i.JobLead.FollowUpOn,
+			&i.JobLead.CompanyPage,
+			&i.JobLead.CompanyKey,
+			&i.JobLead.JobKey,
+			&i.JobLead.PeopleAt,
+			&i.JobLead.PeopleAskedAt,
+			&i.JobLead.ContactedAt,
+			&i.JobLead.Nudges,
+			&i.JobLead.NudgedAt,
+			&i.JobLead.JobID,
+			&i.JobLead.FollowedBy,
+			&i.Ad,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const pitchedOnLeads = `-- name: PitchedOnLeads :many

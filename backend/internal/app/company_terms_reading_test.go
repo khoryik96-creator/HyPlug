@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,7 +129,7 @@ func TestBolaReadsAClientsTermsForTheRecruiterWhoAsked(t *testing.T) {
 		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 			`SELECT changes::text FROM audit_log WHERE tenant_id = $1 AND action = 'company.terms_read'`, tenant.ID).Scan(&changes))
 		assert.Contains(t, changes, reading.Id)
-		assert.NotContains(t, changes, "18")
+		assert.NotContains(t, strings.ReplaceAll(changes, reading.Id, ""), "18", "an id may hold any digits")
 	})
 
 	t.Run("reading needs companies:read and Bola (assistant:use)", func(t *testing.T) {

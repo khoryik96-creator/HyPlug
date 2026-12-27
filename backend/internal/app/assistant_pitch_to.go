@@ -21,7 +21,7 @@ func (a assistantPitchTo) PitchTo(ctx context.Context, tx pgx.Tx, p authz.Princi
 		pt.Off = "the recruiter's role may not write to companies from Leads"
 		return pt, nil
 	}
-	hiring, pitched, ok, err := a.m.Leads.HiringFor(ctx, tx, p, candidateID)
+	open, ok, err := a.m.Leads.HiringFor(ctx, tx, p, candidateID)
 	if err != nil {
 		return pt, err
 	}
@@ -29,10 +29,11 @@ func (a assistantPitchTo) PitchTo(ctx context.Context, tx pgx.Tx, p authz.Princi
 		pt.Off = "this candidate cannot be pitched to anyone (their consent was withdrawn)"
 		return pt, nil
 	}
-	for _, h := range hiring {
+	pt.Reading, pt.Unread = open.Reading, open.Unread
+	for _, h := range open.Hiring {
 		pt.Hiring = append(pt.Hiring, assistant.HiringNow{LeadID: h.LeadID, Title: h.Title, Company: h.CompanyName, Place: h.Place, Ad: h.Ad, Client: h.Client, PostedDays: h.PostedDays})
 	}
-	for _, d := range pitched {
+	for _, d := range open.Pitched {
 		pt.Pitched = append(pt.Pitched, assistant.PitchedThen{Title: d.Title, Company: d.CompanyName, At: d.At})
 	}
 	return pt, nil

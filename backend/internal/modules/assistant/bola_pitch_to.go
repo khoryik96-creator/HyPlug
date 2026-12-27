@@ -27,6 +27,8 @@ type PitchTo struct {
 	Off         string        // why they are pitched to nobody, in words ("": they can be)
 	Hiring      []HiringNow   // the companies with an open ad they fit, clients first
 	Pitched     []PitchedThen // whom they were pitched to lately: not again
+	Reading     int           // open ads still being read: more companies may turn up in a moment
+	Unread      bool          // the candidate could not be compared with the ads yet
 }
 
 // HiringNow is a company's open ad that the candidate fits (the lead's id is
@@ -152,6 +154,10 @@ func pitchToSection(pt *PitchTo, labels Labels, day func(time.Time) string) []Se
 	switch {
 	case pt.Off != "":
 		fmt.Fprintf(&b, "None: %s. Say so; name no companies to pitch them to.\n", pt.Off)
+	case pt.Unread:
+		fmt.Fprintf(&b, "Not known yet: HyPlug has not compared %s with the open ads in the agency's Leads yet. Say so, and to ask again in a few minutes; name no companies to pitch them to.\n", label)
+	case len(pt.Hiring) == 0 && pt.Reading > 0:
+		fmt.Fprintf(&b, "None so far: HyPlug is still reading %s in the agency's Leads. Say so, and to ask again in a minute; name no companies to pitch them to.\n", openAds(pt.Reading))
 	case len(pt.Hiring) == 0:
 		fmt.Fprintf(&b, "None now: no open ad in the agency's Leads fits %s well that they could be pitched for. Say so; name no companies to pitch them to.\n", label)
 	default:
@@ -169,6 +175,9 @@ func pitchToSection(pt *PitchTo, labels Labels, day func(time.Time) string) []Se
 			}
 		}
 	}
+	if len(pt.Hiring) > 0 && pt.Reading > 0 {
+		fmt.Fprintf(&b, "HyPlug is still reading %s more: other companies may turn up in a minute.\n", openAds(pt.Reading))
+	}
 	if len(pt.Pitched) > 0 {
 		b.WriteString("Pitched already in the last 90 days (do not suggest these companies again):\n")
 		for _, d := range pt.Pitched {
@@ -176,6 +185,13 @@ func pitchToSection(pt *PitchTo, labels Labels, day func(time.Time) string) []Se
 		}
 	}
 	return []Section{{Title: title, Text: strings.TrimSpace(b.String())}}
+}
+
+func openAds(n int) string {
+	if n == 1 {
+		return "1 open ad"
+	}
+	return fmt.Sprintf("%d open ads", n)
 }
 
 // hiringWords is what is known of an ad beside its title: where, whose, since when.

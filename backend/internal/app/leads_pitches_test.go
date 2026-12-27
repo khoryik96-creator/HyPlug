@@ -24,10 +24,10 @@ type pitchDesk struct {
 	owner, rec testutil.User
 }
 
-func newPitchDesk(t *testing.T) pitchDesk {
+func newPitchDesk(t *testing.T, settings ...map[string]string) pitchDesk {
 	t.Helper()
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
-	d := pitchDesk{testApp: newTestApp(t), tenant: tenant, owner: tenant.Users[api.RoleOwner], rec: tenant.Users[api.RoleRecruiter]}
+	d := pitchDesk{testApp: newTestApp(t, settings...), tenant: tenant, owner: tenant.Users[api.RoleOwner], rec: tenant.Users[api.RoleRecruiter]}
 	d.addListWords(d.owner.Token, api.FieldListNameItSkill, "Sourcing", "Interviews", "Excel")
 	return d
 }
@@ -57,13 +57,21 @@ func (d pitchDesk) find(leads int) {
 	require.NoError(d.t, err)
 	require.Equal(d.t, leads, n, "leads whose candidates are looked for")
 	runCoreJobsUntilIdle(d.t, d.testApp, d.tenant.ID)
-	for { // each different ad is read once
-		if _, read := readSearch(d.t, d.testApp, aiConnFor(d.t), d.tenant.ID, api.MeaningUnderstood{Role: str("talent acquisition lead"), Family: str("recruitment")}); !read {
-			break
-		}
-	}
+	d.readAds()
 	d.exec(`UPDATE job SET run_after = now() WHERE tenant_id = $1 AND kind = 'lead_people.find' AND status = 'pending'`, d.tenant.ID)
 	runCoreJobsUntilIdle(d.t, d.testApp, d.tenant.ID)
+}
+
+// readAds has meaning read the ads waiting to be (each different one once),
+// all as ones for a recruiter, and returns how many.
+func (d pitchDesk) readAds() int {
+	d.t.Helper()
+	conn := aiConnFor(d.t)
+	for n := 0; ; n++ {
+		if _, read := readSearch(d.t, d.testApp, conn, d.tenant.ID, api.MeaningUnderstood{Role: str("talent acquisition lead"), Family: str("recruitment")}); !read {
+			return n
+		}
+	}
 }
 
 func (d pitchDesk) exec(query string, args ...any) {
