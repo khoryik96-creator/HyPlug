@@ -305,17 +305,21 @@ func (q *Queries) OpenLeadsLike(ctx context.Context, arg OpenLeadsLikeParams) ([
 }
 
 const pitchedOnLeads = `-- name: PitchedOnLeads :many
-SELECT l.id AS lead_id, p.candidate_id, p.pitched_at, p.pitched_by, (CASE WHEN o.id = l.id THEN '' ELSE o.title END)::text AS other_title
+SELECT l.id AS lead_id, p.candidate_id, p.pitched_at, p.pitched_by, ''::text AS other_title, false AS other
+FROM job_lead l JOIN lead_pitch p ON p.lead_id = l.id AND p.pitched_at IS NOT NULL
+WHERE l.id = ANY ($1::text[])
+UNION ALL
+SELECT l.id, p.candidate_id, p.pitched_at, p.pitched_by, o.title, true
 FROM job_lead l
-JOIN job_lead o ON o.tenant_id = l.tenant_id AND (o.id = l.id OR o.company_key = l.company_key)
-JOIN lead_pitch p ON p.lead_id = o.id AND p.pitched_at IS NOT NULL AND (o.id = l.id OR p.pitched_at >= $1::timestamptz)
-WHERE l.id = ANY ($2::text[])
-ORDER BY l.id, (o.id = l.id) DESC, p.pitched_at, p.candidate_id
+JOIN job_lead o ON o.tenant_id = l.tenant_id AND o.company_key = l.company_key AND o.id <> l.id
+JOIN lead_pitch p ON p.lead_id = o.id AND p.pitched_at >= $2::timestamptz
+WHERE l.id = ANY ($1::text[])
+ORDER BY lead_id, other, pitched_at, candidate_id
 `
 
 type PitchedOnLeadsParams struct {
-	Since time.Time
 	Ids   []string
+	Since time.Time
 }
 
 type PitchedOnLeadsRow struct {
@@ -324,13 +328,14 @@ type PitchedOnLeadsRow struct {
 	PitchedAt   *time.Time
 	PitchedBy   *string
 	OtherTitle  string
+	Other       bool
 }
 
 // Who was pitched to these leads' companies, the first first (those the
 // caller may not see are hidden): for the lead itself, or since then for
 // another ad of the same company (other_title: that one's, else ”).
 func (q *Queries) PitchedOnLeads(ctx context.Context, arg PitchedOnLeadsParams) ([]PitchedOnLeadsRow, error) {
-	rows, err := q.db.Query(ctx, pitchedOnLeads, arg.Since, arg.Ids)
+	rows, err := q.db.Query(ctx, pitchedOnLeads, arg.Ids, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -344,6 +349,7 @@ func (q *Queries) PitchedOnLeads(ctx context.Context, arg PitchedOnLeadsParams) 
 			&i.PitchedAt,
 			&i.PitchedBy,
 			&i.OtherTitle,
+			&i.Other,
 		); err != nil {
 			return nil, err
 		}

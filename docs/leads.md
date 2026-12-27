@@ -215,7 +215,8 @@ company's owner in HyPlug, else the best candidate's recruiter, else who saved
 the lead; the first of them who may write to companies and see one of these
 candidates. Never of another recruitment agency's ad (`IsAgency`, by its
 name). Their Today list shows it for 14 days (**Worth a pitch**), clients
-first, one ad a company and three at a time, checked again each time it is
+first, one ad of a company and three companies at a time (the next comes
+once one is done, put off or has nobody left), checked again each time it is
 read, and not while the company was written to in the last four days.
 
 **"Who can I pitch Dana to?"** (Bola, `HiringFor`, `pitches_where.go`): the

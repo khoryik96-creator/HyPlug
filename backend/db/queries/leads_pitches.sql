@@ -36,12 +36,16 @@ ON CONFLICT (lead_id, candidate_id) DO NOTHING;
 -- caller may not see are hidden): for the lead itself, or since then for
 -- another ad of the same company (other_title: that one's, else '').
 -- name: PitchedOnLeads :many
-SELECT l.id AS lead_id, p.candidate_id, p.pitched_at, p.pitched_by, (CASE WHEN o.id = l.id THEN '' ELSE o.title END)::text AS other_title
-FROM job_lead l
-JOIN job_lead o ON o.tenant_id = l.tenant_id AND (o.id = l.id OR o.company_key = l.company_key)
-JOIN lead_pitch p ON p.lead_id = o.id AND p.pitched_at IS NOT NULL AND (o.id = l.id OR p.pitched_at >= @since::timestamptz)
+SELECT l.id AS lead_id, p.candidate_id, p.pitched_at, p.pitched_by, ''::text AS other_title, false AS other
+FROM job_lead l JOIN lead_pitch p ON p.lead_id = l.id AND p.pitched_at IS NOT NULL
 WHERE l.id = ANY (@ids::text[])
-ORDER BY l.id, (o.id = l.id) DESC, p.pitched_at, p.candidate_id;
+UNION ALL
+SELECT l.id, p.candidate_id, p.pitched_at, p.pitched_by, o.title, true
+FROM job_lead l
+JOIN job_lead o ON o.tenant_id = l.tenant_id AND o.company_key = l.company_key AND o.id <> l.id
+JOIN lead_pitch p ON p.lead_id = o.id AND p.pitched_at >= @since::timestamptz
+WHERE l.id = ANY (@ids::text[])
+ORDER BY lead_id, other, pitched_at, candidate_id;
 
 -- The leads themselves.
 -- name: LeadsByID :many
