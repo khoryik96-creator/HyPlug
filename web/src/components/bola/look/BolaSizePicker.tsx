@@ -16,18 +16,19 @@ export function BolaSizePicker() {
   const now = held ?? size ?? START_SIZE;
   const shown = held ?? size;
   useEffect(() => { if (shown !== undefined) showSize(shown); }, [shown]);
-  const keep = useRef<(to: number) => void>(undefined);
-  useEffect(() => {
-    keep.current = (to) => {
-      const letGo = () => { setHeld((h) => (h === to ? null : h)); }; // not one it was moved to meanwhile
-      if (to === size) letGo(); else choose(to, letGo);
-    };
-  });
+  const pick = (to: number) => {
+    const letGo = () => { setHeld((h) => (h === to ? null : h)); }; // not one it was moved to meanwhile
+    setHeld(to);
+    if (to === size) letGo(); else choose(to, letGo);
+  };
+  const last = useRef({ pick, size });
+  useEffect(() => { last.current = { pick, size }; });
+  useEffect(() => () => { showSize(last.current.size); }, []); // left while sliding: as it was
   // The browser's own change event: once, when the slider is let go (React's onChange is told of every step).
   useEffect(() => {
     const el = slider.current;
     if (!el) return;
-    const done = () => { keep.current?.(Number(el.value)); };
+    const done = () => { last.current.pick(Number(el.value)); };
     el.addEventListener("change", done);
     return () => { el.removeEventListener("change", done); };
   }, []);
@@ -41,7 +42,7 @@ export function BolaSizePicker() {
             aria-valuetext={`${String(now)} pixels across`} onChange={(e) => { setHeld(Number(e.target.value)); }} />
           <span aria-hidden="true">Large</span>
         </span>
-        {size !== undefined && now !== START_SIZE && <button type="button" className="secondary small" onClick={() => { choose(START_SIZE); }}>Back to normal</button>}
+        {size !== undefined && now !== START_SIZE && <button type="button" className="secondary small" onClick={() => { slider.current?.focus(); pick(START_SIZE); }}>Back to normal</button>}
       </div>
       <p className="muted" role="status">{saved && !error && held === null ? "Saved." : "Bola in the top bar changes as you slide."}</p>
       <ErrorMessage error={error} />

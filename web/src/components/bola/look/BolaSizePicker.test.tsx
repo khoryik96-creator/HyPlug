@@ -63,4 +63,37 @@ describe("Settings › Bola: how large Bola is", () => {
     await ready();
     expect(screen.getByRole("status").textContent).not.toContain("Saved.");
   });
+
+  it("ends on the last one asked for, pressed while the one before is still being saved", async () => {
+    let first = () => {};
+    const put = vi.spyOn(api, "PUT").mockImplementation((async (_: string, { body }: { body: Record<string, unknown> }) => {
+      if (body.bolaSize === 48) await new Promise<void>((done) => { first = done; });
+      kept = { ...kept, ...body };
+      return ok({ ...kept });
+    }) as never);
+    renderWithClient(<BolaSizePicker />);
+    await ready();
+    fireEvent.change(slider(), { target: { value: "48" } });
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
+    fireEvent.click(screen.getByRole("button", { name: "Back to normal" }));
+    expect(document.activeElement, "the button goes: the keyboard stays at the slider").toBe(slider());
+    first();
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(2); });
+    await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("Saved."); });
+    expect(slider().value).toBe(String(START_SIZE));
+    expect(ballSize()).toBe(START_SIZE);
+    expect(kept.bolaSize).toBe(START_SIZE);
+  });
+
+  it("leaves the ball as it was when the page is left while still sliding", async () => {
+    kept.bolaSize = 40;
+    const put = saves();
+    renderWithClient(<BolaSizePicker />);
+    await ready(40);
+    fireEvent.input(slider(), { target: { value: "56" } });
+    expect(ballSize()).toBe(56);
+    cleanup();
+    expect(ballSize()).toBe(40);
+    expect(put).not.toHaveBeenCalled();
+  });
 });

@@ -209,8 +209,8 @@
 .cv-library .cv-entry > .record-grip ~ button { padding-right: 30px; }
 .cv-library .record-grip span { margin-top: 0; }
 
-/* 1.233.0: nudges. A dot on the ball, a bubble under it, the rows at the end of the chat. */
-.bola-nudge-dot { position: absolute; z-index: 1; pointer-events: none; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%;
+/* 1.233.0: nudges. A dot on the ball's rim, however large it is, a bubble under it, the rows at the end of the chat. */
+.bola-nudge-dot { position: absolute; z-index: 1; pointer-events: none; top: calc(14.6% - 5px); right: calc(14.6% - 5px); width: 10px; height: 10px; border-radius: 50%;
   background: #e5484d; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
 /* Under the top bar's layer (10), so its menus and search results and any dialog (50) cover the bubble, not it them. */
 .bola-bubble { position: fixed; z-index: 9; width: 300px; max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; align-items: center; gap: 0.5rem;
