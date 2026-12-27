@@ -13,7 +13,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "companies-contacts",
     title: "Companies and contacts",
     summary: "Your clients and the people there: add them, fill them in from the website, verify emails.",
-    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting meeting record who joined attendees colleagues joined edit call edit meeting owner owners whose mine filter former left",
+    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting details beside the list meeting record who joined attendees colleagues joined edit call edit meeting owner owners whose mine filter former left",
     needs: ["companies:read", "contacts:read"],
     links: [{ label: "Companies", href: "#/companies" }, { label: "Contacts", href: "#/contacts" }],
     sections: [
@@ -29,6 +29,15 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "In the Companies list, each company's initials are in a circle of its category's colour (Signed client, Prospective client, Unknown…); in Contacts, each contact's in their role's (HR, Hiring manager…).",
           "Each company has an owner: whoever added it, shown under Companies on its page and changeable there by anyone who may edit it (or Nobody).",
           "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates, No owner or Former teammates (someone who has left keeps what they owned until it is given to someone else). It works with every other filter and the export.",
+        ],
+      },
+      {
+        heading: "The details beside the list",
+        points: [
+          "Table | Details, at the top of Contacts and Companies, picks how the list is shown, and is remembered in this browser. With Details, press a name and everything on it opens beside the list. Previous and Next, or the arrow keys, go through them.",
+          "A contact shows their company, its open jobs and how far each is, whether their email works, and their numbers, with Email, WhatsApp and Call at the top. Candidates you could send them names those the AI's check of an open job found fitting; opening a contact starts no new check.",
+          "A company shows its open jobs and how many candidates are in process, how many you have placed there, your fee, the last contact and the people there, with Create job and Find HR at the top.",
+          "Notes and Activity are tabs on the right, and the box to write a note is always under them. Press the round initials in the list to choose people for an email or a folder.",
         ],
       },
       {

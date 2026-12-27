@@ -53,6 +53,7 @@ it("takes the note's /date reminders out of the tasks and the bell at once: they
     expect(keys).toContainEqual(["tasks"]);
     expect(keys).toContainEqual(notificationsKey);
     expect(keys, "and one Bola put on the calendar (1.253.13)").toContainEqual(["calendar"]);
+    expect(keys, "and it may have been the last contact a list shows").toContainEqual(["last-contacts"]);
   });
 });
 

@@ -5,7 +5,7 @@
 .cvs-disc.square { border-radius: 14px; }
 .cvs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cvs-chips a { color: inherit; }
-.cvs-tiles { grid-area: bar; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); }
+.cvs-tiles { grid-area: bar; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
 .cvs-tiles > div { min-width: 0; padding: 13px 16px 12px; }
 .cvs-tiles > div + div { border-left: 1px solid #ece7f7; }
 .cvs-tiles dt { color: var(--muted); font-size: 12.5px; }

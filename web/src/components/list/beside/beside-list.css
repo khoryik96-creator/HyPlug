@@ -118,14 +118,17 @@ button.cvs-pick:hover .cvs-face { outline: 3px solid var(--accent); outline-offs
 .cvs-person-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .cvs-person h3 { margin: 0; font: 700 31px/1 var(--display); color: var(--ink); overflow-wrap: anywhere; }
 .cvs-person-job { margin-top: 3px; color: #3d3652; overflow-wrap: anywhere; }
+.cvs-person-job a { color: var(--accent-dark); } /* read on every colour a band has */
 .cvs-status { display: inline-flex; align-items: center; gap: 7px; padding: 2px 11px 2px 9px; border-radius: 999px; background: #fff; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
 .cvs-status i { width: 9px; height: 9px; border-radius: 50%; }
 .cvs-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .cvs.turns .cvs-acts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
 .cvs.turns .cvs-acts > *, .cvs.turns .cvs-acts .cvs-act { width: 100%; }
+.cvs.turns .cvs-acts:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, auto); }
 .cvs-act, .cvs-acts .menu > summary.cvs-act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .cvs-act svg { width: 16px; height: 16px; }
-a.cvs-act { gap: 3px; padding-right: 9px; }
+.cvs.turns .cvs-acts:has(> :nth-child(3):last-child) .cvs-act { padding: 0 7px; }
+.cvs-acts > a.cvs-act:last-child { gap: 3px; padding-right: 9px; } /* Open, and its arrow */
 .cvs-act:hover:not(:disabled), .cvs-acts .menu > summary.cvs-act:hover { background: var(--soft); }
 .cvs-act.primary, .cvs-act.primary:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: #fff; }
 .cvs-act.primary:hover:not(:disabled) { background: var(--accent-dark); }

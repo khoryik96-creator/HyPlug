@@ -40,8 +40,11 @@ select.search-pill.on { background: var(--accent-soft); }
   display: grid; gap: 0.75rem; padding: 0.9rem; background: var(--surface, #fff); border: 1px solid var(--line, #ded8eb); border-radius: 12px; box-shadow: 0 12px 30px rgba(29, 21, 48, 0.16); }
 .list-filters-panel select { width: 100%; }
 .list-filters-panel select.set { border-color: var(--accent); background-color: var(--accent-soft); }
-.list-filters-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 500; cursor: pointer; }
-.list-filters-check input { width: auto; margin: 0; }
+/* The whole line is pressed, never just a small box. */
+.list-filters-check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: 0.9rem; font-weight: 500; cursor: pointer; }
+.list-filters-check:hover { background: var(--soft); }
+.list-filters-check:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.list-filters-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .list-filters-foot { display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; }
 
 /* The view tools, at the end of the views' row. */

@@ -2,21 +2,30 @@
 // fit, on the jobs open at their company. Only what is known already: opening a
 // contact starts no check.
 import { useQueries } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import type { Permission } from "../../api/client";
 import { initials } from "../../components/candidateColumns";
 import { Folk } from "../../components/list/beside/Folk";
 import { useOpenJobs } from "../../components/list/beside/OpenJobs";
 import { maySuggest, suggestionsQuery } from "../../components/possible/suggestions";
-import { useDebounced } from "../../components/useDebounced";
 
 /** The jobs looked at, and the people shown. */
 const JOBS = 3, SHOWN = 5;
 /** Asked for once someone rests on a contact, not for each one passed on the way. */
 const REST_MS = 600;
+function useResting(): boolean {
+  const [resting, setResting] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => { setResting(true); }, REST_MS);
+    return () => { clearTimeout(timer); };
+  }, []);
+  return resting;
+}
 
+/** Drawn anew for each contact (its card is). */
 export function CouldSend({ companyId, permissions }: { companyId: string; permissions: readonly Permission[] }) {
-  const may = maySuggest(permissions), resting = useDebounced(companyId, REST_MS) === companyId;
+  const may = maySuggest(permissions), resting = useResting();
   const jobs = useOpenJobs(companyId, permissions).jobs?.filter((j) => j.status === "open").slice(0, JOBS) ?? [];
   const found = useQueries({
     queries: jobs.map((j) => ({ ...suggestionsQuery(j.id), enabled: may && resting, staleTime: 600_000, refetchOnWindowFocus: false })),

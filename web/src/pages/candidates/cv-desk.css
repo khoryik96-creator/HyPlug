@@ -1,5 +1,5 @@
 /* The CV of the one open beside the list (CvDesk.tsx): the bar over it, and its
-   pages. What is around it: components/list/beside/beside.css. */
+   pages. What is around it: components/list/beside/beside-list.css. */
 .cvs-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 50px; padding: 4px 10px 4px 14px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
 .cvs-file { min-width: 0; max-width: 290px; overflow: hidden; color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 select.cvs-file { flex: 0 1 auto; width: auto; padding-left: 6px; border-color: transparent; background-color: transparent; }

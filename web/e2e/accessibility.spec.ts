@@ -111,6 +111,16 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     await expect(page.getByRole("region", { name: /^Resume of Ben Tan/ })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await check("#/candidates, a CV");
+    // Contacts and Companies with the details of one beside the list.
+    for (const list of ["contacts", "companies"]) {
+      await page.evaluate((l) => { localStorage.setItem(`hiringplug.${l}.look`, "details"); }, list);
+      await settle(page, `#/${list}`);
+      await check(`#/${list}, Details`);
+      await page.locator(".cvs-people-card .cvs-who").first().click();
+      await expect(page.getByRole("region", { name: /^Details of / })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await check(`#/${list}, one open`);
+    }
     expect(found, found.join("\n")).toEqual([]);
   });
 }

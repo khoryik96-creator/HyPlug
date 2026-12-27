@@ -18,7 +18,7 @@ import { nameIn } from "./Rows";
 import { useBesideKeys } from "./useBesideKeys";
 import { useLayout } from "./useLayout";
 import { useOpenOne } from "./useOpenOne";
-import "./beside.css";
+import "./beside-list.css";
 
 /** What the list found, a page at a time. */
 export interface Found<T> {
