@@ -16,8 +16,9 @@
 # the last time) or when asked, so their security fixes come in:
 #   sh deploy/update-server.sh --fresh-images [<commit>]
 # Other updates build on the images already here, so one that leaves a part
-# as it was (the AI worker, usually) leaves it running: a recorded call goes on
-# being read through the update.
+# as it was (the AI worker, usually) leaves it running. Recorded calls go on
+# being read through every update: their reader's new version reads before the
+# old one stops.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -79,18 +80,11 @@ else
   echo "Building what changed (base images as they are; fetched afresh weekly)..."
   compose build
 fi
-# An AI worker whose image this update changed is stopped first, on its own:
-# it finishes the pieces of recorded calls it reads (up to its stop grace
-# period) while the app goes on serving, instead of during "up", which stops
-# every changed container (the app too) before it starts any. One left as it
-# was keeps running. When in doubt (none running, or Docker says nothing),
-# "up" does it as before.
-ai_image_changed() {
-  id=$(compose ps -q ai-worker 2>/dev/null) || return 1
-  [ -n "$id" ] || return 1
+# Did this update build a newer image than the one a container runs?
+image_changed() {
   # The image it runs, and the name it was made from (now the new build's).
-  running=$(docker inspect -f '{{.Image}}' "$id" 2>/dev/null) || return 1
-  name=$(docker inspect -f '{{.Config.Image}}' "$id" 2>/dev/null) || return 1
+  running=$(docker inspect -f '{{.Image}}' "$1" 2>/dev/null) || return 1
+  name=$(docker inspect -f '{{.Config.Image}}' "$1" 2>/dev/null) || return 1
   built=$(docker image inspect -f '{{.Id}}' "$name" 2>/dev/null) || return 1
   [ -n "$running" ] && [ -n "$built" ] && [ "$built" != "$running" ]
 }
@@ -99,9 +93,12 @@ ai_image_changed() {
 # SIGHUP, and then broken pipes for what is printed) no longer ends it, and
 # if it stops anyway (an error, Ctrl+C) an AI worker it stopped is started
 # again: stopped on purpose, Docker would leave it stopped, even after a
-# reboot.
+# reboot. A second reader of calls, started beside the one that reads, is
+# taken away.
 ai_stopped=no
+beside=""
 bring_back_ai() {
+  [ -z "$beside" ] || docker rm -f "$beside" >/dev/null 2>&1 || true
   [ "$ai_stopped" = yes ] || return 0
   compose stop ai-worker >/dev/null 2>&1 || true # still stopping: waits for it
   compose start ai-worker >/dev/null 2>&1 || true
@@ -110,7 +107,77 @@ say() { echo "$@" 2>/dev/null || true; }
 trap '' HUP PIPE
 trap bring_back_ai EXIT
 trap 'exit 1' INT TERM
-if ai_image_changed; then
+
+# The reader of recorded calls (speech) is replaced without a moment's stop,
+# while everything runs on: the new one starts beside the old one, checks and
+# loads its models and reads too, and only then the old one is stopped, on its
+# own, finishing the recordings it reads ("up" would stop it together with the
+# app). A new one that does not get ready, or that reads wrong on this server
+# where the old one reads right, is taken away again and the update ends here:
+# nothing was restarted. It meets the database as it was before this version's
+# migrations.
+speech_state() { # "running healthy": it reads
+  docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$1" 2>/dev/null || true
+}
+who_reads() { docker exec "$1" cat /tmp/speech-ready 2>/dev/null || true; } # parakeet; whisper: read wrong here, so off
+# Other settings make a new container too: Compose keeps their fingerprint on it.
+settings_changed() {
+  was=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$1" 2>/dev/null) || return 1
+  now=$(compose config --hash speech 2>/dev/null) || return 1
+  now=${now#* }
+  [ -n "$was" ] && [ -n "$now" ] && [ "$now" != "$was" ]
+}
+# The one that reads now, if any does. An update cut off half way can leave
+# two: the first that reads stays.
+speech=""
+for id in $(compose ps -a -q speech 2>/dev/null || true); do
+  if [ -z "$speech" ] && [ "$(speech_state "$id")" = "running healthy" ]; then speech=$id; fi
+done
+if [ -n "$speech" ]; then
+  for id in $(compose ps -a -q speech 2>/dev/null || true); do
+    if [ "$id" != "$speech" ]; then
+      docker stop "$id" >/dev/null 2>&1 || true
+      docker rm "$id" >/dev/null 2>&1 || true
+    fi
+  done
+fi
+# Two of them at once need the memory for it. With less free than that, or
+# when none reads, "up" replaces it: calls then wait about half a minute.
+memory_free=$(awk '/^MemAvailable:/ { print $2 }' "${MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
+if [ -n "$speech" ] && { image_changed "$speech" || settings_changed "$speech"; } && [ "${memory_free:-0}" -ge 3145728 ]; then
+  say "Starting the new reader of recorded calls beside the one that reads (HyPlug keeps running)..."
+  compose up -d --no-deps --no-recreate --scale speech=2 speech || true
+  beside=$(compose ps -a -q speech 2>/dev/null | grep -vxF "$speech" | head -n 1 || true)
+  waited=0
+  while [ -n "$beside" ] && [ "$waited" -lt 300 ] && [ "$(speech_state "$beside")" != "running healthy" ]; do
+    sleep 2
+    waited=$((waited + 2))
+  done
+  wrong=""
+  if [ -z "$beside" ] || [ "$(speech_state "$beside")" != "running healthy" ]; then
+    wrong="did not get ready"
+  elif [ "$(who_reads "$beside")" = whisper ] && [ "$(who_reads "$speech")" = parakeet ]; then
+    wrong="reads wrong on this server"
+  fi
+  if [ -n "$wrong" ]; then
+    [ -z "$beside" ] || docker logs --tail 15 "$beside" >&2 || true
+    say "The new reader of recorded calls $wrong: nothing was restarted, HyPlug goes on as it was." >&2
+    exit 1
+  fi
+  beside=""
+  say "Letting the old one finish the recordings it reads..."
+  docker stop "$speech" >/dev/null || true
+  docker rm "$speech" >/dev/null || true
+fi
+
+# An AI worker whose image this update changed is stopped first, on its own:
+# it finishes the pieces of recorded calls it reads (up to its stop grace
+# period) while the app goes on serving, instead of during "up", which stops
+# every changed container (the app too) before it starts any. One left as it
+# was keeps running. When in doubt (none running, or Docker says nothing),
+# "up" does it as before.
+ai=$(compose ps -q ai-worker 2>/dev/null || true)
+if [ -n "$ai" ] && image_changed "$ai"; then
   say "Letting the AI worker finish reading the calls it has (HyPlug keeps running)..."
   ai_stopped=yes
   compose stop ai-worker

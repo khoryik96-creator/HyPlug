@@ -4740,7 +4740,9 @@ sourcers, hiring managers): speak instead of typing.
   worker is restarted by an update only when its own code changed: then it is
   stopped on its own first, while HyPlug goes on serving, finishes the parts
   it is reading (a CV being formatted is left and taken up again), and
-  remembers its speech check, so it reads again at once. Only a call's parts
+  remembers its speech check, so it reads again at once. English parts are
+  read on through an update (1.290.0): their reader's new version starts
+  beside the old one, which stops once the new one reads. Only a call's parts
   are kept on the server to read again, and for an hour at most: the
   worker's hourly upkeep deletes them, also where nobody dictates since. Merging a duplicate candidate moves its
   kept calls too, whoever merges. No sound shared (a Mac desktop app's cannot be; Firefox never
@@ -4936,6 +4938,15 @@ sourcers, hiring managers): speak instead of typing.
   made again later. Where Parakeet reads it wrong, breaks three times in a
   row, or is turned off (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads
   everything as before.
+  **Many calls at the same moment (1.290.0)**: on a server English is read by a
+  program of its own, in a container of its own (`speech`), three recordings
+  at the same time for every four processors (six on 8), before everything
+  else the server does. Until then one was read at a time beside the CVs, and
+  about 15 calls at once fell minutes behind. A recording that crashes or
+  hangs its reader holds up no other: it is read again (at once after a crash,
+  within some ten seconds after a hang), and one that does so twice is left to
+  Whisper. Should the whole program be away, Whisper reads what has waited 45
+  seconds.
   Calls set to BM or 中 are still read by Whisper alone: one or two at
   once keep up; three at once, or two on a busy server, are done some minutes
   after End (worked out for the owner's server: about 2 to 8 minutes, more
@@ -5914,7 +5925,8 @@ company at once, company keys included, or turns it back on (audited; on the
 server, `hp paid-ai on|off`): CVs are then read by the rules alone, and the AI
 notice across the app says paid AI is paused.
 **Server checks** (1.52.0; the agency that runs the server only) say whether
-the background worker and the AI worker run, each instance (a replica: its
+the background worker, the AI worker and, on a server, the reader of recorded
+calls (1.290.0) run, each instance (a replica: its
 host and process id) on its own row (each reports every half minute;
 "Stopped" after two minutes of silence; "Replaced" when another started
 just as it stopped, a restart, which is not a problem and is forgotten after

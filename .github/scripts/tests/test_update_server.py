@@ -24,10 +24,29 @@ SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh"
 # (DOCKER_FAILS=build fails "docker compose ... build"); curl answers that
 # HyPlug is up. An AI worker runs when AI_RUNNING names its image, and the
 # update's build of it is AI_BUILT. DOCKER_SLOW=stop takes a while to stop
-# it (the worker finishing the call it reads).
+# it (the worker finishing the call it reads). The reader of recorded calls,
+# old_1, runs when SPEECH_RUNNING names its image; asked for two, new_1 is
+# there too (LEFT_OVER: another from an update cut off). Each says how it is
+# (OLD_STATE, NEW_STATE) and who reads in it (OLD_READS, NEW_READS).
 FAKE_DOCKER = """#!/bin/sh
 echo "docker $*" >>"$CALLS"
+gone() { grep -qE "^docker rm (-f )?$1\\$" "$CALLS"; }
 case " $* " in
+  *" ps -a -q speech "*)
+    [ -z "${LEFT_OVER:-}" ] || gone left_1 || echo left_1
+    [ -z "${SPEECH_RUNNING:-}" ] || gone old_1 || echo old_1
+    if grep -q -e "--scale speech=2" "$CALLS" && [ -z "${NOT_MADE:-}" ]; then gone new_1 || echo new_1; fi
+    exit 0 ;;
+  *" inspect -f {{.State.Status}} "*" old_1 "*) echo "${OLD_STATE-running healthy}"; exit 0 ;;
+  *" inspect -f {{.State.Status}} "*" new_1 "*) echo "${NEW_STATE-running healthy}"; exit 0 ;;
+  *" inspect -f {{.State.Status}} "*" left_1 "*) echo "$LEFT_OVER"; exit 0 ;;
+  *" exec old_1 cat /tmp/speech-ready "*) echo "${OLD_READS:-parakeet}"; exit 0 ;;
+  *" exec new_1 cat /tmp/speech-ready "*) echo "${NEW_READS:-parakeet}"; exit 0 ;;
+  *" inspect -f {{.Image}} old_1 "*) echo "$SPEECH_RUNNING"; exit 0 ;;
+  *" inspect -f {{.Config.Image}} old_1 "*) echo deploy-speech; exit 0 ;;
+  *" image inspect -f {{.Id}} deploy-speech "*) echo "${SPEECH_BUILT:-}"; exit 0 ;;
+  *" inspect -f {{index .Config.Labels "*" old_1 "*) echo "${OLD_SETTINGS:-}"; exit 0 ;;
+  *" config --hash speech "*) [ -z "${NEW_SETTINGS:-}" ] || echo "speech $NEW_SETTINGS"; exit 0 ;;
   *" ps -q ai-worker "*) [ -z "${AI_RUNNING:-}" ] || echo c0ffee; exit 0 ;;
   *" inspect -f {{.Image}} c0ffee "*) echo "$AI_RUNNING"; exit 0 ;;
   *" inspect -f {{.Config.Image}} c0ffee "*) echo deploy-ai-worker; exit 0 ;;
@@ -49,7 +68,10 @@ ROUTINE_STEPS = ["build", "up -d --remove-orphans"]
 # After a restart, the images it replaced are removed (only those no longer named or used).
 PRUNE = "docker image prune -f"
 # What the update asks Docker without changing anything (is the AI worker's image new?).
-QUERIES = (COMPOSE + "ps -q ai-worker", "docker inspect ", "docker image inspect ")
+QUERIES = (COMPOSE + "ps -q ai-worker", COMPOSE + "ps -a -q speech", COMPOSE + "config --hash speech",
+           "docker inspect ", "docker image inspect ", "docker exec ", "docker logs ")
+# The new reader of recorded calls started beside the one that reads.
+BESIDE = "up -d --no-deps --no-recreate --scale speech=2 speech"
 
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t",
@@ -76,8 +98,10 @@ class Server(unittest.TestCase):
             (bin_dir / name).write_text(body, encoding="utf-8")
             (bin_dir / name).chmod(0o755)
         self.calls = self.dir / "calls"
+        self.bin = bin_dir
+        self.memory(8.0)
         self.env = {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "HOME": str(self.dir / "home"), "CALLS": str(self.calls),
-                    **GIT_ENV}
+                    "MEMINFO": str(self.dir / "meminfo"), **GIT_ENV}
         (self.dir / "home").mkdir()
 
         origin = self.dir / "origin.git"
@@ -105,6 +129,10 @@ class Server(unittest.TestCase):
         git(work, "push", "-q", "origin", "other")
         (self.server / "deploy" / ".env").write_text(f"HP_DOMAIN={DOMAIN}\n", encoding="utf-8")
 
+    def memory(self, gb: float) -> None:
+        """The memory the server has free, as Linux says it."""
+        (self.dir / "meminfo").write_text(f"MemTotal: {32 << 20} kB\nMemAvailable:   {int(gb * (1 << 20))} kB\n", encoding="utf-8")
+
     def head(self) -> str:
         return git(self.server, "rev-parse", "HEAD")
 
@@ -113,11 +141,13 @@ class Server(unittest.TestCase):
 
     def compose_steps(self) -> list[str]:
         """What each docker call asked Docker Compose to do, in order (the
-        clean-up after a restart, checked on its own, left out)."""
+        clean-up after a restart, checked on its own, left out), and which
+        reader of recorded calls was stopped or taken away."""
         calls = [call for call in self.docker_calls().splitlines() if call != PRUNE and not call.startswith(QUERIES)]
         for call in calls:
-            self.assertTrue(call.startswith(COMPOSE), f"{call}: the server's two compose files, every time")
-        return [call[len(COMPOSE):] for call in calls]
+            if not call.startswith(("docker stop ", "docker rm ")):
+                self.assertTrue(call.startswith(COMPOSE), f"{call}: the server's two compose files, every time")
+        return [call.removeprefix(COMPOSE).removeprefix("docker ") for call in calls]
 
     def button(self, request: str, **env: str) -> subprocess.CompletedProcess[str]:
         """What the server runs when the button's key signs in asking request."""
@@ -193,6 +223,70 @@ class UpdateToACommit(Server):
         self.assertEqual(Path(f"{self.calls}.builds").read_text(encoding="utf-8").splitlines(), ["build notes left out: 1"] * 2)
 
     CHANGED = {"AI_RUNNING": "sha256:old", "AI_BUILT": "sha256:new"}
+    READER = {"SPEECH_RUNNING": "sha256:old", "SPEECH_BUILT": "sha256:new"}
+    SWAP = [BESIDE, "stop old_1", "rm old_1"]
+
+    def refused(self, **env: str) -> str:
+        """An update that ends before anything restarts; what it said."""
+        self.calls.unlink(missing_ok=True)
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, env={**self.env, **env},
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("nothing was restarted, HyPlug goes on as it was", done.stderr)
+        return done.stderr
+
+    def test_a_new_reader_of_calls_reads_before_the_old_one_stops(self):
+        # Replaced by "up", nobody reads until the new one has checked and
+        # loaded its models: twenty people's calls wait.
+        self.update()
+        self.assertEqual(self.update(**self.READER), ["build", *self.SWAP, "up -d --remove-orphans"])
+        self.assertLess(self.out.index("beside the one that reads"), self.out.index("Letting the old one finish"))
+        self.assertEqual(self.update(**self.READER, **self.CHANGED),
+                         ["build", *self.SWAP, "stop ai-worker", "up -d --remove-orphans"], "before anything else stops")
+        # Left as it was, it goes on reading; other settings make a new container too.
+        same = {"SPEECH_RUNNING": "sha256:same", "SPEECH_BUILT": "sha256:same", "OLD_SETTINGS": "aa11"}
+        self.assertEqual(self.update(**same, NEW_SETTINGS="aa11"), ROUTINE_STEPS)
+        self.assertEqual(self.update(**same, NEW_SETTINGS="bb22"), ["build", *self.SWAP, "up -d --remove-orphans"])
+        self.assertEqual(self.update(**same), ROUTINE_STEPS, "Compose says nothing: up as before")
+        self.assertEqual(self.update(**self.READER, OLD_STATE="running starting"), ROUTINE_STEPS,
+                         "one that does not read has nothing to go on with: up replaces it")
+        # Fast reading turned off by the owner: that new one is as asked for.
+        self.assertEqual(self.update(**self.READER, NEW_READS="off"), ["build", *self.SWAP, "up -d --remove-orphans"])
+        self.assertEqual(self.update(**self.READER, OLD_READS="whisper", NEW_READS="whisper"),
+                         ["build", *self.SWAP, "up -d --remove-orphans"], "a server where it never read right")
+
+    def test_a_new_reader_of_calls_that_does_not_read_right_restarts_nothing(self):
+        self.update()
+        (self.bin / "sleep").write_text('#!/bin/sh\necho "$1" >>"$CALLS.slept"\n', encoding="utf-8")
+        (self.bin / "sleep").chmod(0o755)
+        self.assertIn("did not get ready", self.refused(**self.READER, **self.CHANGED, NEW_STATE="running starting"))
+        self.assertEqual(self.compose_steps(), ["build", BESIDE, "rm -f new_1"], "taken away again, the old one left reading")
+        self.assertIn("docker logs --tail 15 new_1", self.docker_calls(), "why, in the run's output")
+        slept = Path(f"{self.calls}.slept").read_text(encoding="utf-8").split()
+        self.assertEqual(sum(map(int, slept)), 300, "five minutes to get ready")
+        self.assertIn("reads wrong on this server", self.refused(**self.READER, NEW_READS="whisper"))
+        self.assertEqual(self.compose_steps(), ["build", BESIDE, "rm -f new_1"])
+        self.assertIn("did not get ready", self.refused(**self.READER, NOT_MADE="1", DOCKER_FAILS="--scale"))
+        self.assertEqual(self.compose_steps(), ["build", BESIDE])
+
+    def test_two_readers_of_calls_need_the_memory_for_both(self):
+        self.update()
+        self.memory(2.9)
+        self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "too little free: up replaces it")
+        self.memory(3.1)
+        self.assertEqual(self.update(**self.READER), ["build", *self.SWAP, "up -d --remove-orphans"])
+        (self.dir / "meminfo").unlink()
+        self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "Linux says nothing: up as before")
+
+    def test_readers_of_calls_left_by_an_update_cut_off_are_taken_away(self):
+        # The first that reads stays: here the one before was never ready.
+        self.update()
+        same = {"SPEECH_RUNNING": "sha256:same", "SPEECH_BUILT": "sha256:same", "LEFT_OVER": "running unhealthy"}
+        self.assertEqual(self.update(**same), ["build", "stop left_1", "rm left_1", "up -d --remove-orphans"])
+        self.assertEqual(self.update(**{**self.READER, "LEFT_OVER": "exited unhealthy"}),
+                         ["build", "stop left_1", "rm left_1", *self.SWAP, "up -d --remove-orphans"])
+        # None of them reads: which one stays is "up"'s to say.
+        self.assertEqual(self.update(**same, OLD_STATE="exited unhealthy"), ROUTINE_STEPS)
 
     def test_a_failed_restart_starts_the_stopped_ai_worker_again(self):
         # Stopped on purpose, Docker would leave it stopped, even after a reboot.
@@ -209,18 +303,26 @@ class UpdateToACommit(Server):
         self.assertNotEqual(done.returncode, 0)
         self.assertEqual(self.compose_steps(), ["build", "up -d --remove-orphans"], "one it did not stop is left be")
 
-    def stopping(self) -> subprocess.Popen[str]:
+    def stopping(self, until: str = "stop ai-worker", **env: str) -> subprocess.Popen[str]:
         """An update under way, the AI worker being stopped (slowly)."""
         self.update()
         self.calls.unlink()
+        env = env or {**self.CHANGED, "DOCKER_SLOW": "stop"}
         run = subprocess.Popen(["sh", "deploy/update-server.sh"], cwd=self.server, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               text=True, start_new_session=True, env={**self.env, **self.CHANGED, "DOCKER_SLOW": "stop"})
+                               text=True, start_new_session=True, env={**self.env, **env})
         for _ in range(100):
-            if "stop ai-worker" in self.docker_calls():
+            if until in self.docker_calls():
                 return run
             time.sleep(0.05)
         run.kill()
-        self.fail("the update never stopped the AI worker")
+        self.fail(f"the update never came to {until}")
+
+    def test_an_update_stopped_while_the_new_reader_starts_takes_it_away(self):
+        run = self.stopping("new_1", **self.READER, NEW_STATE="running starting")
+        os.kill(run.pid, signal.SIGTERM)
+        _, err = run.communicate(timeout=30)
+        self.assertEqual(run.returncode, 1, err)
+        self.assertEqual(self.compose_steps(), ["build", BESIDE, "rm -f new_1"], "the old one goes on reading")
 
     def test_a_dropped_connection_while_the_ai_worker_stops_does_not_leave_it_stopped(self):
         # The button's SSH session dropping: SIGHUP to the whole session,

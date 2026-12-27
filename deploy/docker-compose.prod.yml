@@ -10,6 +10,7 @@
 #   password or secret, the mail catcher, or an address that is not https.
 #   Without the three database passwords in deploy/.env nothing starts.
 # - No mail catcher: email goes to your mail server (HP_SMTP_* in deploy/.env).
+# - Recorded calls are read in a container of their own (speech, below).
 # - Each night's backup is also copied off this server (offsite, below).
 # All settings are in deploy/.env: see docs/playbooks/deploy-to-a-server.md.
 
@@ -41,14 +42,22 @@ services:
     networks: [default, sites, office]
     depends_on: [web]
 
+  # The pages people wait for (the database, the API, the web app) come before
+  # imports, CV reading, backups and an update's build for the processor, and
+  # after the reader of recorded calls. Another container has 1024.
+  postgres:
+    cpu_shares: 16384
+
   web:
     ports: !reset []
     volumes: [./real-ip.conf:/etc/nginx/real-ip.conf:ro]
+    cpu_shares: 16384
 
   bootstrap:
     environment: *production
   api:
     environment: *production
+    cpu_shares: 16384
   worker:
     environment: *production
   backup:
@@ -59,7 +68,55 @@ services:
   ai-worker:
     environment:
       HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-1440}
+      # Recordings are read by "speech", below: here only what it leaves to Whisper.
+      HP_AI_SPEECH: apart
       HP_AI_DATABASE_URL: postgres://hp_ai:${HP_DB_AI_PASSWORD:?set HP_DB_AI_PASSWORD in deploy/.env (see the deploy playbook)}@postgres:5432/hiringplug?sslmode=disable
+    # Should the whole server run out of memory, Linux stops something of this
+    # container first, never the database, the app or the reader of calls. (A
+    # number below 0 for those needs rights some servers do not give Docker.)
+    oom_score_adj: 500
+
+  # Reads recorded calls and what people say into the mic, several recordings
+  # at the same time, and does nothing else (hiringplug_ai/speech_worker.py).
+  # In a container of its own no CV being read takes its turns or its memory,
+  # and what stops it takes no words along: a recording in hand is given back
+  # and read again. An update starts the new one beside it and stops this one
+  # once that one reads (update-server.sh): somebody is always reading. So no
+  # container_name and no ports: for a moment there are two.
+  speech:
+    build:
+      context: ..
+      dockerfile: deploy/ai.Dockerfile # the AI worker's image: built once for both
+      args: { HP_AI_DICTATION_MODEL: "${HP_AI_DICTATION_MODEL:-turbo}" }
+    command: ["/app/.venv/bin/python", "-m", "hiringplug_ai.speech_worker"]
+    restart: unless-stopped
+    # Before every other container for the processor (the most Docker gives):
+    # someone waits for their words. It reads three recordings at once for
+    # every four processors, so one in four is always the others'. Never
+    # "cpus" or "cpuset": asked for more processors than the server has, Docker
+    # does not start it.
+    cpu_shares: 262144
+    # One copy of the models however many recordings are read at once: 2.4 GB
+    # with six.
+    mem_limit: ${HP_MEM_SPEECH:-6g}
+    # Stopped, it takes no new recording and finishes those it reads (seconds).
+    stop_grace_period: 1m
+    # Healthy: its models are checked and loaded, and it asks for recordings.
+    healthcheck:
+      test: ["CMD-SHELL", "test -e /tmp/speech-ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 3m
+    environment:
+      # Off: it hands every recording on, and Whisper reads them (the AI worker).
+      HP_AI_DICTATION_PARAKEET: ${HP_AI_DICTATION_PARAKEET:-on}
+      HP_AI_DATABASE_URL: postgres://hp_ai:${HP_DB_AI_PASSWORD:?set HP_DB_AI_PASSWORD in deploy/.env (see the deploy playbook)}@postgres:5432/hiringplug?sslmode=disable
+    # The version deployed, as the AI worker reads it (docker-compose.yml).
+    volumes:
+      - { type: volume, source: version, target: /app/version, read_only: true, volume: { nocopy: true } }
+    depends_on:
+      bootstrap: { condition: service_completed_successfully }
 
   # Not on a server: it would hold every email instead of sending it.
   mailpit:

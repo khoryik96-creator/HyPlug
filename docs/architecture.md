@@ -38,7 +38,9 @@ monolith*), written in three languages, each where it is strongest:
  │ Python AI worker  │       │ Go worker          │
  │ (ai/)             │       │ (cmd/worker)       │
  │ CV text, OCR, ... │       │ saves results,     │
- └─────────┬─────────┘       │ runs core jobs     │
+ │ + a reader of     │       │ runs core jobs     │
+ │ calls on a server │       │                    │
+ └─────────┬─────────┘       │                    │
            │ signed link     └────────────────────┘
            ▼
      CV files (local disk now; S3 in the cloud)
@@ -176,7 +178,11 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   of its jobs. What does not end in time waits again as it was, no attempt
   counted, and the next worker takes it at once: the AI worker gives it back
   (`Queue.give_back`), the Go worker what its stop rolled back. An outside
-  handler's (below) counts as a failed try: its work may be done.
+  handler's (below) counts as a failed try: its work may be done. What one
+  held when it was killed goes back as soon as the next one starts under its
+  name (a slot of the Go worker, a process of the reader of recorded calls:
+  `job_release_worker`, 1.290.0), its attempt counted, instead of waiting for
+  its lease to run out.
 - **Postponed, not failed.** A Go handler that cannot start its work yet (a
   limit is reached: the email verifier runs two checks at a time) returns
   `jobqueue.Later(at)`: `job_later` puts the same job back to run then,
@@ -258,7 +264,9 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   an import's work, upkeep first, so people's own finds a slot free, and what
   someone waits for while the AI provider writes (a call's notes and summary,
   Bola's answers, emails) takes no slot at all: it has a lane of its own, up
-  to 160 jobs on three connections ([ai-worker.md](ai-worker.md)). The Go
+  to 160 jobs on three connections ([ai-worker.md](ai-worker.md)). On a server
+  recorded calls are read by a program of their own, several at once, whatever
+  the AI worker does (the container `speech`, 1.290.0, same page). The Go
   worker has one slot more that takes only what someone waits for on screen
   (`Worker.Urgent`, 1.261.2): a call's words are filed while every other slot
   brings people in. The API and the Go worker may each open 16 database
@@ -454,7 +462,7 @@ stateless and scale by running more copies:
 | `backend/internal/modules/` | the business modules |
 | `backend/internal/app/` | wiring and the integration tests |
 | `backend/db/` | migrations and SQL queries |
-| `ai/` | Python AI worker |
+| `ai/` | Python AI worker, and the reader of recorded calls on a server |
 | `web/` | React web app |
 | `deploy/` | Dockerfiles and Docker Compose |
 | `docs/` | this documentation |
