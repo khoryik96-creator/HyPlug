@@ -118,18 +118,18 @@ export function initials(name: string): string {
  * A candidate in a list: their initials in a disc of their status's colour, their name, and under it what no
  * column says: their job, and their work authorization in its colour.
  */
-export function WaName({ c, href, columns, before, children }: {
+export function WaName({ c, href, columns, around, children }: {
   c: Summary; href: string; columns: readonly Column[];
-  /** Before the disc (the tick box). */
-  before?: ReactNode;
+  /** What the disc stands in (list/Cells.tsx PickDisc, where rows can be chosen). */
+  around?: (disc: ReactNode) => ReactNode;
   children?: ReactNode;
 }) {
   const job = columns.includes("currentRole") ? "" : roleAt(c);
   const pass = !columns.includes("location") && !columns.includes("workAuthorization");
+  const disc = <StatusDisc c={c} named />;
   return (
     <span className="wa-who">
-      {before}
-      <StatusDisc c={c} named />
+      {around ? around(disc) : disc}
       <span className="wa-name">
         <span className="who-name"><a href={href}>{c.fullName}</a>{children}</span>
         <small className="who-under">{job && <span className="who-job" title={job}>{job}</span>}{job && pass && " · "}{pass && <PassLabel c={c} />}</small>

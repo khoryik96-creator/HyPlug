@@ -1,4 +1,4 @@
-// Choosing rows of a list, by the row or its tick box, with the usual shortcuts:
+// Choosing rows of a list by a click anywhere on them, with the usual shortcuts:
 //   click (or Ctrl/⌘+click): choose or unchoose that row;
 //   Shift+click: every row from the last one clicked to this one;
 //   Ctrl/⌘+A in the list: every row shown; Esc: none;
@@ -11,7 +11,7 @@ import { useEffect, useRef } from "react";
 
 const ownControl = (target: EventTarget) => (target as HTMLElement).closest("a, button, summary, input, select, label, textarea, .menu-list") !== null;
 const typing = (target: EventTarget | null) => !!target && (target as HTMLElement).closest("input:not([type=checkbox]), textarea, select, [contenteditable=true]") !== null;
-// What Space presses by itself: a row's tick box, and its actions.
+// What Space presses by itself: a row's box, and its actions.
 const pressed = (target: HTMLElement) => target.closest("button, summary, input") !== null;
 const selectingText = (row: Element) => {
   const s = window.getSelection();
@@ -64,7 +64,7 @@ export function useRowPicking({ ids, chosen, set, clear, enabled = true }: {
     return (next as HTMLElement | null)?.dataset.pickId ?? null;
   };
 
-  /** A row chosen by hand (its tick box, or a click on it), with Shift every row from the last one so chosen. */
+  /** A row chosen by hand (its initials, or a click on it), with Shift every row from the last one so chosen. */
   const byHand = (id: string, shift: boolean) => {
     if (shift && anchor.current && anchor.current !== id) {
       set(range(anchor.current, id), chosen.has(anchor.current)); // the range takes the anchor's state
@@ -75,7 +75,7 @@ export function useRowPicking({ ids, chosen, set, clear, enabled = true }: {
   };
 
   return {
-    /** Props for a row's tick box (list/Cells.tsx RowTick). */
+    /** Props for a row's box, on its initials (list/Cells.tsx PickDisc). */
     tickProps: (id: string) => ({
       checked: chosen.has(id),
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => { byHand(id, (e.nativeEvent as MouseEvent).shiftKey); },

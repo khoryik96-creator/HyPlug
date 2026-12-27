@@ -10,7 +10,7 @@ import { ColourDisc, companyInitials } from "./ColourDisc";
 import { chipStyle, UNKNOWN_CATEGORY } from "./companyCategory";
 import { CountryTag } from "./CountryTag";
 import { type FolderView, InFolders, useInFolders } from "./folders/FolderView";
-import { ACTS, ActsCell, ActsHead, AllTick, LastContactCell, RowAct, RowTick, Two } from "./list/Cells";
+import { ACTS, ActsCell, ActsHead, LastContactCell, PickDisc, RowAct, Two } from "./list/Cells";
 import { type ById, type CompanyFacts, type LastContact, useCompanyFacts, useLastContacts } from "./list/useByIds";
 import { type ListColumns, ListSortHeader, useListColumns } from "./listColumns";
 import { StaleTag } from "./StaleTag";
@@ -114,8 +114,7 @@ export function CompanyTable({ companies, empty, columns, sort, onSort, chosen, 
         <table ref={tableRef} {...picking.tableProps} className={`companies-table${onChoose ? " pick-table" : ""}${widths.set ? " sized" : ""}`} style={widths.tableStyle}>
           <thead>
             <tr>
-              <ListSortHeader column="name" label="Name" sort={sort} sortable onSort={onSort} widths={widths}
-                before={onChoose && ids.length > 0 && <AllTick what="companies" checked={ids.every((id) => chosen.has(id))} onChange={(on) => { onChoose(ids, on); }} />} />
+              <ListSortHeader column="name" label="Name" sort={sort} sortable onSort={onSort} widths={widths} />
               {columns.shown.map((k) => <ListSortHeader key={k} column={k} label={CELLS[k].label} sort={sort} sortable={SORTED_BY.has(k)}
                 onSort={onSort} widths={widths} move={moveColumn.props(k)} />)}
               {folders.hasFolders && <th {...widths.head("folders", "In folders")}>In folders{widths.handle("folders", "In folders")}</th>}
@@ -125,14 +124,14 @@ export function CompanyTable({ companies, empty, columns, sort, onSort, chosen, 
           <tbody>
             {companies.map((c) => {
               const category = fs.label("company_category", c.category ?? UNKNOWN_CATEGORY);
+              const disc = <ColourDisc letters={companyInitials(c.name)} color={fs.color("company_category", c.category ?? UNKNOWN_CATEGORY)} said={`Category: ${category}`} />;
               const under = [shows("industry") ? "" : c.industry, shows("city") ? "" : c.city].filter(Boolean).join(", ");
               return (
                 <tr key={c.id} {...picking.rowProps(c.id)}>
                   <td className="name-cell" {...folders.drag(c.id, chosen)}>
                     {/* Its initials in its category's colour (Signed client, Prospective client...). */}
                     <span className="wa-who">
-                      {onChoose && <RowTick name={c.name} {...picking.tickProps(c.id)} />}
-                      <ColourDisc letters={companyInitials(c.name)} color={fs.color("company_category", c.category ?? UNKNOWN_CATEGORY)} said={`Category: ${category}`} />
+                      {onChoose ? <PickDisc name={c.name} {...picking.tickProps(c.id)}>{disc}</PickDisc> : disc}
                       <span className="wa-name">
                         <span className="who-name"><a href={`#/companies/${c.id}`}>{c.name}</a> <CountryTag country={c.country} /> <StaleTag touchedAt={c.touchedAt} /></span>
                         {under && <small className="who-under">{under}</small>}

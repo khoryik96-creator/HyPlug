@@ -72,7 +72,10 @@ it("filters the contacts by two teammates, in the address and the export, with t
   const { asked } = serve([contact("Mei Tan", "Aina Rahman"), contact("Ali Hassan", null)]);
   const exported = vi.spyOn(files, "downloadExport").mockResolvedValue(undefined);
   renderWithClient(<ContactList canCreate={false} canExport meId={ME} />);
-  const mei = (await screen.findByRole("link", { name: "Mei Tan" })).closest("tr");
+  await screen.findByRole("link", { name: "Mei Tan" });
+  fireEvent.click(screen.getByLabelText("Columns"));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Owner" })); // off until ticked (1.287.0)
+  const mei = screen.getByRole("link", { name: "Mei Tan" }).closest("tr");
   expect(within(mei as HTMLElement).getByText("Aina Rahman"), "an Owner column").toBeTruthy();
   expect(within(screen.getByRole("link", { name: "Ali Hassan" }).closest("tr") as HTMLElement).getByText("Nobody")).toBeTruthy();
 

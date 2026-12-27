@@ -8,7 +8,7 @@ import { chipStyle } from "./companyCategory";
 import { roleColor, roleLabel } from "./contactRole";
 import { EmailCheckBadge } from "./EmailCheckBadge";
 import { InFolders } from "./folders/FolderView";
-import { ACTS, ActsCell, ActsHead, AllTick, CompanyTile, LastContactCell, RowTick, Two } from "./list/Cells";
+import { ACTS, ActsCell, ActsHead, CompanyTile, LastContactCell, PickDisc, Two } from "./list/Cells";
 import { type ById, type CompanyFacts, type LastContact, useCompanyFacts, useLastContacts } from "./list/useByIds";
 import { type ListColumns, ListSortHeader, useListColumns } from "./listColumns";
 import { MailboxBadge } from "./MailboxBadge";
@@ -147,8 +147,7 @@ export function ContactTable({ contacts, showCompany = false, empty, picked, onP
     <table ref={tableRef} {...picking.tableProps} className={`contacts-table${onPick ? " pick-table" : ""}${widths.set ? " sized" : ""}`} style={widths.tableStyle}>
       <thead>
         <tr>
-          <ListSortHeader column="name" label="Name" sort={sort} sortable={!!onSort} onSort={(s) => { onSort?.(s); }} widths={widths}
-            before={onPick && ids.length > 0 && <AllTick what="contacts" checked={ids.every((id) => picked?.has(id))} onChange={(on) => { onPick(contacts, on); }} />} />
+          <ListSortHeader column="name" label="Name" sort={sort} sortable={!!onSort} onSort={(s) => { onSort?.(s); }} widths={widths} />
           {columns.shown.map((k) => <ListSortHeader key={k} column={k} label={CELLS[k].label} sort={sort} sortable={!!onSort && SORTED_BY.has(k)}
             onSort={(s) => { onSort?.(s); }} widths={widths} move={moveColumn.props(k)} />)}
           {inFolders && <th {...widths.head("folders", "In folders")}>In folders{widths.handle("folders", "In folders")}</th>}
@@ -159,13 +158,13 @@ export function ContactTable({ contacts, showCompany = false, empty, picked, onP
         {contacts.map((c) => {
           const pickProps = onPick ? picking.rowProps(c.id) : undefined;
           const bounces = c.mailboxStatus === "invalid";
+          const disc = <ColourDisc letters={initials(c.fullName)} color={roleColor(fs, c.role)} said={`Role: ${roleLabel(fs, c.role)}`} />;
           return (
           <tr key={c.id} {...pickProps} className={[pickProps?.className, bounces ? "bounces" : ""].filter(Boolean).join(" ") || undefined}>
             <td className="name-cell" {...dragName?.(c.id)}>
               {/* Their initials in their role's colour (HR, Hiring manager...), as a candidate's in their status's. */}
               <span className="wa-who">
-                {onPick && <RowTick name={c.fullName} {...picking.tickProps(c.id)} />}
-                <ColourDisc letters={initials(c.fullName)} color={roleColor(fs, c.role)} said={`Role: ${roleLabel(fs, c.role)}`} />
+                {onPick ? <PickDisc name={c.fullName} {...picking.tickProps(c.id)}>{disc}</PickDisc> : disc}
                 <span className="wa-name">
                   <span className="who-name"><a href={`#/contacts/${c.id}`}>{c.fullName}</a> {c.status === "left" && !columns.shown.includes("status") && <span className="status-chip left">Has left</span>} <StaleTag touchedAt={c.touchedAt} /></span>
                   {c.title && !columns.shown.includes("title") && <small className="who-under">{c.title}</small>}
