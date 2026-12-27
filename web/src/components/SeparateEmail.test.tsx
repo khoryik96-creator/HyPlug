@@ -77,10 +77,16 @@ describe("ticking contacts", () => {
   } as unknown as ContactSummary);
   const list = [contact("cont_1", "Mei Tan"), contact("cont_2", "Ali Hassan")];
 
-  it("one row at a time by clicking it, or all shown; the name still opens the contact", () => {
+  it("one row at a time by its tick box or by clicking it, or all shown; the name still opens the contact", () => {
     const onPick = vi.fn();
     renderWithClient(<ContactTable contacts={list} empty="none" picked={new Set(["cont_1"])} onPick={onPick} />);
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getAllByRole<HTMLInputElement>("checkbox").map((b) => [b.getAttribute("aria-label"), b.checked])).toEqual([
+      ["Choose all contacts shown", false], ["Choose Mei Tan", true], ["Choose Ali Hassan", false],
+    ]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Choose Ali Hassan" }));
+    expect(onPick).toHaveBeenLastCalledWith([list[1]], true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Choose all contacts shown" }));
+    expect(onPick).toHaveBeenLastCalledWith(list, true);
     const mei = screen.getByText("Mei Tan").closest("tr") as HTMLElement;
     expect(mei.className).toContain("chosen");
     fireEvent.click((screen.getByText("Ali Hassan").closest("tr") as HTMLElement).querySelector("td:nth-child(2)") as Element);

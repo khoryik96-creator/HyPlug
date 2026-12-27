@@ -10,7 +10,7 @@ import { AiEmailHelp } from "./aiEmail/AiEmailHelp";
 import { useSpokenEmail } from "./dictation/useSpokenEmail";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey } from "../api/keys";
+import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey, lastContactsKey } from "../api/keys";
 import { Attachments, useEmailAttach } from "./clientEmail/Attachments";
 import { RichEditor } from "./clientEmail/RichEditor";
 import { plainToHtml, withoutCaretMarks } from "./clientEmail/richText";
@@ -54,6 +54,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
   const send = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/email-batches", { body: batch(false) })),
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: lastContactsKey() }); // beside them in a list
       for (const p of people) {
         await queryClient.invalidateQueries({ queryKey: p.candidateId ? candidateEmailsKey(p.candidateId) : contactEmailsKey(p.contactId ?? "") });
       }

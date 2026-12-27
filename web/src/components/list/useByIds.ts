@@ -4,7 +4,7 @@
 import { useQueries } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { candidatesKey, companiesKey, contactsKey } from "../../api/keys";
+import { companiesKey, lastContactsKey } from "../../api/keys";
 import { useCan } from "../useCan";
 
 /** What came for a record: undefined while it is not known, null when there is nothing. */
@@ -30,12 +30,11 @@ function useByIds<T extends { id: string }>(key: readonly string[], ids: string[
 }
 
 export type LastContact = Schemas["LastContacts"]["items"][number];
-const LISTS = { candidate: candidatesKey, contact: contactsKey, company: companiesKey } as const;
 
 /** When each was last in touch, by a call, a message, a meeting, a note or an email (for those who may read notes). */
-export function useLastContacts(kind: keyof typeof LISTS, ids: string[], wanted: boolean): ById<LastContact> {
+export function useLastContacts(kind: "candidate" | "contact" | "company", ids: string[], wanted: boolean): ById<LastContact> {
   const may = useCan("notes:read");
-  return useByIds([...LISTS[kind], "last-contacts"], ids, wanted && may,
+  return useByIds(lastContactsKey(kind), ids, wanted && may,
     async (group) => unwrap(await api.POST("/v1/notes/last-contacts", { body: { subjectType: kind, ids: group } })).items);
 }
 

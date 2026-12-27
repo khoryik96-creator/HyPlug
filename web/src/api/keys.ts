@@ -19,6 +19,8 @@ export const jobApplicationsKey = (jobId: string) => ["applications", "job", job
 export const candidateApplicationsKey = (candidateId: string) => ["applications", "candidate", candidateId] as const;
 export const applicationsKey = ["applications"] as const;
 export const notesKey = (subjectType: string, subjectId: string) => ["notes", subjectType, subjectId] as const;
+/** When records were last in touch, as a list says it beside each: read again after a message or an email. */
+export const lastContactsKey = (subjectType?: string) => (subjectType ? ["last-contacts", subjectType] as const : ["last-contacts"] as const);
 /** Who can be tagged with @ in a note on a record. */
 export const mentionableKey = (subjectType: string, subjectId: string) => ["notes", subjectType, subjectId, "mentionable"] as const;
 /** A full call's summary by the AI (1.203.0), read again while it is being written. */

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.286.0
+
+- Candidates, Contacts and Companies have a new, clearer table: each row now says when you were last in touch, and call, WhatsApp and email are one press away at its end. Tick the box before a name to choose several. Columns you had set yourself stay as they are.
+- Candidates show pay now and wanted with the raise; companies their open jobs or job ads out, people placed and your fee; contacts whether their company has open jobs. Check the fee and the open jobs of a few companies you know.
+
 ## 1.285.1
 
 - Bola's ball now starts as Silk light, at one and a half times the size. If you already picked a look or a size in Settings › Bola, yours stays as you chose it; to change it, pick another there.

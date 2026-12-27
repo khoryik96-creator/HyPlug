@@ -47,7 +47,7 @@ it("sorts by the Updated date: the newest first, then the oldest first", async (
   const mark = (name: RegExp) => screen.getByRole("columnheader", { name }).querySelector("svg.sort-arrow");
   expect(mark(/^Updated/)?.getAttribute("data-way")).toBe("ascending");
   expect(mark(/^Updated/)?.querySelectorAll("path.lit")).toHaveLength(1);
-  expect(mark(/^Notice period/)?.getAttribute("data-way")).toBe("none"); // can be sorted, not sorted now
+  expect(mark(/^Can start/)?.getAttribute("data-way")).toBe("none"); // can be sorted, not sorted now
   // The other headings still start A to Z, shortest or lowest first.
   expect(flipSort("updated_asc", "noticePeriod")).toBe("notice");
   expect(flipSort("newest", "updated")).toBe("updated_desc");

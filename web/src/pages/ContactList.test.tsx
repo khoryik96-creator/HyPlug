@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type ContactSummary } from "../api/client";
-import { ok, renderWithClient, testFieldSettings } from "../test-utils";
+import { ok, renderWithClient, testFieldSettings, testMe } from "../test-utils";
 import { ContactList } from "./ContactList";
 
 afterEach(() => {
@@ -21,6 +21,7 @@ it("shows each contact's role and whether they still work there, and filters by 
   const asked: Record<string, unknown>[] = [];
   vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path !== "/v1/contacts") return Promise.resolve(ok({ items: [] }));
     asked.push(init?.params?.query ?? {});
     return Promise.resolve(ok({ nextCursor: null, items: [
       contact({}),
@@ -37,7 +38,7 @@ it("shows each contact's role and whether they still work there, and filters by 
   expect(disc.textContent).toBe("MT");
   expect(disc.getAttribute("style")).toContain("0 0 0 4px #db2777"); // its ring the HR chip's pink
   expect(within(ali).getByRole("img", { name: "Role: Not set" }).getAttribute("style")).toContain("0 0 0 4px #6b7280");
-  expect(within(mei).getByText("Works there")).toBeTruthy();
+  expect(within(mei).queryByText("Works there"), "only what stands out").toBeNull();
   expect(within(ali).getByText("Not set")).toBeTruthy();
   expect(within(ali).getByText("Has left")).toBeTruthy();
 
@@ -66,6 +67,7 @@ it("pages through more than one page of contacts and says when there are more", 
   const cursors: unknown[] = [];
   vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path !== "/v1/contacts") return Promise.resolve(ok({ items: [] }));
     const cursor = init?.params?.query?.cursor;
     cursors.push(cursor);
     return Promise.resolve(ok(cursor
@@ -88,6 +90,7 @@ it("tags contacts nobody touched for a year and lists only them on asking (or fr
   const asked: Record<string, unknown>[] = [];
   vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path !== "/v1/contacts") return Promise.resolve(ok({ items: [] }));
     asked.push(init?.params?.query ?? {});
     return Promise.resolve(ok({ nextCursor: null, items: [
       contact({ touchedAt: "2025-03-01T00:00:00Z" }),
@@ -108,4 +111,36 @@ it("tags contacts nobody touched for a year and lists only them on asking (or fr
   fireEvent.click(tick);
   await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100 }); });
   window.location.hash = "";
+});
+
+it("says under each name what no column says, the open jobs of their company, and reaches them from their row", async () => {
+  const mei = contact({ email: "mei@maju.example", mobile: "+60 12-555 0001", mailboxStatus: "accepted", mailboxCheckedAt: "2026-12-20T00:00:00Z" });
+  const others = [contact({ id: "cont_2", fullName: "Ali Hassan", companyId: "comp_2", companyName: "Contoh Digital", status: "left", title: null, email: "ali@contoh.example", mailboxStatus: "invalid" })];
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings()
+    : path === "/v1/me" ? testMe(["contacts:read", "companies:read", "jobs:read", "notes:read", "notes:create", "emails:send"])
+      : { items: path === "/v1/contacts" ? [mei, ...others] : [], nextCursor: null }))) as never);
+  vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok({ items: path === "/v1/companies/facts" ? [
+    { id: mei.companyId, openJobs: { count: 2, titles: ["Buyer"] }, placed: null, jobAds: null, fee: null },
+    { id: "comp_2", openJobs: { count: 0, titles: [] }, placed: null, jobAds: null, fee: null },
+  ] : [] }))) as never);
+  renderWithClient(<ContactList canCreate={false} canEmail />);
+  await screen.findByText("2 open jobs");
+  const row = (name: string) => screen.getByRole("link", { name }).closest("tr") as HTMLElement;
+  expect(row("Mei Tan").querySelector(".name-cell")?.textContent).toContain("HR Manager");
+  expect(row("Mei Tan").querySelector(".col-email")?.textContent).toBe("mei@maju.example ✓+60 12-555 0001");
+  expect(within(row("Mei Tan")).getByRole("img", { name: "Mailbox exists" })).toBeTruthy();
+  expect(row("Ali Hassan").querySelector(".col-company")?.textContent).toContain("No open job");
+  expect(within(row("Ali Hassan")).getByText("Has left")).toBeTruthy();
+  expect(row("Ali Hassan").querySelector(".col-email")?.textContent, "what is wrong is said in words").toContain("Bounces");
+  const call = within(row("Mei Tan")).getByLabelText("Call Mei Tan").closest("details") as HTMLElement;
+  expect([...call.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Ring +60 12-555 0001", "BD call", "Update call", "Meeting"]);
+
+  // An email to one from their row: those chosen stay chosen once it is closed.
+  fireEvent.click(within(row("Ali Hassan")).getByRole("checkbox", { name: "Choose Ali Hassan" }));
+  fireEvent.click(within(row("Mei Tan")).getByRole("button", { name: "Email Mei Tan" }));
+  const panel = await screen.findByRole("region", { name: "Email each separately" });
+  expect([...panel.querySelectorAll(".person-chip")].map((p) => p.textContent)).toEqual([expect.stringContaining("Mei Tan")]);
+  expect(screen.queryByText("1 chosen"), "one thing at a time").toBeNull();
+  fireEvent.click(within(panel).getByRole("button", { name: /Close|Cancel/ }));
+  expect(screen.getByText("1 chosen")).toBeTruthy();
 });

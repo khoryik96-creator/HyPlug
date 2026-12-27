@@ -42,6 +42,7 @@ function serve(folders: Folder[] | (() => Folder[])) {
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
     if (path === "/v1/folders") return Promise.resolve(ok({ items: typeof folders === "function" ? folders() : folders }));
     if (path === "/v1/users") return Promise.resolve(ok(users));
+    if (path !== "/v1/contacts") return Promise.resolve(ok({ items: [] }));
     const query = init?.params?.query ?? {};
     listed.push(query);
     return Promise.resolve(ok({ nextCursor: null, items: query.folder ? [MEI] : [MEI, ALI] }));

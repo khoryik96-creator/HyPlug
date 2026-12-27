@@ -1,6 +1,17 @@
-// Help on reading CVs beside the list of candidates (1.285.0), a section of
-// "Search for candidates" (topicsRecruiting.ts).
+// Help on the list of candidates: its table (1.286.0) and the CVs beside it
+// (1.285.0), sections of "Search for candidates" (topicsRecruiting.ts).
 import type { HelpSection } from "./help";
+
+export const TABLE_HELP: HelpSection = {
+  heading: "The table: what each row tells you",
+  points: [
+    "Under each name is their job and company. Then come their status (press it to change it), when they can start, what they earn and what they want with the difference between the two, where they live with their work pass, and the last contact.",
+    "Last contact is the newest call, meeting, WhatsApp, email or note with them that you may see. More than 60 days ago is in amber, and \"Not yet\" means nobody has.",
+    "At the end of each row: the phone rings them or opens the page to write a call down, then WhatsApp, email, and their CV beside the list.",
+    "Tick the box before a name to choose them, or click anywhere on the row; Shift+click takes everyone in between. The bar at the foot then emails each, or puts them in a folder or on a job.",
+    "The small icons over the table are Columns (what is shown, and in which order), Export, Possible duplicates and, with the AI set up, AI search. Folders are in the row above the table.",
+  ],
+};
 
 export const CV_LIST_HELP: HelpSection = {
   heading: "Table or CVs: read each CV beside the list",

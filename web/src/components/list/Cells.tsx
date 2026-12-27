@@ -34,16 +34,16 @@ const HOW: Record<How, { said: string; icon: () => ReactNode }> = {
 
 /** Not in touch for longer than this: shown in amber. */
 export const QUIET_DAYS = 60;
+const isQuiet = (at: string, now = Date.now()) => now - Date.parse(at) > QUIET_DAYS * 86_400_000;
 
 /** When a record was last in touch, and how: nothing while it is not known. */
-export function LastContactCell({ last, now = Date.now() }: { last: LastContact | null | undefined; now?: number }) {
+export function LastContactCell({ last, now }: { last: LastContact | null | undefined; now?: number }) {
   if (last === undefined) return null;
   if (last === null) return <span className="last-contact never">Not yet</span>;
   const { said, icon: Icon } = HOW[last.how];
-  const quiet = now - Date.parse(last.at) > QUIET_DAYS * 86_400_000;
   const ago = timeAgo(last.at, now);
   return (
-    <span className={quiet ? "last-contact quiet" : "last-contact"} title={`${said}, ${fullWhen(last.at)}`}>
+    <span className={isQuiet(last.at, now) ? "last-contact quiet" : "last-contact"} title={`${said}, ${fullWhen(last.at)}`}>
       <span className="last-how" aria-hidden="true"><Icon /></span>
       <span>{ago.charAt(0).toUpperCase() + ago.slice(1)}<span className="visually-hidden"> ({said})</span></span>
     </span>

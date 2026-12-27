@@ -35,14 +35,14 @@ export function Menu({ label, ariaLabel, className, children }: {
       const over = r.bottom + 4 + height > window.innerHeight && r.top - 4 - height >= 0;
       // clientWidth: the viewport a fixed element is placed in (without the scrollbar)
       setAt({ top: over ? r.top - 4 - height : r.bottom + 4, right: Math.max(8, document.documentElement.clientWidth - r.right) });
+    }} onKeyDown={(e) => {
+      if (e.key !== "Escape" || !open) return;
+      e.preventDefault(); // it closes this menu, and nothing else (a list's chosen rows stay)
+      close();
+      e.currentTarget.querySelector("summary")?.focus();
     }}>
       <summary className={className} aria-label={ariaLabel}>{label}</summary>
-      <div className="menu-list" style={at ? { position: "fixed", top: at.top, right: at.right } : undefined}
-        onKeyDown={(e) => {
-          if (e.key !== "Escape") return;
-          close();
-          e.currentTarget.parentElement?.querySelector("summary")?.focus();
-        }}>
+      <div className="menu-list" style={at ? { position: "fixed", top: at.top, right: at.right } : undefined}>
         {children(close)}
       </div>
     </details>
