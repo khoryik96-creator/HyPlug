@@ -13,6 +13,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
@@ -68,26 +69,39 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 	f.MeaningReading = possible.Meaning != nil && possible.Meaning.Status == api.MeaningOutcomeStatusReading
 	f.Names = map[string]string{}
 	for _, s := range possible.Items {
-		c := assistant.FoundCandidate{ID: s.CandidateID, ByWords: s.ByWords}
-		if s.Title != nil {
-			c.Title = *s.Title
-		}
-		if w := s.Why; w != nil {
-			c.Strength, c.Words = string(w.Strength), w.Words
-			c.MatchedTitle, c.TitleWhen, c.Level = deref(w.Title), deref(w.TitleWhen), deref(w.Level)
-		}
-		if sc := s.Scope; sc != nil {
-			fit := sc.Fit
-			c.Fit, c.Verdict, c.Reasons, c.Gaps = &fit, sc.Verdict, sc.Reasons, sc.Gaps
-		}
-		if t := s.TurnedDown; t != nil {
-			at := t.At
-			c.TurnedDown = &at
-		}
-		f.Candidates = append(f.Candidates, c)
+		f.Candidates = append(f.Candidates, foundCandidate(s))
+		f.Names[s.CandidateID] = s.Name
+	}
+	for _, s := range possible.Again {
+		f.Again = append(f.Again, foundCandidate(s))
 		f.Names[s.CandidateID] = s.Name
 	}
 	return f, nil
+}
+
+// foundCandidate is a possible candidate as Bola writes them out: where they
+// work is left out.
+func foundCandidate(s matching.Suggestion) assistant.FoundCandidate {
+	c := assistant.FoundCandidate{ID: s.CandidateID, ByWords: s.ByWords}
+	if s.Title != nil {
+		c.Title = *s.Title
+	}
+	if w := s.Why; w != nil {
+		c.Strength, c.Words = string(w.Strength), w.Words
+		c.MatchedTitle, c.TitleWhen, c.Level = deref(w.Title), deref(w.TitleWhen), deref(w.Level)
+	}
+	if sc := s.Scope; sc != nil {
+		fit := sc.Fit
+		c.Fit, c.Verdict, c.Reasons, c.Gaps = &fit, sc.Verdict, sc.Reasons, sc.Gaps
+	}
+	if t := s.TurnedDown; t != nil {
+		at := t.At
+		c.TurnedDown = &at
+	}
+	if a := s.Again; a != nil {
+		c.Again = &assistant.AgainFound{Since: a.Since, Looking: a.Looking, LastContact: a.LastContact}
+	}
+	return c
 }
 
 // onScreenJob is the job open on screen when the user may see it and it is

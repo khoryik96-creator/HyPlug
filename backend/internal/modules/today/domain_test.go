@@ -1,6 +1,7 @@
 package today
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +27,9 @@ func TestRankPutsTheUrgentFirstAndLaterDaysLast(t *testing.T) {
 	today := Day(now, kl)
 	tomorrow := today.AddDate(0, 0, 1)
 	items := []Item{
+		{Key: "call_again:job_2", Kind: KindCallAgain, At: now.Add(-time.Hour)},
 		{Key: "possible_match:job_1", Kind: KindPossibleMatch, At: now},
+		{Key: "call_again:job_1", Kind: KindCallAgain, At: now},
 		{Key: "task:later", Kind: KindTask, At: tomorrow, Due: &tomorrow},
 		{Key: "interview:next", Kind: KindInterview, At: now.AddDate(0, 0, 2)},
 		{Key: "task:today", Kind: KindTask, At: today, Due: &today},
@@ -38,7 +41,17 @@ func TestRankPutsTheUrgentFirstAndLaterDaysLast(t *testing.T) {
 	}
 	Rank(items, today, kl)
 	assert.Equal(t, []string{"offer_ends:o1", "new_applicant:new", "new_applicant:old", "interview:today", "client_quiet:l1",
-		"task:today", "possible_match:job_1", "task:later", "interview:next"}, keys(items))
+		"task:today", "possible_match:job_1", "call_again:job_1", "call_again:job_2", "task:later", "interview:next"}, keys(items))
+}
+
+// People worth a call again are told of for three jobs at a time: with one
+// done, the next job's come.
+func TestPeopleWorthACallAgainComeForThreeJobsAtATime(t *testing.T) {
+	items := []Item{{Key: "task:t1", Kind: KindTask}, {Key: "call_again:1", Kind: KindCallAgain}, {Key: "call_again:2", Kind: KindCallAgain},
+		{Key: "possible_match:1", Kind: KindPossibleMatch}, {Key: "call_again:3", Kind: KindCallAgain}, {Key: "call_again:4", Kind: KindCallAgain}, {Key: "task:later", Kind: KindTask}}
+	assert.Equal(t, []string{"task:t1", "call_again:1", "call_again:2", "possible_match:1", "call_again:3", "task:later"}, keys(fewToCall(slices.Clone(items))))
+	assert.Equal(t, []string{"task:t1", "call_again:2", "possible_match:1", "call_again:3", "call_again:4", "task:later"},
+		keys(fewToCall(slices.Delete(slices.Clone(items), 1, 2))), "the first is done")
 }
 
 func TestLaterTimes(t *testing.T) {
