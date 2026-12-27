@@ -36,7 +36,7 @@ describe("making only some waiting records live", () => {
     expect(runs(post)).toEqual([]);
     fireEvent.click(yes);
     const said = await screen.findByText("Going live: 1 company and 1 contact. Its progress shows under Runs, below.");
-    expect(document.activeElement).toBe(said);
+    await waitFor(() => { expect(document.activeElement).toBe(said); }); // moved a tick after it is drawn
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(runs(post)).toEqual([{ action: "release", chosen: { entity: "contacts", ids: [id("a")], withAll: false } }]);
   });
