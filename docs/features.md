@@ -1460,8 +1460,8 @@ computer it does not fly: it rests where it is let go.
 **Each person picks how the ball looks** (1.279.0, the owner: "something like
 siri with like aurora inside the ball", "the trail needs complementary designs
 too", "it should be personal"): in **Settings › Bola**, under My settings, for
-everyone who has Bola. **Northern lights** (the one everyone starts with,
-`START_LOOK`), **Silk light**, **Liquid colour**, **Pearl**, or **Classic**,
+everyone who has Bola. **Northern lights**, **Silk light** (the one everyone
+starts with since 1.285.1, `START_LOOK`), **Liquid colour**, **Pearl**, or **Classic**,
 the ball of before. In the four new ones the light pulses, as if the ball
 breathed: it surges from the middle and sinks back every 2.4 seconds (the
 owner: "the aurora ought to pulsating inside the ball rather than being
@@ -1482,8 +1482,8 @@ picture, with no trail and no flight.
 **Each person picks how large the ball is** (1.282.0, the owner: "gotta
 increase it", "add a gauge in settings that allow me to adjust bola size"):
 the slider under **Bola's size**, below the looks in Settings › Bola, from 24 px (the ball of
-before) to 56 (as large as fits in the top bar, which keeps its height); 32
-until they choose (`START_SIZE`, `bolaSize.ts`). On a phone the ball in the
+before) to 56 (as large as fits in the top bar, which keeps its height); 48
+until they choose (`START_SIZE`, `bolaSize.ts`; 32 before 1.285.1). On a phone the ball in the
 bar is at most 42. The ball in the bar follows
 the slider, and the size is saved when it is let go (`bolaSize` of
 `/v1/me/preferences`). Thrown, dancing off or showing how, the ball is as

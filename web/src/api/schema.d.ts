@@ -14657,11 +14657,11 @@ export interface components {
             whatsNewSeen?: string;
             cvFormat?: components["schemas"]["CvFormatChoices"];
             bolaLook?: components["schemas"]["BolaLook"];
-            /** @description How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 32 then. */
+            /** @description How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 48 then. */
             bolaSize?: number;
         };
         /**
-         * @description How Bola's ball and its trail look for you, and only for you. Left out until you choose one in Settings › Bola: it is lights then.
+         * @description How Bola's ball and its trail look for you, and only for you. Left out until you choose one in Settings › Bola: it is silk then.
          * @enum {string}
          */
         BolaLook: "lights" | "silk" | "liquid" | "pearl" | "classic";

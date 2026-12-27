@@ -11,7 +11,7 @@ export type BolaLook = Schemas["BolaLook"];
 export type DrawnLook = Exclude<BolaLook, "classic">;
 
 /** Everyone's until they pick one. */
-export const START_LOOK: BolaLook = "lights";
+export const START_LOOK: BolaLook = "silk";
 
 export const LOOKS: readonly { id: BolaLook; name: string; what: string }[] = [
   { id: "lights", name: "Northern lights", what: "An aurora dances over a tiny dark horizon. Its trail: a curtain of light with stars." },

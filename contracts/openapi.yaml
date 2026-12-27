@@ -22513,12 +22513,12 @@ components:
           minimum: 24
           maximum: 56
           description: >
-            How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 32 then.
+            How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 48 then.
 
     BolaLook:
       type: string
       description: >
-        How Bola's ball and its trail look for you, and only for you. Left out until you choose one in Settings › Bola: it is lights then.
+        How Bola's ball and its trail look for you, and only for you. Left out until you choose one in Settings › Bola: it is silk then.
 
       enum: [lights, silk, liquid, pearl, classic]
     CvFormatChoices:

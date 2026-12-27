@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.285.1
+
+- Bola's ball now starts as Silk light, at one and a half times the size. If you already picked a look or a size in Settings › Bola, yours stays as you chose it; to change it, pick another there.
+
 ## 1.285.0
 
 - On Candidates, press CVs above the list to read each one's CV beside it, with the words you searched for marked. Their formatted CV, details, notes, activity and jobs are there too. Next, or the arrow keys, go to the next person; Table brings the usual list back.
