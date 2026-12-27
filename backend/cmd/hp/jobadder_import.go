@@ -131,7 +131,25 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 	if inv.AmountsUnread > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d with no amount and currency to add up (not counted)\n", inv.AmountsUnread)
 	}
+	a := c.Applications
+	_, _ = fmt.Fprintf(w, "job applications  %d added, %d updated, %d unchanged, %d on no job there, %d of someone not in the archive (not kept)\n",
+		a.Added, a.Updated, a.Unchanged, a.NoJob, a.NoPerson)
+	printJobAdderPut(w, a)
 	printJobAdderYears(w, c.Years)
+}
+
+// printJobAdderPut says what became of the applications on HyPlug's jobs.
+func printJobAdderPut(w io.Writer, a jobadder.ApplicationCounts) {
+	_, _ = fmt.Fprintf(w, "                  %d put on their live job in HyPlug, as they stood in JobAdder, %d moved on as they have there since\n", a.Put, a.Moved)
+	if a.Held > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d in HyPlug that moved on in JobAdder (held: a run after the release brings that)\n", a.Held)
+	}
+	if a.InBin > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d in HyPlug's Bin that moved on in JobAdder (once restored, the next import brings that)\n", a.InBin)
+	}
+	if a.Failed > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d people could not be put on theirs (the next import tries again)\n", a.Failed)
+	}
 }
 
 // printJobAdderCompanyDetails says what the companies made live were given

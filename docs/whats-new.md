@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.286.0
+
+- JobAdder's job applications come over: people you bring in are on the jobs they were on, at the same step and dates as in JobAdder. Steps under Ended become Rejected or Withdrawn, with JobAdder's wording as the reason.
+- People already in HyPlug are put on theirs by the next JobAdder import. Each person's JobAdder page lists every job they were on there. Check a few jobs against JobAdder.
+
 ## 1.285.1
 
 - Bola's ball now starts as Silk light, at one and a half times the size. If you already picked a look or a size in Settings › Bola, yours stays as you chose it; to change it, pick another there.

@@ -284,6 +284,6 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, rows []store.Application
 func fromRow(r store.Application) Application {
 	return Application{
 		ID: r.ID, Version: int(r.Version), JobID: r.JobOrderID, CandidateID: r.CandidateID, Stage: r.Stage, Step: r.Step, Category: r.Category,
-		Reason: r.Reason, ReasonNote: r.ReasonNote, Channel: r.Channel, StageChangedAt: r.StageChangedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Reason: r.Reason, ReasonNote: r.ReasonNote, Channel: r.Channel, StageChangedAt: r.StageChangedAt, AsInJobAdder: r.AsInJobadder, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }

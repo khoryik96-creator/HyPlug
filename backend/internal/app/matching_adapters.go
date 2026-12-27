@@ -42,11 +42,15 @@ func (a matchingApplications) OpenOnJob(ctx context.Context, tx pgx.Tx, jobID st
 	return out, err
 }
 
+// OpenOfCandidate leaves out those that stand as JobAdder had them: the AI
+// would else score each of thousands by itself, as its CV is read.
 func (a matchingApplications) OpenOfCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]matching.Application, error) {
 	apps, err := a.pipeline.OpenOfCandidate(ctx, tx, candidateID)
-	out := make([]matching.Application, len(apps))
-	for i, x := range apps {
-		out[i] = matching.Application{ID: x.ID, CandidateID: x.CandidateID, JobID: x.JobID, Stage: x.Stage}
+	out := make([]matching.Application, 0, len(apps))
+	for _, x := range apps {
+		if !x.AsInJobAdder {
+			out = append(out, matching.Application{ID: x.ID, CandidateID: x.CandidateID, JobID: x.JobID, Stage: x.Stage})
+		}
 	}
 	return out, err
 }

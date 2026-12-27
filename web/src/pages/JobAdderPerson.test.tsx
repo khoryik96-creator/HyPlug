@@ -8,7 +8,7 @@ import { JobAdderPerson } from "./JobAdderPerson";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const RECRUITER: Permission[] = ["candidates:read", "candidates:create", "candidates.compensation:read", "notes:read", "documents:read"];
+const RECRUITER: Permission[] = ["candidates:read", "candidates:create", "candidates.compensation:read", "notes:read", "documents:read", "pipeline:read"];
 
 /** A made-up archive person, as the API gives them. */
 function aina(over: Partial<Schemas["JobadderPerson"]> = {}): Schemas["JobadderPerson"] {
@@ -24,7 +24,7 @@ function aina(over: Partial<Schemas["JobadderPerson"]> = {}): Schemas["JobadderP
       { id: "jaf_1", fileName: "Aina Rahman CV.pdf", contentType: "application/pdf", sizeBytes: 20480, kind: "Resume", noteId: null, importedAt: "2026-12-01T00:00:00Z" },
       { id: "jaf_2", fileName: "call summary.txt", contentType: "text/plain", sizeBytes: 100, kind: null, noteId: "jan_1", importedAt: "2026-12-01T00:00:00Z" },
     ],
-    filesRestricted: false, candidateId: null, broughtAt: null, importedAt: "2026-12-01T00:00:00Z",
+    filesRestricted: false, applications: [], applicationsRestricted: false, candidateId: null, broughtAt: null, importedAt: "2026-12-01T00:00:00Z",
     inHyplug: null, alsoInJobadder: [],
     ...over,
   };
@@ -55,6 +55,32 @@ describe("a JobAdder archive page", () => {
     expect(within(screen.getByRole("region", { name: "Files" })).getByRole("button", { name: "Aina Rahman CV.pdf" })).toBeTruthy();
   });
 
+  it("lists the jobs they were on, in JobAdder's words, with the job here once it is live", async () => {
+    const none = { company: null, jobReference: null, status: null, source: null, addedAt: null, updatedAt: null, jobId: null, onJob: false };
+    serve(aina({ applications: [
+      { ...none, id: "jar_1", jobadderId: "31", jobTitle: "Finance Manager", company: "Contoh Foods", status: "Client Interview 1", source: "LinkedIn", jobReference: "FM-1",
+        addedAt: "2024-02-01T03:00:00Z", updatedAt: "2024-03-05T03:00:00Z", jobId: "jo_1", onJob: true },
+      { ...none, id: "jar_2", jobadderId: "32", jobTitle: null, status: "Applied", addedAt: "2023-02-01T03:00:00Z", updatedAt: "2023-02-01T03:00:00Z" },
+    ] }));
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
+    const jobs = within(await screen.findByRole("region", { name: "Jobs" }));
+    expect(jobs.getByRole("heading").textContent).toBe("Jobs they were on (2)");
+    expect(jobs.getByRole("link", { name: "Finance Manager" }).getAttribute("href")).toBe("#/jobs/jo_1");
+    expect(jobs.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Finance Manager · Contoh FoodsClient Interview 1On this job in HyPlugAdded 1 Feb 2024 · last changed 5 Mar 2024 · source: LinkedIn · reference FM-1",
+      "A job with no titleAppliedAdded 1 Feb 2023"]);
+  });
+
+  it("says when they were on no job, or the user may not see it", async () => {
+    serve(aina());
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
+    expect(await screen.findByText("On no job in JobAdder.")).toBeTruthy();
+    cleanup();
+    serve(aina({ applicationsRestricted: true }));
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
+    expect(await screen.findByText("Hidden: your role does not see who is on which job.")).toBeTruthy();
+  });
+
   it("hides pay from a role that does not see salaries, and offers no Bring into HyPlug to one that cannot add candidates", async () => {
     serve(aina({ compensation: null, compensationRestricted: true }));
     renderWithClient(<JobAdderPerson id="jap_1" permissions={["candidates:read", "notes:read", "documents:read"]} />);
@@ -72,7 +98,7 @@ describe("a JobAdder archive page", () => {
       pages++;
       return Promise.resolve(ok(pages === 1 ? aina() : aina({ candidateId: "cand_9", broughtAt: "2026-12-10T00:00:00Z" })));
     }) as never);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ candidateId: "cand_9", joined: true, by: "email", filled: ["phone"], notesAdded: 1, filesAdded: 1, filesLeft: 1, alsoBrought: 0 }));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ candidateId: "cand_9", joined: true, by: "email", filled: ["phone"], notesAdded: 1, filesAdded: 1, filesLeft: 1, alsoBrought: 0, applications: 0 }));
     renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Bring into HyPlug" }));
     const said = await screen.findByRole("status");
@@ -107,7 +133,7 @@ describe("a JobAdder archive page", () => {
 
   it("says a possible match plainly, and that their other records came in with them", async () => {
     serve(aina({ inHyplug: { candidateId: "cand_5", candidateName: "Siti Aminah", by: "phone", possible: true } }));
-    vi.spyOn(api, "POST").mockResolvedValue(ok({ candidateId: "cand_9", joined: false, by: null, filled: [], notesAdded: 3, filesAdded: 2, filesLeft: 0, alsoBrought: 1 }));
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ candidateId: "cand_9", joined: false, by: null, filled: [], notesAdded: 3, filesAdded: 2, filesLeft: 0, alsoBrought: 1, applications: 2 }));
     renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
     expect(await screen.findByText(/Possible match \(same phone, another name\)/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bring into HyPlug" }));

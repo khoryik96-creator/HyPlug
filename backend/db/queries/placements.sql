@@ -306,6 +306,17 @@ VALUES (app_current_tenant(), @job_order_id::text, sqlc.narg(jobadder_person_id)
   app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
 RETURNING id;
 
+-- The imported placements on some jobs that stand and name their archive
+-- person, the newest start first: which application's each is (1.286.0).
+-- name: ImportedPlacementsStanding :many
+SELECT * FROM placement
+WHERE job_order_id = ANY(@job_ids::text[]) AND imported_from IS NOT NULL AND jobadder_person_id IS NOT NULL
+  AND status NOT IN ('cancelled', 'backed_out')
+ORDER BY start_date DESC, id DESC;
+
+-- name: CurrentTenant :one
+SELECT app_current_tenant()::text;
+
 -- The JobAdder archive people imported placements name (hp jobadder-clear
 -- keeps them: the placement is live).
 -- name: ImportedPlacementPeople :many

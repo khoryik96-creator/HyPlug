@@ -166,6 +166,17 @@ func (q *Queries) CountPlacements(ctx context.Context, arg CountPlacementsParams
 	return count, err
 }
 
+const currentTenant = `-- name: CurrentTenant :one
+SELECT app_current_tenant()::text
+`
+
+func (q *Queries) CurrentTenant(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, currentTenant)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deletePlacementMoney = `-- name: DeletePlacementMoney :exec
 DELETE FROM placement_money WHERE placement_id = $1
 `
@@ -510,6 +521,64 @@ func (q *Queries) ImportedPlacementsOnJobs(ctx context.Context, jobIds []string)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const importedPlacementsStanding = `-- name: ImportedPlacementsStanding :many
+SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id FROM placement
+WHERE job_order_id = ANY($1::text[]) AND imported_from IS NOT NULL AND jobadder_person_id IS NOT NULL
+  AND status NOT IN ('cancelled', 'backed_out')
+ORDER BY start_date DESC, id DESC
+`
+
+// The imported placements on some jobs that stand and name their archive
+// person, the newest start first: which application's each is (1.286.0).
+func (q *Queries) ImportedPlacementsStanding(ctx context.Context, jobIds []string) ([]Placement, error) {
+	rows, err := q.db.Query(ctx, importedPlacementsStanding, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Placement
+	for rows.Next() {
+		var i Placement
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Version,
+			&i.ApplicationID,
+			&i.RecruiterID,
+			&i.StartDate,
+			&i.GuaranteeDays,
+			&i.Status,
+			&i.LeftOn,
+			&i.StatusNote,
+			&i.InvoiceStatus,
+			&i.InvoiceNumber,
+			&i.InvoicedOn,
+			&i.PaidOn,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Replacement,
+			&i.JobTitle,
+			&i.CompanyName,
+			&i.JobType,
+			&i.PoNumber,
+			&i.EndDate,
+			&i.JobOrderID,
+			&i.ImportedFrom,
+			&i.SourceStatus,
+			&i.CandidateName,
+			&i.JobadderPersonID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const insertImportedPlacement = `-- name: InsertImportedPlacement :one

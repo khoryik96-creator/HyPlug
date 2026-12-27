@@ -20,6 +20,7 @@ type reportApplications struct{ pipeline *pipeline.Module }
 
 func (a reportApplications) Facts(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.Application, error) {
 	facts, err := a.pipeline.Facts(ctx, tx, from, to)
+	err = tooMuch(err)
 	out := make([]reports.Application, len(facts))
 	for i, f := range facts {
 		out[i] = reports.Application{CandidateID: f.CandidateID, Channel: f.Channel, Stages: f.Stages, Categories: f.Categories}
@@ -38,6 +39,7 @@ func (a reportApplications) Categories(ctx context.Context, tx pgx.Tx) ([]report
 
 func (a reportApplications) FirstPlaced(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.Placed, error) {
 	placed, err := a.pipeline.FirstPlaced(ctx, tx, from, to)
+	err = tooMuch(err)
 	out := make([]reports.Placed, len(placed))
 	for i, p := range placed {
 		out[i] = reports.Placed{JobID: p.JobID, CreatedAt: p.CreatedAt, PlacedAt: p.PlacedAt}

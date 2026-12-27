@@ -8978,7 +8978,7 @@ paths:
       tags: ["jobadder"]
       summary: An archive person as extracted from JobAdder (read-only)
       description: >
-        Their fields as JobAdder sent them; the fields that hold pay only with candidates.compensation:read (compensationRestricted says when they are left out); their notes with notes:read; their files with documents:read.
+        Their fields as JobAdder sent them; the fields that hold pay only with candidates.compensation:read (compensationRestricted says when they are left out); their notes with notes:read; their files with documents:read; the jobs they were on with pipeline:read.
 
       x-permission: candidates:read
       responses:
@@ -12479,7 +12479,7 @@ paths:
       tags: [placements]
       summary: Placements, newest start date first, with fee totals
       description: >
-        `money` is only included with placements.fees:read, and so are the fee totals. The list stops at 500 placements; the totals count every placement that matches.
+        `money` is only included with placements.fees:read, and so are the fee totals. The list stops at 500 placements; the totals count every placement that matches. An application with none of its own gives the one JobAdder had of that candidate on that job, if it came over (importedFrom); no other is recorded for it.
 
       x-permission: placements:read
       parameters:
@@ -23691,9 +23691,24 @@ components:
         kind: {type: string, nullable: true, description: "Its type in JobAdder (Resume, CoverLetter, ...), as written."}
         noteId: {nullable: true, allOf: [{$ref: '#/components/schemas/JobadderNoteId'}], description: "The note it was attached to; null for the person's own file."}
         importedAt: {type: string, format: date-time}
+    JobadderApplication:
+      type: object
+      required: [id, jobadderId, jobTitle, company, jobReference, status, source, addedAt, updatedAt, jobId, onJob]
+      properties:
+        id: {type: string}
+        jobadderId: {type: string}
+        jobTitle: {type: string, nullable: true}
+        company: {type: string, nullable: true, description: "The client, as JobAdder names it."}
+        jobReference: {type: string, nullable: true}
+        status: {type: string, nullable: true, description: "How far they got, in JobAdder's words."}
+        source: {type: string, nullable: true, description: "Where it came from, as written."}
+        addedAt: {type: string, format: date-time, nullable: true}
+        updatedAt: {type: string, format: date-time, nullable: true, description: "Last changed in JobAdder."}
+        jobId: {type: string, nullable: true, description: "The job in HyPlug, while it is live there."}
+        onJob: {type: boolean, description: "They are on that job in HyPlug now."}
     JobadderPerson:
       type: object
-      required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt, fields, record, compensation, compensationRestricted, notes, notesRestricted, files, filesRestricted, candidateId, broughtAt, importedAt, inHyplug, alsoInJobadder]
+      required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt, fields, record, compensation, compensationRestricted, notes, notesRestricted, files, filesRestricted, applications, applicationsRestricted, candidateId, broughtAt, importedAt, inHyplug, alsoInJobadder]
       properties:
         id: {$ref: '#/components/schemas/JobadderPersonId'}
         jobadderId: {type: string}
@@ -23722,6 +23737,11 @@ components:
           type: array
           items: {$ref: '#/components/schemas/JobadderFile'}
         filesRestricted: {type: boolean, description: "The user may not read files: none are given."}
+        applications:
+          type: array
+          description: "The jobs JobAdder had them on, the one added last first (1.286.0)."
+          items: {$ref: '#/components/schemas/JobadderApplication'}
+        applicationsRestricted: {type: boolean, description: "The user may not read who is on which job: none are given."}
         candidateId: {nullable: true, allOf: [{$ref: '#/components/schemas/CandidateId'}], description: "The live candidate once brought into HyPlug."}
         broughtAt: {type: string, format: date-time, nullable: true}
         importedAt: {type: string, format: date-time}
@@ -23894,7 +23914,7 @@ components:
         next: {type: string, nullable: true, description: "after for the next page (null: no more)."}
     JobadderBrought:
       type: object
-      required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft, alsoBrought]
+      required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft, alsoBrought, applications]
       properties:
         candidateId: {$ref: '#/components/schemas/CandidateId'}
         joined: {type: boolean, description: "They were here already: joined, not made."}
@@ -23907,6 +23927,7 @@ components:
         filesAdded: {type: integer}
         filesLeft: {type: integer, description: "Files that stayed on the archive page (the profile had no room for the older ones, or HyPlug does not take the kind)."}
         alsoBrought: {type: integer, description: "Their other JobAdder records brought in with them (their notes and files too), as the same candidate."}
+        applications: {type: integer, description: "The live jobs JobAdder had them on: they are on them now, as far as they got there."}
     JobadderCvField:
       type: string
       enum: [name, title, employer, location, email, phone]
@@ -27455,6 +27476,9 @@ components:
           nullable: true
         reasonNote: {type: string, nullable: true}
         stageChangedAt: {type: string, format: date-time, description: When it entered its current stage.}
+        asInJobadder:
+          type: boolean
+          description: "True while it stands as JobAdder had it: put on the job by the JobAdder import, and moved by no one in HyPlug since. No one waits on it here. Left out for every other."
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     PipelineColumnCount:
@@ -31307,7 +31331,7 @@ x-modules:
   - name: interviews
     description: 'Interviews for an application: when, how and where, who interviews, and each interviewer''s feedback. Scheduling moves the application to the interview stage if it is at an earlier one.'
   - name: jobadder
-    description: 'JobAdder''s history as a read-only archive (1.196.0). hp jobadder-import, on the server, reads MigratorX''s export (its manifest ZIP and object parts, checked the way MigratorX checks them) and keeps each candidate exactly as extracted: their fields as JobAdder sent them, their notes, their files (in the file store, checked for viruses as uploads are), and the fields that hold pay in their own table, shown only with candidates.compensation:read. Nothing is cleaned, renamed, merged or worked out by AI on the way in, and imported dates fire no emails, automations, reminders or invoices. It can run again: keyed by JobAdder''s ids, it adds what is new and changes nothing brought into HyPlug since. Archive people are found by candidate search and the top bar''s search, open on a read-only page, and Bring into HyPlug runs the one duplicate check: someone already here is joined (only their empty fields filled; the notes and files added as notes and files), or a new candidate is made; the archive row then opens the live candidate. Archive people have no owner here: like a candidate nobody owns, only roles that see every candidate see them.'
+    description: 'JobAdder''s history as a read-only archive (1.196.0). hp jobadder-import, on the server, reads MigratorX''s export (its manifest ZIP and object parts, checked the way MigratorX checks them) and keeps each candidate exactly as extracted: their fields as JobAdder sent them, their notes, their files (in the file store, checked for viruses as uploads are), the jobs they were on, and the fields that hold pay in their own table, shown only with candidates.compensation:read. Nothing is cleaned, renamed, merged or worked out by AI on the way in, and imported dates fire no emails, automations, reminders or invoices. It can run again: keyed by JobAdder''s ids, it adds what is new and changes nothing brought into HyPlug since. Archive people are found by candidate search and the top bar''s search, open on a read-only page, and Bring into HyPlug runs the one duplicate check: someone already here is joined (only their empty fields filled; the notes and files added as notes and files), or a new candidate is made; the archive row then opens the live candidate. Archive people have no owner here: like a candidate nobody owns, only roles that see every candidate see them.'
   - name: jobs
     description: Job orders (agency) or requisitions (in-house), with an optional salary budget.
   - name: leads

@@ -15,7 +15,8 @@ SELECT * FROM application WHERE id = @id;
 
 -- Optimistic concurrency: no row returned = stale version (or not found).
 -- stage_changed_at: now, or when it entered the stage it is put back at (a
--- client's answer taken back).
+-- client's answer taken back). One that stood as JobAdder had it is HyPlug's
+-- own from here on.
 -- name: MoveApplication :one
 UPDATE application SET
   stage = @stage,
@@ -24,6 +25,7 @@ UPDATE application SET
   reason = sqlc.narg(reason),
   reason_note = sqlc.narg(reason_note),
   stage_changed_at = coalesce(sqlc.narg(stage_changed_at)::timestamptz, now()),
+  as_in_jobadder = NULL,
   version = version + 1,
   updated_at = now()
 WHERE id = @id AND version = @expected_version
@@ -60,12 +62,14 @@ SELECT job_order_id, stage, count(*)::integer AS n
 FROM application WHERE job_order_id = ANY(@job_ids::text[])
 GROUP BY job_order_id, stage;
 
--- Longest in one open stage (offer and earlier), past the cutoff.
+-- Longest in one open stage (offer and earlier), past the cutoff. Those that
+-- stand as JobAdder had them wait for no one here (nor in the other lists of
+-- who waits, below).
 -- name: StuckApplications :many
 SELECT * FROM application
 WHERE job_order_id = ANY(@job_ids::text[])
   AND stage IN ('applied', 'screening', 'submitted', 'interview', 'offer')
-  AND stage_changed_at < now() - make_interval(days => @stuck_days::integer)
+  AND stage_changed_at < now() - make_interval(days => @stuck_days::integer) AND as_in_jobadder IS NULL
 ORDER BY stage_changed_at LIMIT 10;
 
 -- scoped: only the applications on job_ids (some people's jobs).
@@ -88,65 +92,46 @@ ORDER BY a.id;
 -- name: DeleteApplications :execrows
 DELETE FROM application WHERE id = ANY(@ids::text[]);
 
--- Applications created in a period, with every stage they have been at (in
--- order) and when they were first placed (reports).
--- name: ApplicationFacts :many
-SELECT a.id, a.job_order_id, a.candidate_id, a.channel, a.created_at,
-  array_agg(c.to_stage ORDER BY c.changed_at, c.id)::text[] AS stages,
-  array_agg(coalesce(c.to_category, '') ORDER BY c.changed_at, c.id)::text[] AS categories
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id
-WHERE a.created_at >= @from_time AND a.created_at < @to_time
-GROUP BY a.id
-LIMIT 20000;
+-- What reports read of a whole company, in single reads: moves, then the
+-- applications they are of, never joined. The database may take the company to
+-- have a handful of applications just after an import has brought years of
+-- them, and joined, it then compares every one with every move (1.286.0).
 
--- The "first" queries below read only the moves in the period (by
--- application_stage_change_to_idx) and look back for an earlier one through
--- each application's or job's own moves (application_job_idx,
--- application_stage_change_idx), never the whole history.
+-- Applications created in a period.
+-- name: ApplicationsCreatedBetween :many
+SELECT id, job_order_id, candidate_id, channel, created_at FROM application
+WHERE created_at >= @from_time AND created_at < @to_time
+LIMIT 200000;
 
--- Applications first placed in a period (reports: time to fill).
--- name: FirstPlacedBetween :many
-SELECT a.id, a.job_order_id, a.created_at, min(c.changed_at)::timestamptz AS placed_at
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = 'placed' AND c.changed_at >= @from_time AND c.changed_at < @to_time
-  AND NOT EXISTS (SELECT 1 FROM application_stage_change e
-    WHERE e.tenant_id = c.tenant_id AND e.application_id = c.application_id AND e.to_stage = 'placed' AND e.changed_at < @from_time)
-GROUP BY a.id
-LIMIT 20000;
+-- Every stage and category these applications have been at, in order.
+-- name: StagesOfApplications :many
+SELECT application_id, array_agg(to_stage ORDER BY changed_at, id)::text[] AS stages,
+  array_agg(coalesce(to_category, '') ORDER BY changed_at, id)::text[] AS categories
+FROM application_stage_change WHERE application_id = ANY(@application_ids::text[])
+GROUP BY application_id;
 
--- Jobs whose first CV was sent (first move to submitted) between two instants.
--- name: FirstSubmittedBetween :many
-SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = 'submitted' AND c.changed_at >= @from_time AND c.changed_at < @to_time
-  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
-    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'submitted' AND e.changed_at < @from_time)
-GROUP BY a.job_order_id
-ORDER BY a.job_order_id
-LIMIT 50000;
+-- The applications moved to a stage in a period, each with its first move
+-- there in it.
+-- name: FirstMovesTo :many
+SELECT application_id, min(changed_at)::timestamptz AS first_at FROM application_stage_change
+WHERE to_stage = @stage AND changed_at >= @from_time AND changed_at < @to_time
+GROUP BY application_id
+LIMIT 200000;
 
--- Jobs whose first placement (first move to placed on any of their
--- applications) was between two instants.
--- name: FirstPlacedJobsBetween :many
-SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = 'placed' AND c.changed_at >= @from_time AND c.changed_at < @to_time
-  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
-    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'placed' AND e.changed_at < @from_time)
-GROUP BY a.job_order_id
-ORDER BY a.job_order_id
-LIMIT 50000;
+-- Those of some applications moved to a stage before an instant.
+-- name: MovedToBefore :many
+SELECT DISTINCT application_id FROM application_stage_change
+WHERE application_id = ANY(@application_ids::text[]) AND to_stage = @stage AND changed_at < @before;
+
+-- name: ApplicationsNow :many
+SELECT id, job_order_id, candidate_id, created_at FROM application WHERE id = ANY(@ids::text[]);
+
+-- name: ApplicationsOnJobs :many
+SELECT id, job_order_id FROM application WHERE job_order_id = ANY(@job_ids::text[]);
 
 -- The jobs of some applications (reports: CVs emailed from a candidate on a job).
 -- name: JobsOfApplications :many
 SELECT id, job_order_id FROM application WHERE id = ANY(@ids::text[]);
-
--- Of some jobs, those with a move to a stage before an instant (reports: a
--- job's first CV was before the period).
--- name: JobsMovedToBefore :many
-SELECT DISTINCT a.job_order_id FROM application a
-WHERE a.job_order_id = ANY(@job_ids::text[]) AND EXISTS (SELECT 1 FROM application_stage_change e
-  WHERE e.tenant_id = a.tenant_id AND e.application_id = a.id AND e.to_stage = @stage AND e.changed_at < @before);
 
 -- For each of some applications, each stage and category it got to and the
 -- last time (reports: conversions ask whether it got there after a moment).
@@ -180,7 +165,7 @@ WHERE a.job_order_id = ANY(@job_order_ids::text[])
 -- name: JobActivity :many
 SELECT job_order_id, stage, max(stage_changed_at)::timestamptz AS last_moved,
   count(*) FILTER (WHERE stage IN ('applied', 'screening', 'submitted', 'interview', 'offer')
-                     AND stage_changed_at < now() - interval '7 days')::integer AS waiting
+                     AND stage_changed_at < now() - interval '7 days' AND as_in_jobadder IS NULL)::integer AS waiting
 FROM application WHERE job_order_id = ANY(@job_ids::text[])
 GROUP BY job_order_id, stage;
 
@@ -263,44 +248,48 @@ DELETE FROM job_stage_plan WHERE job_order_id = @job_order_id AND version = @exp
 
 -- name: PipelineColumnCounts :many
 SELECT stage, step, count(*)::int AS n,
-  count(*) FILTER (WHERE stage <> 'placed' AND stage_changed_at <= now() - interval '7 days')::int AS waiting
+  count(*) FILTER (WHERE stage <> 'placed' AND stage_changed_at <= now() - interval '7 days' AND as_in_jobadder IS NULL)::int AS waiting
 FROM application WHERE job_order_id = @job_order_id
 GROUP BY stage, step;
 
 -- People who applied (a careers page, a job board, a referral: not added by
--- a recruiter) to these jobs since a time, newest first (notifications).
+-- a recruiter) to these jobs since a time, newest first (notifications). Not
+-- those who applied in JobAdder.
 -- name: ApplicantsSince :many
 SELECT id, created_at FROM application
-WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND created_at > @since
+WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND created_at > @since AND as_in_jobadder IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 50;
 
 -- Moves to a stage in a period by a person (by some people: user_ids, or
--- anyone when empty), with the candidate (reports: CVs sent are moves to
--- submitted).
+-- anyone when empty; reports: CVs sent are moves to submitted).
 -- name: MovesToStageBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id, c.application_id, a.job_order_id AS job_id
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.to_stage = @stage AND c.from_stage IS DISTINCT FROM c.to_stage AND c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
-  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR c.changed_by = ANY(@user_ids::text[]))
-ORDER BY c.changed_at, c.id
+SELECT changed_by::text AS changed_by, changed_at, application_id FROM application_stage_change
+WHERE to_stage = @stage AND from_stage IS DISTINCT FROM to_stage AND changed_at >= @from_time AND changed_at < @to_time AND changed_by IS NOT NULL
+  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR changed_by = ANY(@user_ids::text[]))
+ORDER BY changed_at, id
 LIMIT 200000;
 
 -- Stage moves by people in a period (by some people: user_ids, or anyone
--- when empty), with the candidate (reports: targets per category). The caller works out each side's category: a move recorded
--- without one (before categories) is in its stage's first.
+-- when empty; reports: targets per category). The caller works out each side's
+-- category: a move recorded without one (before categories) is in its stage's
+-- first.
 -- name: MovesToCategoryBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candidate_id, a.job_order_id AS job_id,
-  c.from_stage, c.from_category, c.to_stage, c.to_category
-FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
-WHERE c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
-  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR c.changed_by = ANY(@user_ids::text[]))
-ORDER BY c.changed_at, c.id
+SELECT changed_by::text AS changed_by, changed_at, application_id, from_stage, from_category, to_stage, to_category
+FROM application_stage_change
+WHERE changed_at >= @from_time AND changed_at < @to_time AND changed_by IS NOT NULL
+  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR changed_by = ANY(@user_ids::text[]))
+ORDER BY changed_at, id
 LIMIT 200000;
 
--- Applications now at some stages (reports: the revenue forecast).
+-- Applications now at some stages (reports: the revenue forecast). Of those
+-- that stand as JobAdder had them, only the ones going on now: on open_jobs,
+-- and not placed yet (its fee was invoiced there).
 -- name: ApplicationsAtStages :many
-SELECT * FROM application WHERE stage = ANY(@stages::text[]) ORDER BY id LIMIT 5000;
+SELECT * FROM application
+WHERE stage = ANY(@stages::text[])
+  AND (as_in_jobadder IS NULL OR (stage <> 'placed' AND job_order_id = ANY(@open_jobs::text[])))
+ORDER BY id LIMIT 5000;
 
 -- Stage categories (empty: the standard ones), in order.
 -- name: ListStageCategories :many
@@ -350,7 +339,7 @@ SELECT id, candidate_id, job_order_id AS job_id FROM application WHERE id = ANY(
 -- and is still at applied, newest first.
 -- name: TodayApplicants :many
 SELECT * FROM application
-WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > @since
+WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > @since AND as_in_jobadder IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 50;
 
@@ -358,7 +347,7 @@ LIMIT 50;
 -- then (e.g. at submitted for 7 days), longest first.
 -- name: TodayAtStage :many
 SELECT * FROM application
-WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before
+WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before AND as_in_jobadder IS NULL
 ORDER BY stage_changed_at, id
 LIMIT 200;
 

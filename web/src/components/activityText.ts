@@ -183,6 +183,8 @@ function ownWords(entry: Entry): string | null | undefined {
       const who = typeof entry.changes.candidateName === "string" ? entry.changes.candidateName : `them for ${show(entry.changes.jobTitle)}`;
       return `took back their ${was} ${who} on the shortlist link (Change my answer)`;
     }
+    case "job.stages_changed":
+      return entry.changes.via === "JobAdder import" ? "gave this job JobAdder's stages, as its people from JobAdder were put on it" : "changed this job's stages";
     case "job.jd_uploaded":
       return `uploaded the job description ${show(entry.changes.fileName)}`;
     case "job.jd_deleted":

@@ -49,4 +49,12 @@ describe("an application's placement", () => {
     expect(asked().length).toBe(polls);
     focusManager.setFocused(undefined);
   });
+
+  it("shows the one JobAdder had, with nothing to change, send or record", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [{ ...placement("sent", true), applicationId: null, importedFrom: "jobadder" }] }));
+    renderWithClient(<ApplicationPlacement applicationId="appl_1" stage="placed" permissions={RECRUITER.concat("placements.fees:read", "placements:manage")} />);
+    expect(await screen.findByText("From JobAdder")).toBeTruthy();
+    expect(screen.getByText("Invoiced in JobAdder")).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
 });

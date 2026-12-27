@@ -564,6 +564,7 @@ when HyPlug cannot hold it as written, it stays on the archive page. Whoever bri
 there for those who may). The archive page then says "Brought into
 HyPlug on …" with a link, and the candidate's history says who brought them
 in. Someone brought in before 1.284.0 gets these once, with the next import.
+Since 1.286.0 they are also put on the live jobs JobAdder had them on (below).
 A person is brought in once; each later import gives them their new notes
 and CVs (1.280.0: on a full profile a newer CV takes the place of their oldest
 from JobAdder, which goes to the Bin). JobAdder's dates never send an email or start
@@ -636,6 +637,22 @@ activity reports do not (no one here recorded them). JobAdder's invoices are
 kept in the archive, behind the same fee permission. Nothing imported sends an
 email, starts an automation, a reminder or a guarantee alert, or calls a
 webhook.
+
+**From JobAdder: who was on which job** ✅ (1.286.0; see
+[the JobAdder migration](jobadder-migration.md#implemented-job-applications-12850)).
+Someone brought into HyPlug is put on each live job JobAdder had them on, at
+the same step and with JobAdder's dates, and so is everyone in HyPlug already
+when a job goes live or a new import comes. A job with no stages of its own and
+no one on it gets JobAdder's thirteen steps (kept as the stage template
+**JobAdder**); its Ended steps close them: **Withdrew application** is
+Withdrawn, the rest Rejected, with JobAdder's wording as the reason. While the
+team still works in JobAdder, each import moves them on as they moved there,
+until someone here moves them. Until then they are history: on the board and in
+its counts, but never in a reminder, the Today list or among those waiting too
+long, and not scored by the AI by itself. The archive page lists every job they
+were on (**Jobs they were on**), and a JobAdder placement shows on its job's
+card, read-only, so none is recorded twice. Nothing is sent, and no automation
+or webhook starts.
 
 **The JobAdder archive list, holding and clearing** ✅ (1.205.0; see
 [the JobAdder migration](jobadder-migration.md)). **JobAdder archive**

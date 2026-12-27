@@ -1,7 +1,8 @@
 // Bring into HyPlug (1.196.0), on an archive person's page: through the one
 // duplicate check, they become a candidate, or join the candidate they
 // already are (only empty fields are filled; nothing they have is changed),
-// with their notes as notes and their résumés as CVs. Their record stays
+// with their notes as notes, their résumés as CVs, and on the jobs they were
+// on (those live here). Their record stays
 // here, read-only, linked to the candidate.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -22,7 +23,8 @@ export function broughtText(b: Schemas["JobadderBrought"]): string {
   const kept = [count(b.notesAdded, "note", "notes"), count(b.filesAdded, "CV", "CVs")].join(" and ");
   const left = b.filesLeft > 0 ? ` ${count(b.filesLeft, "file stays", "files stay")} on this page.` : "";
   const also = b.alsoBrought > 0 ? ` Their ${count(b.alsoBrought, "other JobAdder record", "other JobAdder records")} came in with them, as the same candidate.` : "";
-  return `${how} ${kept} brought in.${left}${also}`;
+  const jobs = b.applications > 0 ? ` They are on ${count(b.applications, "job", "jobs")} here, at the step they reached in JobAdder.` : "";
+  return `${how} ${kept} brought in.${left}${also}${jobs}`;
 }
 
 /**
@@ -60,7 +62,7 @@ export function BringIn({ person, canBring, name = person.fullName }: { person: 
   return (
     <div className="panel archive-bring">
       <div className="row spread">
-        <span className="muted small">Makes them a candidate, or joins the one they already are (only empty fields are filled), with their details, notes and CVs. No paid AI is used.</span>
+        <span className="muted small">Makes them a candidate, or joins the one they already are (only empty fields are filled), with their details, notes and CVs, and puts them on the jobs they were on. No paid AI is used.</span>
         <button type="button" className="primary" disabled={bring.isPending} onClick={() => { bring.mutate(); }}>
           {bring.isPending ? "Bringing in…" : "Bring into HyPlug"}
         </button>

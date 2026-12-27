@@ -6,7 +6,6 @@ package pipeline
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"time"
 
@@ -64,6 +63,7 @@ func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[strin
 // OnJob is an application as seen from its job (e.g. for CV vs job matching).
 type OnJob struct {
 	ID, CandidateID, Stage string
+	AsInJobAdder           bool // it stands as JobAdder had it: no one has moved it in HyPlug
 }
 
 // OpenOnJob returns the job's applications that are not rejected or
@@ -130,7 +130,8 @@ func (m *Module) OpenOfCandidate(ctx context.Context, tx pgx.Tx, candidateID str
 	var out []OnJobOf
 	for _, r := range rows {
 		if !IsClosed(r.Stage) {
-			out = append(out, OnJobOf{OnJob: OnJob{ID: r.ID, CandidateID: r.CandidateID, Stage: r.Stage}, JobID: r.JobOrderID})
+			out = append(out, OnJobOf{JobID: r.JobOrderID, OnJob: OnJob{ID: r.ID, CandidateID: r.CandidateID, Stage: r.Stage,
+				AsInJobAdder: r.AsInJobadder != nil}})
 		}
 	}
 	return out, nil
@@ -221,64 +222,6 @@ func (m *Module) Place(ctx context.Context, tx pgx.Tx, id string) error {
 	})
 }
 
-// Fact is an application as reports count it: every stage it has been at, in
-// order, and where it came from.
-type Fact struct {
-	ID, JobID, CandidateID string
-	Channel                *string
-	CreatedAt              time.Time
-	Stages                 []string
-	Categories             []string // the category of each of Stages ("": not recorded)
-}
-
-// Facts returns the applications created in [from, to), in the caller's
-// transaction.
-func (m *Module) Facts(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Fact, error) {
-	rows, err := store.New(tx).ApplicationFacts(ctx, store.ApplicationFactsParams{FromTime: from, ToTime: to})
-	out := make([]Fact, len(rows))
-	for i, r := range rows {
-		out[i] = Fact{ID: r.ID, JobID: r.JobOrderID, CandidateID: r.CandidateID, Channel: r.Channel, CreatedAt: r.CreatedAt, Stages: r.Stages, Categories: r.Categories}
-	}
-	return out, err
-}
-
-// PlacedFact is an application's first move to placed.
-type PlacedFact struct {
-	ID, JobID           string
-	CreatedAt, PlacedAt time.Time
-}
-
-// FirstPlaced returns the applications first placed in [from, to), in the
-// caller's transaction.
-func (m *Module) FirstPlaced(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]PlacedFact, error) {
-	rows, err := store.New(tx).FirstPlacedBetween(ctx, store.FirstPlacedBetweenParams{FromTime: from, ToTime: to})
-	out := make([]PlacedFact, len(rows))
-	for i, r := range rows {
-		out[i] = PlacedFact{ID: r.ID, JobID: r.JobOrderID, CreatedAt: r.CreatedAt, PlacedAt: r.PlacedAt}
-	}
-	return out, err
-}
-
-// JobFirst is when something first happened on a job.
-type JobFirst struct {
-	JobID string
-	At    time.Time
-}
-
-// FirstSubmitted returns the jobs whose first CV was sent (their first move
-// to submitted) between two instants, in the caller's transaction.
-func (m *Module) FirstSubmitted(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]JobFirst, error) {
-	rows, err := store.New(tx).FirstSubmittedBetween(ctx, store.FirstSubmittedBetweenParams{FromTime: from, ToTime: to})
-	if err == nil && len(rows) >= MaxReportJobs {
-		return nil, ErrTooManyMoves
-	}
-	out := make([]JobFirst, len(rows))
-	for i, r := range rows {
-		out[i] = JobFirst{JobID: r.JobOrderID, At: r.FirstAt}
-	}
-	return out, err
-}
-
 // Reached is an application getting to a category at a time.
 type Reached struct {
 	Category string
@@ -307,32 +250,6 @@ func (m *Module) CategoriesReached(ctx context.Context, tx pgx.Tx, ids []string)
 	return out, nil
 }
 
-// FirstPlacedJobs returns the jobs whose first placement was between two
-// instants, in the caller's transaction.
-func (m *Module) FirstPlacedJobs(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]JobFirst, error) {
-	rows, err := store.New(tx).FirstPlacedJobsBetween(ctx, store.FirstPlacedJobsBetweenParams{FromTime: from, ToTime: to})
-	if err == nil && len(rows) >= MaxReportJobs {
-		return nil, ErrTooManyMoves
-	}
-	out := make([]JobFirst, len(rows))
-	for i, r := range rows {
-		out[i] = JobFirst{JobID: r.JobOrderID, At: r.FirstAt}
-	}
-	return out, err
-}
-
-// ErrTooManyMoves is returned when a period holds more moves than one read
-// takes (MaxReportMoves): the caller asks for a shorter period instead of
-// counting a part of them.
-var ErrTooManyMoves = errors.New("pipeline: too many moves in the period")
-
-// MaxReportMoves is the most stage moves one report read takes, and
-// MaxReportJobs the most jobs (the queries' LIMIT).
-const (
-	MaxReportMoves = 200000
-	MaxReportJobs  = 50000
-)
-
 // JobsOf returns the job of each of some applications, in the caller's
 // transaction.
 func (m *Module) JobsOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
@@ -340,21 +257,6 @@ func (m *Module) JobsOf(ctx context.Context, tx pgx.Tx, ids []string) (map[strin
 	out := make(map[string]string, len(rows))
 	for _, r := range rows {
 		out[r.ID] = r.JobOrderID
-	}
-	return out, err
-}
-
-// JobsMovedToBefore returns those of some jobs with a move to stage before
-// an instant (e.g. a CV sent before a report's period), in the caller's
-// transaction.
-func (m *Module) JobsMovedToBefore(ctx context.Context, tx pgx.Tx, stage string, jobIDs []string, before time.Time) (map[string]bool, error) {
-	out := map[string]bool{}
-	if len(jobIDs) == 0 {
-		return out, nil
-	}
-	ids, err := store.New(tx).JobsMovedToBefore(ctx, store.JobsMovedToBeforeParams{JobIds: jobIDs, Stage: stage, Before: before})
-	for _, id := range ids {
-		out[id] = true
 	}
 	return out, err
 }

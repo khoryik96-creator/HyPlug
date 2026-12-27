@@ -81,7 +81,9 @@ paths:
       description: >
         `money` is only included with placements.fees:read, and so are the
         fee totals. The list stops at 500 placements; the totals count every
-        placement that matches.
+        placement that matches. An application with none of its own gives the
+        one JobAdder had of that candidate on that job, if it came over
+        (importedFrom); no other is recorded for it.
       x-permission: placements:read
       parameters:
         - { name: applicationId, in: query, required: false, schema: { $ref: '#/components/schemas/ApplicationId' } }

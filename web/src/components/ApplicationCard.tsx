@@ -116,9 +116,12 @@ export interface Upcoming {
 export const when = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
 
-/** Waiting in a stage: grey, amber after 7 days, red after 14 (not once placed). */
+/** Someone waits on it in its stage: not once placed, nor while it stands as JobAdder had it (1.286.0). */
+export const waits = (app: Application) => app.stage !== "placed" && !app.asInJobadder;
+
+/** Waiting in a stage: grey, amber after 7 days, red after 14. */
 export function waitTone(app: Application, days: number): string {
-  if (app.stage === "placed") return "";
+  if (!waits(app)) return "";
   return days >= 14 ? " red" : days >= 7 ? " amber" : "";
 }
 
