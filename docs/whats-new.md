@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.285.0
+
+- On Candidates, press CVs above the list to read each one's CV beside it, with the words you searched for marked. Their formatted CV, details, notes, activity and jobs are there too. Next, or the arrow keys, go to the next person; Table brings the usual list back.
+- With CVs open, the search box also looks inside the CVs, not only at names and job titles. It takes the place of Full resume, and HyPlug remembers which one you chose. Try it: search a skill, such as SAP, and go through the CVs.
+
 ## 1.283.2
 
 - HyPlug now uses the newest safe versions of the parts it is built on, such as the virus check, the reading of CVs and the connection to its database. Nothing changes on your screens.
