@@ -54,13 +54,15 @@ def engine(seconds: float = 5.0, clock: Clock | None = None, loads: list[FakeMod
         made.append(FakeModel())
         return made[-1]
 
-    return Engine(
+    made_ready = Engine(
         Path("/nowhere"),
         idle_seconds=600,
         clock=clock or Clock(),
         load=load,
         decode=lambda data: np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32),
     )
+    made_ready.warm(load=False)  # as the worker's start does
+    return made_ready
 
 
 def test_a_recording_is_read_with_the_language_and_the_words_to_expect() -> None:
@@ -205,7 +207,7 @@ def test_the_job_is_kept_while_each_stretch_is_read() -> None:
 
 
 def test_the_dictation_slot_takes_its_jobs_on_a_short_lease() -> None:
-    from hiringplug_ai import worker  # noqa: PLC0415
+    from hiringplug_ai import dictation_slots, worker  # noqa: PLC0415
 
     leases: list[int] = []
     stop = threading.Event()
@@ -228,10 +230,10 @@ def test_the_dictation_slot_takes_its_jobs_on_a_short_lease() -> None:
         config,  # type: ignore[arg-type]
         stop,
         only=DICTATION_KINDS,
-        lease_seconds=worker.DICTATION_LEASE_SECONDS,
+        lease_seconds=dictation_slots.LEASE_SECONDS,
     )
-    assert leases == [worker.DICTATION_LEASE_SECONDS]
-    assert worker.DICTATION_LEASE_SECONDS <= 180, "a read cut short is read again within minutes"
+    assert leases == [dictation_slots.LEASE_SECONDS]
+    assert dictation_slots.LEASE_SECONDS <= 180, "a read cut short is read again within minutes"
 
 
 def test_dictation_has_its_own_slot() -> None:

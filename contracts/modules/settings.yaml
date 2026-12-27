@@ -323,7 +323,7 @@ paths:
               additionalProperties: false
               required: [name, instance]
               properties:
-                name: { type: string, enum: [worker, ai-worker] }
+                name: { type: string, enum: [worker, ai-worker, speech] }
                 instance: { type: string, maxLength: 100, description: "As the server checks list it." }
       responses:
         '200':
@@ -556,7 +556,7 @@ components:
       type: object
       required: [name, instance, state, version, startedAt, seenAt]
       properties:
-        name: { type: string, enum: [worker, ai-worker] }
+        name: { type: string, enum: [worker, ai-worker, speech] }
         instance:
           type: string
           nullable: true

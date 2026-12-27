@@ -17,12 +17,16 @@ _STANDARD = set(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {"me
 
 
 class JsonFormatter(logging.Formatter):
+    def __init__(self, service: str = "ai-worker") -> None:
+        super().__init__()
+        self._service = service
+
     def format(self, record: logging.LogRecord) -> str:
         entry: dict[str, Any] = {
             "time": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname,
             "msg": record.getMessage(),
-            "service": "ai-worker",
+            "service": self._service,
             **_context.get(),
         }
         entry.update({k: v for k, v in record.__dict__.items() if k not in _STANDARD})
@@ -31,9 +35,9 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, default=str)
 
 
-def configure(level: str) -> None:
+def configure(level: str, service: str = "ai-worker") -> None:
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(JsonFormatter())
+    handler.setFormatter(JsonFormatter(service))
     logging.basicConfig(level=level, handlers=[handler], force=True)
     # httpx logs every request URL at INFO; job download URLs are signed links
     # (credentials for one file), so they must never reach the logs.

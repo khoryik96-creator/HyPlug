@@ -12,6 +12,11 @@ and how whisper.cpp is run. Any change makes a new check. Only a settled choice 
 finished, and one read right): a check that could not finish, or found
 nothing reading right, is made again at the next start. A choice that went
 wrong (the engine checks again without whisper.cpp) is forgotten.
+
+For the program that only reads calls (call_reader.py) it is kept beside it
+that the fast reader's two models read right (parakeet.py), so that one
+started again reads after seconds. Nothing else about them is kept: read
+wrong, or not finished, the check is made again at the next start.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ import json
 import logging
 import os
 from collections.abc import Callable
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +35,7 @@ from . import check
 from .check import COMPUTES, Choice
 from .cpp import COMPUTE as CPP_COMPUTE
 from .cpp import Cpp, cpus
+from .parakeet import ENGLISH, MALAYSIAN, Checked
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +43,10 @@ FILE = "speech-check.json"
 # What makes the check what it is (its code with the words it expects, its
 # clip) and how whisper.cpp is run: a change to any makes a new check.
 CHECKED_BY = (Path(check.__file__), check.CLIP, Path(__file__).with_name("cpp.py"))
+
+FAST_FILE = "fast-reader-check.json"
+FAST_CHECKED_BY = (Path(check.__file__), check.CLIP, Path(__file__).with_name("parakeet.py"))
+FAST_READS_WITH = ("onnxruntime", "onnx-asr", "numpy")
 
 
 def processor(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
@@ -97,7 +108,30 @@ def key(
             _file_stamp(cpp.vad),
             cpp.threads(cpus()),
         ]
+    return _digest(parts)
+
+
+def _digest(parts: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _kept(path: Path, want: str) -> dict[str, Any] | None:
+    """What the file holds, if it was kept under this key."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("key") == want else None
+
+
+def _keep(path: Path, body: dict[str, Any]) -> None:
+    tmp = path.with_suffix(".tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps(body), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        log.warning("the speech check could not be kept: it is made again at the next start", exc_info=True)
 
 
 class Memory:
@@ -107,11 +141,8 @@ class Memory:
         self.path = folder / FILE
 
     def load(self, want: str) -> Choice | None:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        if not isinstance(data, dict) or data.get("key") != want:
+        data = _kept(self.path, want)
+        if data is None:
             return None
         name, env, compute = data.get("name"), data.get("env"), data.get("compute")
         if not isinstance(name, str) or compute not in (*COMPUTES, CPP_COMPUTE) or not isinstance(env, dict):
@@ -121,17 +152,7 @@ class Memory:
         return Choice(name, dict(env), compute)
 
     def save(self, at: str, choice: Choice) -> None:
-        body = json.dumps({"key": at, "name": choice.name, "env": choice.env, "compute": choice.compute})
-        tmp = self.path.with_suffix(".tmp")
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp.write_text(body, encoding="utf-8")
-            os.replace(tmp, self.path)
-        except OSError:
-            log.warning(
-                "the speech check's choice could not be kept: it is made again at the next start",
-                exc_info=True,
-            )
+        _keep(self.path, {"key": at, "name": choice.name, "env": choice.env, "compute": choice.compute})
 
     def forget(self) -> None:
         with contextlib.suppress(OSError):
@@ -167,3 +188,43 @@ def remembered(
 
     prepare.choose = choose  # type: ignore[attr-defined] # what it answers for (the worker's test)
     return prepare
+
+
+def fast_key(folder: Path, cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
+    """What the fast reader's check depends on, as one digest."""
+    files = sorted(p for p in folder.rglob("*") if p.is_file())
+    return _digest(
+        {
+            "check": [_contents(p) for p in FAST_CHECKED_BY],
+            "models": [[str(p.relative_to(folder)), _file_stamp(p)] for p in files],
+            "processor": processor(cpuinfo),
+            "reads_with": [_version(name) for name in FAST_READS_WITH],
+        }
+    )
+
+
+def _version(package: str) -> str:
+    try:
+        return metadata.version(package)
+    except metadata.PackageNotFoundError:
+        return ""
+
+
+def fast_check(checked: Checked, state_dir: Path | None, cpuinfo: Path = Path("/proc/cpuinfo")) -> Checked:
+    """checked (the fast reader's check), not made again while both of its
+    models are known to have read right and nothing it depends on has changed."""
+    if state_dir is None:
+        return checked
+    path = state_dir / FAST_FILE
+
+    def remembering(folder: Path, timeout: float) -> dict[str, bool]:
+        at = fast_key(folder, cpuinfo)
+        if _kept(path, at) is not None:
+            log.info("the fast English reader read right in an earlier check here")
+            return {ENGLISH: True, MALAYSIAN: True}
+        found = checked(folder, timeout)
+        if found.get(ENGLISH) and found.get(MALAYSIAN):
+            _keep(path, {"key": at})
+        return found
+
+    return remembering

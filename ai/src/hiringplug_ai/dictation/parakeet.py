@@ -19,16 +19,19 @@ meanwhile, and the worker checks again later. Without Parakeet Whisper reads
 everything, as before it was there; after FAILURES readings in a row that
 broke, too. What was said is never logged.
 
-    python -m hiringplug_ai.dictation.parakeet [folder]
+    python -m hiringplug_ai.dictation.parakeet [folder [alone]]
         reads the known clip twice with each, says how it went and how fast
         (in the AI worker's container: docker compose exec ai-worker
-        /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet)
+        /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet);
+        alone: as the program that only reads calls does, on one thread
 """
 
 from __future__ import annotations
 
+import functools
 import itertools
 import logging
+import math
 import os
 import signal
 import subprocess
@@ -38,7 +41,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -56,7 +59,7 @@ from .speech import SpeechFinder, joined
 
 log = logging.getLogger(__name__)
 
-__all__ = ["Heard", "Parakeet", "installed"]
+__all__ = ["Checked", "FastReader", "Heard", "LeftToWhisper", "Parakeet", "alone", "installed"]
 
 LONGEST_SECONDS = 30.0  # of speech read in one go
 # Unsure of what it heard: how likely it held its own words (the mean of their
@@ -80,12 +83,18 @@ CHECK_AGAIN_TIMEOUT_SECONDS = 600.0
 QUIET = 0.015
 EDGE_SECONDS = 0.1
 
+# Said to the check: read as alone() reads.
+ALONE = "alone"
+
 # The two models, as the check names them.
 ENGLISH, MALAYSIAN = "English", "Malay and Chinese"
 READ_RIGHT, READ_WRONG = "read the known clip right", "read the known clip WRONG"
 
 Model = Callable[[np.ndarray], Tokens]
 Load = Callable[[Path, int], Model]
+# Which of the two read right on this processor, given their folder and the
+# seconds that may take; one it did not come to its end with is left out.
+Checked = Callable[[Path, float], dict[str, bool]]
 
 
 @dataclass(frozen=True)
@@ -98,12 +107,26 @@ class Heard:
     sure: bool
 
 
+class LeftToWhisper(Exception):  # noqa: N818 # what it is, not an error
+    """Instead of what is said: this recording is Whisper's to read (and why)."""
+
+
+class FastReader(Protocol):
+    """What a job asks of the fast reader (Parakeet; in the program that only
+    reads calls, call_reader.py, what stands before it)."""
+
+    @property
+    def usable(self) -> bool: ...
+
+    def read(self, audio: np.ndarray, began: Callable[[], None] = ...) -> Heard: ...
+
+
 def threads_for(cpus: int) -> int:
     """Its threads: 3 (more gain little), one CPU left to the rest of the server."""
     return min(3, max(1, cpus - 1))
 
 
-def _load(folder: Path, threads: int, kind: str = "nemo-conformer-tdt") -> Model:
+def _load(folder: Path, threads: int, kind: str = "nemo-conformer-tdt", *, alone: bool = False) -> Model:
     import onnx_asr  # noqa: PLC0415 # loaded only where the reader is installed
     import onnxruntime  # type: ignore[import-untyped]  # noqa: PLC0415
 
@@ -111,6 +134,9 @@ def _load(folder: Path, threads: int, kind: str = "nemo-conformer-tdt") -> Model
     options.intra_op_num_threads, options.inter_op_num_threads = threads, 1
     # Its threads sleep while they wait, leaving the CPUs to Whisper's.
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    if alone:  # see alone(), below
+        options.enable_cpu_mem_arena = options.enable_mem_pattern = False
+        options.add_session_config_entry("session.disable_quant_qdq", "1")
     options.log_severity_level = 3
     model = onnx_asr.load_model(
         kind,
@@ -122,8 +148,8 @@ def _load(folder: Path, threads: int, kind: str = "nemo-conformer-tdt") -> Model
     return lambda audio: model.recognize(audio, sample_rate=SAMPLE_RATE)
 
 
-def _load_malaysian(folder: Path, threads: int) -> Model:
-    return _load(malaysian_folder(folder), threads, "kaldi-rnnt")
+def _load_malaysian(folder: Path, threads: int, *, alone: bool = False) -> Model:
+    return _load(malaysian_folder(folder), threads, "kaldi-rnnt", alone=alone)
 
 
 class Parakeet:
@@ -139,7 +165,7 @@ class Parakeet:
         load: Load = _load,
         load_malaysian: Load | None = _load_malaysian,
         find: Callable[[], Callable[[np.ndarray], list[tuple[int, int]]]] = SpeechFinder,
-        checked: Callable[[Path, float], dict[str, bool]] | None = None,
+        checked: Checked | None = None,
     ) -> None:
         self.folder = folder
         self.threads = threads or threads_for(cpus())
@@ -164,6 +190,17 @@ class Parakeet:
     @property
     def loaded(self) -> bool:
         return self._model is not None
+
+    @property
+    def settled(self) -> bool:
+        """Whether nothing is left to check: usable then says how it is."""
+        return self._settled
+
+    @property
+    def reads_right(self) -> bool:
+        """Whether the English one read right in its check here. One that is
+        not usable all the same could not be loaded (no memory just then)."""
+        return bool(self._known.get(ENGLISH))
 
     def warm(self, timeout: float = CHECK_TIMEOUT_SECONDS) -> None:
         """Checks both on this processor, then loads them (the worker's
@@ -293,6 +330,24 @@ class Parakeet:
         return True
 
 
+def alone(folder: Path, **kw: Any) -> Parakeet:
+    """The reader as the program that only reads calls has it (call_reader.py):
+    loaded once and kept, then read with by several processes forked from it.
+    So one thread (one with threads of its own cannot be forked, and a piece
+    each is more than threads bring), and no memory pools: each of them would
+    keep one, where so they share all that is loaded. With the pools off the
+    8-bit weights are made ready once, as they are loaded, not for every
+    piece. The same words come out, to the last digit."""
+    way: dict[str, Any] = {
+        "threads": 1,
+        "idle_seconds": math.inf,
+        "load": functools.partial(_load, alone=True),
+        "load_malaysian": functools.partial(_load_malaysian, alone=True),
+        "checked": check_alone,
+    }
+    return Parakeet(folder, **{**way, **kw})
+
+
 def _loud(edge: np.ndarray) -> bool:
     return len(edge) > 0 and float(np.sqrt(np.mean(np.square(edge)))) >= QUIET
 
@@ -320,15 +375,17 @@ def words_in(text: str) -> float:
     return sum(any(map(str.isalnum, w)) for w in others) + characters / CHARACTERS_A_WORD
 
 
-def check_in_fresh_process(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS) -> dict[str, bool]:
+def check_in_fresh_process(
+    folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS, how: tuple[str, ...] = ()
+) -> dict[str, bool]:
     """Whether each of the two read the known clip right, twice, in a process
     of their own: a processor one cannot run on stops that process, not the
     worker. One is left out when the check did not come to its end with it (a
-    busy server, no memory): that says nothing about it."""
+    busy server, no memory): that says nothing about it. how: ALONE or none."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("HP_")}  # none of the worker's settings
     try:
         done = subprocess.run(  # noqa: S603 # this Python, this module, a folder: no shell
-            [sys.executable, "-m", "hiringplug_ai.dictation.parakeet", str(folder)],
+            [sys.executable, "-m", "hiringplug_ai.dictation.parakeet", str(folder), *how],
             env=env,
             capture_output=True,
             text=True,
@@ -355,6 +412,11 @@ def check_in_fresh_process(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS)
     return {ENGLISH: False, MALAYSIAN: False} | said_of  # nothing said of one: it stopped there
 
 
+def check_alone(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS) -> dict[str, bool]:
+    """That check, of the two as alone() reads with them."""
+    return check_in_fresh_process(folder, timeout, (ALONE,))
+
+
 def _said_of_each(said: str) -> dict[str, bool]:
     return {
         name: right
@@ -371,7 +433,9 @@ def main(argv: list[str]) -> int:
         print(f"no fast English reader in {folder}: run task setup (HP_AI_DICTATION_MODEL turbo)")
         return 2
     clip: Any = decode(check.CLIP)
-    english = Parakeet(folder, load_malaysian=None)
+    by_itself = ALONE in argv[2:]
+    english = (alone if by_itself else Parakeet)(folder, load_malaysian=None)
+    load_small = functools.partial(_load_malaysian, alone=True) if by_itself else _load_malaysian
 
     def in_english(audio: np.ndarray) -> str:
         heard = english.read(audio)
@@ -381,7 +445,7 @@ def main(argv: list[str]) -> int:
     if not installed(folder, malaysian=True):
         print(f"{MALAYSIAN}: not installed (run task setup)")
         return 0 if right else 1
-    malaysian = _load_malaysian(folder, english.threads)
+    malaysian = load_small(folder, english.threads)
     return 0 if _reads_right(MALAYSIAN, lambda a: malaysian(a).text, clip) and right else 1
 
 

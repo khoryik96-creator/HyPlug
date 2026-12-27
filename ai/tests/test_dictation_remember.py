@@ -8,11 +8,14 @@ import functools
 import threading
 from pathlib import Path
 
-from hiringplug_ai import worker
+import pytest
+
+from hiringplug_ai import dictation_slots
 from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import check, cpp, remember
 from hiringplug_ai.dictation.check import Choice
 from hiringplug_ai.dictation.engine import Engine
+from hiringplug_ai.dictation.parakeet import ENGLISH, MALAYSIAN
 
 CPUINFO = (
     "processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD EPYC 9354P\nflags\t\t: fpu avx2 avx512f\n"
@@ -139,9 +142,47 @@ def test_the_worker_remembers_the_check_where_it_is_told(tmp_path: Path) -> None
         "HP_AI_STATE_DIR": str(tmp_path / "state"),
     }
     stop = threading.Event()
-    eng = worker.speech_engine(load_config(env), stop)
+    eng = dictation_slots.speech_engine(load_config(env), stop)
     assert eng is not None
     inner = eng._prepare.choose  # type: ignore[union-attr]
     assert isinstance(inner, functools.partial)
     assert inner.func is check.choose
     assert inner.keywords == {"stop": stop, "cpp": None}
+
+
+def test_the_fast_readers_check_is_made_again_when_anything_changed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model, cpuinfo, memory = setup(tmp_path)
+    made: list[Path] = []
+    found = {ENGLISH: True, MALAYSIAN: True}
+
+    def check_both(folder: Path, _timeout: float) -> dict[str, bool]:
+        made.append(folder)
+        return found
+
+    def checks(state: Path | None = memory.path.parent) -> int:
+        """How many are made at a start with things as they are now."""
+        made.clear()
+        assert remember.fast_check(check_both, state, cpuinfo)(model, 1.0) == found
+        return len(made)
+
+    assert (checks(), checks()) == (1, 0)
+    assert checks(None) == 1, "nowhere to keep it"
+    (model / "model.bin").write_bytes(b"another model")
+    assert (checks(), checks()) == (1, 0)
+    cpuinfo.write_text(CPUINFO.replace("EPYC 9354P", "EPYC 7763"), encoding="utf-8")
+    assert (checks(), checks()) == (1, 0)
+    monkeypatch.setattr(remember, "_version", lambda _package: "99")  # an update of what runs the models
+    assert (checks(), checks()) == (1, 0)
+    words = tmp_path / "check.py"
+    words.write_text("EXPECTED = 'other words'", encoding="utf-8")
+    assert {p.name for p in remember.FAST_CHECKED_BY} == {"check.py", "check.webm", "parakeet.py"}
+    assert all(p.is_file() for p in remember.FAST_CHECKED_BY)
+    monkeypatch.setattr(remember, "FAST_CHECKED_BY", (words,))
+    assert (checks(), checks()) == (1, 0)
+
+    words.write_text("EXPECTED = 'yet other words'", encoding="utf-8")
+    for other in ({ENGLISH: True, MALAYSIAN: False}, {ENGLISH: False, MALAYSIAN: True}, {ENGLISH: True}):
+        found = other
+        assert (checks(), checks()) == (1, 1), "only that both read right is kept"

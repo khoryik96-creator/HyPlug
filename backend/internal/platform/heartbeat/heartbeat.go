@@ -1,9 +1,9 @@
 // Package heartbeat lets each background process (the Go worker, the AI
-// worker) say every half minute that it runs and which version
-// (server_process, through server_process_seen()), and gives Settings ›
-// System what they last said: a worker that stopped, or one still on the old
-// version after an update, shows there. Each instance (a replica: its host
-// and process id) reports on its own.
+// worker, the reader of recorded calls) say every half minute that it runs
+// and which version (server_process, through server_process_seen()), and
+// gives Settings › System what they last said: a worker that stopped, or one
+// still on the old version after an update, shows there. Each instance (a
+// replica: its host and process id) reports on its own.
 package heartbeat
 
 import (
@@ -27,6 +27,7 @@ const (
 const (
 	Worker   = "worker"
 	AIWorker = "ai-worker"
+	Speech   = "speech" // reads recorded calls; on a laptop the AI worker does
 )
 
 // Instance names this process among others of its kind: its host and

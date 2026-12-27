@@ -189,7 +189,9 @@ func (w *Worker) Run(ctx context.Context) error {
 
 // loop runs jobs one after another until ctx is cancelled.
 func (w *Worker) loop(ctx context.Context, wake <-chan struct{}) {
+	released := w.Tenant != "" // one company's worker (tests): others may have its name
 	for ctx.Err() == nil {
+		released = released || w.release(ctx)
 		processed, err := w.RunOnce(ctx)
 		if err != nil {
 			w.Logger.Error("worker loop error", "error", err)

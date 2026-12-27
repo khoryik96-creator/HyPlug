@@ -65,7 +65,7 @@ from ..contracts import (
     TalentWriteSearchJob,
 )
 from ..dictation.engine import Engine as DictationEngine
-from ..dictation.parakeet import Parakeet
+from ..dictation.parakeet import FastReader
 from ..extraction import Limits, OcrEngine
 from ..meaning.model import MeaningModel
 from ..paid_switch import PAID_PAUSED, PaidAIPausedError
@@ -81,6 +81,7 @@ from . import (
     call_summary,
     companion_fix,
     company_industry,
+    dictation_answer,
     dictation_sort,
     dictation_transcribe,
     dictation_whisper,
@@ -296,6 +297,8 @@ class Deps:
     # Keeps this job's claim before a long step (the worker sets it per job);
     # raises LeaseLostError when another worker took the job.
     keep_alive: Callable[[], None] = lambda: None
+    # How often a recording's reading asks for that (seconds).
+    renew_every: float = dictation_answer.KEEP_ALIVE_SECONDS
     # Where this job's provider calls are noted (the worker sets it per job).
     log: ProviderLog | None = None
     # Queues a job for Go at once, while this one goes on (the worker sets it
@@ -305,8 +308,11 @@ class Deps:
     meaning: Callable[[], MeaningModel | None] = lambda: None
     # Dictation's speech model (loaded on first use); None when not installed.
     dictation: Callable[[], DictationEngine | None] = lambda: None
-    # Its fast English reader; None when it is off or not installed.
-    parakeet: Callable[[], Parakeet | None] = lambda: None
+    # Whether that one is in another program (the reader of recorded calls has
+    # none of its own): what is unsure is handed on to it, whether it is ready or not.
+    whisper_elsewhere: bool = False
+    # Its fast English reader; None when it is off, not installed or elsewhere.
+    parakeet: Callable[[], FastReader | None] = lambda: None
     # Whether the server's paid AI is paused (paid_switch.PaidSwitch.paused).
     paid_paused: Callable[[], bool] = lambda: False
     # Which of a company's AI limits is reached for a feature

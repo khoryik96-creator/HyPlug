@@ -328,6 +328,18 @@ jobs:
       # reads the known clip right with each of its processor codes.
       - name: The AI worker's image reads speech with whisper.cpp
         run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.dictation.cpp
+      # The program that reads recorded calls on a server (the container "speech")
+      # starts in this image as Docker runs it, not as root, and stops when told
+      # to. There is no database here: its readers are started, and ask for one.
+      - name: The AI worker's image runs the reader of recorded calls
+        run: |
+          docker run -d --name speech --network none -e HP_AI_DATABASE_URL=postgres://ai:none@127.0.0.1:1/hp \
+            hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.speech_worker
+          for i in $(seq 1 30); do docker logs speech 2>&1 | grep -q '"reader started"' && break; sleep 1; done
+          docker stop -t 30 speech
+          docker logs speech
+          docker logs speech 2>&1 | grep -q '"reader started"'
+          test "$(docker inspect -f '{{.State.ExitCode}}' speech)" = 0
       # A CV's PDF is drawn in look-alikes of its Word fonts, not DejaVu, and its bullets are not blank.
       - name: The AI worker's image draws a CV's PDF in its Word fonts' look-alikes
         run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.fonts

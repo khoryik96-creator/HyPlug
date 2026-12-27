@@ -1,8 +1,8 @@
 // Settings > System: the server's own checks, for the agency that runs the
-// server. Whether the background worker and the AI worker run, and on this
-// version (one left on the old version after an update shows here); whether
-// files can be kept and opened; the disk; how fast recorded calls are read;
-// and what the alert emails report.
+// server. Whether the background worker, the AI worker and the reader of
+// recorded calls run, and on this version (one left on the old version after
+// an update shows here); whether files can be kept and opened; the disk; how
+// fast recorded calls are read; and what the alert emails report.
 // Each instance of a worker (a replica) is a row of its own; one stopped for
 // good (removed from the server) can be forgotten, so it stops alerting.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,10 +15,11 @@ import { ErrorMessage } from "./ErrorMessage";
 type Checks = Schemas["ServerChecks"];
 type Process = Schemas["ServerProcess"];
 
-const NAMES: Record<Process["name"], string> = { worker: "Background worker", "ai-worker": "AI worker" };
+const NAMES: Record<Process["name"], string> = { worker: "Background worker", "ai-worker": "AI worker", speech: "Recorded calls reader" };
 const WORK: Record<Process["name"], string> = {
   worker: "emails, calendar updates, reminders and automations wait",
   "ai-worker": "CVs and job descriptions are not read, and AI work waits",
+  speech: "recorded calls turn into words much later",
 };
 
 type Look = "ok" | "warn" | "bad";

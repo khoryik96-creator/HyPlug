@@ -1,6 +1,7 @@
 """Says every half minute that the AI worker runs, and which version of
 HyPlug it runs, through server_process_seen(): Settings > System shows an AI
-worker that stopped, or one still on the old version after an update. Each
+worker that stopped, or one still on the old version after an update. The
+reader of recorded calls (speech_worker.py) says so in a name of its own. Each
 instance (a replica: its host and process id) reports on its own. A report
 that fails is logged and tried at the next beat.
 
@@ -28,6 +29,7 @@ import psycopg
 log = logging.getLogger(__name__)
 
 NAME = "ai-worker"
+SPEECH = "speech"  # the reader of recorded calls (heartbeat.go names both)
 EVERY = 30.0  # seconds
 
 _PLAIN = re.compile(r"^\d+\.\d+\.\d+$")
@@ -73,11 +75,13 @@ class Heartbeat:
         connect: Callable[[str], Any] = psycopg.connect,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         name: str | None = None,
+        program: str = NAME,
     ) -> None:
         self._url = database_url
         # Read at every beat when given as a function: the AI worker outlives updates that leave it as it was.
         self._version = running_version if callable(running_version) else lambda: running_version
         self._instance = name or instance()
+        self._program = program
         self._connect = connect
         self._started = now()
         self._conn: Any = None
@@ -90,14 +94,14 @@ class Heartbeat:
                 self._conn.autocommit = True
             self._conn.execute(
                 "SELECT server_process_seen(%s, %s, %s, %s)",
-                (NAME, self._instance, self._version(), self._started),
+                (self._program, self._instance, self._version(), self._started),
             )
         except psycopg.Error:
             conn, self._conn = self._conn, None
             if conn is not None:
                 with contextlib.suppress(psycopg.Error):
                     conn.close()
-            log.warning("could not report that the AI worker runs", exc_info=True)
+            log.warning("could not report that this program (%s) runs", self._program, exc_info=True)
             return False
         return True
 

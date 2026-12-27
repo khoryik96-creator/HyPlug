@@ -194,6 +194,60 @@ def test_a_job_given_back_by_a_stopping_worker_is_taken_again_at_once(database: 
     queue.close()
 
 
+def test_a_job_that_cannot_be_done_yet_waits_the_seconds_said(database: dict[str, str]) -> None:
+    job_id = enqueue_ai_job(database["admin"], database["tenant"])
+    queue = Queue(database["ai"], "pytest-not-yet")
+    job = queue.claim(lease_seconds=60)
+    assert job is not None
+    assert queue.give_back(job, 5) is True
+    assert job_row(database["admin"], job_id) == ("pending", 0, None), "its attempt is not spent"
+    with psycopg.connect(database["admin"], autocommit=True) as admin:
+        waits = admin.execute("SELECT run_after - now() FROM job WHERE id = %s", (job_id,)).fetchone()
+        admin.execute("DELETE FROM job")
+    assert waits is not None
+    assert 3 < waits[0].total_seconds() <= 5
+    queue.close()
+
+
+def test_what_a_reader_that_ended_held_waits_again_at_once(database: dict[str, str]) -> None:
+    # Its next one, of the same name, asks before its first claim; nobody
+    # else's work is touched.
+    ours, others = (enqueue_ai_job(database["admin"], database["tenant"]) for _ in range(2))
+    ended, other = Queue(database["ai"], "py:speech:speech-1"), Queue(database["ai"], "py:speech:speech-2")
+    held = [ended.claim(lease_seconds=600), other.claim(lease_seconds=600)]
+    assert [j.id for j in held if j] == [ours, others]
+    ended.close()
+    after = Queue(database["ai"], "py:speech:speech-1")
+    assert after.release() == 1
+    assert job_row(database["admin"], ours)[:2] == ("pending", 1), "its try counts: it may be what ended it"
+    assert job_row(database["admin"], others)[0] == "running"
+    assert after.release() == 0
+    with psycopg.connect(database["admin"], autocommit=True) as admin:
+        admin.execute("DELETE FROM job")
+    after.close()
+    other.close()
+
+
+def test_what_nobody_has_taken_for_so_long_may_be_claimed_by_another(database: dict[str, str]) -> None:
+    waited, new = (enqueue_ai_job(database["admin"], database["tenant"]) for _ in range(2))
+    with psycopg.connect(database["admin"], autocommit=True) as admin:
+        for job_id, seconds in ((waited, 46), (new, 44)):
+            admin.execute(
+                "UPDATE job SET created_at = now() - make_interval(secs => %s) WHERE id = %s",
+                (seconds, job_id),
+            )
+        queue = Queue(database["ai"], "pytest-whisper")
+        assert queue.claim_waiting(60, ["dictation.transcribe"], 45) is None, "another kind"
+        job = queue.claim_waiting(60, ["document.extract_text"], 45)
+        assert job is not None
+        assert (job.id, job.attempts) == (waited, 1)
+        assert queue.claim_waiting(60, ["document.extract_text"], 45) is None, (
+            "the other has not waited so long"
+        )
+        admin.execute("DELETE FROM job")
+    queue.close()
+
+
 def test_after_losing_the_lease_nothing_is_committed(database: dict[str, str]) -> None:
     job_id = enqueue_ai_job(database["admin"], database["tenant"])
     queue = Queue(database["ai"], "pytest-worker")

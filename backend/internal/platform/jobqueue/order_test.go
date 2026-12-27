@@ -46,6 +46,7 @@ func TestJobsAreTakenInTheirOrder(t *testing.T) {
 		{`job_claim_except_kinds('core', 'w', 60, '{}', 1::smallint)`, `queue = 'core' AND priority = 1`},
 		{`job_claim_kinds('ai', 'w', 60, ARRAY['dictation.transcribe'])`, `queue = 'ai' AND kind = 'dictation.transcribe'`},
 		{`job_claim_kinds('ai', 'w', 60, ARRAY['dictation.transcribe', 'meaning.read_query'])`, `queue = 'ai' AND kind <> 'document.parse_cv'`},
+		{`job_claim_waiting('ai', 'w', 60, ARRAY['dictation.transcribe', 'meaning.read_query'], 0)`, `queue = 'ai' AND kind <> 'document.parse_cv'`},
 	} {
 		undone(t, tx, func(tx pgx.Tx) {
 			ids(tx, `SELECT job_end_expired(q, NULL)::text FROM unnest(ARRAY['ai', 'ai', 'ai', 'core', 'core', 'core']) q`) // 100 at a time, and their notices

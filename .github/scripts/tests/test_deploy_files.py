@@ -16,6 +16,11 @@ REAL_IP = (ROOT / "deploy" / "real-ip.conf").read_text(encoding="utf-8")
 CONTRACT = (ROOT / "contracts" / "openapi.yaml").read_text(encoding="utf-8")
 
 
+def server_service(name):
+    """What docker-compose.prod.yml says of a service."""
+    return re.search(rf"^  {name}:\n((?:    .*\n|\n)+)", PROD, re.M).group(1)
+
+
 class DeployFiles(unittest.TestCase):
     def test_only_the_web_app_listens_on_the_network(self):
         lines = [line for line in COMPOSE.splitlines() if line.strip().startswith("ports:")]
@@ -45,7 +50,7 @@ class DeployFiles(unittest.TestCase):
         names = [name for name, _ in services]
         self.assertGreaterEqual(set(names), {"postgres", "bootstrap", "api", "worker", "ai-worker", "backup", "mailpit", "web"})
         example = (ROOT / ".env.example").read_text(encoding="utf-8")
-        for name, body in services:
+        for name, body in [*services, ("speech", server_service("speech"))]:
             with self.subTest(service=name):
                 limit = re.search(r"^    mem_limit: (.+)$", body, re.M)
                 self.assertIsNotNone(limit, f"{name} has a memory limit")
@@ -62,6 +67,8 @@ class DeployFiles(unittest.TestCase):
         # What each used on the owner's server (docker stats, Nov 2026), with
         # room for peaks: a limit too low would restart it in the middle of work.
         used_mb = {"postgres": 175, "api": 55, "worker": 34, "ai-worker": 3700, "backup": 13, "web": 8,
+                   # The reader of recorded calls, six recordings read at once (measured, Dec 2026).
+                   "speech": 2400,
                    # The Word-like editor after a few edits (measured in Docker, Nov 2026).
                    "office": 541}
         # The AI worker's peak, measured: two recordings read at once in full
@@ -69,7 +76,7 @@ class DeployFiles(unittest.TestCase):
         peak_mb = {"ai-worker": 6821}
         for name, mb in used_mb.items():
             with self.subTest(service=name):
-                body = re.search(rf"^  {name}:\n((?:    .*\n|\n)+)", COMPOSE, re.M).group(1)
+                body = re.search(rf"^  {name}:\n((?:    .*\n|\n)+)", COMPOSE + PROD, re.M).group(1)
                 size = re.search(r"mem_limit: \$\{HP_MEM_[A-Z_]+:-(\d+)([mg])\}", body)
                 limit_mb = int(size.group(1)) * (1024 if size.group(2) == "g" else 1)
                 self.assertGreaterEqual(limit_mb, max(mb * 2.5, 256), f"{name}: {limit_mb} MB for {mb} MB in use")
@@ -382,6 +389,60 @@ class UpdatesLeaveTheAIWorkerRunning(unittest.TestCase):
 
     def test_the_speech_reader_comes_first_for_the_processor(self):
         self.assertRegex(self.service("ai-worker"), r"\n    cpu_shares: \d{4,}\n")
+
+
+class TheReaderOfRecordedCalls(unittest.TestCase):
+    """On a server recorded calls are read in a container of their own
+    (speech), and the AI worker reads only what that one leaves to Whisper."""
+
+    SPEECH = server_service("speech")
+
+    def test_the_ai_worker_leaves_recordings_to_it_on_a_server_only(self):
+        self.assertIn("\n      HP_AI_SPEECH: apart\n", server_service("ai-worker"))
+        self.assertNotIn("HP_AI_SPEECH", COMPOSE, "on a laptop the AI worker reads them")
+        self.assertNotRegex(COMPOSE, r"\n  speech:")
+
+    def test_it_is_the_ai_workers_image_with_a_command_of_its_own(self):
+        ai = re.search(r"^  ai-worker:\n((?:    .*\n|\n)+)", COMPOSE, re.M).group(1)
+        for part in ("dockerfile: deploy/ai.Dockerfile", 'args: { HP_AI_DICTATION_MODEL: "${HP_AI_DICTATION_MODEL:-turbo}" }'):
+            self.assertIn(part, ai)
+            self.assertIn(part, self.SPEECH, "the same build, so the same image and no second download of the models")
+        self.assertIn('command: ["/app/.venv/bin/python", "-m", "hiringplug_ai.speech_worker"]', self.SPEECH)
+        self.assertTrue((ROOT / "ai" / "src" / "hiringplug_ai" / "speech_worker.py").exists())
+        self.assertIn("HP_AI_DICTATION_PARAKEET: ${HP_AI_DICTATION_PARAKEET:-on}", self.SPEECH)
+        self.assertRegex(self.SPEECH, r"HP_AI_DATABASE_URL: postgres://hp_ai:\$\{HP_DB_AI_PASSWORD:\?")
+        self.assertNotIn("SECRET", self.SPEECH, "it asks no AI provider, so it holds no key to the companies' keys")
+        self.assertIn("source: version, target: /app/version, read_only: true", self.SPEECH, "it says which HyPlug it runs with")
+
+    def test_two_of_them_can_run_in_an_update(self):
+        for part in ("container_name", "hostname", "ports:"):
+            self.assertNotIn(f"\n    {part}", self.SPEECH, part)
+        self.assertIn("stop_grace_period: 1m", self.SPEECH, "it finishes the recordings it reads")
+        self.assertRegex(self.SPEECH, r"healthcheck:\n      test: \[\"CMD-SHELL\", \"test -e /tmp/speech-ready\"\]\n",
+                         "an update waits for it before the old one stops")
+        self.assertIn("cat /tmp/speech-ready", (ROOT / "deploy" / "update-server.sh").read_text(encoding="utf-8"))
+        self.assertNotIn("start_interval", self.SPEECH, "Docker before 25 refuses it")
+
+    def test_it_comes_first_for_the_processor_then_the_pages_people_wait_for(self):
+        def shares(body):
+            m = re.search(r"\n    cpu_shares: (\d+)", "\n" + body)
+            return int(m.group(1)) if m else 1024
+        ai = shares(re.search(r"^  ai-worker:\n((?:    .*\n|\n)+)", COMPOSE, re.M).group(1))
+        self.assertEqual(shares(self.SPEECH), 262144, "the most Docker takes")
+        for name in ("postgres", "api", "web"):
+            self.assertGreater(shares(server_service(name)), ai, f"{name} before the AI worker's other work")
+        for name in ("worker", "backup", "caddy"):
+            self.assertEqual(shares(server_service(name)), 1024, name)
+        self.assertNotRegex(COMPOSE + PROD, r"\n    (cpus|cpuset):", "a server with fewer processors would refuse to start it")
+
+    def test_when_memory_runs_out_the_ai_worker_goes_first(self):
+        self.assertIn("\n    oom_score_adj: 500\n", server_service("ai-worker"))
+        self.assertNotRegex(COMPOSE + PROD, r"oom_score_adj: -", "a server that gives Docker fewer rights would refuse to start it")
+
+    def test_a_restore_stops_everything_that_takes_jobs(self):
+        playbook = (ROOT / "docs" / "playbooks" / "deploy-to-a-server.md").read_text(encoding="utf-8")
+        self.assertIn("-f deploy/docker-compose.prod.yml stop api worker ai-worker speech\n", playbook)
+        self.assertNotRegex(playbook, r"docker-compose\.prod\.yml stop api worker ai-worker\n")
 
 
 class EnvValues(unittest.TestCase):

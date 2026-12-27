@@ -11,7 +11,7 @@ from typing import Any
 
 import psycopg
 
-from hiringplug_ai.heartbeat import NAME, Heartbeat, instance, version
+from hiringplug_ai.heartbeat import NAME, SPEECH, Heartbeat, instance, version
 
 
 class FakeConn:
@@ -39,6 +39,13 @@ def test_it_reports_its_name_instance_version_and_start() -> None:
     assert conn.autocommit
     sql = "SELECT server_process_seen(%s, %s, %s, %s)"
     assert conn.calls == [(sql, (NAME, "ai-host/7", "1.52.0", started))] * 2
+
+
+def test_the_reader_of_recorded_calls_reports_in_a_name_of_its_own() -> None:
+    conn = FakeConn()
+    beat = Heartbeat("postgres://x", "1.290.0", connect=lambda _: conn, name="speech-host", program=SPEECH)
+    assert beat.beat()
+    assert conn.calls[0][1][:3] == ("speech", "speech-host", "1.290.0")
 
 
 def test_each_instance_reports_on_its_own() -> None:

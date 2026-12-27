@@ -67,6 +67,10 @@ class Config:
     # Not there: off.
     dictation_parakeet: bool = True
     dictation_parakeet_dir: Path = field(default_factory=dictation_folder.parakeet_folder)
+    # Who reads with it (HP_AI_SPEECH): empty, this worker; apart, a program
+    # of its own (speech_worker.py), many recordings at once. Whisper reads
+    # here all the same, and takes what nobody has read for a while.
+    speech_apart: bool = False
     # Where the worker keeps what it learnt between restarts (HP_AI_STATE_DIR:
     # the speech check's choice). None: nothing is kept (checked at each start).
     state_dir: Path | None = None
@@ -94,6 +98,14 @@ def _dictation(env: Mapping[str, str], idle: float, problems: list[str]) -> tupl
     if idle < 0:
         problems.append("HP_AI_DICTATION_IDLE_MINUTES must not be negative")
     return name, idle
+
+
+def _speech_apart(env: Mapping[str, str], problems: list[str]) -> bool:
+    """Whether a program of its own reads recordings."""
+    speech = env.get("HP_AI_SPEECH", "").strip().lower()
+    if speech not in ("", "apart"):
+        problems.append(f"HP_AI_SPEECH must be empty or apart, got {speech!r}")
+    return speech == "apart"
 
 
 def load_config(env: Mapping[str, str]) -> Config:
@@ -176,6 +188,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         dictation_readers=int(number("HP_AI_DICTATION_READERS", dictation_folder.READERS)),
         dictation_parakeet=parakeet == "on",
         dictation_parakeet_dir=dictation_folder.parakeet_folder(dict(env)),
+        speech_apart=_speech_apart(env, problems),
         state_dir=Path(state) if (state := env.get("HP_AI_STATE_DIR", "").strip()) else None,
         ai_paid=paid != "off",
         monthly_tokens=int(monthly),

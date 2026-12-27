@@ -43,3 +43,22 @@ func KeepLease(ctx context.Context, pool *pgxpool.Pool, job Job) (context.Contex
 		cancel(nil)
 	}
 }
+
+// release gives back at once what an earlier process of this slot's name
+// still holds (killed, and its container started again: the same host and
+// process id), so the words of a call it was passing on wait seconds, not
+// the rest of a lease. Only for a slot that holds nothing; false when the
+// database did not answer.
+func (w *Worker) release(ctx context.Context) bool {
+	var n int
+	if err := w.Pool.QueryRow(ctx, `SELECT job_release_worker($1, $2)`, w.Queue, w.ID).Scan(&n); err != nil {
+		if ctx.Err() == nil {
+			w.Logger.Warn("could not give back what a stopped worker held: it is taken again after its lease", "worker_id", w.ID, "error", err)
+		}
+		return false
+	}
+	if n > 0 {
+		w.Logger.Info("jobs a stopped worker held are taken again now", "worker_id", w.ID, "jobs", n)
+	}
+	return true
+}

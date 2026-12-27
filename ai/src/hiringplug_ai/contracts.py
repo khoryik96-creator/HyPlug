@@ -12629,6 +12629,7 @@ class SpeechSpeed(BaseModel):
 class Name(StrEnum):
     worker = "worker"
     ai_worker = "ai-worker"
+    speech = "speech"
 
 
 class State3(StrEnum):

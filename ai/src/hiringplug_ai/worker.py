@@ -27,11 +27,15 @@ from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
 from .cv_budget import CvBudget
-from .dictation import check as dictation_check
-from .dictation import cpp as dictation_cpp
-from .dictation import engine as dictation_engine
-from .dictation import parakeet as dictation_parakeet
-from .dictation import remember as dictation_remember
+from .dictation_slots import (
+    LEFT_SECONDS,
+    dictation_slots,
+    fast_reader,
+    let_go_when_idle,
+    read_apart,
+    speech_engine,
+    warm,
+)
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
 from .heartbeat import Heartbeat
@@ -41,7 +45,6 @@ from .jobs import (
     HANDLERS,
     MEANING_KINDS,
     WAITED_KINDS,
-    WHISPER_KINDS,
     Deps,
     ProviderLog,
     ReportGate,
@@ -49,7 +52,7 @@ from .jobs import (
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
-from .queue import BACKGROUND, UPKEEP, ClaimedJob, FollowUp, LeaseLostError, Queue
+from .queue import BACKGROUND, UPKEEP, ClaimedJob, FollowUp, LeaseLostError, NotYetError, Queue
 
 log = logging.getLogger("hiringplug_ai.worker")
 
@@ -103,6 +106,9 @@ def process(
             # charged the calls all the same (on its own transaction).
             spent = calls.spent_report(job.id, job.kind, job.attempts)
             _tell(queue, job, spent, "the lost attempt's AI use")
+        except NotYetError as why:
+            queue.give_back(job, why.seconds)
+            log.info("job put back for %d s: %s", why.seconds, why)
         except Exception as exc:  # every failure must be recorded on the job
             reason = f"{type(exc).__name__}: {exc}"
             # A file too large, gone, or behind a dead link stays so: no retries
@@ -186,7 +192,8 @@ def main() -> None:
             "whisper.cpp is not built (HP_AI_DICTATION_CPP: %s): the speech check tries faster-whisper only",
             config.dictation_cpp,
         )
-    threading.Thread(target=warm, args=(fast, speech, stop), name="dictation-warm", daemon=True).start()
+    ahead = functools.partial(warm, fast, speech, stop, apart=read_apart(config))
+    threading.Thread(target=ahead, name="dictation-warm", daemon=True).start()
     idle = (fast, speech, stop)
     threading.Thread(target=let_go_when_idle, args=idle, name="dictation-idle", daemon=True).start()
     stop_on_signals(stop)
@@ -207,7 +214,9 @@ def main() -> None:
     # And some for dictation: someone waits for their words to appear.
     waited = []
     ready = speech.ready if speech is not None else None
-    for q, slot in dictation_slots(config, deps, stop, ready=ready, fast=fast.ready if fast else None):
+    for q, slot in dictation_slots(
+        config, deps, stop, run_slot, ready=ready, fast=fast.ready if fast else None
+    ):
         queues.append(q)
         waited.append(slot)
     # And the lane, for what someone waits for while the AI provider writes.
@@ -335,118 +344,9 @@ def lower_priority(nice: int) -> None:
         log.debug("could not lower a slot's priority", exc_info=True)
 
 
-def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Engine | None:
-    """Dictation's speech model, None when it is not installed. whisper.cpp,
-    when built with the model's files (cpp.py), is given to the check (which
-    may choose it) and to the engine (which reads with it then). The check
-    stops when the worker does; its choice is remembered across restarts
-    (HP_AI_STATE_DIR: remember.py), so after an update dictation is ready at once."""
-    if not dictation_engine.installed(config.dictation_model_dir):
-        return None
-    cpp = dictation_cpp.Cpp.found(
-        config.dictation_cpp, config.dictation_model_dir, config.dictation_model, config.dictation_readers
-    )
-    return dictation_engine.Engine(
-        config.dictation_model_dir,
-        idle_seconds=config.dictation_idle_minutes * 60,
-        readers=config.dictation_readers,
-        prepare=dictation_remember.remembered(
-            functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
-            dictation_remember.Memory(config.state_dir) if config.state_dir is not None else None,
-            cpp,
-        ),
-        cpp=cpp,
-    )
-
-
-def fast_reader(config: Config) -> dictation_parakeet.Parakeet | None:
-    """The fast English reader (parakeet.py); None when it is turned off or not installed."""
-    if not config.dictation_parakeet:
-        log.info("the fast English reader is off (HP_AI_DICTATION_PARAKEET): Whisper reads all")
-        return None
-    if not dictation_parakeet.installed(config.dictation_parakeet_dir):
-        log.info("no fast English reader in %s: Whisper reads all", config.dictation_parakeet_dir)
-        return None
-    return dictation_parakeet.Parakeet(
-        config.dictation_parakeet_dir, idle_seconds=config.dictation_idle_minutes * 60
-    )
-
-
-def warm(
-    fast: dictation_parakeet.Parakeet | None, speech: dictation_engine.Engine | None, stop: threading.Event
-) -> None:
-    """Checks and loads the speech models, the fast one first: it takes
-    seconds, and calls are read by it while Whisper's check goes on. Whisper's
-    model is loaded ahead only when it reads the English ones too. A check of
-    the fast one that did not finish is then made again, until stop is set (a
-    daemon thread)."""
-    if fast is not None:
-        fast.warm()
-    if speech is not None:
-        speech.warm(load=fast is None or not fast.usable)
-    if fast is not None:
-        fast.check_again(stop)
-
-
-def let_go_when_idle(
-    fast: dictation_parakeet.Parakeet | None,
-    speech: dictation_engine.Engine | None,
-    stop: threading.Event,
-    every: float = 30.0,
-) -> None:
-    """Lets each speech model go when idle, until stop is set (a daemon thread)."""
-    while not stop.wait(every):
-        for reader in (fast, speech):
-            if reader is not None:
-                reader.let_go_if_idle()
-
-
-def dictation_slots(
-    config: Config,
-    deps: Deps,
-    stop: threading.Event,
-    queue: Callable[[str, str], Queue] = Queue,
-    *,
-    ready: threading.Event | None = None,
-    fast: threading.Event | None = None,
-) -> list[tuple[Queue, threading.Thread]]:
-    """One slot per speech reader (HP_AI_DICTATION_READERS): that many
-    recordings are read at the same time, whoever sent them, so people who
-    speak at once do not wait on each other. They take only dictation's
-    jobs, on a short lease, once the speech model is ready (ready: its check
-    made and model loaded), so none waits minutes on it holding a job. With
-    the fast English reader in use (fast: when it is ready), as many slots
-    again are Whisper's own, so what it reads slowly never holds up what is
-    read fast."""
-    kinds: list[tuple[str, tuple[JobKind, ...], threading.Event | None]] = (
-        [("dictation", DICTATION_KINDS, ready)]
-        if fast is None
-        else [("dictation", (JobKind.dictation_transcribe,), fast), ("whisper", WHISPER_KINDS, ready)]
-    )
-    out = []
-    for name, only, when in kinds:
-        for i in range(config.dictation_readers):
-            q = queue(config.database_url, f"{config.worker_id}/{name}-{i + 1}")
-            slot = threading.Thread(
-                target=run_slot,
-                args=(q, deps, config, stop),
-                kwargs={"only": only, "lease_seconds": DICTATION_LEASE_SECONDS, "ready": when},
-                name=f"slot-{name}-{i + 1}",
-            )
-            out.append((q, slot))
-    return out
-
-
 def slot_id(worker_id: str, i: int, n: int) -> str:
     """Each slot holds its own leases, so it needs its own worker ID."""
     return worker_id if n == 1 else f"{worker_id}/{i + 1}"
-
-
-# A speech read is kept as long as it goes on (its lease renewed as each
-# stretch is read), so its lease is short: when the worker stops mid-read
-# (restarted, or out of memory), the piece is read again within minutes,
-# not after the usual lease, while a recorded call waits on it.
-DICTATION_LEASE_SECONDS = 120
 
 
 def run_slot(
@@ -460,12 +360,15 @@ def run_slot(
     ready: threading.Event | None = None,
     nice: int = 0,
     lowest: int = BACKGROUND,
+    left: tuple[JobKind, ...] = (),
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
     others all but the kinds those and the lane take. lease_seconds: this slot's
     lease, when not the usual one; nice: how much lower its work runs;
-    lowest: the least urgent work it takes (all of it, unless said)."""
+    lowest: the least urgent work it takes (all of it, unless said); left:
+    another program's kinds, taken when there is nothing else and that one
+    has left them for LEFT_SECONDS."""
     if nice:
         lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
@@ -480,6 +383,8 @@ def run_slot(
             job = (
                 queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others, lowest=lowest)
             )
+            if job is None and left:
+                job = queue.claim_waiting(lease, [k.value for k in left], LEFT_SECONDS)
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
                 continue

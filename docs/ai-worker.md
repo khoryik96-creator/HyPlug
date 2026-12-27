@@ -9,6 +9,9 @@ job that the Go worker saves.
 ai/src/hiringplug_ai/
   worker.py          the loop: claim → validate payload → handler → complete (or fail)
   lane.py            the jobs someone waits for while the AI provider writes, many at once
+  dictation_slots.py the worker's slots that read speech, and its speech models made ready
+  speech_worker.py   on a server: the program that only reads recorded calls (call_reader.py,
+                     what each of its processes does; readers.py, what keeps them alive)
   queue.py           calls the shared SQL job functions; this role can do nothing else
   jobs/              one module per job kind (extract_text.py, parse_cv.py)
   extraction/        reading documents: sniff, pdf, ocr, image, docx_reader, zipsafety, text, limits
@@ -893,6 +896,54 @@ Whisper not usable, English goes on being read. Whisper's settings and
 whisper.cpp are in features.md; two of its readings run side by side from 7
 CPUs on (`cpp.py`: `readings_at_once`), 3 CPUs each on 8. Log lines hold
 lengths, times and the reader, never words.
+
+### Many calls at the same moment (built: `speech_worker.py`, 1.290.0)
+
+One reading at a time inside the AI worker kept up with about 15 calls, and
+every CV it read took turns from it (one Python process runs one thread at a
+time). On a server `dictation.transcribe` is therefore done by a program of its
+own, the container `speech` (`python -m hiringplug_ai.speech_worker`): three
+recordings at the same time for every four processors, 8 at most, each in a
+process of its own with one thread. On a laptop nothing changes
+(`HP_AI_SPEECH` empty): the AI worker reads them, as above.
+
+- **The parent** (`readers.py`: `Family`) has the fast reader checked (as
+  above, with one thread; an answer that both models read right is kept for
+  this processor and these files) and loads it once, then forks the children, who
+  share that copy: 2.4 GB in all with six. It never has a thread, a
+  connection or a recording, so a child can be forked at any time. What each
+  child does right now stands in a line of shared memory (`Line`), and a child
+  that has made no progress for 10 seconds with a recording in hand, or worked on
+  one far longer than it can take, is ended.
+- **A child** (`call_reader.py`: `child`) claims, fetches, reads and answers
+  with the AI worker's own code (`worker.process`,
+  `jobs/dictation_transcribe.py`), over one connection. Its lease is 20 seconds,
+  renewed every 5. It is named after its place (`py:<host>:speech-3`), so the
+  one forked in its place gives back what it held before its first claim
+  (`job_release_worker`): a recording whose reader crashed is read again within
+  a second. One that comes a third time is only opened (`OnlyOpens`) and left
+  to Whisper; one that ends whoever opens it is given up on its last try, and
+  the page is told: the AI worker never opens it.
+- **Words are never lost to a restart.** While the database or the app is
+  away a child keeps what it read and hands it in when they are back (a
+  minute at most, then the recording is read again). Told to stop, each
+  finishes what it reads. An update starts the new container beside the old
+  one, which stops once the new one reads (`deploy/update-server.sh`).
+- **The ready file** (`/tmp/speech-ready`, the container's health) is there
+  once every child asks for work, and says who reads: `parakeet`, `off`
+  (turned off, or a lighter Whisper model without it) or `whisper` (it read the known
+  clip wrong here). With the last two the children hand every recording on.
+  A check that does not finish, or models that read right but cannot be loaded
+  (no memory just then), end the program: Docker starts it again, and it tries again.
+- **The AI worker beside it** (`HP_AI_SPEECH=apart`) does not load the fast
+  reader and keeps Whisper's slots only. They also read what nobody has
+  taken for 45 seconds (`job_claim_waiting`), should the program be away. While
+  Whisper's own check goes on (minutes, after some updates) words already heard
+  stand as they are, and Malay or Chinese is put back (`NotYetError`) until it
+  is ready, no attempt counted.
+
+Its heartbeat is `speech` (*Recorded calls reader* in Settings › System); its
+log has the AI worker's lines (*recording read*).
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 

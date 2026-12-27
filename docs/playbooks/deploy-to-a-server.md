@@ -20,7 +20,7 @@ What you get:
 
 | What | Example | Rough cost |
 |---|---|---|
-| A server: Ubuntu 24.04, 4 CPUs, 8 GB memory, 160 GB disk or more (200,000 CVs take 50–150 GB, and search by meaning about 15 GB more: 60–90 KB a candidate, not in backups) | Hetzner, DigitalOcean, Vultr, AWS Lightsail; Singapore or Malaysia region (PDPA) | RM 250–500 / month |
+| A server: Ubuntu 24.04, 4 CPUs, 12 GB memory, 160 GB disk or more (200,000 CVs take 50–150 GB, and search by meaning about 15 GB more: 60–90 KB a candidate, not in backups). For 20 people on recorded calls at the same time: 8 CPUs, 16 GB | Hetzner, DigitalOcean, Vultr, AWS Lightsail; Singapore or Malaysia region (PDPA) | RM 250–500 / month |
 | A web address | `app.youragency.com` | about RM 50 / year |
 | Email sending (SMTP) | Google Workspace, Microsoft 365, Amazon SES, Brevo, Mailgun | often included, or RM 0–60 / month |
 | Storage for the off-site backups (S3-compatible) | Wasabi, Backblaze B2, DigitalOcean Spaces, AWS S3 | RM 20–60 / month |
@@ -155,7 +155,7 @@ Notes:
   model for both speech engines; whisper.cpp's with 8-bit weights, read 1.5
   times as fast as 5-bit on a processor with AVX-512) and uses
   about 2 GB of memory while people dictate (freed after
-  `HP_AI_DICTATION_IDLE_MINUTES`, 10, without use): right for 8 GB of memory.
+  `HP_AI_DICTATION_IDLE_MINUTES`, a day, without use).
   With it comes the fast English reader (1.261.0: NVIDIA's Parakeet, and a
   small model for Malay and Chinese words said in between): 0.7 GB more in the
   image, and about 1.5 GB of memory while it is in use. Nothing is to be set or
@@ -164,23 +164,31 @@ Notes:
   and waits a few minutes when the site they come from is busy or the
   connection breaks. `HP_AI_DICTATION_PARAKEET=off` in
   `deploy/.env` leaves it off (Whisper then reads everything, more slowly).
-  On a 4 GB server put `HP_AI_DICTATION_MODEL=small` in `deploy/.env` (about
-  0.5 GB, weaker with accents); the next update builds the image with it.
+  English is read in a container of its own, `speech` (1.290.0): three
+  recordings at the same time for every four CPUs, with about 2.4 GB of
+  memory, before everything else for the processor. All of HyPlug then uses
+  about 8 GB at rest and 10 GB for a moment in an update: a server needs
+  12 GB. On one with less put `HP_AI_DICTATION_MODEL=small` in `deploy/.env`:
+  Whisper then reads everything, with about 0.5 GB (slower, and weaker with
+  accents); the next update builds the image with it.
   Browsers allow the microphone only over https (step 2), or on localhost.
   A recorded call is read as it goes on, in pieces of 12 to 28 seconds.
-  English ones take about a second each, so several calls at once keep up;
-  Malay and Chinese ones, read by Whisper, take most of 8 CPUs for about half
-  as long as they are: with three such calls at once the last words come some
-  minutes after End. **Settings › System › Speech reading** says how fast this
+  English ones take about a second each, several at the same time: 40 calls
+  at once keep up on 8 CPUs, 20 on 4. Malay and Chinese ones, read by
+  Whisper, take most of 8 CPUs for about half as long as they are: with three
+  such calls at once the last words come some minutes after End. **Settings › System › Speech reading** says how fast this
   server reads and whether it falls behind (the alert email says so too); each
   reading is in the AI worker's log as *recording read*
-  (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs ai-worker | grep "recording read"`):
+  (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs speech ai-worker | grep "recording read"`):
   a `speed` over 1 means it reads slower than people speak. If it does all
   day, use a server with more CPUs, or `small` (weaker with accents).
   To try the fast reader yourself:
-  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec ai-worker /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet`
+  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet /app/parakeet-model alone`
   (a line for *English* and one for *Malay and Chinese*: *read the known clip
-  right*, and how many times faster than speech).
+  right*, and how many times faster than speech with one CPU). Which one reads
+  now: `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech cat /tmp/speech-ready`
+  (*parakeet*; *off*: turned off by you; *whisper*: it read the known clip
+  wrong on this processor, so Whisper reads everything).
   The image also carries whisper.cpp (built once when the image is, a few
   minutes more, with half the CPUs and at most 4, so the app goes on
   serving): the same model read at full speed on AMD processors. As it starts,
@@ -246,7 +254,7 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml ru
 ```
 
 ```bash
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml stop api worker ai-worker
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml stop api worker ai-worker speech
 ```
 
 ```bash
@@ -333,7 +341,13 @@ sent again until it is read, and the AI worker is restarted only when its own
 code changed. Then the update stops it on its own first, while HyPlug goes on
 serving: it finishes the parts of calls it is reading (up to three minutes;
 a CV being formatted is left and taken up again by the new one), and it
-remembers its speech check, so it reads again at once. Tabs left open show "HyPlug …
+remembers its speech check, so it reads again at once. The reader of recorded
+calls (`speech`) is replaced without a pause: its new version starts beside
+it, checks and loads its models, and the old one stops once the new one
+reads. One that does not get ready in five minutes, or reads wrong on this
+server, is taken away again and the update ends there, with nothing
+restarted; with under 3 GB of memory free there is no room for two, and calls
+wait about half a minute instead. Tabs left open show "HyPlug …
 is ready: reload to use it" within a few minutes, and a page they had not
 opened yet asks them to reload; nothing reloads by itself.
 
@@ -436,12 +450,14 @@ If the update goes wrong, go back to that commit and that backup:
 
 ```bash
 cd /opt/hiringplug && git checkout <the commit you noted>
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build --remove-orphans
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp restore -yes hiringplug-YYYYMMDD-HHMMSS
 ```
 
-Anything added after that backup is gone, as in any restore, and outgoing
-work is held until released (see step 8). When the fixed version is out,
+(`--remove-orphans` takes away a container the older version does not have,
+such as the reader of recorded calls before 1.290.0.) Anything added after
+that backup is gone, as in any restore, and outgoing work is held until
+released (see step 8). When the fixed version is out,
 return to the normal updates with `git checkout main`, then
 `sh deploy/update-server.sh`.
 
