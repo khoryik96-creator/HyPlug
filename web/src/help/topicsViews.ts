@@ -22,7 +22,7 @@ export const VIEWS_TOPIC: HelpTopic = {
     {
       heading: "Save a view of your own",
       points: [
-        "Search and choose filters, an owner or a folder until the list shows what you want. Press Save a view, give it a name and press Save. It stands beside the others, and opens the same search, filters and order next time, on any computer you sign in on.",
+        "Search and choose filters, an owner or a folder until the list shows what you want. Press Save a view (once you have saved one, it is the plus after the views), give it a name and press Save. It stands beside the others, and opens the same search, filters and order next time, on any computer you sign in on.",
         "Only you see your views. A view keeps what to look for, not the people it found, so it is always up to date.",
         "Changed the filters while your view is open? Press Save changes to keep them in it. The three dots beside it rename or delete it. Deleting a view deletes nothing else.",
         "Beside the CVs, the views after the first two are under More views.",

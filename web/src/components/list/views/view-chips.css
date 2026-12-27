@@ -1,9 +1,9 @@
 /* The views of a list, as chips over it, with the view tools at their end. */
 .views { margin: 0 0 0.6rem; }
 .views-row { display: flex; align-items: flex-start; gap: 8px; }
-.views-row > .list-tools { min-height: 44px; }
-.view-strip { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px; }
-.view-chip, .menu > summary.view-chip:not(.small-button) { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 17rem; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.views-row > .list-tools { min-height: 44px; padding-left: 0; }
+.view-strip { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px; }
+.view-chip, .menu > summary.view-chip:not(.small-button) { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 7px; max-width: 17rem; min-height: 40px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .view-chip:hover:not(:disabled) { border-color: var(--accent); }
 .view-chip:focus-visible, .menu > summary.view-chip:focus-visible:not(.small-button) { outline: 2px solid var(--accent); outline-offset: 0; }
 .view-chip.on, .menu > summary.view-chip.on:not(.small-button) { border-color: var(--ink); background: var(--ink); color: #fff; }
@@ -17,6 +17,7 @@
 .view-add { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--accent-dark); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .view-add:hover:not(:disabled) { background: var(--accent-soft); }
 .view-add svg { width: 14px; height: 14px; }
+.view-add.plus { justify-content: center; width: 40px; padding: 0; }
 .menu > summary.view-more:not(.small-button) { display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); }
 .menu > summary.view-more:hover { background: var(--accent-soft); color: var(--accent-dark); }
 .view-more svg { width: 17px; height: 17px; }

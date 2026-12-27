@@ -66,7 +66,7 @@ main.list-look .folder-tab .folder-count { padding: 0; background: none; color: 
 main.list-look .folder-tab.folder-add { padding: 0 12px; border-color: transparent; background: none; color: var(--accent-dark); }
 main.list-look .folder-tab.folder-add:hover { background: var(--accent-soft); }
 main.list-look .folder-sep { margin: 0 4px; }
-main.list-look .list-tools { flex-direction: row; align-items: center; gap: 2px; padding: 0 0 0 0.5rem; }
+main.list-look .list-tools { flex-direction: row; align-items: center; gap: 2px; padding: 0; }
 main.list-look .list-tools .tool-btn { width: 40px; height: 40px; border-radius: 10px; }
 main.list-look .list-tools .tool-btn svg { width: 18px; height: 18px; }
 main.list-look .list-tools .dupes-link { font-size: 13px; font-weight: 550; margin-right: 10px; }

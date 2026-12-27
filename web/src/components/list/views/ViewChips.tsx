@@ -54,8 +54,14 @@ function useSaving(views: ListViews) {
 export function ViewChips({ views, tools }: { views: ListViews; /** The list's view tools, at the row's end. */ tools?: ReactNode }) {
   const saving = useSaving(views);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const hasOwn = views.chips.some((v) => v.saved);
   const named = views.chips.find((v) => v.key === renaming);
   const { change, remove } = views;
+  // Whoever has saved one knows what the plus is for: it is all there is then, beside the last of theirs.
+  const add = (
+    <button type="button" className={`view-add${hasOwn ? " plus" : ""}`} aria-label="Save a view" title="Keep this search and its filters as a view of your own"
+      onClick={() => { setRenaming(null); saving.start(); }}><PlusIcon />{!hasOwn && "Save a view"}</button>
+  );
   return (
     <div className="views">
       <div className="views-row">
@@ -74,9 +80,10 @@ export function ViewChips({ views, tools }: { views: ListViews; /** The list's v
                   )}
                 </Menu>
               )}
+              {v === views.chips.at(-1) && add}
             </span>
           ))}
-          <button type="button" className="view-add" onClick={() => { setRenaming(null); saving.start(); }}><PlusIcon />Save a view</button>
+          {!hasOwn && add}
         </nav>
         {tools && <span className="list-tools">{tools}</span>}
       </div>
