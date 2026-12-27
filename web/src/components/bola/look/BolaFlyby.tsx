@@ -8,6 +8,8 @@ import { BolaFace } from "./BolaFace";
 import { FLYBY_MS, flybyAt } from "./flybyWay";
 import "../guide/guide.css";
 
+const WAIT_MS = 2500; // at home, for the browser to make the trail ready: some take a second the first time
+
 /**
  * Bola's ball leaves its place, flies once round the page with its trail and
  * goes home (1.279.0): how a look chosen in Settings shows itself. The page
@@ -25,8 +27,10 @@ function Round({ onEnd }: { onEnd: () => void }) {
   useEffect(() => { ended.current = onEnd; });
   useEffect(() => {
     if (calm()) { ended.current(); return; }
-    let began: number | null = null, frame = 0;
+    let asked: number | null = null, began: number | null = null, frame = 0;
     const fly = (now: number) => {
+      asked ??= now;
+      if (began === null && now - asked < WAIT_MS && sky.current?.ready?.() === false) { frame = requestAnimationFrame(fly); return; }
       began ??= now;
       const t = (now - began) / FLYBY_MS;
       if (t >= 1) { ended.current(); return; }

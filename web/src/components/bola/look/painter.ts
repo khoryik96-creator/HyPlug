@@ -3,10 +3,11 @@
 // one canvas out of sight draws them all, and each is copied to its own.
 import { BALL_VERTEX, ballShader } from "./ballShader";
 import { glOn, programsOf } from "./gl";
-import type { DrawnLook } from "./looks";
+import { cannotDraw, type DrawnLook } from "./looks";
 
 const MOST = 960; // dots across: the largest ball drawn, on the sharpest screen
 const FINE_FROM = 150; // dots across: smaller ones have no room for the finest detail
+const GONE_MS = 6000; // without the graphics chip for so long: the classic ball, until it is back
 
 export type Mood = {
   /** Seconds on the ball's own clock. */ time: number;
@@ -27,8 +28,9 @@ function open(): Studio | null {
   ready();
   const made: Studio = { canvas, gl, program: programsOf(gl), bound: null };
   // The computer took the graphics chip away (asleep, a driver updated): the balls keep their last picture until it is back.
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); });
-  canvas.addEventListener("webglcontextrestored", () => { made.program = programsOf(gl); made.bound = null; ready(); });
+  let gone = 0;
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); gone = window.setTimeout(() => { cannotDraw(); }, GONE_MS); });
+  canvas.addEventListener("webglcontextrestored", () => { clearTimeout(gone); made.program = programsOf(gl); made.bound = null; ready(); cannotDraw(false); });
   return made;
 }
 
@@ -44,9 +46,8 @@ export const smallness = (px: number) => Math.min(1, Math.max(0, px <= 40 ? 1 : 
 /** Paints a ball over all of a canvas; false while its look is still being made ready. Throws when the browser cannot. */
 export function paintBall(target: HTMLCanvasElement, look: DrawnLook, { time, voice, px }: Mood): boolean {
   if (!canDraw() || !studio) return false;
-  const pen = target.getContext("2d");
-  if (!pen || target.width === 0) return false;
-  const { gl, canvas } = studio;
+  const { gl, canvas } = studio, pen = target.getContext("2d");
+  if (!pen || target.width === 0 || gl.isContextLost()) return false;
   // A small one is drawn larger and fitted, so its thin lines do not flicker.
   const side = Math.min(MOST, Math.round(target.width * (target.width < 110 ? 1.5 : 1)));
   const detail = side >= FINE_FROM ? 7 : 4;

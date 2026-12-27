@@ -15,9 +15,10 @@ import type { DropProps } from "./useBolaDrop";
  * recruiter (nudging, 1.233.0). What is inside it is the look the person
  * chose in Settings (BolaFace, 1.279.0).
  */
-export function BolaBall({ open, thinking, nudging = false, onToggle, ballRef, at = null, onPress, dragged = () => false, drop, dropOver = false, dropReady = false, away = false }: {
+export function BolaBall({ open, thinking, nudging = false, onToggle, ballRef, at = null, onPress, onNear, dragged = () => false, drop, dropOver = false, dropReady = false, away = false }: {
   open: boolean; thinking: boolean; nudging?: boolean; onToggle: () => void; ballRef: RefObject<HTMLButtonElement | null>;
   at?: Vec | null; onPress?: (e: ReactPointerEvent<HTMLButtonElement>) => void; dragged?: (now: number) => boolean;
+  /** The pointer came over it: its trail is made ready (1.279.0). */ onNear?: () => void;
   drop?: DropProps; dropOver?: boolean; dropReady?: boolean;
   /** Out showing how to do something (1.266.0): its place is kept, empty. */ away?: boolean;
 }) {
@@ -30,7 +31,7 @@ export function BolaBall({ open, thinking, nudging = false, onToggle, ballRef, a
     <button ref={ballRef} type="button" className={cls} aria-label="Bola" aria-expanded={open} aria-controls="bola-chat"
       data-tip={at ? `${tip}${open ? "" : " (drop it on the top bar to put it back)"}` : tip}
       style={at ? { left: at.x, top: at.y } : undefined} {...drop}
-      onPointerDown={onPress}
+      onPointerDown={onPress} onPointerEnter={onNear}
       onDoubleClick={(e) => {
         // A phone browser may follow the double tap with its own dblclick: that one is already done.
         if (e.timeStamp - tapToggled.current < 600 || dragged(e.timeStamp)) return;

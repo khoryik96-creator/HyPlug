@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { ErrorMessage } from "../../ErrorMessage";
 import { calm } from "../guide/overPage";
 import { BolaFace } from "./BolaFace";
-import { askFlyby, type BolaLook, LOOKS } from "./looks";
+import { askFlyby, type BolaLook, LOOKS, useShownLook } from "./looks";
 import { canDraw } from "./painter";
 import { useBolaLook } from "./useBolaLook";
 import "../bolaLook.css";
@@ -20,6 +20,7 @@ export function BolaLookPicker() {
   const picked = useRef(false);
   useEffect(() => { if (picked.current && look) { picked.current = false; askFlyby(); } }, [look]);
   const now = LOOKS.find((l) => l.id === look);
+  const able = useShownLook("lights") === "lights" && canDraw();
   const pick = (id: BolaLook) => { picked.current = true; choose(id); };
   return (
     <section className="panel bola-looks" aria-labelledby="bola-looks-title">
@@ -39,7 +40,7 @@ export function BolaLookPicker() {
         </div>
         <p className="bola-looks-what" role="status">{now?.what}{saved && !error && " Saved."}</p>
         <ErrorMessage error={error} />
-        {!canDraw() && <p className="muted">This browser cannot draw the moving looks, so here Bola stays the Classic ball. Your choice shows wherever it can.</p>}
+        {!able && <p className="muted">This browser cannot draw the moving looks, so here Bola stays the Classic ball. Your choice shows wherever it can.</p>}
         {!calm() && <button type="button" className="secondary small" onClick={askFlyby}>Fly round the page</button>}
       </div>
     </section>

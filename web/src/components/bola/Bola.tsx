@@ -105,7 +105,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       {!(at && open && !min && !moving) && ((b) => (at ? createPortal(b, document.body) : b))(
         <BolaBall open={open} thinking={thinking} nudging={nudge.unseen > 0 && !reading} ballRef={ball} at={at} dragged={dragged} away={show !== null}
           drop={moving ? undefined : onBall.props} dropOver={onBall.over && !moving} dropReady={dragging && !moving}
-          onPress={(e) => { trail.current?.warm(); press(e, e.currentTarget); }}
+          onNear={() => { trail.current?.warm(); }} onPress={(e) => { press(e, e.currentTarget); }}
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
       )}
       {shownLook && shownLook !== "classic" && createPortal(<BolaTrail look={shownLook} r={BALL / 2} trailRef={trail} />, document.body)}

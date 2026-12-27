@@ -7,8 +7,10 @@
 // A new heading on a settings page belongs here too:
 // settingsIndex.test.ts checks that every heading those pages write is listed.
 
-/** A part of a settings page: its heading as shown, and other words people may search for. */
-export type SettingsPart = { label: string; words: string; anchor?: string };
+import type { Permission } from "../api/client";
+
+/** A part of a settings page: its heading as shown, other words people may search for, and what is needed to see it on a page others open too. */
+export type SettingsPart = { label: string; words: string; anchor?: string; needs?: Permission };
 
 const part = (label: string, words = "", anchor?: string): SettingsPart => ({ label, words, ...(anchor ? { anchor } : {}) });
 
@@ -119,7 +121,8 @@ export const settingsParts: Record<string, SettingsPart[]> = {
     part("Failed jobs", "failed background jobs errors", "failed"),
   ],
   "settings-bola": [
-    part("What Bola learned", "Bola corrections thumbs up down feedback ratings delete teach learns"),
+    part("How Bola looks", "Bola ball orb look colour color design theme trail aurora northern lights silk liquid pearl classic"),
+    { ...part("What Bola learned", "Bola corrections thumbs up down feedback ratings delete teach learns"), needs: "assistant.lessons:manage" },
   ],
   problems: [
     part("New since", "new problems errors crashes since this version update copy for the helper"),

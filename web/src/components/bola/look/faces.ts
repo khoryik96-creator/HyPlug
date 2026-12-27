@@ -1,25 +1,27 @@
 // The clock of Bola's balls: one for all of them. It draws only those that
-// can be seen, the small ones every other frame, and slows down by itself on
-// a computer that is busy. With reduced motion asked for, each is one still
+// can be seen, the small ones half as often, and slows down by itself on a
+// computer that is busy. With reduced motion asked for, each is one still
 // picture.
 import { calm } from "../guide/overPage";
 import { cannotDraw, type DrawnLook } from "./looks";
 import { paintBall } from "./painter";
 
-const SMALL = 60; // px: a ball below this is drawn every other frame, which looks the same
+const SMALL = 60; // px: a ball below this is drawn about 30 times a second, which looks the same
+const EVERY = { small: 30, large: 12 }; // ms between two pictures at least, so a 120 Hz screen costs no more
+const SHARE = 25; // times as long between two pictures as one takes to make: at most a 25th of the page's time, whatever the computer
 const BUSY = 3.4; // times as fast while Bola thinks
 const EASE = 260; // ms: into and out of that
-const STILL_AT = 7.5; // seconds: the moment a still ball shows
+const STILL_AT = 7.8; // seconds: the moment a still ball shows, its light near its height
 const ROUND = 7200; // seconds: its clock starts over, as the graphics chip counts large numbers coarsely
 
 type Face = {
   canvas: HTMLCanvasElement; look: DrawnLook; onShown: () => void;
-  px: number; seen: boolean; shown: boolean; busy: boolean; still: boolean; time: number; speed: number; voice: number;
+  px: number; seen: boolean; shown: boolean; busy: boolean; still: boolean; due: number; time: number; speed: number; voice: number;
 };
 const faces = new Set<Face>();
-let frame = 0, last = 0, count = 0, usual = 16, pace = 1;
+let frame = 0, last = 0, count = 0, usual = 16, pace = 1, cost = 0;
 
-/** Every how many frames to draw: more seldom while the page is slow (ms: a frame, on average), and back again. */
+/** How many times as seldom to draw: more so while the page is slow (ms: a frame, on average), and back again. */
 export const nextPace = (now: number, ms: number) => (ms > 34 ? Math.min(6, now + 1) : ms < 22 ? Math.max(1, now - 1) : now);
 
 function draw(face: Face): boolean {
@@ -46,7 +48,11 @@ function tick(now: number) {
     const k = Math.min(1, dt / EASE);
     face.speed += ((face.busy ? BUSY : 1) - face.speed) * k; face.voice += ((face.busy ? 0.3 : 0) - face.voice) * k;
     face.time = (face.time + (dt / 1000) * face.speed) % ROUND;
-    if (count % (face.px < SMALL ? pace * 2 : pace) === 0 || !face.shown) draw(face);
+    if (face.shown && now < face.due) continue;
+    const began = performance.now();
+    draw(face);
+    cost = cost * 0.9 + (performance.now() - began) * 0.1;
+    face.due = now + Math.max((face.px < SMALL ? EVERY.small : EVERY.large) * pace, cost * SHARE);
   }
   frame = more ? requestAnimationFrame(tick) : 0; // rests with nothing to draw
 }
@@ -76,7 +82,7 @@ function watch(canvas: HTMLCanvasElement) {
 /** Draws a ball in a canvas until stopped (still: one picture of it); onShown: its first picture is there. */
 export function showFace(canvas: HTMLCanvasElement, look: DrawnLook, still: boolean, onShown: () => void) {
   // They all start at the same moment of the clock, so balls of one look look alike.
-  const face: Face = { canvas, look, onShown, px: 0, seen: false, shown: false, busy: false, still, time: still ? STILL_AT : (performance.now() / 1000) % ROUND, speed: 1, voice: 0 };
+  const face: Face = { canvas, look, onShown, px: 0, seen: false, shown: false, busy: false, still, due: 0, time: still ? STILL_AT : (performance.now() / 1000) % ROUND, speed: 1, voice: 0 };
   faces.add(face);
   watch(canvas);
   wake();

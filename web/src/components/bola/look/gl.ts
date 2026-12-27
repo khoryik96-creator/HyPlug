@@ -2,12 +2,13 @@
 // a second on some computers, so it is never waited for: the page goes on, and
 // it is asked for again at the next frame.
 const COMPLETION_STATUS_KHR = 0x91b1;
+const LIKELY_READY_MS = 1200; // for a browser that cannot say: asked earlier, it would hold up the page
 
 export type Program = {
   id: WebGLProgram;
   /** Where a value the program takes goes. */ at: (name: string) => WebGLUniformLocation | null;
 };
-type Making = { id: WebGLProgram; ready?: Program };
+type Making = { id: WebGLProgram; began: number; ready?: Program };
 
 /** WebGL on a canvas, null when this browser has none. */
 export function glOn(canvas: HTMLCanvasElement): WebGLRenderingContext | null {
@@ -27,14 +28,14 @@ export function programsOf(gl: WebGLRenderingContext) {
       gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(id, shader);
     }
     gl.linkProgram(id);
-    return { id };
+    return { id, began: performance.now() };
   };
   return (name: string, vertex: string, fragment: () => string): Program | null => {
-    let one = all.get(name);
-    if (!one) { one = start(vertex, fragment()); all.set(name, one); if (beside) return null; }
+    const one = all.get(name);
+    if (!one) { all.set(name, start(vertex, fragment())); return null; }
     if (one.ready) return one.ready;
     const { id } = one;
-    if (gl.isContextLost() || (beside && !gl.getProgramParameter(id, COMPLETION_STATUS_KHR))) return null;
+    if (gl.isContextLost() || !(beside ? gl.getProgramParameter(id, COMPLETION_STATUS_KHR) : performance.now() - one.began > LIKELY_READY_MS)) return null;
     if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(`Bola's look ${name}: ${gl.getProgramInfoLog(id) ?? ""}`);
     const places = new Map<string, WebGLUniformLocation | null>();
     one.ready = { id, at: (n) => { if (!places.has(n)) places.set(n, gl.getUniformLocation(id, n)); return places.get(n) ?? null; } };

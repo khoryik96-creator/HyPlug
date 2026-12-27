@@ -36,8 +36,8 @@ export function showLook(look: BolaLook | undefined) {
   tell();
 }
 
-/** This browser cannot draw the looks after all: every ball is the classic one. */
-export function cannotDraw() { unable = true; tell(); }
+/** This browser cannot draw the looks after all: every ball is the classic one, until it can again (false). */
+export function cannotDraw(is = true) { if (is !== unable) { unable = is; tell(); } }
 
 /** The look to show (only: that one, whatever the person chose); undefined: not known yet. */
 export const useShownLook = (only?: BolaLook): BolaLook | undefined => useSyncExternalStore(listen, () => (unable ? "classic" : only ?? chosen));

@@ -1,9 +1,11 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { Bola } from "./Bola";
+import { BALL, type Vec } from "./bolaThrow";
+import { useBolaThrow } from "./useBolaThrow";
 
 vi.mock("../dictation/Dictate", () => ({ DictateButton: () => null }));
 
@@ -91,4 +93,29 @@ describe("throwing Bola's ball", () => {
     expect(home.className).not.toContain("floating");
     expect(localStorage.getItem("hyplug.bola.spot")).toBeNull();
   });
+});
+
+describe("the way of a thrown ball, for its trail (1.279.0)", () => {
+  it("is told from where it sets out, where it is dragged, and where it bounces off the window's edge", async () => {
+    vi.unstubAllGlobals(); // it flies
+    const went: [Vec, string | undefined, number][] = [];
+    const landed = vi.fn();
+    const { result } = renderHook(() => useBolaThrow(landed, (at, how, when) => { went.push([at, how, when]); }));
+    const ball = document.createElement("button"); // at the top left corner
+    act(() => { result.current.press({ clientX: 10, clientY: 10, button: 0, pointerType: "mouse", timeStamp: 0 }, ball); });
+    fireEvent.pointerMove(window, { clientX: 11, clientY: 11 });
+    expect(went, "a press that shakes is no drag").toHaveLength(0);
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 300 });
+    expect(went[0]?.slice(0, 2), "from its place, by its middle").toEqual([{ x: BALL / 2, y: BALL / 2 }, "start"]);
+    expect(went[1]?.slice(0, 2)).toEqual([{ x: 290 + BALL / 2, y: 290 + BALL / 2 }, undefined]);
+    for (const x of [450, 600, 750]) { await new Promise((r) => { setTimeout(r, 16); }); fireEvent.pointerMove(window, { clientX: x, clientY: 400 }); }
+    fireEvent.pointerUp(window, { clientX: 760, clientY: 400 });
+    await waitFor(() => { expect(went.some(([, how]) => how === "bounce")).toBe(true); }, { timeout: 4000 });
+    await waitFor(() => { expect(landed).toHaveBeenCalledTimes(1); }, { timeout: 8000 });
+    expect(went.filter(([, how]) => how === "start"), "one stretch, the drag and the flight").toHaveLength(1);
+    for (const [at] of went) expect(at.x >= 0 && at.x <= window.innerWidth && at.y >= 0 && at.y <= window.innerHeight).toBe(true);
+    const flight = went.slice(5).map(([, , when]) => when);
+    expect(flight.length).toBeGreaterThan(10);
+    expect([...flight].sort((a, b) => a - b), "in order").toEqual(flight);
+  }, 15_000);
 });

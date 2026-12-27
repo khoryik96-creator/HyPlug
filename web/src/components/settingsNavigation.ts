@@ -4,12 +4,12 @@ import { settingsParts } from "./settingsIndex";
 import { settingSlug } from "./useSettingsAnchor";
 
 export const settingsGroups = [
-  { label: "My settings", sections: ["account", "my-dropdowns"] },
+  { label: "My settings", sections: ["account", "settings-bola", "my-dropdowns"] },
   { label: "Recruiting setup", sections: ["settings-stages", "settings-lists", "industries", "settings-salary", "cv-templates"] },
   { label: "Email & scheduling", sections: ["email-connection", "email-templates", "whatsapp-templates", "booking-calendars", "automations"] },
   { label: "Team & agency", sections: ["settings", "team", "access", "privacy", "audit-log"] },
   { label: "Finance", sections: ["invoicing", "settings-targets", "settings-claims-storage"] },
-  { label: "System & integrations", sections: ["integrations", "jobadder-import", "ai-provider", "ai-usage", "settings-bola", "companion", "system", "problems", "backups", "merged-candidates", "bin"] },
+  { label: "System & integrations", sections: ["integrations", "jobadder-import", "ai-provider", "ai-usage", "companion", "system", "problems", "backups", "merged-candidates", "bin"] },
 ];
 
 const aliases: Record<string, string> = {
@@ -36,7 +36,7 @@ const aliases: Record<string, string> = {
   integrations: "connections API service webhooks third party",
   "jobadder-import": "JobAdder MigratorX migration migrate import send to HyPlug code archive old ATS make live release sort contacts",
   "ai-provider": "AI assistant model API key OpenAI Claude DeepSeek",
-  "settings-bola": "Bola assistant learned learns corrections thumbs up down feedback ratings teach",
+  "settings-bola": "Bola assistant ball orb look looks colour color design theme trail aurora",
   "ai-usage": "AI cost costs tokens limit monthly usage spend budget prices billing allowance",
   companion: "browser extension LinkedIn CV profile import",
   system: "configuration uptime application status background jobs retries",
@@ -85,7 +85,7 @@ export function settingsSearchEntries(groups: ReturnType<typeof groupSettings>, 
     if (!menu) return [];
     return [
       { label: menu.label, href: menu.href, group, words: aliases[section] ?? "" },
-      ...(settingsParts[section] ?? []).map(({ label, words, anchor }) => ({ label, href: `${menu.href}#${anchor ?? settingSlug(label)}`, group: menu.label, words })),
+      ...(settingsParts[section] ?? []).filter(({ needs }) => !needs || permissions.includes(needs)).map(({ label, words, anchor }) => ({ label, href: `${menu.href}#${anchor ?? settingSlug(label)}`, group: menu.label, words })),
     ];
   }));
   const listsPage = groups.flatMap((g) => g.pages).find((route) => route.section === "settings-lists")?.menu;

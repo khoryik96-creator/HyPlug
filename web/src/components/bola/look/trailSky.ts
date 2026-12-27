@@ -20,19 +20,19 @@ function open(): Board | null {
   const canvas = document.createElement("canvas");
   const gl = glOn(canvas);
   if (!gl) return null;
-  const made: Board = { canvas, gl, program: programsOf(gl), bound: null };
+  const it: Board = { canvas, gl, program: programsOf(gl), bound: null };
   const ready = () => {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
   ready();
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); });
-  canvas.addEventListener("webglcontextrestored", () => { made.program = programsOf(gl); made.bound = null; ready(); });
-  return made;
+  canvas.addEventListener("webglcontextrestored", () => { it.program = programsOf(gl); it.bound = null; ready(); });
+  return it;
 }
 
 export type Trail = {
-  /** The browser makes it ready, before the first move. */ warm: () => void;
+  /** The browser makes it ready, before the first move; whether it is (or never will be, on this one). */ warm: () => boolean;
   /** The ball is here now: moved on from where it was, bounced here, or starting from here. */ to: (at: Vec, how?: "start" | "bounce", when?: number) => void;
   /** It presses something here: a ring opens and n things fly out; from the edge of a larger ball (from: its radius), no ring. */
   press: (at: Vec, n: number, from?: number) => void;
@@ -45,9 +45,9 @@ export function trailIn(place: HTMLElement, look: DrawnLook, r: number): Trail {
   let host = place, ways: Spot[][] = [], bits: Bit[] = [], rings: (Vec & { t: number })[] = [], frame = 0;
   let moved = false, soon = false;
 
-  const use = (): { b: Board; program: Program } | null => {
+  const made = (): { b: Board; program: Program } | null => {
     if (board === undefined) board = open(); // tried once
-    if (!board) return null;
+    if (!board || board.gl.isContextLost()) return null;
     try {
       const program = board.program(look, TRAIL_VERTEX, () => trailShader(look));
       return program && { b: board, program };
@@ -65,9 +65,9 @@ export function trailIn(place: HTMLElement, look: DrawnLook, r: number): Trail {
     ways = ways.map((w) => w.slice(Math.max(0, w.findIndex((_, i) => now - (w[i + 1]?.t ?? Infinity) <= life))))
       .filter((w, i) => i === ways.length - 1 || now - (w.at(-1)?.t ?? 0) < life);
     bits = bits.filter((x) => now - x.t < x.life); rings = rings.filter((x) => now - x.t < RING_MS);
-    const left = (bits.length > 0 || rings.length > 0 || ways.some((w) => w.length > 1 && now - (w.at(-1)?.t ?? 0) < life));
+    const left = bits.length > 0 || rings.length > 0 || ways.some((w) => w.length > 1 && now - (w.at(-1)?.t ?? 0) < life);
     if (left && !frame) frame = requestAnimationFrame(next);
-    const got = use();
+    const got = made();
     if (!left) { // rests, holding nothing
       if (got && turn === own) { got.b.canvas.remove(); got.b.canvas.width = got.b.canvas.height = 1; }
       if (host !== place) host.remove();
@@ -107,7 +107,7 @@ export function trailIn(place: HTMLElement, look: DrawnLook, r: number): Trail {
   };
 
   return {
-    warm: () => { use(); },
+    warm: () => made() !== null || board === null,
     to: (at, how, when = performance.now()) => {
       const way = ways.at(-1), before = way?.at(-1);
       if (!way || !before || how === "start") { ways.push([{ ...at, t: when, s: (before?.s ?? 0) % 5000 }]); return; }
