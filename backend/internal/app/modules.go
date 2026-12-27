@@ -315,6 +315,7 @@ func NewModules(d Deps) *Modules {
 	m.Companion.UseAI(cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders})                        // suggested LinkedIn fixes (1.207.0), in the AI allowance
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	m.Leads.WhenFollowedUp(m.Today.FollowedUp)                                                // ... whose Archive keeps each follow-up sent (1.259.0)
+	m.Leads.WhenPitched(m.Today.Pitched)                                                      // ... and each candidate pitched (1.280.0)
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},
 		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},

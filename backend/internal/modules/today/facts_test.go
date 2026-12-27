@@ -13,7 +13,7 @@ func TestARowDoneComesBackOnlyForSomethingNew(t *testing.T) {
 	before := Mark{Mark: Done, At: at(-1)} // marked done before 1.259.0: no fact kept
 
 	for _, kind := range []string{KindClientAnswer, KindNewApplicant, KindOfferApproval, KindNoFeedback, KindMention,
-		KindAutomation, KindLeadFollowUp, KindPossibleMatch, KindCallAgain} {
+		KindAutomation, KindLeadFollowUp, KindPossibleMatch, KindCallAgain, KindLeadPitch} {
 		assert.False(t, Again(kind, at(-3), done(at(-3)), now), "%s: the same facts", kind)
 		assert.False(t, Again(kind, at(-4), done(at(-3)), now), "%s: only older ones left (the newest went)", kind)
 		assert.True(t, Again(kind, at(-2), done(at(-3)), now), "%s: something newer", kind)

@@ -86,7 +86,7 @@ func (h *HTTP) GetLeadPitchDraft(ctx context.Context, req api.GetLeadPitchDraftR
 	if err != nil {
 		return nil, err
 	}
-	return api.GetLeadPitchDraft200JSONResponse{Subject: d.Subject, Body: d.Body}, nil
+	return api.GetLeadPitchDraft200JSONResponse{Subject: d.Subject, Body: d.Body, CompanyId: d.CompanyID}, nil
 }
 
 // NoteLeadPitch handles POST /v1/job-leads/{jobLeadId}/pitches.

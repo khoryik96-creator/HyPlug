@@ -107,8 +107,8 @@ func TestTheArchivesWordsComeFromTheRecordsAsTheyAreNow(t *testing.T) {
 // Every kind has a plain line for a record deleted, or hidden from them.
 func TestWhatIsGoneHasAPlainLineWithoutItsName(t *testing.T) {
 	want := map[string]string{KindMention: "A note", KindTask: "A task", KindAutomation: "An automation", KindLeadFollowUp: "A lead",
-		KindClientQuiet: "A job", KindNoFeedback: "A job", KindPossibleMatch: "A job", KindCallAgain: "A job"}
-	require.Len(t, tier, 15)
+		KindClientQuiet: "A job", KindNoFeedback: "A job", KindPossibleMatch: "A job", KindCallAgain: "A job", KindLeadPitch: "A lead"}
+	require.Len(t, tier, 16)
 	for kind := range tier {
 		who := want[kind]
 		if who == "" {

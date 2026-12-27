@@ -133,9 +133,14 @@ func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 
 // MoveCandidate gives a merged duplicate's Lead finder runs and results to
 // the candidate kept, in the caller's transaction: all of them, even those
-// the person merging may not see (they would be deleted with the duplicate).
+// the person merging may not see (they would be deleted with the duplicate);
+// and the companies they were pitched to, so that they are not again.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	return store.New(tx).MoveCandidateLeadFinder(ctx, store.MoveCandidateLeadFinderParams{FromID: fromID, ToID: toID})
+	q := store.New(tx)
+	if err := q.MoveCandidateLeadFinder(ctx, store.MoveCandidateLeadFinderParams{FromID: fromID, ToID: toID}); err != nil {
+		return err
+	}
+	return q.MoveCandidatePitches(ctx, store.MoveCandidatePitchesParams{FromID: fromID, ToID: toID})
 }
 
 // Names returns job leads' names, "Accountant · Maju Bhd" (missing ones are

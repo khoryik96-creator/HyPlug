@@ -34,6 +34,8 @@ type CompanyJob struct{ ID, Title string }
 // PitchDesk is what pitching needs of the other modules (internal/app), in
 // the caller's transaction.
 type PitchDesk interface {
+	// CompaniesNamed: the companies in HyPlug of these names, by the name (none: left out).
+	CompaniesNamed(ctx context.Context, tx pgx.Tx, names []string) (map[string]string, error)
 	// Standings: what stands against each of these pitches, by lead and candidate.
 	Standings(ctx context.Context, tx pgx.Tx, to []PitchTo) (map[string]map[string]Standing, error)
 	// JobsOpen: the jobs these companies have open or on hold.
@@ -50,9 +52,36 @@ type PitchDesk interface {
 // PitchWith sets what pitching needs of the other modules (nil: nobody is pitched).
 func (m *Module) PitchWith(d PitchDesk) { m.service.pitch = d }
 
+// Pitched is told, in the same transaction, that p pitched a candidate to a lead's company.
+type Pitched func(ctx context.Context, tx pgx.Tx, p authz.Principal, leadID, candidateID string) error
+
+// WhenPitched registers who is told of each candidate pitched: the Today list's Archive.
+func (m *Module) WhenPitched(f Pitched) { m.service.pitched = f }
+
 // mayPitch: who may write to companies about leads, and read the candidates.
 func mayPitch(p authz.Principal) bool {
 	return p.Can(api.PermissionLeadsManage) && p.Can(api.PermissionCandidatesRead)
+}
+
+// inHyPlug sets each lead's company in HyPlug where none is linked to it: the
+// one of its name (ads name a client without "Sdn Bhd").
+func (s *Service) inHyPlug(ctx context.Context, tx pgx.Tx, leads []store.JobLead) error {
+	var names []string
+	for _, l := range leads {
+		if l.CompanyID == nil && !slices.Contains(names, l.CompanyName) {
+			names = append(names, l.CompanyName)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	found, err := s.pitch.CompaniesNamed(ctx, tx, names)
+	for i := range leads {
+		if id, ok := found[leads[i].CompanyName]; ok && leads[i].CompanyID == nil {
+			leads[i].CompanyID = &id
+		}
+	}
+	return err
 }
 
 // jobOpen is the job a lead's company has open with the agency for this very
@@ -98,6 +127,9 @@ func (s *Service) withPitches(ctx context.Context, tx pgx.Tx, leads []LeadPeople
 	q := store.New(tx)
 	rows, err := q.LeadsByID(ctx, ids)
 	if err != nil {
+		return err
+	}
+	if err := s.inHyPlug(ctx, tx, rows); err != nil {
 		return err
 	}
 	open, err := s.jobsOpenAt(ctx, tx, rows)
@@ -197,9 +229,15 @@ const pitchedShown = 10
 // it again for another ad.
 func pitchedLately() time.Time { return time.Now().AddDate(0, 0, -90) }
 
+// PitchEmail is the email pitching a candidate, and the company in HyPlug it goes to (nil: not in HyPlug).
+type PitchEmail struct {
+	Draft
+	CompanyID *string
+}
+
 // PitchDraft drafts the email pitching a candidate to a lead's company.
-func (s *Service) PitchDraft(ctx context.Context, p authz.Principal, leadID, candidateID string) (Draft, error) {
-	var out Draft
+func (s *Service) PitchDraft(ctx context.Context, p authz.Principal, leadID, candidateID string) (PitchEmail, error) {
+	var out PitchEmail
 	if !mayPitch(p) || s.pitch == nil {
 		return out, apperr.New(api.ErrorCodeFORBIDDEN, "You cannot pitch candidates.")
 	}
@@ -209,7 +247,11 @@ func (s *Service) PitchDraft(ctx context.Context, p authz.Principal, leadID, can
 		if err != nil {
 			return err
 		}
-		if err := s.checkPitch(ctx, tx, v.Lead, candidateID); err != nil {
+		leads := []store.JobLead{v.Lead}
+		if err := s.inHyPlug(ctx, tx, leads); err != nil {
+			return err
+		}
+		if err := s.checkPitch(ctx, tx, leads[0], candidateID); err != nil {
 			return err
 		}
 		person, err := s.pitch.Person(ctx, tx, p, candidateID)
@@ -224,7 +266,7 @@ func (s *Service) PitchDraft(ctx context.Context, p authz.Principal, leadID, can
 		if ad.Location != nil {
 			place = *ad.Location
 		}
-		out = PitchDraft(ad.Title, ad.CompanyName, place, ad.Ad, person)
+		out = PitchEmail{Draft: PitchDraft(ad.Title, ad.CompanyName, place, ad.Ad, person), CompanyID: leads[0].CompanyID}
 		return nil
 	})
 	return out, err
@@ -296,6 +338,11 @@ func (s *Service) NotePitch(ctx context.Context, p authz.Principal, leadID, cand
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "job_lead.pitched", EntityType: "job_lead", EntityID: leadID,
 			Changes: map[string]any{"candidateId": candidateID}}); err != nil {
 			return err
+		}
+		if s.pitched != nil {
+			if err := s.pitched(ctx, tx, p, leadID, candidateID); err != nil {
+				return err
+			}
 		}
 		switch lead.JobLead.Status {
 		case statusContacted, statusFollowUp, statusClient: // written to before: as it stands

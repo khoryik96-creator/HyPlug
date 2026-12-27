@@ -185,6 +185,42 @@ func (q *Queries) CompaniesNamedLike(ctx context.Context, name string) ([]Compan
 	return items, nil
 }
 
+const companiesOfNames = `-- name: CompaniesOfNames :many
+SELECT DISTINCT ON (w.asked) w.asked::text AS asked, c.id
+FROM (SELECT n AS asked, app_company_name_core(n) AS core FROM unnest($1::text[]) AS n) w
+JOIN company c ON c.name_core = w.core
+WHERE w.core <> ''
+ORDER BY w.asked, c.touched_at DESC, c.id
+`
+
+type CompaniesOfNamesRow struct {
+	Asked string
+	ID    string
+}
+
+// The companies of these names once their legal form is set aside ("Maju
+// Foods" is "Maju Foods Sdn Bhd"), by the name asked for: the one last
+// touched when several are named so.
+func (q *Queries) CompaniesOfNames(ctx context.Context, names []string) ([]CompaniesOfNamesRow, error) {
+	rows, err := q.db.Query(ctx, companiesOfNames, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompaniesOfNamesRow
+	for rows.Next() {
+		var i CompaniesOfNamesRow
+		if err := rows.Scan(&i.Asked, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companiesToPutOn = `-- name: CompaniesToPutOn :many
 SELECT id, name, website FROM company
 WHERE binned_at IS NULL AND CASE WHEN $1::boolean THEN id = ANY($2::text[])

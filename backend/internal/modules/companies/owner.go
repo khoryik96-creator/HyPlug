@@ -132,3 +132,18 @@ func (m *Module) OwnerOf(ctx context.Context, tx pgx.Tx, companyID string) (stri
 	}
 	return *owner, nil
 }
+
+// OfNames is the companies of these names once their legal form is set aside
+// ("Maju Foods" is "Maju Foods Sdn Bhd"), by the name asked for (those of no
+// company are left out), in the caller's transaction, for other modules.
+func (m *Module) OfNames(ctx context.Context, tx pgx.Tx, names []string) (map[string]string, error) {
+	out := make(map[string]string, len(names))
+	if len(names) == 0 {
+		return out, nil
+	}
+	rows, err := store.New(tx).CompaniesOfNames(ctx, names)
+	for _, r := range rows {
+		out[r.Asked] = r.ID
+	}
+	return out, err
+}

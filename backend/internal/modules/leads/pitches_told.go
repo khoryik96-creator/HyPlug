@@ -42,10 +42,15 @@ func (s *Service) tellOfPitch(ctx context.Context, system authz.Principal, leadI
 		if err != nil || !ok {
 			return err
 		}
-		if worth, err = s.worthPitching(ctx, tx, lead, fits); err != nil || len(worth) == 0 {
+		leads := []store.JobLead{lead}
+		if err := s.inHyPlug(ctx, tx, leads); err != nil {
 			return err
 		}
-		people, err = s.whomToTell(ctx, tx, lead, worth)
+		able, err := s.worthPitching(ctx, tx, leads, map[string][]string{leadID: fits})
+		if worth = able[leadID]; err != nil || len(worth) == 0 {
+			return err
+		}
+		people, err = s.whomToTell(ctx, tx, leads[0], worth)
 		return err
 	})
 	if err != nil {
@@ -122,56 +127,74 @@ func (s *Service) freshToPitch(ctx context.Context, tx pgx.Tx, leadID string) (s
 	return l, ok, err
 }
 
-// worthPitching is those of a lead's candidates who can be pitched to its
-// company: none when it is another agency, or has that very job open with
-// this one already.
-func (s *Service) worthPitching(ctx context.Context, tx pgx.Tx, l store.JobLead, candidates []string) ([]string, error) {
-	open, err := s.jobsOpenAt(ctx, tx, []store.JobLead{l})
-	if err != nil || jobOpen(l, open) != nil || IsAgency(l.CompanyName) {
-		return nil, err
-	}
-	done, err := store.New(tx).PitchedOnLeads(ctx, store.PitchedOnLeadsParams{Ids: []string{l.ID}, Since: pitchedLately()})
+// worthPitching is, by lead, those of its candidates who can be pitched to
+// its company: none when it is another agency, or has that very job open
+// with this one already.
+func (s *Service) worthPitching(ctx context.Context, tx pgx.Tx, leads []store.JobLead, candidates map[string][]string) (map[string][]string, error) {
+	open, err := s.jobsOpenAt(ctx, tx, leads)
 	if err != nil {
 		return nil, err
 	}
-	standings, err := s.pitch.Standings(ctx, tx, []PitchTo{pitchTo(l, candidates)})
-	return slices.DeleteFunc(slices.Clone(candidates), func(id string) bool {
-		pitched := slices.ContainsFunc(done, func(d store.PitchedOnLeadsRow) bool { return d.CandidateID == id })
-		return PitchStateOf(standings[l.ID][id], pitched) != api.LeadPitchStateOk
-	}), err
-}
-
-// FindForFreshLeads queues finding the candidates of every agency's fresh
-// leads, those never found and those found a day ago, so that someone is
-// told of the ones worth pitching without anybody opening Leads (the
-// worker's hourly upkeep). It returns how many leads were queued.
-func (m *Module) FindForFreshLeads(ctx context.Context) (int, error) {
-	s := m.service
-	if s.people == nil || s.pitch == nil {
-		return 0, nil
-	}
-	now := time.Now()
-	since := now.Add(-InboxDays * 24 * time.Hour)
-	tenants, err := store.New(s.pool).FreshLeadTenants(ctx, since)
-	if err != nil {
-		return 0, err
-	}
-	queued := 0
-	for _, tenant := range tenants {
-		err := database.InTx(ctx, s.pool, authz.System(tenant), func(tx pgx.Tx) error {
-			found := now.Add(-findAgain)
-			ids, err := store.New(tx).LeadsToFindPeopleFor(ctx, store.LeadsToFindPeopleForParams{Since: since, FoundBefore: &found, RowLimit: pitchLeads})
-			if err != nil {
-				return err
-			}
-			queued += len(ids)
-			return s.queuePeople(ctx, tx, tenant, ids, 0)
-		})
-		if err != nil {
-			return queued, err
+	var to []PitchTo
+	var ids []string
+	for _, l := range leads {
+		if len(candidates[l.ID]) > 0 && jobOpen(l, open) == nil && !IsAgency(l.CompanyName) {
+			to = append(to, pitchTo(l, candidates[l.ID]))
+			ids = append(ids, l.ID)
 		}
 	}
-	return queued, nil
+	if len(to) == 0 {
+		return map[string][]string{}, nil
+	}
+	done, err := store.New(tx).PitchedOnLeads(ctx, store.PitchedOnLeadsParams{Ids: ids, Since: pitchedLately()})
+	if err != nil {
+		return nil, err
+	}
+	pitched := make(map[[2]string]bool, len(done))
+	for _, d := range done {
+		pitched[[2]string{d.LeadID, d.CandidateID}] = true
+	}
+	standings, err := s.pitch.Standings(ctx, tx, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]string, len(to))
+	for _, t := range to {
+		for _, id := range t.Candidates {
+			if PitchStateOf(standings[t.LeadID][id], pitched[[2]string{t.LeadID, id}]) == api.LeadPitchStateOk {
+				out[t.LeadID] = append(out[t.LeadID], id)
+			}
+		}
+	}
+	return out, nil
+}
+
+// FreshTenants are the agencies with a fresh lead nobody contacted yet
+// (the worker's hourly upkeep: no one is signed in).
+func (m *Module) FreshTenants(ctx context.Context) ([]string, error) {
+	if m.service.people == nil || m.service.pitch == nil {
+		return nil, nil
+	}
+	return store.New(m.service.pool).FreshLeadTenants(ctx, time.Now().Add(-InboxDays*24*time.Hour))
+}
+
+// FindForFresh queues finding the candidates of an agency's fresh leads,
+// those never found and those found a day ago, so that someone is told of
+// the ones worth pitching without anybody opening Leads. It returns how many
+// leads were queued.
+func (m *Module) FindForFresh(ctx context.Context, tenantID string) (int, error) {
+	s := m.service
+	now := time.Now()
+	found := now.Add(-findAgain)
+	var ids []string
+	err := database.InTx(ctx, s.pool, authz.System(tenantID), func(tx pgx.Tx) (err error) {
+		ids, err = store.New(tx).LeadsToFindPeopleFor(ctx, store.LeadsToFindPeopleForParams{Since: now.Add(-InboxDays * 24 * time.Hour), FoundBefore: &found, RowLimit: pitchLeads})
+		if err != nil {
+			return err
+		}
+		return s.queuePeople(ctx, tx, tenantID, ids, 0)
+	})
+	return len(ids), err
 }
 
 // PitchTold is a fresh lead the user was told of, and who of its candidates
@@ -180,13 +203,13 @@ type PitchTold struct {
 	LeadID, Title, CompanyName string
 	CompanyID                  *string
 	Client                     bool // the agency counts the company as a client
-	OpenDays                   *int
+	PostedDays                 *int // how many days ago its ad was posted; nil: the ad does not say
 	ToldAt                     time.Time
-	People                     []Pitched
+	People                     []ToPitch
 }
 
-// Pitched is a candidate named.
-type Pitched struct{ ID, Name string }
+// ToPitch is a candidate named.
+type ToPitch struct{ ID, Name string }
 
 // PitchesFor returns the leads the user was told of in the last two weeks
 // and is still to do, clients first, then the newest, one per company at a
@@ -202,25 +225,41 @@ func (m *Module) PitchesFor(ctx context.Context, tx pgx.Tx, p authz.Principal) (
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	var views []*LeadView
-	told := map[string]*PitchTo{}
-	at := map[string]time.Time{}
+	var leads []store.JobLead
+	told, at := map[string][]string{}, map[string]time.Time{}
 	companies := map[string]bool{}
 	for _, r := range rows {
 		l := r.JobLead
-		if to, ok := told[l.ID]; ok {
-			to.Candidates = append(to.Candidates, r.CandidateID)
-			continue
-		}
-		if l.CompanyKey != nil {
-			if companies[*l.CompanyKey] {
-				continue
+		if _, ok := told[l.ID]; !ok {
+			if l.CompanyKey != nil {
+				if companies[*l.CompanyKey] {
+					continue
+				}
+				companies[*l.CompanyKey] = true
 			}
-			companies[*l.CompanyKey] = true
+			at[l.ID] = *r.ToldAt
+			leads = append(leads, l)
 		}
-		to := pitchTo(l, []string{r.CandidateID})
-		told[l.ID], at[l.ID] = &to, *r.ToldAt
-		views = append(views, &LeadView{Lead: l})
+		told[l.ID] = append(told[l.ID], r.CandidateID)
+	}
+	if err := s.inHyPlug(ctx, tx, leads); err != nil {
+		return nil, err
+	}
+	worth, err := s.worthPitching(ctx, tx, leads, told)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, w := range worth {
+		ids = append(ids, w...)
+	}
+	briefs, err := s.candidates.Briefs(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	views := make([]*LeadView, len(leads))
+	for i, l := range leads {
+		views[i] = &LeadView{Lead: l}
 	}
 	if err := s.withSignals(ctx, tx, views); err != nil {
 		return nil, err
@@ -228,21 +267,16 @@ func (m *Module) PitchesFor(ctx context.Context, tx pgx.Tx, p authz.Principal) (
 	out := make([]PitchTold, 0, len(views))
 	for _, v := range views {
 		l := v.Lead
-		worth, err := s.worthPitching(ctx, tx, l, told[l.ID].Candidates)
-		if err != nil {
-			return nil, err
-		}
-		briefs, err := s.candidates.Briefs(ctx, tx, worth)
-		if err != nil {
-			return nil, err
-		}
 		t := PitchTold{LeadID: l.ID, Title: l.Title, CompanyName: l.CompanyName, CompanyID: l.CompanyID, ToldAt: at[l.ID]}
 		if v.Signals != nil {
-			t.Client, t.OpenDays = v.Signals.Client, v.Signals.OpenDays
+			t.Client = v.Signals.Client
+			if l.PostedAt != nil {
+				t.PostedDays = v.Signals.OpenDays
+			}
 		}
-		for _, id := range worth {
+		for _, id := range worth[l.ID] {
 			if b, ok := briefs[id]; ok {
-				t.People = append(t.People, Pitched{ID: id, Name: b.Name})
+				t.People = append(t.People, ToPitch{ID: id, Name: b.Name})
 			}
 		}
 		if len(t.People) > 0 {

@@ -6,15 +6,21 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
 type leadPitches struct{ m *Modules }
+
+func (a leadPitches) CompaniesNamed(ctx context.Context, tx pgx.Tx, names []string) (map[string]string, error) {
+	return a.m.Companies.OfNames(ctx, tx, names)
+}
 
 // Standings: who works at the lead's company, was on one of its jobs (the
 // company linked to the lead, or one of its name), is placed or not looking.
@@ -140,4 +146,33 @@ func (a leadPitches) Person(ctx context.Context, tx pgx.Tx, p authz.Principal, c
 		out.Notice = &leads.Notice{Value: n.Value, Unit: n.Unit}
 	}
 	return out, nil
+}
+
+// LeadPitches is the companies that are hiring the user was told of, each
+// with who can be pitched to it as things stand (the Today list's rows).
+func (a todaySources) LeadPitches(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]today.LeadPitch, error) {
+	told, err := a.m.Leads.PitchesFor(ctx, tx, p)
+	out := make([]today.LeadPitch, len(told))
+	for i, t := range told {
+		out[i] = today.LeadPitch{LeadID: t.LeadID, Title: t.Title, CompanyName: t.CompanyName, CompanyID: deref(t.CompanyID),
+			Client: t.Client, PostedDays: t.PostedDays, ToldAt: t.ToldAt, People: make([]today.Named, len(t.People))}
+		for k, c := range t.People {
+			out[i].People[k] = today.Named(c)
+		}
+	}
+	return out, err
+}
+
+// findForFreshLeads queues finding the candidates of every agency's fresh
+// leads (the worker's hourly upkeep), and returns how many leads. One
+// agency's trouble does not keep the others waiting.
+func findForFreshLeads(ctx context.Context, m *Modules) (int, error) {
+	tenants, err := m.Leads.FreshTenants(ctx)
+	queued := 0
+	for _, id := range tenants {
+		n, failed := m.Leads.FindForFresh(ctx, id)
+		queued += n
+		err = errors.Join(err, failed)
+	}
+	return queued, err
 }

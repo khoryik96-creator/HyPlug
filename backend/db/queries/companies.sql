@@ -308,6 +308,16 @@ WHERE me.core <> ''
 ORDER BY (c.name_core = me.core) DESC, similarity(c.name_core, me.core) DESC, c.id DESC
 LIMIT 5;
 
+-- The companies of these names once their legal form is set aside ("Maju
+-- Foods" is "Maju Foods Sdn Bhd"), by the name asked for: the one last
+-- touched when several are named so.
+-- name: CompaniesOfNames :many
+SELECT DISTINCT ON (w.asked) w.asked::text AS asked, c.id
+FROM (SELECT n AS asked, app_company_name_core(n) AS core FROM unnest(@names::text[]) AS n) w
+JOIN company c ON c.name_core = w.core
+WHERE w.core <> ''
+ORDER BY w.asked, c.touched_at DESC, c.id;
+
 -- Every group of companies sharing a website, a LinkedIn page or a name
 -- without its legal form (the Possible duplicates list).
 -- name: CompanyDuplicateGroups :many

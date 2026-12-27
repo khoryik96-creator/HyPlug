@@ -16908,6 +16908,8 @@ export interface components {
             subject: string;
             /** @description Plain text, beginning "Hi," (the page adds the contact's first name). */
             body: string;
+            /** @description The company in HyPlug it goes to, the one linked to the lead, else the one of its name (none when not in HyPlug yet). */
+            companyId?: components["schemas"]["CompanyId"];
         };
         LeadPitchInput: {
             candidateId: components["schemas"]["CandidateId"];
