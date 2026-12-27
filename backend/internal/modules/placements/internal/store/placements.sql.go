@@ -441,6 +441,38 @@ func (q *Queries) ImportedFeeTotals(ctx context.Context, arg ImportedFeeTotalsPa
 	return items, nil
 }
 
+const importedPlacedAt = `-- name: ImportedPlacedAt :many
+SELECT jobadder_person_id::text AS person_id, company_name::text AS company_name FROM placement
+WHERE jobadder_person_id = ANY($1::text[]) AND status = 'active' AND company_name IS NOT NULL
+`
+
+type ImportedPlacedAtRow struct {
+	PersonID    string
+	CompanyName string
+}
+
+// The clients the JobAdder placements that stand put these archive people at (who is worth a call again, 1.278.0: not
+// someone still where the agency placed them).
+func (q *Queries) ImportedPlacedAt(ctx context.Context, personIds []string) ([]ImportedPlacedAtRow, error) {
+	rows, err := q.db.Query(ctx, importedPlacedAt, personIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ImportedPlacedAtRow
+	for rows.Next() {
+		var i ImportedPlacedAtRow
+		if err := rows.Scan(&i.PersonID, &i.CompanyName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const importedPlacementPeople = `-- name: ImportedPlacementPeople :many
 SELECT DISTINCT jobadder_person_id::text FROM placement WHERE jobadder_person_id IS NOT NULL
 `

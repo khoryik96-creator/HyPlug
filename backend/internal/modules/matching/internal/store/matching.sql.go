@@ -94,6 +94,44 @@ func (q *Queries) AutoPairsToday(ctx context.Context) (int32, error) {
 	return column_1, err
 }
 
+const callAgainMarked = `-- name: CallAgainMarked :many
+SELECT job_id, candidate_id, again_at::timestamptz AS again_at FROM match_alert
+WHERE job_id = ANY($1::text[]) AND again_at >= coalesce($2::timestamptz, '-infinity')
+ORDER BY again_at DESC, candidate_id
+`
+
+type CallAgainMarkedParams struct {
+	JobIds []string
+	Since  *time.Time
+}
+
+type CallAgainMarkedRow struct {
+	JobID       string
+	CandidateID string
+	AgainAt     time.Time
+}
+
+// Who was marked worth a call again for these jobs, newest first (since then; none: ever).
+func (q *Queries) CallAgainMarked(ctx context.Context, arg CallAgainMarkedParams) ([]CallAgainMarkedRow, error) {
+	rows, err := q.db.Query(ctx, callAgainMarked, arg.JobIds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CallAgainMarkedRow
+	for rows.Next() {
+		var i CallAgainMarkedRow
+		if err := rows.Scan(&i.JobID, &i.CandidateID, &i.AgainAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const clearAutoProfiles = `-- name: ClearAutoProfiles :exec
 DELETE FROM match_auto_profile
 `
@@ -1067,6 +1105,26 @@ func (q *Queries) LockTalentSearch(ctx context.Context, id string) (TalentSearch
 		&i.KeyRequirements,
 	)
 	return i, err
+}
+
+const markCallAgain = `-- name: MarkCallAgain :execrows
+UPDATE match_alert SET again_at = now()
+WHERE job_id = $1 AND candidate_id = ANY($2::text[]) AND baseline AND again_at IS NULL
+`
+
+type MarkCallAgainParams struct {
+	JobID        string
+	CandidateIds []string
+}
+
+// Of those there all along, who is worth a call again for a job (1.278.0), marked once each: someone
+// new is told of as a new possible candidate, not here too.
+func (q *Queries) MarkCallAgain(ctx context.Context, arg MarkCallAgainParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markCallAgain, arg.JobID, arg.CandidateIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markWatched = `-- name: MarkWatched :exec

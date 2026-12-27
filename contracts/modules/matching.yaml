@@ -825,6 +825,24 @@ components:
             Why they were pushed down the list, with no AI: their level (read from their current
             title) is two or more away from the job's, or their job function clearly differs, e.g.
             "Far more senior: Managing Director for a SAP FICO Business Analyst role" (null when neither).
+        again:
+          description: >
+            Why they are worth a call again (1.278.0): they fit the job (a strong or good match by meaning, or a
+            strong fit by the AI's check; this client never turned them down), nobody has been in touch with them for
+            6 months, and they have been in the same role for 2 years or more, or are marked Looking out. Never
+            someone placed or not looking, nor someone who works for this client. Null when not, or when you may not
+            read notes and emails.
+          allOf: [{ $ref: '#/components/schemas/CallAgain' }]
+          nullable: true
+    CallAgain:
+      type: object
+      required: [company, since, looking, lastContactAt, cvFrom]
+      properties:
+        company: { type: string, nullable: true, description: "Where they work now, as their work history has it." }
+        since: { type: string, nullable: true, description: "When their present role began: a year (2021) or a month (2021-03)." }
+        looking: { type: boolean, description: "They are marked Looking out." }
+        lastContactAt: { type: string, format: date-time, nullable: true, description: "The last note, call, meeting or email with them that you may read (null: none recorded)." }
+        cvFrom: { type: string, format: date-time, nullable: true, description: "When their newest CV came in: what is known of their work may be as old (null: no CV, or its date is not known)." }
     ScopeResult:
       type: object
       required: [fit, verdict, reasons, gaps, checkedAt]
@@ -930,6 +948,13 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/MatchSuggestion' }
+        callAgain:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MatchSuggestion' }
+          description: >
+            Beyond items: more people who fit and are worth a call again (each has again), those the job's owner was
+            told of on their Today list first, then the best matches (1.278.0; left out when there are none).
         dismissed:
           type: array
           description: Those marked not for this job, newest first (the job's possible candidates leave them out).

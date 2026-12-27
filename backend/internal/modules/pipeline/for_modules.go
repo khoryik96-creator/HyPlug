@@ -401,3 +401,15 @@ func (m *Module) moveTo(ctx context.Context, tx pgx.Tx, row store.Application, s
 	_, err = store.New(tx).MoveApplication(ctx, store.MoveApplicationParams{ID: row.ID, ExpectedVersion: row.Version, Stage: stage, Category: category})
 	return err
 }
+
+// LastMoved returns when each of these candidates was last put on a job or
+// moved on one, any job (on none: left out), in the caller's transaction
+// (who is worth a call again, 1.278.0).
+func (m *Module) LastMoved(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]time.Time, error) {
+	rows, err := store.New(tx).LastMovedCandidates(ctx, candidateIDs)
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.CandidateID] = r.At
+	}
+	return out, err
+}

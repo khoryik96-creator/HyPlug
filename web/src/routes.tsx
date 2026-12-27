@@ -112,7 +112,7 @@ export const ROUTES: Route[] = [
   { section: "dashboard", path: /^(#\/?)?$/, permission: "pipeline:read", menu: { in: "main", label: "Dashboard", href: "#/", icon: <HomeIcon /> },
     render: (c) => <Dashboard permissions={c.permissions} meId={c.me.user.id} /> },
   { section: "dashboard", path: /^#\/today\/archive$/, permission: "today:read", render: () => <TodayArchive /> },
-  { section: "jobs", path: /^#\/jobs\/(jo_[0-9a-z]+)$/, render: (c) => <JobDetail key={c.id} id={c.id} permissions={c.permissions} /> },
+  { section: "jobs", path: /^#\/jobs\/(jo_[0-9a-z]+)(?:\?.*)?$/, render: (c) => <JobDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "jobs", path: /^#\/jobs/, menu: { in: "main", label: "Jobs", href: "#/jobs" },
     render: (c) => <JobList canCreate={can(c, "jobs:create")} canExport={can(c, "jobs:export")} /> },
   { section: "candidates", path: /^#\/candidates\/duplicates$/, permission: "candidates:merge", render: () => <CandidateDuplicates /> },

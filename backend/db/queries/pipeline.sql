@@ -429,3 +429,8 @@ SELECT a.job_order_id, count(DISTINCT a.id)::int AS placed, min(c.changed_at)::t
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.to_stage = 'placed' AND a.job_order_id = ANY(@job_ids::text[])
 GROUP BY a.job_order_id;
+
+-- When each of these candidates was last put on a job or moved on one, any job (who is worth a call again, 1.278.0).
+-- name: LastMovedCandidates :many
+SELECT candidate_id, max(stage_changed_at)::timestamptz AS at FROM application
+WHERE candidate_id = ANY(@candidate_ids::text[]) GROUP BY candidate_id;

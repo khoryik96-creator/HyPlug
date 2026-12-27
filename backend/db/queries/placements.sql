@@ -335,3 +335,9 @@ GROUP BY m.fee_currency;
 -- application): the Bin keeps a company whose jobs have one.
 -- name: ImportedPlacementsOnJobs :one
 SELECT count(*)::integer FROM placement WHERE imported_from IS NOT NULL AND job_order_id = ANY(@job_ids::text[]);
+
+-- The clients the JobAdder placements that stand put these archive people at (who is worth a call again, 1.278.0: not
+-- someone still where the agency placed them).
+-- name: ImportedPlacedAt :many
+SELECT jobadder_person_id::text AS person_id, company_name::text AS company_name FROM placement
+WHERE jobadder_person_id = ANY(@person_ids::text[]) AND status = 'active' AND company_name IS NOT NULL;

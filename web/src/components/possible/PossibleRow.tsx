@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Schemas } from "../../api/client";
 import { CheckIcon, CloseIcon, IconButton, NotForThisIcon, PlusIcon, UndoIcon } from "../ActionIcons";
 import { WhyLine } from "../search/MeaningSearch";
+import { callAgainWords } from "./callAgain";
 import { Highlighted, matchedWords, tidySnippet } from "./snippets";
 
 type Suggestion = Schemas["MatchSuggestion"];
@@ -101,6 +102,7 @@ export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotF
             {s.snippet && !s.why?.passage && <p className="suggestion-snippet"><Highlighted text={tidySnippet(s.snippet)} /></p>}
           </>
         )}
+        {s.again && <p className="pc-again"><span className="pc-again-tag">Worth a call again</span> {callAgainWords(s.again)}</p>}
         {t && (
           <span className="pc-turned-down">
             Rejected by this client for {t.jobTitle} · {monthYear(t.at)}{t.note && <> (“{t.note}”)</>}
