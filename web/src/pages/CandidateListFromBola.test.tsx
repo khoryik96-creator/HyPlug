@@ -1,8 +1,8 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { ok, postsTo, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CandidateList } from "./CandidateList";
 
 afterEach(() => {
@@ -31,7 +31,7 @@ describe("the candidates page opened from Bola (1.250.0)", () => {
     localStorage.setItem("hiringplug.candidates.meaning", "1");
     window.location.hash = "#/candidates?boolean=%22data+engineer%22+AND+snowflake&location=Penang";
     vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
     renderWithClient(<CandidateList />);
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/candidates/search", expect.anything()); });
     expect(sentBody(post)).toMatchObject({ boolean: '"data engineer" AND snowflake', location: "Penang" });
@@ -42,7 +42,7 @@ describe("the candidates page opened from Bola (1.250.0)", () => {
     sessionStorage.setItem("hiringplug.candidateSearch", JSON.stringify({ boolean: "left over" }));
     window.location.hash = `#/candidates?folder=${FOLDER}`;
     const get = vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [] }));
     renderWithClient(<CandidateList canFolders meId="usr_1" />);
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { folder: FOLDER } } }); });
     expect(post).not.toHaveBeenCalledWith("/v1/candidates/search", expect.anything());
@@ -52,7 +52,7 @@ describe("the candidates page opened from Bola (1.250.0)", () => {
   it("already on the page, Open in search runs Bola's search and Open folder opens the folder", async () => {
     window.location.hash = "#/candidates";
     const get = vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
     renderWithClient(<CandidateList canFolders meId="usr_1" />);
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", expect.anything()); });
     window.location.hash = "#/candidates?boolean=snowflake";
@@ -68,9 +68,10 @@ describe("the candidates page opened from Bola (1.250.0)", () => {
     localStorage.setItem("hiringplug.folder.candidate", FOLDER);
     window.location.hash = "#/candidates?boolean=snowflake";
     vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
     renderWithClient(<CandidateList canFolders meId="usr_1" />);
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/candidates/search", expect.anything()); });
+    fireEvent.click(screen.getByRole("button", { name: "Folders" })); // over the list: none of them is open
     expect(await screen.findAllByText("Data engineers – Snowflake")).not.toHaveLength(0); // the folders are known
     await waitFor(() => { expect(sentBody(post, post.mock.calls.length - 1)).toMatchObject({ boolean: "snowflake" }); });
     for (let i = 0; i < post.mock.calls.length; i++) expect(sentBody(post, i)).not.toHaveProperty("folderId");
