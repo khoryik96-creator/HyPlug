@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.265.1
+
+- Behind the scenes: HyPlug's updates no longer fail when GitHub is busy while the fonts for candidates' CVs are fetched. Nothing changes on your screens.
+
 ## 1.265.0
 
 - Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A, a third time for newest first). Both are remembered.

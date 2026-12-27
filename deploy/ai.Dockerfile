@@ -13,16 +13,16 @@ COPY deploy/whisper-cpp.sh /tmp/whisper-cpp.sh
 RUN bash /tmp/whisper-cpp.sh /opt/whisper.cpp
 
 # Fonts no Debian package has (deploy/fonts/README.md), on the same base:
-# Google Fonts and Selawik at pinned versions, each checked (SHA-256) by
-# fetch_fonts.py, variable fonts cut into static ones (about ten minutes, with
-# half the processors, at most 4, while the server goes on serving; FONTS_JOBS
-# instead, when given, as CI does); and three of Wine's fonts (Tahoma,
-# Wingdings), not the rest. Only the fonts are kept: fontTools and Wine's
-# other fonts stay here.
+# Google Fonts (all in one request, with git) and Selawik at pinned versions,
+# each checked (SHA-256) by fetch_fonts.py, variable fonts cut into static
+# ones (about ten minutes, with half the processors, at most 4, while the
+# server goes on serving; FONTS_JOBS instead, when given, as CI does); and
+# three of Wine's fonts (Tahoma, Wingdings), not the rest. Only the fonts are
+# kept: fontTools and Wine's other fonts stay here.
 FROM python:3.13-slim AS fonts
 ARG FONTS_JOBS
 RUN apt-get update \
- && apt-get install -y --no-install-recommends fonts-wine \
+ && apt-get install -y --no-install-recommends fonts-wine git \
  && mkdir -p /out/wine \
  && cp /usr/share/wine/fonts/tahoma.ttf /usr/share/wine/fonts/tahomabd.ttf /usr/share/wine/fonts/wingding.ttf \
     /usr/share/doc/fonts-wine/copyright /out/wine/ \

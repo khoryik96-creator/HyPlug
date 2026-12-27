@@ -4,11 +4,14 @@ installed, and every download is pinned and checked."""
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import http.client
 import io
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 import urllib.error
@@ -74,7 +77,7 @@ class Packages(unittest.TestCase):
         self.assertGreaterEqual(len(image), 20)
         # fonts-wine: the image takes three of its fonts in a stage of their own.
         self.assertEqual(image, ci - {"fonts-wine"})
-        self.assertIn("apt-get install -y --no-install-recommends fonts-wine", DOCKERFILE)
+        self.assertIn("apt-get install -y --no-install-recommends fonts-wine git", DOCKERFILE)
 
     def test_only_wines_tahoma_and_wingdings_are_installed(self):
         # Wine's Symbol and Webdings lack most characters: Word's bullets came out as empty boxes.
@@ -203,6 +206,50 @@ class Downloads(unittest.TestCase):
             self.assertEqual(fetch_fonts.download("https://example.org/x.ttf", digest), data)
         self.assertEqual(len(calls), 2)
 
+    def test_the_files_of_a_commit_come_with_git_in_one_request(self):
+        with tempfile.TemporaryDirectory() as github:
+            repository = Path(github, "google", "fonts")
+            (repository / "ofl" / "x").mkdir(parents=True)
+            (repository / "ofl" / "x" / "X[wght].ttf").write_bytes(b"\0font\n")
+            (repository / "ofl" / "x" / "OFL.txt").write_bytes(b"licence")
+
+            def git(*args):
+                who = ("-c", "user.name=Dana Lim", "-c", "user.email=dana.lim@example.com")
+                command = ["git", "-C", repository, *who, *args]
+                return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+
+            git("init", "-q")
+            git("config", "uploadpack.allowFilter", "true")
+            git("config", "uploadpack.allowAnySHA1InWant", "true")
+            git("add", ".")
+            git("commit", "-q", "--no-gpg-sign", "-m", "fonts")
+            raw = f"https://raw.githubusercontent.com/google/fonts/{git('rev-parse', 'HEAD').strip()}/ofl/x/"
+            urls = [raw + "X%5Bwght%5D.ttf", raw + "OFL.txt", raw + "Gone.ttf", "https://example.org/zip"]
+            with unittest.mock.patch.object(fetch_fonts, "GITHUB", f"file://{github}"), \
+                    unittest.mock.patch.object(fetch_fonts, "git", wraps=fetch_fonts.git) as asked:
+                files = fetch_fonts.from_git(urls)
+            # What is not there or not on GitHub is left to the download, which says so.
+            self.assertEqual(files, {urls[0]: b"\0font\n", urls[1]: b"licence"})
+            self.assertEqual(sum(call.args[1] == "fetch" for call in asked.call_args_list), 2)
+            with unittest.mock.patch.object(fetch_fonts, "GITHUB", f"file://{github}"), \
+                    unittest.mock.patch.object(fetch_fonts, "git", wraps=fetch_fonts.git) as asked:
+                self.assertEqual(fetch_fonts.from_git([raw + "Gone.ttf"]), {})
+            self.assertEqual(sum(call.args[1] == "fetch" for call in asked.call_args_list), 1)  # not all of it
+
+    def test_without_git_or_when_it_fails_the_files_are_downloaded(self):
+        urls = ["https://raw.githubusercontent.com/google/fonts/" + "0" * 40 + "/ofl/x/X.ttf"]
+        failed, slow = subprocess.CalledProcessError(128, "git"), subprocess.TimeoutExpired("git", 300)
+        for error in (FileNotFoundError("git"), failed, slow):
+            with unittest.mock.patch("subprocess.run", side_effect=error), \
+                    contextlib.redirect_stderr(io.StringIO()) as said:
+                self.assertEqual(fetch_fonts.from_git(urls), {})
+            self.assertIn("downloaded one by one", said.getvalue())
+
+    def test_what_git_brings_is_checked_too(self):
+        with self.assertRaises(SystemExit) as stopped:
+            fetch_fonts.checked("https://example.org/x.ttf", b"another font", hashlib.sha256(b"font").hexdigest())
+        self.assertIn("https://example.org/x.ttf changed", str(stopped.exception))
+
     def test_a_server_that_asks_to_slow_down_is_waited_for(self):
         # GitHub's own words to an image build on 24 Dec 2026, after some of the 445 files.
         def busy(after):
@@ -210,7 +257,8 @@ class Downloads(unittest.TestCase):
 
         data = b"font"
         digest = hashlib.sha256(data).hexdigest()
-        answers = [busy({"Retry-After": "45"}), busy({"Retry-After": "9999"}), busy({}), busy({}), busy({}), io.BytesIO(data)]
+        asked = [{"Retry-After": "45"}, {"Retry-After": "9999"}, {}, {}, {}]
+        answers = [*map(busy, asked), io.BytesIO(data)]
         with unittest.mock.patch("urllib.request.urlopen", side_effect=answers), \
                 unittest.mock.patch("time.sleep") as sleep:
             self.assertEqual(fetch_fonts.download("https://example.org/x.ttf", digest), data)

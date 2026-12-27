@@ -3,9 +3,11 @@
     python3 deploy/fonts/fetch_fonts.py OUTPUT_DIR
 
 Needs Python 3 and fontTools (the version pinned in deploy/ai.Dockerfile).
-Every file is checked against its SHA-256 before it is used: a file that
-changed upstream stops the script, so the image and CI never take a font
-nobody looked at. Variable fonts are cut into one static font per weight:
+The files on GitHub (nearly all) come with git in one request, as GitHub
+turns hundreds of single downloads away (429); without git, and when that
+fails, they are downloaded one by one. Every file is checked against its
+SHA-256 before it is used: a file that changed upstream stops the script, so
+the image and CI never take a font nobody looked at. Variable fonts are cut into one static font per weight:
 LibreOffice puts a variable font into a PDF as an outline drawing under the
 wrong name, and fontconfig cannot find a weight by name ("Raleway Light")
 inside one. Each folder gets its family's licence. See README.md.
@@ -21,18 +23,24 @@ import hashlib
 import http.client
 import io
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
+from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
 LIST = Path(__file__).with_name("downloads.txt")
+GITHUB = "https://github.com"
+ON_GITHUB = re.compile(r"https://raw\.githubusercontent\.com/([^/]+/[^/]+)/([0-9a-f]{40})/(.+)")
 TRIES = 8  # of one download: about three minutes in all
 WEIGHTS = ("Thin", "ExtraLight", "Light", "Regular", "Medium", "SemiBold", "Bold", "ExtraBold", "Black")
 
@@ -70,6 +78,41 @@ def read_list(text: str) -> list[Item]:
     return items
 
 
+def git(folder: str, *args: str, asked: str = "") -> bytes:
+    # Nothing is tidied in the background: the folder is deleted right after.
+    settings = ("fetch.negotiationAlgorithm=noop", "gc.auto=0", "maintenance.auto=false")
+    command = ["git", "-C", folder, *(word for one in settings for word in ("-c", one)), *args]
+    environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}  # never waits for a password
+    done = subprocess.run(command, input=asked.encode(), env=environment, stdout=subprocess.PIPE, check=True, timeout=300)
+    return done.stdout
+
+
+def from_git(urls: Iterable[str]) -> dict[str, bytes]:
+    """Those of the files that are on GitHub, all of a commit in one request; {} without git."""
+    commits: dict[tuple[str, str], dict[str, str]] = {}
+    for url in urls:
+        if found := ON_GITHUB.fullmatch(url):
+            commits.setdefault((found[1], found[2]), {})[urllib.parse.unquote(found[3])] = url
+    files: dict[str, bytes] = {}
+    for (repository, commit), paths in commits.items():
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                git(folder, "init", "-q", "--bare")
+                git(folder, "remote", "add", "origin", f"{GITHUB}/{repository}")
+                # The commit's list of files first, without what is in them; then only the wanted ones.
+                git(folder, "fetch", "-q", "--no-tags", "--depth=1", "--filter=blob:none", "origin", commit)
+                listed = git(folder, "ls-tree", "-rz", commit).decode().split("\0")
+                entries = (line.partition("\t") for line in listed)  # "100644 blob <id>", tab, path
+                blobs = {paths[path]: what.split()[2] for what, _, path in entries if path in paths}
+                if blobs:  # asked for nothing, git would fetch everything
+                    git(folder, "fetch", "-q", "--no-tags", "--filter=blob:none", "--stdin", "origin",
+                        asked="".join(f"{blob}\n" for blob in sorted(set(blobs.values()))))
+                files |= {url: git(folder, "cat-file", "blob", blob) for url, blob in blobs.items()}
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"git did not bring {repository}, so its files are downloaded one by one: {error}", file=sys.stderr)
+    return files
+
+
 def worth_another_try(error: Exception) -> bool:
     """Not when the server says the file is not there: only when it is busy or the connection failed."""
     if isinstance(error, urllib.error.HTTPError):
@@ -93,6 +136,10 @@ def download(url: str, sha256: str) -> bytes:
             if attempt == TRIES - 1 or not worth_another_try(error):
                 raise SystemExit(f"could not download {url}: {error}") from error
             time.sleep(seconds_to_wait(error, attempt))
+    return checked(url, data, sha256)
+
+
+def checked(url: str, data: bytes, sha256: str) -> bytes:
     got = hashlib.sha256(data).hexdigest()
     if got != sha256:
         raise SystemExit(f"{url} changed: its SHA-256 is {got}, downloads.txt says {sha256}")
@@ -177,8 +224,10 @@ def main() -> int:
     out = Path(sys.argv[1])
     items = read_list(LIST.read_text(encoding="utf-8"))
     urls = {item.source: item.sha256 for item in items if item.kind != "copy"}
+    files = {url: checked(url, data, urls[url]) for url, data in from_git(urls).items()}
+    left = {url: sha256 for url, sha256 in urls.items() if url not in files}
     with ThreadPoolExecutor(8) as pool:
-        files = dict(zip(urls, pool.map(download, urls, urls.values()), strict=True))
+        files |= dict(zip(left, pool.map(download, left, left.values()), strict=True))
     with tempfile.TemporaryDirectory() as tmp:
         staging = Path(tmp)
         cuts: list[tuple[Path, Item, str]] = []
