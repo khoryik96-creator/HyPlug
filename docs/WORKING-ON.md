@@ -20,3 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### JobAdder fields fill in the HyPlug profile, then the applications import
+- Who: Claude (account A), "JobAdder migration"
+- Branch: claude/jobadder-fields
+- Touches: jobadder module (domain_fields.go, bring*.go), candidates module (archive_bring.go), `web/src/pages/JobAdderImport.tsx`, a migration on `jobadder_person`
+- Started: 2026-12-27    Last update: 2026-12-27
+- State: in progress
+- Next: JobAdder's Residential Status, IT Skills and salary with its Currency go onto the profile when someone is brought in (once, with the next import, for those in HyPlug already); then the applications import on its own branch
