@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Suspense, use } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
@@ -79,5 +80,19 @@ describe("a job made from a lead (1.188.0)", () => {
     expect(post.mock.calls[0]?.[0]).toBe("/v1/jobs");
     expect(sentBody(post)).toMatchObject({ jobLeadId: lead.id, companyId: company.id, title: "Finance Manager", location: "Shah Alam", description: ad.text });
     await waitFor(() => { expect(window.location.hash).toBe("#/jobs/jo_01jbz6w0m0k8q9x2r3s4t5v6w7"); });
+  });
+
+  // React may start a page over before anyone has seen it: the lead was gone by then, and Jobs opened without the form.
+  it("opens the form even when Jobs is drawn twice before it shows", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER))
+      : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+    const loading = Promise.resolve();
+    // Not ready at first: what was drawn beside it is thrown away and drawn again.
+    const Late = () => { use(loading); return null; };
+    handLead({ leadId: lead.id, title: "Finance Manager", companyId: null, companyName: "Maju Foods Bhd", location: "Shah Alam", adText: null });
+    await act(async () => { renderWithClient(<Suspense fallback={null}><JobList canCreate /><Late /></Suspense>); await loading; });
+    await screen.findByRole("heading", { name: "Jobs" });
+    expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Finance Manager");
+    expect(takeLead(), "taken once").toBeNull();
   });
 });

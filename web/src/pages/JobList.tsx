@@ -8,7 +8,7 @@ import { jobsKey } from "../api/keys";
 import { downloadExport } from "../api/files";
 import { ExportButton } from "../components/ExportButton";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { handJd, onJdHanded, takeJd, takeLead } from "../components/jdHandover";
+import { handJd, onJdHanded, seeJd, seeLead, takeJd, takeLead } from "../components/jdHandover";
 import { JD_TYPES } from "../components/JdDrop";
 import { DropHint, usePageDrop } from "../components/PageDrop";
 import { JobForm } from "../components/JobForm";
@@ -53,17 +53,21 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
   const [status, setStatus] = useState<StatusFilter>(() => (hashParam("q") ? "" : "open")); // a search looks at every job
   // A job description handed over from an email ("Create job"): the Add job form opens with it.
-  const [handed, setHanded] = useState(takeJd);
+  const [handed, setHanded] = useState(seeJd);
   // A job lead handed over ("Create job from this lead", 1.188.0): the Add job form opens filled in from it.
-  const [lead, setLead] = useState(takeLead);
+  const [lead, setLead] = useState(seeLead);
   const [adding, setAdding] = useState(handed !== null || lead !== null);
-  // One handed over while Jobs is open: the form opens with it, or the open one reads it (what was typed stays).
-  useEffect(() => onJdHanded(() => {
-    const file = takeJd();
-    if (file) { setHanded(file); setAdding(true); }
-    const from = takeLead();
-    if (from) { setLead(from); setAdding(true); }
-  }), []);
+  // Taken once Jobs shows. One handed over while it is open: the form opens with it, or the open one reads it (what was typed stays).
+  useEffect(() => {
+    const take = () => {
+      const file = takeJd();
+      if (file) { setHanded(file); setAdding(true); }
+      const from = takeLead();
+      if (from) { setLead(from); setAdding(true); }
+    };
+    take();
+    return onJdHanded(take);
+  }, []);
   const [view, setView] = useState<View>("all");
   // A job description dropped anywhere on Jobs (from the computer, or the WhatsApp app): Add job, filled in from it.
   const drop = usePageDrop(JD_TYPES, (files) => { if (files[0]) handJd(files[0]); }, canCreate, "Drop the JD to add a job from it");
