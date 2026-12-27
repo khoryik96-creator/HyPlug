@@ -62,8 +62,11 @@ func (im *importer) applications(ctx context.Context) error {
 func (a Application) in(jobID, candidateID string) ApplicationIn {
 	out := ApplicationIn{JobID: jobID, CandidateID: candidateID, Stage: a.Stage, Step: a.Step, Note: a.Note, Channel: a.Channel}
 	now := time.Now()
-	if out.AddedAt = now; a.AddedAt != nil && a.AddedAt.Before(now) {
-		out.AddedAt = *a.AddedAt
+	out.AddedAt = now
+	for _, t := range []*time.Time{a.UpdatedAt, a.AddedAt} { // the second, where it has one
+		if t != nil && t.Before(now) {
+			out.AddedAt = *t
+		}
 	}
 	if out.StageAt = out.AddedAt; a.UpdatedAt != nil && a.UpdatedAt.After(out.AddedAt) && a.UpdatedAt.Before(now) {
 		out.StageAt = *a.UpdatedAt
@@ -79,20 +82,16 @@ func (im *importer) writeApplications(ctx context.Context, tx pgx.Tx, batch []re
 		read[i] = ReadApplication(r.read)
 		ids[i] = read[i].Person.ID
 	}
-	rows, err := q.JobadderPeopleIDs(ctx, ids)
+	kept, _, err := im.owners(ctx, q, ids, nil, nil)
 	if err != nil {
 		return err
-	}
-	kept := make(map[string]bool, len(rows))
-	for _, p := range rows {
-		kept[p.JobadderID] = true
 	}
 	var added, updated, moved []string
 	c := &im.counts.Applications
 	for i, r := range batch {
 		a := read[i]
 		switch {
-		case !kept[a.Person.ID]:
+		case kept["candidates/"+a.Person.ID] == "":
 			c.NoPerson++
 			continue
 		case r.old != nil && r.old.RecordSha256 == r.sha:
