@@ -144,7 +144,7 @@ function ToCopy({ body: drafted, why, onFindHR, busy, error, onSent }: {
     <div className="lead-pitch-copy">
       {why && <p className="small">{why}</p>}
       <label className="field">Message
-        <textarea rows={12} value={body} onChange={(e) => { setBody(e.target.value); setCopied(""); }} />
+        <textarea rows={Math.min(20, drafted.split("\n").length + 2)} value={body} onChange={(e) => { setBody(e.target.value); setCopied(""); }} />
       </label>
       <div className="row">
         {findFirst && <button type="button" className="primary" onClick={findFirst}>Find HR</button>}

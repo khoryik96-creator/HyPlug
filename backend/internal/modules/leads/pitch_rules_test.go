@@ -68,3 +68,29 @@ func TestOtherAgenciesAreNotPitchedTo(t *testing.T) {
 		assert.False(t, IsAgency(name), name)
 	}
 }
+
+// A lead at a company of the same name in HyPlug is theirs, unless LinkedIn
+// has them as two companies: a page not known, or by LinkedIn's number on one
+// side only, tells nothing.
+func TestSamePageTellsTwoCompaniesOfOneNameApart(t *testing.T) {
+	page := func(slug string) *string {
+		p := "https://www.linkedin.com/company/" + slug + "/"
+		return &p
+	}
+	for _, c := range []struct {
+		named *string
+		ours  string
+		same  bool
+	}{
+		{nil, "", true},
+		{nil, "https://www.linkedin.com/company/apex", true},
+		{page("apex"), "", true},
+		{page("apex"), "https://my.linkedin.com/company/Apex/about/", true},
+		{page("apex"), "https://www.linkedin.com/company/apex-builders", false},
+		{page("1234"), "https://www.linkedin.com/company/apex", true},
+		{page("1234"), "https://www.linkedin.com/company/1234/", true},
+		{page("1234"), "https://www.linkedin.com/company/99", false},
+	} {
+		assert.Equal(t, c.same, samePage(c.named, c.ours), "%v and %q", c.named, c.ours)
+	}
+}

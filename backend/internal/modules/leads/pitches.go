@@ -8,6 +8,7 @@ package leads
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -63,25 +64,42 @@ func mayPitch(p authz.Principal) bool {
 	return p.Can(api.PermissionLeadsManage) && p.Can(api.PermissionCandidatesRead)
 }
 
-// inHyPlug sets each lead's company in HyPlug where none is linked to it: the
-// one of its name (ads name a client without "Sdn Bhd").
+// inHyPlug sets each lead's company in HyPlug where none is linked to it.
 func (s *Service) inHyPlug(ctx context.Context, tx pgx.Tx, leads []store.JobLead) error {
+	at := make([]*store.JobLead, len(leads))
+	for i := range leads {
+		at[i] = &leads[i]
+	}
+	return s.byName(ctx, tx, at)
+}
+
+// byName sets the company in HyPlug of each lead that has none linked to it:
+// the one of its name (ads name a client without "Sdn Bhd"), unless LinkedIn
+// has them as two companies. Only as read: it is not kept on the lead.
+func (s *Service) byName(ctx context.Context, tx pgx.Tx, leads []*store.JobLead) error {
 	var names []string
 	for _, l := range leads {
 		if l.CompanyID == nil && !slices.Contains(names, l.CompanyName) {
 			names = append(names, l.CompanyName)
 		}
 	}
-	if len(names) == 0 {
+	if len(names) == 0 || s.pitch == nil {
 		return nil
 	}
 	found, err := s.pitch.CompaniesNamed(ctx, tx, names)
-	for i := range leads {
-		if id, ok := found[leads[i].CompanyName]; ok && leads[i].CompanyID == nil {
-			leads[i].CompanyID = &id
+	if err != nil || len(found) == 0 {
+		return err
+	}
+	pages, err := s.companies.LinkedinPages(ctx, tx, slices.Collect(maps.Values(found)))
+	if err != nil {
+		return err
+	}
+	for _, l := range leads {
+		if id, ok := found[l.CompanyName]; ok && l.CompanyID == nil && samePage(l.CompanyPage, pages[id]) {
+			l.CompanyID = &id
 		}
 	}
-	return err
+	return nil
 }
 
 // jobOpen is the job a lead's company has open with the agency for this very

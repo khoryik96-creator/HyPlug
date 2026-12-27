@@ -199,6 +199,7 @@ func TestWhoeverLooksAfterAClientIsToldWhoToPitchToIt(t *testing.T) {
 	res.JSON(&saved)
 	assert.Equal(t, api.LeadStatusContacted, saved.Status)
 	assert.Equal(t, klDay(t, -4), saved.FollowUpOn.MustGet().String())
+	assert.Equal(t, client.Id, saved.CompanyId.MustGet(), "its follow-up can go to a contact of theirs")
 	assert.Empty(t, d.pitches(rec))
 	done := d.todayArchive(rec, "")
 	require.Len(t, done.Items, 1)

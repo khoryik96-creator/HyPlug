@@ -185,8 +185,13 @@ was pitched to the company in the last 90 days, for this ad or another. Beside
 such a candidate the reason stands instead of the button. When the company has
 this very job open or on hold with the agency (`SameJob`: the same title,
 whatever is in brackets or after a dash), the lead links to that job instead:
-its candidates go on it. A lead with no company linked is matched to the
-company of its name, legal words aside, for this only; nothing is linked.
+its candidates go on it.
+
+**Its company** (`byName`): a lead nobody linked to a company is at the one of
+its name in HyPlug, legal words aside, unless their LinkedIn pages say they are
+two (`samePage`). So it is wherever a lead is shown, not only for pitches: a
+client's lead links to the client, and its follow-up can go to a contact of
+theirs. It is worked out each time and not kept on the lead.
 
 **The email** (`GET /v1/job-leads/{id}/pitch-draft?candidateId=`, `PitchDraft`):
 the role and place of the ad, then what is known of the candidate: their
