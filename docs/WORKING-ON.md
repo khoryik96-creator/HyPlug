@@ -52,10 +52,18 @@ How to write an entry (newest at the top, one per task):
 - State: done and reviewed; its checks are running
 - Next: the owner's word, then merge after PR 265 (join main first), server update.
 
+### Bola's new look: four balls with their own trails, each person picks theirs (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-looks (stands on main)
+- Touches: web/src/components/bola (the ball, its throw, the tutorials' and the dance's trail; new folder look/), Settings › Bola (now for everyone; what Bola learned stays the owner's), identity module (one more of a person's own settings), one migration (the next free number at merge)
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: in progress
+- Next: tests, help, review, the owner's word, merge, server update.
+
 ### Bola pitches candidates to clients who are hiring (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-pitches (stands on PR 266)
 - Touches: leads module (a lead's ad compared with the candidates), today module (a new kind of row), web lead pages and Bola's nudges, one migration after 00369; small read-only questions to matching, meaning, pipeline and contacts
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
-- State: in progress
+- State: paused while Bola's new look is built; half done and pushed
 - Next: a lead's job ad that a candidate fits: Bola says so, and drafts the email for a person to edit and send. Never sent by itself.
