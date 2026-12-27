@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola's ball is as large as each person chooses (1.282.0, migration 00373 or the next free one)
+- Who: Claude (account B), session "JobAdder migration"
+- Branch: claude/bola-size (stands on claude/jobadder-later-notes, 1.280.1, which goes to main first and takes migration 00372)
+- Touches: Bola's ball only: web/src/components/bola (Bola.tsx, bolaThrow, bolaClear, useBolaThrow, bolaLook.css, look/, guide/flight.ts), Settings › Bola, Preferences in the identity module; not its nudges or chat
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: built, tested and pushed; waiting for the owner's yes
+- Next: renumber its migration if main has a higher one by then, merge. For claude/bola-pitches: migration 00372 is taken by 1.280.1, so yours needs the next free number when it merges
+
 ### Bola pitches candidates to clients who are hiring (1.281.0, migration 00372)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-pitches (holds main up to 1.280.0)
