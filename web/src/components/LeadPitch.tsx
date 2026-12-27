@@ -109,7 +109,7 @@ export function LeadPitch({ lead, candidateId, onFindHR, onClose }: {
               onSent={() => { went.current = true; closeRef.current = null; setSent(true); note.mutate(); }} onDone={() => { if (!went.current) onClose(); }} closeRef={closeRef}
               canManageTemplates={permissions.includes("emails.templates:manage")} canCreateTemplates={permissions.includes("emails.templates:create")} />
           ) : (
-            <ToCopy body={draft.body} why={!canSend ? "Your role cannot send emails from HyPlug: copy the message, and send it another way."
+            <ToCopy body={`${draft.body}\n${me.data.user.name}`} why={!canSend ? "Your role cannot send emails from HyPlug: copy the message, and send it another way."
               : !canContacts ? `Your role cannot see the contacts at ${lead.companyName}: copy the message, and send it another way.`
                 : people.length === 0 ? `No one at ${lead.companyName} has an email in HyPlug yet. Find HR, or send it another way.` : ""}
               onFindHR={canSend && canContacts && permissions.includes("companies:read") ? findHR : undefined}

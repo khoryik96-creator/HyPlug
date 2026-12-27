@@ -144,7 +144,7 @@ describe("pitching a lead's candidates to its company (1.281.0)", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Pitch Aina Yusof to Northwind Trading" }));
     expect(await dialog.findByText("No one at Northwind Trading has an email in HyPlug yet. Find HR, or send it another way.")).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Copy" }));
-    await waitFor(() => { expect(writeText).toHaveBeenCalledWith(DRAFT.body); });
+    await waitFor(() => { expect(writeText).toHaveBeenCalledWith(`${DRAFT.body}\n${testMe(PERMS).user.name}`); });
     fireEvent.click(await dialog.findByRole("button", { name: "I sent it" }));
     await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
     expect(calls("/v1/job-leads/{jobLeadId}/pitches")).toHaveLength(1);

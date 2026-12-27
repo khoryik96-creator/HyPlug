@@ -181,8 +181,8 @@ of them comes from the other modules through `leads.PitchDesk`, wired in
 `internal/app/lead_pitches.go`): not someone who works there now, is or was on
 one of the company's jobs in HyPlug (it has seen them), is placed (marked so,
 or still where the agency placed them), is not looking, withdrew consent, or
-was pitched to the company in the last 90 days, for this ad or another. Beside
-such a candidate the reason stands instead of the button. When the company has
+was pitched to the company: for this ad ever, for another in the last 90 days.
+Beside such a candidate the reason stands instead of the button. When the company has
 this very job open or on hold with the agency (`SameJob`: the same title,
 whatever is in brackets or after a dash), the lead links to that job instead:
 its candidates go on it.

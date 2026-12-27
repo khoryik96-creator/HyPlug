@@ -3,7 +3,7 @@
 // email already drafted; the recruiter reads, changes and sends it there.
 import type { Permission, Schemas } from "../../api/client";
 import { giveAgain } from "./bolaFound";
-import "./bolaPitches.css";
+import "./bola-pitches.css";
 
 type Action = Schemas["AssistantAction"];
 

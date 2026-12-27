@@ -213,5 +213,6 @@ func TestAssistantServesNoFiles(t *testing.T) {
 	kind := spec.Components.Schemas["AssistantActionKind"]
 	require.NotNil(t, kind)
 	// A search runs in HyPlug as the recruiter and a folder stays inside it (1.250.0).
-	assert.ElementsMatch(t, []any{"note", "remind", "move", "remind_me", "search", "folder"}, kind.Value.Enum)
+	// A pitch opens the lead's pitch window, where the recruiter sends the email (1.281.0).
+	assert.ElementsMatch(t, []any{"note", "remind", "move", "remind_me", "search", "folder", "pitch"}, kind.Value.Enum)
 }
