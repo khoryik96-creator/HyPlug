@@ -26,7 +26,7 @@ export function LeadDetail({ lead: known, canManage, canSeePeople = false, canDe
   canDelete?: boolean;
   /** Shows your candidates who fit its ad (1.171.0): those who may read candidates. */
   canSeePeople?: boolean;
-  /** The candidate whose pitch to the company opens at once (1.281.0: from Today). */
+  /** The candidate whose pitch to the company opens at once (1.283.0: from Today). */
   pitch?: string | undefined;
   /** Find on LinkedIn, for this lead's company's jobs (1.159.0). */
   onFindJobs?: (() => void) | undefined;

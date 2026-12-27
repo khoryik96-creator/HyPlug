@@ -170,7 +170,7 @@ person only the candidates they may see (a restrictive `candidate_scope`
 policy, as on `job_lead_match`, 00285); the job ranks each lead in its own
 transaction (an outside handler), so no lead is held while others are ranked.
 
-## Pitching candidates to companies that are hiring (1.281.0)
+## Pitching candidates to companies that are hiring (1.283.0)
 
 Beside each of a lead's candidates, **Pitch** opens an email to its company,
 already written, for a person to read, change and send. HyPlug itself never
@@ -202,7 +202,7 @@ first); with none, **Find HR**, or the message to copy and **I sent it**. No
 CV goes with it unless the sender attaches one (a blind one, say).
 
 **Sent**: `POST /v1/job-leads/{id}/pitches` keeps who pitched whom and when
-(`lead_pitch`, 00373; `job_lead.pitched` in the audit log, ids only), marks the
+(`lead_pitch`, 00374; `job_lead.pitched` in the audit log, ids only), marks the
 lead contacted when nobody had written yet (so its follow-ups start), and puts
 it in the sender's Archive for the day. **Create job from this lead** then
 offers to put those pitched on the job.

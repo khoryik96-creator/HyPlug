@@ -6539,7 +6539,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * An email pitching a candidate to the lead's company, to read, change and send (1.281.0)
+         * An email pitching a candidate to the lead's company, to read, change and send (1.283.0)
          * @description Drafted from a plain template, no AI: what the ad asks for that their profile shows, where they are and when they can start. Never their name, employer, contact details or pay. HyPlug sends nothing itself. Needs candidates:read too. Refused with JOB_LEAD_PITCH_OFF for someone not to be pitched there.
          */
         get: operations["getLeadPitchDraft"];
@@ -6563,7 +6563,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A candidate was pitched to the lead's company (1.281.0): kept on the lead, so nobody is pitched there twice
+         * A candidate was pitched to the lead's company (1.283.0): kept on the lead, so nobody is pitched there twice
          * @description A lead not contacted yet is marked contacted, as if by hand: its first follow-up is set four days on, and the caller follows it up. Needs candidates:read too.
          */
         post: operations["noteLeadPitch"];
@@ -9634,7 +9634,7 @@ export interface components {
             read: string | null;
             /** @description Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
             people: components["schemas"]["AssistantPerson"][];
-            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.281.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
+            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
             actions: components["schemas"]["AssistantAction"][];
             dropped?: components["schemas"]["AssistantDropped"];
             /** @description Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none. */
@@ -9706,7 +9706,7 @@ export interface components {
             id: string;
         };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last. pitch = a company that is hiring someone like the candidate asked about ("who can I pitch her to?", 1.281.0): offered by HyPlug itself, never by the AI; its button opens the lead with the email to the company drafted.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last. pitch = a company that is hiring someone like the candidate asked about ("who can I pitch her to?", 1.283.0): offered by HyPlug itself, never by the AI; its button opens the lead with the email to the company drafted.
          * @enum {string}
          */
         AssistantActionKind: "note" | "remind" | "move" | "remind_me" | "search" | "folder" | "pitch";
@@ -9738,9 +9738,9 @@ export interface components {
             stage?: string;
             /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. pitch: the ad's title. */
             job?: string;
-            /** @description pitch: the company that is hiring (1.281.0). */
+            /** @description pitch: the company that is hiring (1.283.0). */
             company?: string;
-            /** @description pitch: the lead that holds the company's ad (1.281.0). */
+            /** @description pitch: the lead that holds the company's ad (1.283.0). */
             leadId?: components["schemas"]["JobLeadId"];
             search?: components["schemas"]["AssistantSearch"];
             /** @description search, folder: a folder of theirs the recruiter named ("my Q1 Finance folder"); left out: none named. */
@@ -14655,6 +14655,8 @@ export interface components {
             whatsNewSeen?: string;
             cvFormat?: components["schemas"]["CvFormatChoices"];
             bolaLook?: components["schemas"]["BolaLook"];
+            /** @description How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 32 then. */
+            bolaSize?: number;
         };
         /**
          * @description How Bola's ball and its trail look for you, and only for you. Left out until you choose one in Settings › Bola: it is lights then.
@@ -16878,9 +16880,9 @@ export interface components {
              * @description When its candidates were last found.
              */
             foundAt?: string;
-            /** @description Those pitched to the company first (1.281.0), then the best 5 others. */
+            /** @description Those pitched to the company first (1.283.0), then the best 5 others. */
             people: components["schemas"]["LeadPerson"][];
-            /** @description The lead's company has this very job open or on hold in HyPlug (the same title, 1.281.0): put its candidates on it rather than pitch them. */
+            /** @description The lead's company has this very job open or on hold in HyPlug (the same title, 1.283.0): put its candidates on it rather than pitch them. */
             openJob?: components["schemas"]["JobLeadJob"];
         };
         LeadPerson: {
@@ -16891,7 +16893,7 @@ export interface components {
             why?: components["schemas"]["MeaningWhy"];
             /** @description Where their CV has the ad's words, marked [[like this]] (for those who may read documents). */
             snippet?: string;
-            /** @description Whether they can be pitched to the lead's company, or why not (1.281.0; for those who may manage leads). */
+            /** @description Whether they can be pitched to the lead's company, or why not (1.283.0; for those who may manage leads). */
             pitch?: components["schemas"]["LeadPitch"];
         };
         /**
@@ -20477,7 +20479,7 @@ export interface components {
         /** @description A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names. */
         TodayKey: string;
         /**
-         * @description Only your own work, of what you may see (1.196.4). offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver; not once the candidate is placed, rejected or withdrawn, or the job filled or closed (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read); call_again: people HyPlug already had who fit an open job you own and are worth a call again (see a possible candidate's again), found so in the last 14 days, one row per job and at most 3 jobs at a time (1.278.0; as possible_match, with notes:read and emails:read); lead_pitch: a company that is hiring (a fresh lead nobody contacted) and a candidate worth pitching to it, told to you in the last 14 days, one row per lead and at most 3 at a time, your clients first (1.281.0; leads:manage and candidates:read).
+         * @description Only your own work, of what you may see (1.196.4). offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver; not once the candidate is placed, rejected or withdrawn, or the job filled or closed (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read); call_again: people HyPlug already had who fit an open job you own and are worth a call again (see a possible candidate's again), found so in the last 14 days, one row per job and at most 3 jobs at a time (1.278.0; as possible_match, with notes:read and emails:read); lead_pitch: a company that is hiring (a fresh lead nobody contacted) and a candidate worth pitching to it, told to you in the last 14 days, one row per lead and at most 3 at a time, your clients first (1.283.0; leads:manage and candidates:read).
          * @enum {string}
          */
         TodayKind: "offer_ends" | "client_answer" | "new_applicant" | "interview" | "offer_approval" | "client_quiet" | "no_feedback" | "interview_quiet" | "mention" | "task" | "feedback_due" | "automation_approval" | "lead_follow_up" | "possible_match" | "call_again" | "lead_pitch";

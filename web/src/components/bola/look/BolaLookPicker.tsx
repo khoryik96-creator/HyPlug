@@ -3,9 +3,10 @@ import { useEffect, useRef } from "react";
 import { ErrorMessage } from "../../ErrorMessage";
 import { calm } from "../guide/overPage";
 import { BolaFace } from "./BolaFace";
+import { BolaSizePicker } from "./BolaSizePicker";
 import { askFlyby, type BolaLook, LOOKS, useShownLook } from "./looks";
 import { canDraw } from "./painter";
-import { useBolaLook } from "./useBolaLook";
+import { useBolaLook } from "./useOwnBola";
 import "../bolaLook.css";
 import "./picker.css";
 
@@ -41,6 +42,7 @@ export function BolaLookPicker() {
         <p className="bola-looks-what" role="status">{now?.what}{saved && !error && " Saved."}</p>
         <ErrorMessage error={error} />
         {!able && <p className="muted">This browser cannot draw the moving looks, so here Bola stays the Classic ball. Your choice shows wherever it can.</p>}
+        <BolaSizePicker />
         {!calm() && <button type="button" className="secondary small" onClick={askFlyby}>Fly round the page</button>}
       </div>
     </section>

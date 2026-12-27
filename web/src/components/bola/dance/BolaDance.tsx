@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { GUIDE_BALL } from "../guide/flight";
+import { guideBall } from "../guide/flight";
 import { GuideSky, type Sky } from "../guide/GuideSky";
 import { calm, homeNow, useOverPage } from "../guide/overPage";
 import { BolaFace } from "../look/BolaFace";
@@ -57,7 +57,7 @@ function Dance({ onEnd }: { onEnd: (watched: boolean) => void }) {
         mirrors.current.style.opacity = String(pose.mirrors);
       }
       if (el) {
-        const small = GUIDE_BALL / (r * 2), scale = small + (1 - small) * pose.grown;
+        const small = guideBall() / (r * 2), scale = small + (1 - small) * pose.grown;
         el.style.width = el.style.height = `${String(r * 2)}px`; el.style.margin = `${String(-r)}px`;
         el.style.transform = `translate(${pose.x.toFixed(1)}px, ${pose.y.toFixed(1)}px) rotate(${pose.lean.toFixed(3)}rad) scale(${scale.toFixed(3)})`;
       }

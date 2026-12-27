@@ -48,7 +48,7 @@ WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM un
 ORDER BY created_at DESC, id LIMIT @max_rows;
 
 -- Candidates whose name holds these words as they stand, whole ones ("Dana",
--- as a question to Bola calls them, 1.281.0), ignoring case and accents:
+-- as a question to Bola calls them, 1.283.0), ignoring case and accents:
 -- those near the question (on screen, in the chat) first, then the newest.
 -- name: CandidateIDsCalled :many
 SELECT id FROM candidate

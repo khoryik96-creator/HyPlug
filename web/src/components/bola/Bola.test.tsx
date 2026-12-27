@@ -268,4 +268,13 @@ describe("Bola", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     await waitFor(() => { expect(shown(), "then as it is for everyone at first").toBe("lights"); });
   });
+
+  it("is as large as the person chose for themselves, and forgets it with them (1.282.0)", async () => {
+    const across = () => document.documentElement.style.getPropertyValue("--bola-size");
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me/preferences" ? { bolaSize: 48 } : path === "/v1/assistant" ? { enabled: true, usedPercent: 0 } : { items: [] }))) as never);
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    await waitFor(() => { expect(across()).toBe("48px"); });
+    cleanup();
+    expect(across(), "the next one to sign in here has their own").toBe("32px");
+  });
 });

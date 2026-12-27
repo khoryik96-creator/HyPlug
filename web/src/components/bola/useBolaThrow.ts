@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { BALL, type Box, DRAG_FROM, EDGE, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
+import { ballSize, onSize } from "./bolaSize";
+import { type Box, DRAG_FROM, EDGE, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
 import { BOLA_OWN, clearOf, pageRects } from "./bolaClear";
 import { clearSpot, saveSpot, savedSpot } from "./bolaSide";
 
@@ -39,7 +40,7 @@ export function useBolaThrow(onLand: (at: Vec | null) => void, onWay: (middle: V
   const [moving, setMoving] = useState(false);
   const put = (p: Vec | null) => { pos.current = p; setAt(p); };
 
-  const pass = (p: Vec, how: "start" | "bounce" | undefined, when: number) => { way.current({ x: p.x + BALL / 2, y: p.y + BALL / 2 }, how, when); };
+  const pass = (p: Vec, how: "start" | "bounce" | undefined, when: number) => { way.current({ x: p.x + ballSize() / 2, y: p.y + ballSize() / 2 }, how, when); };
 
   const settle = useCallback((p: Vec) => {
     setMoving(false);
@@ -104,8 +105,8 @@ export function useBolaThrow(onLand: (at: Vec | null) => void, onWay: (middle: V
     window.addEventListener("pointercancel", done);
   }, [fly, settle]);
 
-  // Kept in the window when it is made smaller, and clear of the page as it changes under it (another page, more
-  // loaded, a scroll); no flight left running when Bola goes.
+  // Kept in the window when it is made smaller (or the ball larger), and clear of the page as it changes under it
+  // (another page, more loaded, a scroll); no flight left running when Bola goes.
   useEffect(() => {
     const fit = () => {
       const p = chosen.current;
@@ -121,12 +122,13 @@ export function useBolaThrow(onLand: (at: Vec | null) => void, onWay: (middle: V
       if (records.some((r) => !(r.target instanceof Element && r.target.closest(BOLA_OWN)))) later();
     });
     changes?.observe(document.body, { childList: true, subtree: true });
+    const sizes = onSize(fit);
     window.addEventListener("resize", fit);
     window.addEventListener("hashchange", later);
     window.addEventListener("scroll", later, { capture: true, passive: true });
     fit(); // a spot kept from before: clear of this page
     return () => {
-      changes?.disconnect(); clearTimeout(soon); cancelAnimationFrame(frame.current);
+      changes?.disconnect(); sizes(); clearTimeout(soon); cancelAnimationFrame(frame.current);
       window.removeEventListener("resize", fit); window.removeEventListener("hashchange", later);
       window.removeEventListener("scroll", later, { capture: true });
     };

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Permission } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { Bola } from "./Bola";
-import { BALL } from "./bolaThrow";
+import { START_SIZE as BALL } from "./bolaSize";
 
 vi.mock("../dictation/Dictate", () => ({ DictateButton: () => null }));
 

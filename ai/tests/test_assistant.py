@@ -310,7 +310,7 @@ def test_bola_matches_a_dropped_candidate_to_the_jobs_listed() -> None:
 
 
 def test_bola_says_whom_to_pitch_a_candidate_to_of_the_companies_listed() -> None:
-    # 1.281.0: HyPlug offers each company under the answer itself; the AI only says whom and why.
+    # 1.283.0: HyPlug offers each company under the answer itself; the AI only says whom and why.
     ai = FakeProvider(
         Completion(
             text="Pitch Candidate 1 to Northwind Trading first.\nDO pitch | Candidate 1 | Made Up Bhd",

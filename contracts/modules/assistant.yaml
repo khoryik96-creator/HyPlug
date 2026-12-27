@@ -565,7 +565,7 @@ components:
           description: >
             Bola (1.232.0): what Bola offers to do for a candidate in a chat
             answer, at most 5 of the AI's and then 5 companies to pitch them
-            to (1.281.0). Nothing is done until the recruiter confirms it, through
+            to (1.283.0). Nothing is done until the recruiter confirms it, through
             the usual endpoints (notes, pipeline) with their own permissions.
             Empty for other answers.
           items: { $ref: '#/components/schemas/AssistantAction' }
@@ -672,7 +672,7 @@ components:
         answer in a folder ("add Arif Rahman to that folder too"): the folder
         named, else the one this chat saved to last. pitch = a company that is
         hiring someone like the candidate asked about ("who can I pitch her
-        to?", 1.281.0): offered by HyPlug itself, never by the AI; its button
+        to?", 1.283.0): offered by HyPlug itself, never by the AI; its button
         opens the lead with the email to the company drafted.
       enum: [note, remind, move, remind_me, search, folder, pitch]
     AssistantSearch:
@@ -699,9 +699,9 @@ components:
         at: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day." }
         stage: { type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)." }
         job: { type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job. pitch: the ad's title." }
-        company: { type: string, maxLength: 200, description: "pitch: the company that is hiring (1.281.0)." }
+        company: { type: string, maxLength: 200, description: "pitch: the company that is hiring (1.283.0)." }
         leadId:
-          description: "pitch: the lead that holds the company's ad (1.281.0)."
+          description: "pitch: the lead that holds the company's ad (1.283.0)."
           allOf: [{ $ref: '#/components/schemas/JobLeadId' }]
         search: { $ref: '#/components/schemas/AssistantSearch' }
         folder: { type: string, maxLength: 100, description: "search, folder: a folder of theirs the recruiter named (\"my Q1 Finance folder\"); left out: none named." }

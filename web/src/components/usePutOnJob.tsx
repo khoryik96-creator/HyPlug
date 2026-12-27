@@ -1,4 +1,4 @@
-// A job made from a lead whose company was pitched someone (1.281.0): they
+// A job made from a lead whose company was pitched someone (1.283.0): they
 // go on the job once it is added, unless unticked.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
