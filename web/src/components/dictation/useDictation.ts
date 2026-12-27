@@ -5,17 +5,26 @@
 // last piece is left to read. One recording at a time, at most ten minutes.
 import { useEffect, useRef, useState } from "react";
 
-import { api, ApiError, type Schemas, unwrap } from "../../api/client";
+import { api, type Schemas, unwrap } from "../../api/client";
 import { uploadDictation } from "../../api/files";
 import { useHoldPage } from "../keptPages";
+import { askUntil, NotReadYet, throughTrouble } from "./askAgain";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, type Recording, recordPieces } from "./pieces";
+
+export { NotReadYet, passing } from "./askAgain";
 
 export type DictationLanguage = Schemas["DictationLanguage"];
 export type DictationState = "idle" | "starting" | "recording" | "reading";
 
 const MAX_MS = 10 * 60 * 1000; // the server reads at most ten minutes at once
-const ASK_EVERY_MS = 400; // a piece is read in a few seconds: its words show at most this long after
+/**
+ * How often a piece's words are asked for: they show at most this long after
+ * they are read. A piece is read in a few seconds; one that waits longer is
+ * asked for less often, so 20 recorded calls waiting on a stopped reader ask
+ * 211 times a second at most, not 655.
+ */
+const askEvery = (asking: number) => (asking < 15_000 ? 400 : asking < 60_000 ? 1000 : 2000);
 const GIVE_UP_MS = 3 * 60 * 1000; // a recording takes seconds to read: the worker is likely down
 /** Every piece of a recording was silent. */
 export const NOTHING_HEARD_MIC = "Nothing was heard: check the microphone and speak again.";
@@ -54,47 +63,8 @@ export function recorderType(): string | undefined {
   return undefined;
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * A moment's trouble, asked again rather than given up: the network, or the
- * server restarting or overloaded (not a recording it refused).
- */
-export function passing(e: unknown): boolean {
-  if (e instanceof ApiError) return e.code === "INTERNAL" || e.code === "SERVICE_UNAVAILABLE";
-  return !(e instanceof Error && e.message.startsWith("The file is too large"));
-}
-
 /** How long a piece is sent (or asked to be read) again through a moment's trouble: longer than HyPlug takes to restart in an update. */
 export const PASSING_MS = 3 * 60 * 1000;
-/** The longest wait between two tries. */
-const MOST_BETWEEN_MS = 15_000;
-
-/**
- * A piece not read for a passing reason (the server restarting or busy, the
- * network): it can be sent again. id: the server kept its recording and can
- * read it again (retryPiece); null: send the recording itself.
- */
-export class NotReadYet extends Error {
-  constructor(message: string, readonly id: string | null) {
-    super(message);
-    this.name = "NotReadYet";
-  }
-}
-
-/** Asks until it answers, through a moment's trouble (with growing pauses), for passingMs at most. */
-async function throughTrouble<T>(ask: () => Promise<T>, cancelled: () => boolean, passingMs: number, id: string | null): Promise<T> {
-  const until = Date.now() + passingMs;
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await ask();
-    } catch (e) {
-      if (!passing(e) || cancelled()) throw e;
-      if (Date.now() >= until) throw new NotReadYet(e instanceof Error ? e.message : "The server is not answering.", id);
-      await wait(Math.min(MOST_BETWEEN_MS, 1000 * 2 ** attempt));
-    }
-  }
-}
 
 /**
  * A piece sent to be read, sent again after a moment's trouble (for
@@ -117,23 +87,17 @@ export async function retryPiece(id: string, cancelled: () => boolean, giveUpMs 
 
 /** Asks for the dictation until it is read; its text, or throws why not (NotReadYet: it can be sent again). */
 export async function readText(id: string, cancelled: () => boolean, giveUpMs = GIVE_UP_MS): Promise<string | null> {
-  const until = Date.now() + giveUpMs;
-  while (Date.now() < until) {
-    await wait(ASK_EVERY_MS);
-    if (cancelled()) return null;
-    let d: Schemas["Dictation"];
-    try {
-      d = unwrap(await api.GET("/v1/dictations/{dictationId}", { params: { path: { dictationId: id } } }));
-    } catch (e) {
-      if (passing(e)) continue; // asked again in a moment
-      throw e;
-    }
+  const ask = async () => unwrap(await api.GET("/v1/dictations/{dictationId}", { params: { path: { dictationId: id } } }));
+  const text = await askUntil(ask, (d) => {
     if (d.status === "done") return d.text ?? "";
     if (d.status === "failed" && d.silent) return ""; // nothing said in it: a pause, not a loss
     if (d.status === "failed" && d.retryable) throw new NotReadYet(d.error ?? "Not read in time.", id); // kept: read again when asked
     if (d.status === "failed") throw new Error(d.error ?? "The recording could not be read: try again, or type it.");
-  }
-  throw new NotReadYet("The speech reader is not answering (is the AI worker running?): type it for now.", null);
+    return undefined;
+  }, { every: askEvery, giveUpMs, gone: cancelled });
+  if (text === "gone") return null;
+  if (text === "late") throw new NotReadYet("The speech reader is not answering (is the AI worker running?): type it for now.", null);
+  return text.got;
 }
 
 /**

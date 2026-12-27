@@ -13,6 +13,11 @@ func TestBolaKnowsWhenItIsAskedToFindCandidates(t *testing.T) {
 		asks, _ := AsksToFind(q)
 		assert.True(t, asks, q)
 	}
+	for _, q := range []string{"Which old candidates are there for the Driver job?", "Who can I call again for the Driver role?", "anyone ready to move, for Driver?"} { // 1.278.0
+		asks, outright := AsksToFind(q)
+		assert.True(t, asks, q)
+		assert.False(t, outright, "%s: only with a job named", q)
+	}
 	for _, q := range []string{"What should I do today?", "Where is Candidate 2 at?", "Who should I call first?", "Finder fee for Northwind?"} {
 		asks, _ := AsksToFind(q)
 		assert.False(t, asks, q)
@@ -105,4 +110,39 @@ func TestClientsOnlyJobNeedsAJobAskedAbout(t *testing.T) {
 	assert.Equal(t, "jo_1", ClientsOnlyJob("find more for the Northwind Trading Sdn Bhd job", jobs))
 	assert.Equal(t, "", JobTitled("find more for the Northwind Trading Sdn Bhd job", jobs), "a title only")
 	assert.Equal(t, "jo_1", JobTitled("find more for the finance manager job", jobs))
+}
+
+// Those worth a call again (1.278.0) are said to be, with since when and
+// when anybody was last in touch, never where they work; more of them than
+// the list shows come after it.
+func TestBolaSaysWhoIsWorthACallAgain(t *testing.T) {
+	called := deskNow.AddDate(-1, 0, 0)
+	f := &Found{Asked: true, JobID: "jo_1", JobTitle: "Finance Manager", Company: "Northwind", Names: map[string]string{"can_a": "Farah Aziz"},
+		Candidates: []FoundCandidate{{ID: "can_a", Title: "Finance Manager", Strength: "strong", Again: &AgainFound{Since: "2021-03", LastContact: &called}}, {ID: "can_b", Title: "Accountant"}},
+		Again:      []FoundCandidate{{ID: "can_c", Title: "Finance Lead", Strength: "good", Again: &AgainFound{Looking: true}}},
+	}
+	sections, labels := DeskSections(Desk{Found: f, Names: f.Names}, nil, deskNow, time.UTC)
+	text := deskWords(sections)
+	assert.Equal(t, Labels{"can_a", "can_b", "can_c"}, labels)
+	assert.Contains(t, text, "- Candidate 1: Finance Manager; strong match by meaning; worth a call again (in the same role since 2021-03, last contact Wed 17 Dec 2025)")
+	assert.Contains(t, text, "- Candidate 2: Accountant\n")
+	assert.Contains(t, text, "Also a fit, further down the job's best matches, and worth a call again:\n- Candidate 3: Finance Lead; good match by meaning; worth a call again (marked Looking out, no contact recorded)")
+	assert.Contains(t, text, "Suggest these when asked who to call again")
+
+	// Those of the list after the first ten come before those further down, five at most.
+	f = &Found{Asked: true, JobID: "jo_1", JobTitle: "Driver"}
+	for i := range 13 {
+		c := FoundCandidate{ID: string(rune('a' + i)), Title: "Driver"}
+		if i > 10 {
+			c.Again = &AgainFound{Since: "2020"}
+		}
+		f.Candidates = append(f.Candidates, c)
+	}
+	for i := range 6 {
+		f.Again = append(f.Again, FoundCandidate{ID: string(rune('t' + i)), Title: "Driver", Again: &AgainFound{Since: "2020"}})
+	}
+	assert.Equal(t, []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "l", "m", "t", "u", "v"}, foundIDs(f))
+
+	sections, _ = DeskSections(Desk{Found: &Found{Asked: true, JobID: "jo", JobTitle: "Driver", Candidates: []FoundCandidate{{ID: "can_a"}}}}, nil, deskNow, time.UTC)
+	assert.NotContains(t, deskWords(sections), "call again", "nobody is: nothing is said of it")
 }

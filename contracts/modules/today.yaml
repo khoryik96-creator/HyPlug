@@ -154,7 +154,7 @@ components:
     TodayKind:
       type: string
       enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet,
-        mention, task, feedback_due, automation_approval, lead_follow_up, possible_match]
+        mention, task, feedback_due, automation_approval, lead_follow_up, possible_match, call_again]
       description: >
         Only your own work, of what you may see (1.196.4).
         offer_ends: an offer still open, sent or not, to be answered by today, tomorrow or in 2 days, on a job you own or that
@@ -179,7 +179,10 @@ components:
         Leads › Today lists everyone's) (leads:read);
         possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match
         by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0;
-        pipeline:read, candidates:read and documents:read).
+        pipeline:read, candidates:read and documents:read);
+        call_again: people HyPlug already had who fit an open job you own and are worth a call again (see a
+        possible candidate's again), found so in the last 14 days, one row per job and at most 3 jobs at a time (1.278.0;
+        as possible_match, with notes:read and emails:read).
     TodayCategory:
       type: string
       enum: [candidates, clients, approvals, tasks]

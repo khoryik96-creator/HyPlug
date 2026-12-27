@@ -28,10 +28,12 @@ type ReferenceFromFile struct {
 	SaveKey                        string // names it for every try at saving it (save_once.go)
 }
 
-// Longest referee name or role, and note, in characters.
+// Longest referee name or role, note, and the note with the referee's line
+// over it (shorter than a reference check typed in: MaxBody), in characters.
 const (
 	maxReferee       = 200
 	maxReferenceNote = 10000
+	maxReferenceBody = 10000
 )
 
 // ReferenceFileBody is a reference check note's words for a file: who the
@@ -67,12 +69,12 @@ func ReferenceFileBody(in ReferenceFromFile) (string, apperr.FieldErrors) {
 		return "Reference check from the file the referee sent.", errs
 	}
 	body := strings.Join(lines, "\n\n")
-	// The note is kept with the referee's line above it: together they fit a
-	// reference check note, refused here (on the note, before any file is
-	// stored) rather than as the note's body once the file is kept.
-	if n := utf8.RuneCountInString(body); n > MaxBody(KindReference) && len(errs) == 0 {
+	// The note is kept with the referee's line above it: too long together is
+	// refused here (on the note, before any file is stored) rather than as the
+	// note's body once the file is kept.
+	if n := utf8.RuneCountInString(body); n > maxReferenceBody && len(errs) == 0 {
 		errs.Add("note", fmt.Sprintf("is too long with the referee's name and role (at most %d characters in all; shorten it by %d)",
-			MaxBody(KindReference), n-MaxBody(KindReference)))
+			maxReferenceBody, n-maxReferenceBody))
 	}
 	return body, errs
 }

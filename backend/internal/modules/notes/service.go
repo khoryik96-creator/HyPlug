@@ -46,6 +46,10 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Draft, trans
 		return Note{}, NoTranscript()
 	}
 	in.savePrint = printOf(in, transcript)
+	call := Draft{SubjectType: in.SubjectType, SubjectID: in.SubjectID, Kind: KindTranscript, Body: transcript, forSummary: s.callForSummary(transcript)}
+	if in.Kind == KindTranscript { // the note is the call
+		in.forSummary = s.callForSummary(in.Body)
+	}
 	var out Note
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		saved, err := s.savedAlready(ctx, tx, in)
@@ -59,7 +63,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Draft, trans
 		if out, err = s.createIn(ctx, tx, p, in); err != nil || transcript == "" {
 			return err
 		}
-		_, err = s.createIn(ctx, tx, p, Draft{SubjectType: in.SubjectType, SubjectID: in.SubjectID, Kind: KindTranscript, Body: transcript})
+		_, err = s.createIn(ctx, tx, p, call)
 		return err
 	})
 	return out, err
@@ -124,7 +128,7 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 		return Note{}, err
 	}
 	if d.Kind == KindTranscript { // a full call is summarised by the AI, when there is one
-		sum, err := s.summarizeNew(ctx, tx, n)
+		sum, err := s.summarizeNew(ctx, tx, n, d.forSummary)
 		if err != nil {
 			return Note{}, err
 		}

@@ -144,10 +144,13 @@ def asked_with(kind: str, said: str) -> DictationSortJob:
     return DictationSortJob.model_validate({"sortId": SORT, "text": said, "kind": kind, "sections": sections})
 
 
-def sort(kind: str, *ways: Way, meaning: object = None) -> tuple[DictationSortedJob, StandIn]:
+def sort(
+    kind: str, *ways: Way, meaning: object = None, within: float | None = None
+) -> tuple[DictationSortedJob, StandIn]:
     said, boxes = CASES[kind]
     ai = StandIn(reply(boxes), ways)
-    return answer(dictation_sort.run(asked_with(kind, said), deps(ai, meaning))), ai
+    its = replace(deps(ai, meaning), within=within)
+    return answer(dictation_sort.run(asked_with(kind, said), its)), ai
 
 
 def boxes_of(got: DictationSortedJob) -> dict[str, str]:
@@ -257,14 +260,16 @@ def test_the_better_of_two_answers(
 
 
 @pytest.mark.parametrize(
-    ("kind", "seconds", "asks"), [("call", 55, 2), ("call", 65, 1), ("note", 25, 2), ("note", 35, 1)]
+    ("kind", "within", "seconds", "asks"),
+    [("call", 300, 145, 2), ("call", 300, 155, 1), ("note", 150, 70, 2), ("note", 150, 80, 1)],
 )
-def test_the_ai_is_asked_again_only_while_the_page_still_waits(
-    monkeypatch: pytest.MonkeyPatch, kind: str, seconds: float, asks: int
+def test_the_ai_is_asked_again_while_half_of_its_time_is_left(
+    monkeypatch: pytest.MonkeyPatch, kind: str, within: float, seconds: float, asks: int
 ) -> None:
+    """A minute of it may have gone by before a busy provider took the first question."""
     clock = iter([100.0, 100.0 + seconds])
     monkeypatch.setattr(dictation_sort, "time", SimpleNamespace(monotonic=lambda: next(clock)))
-    got, ai = sort(kind, counted, copied)
+    got, ai = sort(kind, counted, copied, within=within)
     assert len(ai.asked) == asks
     assert got.error == (None if asks == 2 else dictation_sort.LOST), (
         "never the wrong figures for lack of time"

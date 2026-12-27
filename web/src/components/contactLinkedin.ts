@@ -9,7 +9,8 @@ import { companyNumber, newStarting } from "./companyNumber";
 import { companyPage } from "./linkedinCompany";
 
 export interface Role { company_url: string; company_name: string; title: string; since: string }
-export interface ProfileRead { url: string; name: string; roles: Role[] }
+/** roles_unread: a role they hold now is on LinkedIn, and the companion could not read it for sure (1.27.0). */
+export interface ProfileRead { url: string; name: string; roles: Role[]; roles_unread?: boolean }
 
 /** Their LinkedIn profile as the companion opens it, or "" if it is not one. */
 export function profilePage(raw: string): string {

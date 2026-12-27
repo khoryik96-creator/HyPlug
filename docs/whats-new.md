@@ -19,6 +19,30 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.279.0
+
+- Bola has a new look: light pulses inside the ball, and a trail to match follows it. Pick yours in Settings › Bola: Northern lights (the one you start with), Silk light, Liquid colour, Pearl, or Classic, the ball from before. Only yours changes, never a colleague's.
+- The one you pick flies once round the page to show its trail. To see it again, throw the ball, or ask Bola “how do I…”.
+
+## 1.278.0
+
+- Old candidates for new jobs: a job's Possible candidates has a tab Worth a call again, with people you already know (JobAdder's too) who fit it, are 2 years or more in the same role or marked Looking out, and nobody was in touch with for 6 months. It uses no AI allowance.
+- For the jobs you own, they come up on your Today list and from Bola, a few at a time. Or ask Bola: "who is worth a call again for" and the job's title. Each row says when their CV is from: ask for a new one if it is old.
+
+## 1.277.0
+
+- LinkedIn reading now holds when LinkedIn redesigns a page: names, titles and companies are also found by what a redesign does not change (the links, the page's own title, the words you see). What it cannot tell for sure it leaves out.
+- Update the companion to 1.27.0 to get this. A page that used to end in an error after 20 seconds is now often read in about 6. Adding a contact says when LinkedIn shows a current role HyPlug could not read, instead of "no current role".
+
+## 1.276.0
+
+- When many calls end at the same time, nobody's notes wait behind a colleague's any more: the AI starts on each call at once, and so it does on its summary, on Bola's answers and on the emails it writes for you.
+- If HyPlug updates while your call is being sorted, or while a note or email you said aloud is being tidied, it now finishes by itself and you stay signed in. Longer notes can be saved too: a screening call's may hold 30,000 characters (10,000 before).
+
+## 1.275.2
+
+- Behind the scenes: HyPlug's updates no longer fail when GitHub is busy while the fonts for candidates' CVs are fetched. Nothing changes on your screens.
+
 ## 1.275.1
 
 - Possible candidates: the reasons beside a ~ score are right more often. Excel is no longer seen in “excellent”, IT audit in any audit, nor .NET in “net profit”. HTML/CSS, payable/receivable and certified (for certification) are now recognised, and “SAP or Oracle” takes only one of them.
@@ -93,6 +117,7 @@ number is not the top one here.
 
 - Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A, a third time for newest first). Both are remembered.
 - Rejecting or withdrawing a candidate in a job's pipeline no longer needs a reason: pick one only when you want to.
+
 ## 1.264.0
 
 - When LinkedIn changes a page and the companion can no longer read it, HyPlug finds a fix by itself, tries it with your team's companions and keeps it only if reads work again. Owners and admins are told in the bell, can press Undo, and choose how far it goes in Settings › LinkedIn companion.

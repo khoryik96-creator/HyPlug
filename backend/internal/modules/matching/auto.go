@@ -34,6 +34,7 @@ type Suggestion struct {
 	Expected   *float64         // the score the AI would likely give them, 0 to 100 (nil: read by the AI, or nothing learned to go by)
 	Reasons    []string         // why that score: what speaks for them,
 	Gaps       []string         // ... and what against
+	Again      *CallAgain       // worth a call again, and why (nil: not, or the user may not read notes and emails)
 	pushed     float64          // what the guard left their place counting for (0: not pushed down)
 }
 

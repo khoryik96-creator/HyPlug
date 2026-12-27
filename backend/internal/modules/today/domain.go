@@ -30,6 +30,7 @@ const (
 	KindAutomation     = "automation_approval"
 	KindLeadFollowUp   = "lead_follow_up"
 	KindPossibleMatch  = "possible_match"
+	KindCallAgain      = "call_again"
 )
 
 // labels are the kinds' tags, on the list and in the Archive (a task's can
@@ -38,7 +39,7 @@ var labels = map[string]string{
 	KindOfferEnds: "Offer ends", KindClientAnswer: "Client answered", KindNewApplicant: "New applicant", KindInterview: "Interview",
 	KindOfferApproval: "To approve", KindClientQuiet: "Client quiet", KindNoFeedback: "No feedback", KindInterviewQuiet: "No feedback",
 	KindMention: "You were mentioned", KindTask: "Task", KindFeedbackDue: "Your feedback", KindAutomation: "To approve",
-	KindLeadFollowUp: "Follow up", KindPossibleMatch: "Possible match",
+	KindLeadFollowUp: "Follow up", KindPossibleMatch: "Possible match", KindCallAgain: "Worth a call",
 }
 
 // The filters.
@@ -67,6 +68,7 @@ const (
 	AnswerDays     = 7  // the client's answers of the last 7 days
 	MentionDays    = 7
 	MatchDays      = 7  // who Bola found for the user's jobs in the last 7 days
+	CallAgainJobs  = 3  // people worth a call again: for at most 3 jobs at a time (the next once one is done)
 	LinkQuietDays  = 3  // a client opened a link 3 or more days ago and has not answered
 	SubmittedDays  = 7  // at Submitted 7 or more days with no answer
 	InterviewDays  = 2  // an interview 2 or more days ago with no feedback
@@ -122,7 +124,7 @@ var tier = map[string]struct {
 	KindOfferEnds: {1, true}, KindClientAnswer: {2, false}, KindNewApplicant: {3, false}, KindInterview: {4, true},
 	KindOfferApproval: {5, true}, KindClientQuiet: {6, true}, KindNoFeedback: {7, true}, KindInterviewQuiet: {8, true},
 	KindFeedbackDue: {9, true}, KindMention: {10, false}, KindTask: {11, true}, KindAutomation: {12, true},
-	KindLeadFollowUp: {13, true}, KindPossibleMatch: {14, false},
+	KindLeadFollowUp: {13, true}, KindPossibleMatch: {14, false}, KindCallAgain: {15, false},
 }
 
 // later rows (an interview after today, a task due after today) come after all the rest.
@@ -131,8 +133,9 @@ const laterRank = 20
 // Rank sorts rows best first: the kinds in their order (an offer about to
 // lapse, the client's answers, new applicants, today's interviews, offers
 // to approve, what has gone quiet, feedback owed, mentions, tasks due,
-// emails to approve, lead follow-ups, who Bola found for a job), then what is not due
-// today (interviews and tasks on later days, soonest first).
+// emails to approve, lead follow-ups, who Bola found for a job, who is worth
+// a call again for one), then what is not due today (interviews and tasks on
+// later days, soonest first).
 func Rank(items []Item, today time.Time, loc *time.Location) {
 	end := today.AddDate(0, 0, 1)
 	rank := func(it Item) int {
@@ -329,3 +332,6 @@ func plain(s string) Text  { return Text{Text: s} }
 
 func candidateHref(id string) string { return "#/candidates/" + id }
 func jobHref(id string) string       { return "#/jobs/" + id }
+
+// callAgainHref opens the job on who is worth a call again for it.
+func callAgainHref(id string) string { return jobHref(id) + "?show=call-again" }

@@ -111,6 +111,7 @@ type rankedList struct {
 	reasons  map[string][]string
 	gaps     map[string][]string
 	key      []string
+	further  []MeaningMatch // the next best by meaning, whom the list leaves out (who is worth a call again, again.go)
 }
 
 // order is how possible candidates are put in order.
@@ -133,8 +134,11 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 		}
 	}
 	reach := limit
-	if inUse {
+	switch {
+	case inUse:
 		reach = 0 // everyone compared
+	case s.deps.Past != nil:
+		reach = max(limit, againReach) // those beyond limit are only looked at for who is worth a call again
 	}
 	if out.hits, err = s.deps.CVs.SearchCVs(ctx, tx, SearchTerms(j), exclude, limit); err != nil {
 		return out, err
@@ -143,6 +147,9 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 		if out.found, err = s.deps.Meaning.ForJob(ctx, tx, p, j.Title, JobMeaningText(j), exclude, out.hits, reach); err != nil {
 			return out, err
 		}
+	}
+	if reach > limit && len(out.found.Matches) > limit {
+		out.found.Matches, out.further = out.found.Matches[:limit], out.found.Matches[limit:]
 	}
 	inUse = inUse && learned.Space == out.found.Space // else compared with another model, or not yet: the rules' order
 	among := suggestionOrder(out.found, out.hits)

@@ -2,6 +2,7 @@
 // pipeline, interviews, offers, placements and invoices. Summarised from
 // docs/features.md; keep them short and in the words the screens use.
 import type { HelpTopic } from "./help";
+import { CALL_AGAIN_HELP } from "./topicsCallAgain";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
 import { PROFILE_HELP } from "./topicsProfile";
@@ -172,7 +173,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "jobs-pipeline",
     title: "Jobs and the pipeline",
     summary: "Add a job (from the client's JD), move candidates through the stages, and advertise it.",
-    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad advert client link send share cv blind hide name",
+    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad advert client link send share cv blind hide name call again old past previous ready to move revive reconnect",
     needs: ["jobs:read"],
     links: [{ label: "Jobs", href: "#/jobs" }, { label: "Pipeline stages", href: "#/settings/stages" }],
     sections: [
@@ -210,6 +211,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "On the job's Job ads, one link opens the job's own ad on your careers page and the globe opens the whole page; Jobs has a Careers page button too.",
         ],
       },
+      CALL_AGAIN_HELP, // last, so the parts before keep their numbers
     ],
   },
   {

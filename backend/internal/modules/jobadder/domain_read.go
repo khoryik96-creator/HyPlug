@@ -287,7 +287,10 @@ func FileKind(listed json.RawMessage) *string {
 	return text(object(o["type"]), "name")
 }
 
-// maxLiveNote is the most a HyPlug note holds (a general note's 10,000).
+// maxLiveNote is the longest HyPlug note an archive note becomes; a longer
+// one goes into several. It stays 10,000 though a note may hold 30,000 (for
+// long calls), so that all of an archive is cut alike: people brought in
+// from now on like those before them.
 const maxLiveNote = 10000
 
 // The most of a note's type, author and subject its HyPlug notes repeat at

@@ -2,7 +2,8 @@ package identity
 
 // Each person's own settings, such as the columns of their candidate list,
 // whether they hid the dashboard's getting-started checklist, the newest
-// version whose What's new they have seen and how they last formatted a CV.
+// version whose What's new they have seen, how they last formatted a CV and
+// how Bola looks for them.
 // The database lets a person see and change only their own.
 
 import (
@@ -141,6 +142,15 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 				changes["cvFormat"] = in.CvFormat
 			}
 		}
+		if in.BolaLook != nil {
+			changed, err := q.SetBolaLook(ctx, string(*in.BolaLook))
+			if err != nil {
+				return err
+			}
+			if changed > 0 { // the look they have already is not audited as a change
+				changes["bolaLook"] = *in.BolaLook
+			}
+		}
 		row, err := q.GetPreferences(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -170,6 +180,11 @@ func preferencesOf(row store.GetPreferencesRow) api.Preferences {
 	out.GuideDismissed = &dismissed
 	out.WhatsNewSeen = row.WhatsNewSeen
 	out.CvFormat = cvFormatOf(row.CvFormat)
+	if row.BolaLook != nil {
+		if look := api.BolaLook(*row.BolaLook); look.Valid() { // a look since retired reads as none chosen
+			out.BolaLook = &look
+		}
+	}
 	if row.CandidateColumns != nil {
 		cols := make([]api.CandidateColumn, 0, len(row.CandidateColumns))
 		for _, c := range row.CandidateColumns {

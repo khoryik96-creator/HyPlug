@@ -1,15 +1,37 @@
 import { type RefObject, useEffect, useImperativeHandle, useRef } from "react";
 
 import type { Vec } from "../bolaThrow";
-import { drift, type Sparkle, sparkles } from "./flight";
+import { BolaTrail } from "../look/BolaTrail";
+import { type DrawnLook, useShownLook } from "../look/looks";
+import type { Trail } from "../look/trailSky";
+import { drift, GUIDE_BALL, type Sparkle, sparkles } from "./flight";
 
-/** Lets sparkles go at a spot: a few as the ball flies, a burst when it opens something. */
-export type Sky = { sparkle: (at: Vec, n: number, burst?: boolean) => void };
+/** Lets sparkles go at a spot: a few as the ball flies, a burst when it opens something (from: off the edge of a larger ball, its radius). */
+export type Sky = {
+  sparkle: (at: Vec, n: number, burst?: boolean, from?: number) => void;
+  /** Whether it can be seen from the first move on (left out: always). */ ready?: () => boolean;
+};
 
 const MOST = 260; // sparkles at once: a long flight on a slow computer stays smooth
 
-/** The sparkles Bola leaves behind, drawn over the page; nothing in it can be pressed. */
+/** What Bola leaves behind as it flies: the trail of its look (1.279.0), or the classic ball's sparkles. */
 export function GuideSky({ skyRef }: { skyRef: RefObject<Sky | null> }) {
+  const look = useShownLook();
+  return look === undefined || look === "classic" ? <Sparkles skyRef={skyRef} /> : <LookTrail skyRef={skyRef} look={look} />;
+}
+
+function LookTrail({ skyRef, look }: { skyRef: RefObject<Sky | null>; look: DrawnLook }) {
+  const trail = useRef<Trail>(null);
+  useEffect(() => { trail.current?.warm(); }, [look]); // the ball is about to fly
+  useImperativeHandle(skyRef, () => ({
+    sparkle: (at, n, burst, from) => { if (burst) trail.current?.press(at, Math.ceil(n * 0.7), from); else trail.current?.to({ x: at.x, y: at.y }); },
+    ready: () => trail.current?.warm() ?? true,
+  }), []);
+  return <BolaTrail look={look} r={GUIDE_BALL / 2} trailRef={trail} />;
+}
+
+/** The sparkles, drawn over the page; nothing in it can be pressed. */
+function Sparkles({ skyRef }: { skyRef: RefObject<Sky | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const all = useRef<Sparkle[]>([]);
   const wake = useRef<() => void>(() => undefined);

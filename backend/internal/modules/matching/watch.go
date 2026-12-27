@@ -172,12 +172,14 @@ func (s *Service) watchJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	if err := s.autoCheckJob(ctx, tx, d); err != nil {
 		return err
 	}
+	var known []string // there all along
 	if found := Alertable(possible.Items); len(found) > 0 {
 		arrived, err := s.watcher.Arrived(ctx, tx, found)
 		if err != nil {
 			return err
 		}
-		fresh, known := NewSince(found, arrived, d.since)
+		var fresh []string
+		fresh, known = NewSince(found, arrived, d.since)
 		for _, batch := range []struct {
 			ids      []string
 			baseline bool
@@ -188,6 +190,11 @@ func (s *Service) watchJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 			if _, err := q.AddMatchAlerts(ctx, store.AddMatchAlertsParams{JobID: d.id, CandidateIds: batch.ids, Baseline: batch.baseline}); err != nil {
 				return err
 			}
+		}
+	}
+	if d.open { // on hold: nobody to call for now
+		if err := s.noteCallAgain(ctx, tx, d.id, known, possible); err != nil {
+			return err
 		}
 	}
 	return q.MarkWatched(ctx, store.MarkWatchedParams{JobID: d.id, Baselined: true})
@@ -246,8 +253,7 @@ func Alertable(items []Suggestion) []string {
 		if it.TurnedDown != nil {
 			continue
 		}
-		byMeaning := it.Scope == nil && !farOff(it) && it.Why != nil &&
-			(it.Why.Strength == api.MeaningWhyStrengthStrong || it.Why.Strength == api.MeaningWhyStrengthGood)
+		byMeaning := it.Scope == nil && !farOff(it) && it.Why != nil && goodFit(*it.Why)
 		byAI := it.Scope != nil && it.Scope.Fit >= StrongFit
 		if byMeaning || byAI {
 			out = append(out, it.CandidateID)

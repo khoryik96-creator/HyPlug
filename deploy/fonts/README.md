@@ -24,7 +24,9 @@ lists what it checks.
   Google Fonts families at one pinned commit (the Google Docs and Canva fonts,
   the script fonts CVs put names in, and look-alikes such as EB Garamond for
   Garamond, Gelasio for Georgia and Fira Sans for Trebuchet MS), and
-  Microsoft's Selawik for Segoe UI. Each file is checked against its SHA-256.
+  Microsoft's Selawik for Segoe UI. Google's come with git in one request (one
+  by one, GitHub refuses some of 445 downloads); each file is checked against
+  its SHA-256.
   Variable fonts are cut into static ones (Light to Bold, and the italics):
   LibreOffice puts a variable font into a PDF as outlines under the wrong name,
   and fontconfig cannot find a weight by name ("Raleway Light") in one. They
@@ -88,7 +90,7 @@ in it. `python3 -m unittest discover -s .github/scripts/tests
 ## On a development machine (Ubuntu)
 
 ```sh
-sudo apt-get install fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
+sudo apt-get install git fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
   fonts-liberation-sans-narrow fonts-urw-base35 fonts-dejavu-core fonts-open-sans \
   fonts-lato fonts-roboto-slab fonts-adf-gillius fonts-font-awesome fonts-noto-color-emoji \
   fonts-wqy-microhei fonts-hosny-amiri fonts-tlwg-loma-ttf fonts-lohit-taml fonts-lohit-deva \

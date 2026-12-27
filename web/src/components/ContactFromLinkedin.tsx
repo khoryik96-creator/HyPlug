@@ -109,7 +109,9 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
         <div className="linkedin-read" role="status">
           {role
             ? <span>LinkedIn: <strong>{role.title || "a role"}</strong> at <strong>{role.company_name}</strong> since {linkedinDates(role.since)}</span>
-            : <span className="muted">LinkedIn shows no current role.</span>}
+            : read.roles_unread
+              ? <span className="warning">LinkedIn shows a current role, but HyPlug could not read it for sure: look at their Experience and type it in.</span>
+              : <span className="muted">LinkedIn shows no current role.</span>}
           {update && role?.title && <span className="muted small">{kept ? "The job title you typed meanwhile stays." : "Job title updated from LinkedIn: Save to keep it."}</span>}
           {elsewhere && <span className="warning small">Not at {company.name} on LinkedIn now: check before adding them here.</span>}
           {matches && !company && (matches.length > 0

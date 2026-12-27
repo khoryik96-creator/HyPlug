@@ -155,7 +155,7 @@ func sees(p authz.Principal, kind string) bool {
 		return p.Can(api.PermissionAutomationsApprove)
 	case KindLeadFollowUp:
 		return p.Can(api.PermissionLeadsRead)
-	case KindPossibleMatch:
+	case KindPossibleMatch, KindCallAgain:
 		return p.Can(api.PermissionCandidatesRead)
 	}
 	return p.Can(api.PermissionPipelineRead) // a new applicant, candidates with no answer

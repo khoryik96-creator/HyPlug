@@ -278,6 +278,38 @@ func (q *Queries) CVWordRanks(ctx context.Context, arg CVWordRanksParams) ([]CVW
 	return items, nil
 }
 
+const cVsAddedAt = `-- name: CVsAddedAt :many
+SELECT candidate_id, created_at, imported FROM document
+WHERE candidate_id = ANY($1::text[]) AND binned_at IS NULL AND source IN ('original', 'linkedin', 'jobstreet')
+`
+
+type CVsAddedAtRow struct {
+	CandidateID string
+	CreatedAt   time.Time
+	Imported    bool
+}
+
+// When each CV these candidates sent came in, and whether an import brought it (who is worth a call again, 1.278.0).
+func (q *Queries) CVsAddedAt(ctx context.Context, candidateIds []string) ([]CVsAddedAtRow, error) {
+	rows, err := q.db.Query(ctx, cVsAddedAt, candidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CVsAddedAtRow
+	for rows.Next() {
+		var i CVsAddedAtRow
+		if err := rows.Scan(&i.CandidateID, &i.CreatedAt, &i.Imported); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cVsForClient = `-- name: CVsForClient :many
 SELECT id, source, file_name, content_type, status, pdf_status, is_main, created_at,
   coalesce(extracted_text, '')::text AS extracted_text, (extraction_warnings <> '{}')::boolean AS read_in_part, storage_key

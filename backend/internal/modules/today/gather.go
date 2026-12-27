@@ -190,6 +190,14 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 			jobs.add(m.JobID)
 		}
 	}
+	if p.Can(api.PermissionCandidatesRead) && p.Can(api.PermissionDocumentsRead) && o.wants(KindCallAgain) {
+		if in.CallAgain, err = s.src.CallAgain(ctx, tx, p); err != nil {
+			return err
+		}
+		for _, m := range in.CallAgain {
+			jobs.add(m.JobID)
+		}
+	}
 	return nil
 }
 

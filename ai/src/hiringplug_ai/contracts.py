@@ -6218,6 +6218,14 @@ class MyPhone(BaseModel):
     ]
 
 
+class BolaLook(StrEnum):
+    lights = "lights"
+    silk = "silk"
+    liquid = "liquid"
+    pearl = "pearl"
+    classic = "classic"
+
+
 class CvFormatSummaryLength(StrEnum):
     short = "short"
     normal = "normal"
@@ -9918,6 +9926,26 @@ class MatchJobResult(BaseModel):
     consentWithdrawn: Annotated[int, Field(description="Candidates who withdrew consent (left out).")]
 
 
+class CallAgain(BaseModel):
+    company: Annotated[str | None, Field(description="Where they work now, as their work history has it.")]
+    since: Annotated[
+        str | None, Field(description="When their present role began: a year (2021) or a month (2021-03).")
+    ]
+    looking: Annotated[bool, Field(description="They are marked Looking out.")]
+    lastContactAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="The last note, call, meeting or email with them that you may read (null: none recorded)."
+        ),
+    ]
+    cvFrom: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When their newest CV came in: what is known of their work may be as old (null: no CV, or its date is not known)."
+        ),
+    ]
+
+
 class ScopeResult(BaseModel):
     fit: Annotated[int, Field(ge=0, le=100)]
     verdict: TalentVerdict
@@ -10497,7 +10525,7 @@ class NoteUpdate(BaseModel):
     body: Annotated[
         str | None,
         Field(
-            description="What it says now (at most 10,000 characters; a call note 100,000). Absent: unchanged.",
+            description="What it says now (at most 30,000 characters; a call note 100,000). Absent: unchanged.",
             max_length=100000,
             min_length=1,
         ),
@@ -10566,7 +10594,7 @@ class NoteCreate(BaseModel):
     body: Annotated[
         str,
         Field(
-            description="At most 10,000 characters; a call note 100,000 (a call recorded into it).",
+            description="At most 30,000 characters; a call note 100,000 (a call recorded into it).",
             max_length=100000,
             min_length=1,
         ),
@@ -13031,6 +13059,7 @@ class TodayKind(StrEnum):
     automation_approval = "automation_approval"
     lead_follow_up = "lead_follow_up"
     possible_match = "possible_match"
+    call_again = "call_again"
 
 
 class TodayCategory(StrEnum):
@@ -13979,7 +14008,7 @@ class ScreeningCallInput(BaseModel):
         str | None,
         Field(
             description="What was said; empty for no note. An update call with none leaves a note naming what was updated (the notice period, the salary) or, when that is nothing, that the whole call is kept (transcript); with none of these it is refused.",
-            max_length=10000,
+            max_length=30000,
         ),
     ] = None
     sensitive: Annotated[
@@ -16397,6 +16426,12 @@ class MatchSuggestion(BaseModel):
             description='Why they were pushed down the list, with no AI: their level (read from their current title) is two or more away from the job\'s, or their job function clearly differs, e.g. "Far more senior: Managing Director for a SAP FICO Business Analyst role" (null when neither).\n'
         ),
     ] = None
+    again: Annotated[
+        CallAgain | None,
+        Field(
+            description="Why they are worth a call again (1.278.0): they fit the job (a strong or good match by meaning, or a strong fit by the AI's check; this client never turned them down), nobody has been in touch with them for 6 months, and they have been in the same role for 2 years or more, or are marked Looking out. Never someone placed or not looking, nor someone who works for this client. Null when not, or when you may not read notes and emails.\n"
+        ),
+    ] = None
 
 
 class MatchAutoCheck(BaseModel):
@@ -17853,6 +17888,7 @@ class Preferences(BaseModel):
         ),
     ] = None
     cvFormat: CvFormatChoices | None = None
+    bolaLook: BolaLook | None = None
 
 
 class Session(BaseModel):
@@ -18057,6 +18093,13 @@ class MarketPool(BaseModel):
 
 class MatchSuggestionList(BaseModel):
     items: list[MatchSuggestion]
+    callAgain: Annotated[
+        list[MatchSuggestion] | None,
+        Field(
+            description="Beyond items: more people who fit and are worth a call again (each has again), those the job's owner was told of on their Today list first, then the best matches (1.278.0; left out when there are none).\n",
+            max_length=20,
+        ),
+    ] = None
     dismissed: Annotated[
         list[DismissedCandidate],
         Field(

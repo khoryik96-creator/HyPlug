@@ -1246,8 +1246,8 @@ API (`/v1/assistant/answers` with a candidate or a job) is as it was.
   older one is saved: 1.261.10), ChatGPT through the Responses API, Qwen through Model
   Studio's OpenAI-compatible chat API (the international endpoint in
   Singapore, thinking off; keys from its international console); a request is sent again
-  only on 429/529 (the provider did no work), never after an error that might
-  have billed. The server's own provider (`HP_AI_PROVIDER`,
+  only when the provider did no work (429, 503, 529, or no connection), never
+  after an error that might have billed. The server's own provider (`HP_AI_PROVIDER`,
   `HP_AI_PROVIDER_URL`, `HP_AI_PROVIDER_KEY`, `HP_AI_MODEL`: any
   OpenAI-compatible chat API, e.g. a host running DeepSeek's open model in a
   region you choose) serves companies that chose none. Data location matters
@@ -1421,6 +1421,28 @@ does, and while the chat is open the chat stands in for the ball (it is back
 where it rested when the chat closes or folds down). Dropped back on the top
 bar, or coming to rest over it, it goes home. With reduced motion set on the
 computer it does not fly: it rests where it is let go.
+**Each person picks how the ball looks** (1.279.0, the owner: "something like
+siri with like aurora inside the ball", "the trail needs complementary designs
+too", "it should be personal"): in **Settings › Bola**, under My settings, for
+everyone who has Bola. **Northern lights** (the one everyone starts with,
+`START_LOOK`), **Silk light**, **Liquid colour**, **Pearl**, or **Classic**,
+the ball of before. In the four new ones the light pulses, as if the ball
+breathed: it surges from the middle and sinks back every 2.4 seconds (the
+owner: "the aurora ought to pulsating inside the ball rather than being
+static"), and quickly while Bola thinks. The look is saved at once with the
+person's own settings (`bolaLook` of `/v1/me/preferences`), so nobody else's
+Bola changes, and every ball on the page takes it: the top bar's, the chat's,
+the ones beside answers, and, as one still picture, the grip on a record. A
+trail to match follows the ball when it is thrown or shows how to do something
+(a curtain of light, silk threads, liquid that melts into drops, a film with
+bubbles; Classic sparkles when it shows how, as before), and one picked in
+Settings flies once round the page to show it. The four are drawn by the
+computer's graphics chip (`web/src/components/bola/look/`: WebGL, no library,
+no picture files), in the background until they are ready; only balls in sight
+are drawn, small ones about 30 times a second and all of them more seldom on a
+busy computer. Where a browser cannot draw them, or the chip stops for good,
+every ball is the Classic one. With reduced motion set each ball is a still
+picture, with no trail and no flight.
 The chat can be **minimised** (1.214.0), with its button or a double-click on
 its top or any empty place in it (1.261.15; one on a message's words picks a
 word, to copy it): it folds into a small bar at the bottom, as a LinkedIn chat does,
@@ -1480,6 +1502,12 @@ still reading a new job by meaning, Bola says the list has word matches only so
 far and to ask again in a minute. An answer built from candidates found is
 hidden, as one from a CV is, from someone who no longer may read CVs. Bola does not search LinkedIn
 Recruiter or Sales Navigator (their terms forbid automated searching).
+Asked who to call again, who is ready to move, for old, past or previous
+candidates, or who to reconnect with or revive, for a job it names (1.278.0),
+it does the same; and whatever the words, it says of each person found whether
+they are **worth a call again** (section 3.6), why, and when anybody last was
+in touch, with up to five more of them from further down the job's best
+matches. Where they work is not said to the AI.
 Bola **tells a recruiter when someone could fit their jobs** (1.218.0): every
 hour the worker checks each company's open and on-hold jobs (those not checked
 in the last hour, 25 a run) for new possible candidates, as each job's owner,
@@ -1496,6 +1524,15 @@ Acquisition Lead · Bluewater Logistics", the first three named, **See them**
 opens the job) for 7 days, leaving out anyone since put on the job, marked not
 for it or who withdrew consent; **Done** hides it until someone new is found.
 Bola reads the row like the rest of the Today list, each person as "Candidate n".
+Of the people there all along, the same hourly check tells who is **worth a
+call again** (1.278.0, section 3.6), for open jobs only: one **Worth a call**
+row per job ("3 people worth a call again for Talent Acquisition Lead ·
+Bluewater Logistics", **See them** opens the job on them), after the possible
+matches. Each person is told of once for a job, for 14 days, ten a job at a
+time and three jobs at a time (the next once one is done or put off), so an
+archive of 80,000 people brings a few a week, not hundreds a day. Someone
+contacted since, moved on a job, put on this one, marked not for it or not
+looking leaves the row by themselves.
 Bola **opens records** (1.219.0): "open Dana Lim", "go to Northwind Trading",
 "take me to Arif Rahman's profile", "buka the Senior Auditor job" (typed or
 spoken) are read in the browser and searched as **/find** does, without the
@@ -1514,7 +1551,7 @@ chat folds down to its bar so the record shows.
 Bola **shows how** (1.266.0): "how do I blind a CV?", "where is the audit log?",
 "open the calendar", "show me around" (typed or spoken) are read in the browser
 (`web/src/components/bola/guide/guideAsk.ts`), without the AI. The ball leaves
-its place and flies over the page, sparkles behind it, to each thing in turn;
+its place and flies over the page, its trail behind it, to each thing in turn;
 the rest of the page dims, a few words stand beside it with Next, Back and Stop
 (Escape), and the page underneath keeps working: pressing what is shown goes on
 too. Bola opens pages, tabs, menus and forms by itself; **what sends, saves,
@@ -1540,7 +1577,7 @@ loading is waited for, up to 25 seconds. Someone whose role cannot do it gets no
 to the AI as before. The steps stay in the chat (*Show me again*, *Not this? Ask
 Bola*), and an AI answer to a how-to question has a *Show me* button for its
 Help topic's page. Advice ("how do I convince a candidate…") is never taken for
-a tutorial. With reduced motion set there is no flight and no sparkle, only the
+a tutorial. With reduced motion set there is no flight and no trail, only the
 light and the words. A page that must stay (a call being recorded) asks first.
 Bola **dances** (1.268.0, asked by the owner): "dance", "do a trick" or "turn
 into a disco ball", when that is all the message says (`dance/danceAsk.ts`), and
@@ -1737,10 +1774,10 @@ sections; Go's guards still check every answer. Lessons older than 180 days
 are never used or shown, and are deleted as chats expire. Audit entries
 (`assistant.answer_rated`, `assistant.answer_unrated`,
 `assistant.lesson_approved`, `assistant.lesson_deleted`) say which answer or
-lesson and the rating only, never the words. **Settings › Bola**
-(`assistant.lessons:manage`, owners) lists what Bola learned, newest first,
-exactly as kept, each correction with Approve and each with Delete: a lesson
-deleted is never used again.
+lesson and the rating only, never the words. **Settings › Bola** lists, for
+owners (`assistant.lessons:manage`), what Bola learned, newest first, exactly
+as kept, each correction with Approve and each with Delete: a lesson deleted
+is never used again.
 
 Bola **answers how-to questions** (1.242.0): "how do I add my email
 signature?", "can I export my candidates?", "where do I set the targets?" or
@@ -1804,7 +1841,8 @@ task's day, never its words.
 
 Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
 follow-up due (a task due today or before, or a lead's follow-up due today) or
-a job with possible candidates nobody has looked at, the ball gets a red dot
+a job with possible candidates nobody has looked at, or people worth a call
+again (1.278.0), the ball gets a red dot
 and a small note under it says what ("2 follow-ups due · possible candidates
 for 1 job"), with **Show** to open the chat; the note goes by itself after 15
 seconds, or with ✕. The chat ends with **Needs you now**: those rows (at most
@@ -2095,6 +2133,29 @@ for each of their jobs, with **Score fit** / **Score again**.
   pairs of 100 of the long ones, other kinds of jobs and people, in the AI's
   order (76 without the lists): with them, what a company's AI scores taught
   holds for a kind of job it has not had before.
+- **Worth a call again** (1.278.0, `again.go`, no AI use): old candidates for a
+  new job. A tab of a job's Possible candidates, after the others, with the
+  people the company knows already (those brought in from JobAdder too) who fit
+  the job and may be ready to move: **in the same role for 2 years or more**
+  (by the dates of their work history; a year alone counts from its December)
+  **or marked Looking out**, and **nobody in touch for 6 months**: no note,
+  call, meeting or email, no new CV, and not added, put or moved on a job.
+  Fitting is as for the match alerts: strong or good by meaning, or a strong
+  fit by the AI scope check, level and job function considered. The job's 150
+  best matches are looked through: those on the usual list are marked there,
+  and up to ten from further down show in this tab only (`callAgain`), so the
+  usual list stays as it is. Each row says why: where they work and since
+  when, the last contact (or "no contact recorded") and the month their CV is
+  from, as an old CV may be out of date: when the profile's employer and the
+  work history's differ, since when is not known, and only Looking out counts.
+  Never someone Placed or Not looking, working for the job's client or still
+  where the agency placed them (JobAdder's placements), turned down by the
+  client before, or who withdrew consent. The day an import made somebody is
+  no contact (for those who may not open the JobAdder archive it counts as the
+  day they were added). It takes notes:read and emails:read too: without them
+  nobody is said to be worth a call, as they could not tell who was called.
+  The owner of an open job is told on their Today list and by Bola (section
+  3.5).
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with
@@ -2655,6 +2716,20 @@ for each of their jobs, with **Score fit** / **Score again**.
   companions older than the newest one in use are folded under *From older
   companions*, as updating comes before copying them, but never one with a
   fix in force or waiting to be decided on.
+- **LinkedIn reads hold when LinkedIn redesigns a page** ✅ (1.277.0,
+  companion 1.27.0): every page is also read a second way, by what a redesign
+  does not change: LinkedIn's addresses, the page's title, the words a person
+  sees and which stand together. It steps in about 6 seconds after a page
+  loaded that the companion's own readers find nothing on (they gave up after
+  15 to 20), and gives an answer only when two signs agree on whose page it is.
+  An answer of the companion's own readers goes out unchanged; only when the
+  page clearly names another company, job ad or person is nothing saved, and it
+  says so. A current role it sees but cannot read for sure is told as such, not
+  as no role. Such a read shows as **Coped** in Settings › LinkedIn companion, and HyPlug heals
+  the companion's own reader meanwhile. No AI, no new permission, nothing
+  pressed or opened beyond before. Tried on made-up pages redrawn some 30
+  ways (`extension/linkedin-companion/test/drill`). Not read so: job results
+  LinkedIn numbers without a link, and most of a page not in English.
 - **LinkedIn reads heal by themselves** ✅ (1.264.0, companion 1.26.0): the
   companion finds places on a page in more than one way (**find recipes**:
   "the paragraph saying Industry, then the first paragraph of the part after
@@ -4438,7 +4513,7 @@ sourcers, hiring managers): speak instead of typing.
   noted with what it answers (1.215.1), never the question alone. Every number and amount said in words is hidden from the AI (the
   call notes' sort, kind *note*); without the AI the words stay as said. A
   call note may hold up to 100,000 characters (a whole call the AI could not
-  shorten); other notes 10,000. Counted in Settings › AI usage as *Call notes
+  shorten); other notes 30,000. Counted in Settings › AI usage as *Call notes
   sorted* (`dictations:create`).
 - **Record the call, both sides** (1.66.0, in the same call box): for a call on
   this computer (WhatsApp, Teams, Zoom, Google Meet). **● Record call** asks
@@ -4503,7 +4578,9 @@ sourcers, hiring managers): speak instead of typing.
   is sent again for about three minutes while the server restarts, and once
   more at End if it still was not read (a part the server kept, not read in
   time, is read again from its copy); *could not be written* counts a part
-  only after that, or when the server says it can never be read. The AI
+  only after that, or when the server says it can never be read. What comes
+  after goes on too: a sort, or a note or email said aloud, waits for HyPlug
+  (up to a minute to start) and finishes by itself. The AI
   worker is restarted by an update only when its own code changed: then it is
   stopped on its own first, while HyPlug goes on serving, finishes the parts
   it is reading (a CV being formatted is left and taken up again), and
@@ -5282,6 +5359,7 @@ is set). The same facts never bring a done row back; something new does:
 | A task | it is opened again (Undo, its own page) |
 | Follow up (a lead) | its next follow-up is due |
 | Possible match | Bola finds someone else for the job |
+| Worth a call | someone else is worth a call again for the job |
 | Offer ends | its Answer by day is changed |
 | New applicant | never: one applies once |
 
