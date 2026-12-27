@@ -26,7 +26,7 @@ How to write an entry (newest at the top, one per task):
 - Touches: leads, today, assistant and matching modules; web lead pages (LeadDetail, LeadPeople, LeadInbox, JobLeads), Bola's nudges and chat, EmailComposer, JobForm and JobList (what "Create job" hands over); migration 00374
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
 - State: built, reviewed and its findings fixed; pull request 269 is open, 1.282.0 joined in
-- Next: merged and put on the server once the owner says yes (asked 27 Dec); nothing else is left to build. If you merge something before that: please take a number above 1.283.2 and migration 00375 where you can, so these three need not be joined and checked again
+- Next: merged and put on the server once the owner says yes (asked 27 Dec); nothing else is left to build. If you merge something before that, take the next number above main's as always (migrations never leave a gap, AGENTS.md rule 6): I renumber these three then
 
 ### A PDF page that is stuck being drawn holds up nobody (1.283.1)
 - Who: Claude (account A), session "relaxed-hopper"
