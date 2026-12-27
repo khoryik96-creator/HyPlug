@@ -18,7 +18,7 @@ const merged = (["companies", "contacts"] as const).map((list): WrittenTour => (
 /** Asked of no list ("how do I sort by status?"): the list open now, else Candidates, the first of them. */
 const ANY_LIST = ["column", "columns", "list", "sort"];
 const columns = ([
-  ["candidates", ["candidate", "candidates", "calon"], ["Notice period", "Name"]],
+  ["candidates", ["candidate", "candidates", "calon"], ["Can start", "Name"]],
   ["contacts", ["contact", "contacts", "role", "roles"], ["Role"]],
   ["companies", ["company", "companies", "category", "client", "clients"], ["Category"]],
 ] as const).map(([list, own, headings], i, all): WrittenTour => ({
@@ -27,7 +27,7 @@ const columns = ([
   not: ["job", "jobs", "email", "table", "lead", "leads", "placement", "placements", ...all.flatMap(([, others], k) => (k === i ? [] : [...others]))],
   steps: [
     ...(list === "candidates" ? [tableFirst("Columns are")] : []),
-    { at: { role: "button", name: "Columns" }, say: "Columns: tick what you want to see. Candidates, Contacts and Companies each have it, and remember it." },
+    { at: { role: "button", name: "Columns" }, say: "Columns: tick what you want to see. Drag a name in it, or a heading, to move a column. Candidates, Contacts and Companies each remember theirs." },
     { at: { role: "button", name: headings }, maybe: true, say: "Press a heading to sort by it, and again for the other way round." }],
 }));
 

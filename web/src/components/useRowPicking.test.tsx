@@ -20,7 +20,8 @@ function List() {
       <button type="button">More ▾</button>
       <button type="button" onClick={() => { setChosen(new Set()); }}>Clear</button>
       <table {...picking.tableProps}><tbody>
-        {NAMES.map((n) => <tr key={n} {...picking.rowProps(n)}><td><a href={`#/${n}`}>{n}</a></td><td>{n} details</td></tr>)}
+        {NAMES.map((n) => <tr key={n} {...picking.rowProps(n)}><td><input type="checkbox" aria-label={`Choose ${n}`} {...picking.tickProps(n)} /><a href={`#/${n}`}>{n}</a></td><td>{n} details
+          <details open={n === "Eve"}><summary>Call {n}</summary><div className="menu-list"><a href="#/x">Ring {n}</a></div></details></td></tr>)}
       </tbody></table>
       <output aria-label="Chosen">{[...chosen].sort().join(",")}</output>
     </>
@@ -84,6 +85,33 @@ describe("choosing rows with the usual shortcuts", () => {
     expect(chosen()).toBe("Ben");
     fireEvent.keyDown(screen.getByRole("link", { name: "Ben" }), { key: "Escape" });
     expect(chosen(), "Esc from the list clears").toBe("");
+  });
+
+  it("chooses by a row's initials, with Shift every row from the last one", () => {
+    render(<List />);
+    const tick = (n: string) => screen.getByRole<HTMLInputElement>("checkbox", { name: `Choose ${n}` });
+    fireEvent.click(tick("Aina"));
+    expect(chosen()).toBe("Aina");
+    fireEvent.click(tick("Chris"), { shiftKey: true });
+    expect(chosen()).toBe("Aina,Ben,Chris");
+    expect(tick("Ben").checked).toBe(true);
+    fireEvent.click(cell("Dina"), { shiftKey: true });
+    expect(chosen(), "a click on a row goes on from the initials").toBe("Aina,Ben,Chris,Dina");
+    fireEvent.click(tick("Aina"));
+    expect(chosen()).toBe("Ben,Chris,Dina");
+    fireEvent.keyDown(tick("Ben"), { key: "a", ctrlKey: true });
+    expect(chosen(), "Ctrl+A from the initials too").toBe("Aina,Ben,Chris,Dina,Eve");
+  });
+
+  it("leaves a row's own menu alone: a click on it, its Space and its arrow keys", () => {
+    render(<List />);
+    fireEvent.click(screen.getByText("Call Ben"));
+    fireEvent.click(screen.getByText("Ring Ben"));
+    fireEvent.keyDown(screen.getByText("Call Ben"), { key: " " });
+    const ring = screen.getByText("Ring Eve");
+    ring.focus();
+    expect(fireEvent.keyDown(ring, { key: "ArrowUp", shiftKey: true }), "an open menu's keys are its own").toBe(true);
+    expect(chosen()).toBe("");
   });
 
   it("leaves the name link and copied text alone", () => {

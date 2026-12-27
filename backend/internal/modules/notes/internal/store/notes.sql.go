@@ -507,21 +507,28 @@ func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 }
 
 const lastContactNotes = `-- name: LastContactNotes :many
-SELECT subject_id AS candidate_id, max(created_at)::timestamptz AS at FROM note
-WHERE subject_type = 'candidate' AND subject_id = ANY($1::text[])
-  AND kind IN ('general', 'screening', 'call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting')
-GROUP BY subject_id
+SELECT DISTINCT ON (subject_id) subject_id, kind, created_at AS at FROM note
+WHERE subject_type = $1 AND subject_id = ANY($2::text[])
+  AND kind IN ('general', 'screening', 'call', 'bd_call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting')
+ORDER BY subject_id, created_at DESC, id DESC
 `
 
-type LastContactNotesRow struct {
-	CandidateID string
-	At          time.Time
+type LastContactNotesParams struct {
+	SubjectType string
+	SubjectIds  []string
 }
 
-// When someone was last in touch with each of these candidates, by their notes (who is worth a call again for a job,
-// 1.278.0): the kinds the candidate page's Last contact counts, one copied from JobAdder by its date there.
-func (q *Queries) LastContactNotes(ctx context.Context, candidateIds []string) ([]LastContactNotesRow, error) {
-	rows, err := q.db.Query(ctx, lastContactNotes, candidateIds)
+type LastContactNotesRow struct {
+	SubjectID string
+	Kind      string
+	At        time.Time
+}
+
+// The newest note of being in touch with each of these candidates, contacts or companies (who is worth a call again for a
+// job, 1.278.0; the lists' Last contact, 1.287.0): the kinds the candidate page's Last contact counts, and a business
+// development call; one copied from JobAdder by its date there.
+func (q *Queries) LastContactNotes(ctx context.Context, arg LastContactNotesParams) ([]LastContactNotesRow, error) {
+	rows, err := q.db.Query(ctx, lastContactNotes, arg.SubjectType, arg.SubjectIds)
 	if err != nil {
 		return nil, err
 	}
@@ -529,7 +536,7 @@ func (q *Queries) LastContactNotes(ctx context.Context, candidateIds []string) (
 	var items []LastContactNotesRow
 	for rows.Next() {
 		var i LastContactNotesRow
-		if err := rows.Scan(&i.CandidateID, &i.At); err != nil {
+		if err := rows.Scan(&i.SubjectID, &i.Kind, &i.At); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

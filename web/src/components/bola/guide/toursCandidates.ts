@@ -63,7 +63,7 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
     words: [["folder", "folders"], ["candidate", "candidates", "add", "create", "make", "new", "use", "folder", "share", "put"]], not: ["lead", "leads", "outlook", "mail"],
     steps: [
       tableFirst("Folders are made"),
-      { at: { role: "button", name: "+ New folder" }, say: "New folder makes one. Then drag people onto it, or tick several and add them together." }],
+      { at: { role: "button", name: "+ New folder" }, say: "New folder makes one. Then drag people onto it, or click their rows and press Add to folder." }],
   },
   {
     id: "export", title: "Export a list to Excel", on: "#/candidates", needs: ["candidates:export"],

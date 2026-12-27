@@ -976,6 +976,35 @@ func (q *Queries) JobOrderExists(ctx context.Context, id string) (bool, error) {
 	return exists, err
 }
 
+const jobOrderIDsOfCompanies = `-- name: JobOrderIDsOfCompanies :many
+SELECT id, company_id FROM job_order WHERE company_id = ANY($1::text[])
+`
+
+type JobOrderIDsOfCompaniesRow struct {
+	ID        string
+	CompanyID string
+}
+
+func (q *Queries) JobOrderIDsOfCompanies(ctx context.Context, companyIds []string) ([]JobOrderIDsOfCompaniesRow, error) {
+	rows, err := q.db.Query(ctx, jobOrderIDsOfCompanies, companyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobOrderIDsOfCompaniesRow
+	for rows.Next() {
+		var i JobOrderIDsOfCompaniesRow
+		if err := rows.Scan(&i.ID, &i.CompanyID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobOrderIDsOfCompany = `-- name: JobOrderIDsOfCompany :many
 SELECT id FROM job_order WHERE company_id = $1
 `

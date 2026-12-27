@@ -3,7 +3,9 @@ import { useCallback, useId, useState } from "react";
 import type { Permission } from "../api/client";
 import { downloadExport } from "../api/files";
 import { BatchFormat } from "../components/BatchFormat";
+import { ViewIcon } from "../components/ActionIcons";
 import { CandidateByHandAddress } from "../components/byhand/CandidateByHandAddress";
+import { candidateCalls } from "../components/CallMenu";
 import { ColumnPicker, useCandidateColumns } from "../components/candidateColumns";
 import { CvImports } from "../components/CvImports";
 import { DictateButton } from "../components/dictation/Dictate";
@@ -11,17 +13,22 @@ import { CV_TYPES } from "../components/DropZone";
 import { ExportButton, type ExportFormat } from "../components/ExportButton";
 import { useFolderView, WithFolders } from "../components/folders/FolderView";
 import { FromJobAdder } from "../components/jobadder/FromJobAdder";
-import { DropHint, usePageDrop } from "../components/PageDrop";
+import { AddCvs } from "../components/list/AddCvs";
+import { BroughtIntoView } from "../components/list/BroughtIntoView";
+import { RowAct } from "../components/list/Cells";
+import { ListFoot, ListHead } from "../components/list/ListHead";
+import { useReach } from "../components/list/useReach";
+import { usePageDrop } from "../components/PageDrop";
 import { AdvancedSearch } from "../components/search/AdvancedSearch";
 import { BooleanSearchBox, ListSearchError } from "../components/search/BooleanSearchBox";
 import { FilterChips, FiltersPill } from "../components/search/ListFilters";
 import { MeaningBanner, MeaningRulesHint, MeaningSwitch } from "../components/search/MeaningSearch";
 import { OpenAsSwitch, useOpenAs } from "../components/search/OpenAs";
-import { SeparateEmail } from "../components/SeparateEmail";
+import { type Person, SeparateEmail } from "../components/SeparateEmail";
 import { useCan } from "../components/useCan";
 import { usePicked } from "../components/usePicked";
 import { CandidateTable } from "./candidates/CandidateTable";
-import { BroughtIntoView, ChosenBar } from "./candidates/ChosenBar";
+import { ChosenBar } from "./candidates/ChosenBar";
 import { CvBrowser } from "./candidates/CvBrowser";
 import { CvListHead } from "./candidates/CvListHead";
 import type { Drafts } from "./candidates/NoteBoxes";
@@ -52,7 +59,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     if (dropped) setMoreCvs({ files, at: Date.now() });
     else setDropped({ files, at: Date.now() });
   }, canImport);
-  const cols = useCandidateColumns();
+  const cols = useCandidateColumns(canSeeSalary);
   const pick = usePicked();
   const folders = useFolderView("candidate", canFolders, meId, pick.clear);
   const [openAs, setOpenAs] = useOpenAs();
@@ -61,7 +68,9 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const { byMeaning, setByMeaning, meaningText, plainQ, folder } = search;
   const [formatting, setFormatting] = useState(false);
   const canPick = canEmail || canFolders || canFormat || canAddToJob; // rows are chosen to email, to put in a folder or a job, or to format
-  const [emailing, setEmailing] = useState(false);
+  const [writing, setWriting] = useState<{ to: Person[]; chosen: boolean } | null>(null); // the email being written: to those chosen, or to one from their row
+  const reach = useReach("candidate", { onEmail: canEmail ? (to) => { setWriting({ to: [to], chosen: false }); } : undefined, writing: writing !== null });
+  const [first, setFirst] = useState<Hit | null>(null); // whose CV was asked for from their row
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set()); // CVs read, while on this page
   const markSeen = useCallback((id: string) => { setSeen((s) => (s.has(id) ? s : new Set(s).add(id))); }, []);
   const [drafts, setDrafts] = useState<Drafts>(new Map()); // notes typed beside a CV and not saved
@@ -78,10 +87,11 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const rulesHint = search.rulesTyped ? rulesId : undefined;
   const filters = { open: panel, flip: () => { setPanel(!panel); } };
   const exportAs = (format: ExportFormat) => downloadExport("/v1/candidates/export", { format, search: search.searchBody() });
-  const views = <OpenAsSwitch value={openAs} onChange={setOpenAs} />;
-  const chosenBar = canPick && !emailing && pick.picked.size > 0
+  const views = <OpenAsSwitch value={openAs} onChange={(v) => { setFirst(null); setOpenAs(v); }} />;
+  const readCv = (hit: Hit) => { setFirst(hit); setOpenAs("resume"); window.scrollTo({ top: 0 }); };
+  const chosenBar = canPick && !writing && pick.picked.size > 0
     ? <ChosenBar pick={pick} search={search} folders={folders} beside={inCvs} canAddToJob={canAddToJob}
-      onEmail={canEmail ? () => { setEmailing(true); } : undefined} onFormat={canFormat ? () => { setFormatting(true); } : undefined} />
+      onEmail={canEmail ? () => { setWriting({ to: pick.people, chosen: true }); } : undefined} onFormat={canFormat ? () => { setFormatting(true); } : undefined} />
     : null;
   const howItWent = (
     <>
@@ -94,9 +104,8 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const fromJobAdder = plainQ.trim() && !folder ? <FromJobAdder q={plainQ} /> : null;
 
   return (
-    <main className={`candidates-page wide${inCvs ? " in-cvs" : ""}`} {...drop.props}>
+    <main className={`candidates-page wide${inCvs ? " in-cvs" : " list-look"}`} {...drop.props}>
       {drop.overlay}
-      {!inCvs && <h2 className="visually-hidden">Candidates</h2>}
       <CandidateByHandAddress />
       {canImport && dropped && (
         <div className="dropped-cvs">
@@ -105,15 +114,17 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         </div>
       )}
       {!inCvs && (
-        <div className="list-top">
-          <BooleanSearchBox value={search.q} onChange={search.setQ} byMeaning={byMeaning} describedBy={rulesHint} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}>
-            <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
-            {byMeaning && canSpeak && <DictateButton what="who you need" onText={search.said} />}
-            <FiltersPill on={search.chips.length} open={panel} onClick={filters.flip} />
-            {canAiSearch && <a className="search-pill" href="#/candidates/ai-search">✦ AI</a>}
-          </BooleanSearchBox>
-          {canImport && !dropped && <DropHint accept={CV_TYPES} label="Drop CVs anywhere to upload" onPick={drop.take} skipped={drop.skipped} />}
-        </div>
+        <>
+          <ListHead title="Candidates" count={search.found ? search.hits.length : undefined} more={search.hasMore} what={["person", "people"]}>
+            <BooleanSearchBox value={search.q} onChange={search.setQ} byMeaning={byMeaning} describedBy={rulesHint} placeholder={byMeaning ? undefined : "Name, title, company, email or phone"} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}>
+              {byMeaning && canSpeak && <DictateButton what="who you need" onText={search.said} />}
+              <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
+            </BooleanSearchBox>
+            <FiltersPill wide on={search.chips.length} open={panel} onClick={filters.flip} />
+            {canImport && !dropped && <AddCvs onAdd={drop.take} className="add-btn" />}
+          </ListHead>
+          {drop.skipped.length > 0 && <p className="warning small" role="alert">Not a CV file: {drop.skipped.join(", ")}</p>}
+        </>
       )}
       {panel && <AdvancedSearch value={search.adv} canSeeSalary={canSeeSalary} owners={search.owners} meId={meId}
         onSearch={(s, whose) => { search.apply(s); search.setOwners(whose); setPanel(false); }} onClose={() => { setPanel(false); }} />}
@@ -124,9 +135,10 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
             onClose={() => { setFormatting(false); pick.clear(); }} />
         </BroughtIntoView>
       )}
-      {emailing && <BroughtIntoView><SeparateEmail people={pick.people} onClose={() => { setEmailing(false); pick.clear(); }} /></BroughtIntoView>}
+      {writing && <BroughtIntoView><SeparateEmail people={writing.to} onClose={() => { setWriting(null); if (writing.chosen) pick.clear(); }} /></BroughtIntoView>}
+      {reach.dialog}
       {(inCvs || drafts.size > 0 || held !== null) && (
-        <CvBrowser search={search} permissions={permissions} canAddToJob={canAddToJob} shown={inCvs} after={fromJobAdder}
+        <CvBrowser search={search} permissions={permissions} canAddToJob={canAddToJob} shown={inCvs} first={first} after={fromJobAdder}
           chosen={pick.ids} onChoose={canPick ? (hit, on) => { pick.pick([personOf(hit.candidate)], on); } : undefined} chosenBar={chosenBar}
           seen={seen} onSeen={markSeen} drafts={drafts} onDraft={markDraft} held={held} onHeld={setHeld}
           head={inCvs && (
@@ -141,14 +153,22 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         <>
           {howItWent}
           <WithFolders view={folders} tools={<>
+            {canAiSearch && <a className="dupes-link" href="#/candidates/ai-search">✦ AI search</a>}
             {canMerge && <a className="dupes-link" href="#/candidates/duplicates">Possible duplicates</a>}
             <ColumnPicker columns={cols.columns} chosen={cols.chosen} onSave={(c) => { cols.save.mutate(c); }} />
+            {canExport && <ExportButton icon what="candidates" run={exportAs} />}
             {views}
-            {canExport && <ExportButton what="candidates" run={exportAs} />}
           </>}>
-            <div className="list-meta"><SearchStatus search={search} />{chosenBar}</div>
-            <CandidateTable search={search} cols={cols} folders={folders} pick={pick} canPick={canPick} canSeeSalary={canSeeSalary} />
-            {search.hasMore && <button type="button" className="doc-btn" disabled={search.loadingMore} onClick={search.nextOf}>Show more</button>}
+            <div className="list-meta"><SearchStatus search={search} /></div>
+            <CandidateTable search={search} cols={cols} folders={folders} pick={pick} canPick={canPick} canSeeSalary={canSeeSalary} acts={(hit) => {
+              const c = hit.candidate;
+              return <>
+                <RowAct label={`Read ${c.fullName}'s CV`} icon={<ViewIcon />} onClick={() => { readCv(hit); }} />
+                {reach.ways({ id: c.id, name: c.fullName, email: c.email, calls: candidateCalls(c, permissions) })}
+              </>;
+            }} />
+            <ListFoot shown={search.hits.length} more={search.hasMore} loading={search.loadingMore} onMore={search.nextOf} />
+            {chosenBar && <div className="pick-float">{chosenBar}</div>}
             {fromJobAdder}
           </WithFolders>
         </>

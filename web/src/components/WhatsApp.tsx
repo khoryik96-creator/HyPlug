@@ -9,7 +9,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { loadApplications } from "../api/applications";
 import { api, unwrap } from "../api/client";
-import { candidateApplicationsKey, notesKey, whatsAppDraftsKey } from "../api/keys";
+import { candidateApplicationsKey, lastContactsKey, notesKey, whatsAppDraftsKey } from "../api/keys";
 import { CloseIcon, IconButton, LinkIcon, PlusIcon, TextIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { jobFileLink, JobFilePicker } from "./JobFilePicker";
@@ -132,7 +132,11 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
   const chosen = numbers.length > 0 ? numbers[Math.min(numberIndex, numbers.length - 1)] : undefined;
   const log = useMutation({
     mutationFn: async (body: string) => unwrap(await api.POST("/v1/notes", { body: { subjectType: subject.kind, subjectId: subject.id, kind: "whatsapp", body } })),
-    onSuccess: async () => { await cache.invalidateQueries({ queryKey: notesKey(subject.kind, subject.id) }); onClose(); },
+    onSuccess: async () => {
+      void cache.invalidateQueries({ queryKey: lastContactsKey(subject.kind) }); // beside them in a list
+      await cache.invalidateQueries({ queryKey: notesKey(subject.kind, subject.id) });
+      onClose();
+    },
   });
   // A new template or job fills the message again.
   const choose = (apply: () => void) => { apply(); setEdited(null); };

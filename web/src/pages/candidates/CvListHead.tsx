@@ -1,14 +1,14 @@
 // The top of the list beside the CVs: the page's name with its two looks and
 // Add CVs, the search with its filters, and where it looks (a folder, by
 // meaning), with the rest behind "⋯".
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
-import { MoreIcon, UploadIcon } from "../../components/ActionIcons";
+import { MoreIcon } from "../../components/ActionIcons";
 import { DictateButton } from "../../components/dictation/Dictate";
-import { CV_TYPES } from "../../components/DropZone";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { type ExportFormat, useExport } from "../../components/ExportButton";
 import type { FolderView } from "../../components/folders/FolderView";
+import { AddCvs } from "../../components/list/AddCvs";
 import { Menu } from "../../components/Menu";
 import { BooleanSearchBox } from "../../components/search/BooleanSearchBox";
 import { FiltersPill } from "../../components/search/ListFilters";
@@ -40,7 +40,7 @@ export function CvListHead({ search, folders, views, filters, rulesHint, onAdd, 
       <div className="cvs-title">
         <h2>Candidates</h2>
         {views}
-        {onAdd && <AddCvs onAdd={onAdd} />}
+        {onAdd && <AddCvs onAdd={onAdd} className="cvs-add" iconOnly />}
       </div>
       {skipped.length > 0 && <p className="warning small" role="alert">Not a CV file: {skipped.join(", ")}</p>}
       <div className="cvs-search">
@@ -63,17 +63,6 @@ export function CvListHead({ search, folders, views, filters, rulesHint, onAdd, 
       </div>
       {children}
     </div>
-  );
-}
-
-/** Files chosen by hand (they can also be dropped anywhere on the page). */
-function AddCvs({ onAdd }: { onAdd: (files: File[]) => void }) {
-  const [picker, setPicker] = useState(0); // a new input after each pick, so the same file can be picked again
-  return (
-    <label className="cvs-add" title="Add candidates from their CVs: press to choose the files, or drop them anywhere on this page">
-      <UploadIcon /><span className="visually-hidden">Add CVs</span>
-      <input key={picker} type="file" accept={CV_TYPES} multiple className="visually-hidden" onChange={(e) => { onAdd([...(e.target.files ?? [])]); setPicker((n) => n + 1); }} />
-    </label>
   );
 }
 

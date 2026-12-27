@@ -46,7 +46,7 @@ const ranked = (items: unknown[] = [found]) => ok({ items, nextCursor: null, mea
 async function searchByMeaning(words: string) {
   fireEvent.click(screen.getByRole("button", { name: /Meaning/ }));
   fireEvent.change(screen.getByLabelText("Search candidates by meaning"), { target: { value: words } });
-  await screen.findByText(/best match first/);
+  await screen.findByText(/^Best match first/);
 }
 
 describe("searching candidates by meaning", () => {
@@ -74,7 +74,7 @@ describe("searching candidates by meaning", () => {
     expect(cell?.textContent).toBe("Strong matchas Account Executive (now)accounting · level: executive"); // the field on a line of its own
     expect(cell?.querySelector(".why-field")?.textContent).toBe("accounting · level: executive");
     expect(document.querySelector("td[colspan]")).toBeNull();
-    expect(screen.getByText(/1 candidate, best match first/)).toBeTruthy();
+    expect(screen.getByText(/^Best match first/)).toBeTruthy();
   });
 
   it("offers a search by meaning when the words find no one, on a server that can", async () => {
@@ -157,9 +157,9 @@ describe("searching candidates by meaning", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ranked());
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByText("Siti Hajar");
-    expect(screen.getByRole("columnheader", { name: "Expected salary" }).getAttribute("aria-sort")).toBe("ascending");
+    expect(screen.getByRole("columnheader", { name: "Pay a month" }).getAttribute("aria-sort")).toBe("ascending");
     await searchByMeaning("accounts executive");
-    for (const name of ["Name", "Notice period", "Current salary", "Expected salary"]) {
+    for (const name of ["Name", "Can start", "Pay a month"]) {
       const header = screen.getByRole("columnheader", { name });
       expect(header.hasAttribute("aria-sort"), `${name}: claims no order`).toBe(false);
       expect(header.querySelector("button"), `${name}: does not sort`).toBeNull();
@@ -169,7 +169,7 @@ describe("searching candidates by meaning", () => {
     expect((sentBody(post) as { sort?: string }).sort).toBeUndefined();
 
     fireEvent.click(screen.getByRole("button", { name: /Meaning/ })); // by words again
-    expect(screen.getByRole("columnheader", { name: "Expected salary" }).getAttribute("aria-sort")).toBe("ascending");
+    expect(screen.getByRole("columnheader", { name: "Pay a month" }).getAttribute("aria-sort")).toBe("ascending");
     expect(screen.getByRole("button", { name: "Back to newest first" })).toBeTruthy();
   });
 

@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { api, type CompanySummary, type ContactSummary } from "../api/client";
 import { CompanyList } from "../pages/CompanyList";
 import { ContactList } from "../pages/ContactList";
-import { ok, renderWithClient, testFieldSettings } from "../test-utils";
+import { ok, renderWithClient, testFieldSettings, testMe } from "../test-utils";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.localStorage.clear(); window.location.hash = ""; });
 
@@ -25,11 +25,13 @@ function serve(path: string, page: (query: Record<string, unknown>) => unknown) 
   const asked: Record<string, unknown>[] = [];
   vi.spyOn(api, "GET").mockImplementation(((p: string, init?: { params?: { query?: Record<string, unknown> } }) => {
     if (p === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (p === "/v1/me") return Promise.resolve(ok(testMe(["companies:read", "contacts:read", "notes:read", "jobs:read", "placements:read"])));
     if (p !== path) return Promise.resolve(ok({ items: [] }));
     const query = init?.params?.query ?? {};
     asked.push(query);
     return Promise.resolve(ok(page(query)));
   }) as never);
+  vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] })); // last contacts, a company's facts
   return asked;
 }
 
@@ -75,23 +77,38 @@ it("hides and shows contacts' columns with Columns, kept, and puts them back wit
   renderWithClient(<ContactList canCreate={false} />);
   await screen.findByRole("link", { name: "Ali Hassan" });
   const headings = () => within(screen.getByRole("table")).getAllByRole("columnheader").map((h) => h.textContent);
-  expect(headings()).toEqual(["Name", "Role", "Status", "Job title", "Company", "Email", "Phone", "Owner"]);
+  await waitFor(() => { expect(headings()).toEqual(["Name", "Company", "Role", "Email", "Last contact", ""]); });
   fireEvent.click(screen.getByRole("button", { name: "Columns" }));
   const menu = screen.getByRole("group", { name: "Columns" });
   fireEvent.click(within(menu).getByRole("checkbox", { name: "Email" }));
   fireEvent.click(within(menu).getByRole("checkbox", { name: "Owner" }));
-  expect(headings()).toEqual(["Name", "Role", "Status", "Job title", "Company", "Phone"]);
+  expect(headings()).toEqual(["Name", "Company", "Role", "Last contact", "Owner", ""]);
   expect(screen.queryByText("someone@maju.example")).toBeNull();
   cleanup();
   renderWithClient(<ContactList canCreate={false} />);
   await screen.findByRole("link", { name: "Ali Hassan" });
-  expect(headings(), "kept in the browser").toEqual(["Name", "Role", "Status", "Job title", "Company", "Phone"]);
+  await waitFor(() => { expect(headings(), "kept in the browser").toEqual(["Name", "Company", "Role", "Last contact", "Owner", ""]); });
   fireEvent.click(screen.getByRole("button", { name: "Columns" }));
   fireEvent.click(screen.getByRole("button", { name: "Back to the default" }));
-  expect(headings()).toEqual(["Name", "Role", "Status", "Job title", "Company", "Email", "Phone", "Owner"]);
+  expect(headings()).toEqual(["Name", "Company", "Role", "Email", "Last contact", ""]);
 });
 
-it("sorts companies by category and hides their website column", async () => {
+it("keeps every column of who had chosen or moved columns before the new look, and an order without what was hidden", async () => {
+  serve("/v1/contacts", () => ({ nextCursor: null, items: [contact("cont_01jbz6w0m0k8q9x2r3s4t5v6w7", "Ali Hassan")] }));
+  const headings = async () => {
+    renderWithClient(<ContactList canCreate={false} />);
+    await screen.findByRole("columnheader", { name: "Last contact" });
+    const shown = within(screen.getByRole("table")).getAllByRole("columnheader").map((h) => h.textContent);
+    cleanup();
+    return shown;
+  };
+  window.localStorage.setItem("hiringplug.columnsHidden.contacts", JSON.stringify(["phone"]));
+  expect(await headings()).toEqual(["Name", "Company", "Role", "Email", "Last contact", "Job title", "Status", "Owner", ""]);
+  window.localStorage.setItem("hiringplug.columnsHidden.contacts", "[]"); // every one ticked, in the new look
+  expect(await headings()).toEqual(["Name", "Company", "Role", "Email", "Last contact", "Job title", "Status", "Phone", "Owner", ""]);
+});
+
+it("sorts companies by category and shows their website column once ticked", async () => {
   const asked = serve("/v1/companies", () => ({ nextCursor: null, nextOffset: null, items: [company("comp_01jbz6w0m0k8q9x2r3s4t5v6a1", "Soft Space")] }));
   renderWithClient(<CompanyList canCreate={false} />);
   await screen.findByRole("link", { name: "Soft Space" });
@@ -103,6 +120,6 @@ it("sorts companies by category and hides their website column", async () => {
   expect(within(screen.getByRole("table")).queryByRole("button", { name: "Website" }), "not a column it sorts by").toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Columns" }));
   fireEvent.click(within(screen.getByRole("group", { name: "Columns" })).getByRole("checkbox", { name: "Website" }));
-  expect(within(screen.getByRole("table")).queryByRole("columnheader", { name: "Website" })).toBeNull();
-  expect(screen.queryByText("maju.example")).toBeNull();
+  expect(within(screen.getByRole("table")).getByRole("columnheader", { name: "Website" })).toBeTruthy();
+  expect(screen.getByText("maju.example")).toBeTruthy();
 });

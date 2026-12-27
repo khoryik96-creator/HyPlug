@@ -3,7 +3,7 @@
 // docs/features.md; keep them short and in the words the screens use.
 import type { HelpTopic } from "./help";
 import { CALL_AGAIN_HELP } from "./topicsCallAgain";
-import { CV_LIST_HELP } from "./topicsCvList";
+import { CV_LIST_HELP, TABLE_HELP } from "./topicsCvList";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
 import { PROFILE_HELP } from "./topicsProfile";
@@ -50,7 +50,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "From CVs",
         needs: ["intake:create"],
         points: [
-          "Drop CV files anywhere on the Candidates page, on the Dashboard's \"Import profiles\", or on More › Import. Click \"Drop CVs anywhere to upload\" to pick files instead.",
+          "Drop CV files anywhere on the Candidates page, on the Dashboard's \"Import profiles\", or on More › Import. Press Add CVs at the top of Candidates to pick files instead.",
           "PDF, Word (.docx and .doc), text, RTF, OpenDocument and photos or scans of a CV are read; scans are read with OCR.",
           "Each CV becomes a candidate owned by you, filled in from the CV: name, email, phone, location, nationality, current job, skills, work history and education.",
           "One check for duplicates, every way a candidate comes in (CVs, spreadsheets, applications, WhatsApp, Outlook, the LinkedIn companion): the same email, the same LinkedIn profile, or the same phone number with a name that agrees means someone already there, and the CV is added to them instead, filling only their empty fields. The same phone number with another name makes a new candidate, and the two are put on a list of possible duplicates to review. From a WhatsApp chat or an email, the chat's number or the sender's address fills an empty phone or email when their name agrees with the CV's.",
@@ -116,6 +116,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Each result says whether the words were found in the CV or the profile, and opening a candidate marks the words in their CV.",
         ],
       },
+      TABLE_HELP,
       CV_LIST_HELP,
       {
         heading: "AI search",

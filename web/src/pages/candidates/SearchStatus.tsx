@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 
 import type { CandidateSearch } from "./useCandidateSearch";
 
-/** How a search went: how many, in what order, and what to try when it found no one. */
+/** How a search went: in what order it lists them, and what to try when it found no one. How many is said beside the page's name. */
 export function SearchStatus({ search, beside = false }: {
   search: CandidateSearch;
-  /** Over the list beside the CVs, which says the count and marks the words itself: only what is left to say is shown. */
+  /** Over the list beside the CVs, which marks the words itself. */
   beside?: boolean;
 }) {
   const { hits, folder, meaningText, bestFor, plainQ, terms, order } = search;
@@ -17,7 +17,7 @@ export function SearchStatus({ search, beside = false }: {
     : meaningText ? "No one matches by meaning." : "No candidates match.";
   const says: ReactNode[] = [
     none && nobody,
-    search.found && !none && (beside ? capital(first) : [count, first].filter(Boolean).join(", ")),
+    search.found && !none && capital(first),
     search.offerMeaning && <><button type="button" className="link small" onClick={() => { search.setByMeaning(true); }}>Search “{plainQ.trim()}” by meaning</button>: titles that differ, CVs without the words</>,
     !beside && search.advanced && terms.length > 0 && n > 0 && <><mark>marked</mark>: where their CV has {terms.join(", ")}</>,
     order !== null && order !== "newest" && <button type="button" className="link small" onClick={() => { search.sortList("newest"); }}>Back to newest first</button>,
@@ -26,7 +26,7 @@ export function SearchStatus({ search, beside = false }: {
   return (
     <span role="status" className={says.length === 0 ? "visually-hidden" : undefined}>
       {says.map((part, i) => <span key={i}>{i > 0 && " · "}{part}</span>)}
-      {beside && search.found && !none && <span className="visually-hidden"> {count}</span>}
+      {search.found && !none && <span className="visually-hidden"> {count}</span>}
     </span>
   );
 }

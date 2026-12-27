@@ -34,6 +34,7 @@ type Service struct {
 	allowPrivate bool        // company websites on private networks (local testing only)
 	files        *blob.Store // documents kept with terms and benefits
 	users        Users
+	dealings     Dealings           // what other modules know of a company (UseDealings)
 	folderItems  folderfilter.Items // a folder's companies (UseFolders)
 	movers       []RecordMover      // other modules' records that follow a merge
 	rules        FieldRules         // the agency's mandatory fields (UseFieldRules)

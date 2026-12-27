@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.287.0
+
+- Candidates, Contacts and Companies have a new, clearer table: each row now says when you were last in touch, and call, WhatsApp and email are one press away at its end. Click anywhere on a row to choose it. Columns you had set yourself stay: press Columns and tick Last contact.
+- Candidates show pay now and wanted with the raise; companies their open jobs or job ads out, people placed and your fee; contacts whether their company has open jobs. Check the fee and the open jobs of a few companies you know.
+
 ## 1.286.0
 
 - JobAdder's job applications come over: people you bring in are on the jobs they were on, at the same step and dates as in JobAdder. Steps under Ended become Rejected or Withdrawn, with JobAdder's wording as the reason.

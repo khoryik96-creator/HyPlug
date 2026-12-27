@@ -341,3 +341,12 @@ WHERE e.status = 'sent'
   AND EXISTS (SELECT 1 FROM unnest(e.to_addresses) AS x WHERE lower(btrim(x)) = a.address)
   AND NOT EXISTS (SELECT 1 FROM unnest(e.bounced_to) AS x WHERE lower(btrim(x)) = a.address)
 GROUP BY a.candidate_id;
+
+-- When each of these contacts was last sent an email that did not come back (the lists' Last contact, 1.287.0).
+-- name: LastEmailedContacts :many
+SELECT e.contact_id::text AS contact_id, max(coalesce(e.sent_at, e.created_at))::timestamptz AS at
+FROM email e
+WHERE e.contact_id = ANY(@contact_ids::text[]) AND e.status = 'sent'
+  AND EXISTS (SELECT 1 FROM unnest(e.to_addresses) AS x
+    WHERE NOT EXISTS (SELECT 1 FROM unnest(e.bounced_to) AS b WHERE lower(btrim(b)) = lower(btrim(x))))
+GROUP BY e.contact_id;

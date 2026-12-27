@@ -274,6 +274,9 @@ DELETE FROM contact WHERE id = ANY(@ids::text[]) AND binned_at IS NOT NULL;
 -- name: ContactIDsOfCompany :many
 SELECT id FROM contact WHERE company_id = @company_id AND binned_at IS NULL ORDER BY id;
 
+-- name: ContactIDsOfCompanies :many
+SELECT id, company_id::text AS company_id FROM contact WHERE company_id = ANY(@company_ids::text[]) AND binned_at IS NULL;
+
 -- name: MoveContactsToCompany :execrows
 UPDATE contact SET company_id = @to_id, version = version + 1, updated_at = now()
 WHERE company_id = @from_id AND binned_at IS NULL;

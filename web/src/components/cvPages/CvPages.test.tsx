@@ -58,10 +58,11 @@ describe("a CV's own pages", () => {
     const cv = screen.getByRole("document", { name: "CV of Dana Lim" });
     expect(cv.getAttribute("aria-busy"), "until it is there").toBe("true");
     await waitFor(() => { expect(onPages).toHaveBeenCalledWith(2); });
+    // How many there are is told a moment before they are on the page.
+    await waitFor(() => { expect(container.querySelector("canvas"), "the page is drawn").not.toBeNull(); });
     expect(cv.hasAttribute("aria-busy")).toBe(false);
     expect(container.querySelectorAll(".cv-sheet")).toHaveLength(2);
     expect(onZoom).toHaveBeenLastCalledWith(1); // 800 of 800
-    expect(container.querySelector("canvas"), "the page is drawn").not.toBeNull();
     rerender(<CvPages {...PROPS} zoom={1.3} onZoom={onZoom} />);
     expect(onZoom).toHaveBeenLastCalledWith(1.3);
     expect(cv.style.getPropertyValue("--zoom")).toBe("1.3");

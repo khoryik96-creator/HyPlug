@@ -350,6 +350,39 @@ func (q *Queries) CompanyExists(ctx context.Context, id string) (bool, error) {
 	return exists, err
 }
 
+const companyFactsRows = `-- name: CompanyFactsRows :many
+SELECT c.id, c.name, t.tiers FROM company c
+LEFT JOIN company_terms t ON t.tenant_id = c.tenant_id AND t.company_id = c.id
+WHERE c.id = ANY($1::text[]) AND c.binned_at IS NULL
+`
+
+type CompanyFactsRowsRow struct {
+	ID    string
+	Name  string
+	Tiers []byte
+}
+
+// The lists' few facts of each company (1.287.0): its name, and the rates of its terms.
+func (q *Queries) CompanyFactsRows(ctx context.Context, ids []string) ([]CompanyFactsRowsRow, error) {
+	rows, err := q.db.Query(ctx, companyFactsRows, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompanyFactsRowsRow
+	for rows.Next() {
+		var i CompanyFactsRowsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Tiers); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companyLabel = `-- name: CompanyLabel :one
 SELECT name FROM company WHERE id = $1
 `

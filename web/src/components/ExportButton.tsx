@@ -19,7 +19,11 @@ export function useExport(run: (format: ExportFormat) => Promise<void>) {
   return { go, busy, error };
 }
 
-export function ExportButton({ run, what }: { run: (format: ExportFormat) => Promise<void>; what: string }) {
+export function ExportButton({ run, what, icon = false }: {
+  run: (format: ExportFormat) => Promise<void>; what: string;
+  /** Its icon alone, among a list's view tools. */
+  icon?: boolean;
+}) {
   const menu = useRef<HTMLDetailsElement>(null);
   const { go: start, busy, error } = useExport(run);
   useEffect(() => {
@@ -36,14 +40,15 @@ export function ExportButton({ run, what }: { run: (format: ExportFormat) => Pro
   return (
     <span className="export">
       <details ref={menu} className="export-menu">
-        <summary className="search-pill" aria-label={`Export ${what}`} title={`Export ${what} to Excel or CSV`}>
-          <DownloadIcon /> {busy ? "Exporting…" : "Export"}
+        <summary className={icon ? "tool-btn" : "search-pill"} aria-label={`Export ${what}`} title={`Export ${what} to Excel or CSV`}>
+          <DownloadIcon />{!icon && <> {busy ? "Exporting…" : "Export"}</>}
         </summary>
         <div className="export-options" role="menu" aria-label="Export format">
           <button type="button" role="menuitem" disabled={busy} onClick={() => { go("xlsx"); }}>Excel (.xlsx)</button>
           <button type="button" role="menuitem" disabled={busy} onClick={() => { go("csv"); }}>CSV</button>
         </div>
       </details>
+      {icon && busy && <span className="visually-hidden" role="status">Exporting…</span>}
       {error !== null && <ErrorMessage error={error} />}
     </span>
   );

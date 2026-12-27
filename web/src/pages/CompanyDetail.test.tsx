@@ -58,6 +58,23 @@ describe("company pages", () => {
     expect(selected(), "another company: its own").toBe("Details");
   });
 
+  it("opens the contacts, or a new job, that the companies list's row asked for (1.287.0)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
+    window.location.hash = `#/companies/${company.id}?tab=contacts`;
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);
+    expect((await screen.findByRole("tab", { selected: true })).textContent).toMatch(/^Contacts/);
+    cleanup();
+    window.location.hash = `#/companies/${company.id}?tab=jobs&add=job`;
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("jobs:read", "jobs:create")} />);
+    expect(await screen.findByLabelText(/^Job title/)).toBeTruthy();
+    expect(window.location.hash, "a reload does not open it again").toBe(`#/companies/${company.id}?tab=jobs`);
+    cleanup();
+    window.location.hash = `#/companies/${company.id}?tab=jobs&add=job`;
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("jobs:read")} />);
+    expect((await screen.findByRole("tab", { selected: true })).textContent).toMatch(/^Jobs/);
+    expect(screen.queryByLabelText(/^Job title/), "for who may add one").toBeNull();
+  });
+
   it("opens Terms & benefits when Bola hands over the benefits it read (1.249.0)", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
     renderWithClient(<CompanyDetail id={company.id} permissions={[...RECRUITER, "companies:update"]} />);

@@ -39,7 +39,7 @@ describe("candidate list columns", () => {
     }) as never);
     renderWithClient(<CandidateList />);
     await screen.findByRole("columnheader", { name: /^Nationality/ });
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent.replace(/[↕▲▼]/g, ""))).toEqual(["Name", "Nationality", "Residence", "Work authorization"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent.replace(/[↕▲▼]/g, ""))).toEqual(["Name", "Nationality", "Residence", "Work authorization", ""]);
     const siti = (await screen.findByText("Siti Aisyah")).closest("tr"); // the list waits for the person's columns
     expect(siti?.textContent).toContain("Singapore");
     expect(siti?.textContent).toContain("Malaysia");
@@ -70,7 +70,7 @@ describe("candidate list columns", () => {
       expect(put).toHaveBeenCalledWith("/v1/me/preferences", { body: { candidateColumns: ["workAuthorization", "nationality", "residence"] } });
     });
     await waitFor(() => {
-      expect(screen.getAllByRole("columnheader").map((h) => h.getAttribute("aria-label"))).toEqual(["Name", "Work authorization", "Nationality", "Residence"]);
+      expect(screen.getAllByRole("columnheader").map((h) => h.getAttribute("aria-label"))).toEqual(["Name", "Work authorization", "Nationality", "Residence", "Actions"]);
     });
     fireEvent.click(screen.getByRole("button", { name: "Columns" }));
     expect(screen.queryByRole("button", { name: /^Move / }), "no arrows: headings are dragged").toBeNull();

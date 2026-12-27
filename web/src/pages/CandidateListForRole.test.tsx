@@ -48,7 +48,7 @@ describe("a search for a role on the Candidates page (Bola's Open in search, 1.2
     window.location.hash = "#/candidates?boolean=business+analyst*&role=business+analyst";
     localStorage.setItem("hiringplug.candidates.sort", "name");
     const searches = app();
-    expect(await screen.findByText(/4 candidates, best for business analyst first/)).toBeTruthy();
+    expect(await screen.findByText(/^Best for business analyst first/)).toBeTruthy();
     expect(searches()).toEqual([{ limit: 25, skillsMatch: "all", boolean: "business analyst*", role: "business analyst" }]); // no order of its own
     expect(people()).toEqual(["Dana Lim", "Arif Rahman", "Mei Tan", "Farah Aziz"]);
     expect(screen.getByRole("columnheader", { name: "Match" })).toBeTruthy();
@@ -72,12 +72,12 @@ describe("a search for a role on the Candidates page (Bola's Open in search, 1.2
   it("shows the role as a chip that can be taken off: then newest first", async () => {
     window.location.hash = "#/candidates?boolean=business+analyst*&role=business+analyst";
     const searches = app();
-    await screen.findByText(/best for business analyst first/);
+    await screen.findByText(/^Best for business analyst first/);
     const chip = screen.getByText("Best for: business analyst").closest("span, li, button") as HTMLElement;
     fireEvent.click(chip.tagName === "BUTTON" ? chip : within(chip.parentElement as HTMLElement).getAllByRole("button", { name: /Best for: business analyst/ })[0] as HTMLElement);
     await waitFor(() => { expect(searches().at(-1)).toEqual({ limit: 25, skillsMatch: "all", boolean: "business analyst*" }); });
     await waitFor(() => { expect(screen.queryByRole("columnheader", { name: "Match" })).toBeNull(); });
-    expect(screen.queryByText(/best for/)).toBeNull();
+    expect(screen.queryByText(/best for .* first/i)).toBeNull();
   });
 
   it("a role in the address that is no job title ranks nobody, and does not claim to", async () => {
@@ -85,14 +85,14 @@ describe("a search for a role on the Candidates page (Bola's Open in search, 1.2
     app();
     vi.mocked(api.POST).mockImplementation((() => Promise.resolve(ok({ items: FOUND.map((h) => ({ ...h, fit: null })), nextCursor: null, terms: [], ranking: null }))) as never);
     expect(await screen.findByText("4 candidates")).toBeTruthy();
-    expect(screen.queryByText(/best for/)).toBeNull();
+    expect(screen.queryByText(/best for .* first/i)).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Match" })).toBeNull();
   });
 
   it("choosing an order puts the role aside", async () => {
     window.location.hash = "#/candidates?boolean=business+analyst*&role=business+analyst";
     const searches = app();
-    await screen.findByText(/best for business analyst first/);
+    await screen.findByText(/^Best for business analyst first/);
     fireEvent.click(within(screen.getByRole("columnheader", { name: /^Name/ })).getByRole("button"));
     await waitFor(() => { expect(searches().at(-1)).toMatchObject({ boolean: "business analyst*", sort: "name" }); });
     expect(searches().at(-1)).not.toHaveProperty("role");

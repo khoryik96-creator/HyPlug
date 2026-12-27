@@ -1670,6 +1670,53 @@ func (q *Queries) MoveCompanyLeads(ctx context.Context, arg MoveCompanyLeadsPara
 	return err
 }
 
+const openAdsOfCompanies = `-- name: OpenAdsOfCompanies :many
+WITH asked AS (
+  SELECT unnest($1::text[]) AS company_id, unnest($2::text[]) AS name
+), keyed AS MATERIALIZED (
+  SELECT company_id, lead_company_key(name) AS key FROM asked
+), ads AS (
+  SELECT k.company_id, l.id, l.job_key FROM keyed k JOIN job_lead l ON l.company_id = k.company_id
+    WHERE l.closed_at IS NULL AND l.status <> 'ignored'
+  UNION
+  SELECT k.company_id, l.id, l.job_key FROM keyed k JOIN job_lead l ON l.company_key = k.key AND l.company_id IS NULL
+    WHERE l.closed_at IS NULL AND l.status <> 'ignored'
+)
+SELECT company_id::text AS company_id, count(DISTINCT coalesce(job_key, id))::int AS ads FROM ads GROUP BY company_id
+`
+
+type OpenAdsOfCompaniesParams struct {
+	CompanyIds []string
+	Names      []string
+}
+
+type OpenAdsOfCompaniesRow struct {
+	CompanyID string
+	Ads       int32
+}
+
+// How many jobs each of these companies advertises now, linked to it or under its name (1.287.0): a job on several
+// sites counts once, one set aside does not.
+func (q *Queries) OpenAdsOfCompanies(ctx context.Context, arg OpenAdsOfCompaniesParams) ([]OpenAdsOfCompaniesRow, error) {
+	rows, err := q.db.Query(ctx, openAdsOfCompanies, arg.CompanyIds, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenAdsOfCompaniesRow
+	for rows.Next() {
+		var i OpenAdsOfCompaniesRow
+		if err := rows.Scan(&i.CompanyID, &i.Ads); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openLeadCopies = `-- name: OpenLeadCopies :many
 SELECT id, created_by FROM job_lead WHERE job_key = $1 AND id <> $2 AND closed_at IS NULL ORDER BY id
 `

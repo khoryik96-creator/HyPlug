@@ -28,6 +28,7 @@ type Service struct {
 	remind   Remind
 	reminded Reminded
 	retitle  Retitle
+	reached  Reached        // being in touch otherwise than by a note (1.287.0)
 	files    ReferenceFiles // where a reference check's file is kept (1.158.0)
 	// learnable says which records' calls the outcome model may learn from (1.195.0).
 	learnable Learnable

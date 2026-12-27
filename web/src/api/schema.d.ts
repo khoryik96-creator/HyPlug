@@ -1674,6 +1674,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the lists say beside some companies
+         * @description For each of these companies you may see: its open jobs, the people placed there, the job ads it has out and its fee. What you may not read is null.
+         */
+        post: operations["companyFacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companies/duplicates": {
         parameters: {
             query?: never;
@@ -7369,6 +7389,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notes/last-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * When each of these records was last in touch, and how
+         * @description For the lists: the newest call, meeting, message or note on each of these candidates, contacts or companies that you may see, or the newest email sent to them (with emails:read). A company counts its contacts' too. Those nobody was in touch with are left out.
+         */
+        post: operations["lastContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes/reference-file": {
         parameters: {
             query?: never;
@@ -11409,6 +11449,29 @@ export interface components {
         CompanyDocumentList: {
             items: components["schemas"]["CompanyDocument"][];
         };
+        CompanyFactsQuery: {
+            ids: components["schemas"]["CompanyId"][];
+        };
+        CompanyFactsList: {
+            items: components["schemas"]["CompanyFacts"][];
+        };
+        CompanyFacts: {
+            id: components["schemas"]["CompanyId"];
+            /** @description Its jobs open or on hold here, and the titles of the two last changed; null without jobs:read. */
+            openJobs: {
+                count: number;
+                titles: string[];
+            } | null;
+            /** @description The placements there that stand; null without placements:read. */
+            placed: number | null;
+            /** @description The jobs it advertises now, by the job leads (a job on several sites counts once); null without leads:read. */
+            jobAds: number | null;
+            /** @description The lowest and highest fee of its terms, as percentages of a year's salary; null without terms. */
+            fee: {
+                lowest: components["schemas"]["DecimalAmount"];
+                highest: components["schemas"]["DecimalAmount"];
+            } | null;
+        };
         /** @description One rate of a client's terms: for annual salaries from salaryFrom (inclusive) up to salaryBelow (exclusive); both null: any salary. */
         CompanyTermsTier: {
             /** @description Annual salaries at or above this (in the terms' salaryCurrency); null for no lower limit. */
@@ -14699,7 +14762,7 @@ export interface components {
          * @description A column the candidate list can show.
          * @enum {string}
          */
-        CandidateColumn: "currentRole" | "status" | "noticePeriod" | "currentSalary" | "expectedSalary" | "workAuthorization" | "nationality" | "residence" | "location" | "source" | "industry" | "tags" | "email" | "phone" | "altEmail" | "altPhone" | "updated";
+        CandidateColumn: "currentRole" | "status" | "noticePeriod" | "pay" | "currentSalary" | "expectedSalary" | "workAuthorization" | "nationality" | "residence" | "location" | "source" | "industry" | "tags" | "email" | "phone" | "altEmail" | "altPhone" | "lastContact" | "updated";
         Me: {
             /**
              * @description The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone.
@@ -18207,6 +18270,24 @@ export interface components {
         NoteId: string;
         /** @enum {string} */
         NoteSubjectType: "candidate" | "job" | "company" | "contact";
+        LastContactsQuery: {
+            /** @enum {string} */
+            subjectType: "candidate" | "contact" | "company";
+            ids: string[];
+        };
+        LastContacts: {
+            items: {
+                id: string;
+                /** Format: date-time */
+                at: string;
+                how: components["schemas"]["LastContactHow"];
+            }[];
+        };
+        /**
+         * @description The kind of the note, or an email sent.
+         * @enum {string}
+         */
+        LastContactHow: "general" | "screening" | "interview" | "call" | "whatsapp" | "bd_call" | "update_call" | "internal_interview" | "client_meeting" | "email";
         /**
          * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call: a business development call with a client's contact; update_call: an update call with a client's contact or with a candidate; internal_interview: an interview of a candidate by the agency itself; client_meeting: a meeting with a client's contact; each written in the sections set in Settings.
          * @enum {string}
@@ -24192,6 +24273,33 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    companyFacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyFactsQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyFactsList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listCompanyDuplicates: {
@@ -35116,6 +35224,33 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    lastContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LastContactsQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastContacts"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     createReferenceFromFile: {

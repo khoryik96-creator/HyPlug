@@ -423,3 +423,11 @@ GROUP BY a.job_order_id;
 -- name: LastMovedCandidates :many
 SELECT candidate_id, max(stage_changed_at)::timestamptz AS at FROM application
 WHERE candidate_id = ANY(@candidate_ids::text[]) GROUP BY candidate_id;
+
+-- The same applications with their jobs (how many people each company of a list has had placed, 1.287.0).
+-- name: PlacedApplicationsByJob :many
+SELECT a.id, a.job_order_id FROM application a
+WHERE a.job_order_id = ANY(@job_order_ids::text[])
+  AND (a.stage = 'placed' OR EXISTS (
+    SELECT 1 FROM application_stage_change c
+    WHERE c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'placed'));

@@ -978,6 +978,41 @@ func (q *Queries) LastEmailedCandidates(ctx context.Context, arg LastEmailedCand
 	return items, nil
 }
 
+const lastEmailedContacts = `-- name: LastEmailedContacts :many
+SELECT e.contact_id::text AS contact_id, max(coalesce(e.sent_at, e.created_at))::timestamptz AS at
+FROM email e
+WHERE e.contact_id = ANY($1::text[]) AND e.status = 'sent'
+  AND EXISTS (SELECT 1 FROM unnest(e.to_addresses) AS x
+    WHERE NOT EXISTS (SELECT 1 FROM unnest(e.bounced_to) AS b WHERE lower(btrim(b)) = lower(btrim(x))))
+GROUP BY e.contact_id
+`
+
+type LastEmailedContactsRow struct {
+	ContactID string
+	At        time.Time
+}
+
+// When each of these contacts was last sent an email that did not come back (the lists' Last contact, 1.287.0).
+func (q *Queries) LastEmailedContacts(ctx context.Context, contactIds []string) ([]LastEmailedContactsRow, error) {
+	rows, err := q.db.Query(ctx, lastEmailedContacts, contactIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastEmailedContactsRow
+	for rows.Next() {
+		var i LastEmailedContactsRow
+		if err := rows.Scan(&i.ContactID, &i.At); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBanners = `-- name: ListBanners :many
 SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal FROM email_banner WHERE deleted_at IS NULL AND NOT personal ORDER BY created_at, id LIMIT 100
 `

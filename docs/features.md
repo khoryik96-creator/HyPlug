@@ -268,6 +268,33 @@ company or job, edit; and, set apart, delete. Each is named in a tooltip on
 hover or keyboard focus (and for screen readers). There is no AI assistant tab
 (until 1.268.0): Bola catches you up on the record open (3.5).
 
+**The three lists' table** (1.287.0): Candidates, Contacts and Companies look
+and work alike. At the top the title with how many are shown, Table | CVs
+(Candidates), the search, Filters and Add; then the folders, with Possible
+duplicates, ✦ AI search, Columns and Export at their end. A row
+is chosen by a click anywhere on it: its initials turn into a tick (no small
+box to aim at), and the bar with what to do with those chosen floats at the
+foot, with *Select all*. It ends with its actions:
+
+- **Candidates**: under the name their job (and why the search found them);
+  status; *Can start*; *Pay a month* now and wanted, with the raise; *Lives in*
+  with the work pass; last contact; call (ring, or write a call down),
+  WhatsApp, email and their CV beside the list.
+- **Contacts**: job title and "Has left" under the name; their company with
+  its open jobs; role; email with the phone under it; last contact; call,
+  WhatsApp, email.
+- **Companies**: industry and city under the name; category; open jobs with
+  their titles, else the job ads they have out; people placed; the fee from
+  the terms; last contact; its contacts, a new job.
+
+*Last contact* (`POST /v1/notes/last-contacts`, `notes:read`) is the newest
+note, call, meeting, WhatsApp or sent email about the record that the person
+may read (a company's: its contacts' too), amber after 60 days. A company's
+figures come from `POST /v1/companies/facts`, each null for who may not see
+jobs, placements or leads. Both are asked for the rows shown, 100 at a time.
+Columns that were off by default can be ticked; who had chosen or moved
+columns before keeps theirs.
+
 **Each candidate's initials** sit in a disc of their status's colours
 (Looking out, Passive, Placed, Not looking; grey when not set), as on their
 page and in a job's pipeline; their work authorization is written under the
@@ -2269,9 +2296,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   its code after its name, `Contoh Berhad [MY]`, in the list, on its page and
   in company pickers.
 - **Columns and sorting in the Companies and Contacts lists** ✅ (1.265.0, the
-  owner's ask): *Columns* beside Possible duplicates ticks which columns are
+  owner's ask): *Columns* (a small icon over the list) ticks which columns are
   shown after the name (kept in the browser, as their order is; *Back to the
-  default* shows them all again). A sortable column's heading sorts the whole
+  default* undoes it). A sortable column's heading sorts the whole
   list by it, pressed again Z to A (empty values last), a third time newest first again: contacts by name, role,
   status, job title or email; companies by name, category, type, industry or
   city (`sort` on `GET /v1/contacts` and `/v1/companies`; a sorted list pages

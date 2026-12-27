@@ -32,22 +32,29 @@ function answer(items: unknown[], columns: string[] | null | (() => string[] | n
 }
 
 describe("candidate list", () => {
-  it("chooses candidates by clicking their rows (one, or all shown) to email each separately", async () => {
+  it("chooses candidates by clicking anywhere on their rows (one, or all shown) to email each separately", async () => {
     const wei = { ...summary, id: "cand_01jbz6w0m0k8q9x2r3s4t5v6w8", fullName: "Wei Tan", email: "wei@example.com" };
     vi.spyOn(api, "GET").mockImplementation(answer([summary, wei]));
     renderWithClient(<CandidateList canEmail />);
-    expect(screen.queryByRole("checkbox", { name: /Choose/ })).toBeNull(); // no tick boxes
     const row = (await screen.findByText("Wei Tan")).closest("tr") as HTMLElement;
     fireEvent.click(row.querySelector("td:last-child") as Element);
     expect(screen.getByText("1 chosen")).toBeTruthy();
     expect(row.className).toContain("chosen");
-    expect(row.textContent).toContain("(chosen)"); // said to screen readers
+    const tick = within(row).getByRole<HTMLInputElement>("checkbox", { name: "Choose Wei Tan" });
+    expect(tick.checked, "said to screen readers").toBe(true);
+    expect(tick.className, "no box to see: it lies over their initials, which turn into a tick").toBe("pick-box");
+    expect(tick.closest(".pick-disc")?.textContent).toContain("WT");
+    expect(within(screen.getAllByRole("rowgroup")[0] as HTMLElement).queryByRole("checkbox"), "nor one over the list").toBeNull();
+    fireEvent.click(tick);
+    expect(screen.queryByText("1 chosen")).toBeNull();
+    fireEvent.click(tick);
+    expect(screen.getByText("1 chosen")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Siti Aisyah" })); // the name opens the candidate, not chooses
     expect(screen.getByText("1 chosen")).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("link", { name: "Wei Tan" }), { key: " " }); // Space on the name unchooses
     expect(screen.queryByText("1 chosen")).toBeNull();
     // Selecting text to copy it does not choose the row.
-    const cell = row.querySelector("td:nth-child(2)") as HTMLElement;
+    const cell = row.querySelector(".who-job") as HTMLElement;
     const range = document.createRange();
     range.selectNodeContents(cell);
     window.getSelection()?.removeAllRanges();
@@ -62,8 +69,7 @@ describe("candidate list", () => {
     expect(screen.queryByRole("button", { name: "Select all 2" }), "all are chosen").toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "✕ Clear" }));
     expect(screen.queryByText("2 chosen")).toBeNull();
-    fireEvent.click(row);
-    fireEvent.click(screen.getByRole("button", { name: "Select all 2" }));
+    fireEvent.keyDown(row, { key: "a", ctrlKey: true });
     fireEvent.click(screen.getByRole("button", { name: "✉ Email each separately" }));
     const panel = await screen.findByRole("region", { name: "Email each separately" });
     expect(panel.querySelectorAll(".person-chip")).toHaveLength(2);
@@ -74,26 +80,24 @@ describe("candidate list", () => {
     vi.spyOn(api, "GET").mockImplementation(answer([summary]));
     renderWithClient(<CandidateList />);
     await screen.findByText("Siti Aisyah");
-    expect(screen.queryByText(/chosen/)).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /^Choose/ })).toBeNull();
     fireEvent.click((screen.getByText("Siti Aisyah").closest("tr") as HTMLElement).querySelector("td:last-child") as Element);
     expect(screen.queryByText("1 chosen")).toBeNull();
   });
 
-  it("keeps Filters and AI inside the search bar, the owner in Filters' panel, and the view tools together", async () => {
+  it("shows the page's name and how many, Filters by the search, the owner in its panel, and the view tools together", async () => {
     const others = answer([summary]) as unknown as (path: string) => unknown;
     vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/me" ? Promise.resolve(ok(testMe([...RECRUITER, "candidates:merge"]))) : others(path))) as never); // may merge
     renderWithClient(<CandidateList canAiSearch canEmail />);
     await screen.findByText("Siti Aisyah");
-    const bar = screen.getByLabelText("Search candidates").closest(".bool-box");
-    expect(screen.getByLabelText("Search candidates").getAttribute("placeholder"), "no grey text in the search bar").toBeNull();
-    expect(screen.getByRole("link", { name: "✦ AI" }).closest(".bool-box")).toBe(bar);
+    expect(screen.getByLabelText("Search candidates").getAttribute("placeholder")).toBe("Name, title, company, email or phone");
     const filters = screen.getByRole("button", { name: "Filters" });
-    expect(filters.closest(".bool-box")).toBe(bar);
-    expect(filters.textContent, "just the funnel").toBe("");
+    expect(filters.textContent).toBe("Filters");
     expect(screen.queryByRole("button", { name: /^Owner:/ }), "the owner is in Filters' panel (1.198.0)").toBeNull();
-    expect(screen.queryByRole("heading", { name: "Candidates" })?.className, "no title on show").toContain("visually-hidden");
+    expect(screen.getByRole("heading", { name: "Candidates" }).textContent).toBe("Candidates1 person");
     const tools = screen.getByRole("button", { name: "Columns" }).closest(".list-tools");
     expect(screen.getByRole("group", { name: "How candidates are shown" }).closest(".list-tools")).toBe(tools);
+    expect(screen.getByRole("link", { name: "✦ AI search" }).closest(".list-tools")).toBe(tools);
     const dupes = await screen.findByRole("link", { name: "Possible duplicates" });
     expect(dupes.closest(".list-tools"), "with the view tools, not running off the search bar").toBe(tools);
     expect(dupes.getAttribute("href")).toBe("#/candidates/duplicates");
@@ -109,7 +113,7 @@ describe("candidate list", () => {
     await screen.findByText("Siti Aisyah");
     expect(screen.queryByRole("region", { name: "CV import" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add candidate|Import CVs/ }), "CVs are dropped instead").toBeNull();
-    expect(screen.getByText(/Drop CVs anywhere to upload/).textContent, "no choose-files link").not.toContain("choose files");
+    expect(screen.getByLabelText("Add CVs").getAttribute("type"), "or chosen by hand").toBe("file");
     const cv = new File(["%PDF-1.7"], "nurul-cv.pdf", { type: "application/pdf" });
     // Dropped anywhere on the page, here on a row of the list.
     const anywhere = screen.getByText("Siti Aisyah");
@@ -131,7 +135,7 @@ describe("candidate list", () => {
     vi.spyOn(api, "GET").mockImplementation(answer([summary]));
     renderWithClient(<CandidateList />);
     await screen.findByText("Siti Aisyah");
-    expect(screen.queryByText(/Drop CVs anywhere/)).toBeNull();
+    expect(screen.queryByLabelText("Add CVs")).toBeNull();
   });
 
   it("shows tags by the name", async () => {
@@ -186,11 +190,11 @@ describe("candidate list", () => {
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByText("Siti Aisyah");
     // Click a header to sort by it, like a spreadsheet; click again to flip.
-    fireEvent.click(screen.getByRole("button", { name: /^Expected salary/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Pay a month/ }));
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { sort: "expected_salary_asc", includeSalary: true } } }); });
-    fireEvent.click(screen.getByRole("button", { name: /^Expected salary/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Pay a month/ }));
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { sort: "expected_salary_desc", includeSalary: true } } }); });
-    expect(screen.getByRole("columnheader", { name: /Expected salary/ }).getAttribute("aria-sort")).toBe("descending");
+    expect(screen.getByRole("columnheader", { name: /^Pay a month/ }).getAttribute("aria-sort")).toBe("descending");
     fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
     expect(await screen.findByText("Zara")).toBeTruthy();
     expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { sort: "expected_salary_desc", offset: 25, includeSalary: true } } });
@@ -204,7 +208,7 @@ describe("candidate list", () => {
     renderWithClient(<CandidateList />);
     await screen.findByText("Siti Aisyah");
     expect(screen.getByRole("button", { name: /^Name/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Expected salary/ })).toBeNull(); // no salary sorting without salary access
+    expect(screen.queryByRole("button", { name: /^Pay a month/ })).toBeNull(); // no salary sorting without salary access
   });
 
   it("narrows by industry, then subindustry, from two dropdowns", async () => {
@@ -224,7 +228,7 @@ describe("candidate list", () => {
     expect((sentBody(post) as { industry?: string[] }).industry).toEqual(["industry_bank", "industry_banking"]);
   });
 
-  it("shows each candidate's status and since when, notice period and salaries, or that salary is restricted", async () => {
+  it("shows each candidate's status and since when, their notice and what they ask against their pay today, or that salary is restricted", async () => {
     const since = new Date(Date.now() - 5 * 86_400_000).toISOString();
     const rows = [
       { ...summary, availability: "not_looking", availabilitySince: since, noticePeriod: { value: 1, unit: "month" },
@@ -233,17 +237,17 @@ describe("candidate list", () => {
       { ...summary, id: "cand_01jbz6w0m0k8q9x2r3s4t5v6w8", fullName: "Ali", salaryRestricted: true },
     ];
     vi.spyOn(api, "GET").mockImplementation(answer(rows));
-    renderWithClient(<CandidateList />);
+    renderWithClient(<CandidateList canSeeSalary />);
     const siti = (await screen.findByText("Siti Aisyah")).closest("tr");
     expect(siti?.textContent).toContain("Not looking");
     expect(siti?.textContent).toContain("· 5 days");
     expect(siti?.textContent).toContain("1 month");
-    expect(siti?.textContent).toContain("8,500");
-    expect(siti?.textContent).toContain("12,000");
+    expect(siti?.textContent).toContain("8,500 to 10,000 – 12,000");
+    expect(siti?.textContent).toContain("+18% on current");
     expect(screen.getByText("Ali").closest("tr")?.textContent).toContain("Restricted");
   });
 
-  it("colours each disc by status, with the work authorization in its colour under the name", async () => {
+  it("colours each disc by status, with the work authorization in its colour under where they live", async () => {
     const rows = [
       { ...summary, workAuthorizationStatus: "local", availability: "looking" },
       { ...summary, id: "cand_01jbz6w0m0k8q9x2r3s4t5v6w8", fullName: "Ali", workAuthorizationStatus: "expat_eligible", workAuthorizationBasis: "rp_t", availability: "placed" },
@@ -256,7 +260,7 @@ describe("candidate list", () => {
     expect(looking.closest("tr")?.textContent).toContain("Siti Aisyah");
     expect(looking.textContent).toBe("SA"); // their initials
     expect(looking.style.background).toBe("rgb(255, 243, 176)"); // Looking out's yellow, as on their page
-    expect(looking.closest("td")?.textContent).toContain("Local"); // the work authorization under the name
+    expect(looking.closest("tr")?.querySelector<HTMLElement>(".col-location .pass")?.style.color, "Local's green").toBe("rgb(21, 128, 61)");
     expect(screen.getByRole("img", { name: "Status: Placed" }).closest("tr")?.textContent).toContain("RP-T");
     expect(screen.getByRole("img", { name: "Status: Not set" }).closest("tr")?.textContent).toContain("Mei");
   });
@@ -312,11 +316,11 @@ describe("candidate list", () => {
     expect(asked().at(-1), "each one's pay shows beside their CV").toBe(true);
   });
 
-  it("by default leaves out a Work authorization column: it shows in colour under each name", async () => {
+  it("by default leaves out Current role and Work authorization columns: they show under the name and where they live", async () => {
     vi.spyOn(api, "GET").mockImplementation(answer([summary]));
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByRole("link", { name: "Siti Aisyah" });
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent.replace(/[↕▲▼]/g, ""));
-    expect(headers).toEqual(["Name", "Current role", "Status", "Notice period", "Current salary", "Expected salary", "Email"]);
+    expect(headers).toEqual(["Name", "Status", "Can start", "Pay a month", "Lives in", ""]); // the actions' own heading is not seen
   });
 });

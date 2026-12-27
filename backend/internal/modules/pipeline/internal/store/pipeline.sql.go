@@ -1641,6 +1641,40 @@ func (q *Queries) PlacedApplicationIDsOnJobs(ctx context.Context, jobOrderIds []
 	return items, nil
 }
 
+const placedApplicationsByJob = `-- name: PlacedApplicationsByJob :many
+SELECT a.id, a.job_order_id FROM application a
+WHERE a.job_order_id = ANY($1::text[])
+  AND (a.stage = 'placed' OR EXISTS (
+    SELECT 1 FROM application_stage_change c
+    WHERE c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'placed'))
+`
+
+type PlacedApplicationsByJobRow struct {
+	ID         string
+	JobOrderID string
+}
+
+// The same applications with their jobs (how many people each company of a list has had placed, 1.287.0).
+func (q *Queries) PlacedApplicationsByJob(ctx context.Context, jobOrderIds []string) ([]PlacedApplicationsByJobRow, error) {
+	rows, err := q.db.Query(ctx, placedApplicationsByJob, jobOrderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlacedApplicationsByJobRow
+	for rows.Next() {
+		var i PlacedApplicationsByJobRow
+		if err := rows.Scan(&i.ID, &i.JobOrderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const purgeApplications = `-- name: PurgeApplications :exec
 DELETE FROM application WHERE id = ANY($1::text[]) AND binned
 `

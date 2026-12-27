@@ -1,59 +1,33 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
-import { StaleCheck, StaleTag } from "../components/StaleTag";
-import { OwnerFilter, useOwners, useOwnersChip } from "../components/OwnerFilter";
-import { type FilterChip, FilterChips, FilterSelect, ListFilters } from "../components/search/ListFilters";
+import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { companiesKey } from "../api/keys";
-import { ExportButton } from "../components/ExportButton";
 import { downloadExport } from "../api/files";
-import { IconButton, PlusIcon } from "../components/ActionIcons";
+import { companiesKey } from "../api/keys";
+import { PlusIcon } from "../components/ActionIcons";
+import { UNKNOWN_CATEGORY } from "../components/companyCategory";
 import { CompanyForm } from "../components/CompanyForm";
-import { chipStyle, UNKNOWN_CATEGORY } from "../components/companyCategory";
-import { ColourDisc, companyInitials } from "../components/ColourDisc";
-import { useDebounced } from "../components/useDebounced";
+import { COMPANY_COLUMN_LABELS, CompanyTable, useCompanyColumns } from "../components/CompanyTable";
+import { ExportButton } from "../components/ExportButton";
+import { useFolderView, WithFolders } from "../components/folders/FolderView";
+import { ListFoot, ListHead } from "../components/list/ListHead";
+import { ListColumnPicker, onceEach, useListSort } from "../components/listColumns";
+import { OwnerFilter, useOwners, useOwnersChip } from "../components/OwnerFilter";
 import { BooleanSearchBox, ListSearchError, looksBoolean } from "../components/search/BooleanSearchBox";
-import { InFolders, useFolderView, useInFolders, WithFolders } from "../components/folders/FolderView";
-import { useRowPicking } from "../components/useRowPicking";
+import { type FilterChip, FilterChips, FilterSelect, ListFilters } from "../components/search/ListFilters";
 import { PickBar } from "../components/SeparateEmail";
+import { StaleCheck } from "../components/StaleTag";
+import { useDebounced } from "../components/useDebounced";
 import { useFieldSettings } from "../components/useFieldSettings";
-import { COMPANY_TYPE, keysOf } from "../labels";
 import { hashParam } from "../hashQuery";
-import { PinnedScroll } from "../components/StickyScrollbar";
-import { useColumnMove } from "../components/useColumnMove";
-import { ListColumnPicker, ListSortHeader, onceEach, useListColumns, useListSort } from "../components/listColumns";
-import { useColumnWidths } from "../components/useColumnWidths";
-import { CountryTag } from "../components/CountryTag";
+import { COMPANY_TYPE, keysOf } from "../labels";
 
 type TypeFilter = "" | Schemas["CompanyType"];
 
-/** Search, filter and add companies. */
-type Company = Schemas["CompanySummary"];
-type FieldSettings = ReturnType<typeof useFieldSettings>;
-
-/** The columns after the name, in the order they come: their heading and cell. */
-const CELLS = {
-  category: { label: "Category", cell: (c: Company, fs: FieldSettings) => (
-    <span className="category-chip" style={chipStyle(fs.color("company_category", c.category ?? UNKNOWN_CATEGORY))}>
-      {fs.label("company_category", c.category ?? UNKNOWN_CATEGORY)}
-    </span>
-  ) },
-  type: { label: "Type", cell: (c: Company) => COMPANY_TYPE[c.type] },
-  industry: { label: "Industry", cell: (c: Company) => c.industry },
-  city: { label: "City", cell: (c: Company) => c.city },
-  website: { label: "Website", cell: (c: Company) => c.website && <a href={c.website} target="_blank" rel="noreferrer">{c.website.replace(/^https?:\/\//, "")}</a> },
-  linkedin: { label: "LinkedIn", cell: (c: Company) => c.linkedinUrl && (
-    <a href={c.linkedinUrl} target="_blank" rel="noreferrer" aria-label={`${c.name} on LinkedIn`}>{c.linkedinUrl.replace(/^https:\/\/www\.linkedin\.com\/(company\/)?/, "")}</a>
-  ) },
-  owner: { label: "Owner", cell: (c: Company) => (c.ownerId ? c.ownerName ?? "Someone who left" : <span className="muted">Nobody</span>) },
-};
-type Cell = keyof typeof CELLS;
-const LABELS = Object.fromEntries(Object.entries(CELLS).map(([k, v]) => [k, v.label])) as Record<Cell, string>;
 /** The columns the list sorts by, each way (CompanySort), the name too. */
 const SORTS: Schemas["CompanySort"][] = ["name", "name_desc", "category", "category_desc", "type", "type_desc", "industry", "industry_desc", "city", "city_desc"];
-const SORTED_BY = new Set<string>(["name", "category", "type", "industry", "city"]);
 
+/** Search, filter and add companies. */
 export function CompanyList({ canCreate, canExport = false, canFolders = false, meId = "" }: { canCreate: boolean; canExport?: boolean; canFolders?: boolean; meId?: string }) {
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
   const [type, setType] = useState<TypeFilter>("");
@@ -100,13 +74,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
   });
   // A sorted list pages by position: a company that moved between pages is shown once (review of 1.265.0).
   const items = list.data && onceEach(list.data.pages.flatMap((page) => page.items));
-  const picking = useRowPicking({ ids: items?.map((c) => c.id) ?? [], chosen, set: choose, clear: () => { setChosen(new Set()); }, enabled: canFolders });
-  const inFolders = useInFolders(folders, items?.map((c) => c.id) ?? []);
-  // After the name, the columns are in the order the person dragged them into, less those they hid (Columns).
-  const columns = useListColumns<Cell>("companies", Object.keys(CELLS) as Cell[]);
-  const tableRef = useRef<HTMLTableElement>(null);
-  const moveColumn = useColumnMove(tableRef, columns.shown, columns.move);
-  const widths = useColumnWidths("companies", ["name", ...columns.shown, ...(folders.hasFolders ? ["folders"] : [])], tableRef);
+  const columns = useCompanyColumns();
   // The filters on, as chips under the search bar; their number is on the Filters button.
   const chips: FilterChip[] = [
     ...(type ? [{ label: `Type: ${COMPANY_TYPE[type]}`, clear: () => { setType(""); } }] : []),
@@ -116,36 +84,38 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
   ];
   const clearAll = () => { setType(""); setCategory(""); setOwners([]); setStale(false); };
 
+  const exportAs = (format: string) => {
+    const query = new URLSearchParams({ format });
+    if (folder) query.set("folder", folder);
+    if (typed.trim()) query.set(looksBoolean(typed) ? "boolean" : "q", typed.trim());
+    if (type) query.set("type", type);
+    if (category) query.set("category", category);
+    if (stale) query.set("stale", "true");
+    for (const o of owners) query.append("owner", o);
+    return downloadExport(`/v1/companies/export?${query.toString()}`);
+  };
+  const none = () => { setChosen(new Set()); };
+  const empty = q || type || category || stale || owners.length > 0 ? "No companies match."
+    : folder ? "Nothing in this folder yet: choose companies under All companies, then Add to folder (or drag them onto it)." : "No companies yet.";
+
   return (
-    <main className="list-page">
-      <h2 className="visually-hidden">Companies</h2>
-      <div className="list-top">
-        <BooleanSearchBox value={q} onChange={setQ} label="Search companies">
-          <ListFilters on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
-            <FilterSelect label="Type" value={type} onChange={(v) => { setType(v as TypeFilter); }}>
-              <option value="">All types</option>
-              {keysOf(COMPANY_TYPE).map((t) => <option key={t} value={t}>{COMPANY_TYPE[t]}</option>)}
-            </FilterSelect>
-            <FilterSelect label="Category" value={category} onChange={setCategory}>
-              <option value="">All categories</option>
-              {fs.options("company_category").filter((o) => o.key !== UNKNOWN_CATEGORY).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-            </FilterSelect>
-            <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
-            <StaleCheck on={stale} onChange={setStale} />
-          </ListFilters>
-        </BooleanSearchBox>
-        {canExport && <ExportButton what="companies" run={(format) => {
-          const query = new URLSearchParams({ format });
-          if (folder) query.set("folder", folder);
-          if (typed.trim()) query.set(looksBoolean(typed) ? "boolean" : "q", typed.trim());
-          if (type) query.set("type", type);
-          if (category) query.set("category", category);
-          if (stale) query.set("stale", "true");
-          for (const o of owners) query.append("owner", o);
-          return downloadExport(`/v1/companies/export?${query.toString()}`);
-        }} />}
-        {canCreate && !adding && <IconButton label="Add company" icon={<PlusIcon />} className="icon-primary" onClick={() => { setAdding(true); }} />}
-      </div>
+    <main className="list-page list-look">
+      <ListHead title="Companies" count={items?.length} more={list.hasNextPage} what={["company", "companies"]}>
+        <BooleanSearchBox value={q} onChange={setQ} label="Search companies" placeholder="Name, website or phone" />
+        <ListFilters wide on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
+          <FilterSelect label="Type" value={type} onChange={(v) => { setType(v as TypeFilter); }}>
+            <option value="">All types</option>
+            {keysOf(COMPANY_TYPE).map((t) => <option key={t} value={t}>{COMPANY_TYPE[t]}</option>)}
+          </FilterSelect>
+          <FilterSelect label="Category" value={category} onChange={setCategory}>
+            <option value="">All categories</option>
+            {fs.options("company_category").filter((o) => o.key !== UNKNOWN_CATEGORY).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </FilterSelect>
+          <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
+          <StaleCheck on={stale} onChange={setStale} />
+        </ListFilters>
+        {canCreate && !adding && <button type="button" className="add-btn" onClick={() => { setAdding(true); }}><PlusIcon />Add company</button>}
+      </ListHead>
       {adding && (
         <CompanyForm
           company={null}
@@ -157,60 +127,25 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
       <ListSearchError error={list.error} />
       <WithFolders view={folders} tools={<>
         <a className="dupes-link" href="#/companies/duplicates">Possible duplicates</a>
-        <ListColumnPicker columns={columns} labels={LABELS} />
+        <ListColumnPicker columns={columns} labels={COMPANY_COLUMN_LABELS} />
+        {canExport && <ExportButton icon what="companies" run={exportAs} />}
       </>}>
-      {canFolders && items && (
-        <div className="list-meta">
-          <span role="status">{items.length}{list.hasNextPage ? "+" : ""} compan{items.length === 1 ? "y" : "ies"}</span>
-          <PickBar count={chosen.size} onClear={() => { setChosen(new Set()); }}
-            shown={{ count: items.length, more: list.hasNextPage, all: items.length > 0 && items.every((c) => chosen.has(c.id)), onAll: () => { choose(items.map((c) => c.id), true); } }}>
-            {folders.actions([...chosen])}
-          </PickBar>
-        </div>
-      )}
-      {(widths.set || columns.orderChanged) && (
-        <div className="widths-reset">
-          {columns.orderChanged && <button type="button" className="link small" onClick={columns.resetOrder}>Reset column order</button>}
-          {widths.set && <button type="button" className="link small" onClick={widths.reset}>Reset column widths</button>}
-        </div>
-      )}
-      <PinnedScroll>
-      <table ref={tableRef} {...picking.tableProps} className={[canFolders ? "pick-table" : "", widths.set ? "sized" : ""].filter(Boolean).join(" ") || undefined} style={widths.tableStyle}>
-        <thead>
-          <tr>
-            <ListSortHeader column="name" label="Name" sort={sorting.sort} sortable onSort={(s) => { sorting.set(s as Schemas["CompanySort"]); }} widths={widths} />
-            {columns.shown.map((k) => <ListSortHeader key={k} column={k} label={CELLS[k].label} sort={sorting.sort} sortable={SORTED_BY.has(k)}
-              onSort={(s) => { sorting.set(s as Schemas["CompanySort"]); }} widths={widths} move={moveColumn.props(k)} />)}
-            {folders.hasFolders && <th {...widths.head("folders", "In folders")}>In folders{widths.handle("folders", "In folders")}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {items?.map((c) => (
-            <tr key={c.id} {...picking.rowProps(c.id)}>
-              <td {...folders.drag(c.id, chosen)}>
-                {/* Its initials in its category's colour (Signed client, Prospective client...). */}
-                <span className="wa-who">
-                  <ColourDisc letters={companyInitials(c.name)} color={fs.color("company_category", c.category ?? UNKNOWN_CATEGORY)}
-                    said={`Category: ${fs.label("company_category", c.category ?? UNKNOWN_CATEGORY)}`} />
-                  <span><a href={`#/companies/${c.id}`}>{c.name}</a> <CountryTag country={c.country} /> <StaleTag touchedAt={c.touchedAt} /></span>
-                </span>
-                {chosen.has(c.id) && <span className="visually-hidden"> (chosen)</span>}
-              </td>
-              {columns.shown.map((k) => <td key={k}>{CELLS[k].cell(c, fs)}</td>)}
-              {folders.hasFolders && <td className="col-folders"><InFolders names={inFolders(c.id)} /></td>}
-            </tr>
-          ))}
-          {items?.length === 0 && (
-            <tr><td colSpan={columns.shown.length + (folders.hasFolders ? 2 : 1)} className="muted">
-              {q || type || category || stale || owners.length > 0 ? "No companies match." : folder ? "Nothing in this folder yet: choose companies under All companies, then Add to folder (or drag them onto it)." : "No companies yet."}
-            </td></tr>
-          )}
-        </tbody>
-      </table>
-      </PinnedScroll>
-      {list.hasNextPage && (
-        <button type="button" className="doc-btn" disabled={list.isFetchingNextPage} onClick={() => { void list.fetchNextPage(); }}>Show more</button>
-      )}
+        {items && (
+          <>
+            <span className="visually-hidden" role="status">{items.length}{list.hasNextPage ? "+" : ""} compan{items.length === 1 ? "y" : "ies"}</span>
+            <CompanyTable companies={items} empty={empty} columns={columns} folders={folders} chosen={chosen} onChoose={canFolders ? choose : undefined} onClear={none}
+              sort={sorting.sort} onSort={(s) => { sorting.set(s as Schemas["CompanySort"]); }} />
+            <ListFoot shown={items.length} more={list.hasNextPage} loading={list.isFetchingNextPage} onMore={() => { void list.fetchNextPage(); }} />
+            {canFolders && (
+              <div className="pick-float">
+                <PickBar count={chosen.size} onClear={none}
+                  shown={{ count: items.length, more: list.hasNextPage, all: items.length > 0 && items.every((c) => chosen.has(c.id)), onAll: () => { choose(items.map((c) => c.id), true); } }}>
+                  {folders.actions([...chosen])}
+                </PickBar>
+              </div>
+            )}
+          </>
+        )}
       </WithFolders>
     </main>
   );

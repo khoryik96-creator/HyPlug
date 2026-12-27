@@ -7,10 +7,10 @@ import type { Permission, Schemas } from "../../api/client";
 import { BriefcaseIcon, PhoneIcon } from "../../components/ActionIcons";
 import { JobMenu, useClickAway } from "../../components/AddManyToJob";
 import { useAddToJob } from "../../components/addToJob";
+import { CallMenu, candidateCalls } from "../../components/CallMenu";
 import { initials } from "../../components/candidateColumns";
 import { statusFor, statusLook } from "../../components/candidateLook";
 import { ErrorMessage } from "../../components/ErrorMessage";
-import { Menu } from "../../components/Menu";
 import { MatchLine } from "../../components/search/MatchLine";
 import type { Picked } from "../../components/SearchPicker";
 import { WhatsAppButton } from "../../components/WhatsApp";
@@ -39,35 +39,12 @@ export function PersonBand({ hit, permissions, canAddToJob, marks, showLevel }: 
       </div>
       <div className="cvs-acts">
         <WhatsAppButton className="cvs-act primary" subject={{ kind: "candidate", id: c.id, name: c.fullName }} hasNumber={!!(c.phone ?? c.altPhone)} />
-        <CallMenu c={c} permissions={permissions} />
+        <CallMenu {...candidateCalls(c, permissions)} className="cvs-act" label={<><PhoneIcon />Call</>} />
         {canAddToJob && <AddToJob c={c} />}
         <a className="cvs-act" href={`#/candidates/${c.id}${marks ? `?hl=${encodeURIComponent(marks)}` : ""}`}>Profile<Chevron /></a>
       </div>
       {(hit.why ?? hit.fit) && <div className="cvs-why"><MatchLine hit={hit} showLevel={showLevel} /></div>}
     </header>
-  );
-}
-
-/** Their numbers, and the pages to write a call down on. */
-function CallMenu({ c, permissions }: { c: Summary; permissions: readonly Permission[] }) {
-  const numbers = [c.phone, c.altPhone].filter((n): n is string => !!n);
-  const page = `#/candidates/${c.id}`;
-  const canCall = permissions.includes("candidates:update"), canNote = canCall && permissions.includes("notes:create");
-  if (numbers.length === 0 && !canCall) return null;
-  return (
-    <Menu className="cvs-act" label={<><PhoneIcon />Call</>}>
-      {(close) => (
-        <>
-          {numbers.map((n) => <a key={n} href={`tel:${n.replace(/[^+\d]/g, "")}`} onClick={close}>Ring {n}</a>)}
-          {canCall && <a href={`${page}/screening`} onClick={close}>Screening call</a>}
-          {canNote && <>
-            <a href={`${page}/update-call`} onClick={close}>Update call</a>
-            <a href={`${page}/internal-interview`} onClick={close}>Internal interview</a>
-            <a href={`${page}/reference-check`} onClick={close}>Reference check</a>
-          </>}
-        </>
-      )}
-    </Menu>
   );
 }
 

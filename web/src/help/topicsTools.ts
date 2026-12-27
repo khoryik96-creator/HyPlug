@@ -23,7 +23,8 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Companies › Add company. Find on LinkedIn fills it in with the LinkedIn companion; when LinkedIn is slow or finds nothing, Fill it in by hand takes you to the first empty box. A company added without its LinkedIn page has Find on LinkedIn too, in Edit company: it fills only the empty boxes. \"Fill in from website\" on its page reads its website for the details.",
           "Industries (Add company, or the pencil on its page): press the box and pick from your favourites, press an industry for its subindustries, or type part of a name. With several, press one's name for Make current; × takes it out.",
           "A company's page has its contacts, jobs, terms of business (fee rates by salary), benefits and documents. Drop the signed terms under Terms of business, or give them to Bola, and the form opens filled in for you to check.",
-          "Columns (the small icon beside Possible duplicates) picks which columns the Companies and Contacts lists show. Press a column's heading, such as Name, Role or Category, to sort the whole list by it; press again for Z to A, and a third time for newest first. Both are remembered in this browser.",
+          "Each company's row shows its open jobs (or, with none, how many job ads it has out), how many you have placed there, your fee and the last contact; its buttons open its contacts or a new job. Each contact's shows their company's open jobs, their role, and how to reach them: call, WhatsApp or email from the row. Last contact turns amber after 60 days.",
+          "Columns (a small icon over the list) picks which columns the Companies and Contacts lists show, and in which order. Press a column's heading, such as Name, Role or Category, to sort the whole list by it; press again for Z to A, and a third time for newest first. Both are remembered in this browser.",
           "In the Companies list, each company's initials are in a circle of its category's colour (Signed client, Prospective client, Unknown…); in Contacts, each contact's in their role's (HR, Hiring manager…).",
           "Each company has an owner: whoever added it, shown under Companies on its page and changeable there by anyone who may edit it (or Nobody).",
           "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates, No owner or Former teammates (someone who has left keeps what they owned until it is given to someone else). It works with every other filter and the export.",
@@ -122,8 +123,8 @@ export const TOOL_TOPICS: HelpTopic[] = [
       {
         heading: "Use folders",
         points: [
-          "Folders are the tabs above the Candidates, Companies and Contacts lists. \"+ New folder\" makes one.",
-          "Choose rows (click, Shift+click, Ctrl+A), then Add to folder; or drag a row by its name onto a folder.",
+          "Folders are in the row above the Candidates, Companies and Contacts lists. \"+ New folder\" makes one.",
+          "Choose rows (a click anywhere on them, Shift+click, Ctrl+A), then Add to folder; or drag a row by its name onto a folder.",
           "Search and filters still work inside a folder. Deleting a folder never deletes the records in it.",
           "Share a folder with anyone in your agency; they can add and remove records, only you rename, share or delete it.",
         ],
@@ -145,7 +146,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Two candidates cannot have the same email: adding one names the candidate who has it.",
           "A candidate's page warns about others with the same phone (or alternate phone) or a very similar name.",
           "Merge moves the duplicate's CVs, jobs and notes into the one you keep and fills its empty fields.",
-          "\"Possible duplicates\" beside the Candidates search (for those who may merge) lists every pair with the same phone, email or LinkedIn profile, or a name alike, side by side. \"Not the same person\" takes a pair off the list for good.",
+          "\"Possible duplicates\" over the Candidates list (for those who may merge) lists every pair with the same phone, email or LinkedIn profile, or a name alike, side by side. \"Not the same person\" takes a pair off the list for good.",
           "A merge can be undone for 30 days: \"Undo merge\" on the kept candidate's history, or Settings › Merged candidates. The duplicate comes back with their own CVs, notes, jobs and links, unless something changed since. After 30 days they are deleted for good.",
         ],
       },
@@ -154,7 +155,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         needs: ["companies:read", "contacts:read"],
         points: [
           "A company's or contact's page warns about possible duplicates (the same website, LinkedIn page or mobile, or a name much alike).",
-          "\"Possible duplicates\" beside the Companies and Contacts search lists every group across the agency.",
+          "\"Possible duplicates\" over the Companies and Contacts lists shows every group across the agency.",
           "\"Merge into this one\" keeps one record and moves the other's contacts, jobs, emails, notes and documents to it.",
         ],
       },

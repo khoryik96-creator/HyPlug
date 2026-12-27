@@ -1612,6 +1612,43 @@ func (q *Queries) SetInvoiceError(ctx context.Context, arg SetInvoiceErrorParams
 	return err
 }
 
+const standingPlacements = `-- name: StandingPlacements :many
+SELECT application_id, job_order_id FROM placement
+WHERE status = 'active' AND (application_id = ANY($1::text[]) OR (imported_from IS NOT NULL AND job_order_id = ANY($2::text[])))
+`
+
+type StandingPlacementsParams struct {
+	ApplicationIds []string
+	JobIds         []string
+}
+
+type StandingPlacementsRow struct {
+	ApplicationID *string
+	JobOrderID    *string
+}
+
+// The placements that stand of these applications, and those imported from JobAdder on these jobs (how many people each
+// company of a list has had placed, 1.287.0).
+func (q *Queries) StandingPlacements(ctx context.Context, arg StandingPlacementsParams) ([]StandingPlacementsRow, error) {
+	rows, err := q.db.Query(ctx, standingPlacements, arg.ApplicationIds, arg.JobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StandingPlacementsRow
+	for rows.Next() {
+		var i StandingPlacementsRow
+		if err := rows.Scan(&i.ApplicationID, &i.JobOrderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const takeInvoiceNumber = `-- name: TakeInvoiceNumber :one
 UPDATE invoice_settings SET next_number = next_number + 1, version = version + 1
 RETURNING next_number - 1 AS number, number_prefix

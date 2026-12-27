@@ -495,3 +495,19 @@ DELETE FROM job_lead WHERE id = @id;
 -- The same job's other open ads (its copies on other sites), as Job leads lists one per job.
 -- name: OpenLeadCopies :many
 SELECT id, created_by FROM job_lead WHERE job_key = @job_key AND id <> @id AND closed_at IS NULL ORDER BY id;
+
+-- How many jobs each of these companies advertises now, linked to it or under its name (1.287.0): a job on several
+-- sites counts once, one set aside does not.
+-- name: OpenAdsOfCompanies :many
+WITH asked AS (
+  SELECT unnest(@company_ids::text[]) AS company_id, unnest(@names::text[]) AS name
+), keyed AS MATERIALIZED (
+  SELECT company_id, lead_company_key(name) AS key FROM asked
+), ads AS (
+  SELECT k.company_id, l.id, l.job_key FROM keyed k JOIN job_lead l ON l.company_id = k.company_id
+    WHERE l.closed_at IS NULL AND l.status <> 'ignored'
+  UNION
+  SELECT k.company_id, l.id, l.job_key FROM keyed k JOIN job_lead l ON l.company_key = k.key AND l.company_id IS NULL
+    WHERE l.closed_at IS NULL AND l.status <> 'ignored'
+)
+SELECT company_id::text AS company_id, count(DISTINCT coalesce(job_key, id))::int AS ads FROM ads GROUP BY company_id;

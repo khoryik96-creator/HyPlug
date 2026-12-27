@@ -105,6 +105,23 @@ export function raiseText(c: Pick<Compensation, "currentSalary" | "expectedSalar
   return `${pct > 0 ? "+" : ""}${String(pct)}% on current`;
 }
 
+/**
+ * What someone earns and what they want in one line ("RM 6,500 to 7,800"), and under it what that is on top of
+ * today's pay, or which of the two was not asked. A month is not said: the list's heading says it.
+ */
+export function payLine(c: Pick<Compensation, "currentSalary" | "expectedSalary">): { pay: string; note: string } | null {
+  const cur = c.currentSalary, exp = c.expectedSalary;
+  if (!cur && !exp) return null;
+  const per = (p: Salary["period"]) => (p === "month" ? "" : ` / ${PAY_PERIOD[p]}`);
+  if (!exp) return cur ? { pay: `${salaryText(cur)[0]}${per(cur.period)}`, note: "Expected pay not asked" } : null;
+  const wants = rangeText(exp)[0];
+  if (!cur) return { pay: `Wants ${wants}${per(exp.period)}`, note: "Current pay not asked" };
+  const alike = cur.currency === exp.currency && cur.period === exp.period;
+  const pay = alike ? `${salaryText(cur)[0]} to ${wants.slice(wants.indexOf(" ") + 1)}${per(exp.period)}`
+    : `${salaryText(cur)[0]}${per(cur.period)} to ${wants}${per(exp.period)}`;
+  return { pay, note: raiseText(c) ?? "" };
+}
+
 /** Title and company as one line, whichever are known. */
 export function jobLine(c: Candidate): string {
   return [c.currentTitle, c.currentCompany].filter(Boolean).join(" · ");

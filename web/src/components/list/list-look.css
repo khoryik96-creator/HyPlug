@@ -1,0 +1,132 @@
+/* The Candidates, Contacts and Companies pages: the page's name with its
+   count, one search, the folders as chips, a table whose cells say what
+   matters first, and the bar of those chosen floating at its foot. */
+
+/* Cells shared by the lists. */
+.cell-two { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.35; }
+.cell-two > small { font-size: 12.5px; color: var(--muted); }
+.cell-two .pass { font-weight: 600; }
+.look-pill { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.last-contact { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); white-space: nowrap; }
+.last-contact.never { color: var(--muted); }
+.last-how { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-dark); }
+.last-how svg { width: 14px; height: 14px; }
+.last-contact.quiet { color: #8a4b00; }
+.last-contact.quiet .last-how { background: #fdf0dc; color: #8a4b00; }
+/* A row is chosen by a click anywhere on it: its initials turn into a tick. */
+.pick-disc { position: relative; flex: none; display: inline-grid; border-radius: 50%; }
+.pick-box { position: absolute; inset: -6px; width: auto; height: auto; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pick-mark { position: absolute; inset: -4px; display: none; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; pointer-events: none; }
+.pick-mark svg { width: 20px; height: 20px; }
+.pick-box:checked + .pick-mark { display: grid; }
+.pick-row:hover .pick-disc { outline: 2px solid var(--accent); outline-offset: 5px; }
+.pick-disc:has(.pick-box:focus-visible) { outline: 3px solid var(--accent-dark); outline-offset: 5px; }
+.mail-ok { color: #166534; font-weight: 700; }
+.co-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.co-tile { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-dark); font-size: 12px; font-weight: 700; }
+.co-jobs { display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.35; }
+.co-jobs b, .co-placed { flex: none; font: 700 24px/1 var(--display); color: #6d6780; font-variant-numeric: tabular-nums; }
+.co-jobs b.many { color: var(--accent-dark); }
+.co-placed.many { color: var(--ink); }
+.co-jobs small { min-width: 0; font-size: 12.5px; color: var(--muted); }
+
+/* What is done most for one record, at its row's end. */
+.row-acts { display: flex; justify-content: flex-end; }
+.row-acts .row-act, .row-acts .menu > summary.row-act { box-sizing: border-box; display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--muted); box-shadow: none; }
+.row-acts .row-act svg { width: 16px; height: 16px; }
+.row-acts .row-act:is(:hover, [open] > *):not(:disabled) { background: var(--accent-soft); color: var(--accent-dark); }
+.row-acts .row-act:disabled { opacity: 0.4; cursor: default; }
+.menu-list a.menu-link { display: block; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.88rem; font-weight: 400; color: var(--text); text-decoration: none; white-space: nowrap; }
+.menu-list a.menu-link:hover, .menu-list a.menu-link:focus-visible { background: var(--soft); }
+
+/* The page's name and count, the search, its filters and what adds one. */
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 0.25rem 0 0.75rem; }
+.list-title { display: flex; align-items: baseline; gap: 12px; margin: 0 8px 0 0; font: 700 38px/1 var(--display); color: var(--ink); white-space: nowrap; }
+.list-count { font: 400 15px/1 "Inter Variable", system-ui, sans-serif; color: var(--muted); }
+.list-head .list-top { flex: 1 1 30rem; min-width: 0; flex-wrap: nowrap; gap: 12px; margin: 0; }
+.list-head .bool-box { min-height: 44px; box-sizing: border-box; padding-block: 0.2rem; }
+.filters-btn, .add-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 0 16px; border-radius: 12px; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.filters-btn { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+.filters-btn:hover, .filters-btn[aria-expanded="true"], .filters-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark); }
+.add-btn { position: relative; border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+.add-btn:hover { background: var(--accent-dark); }
+.add-btn:focus-within { box-shadow: 0 0 0 3px var(--ring); }
+:is(.filters-btn, .add-btn) svg { width: 17px; height: 17px; flex: none; }
+.ghost-btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ghost-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-dark); }
+
+/* The folders as chips, with the view tools at their end. */
+main.list-look .folder-row { align-items: center; gap: 8px; border-bottom: 0; }
+main.list-look .folder-strip { align-items: center; gap: 8px; padding: 2px; }
+main.list-look .folder-tab { min-height: 40px; margin: 0; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600; }
+main.list-look .folder-tab:hover { border-color: var(--accent); }
+main.list-look .folder-tab:focus-visible { outline-offset: 0; }
+main.list-look .folder-tab.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+main.list-look .folder-tab.drop { border-style: dashed; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark); }
+main.list-look .folder-tab .folder-count { padding: 0; background: none; color: inherit; font-size: 13px; font-weight: 500; opacity: 0.86; }
+main.list-look .folder-tab.folder-add { padding: 0 12px; border-color: transparent; background: none; color: var(--accent-dark); }
+main.list-look .folder-tab.folder-add:hover { background: var(--accent-soft); }
+main.list-look .folder-sep { margin: 0 4px; }
+main.list-look .list-tools-row { border-bottom: 0; }
+main.list-look .list-tools { flex-direction: row; align-items: center; gap: 2px; padding: 0 0 0 0.5rem; }
+main.list-look .list-tools .tool-btn { width: 40px; height: 40px; border-radius: 10px; }
+main.list-look .list-tools .tool-btn svg { width: 18px; height: 18px; }
+main.list-look .list-tools .dupes-link { font-size: 13px; font-weight: 550; margin-right: 10px; }
+main.list-look .list-tools .two-views { margin-left: 8px; }
+
+/* Under the table: how many are shown, and the next of them. */
+.list-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0.9rem 0 0; font-size: 13px; color: var(--muted); }
+
+/* What can be done with those chosen stays in sight at the window's foot; its menus open upwards. */
+.pick-float { position: sticky; bottom: 22px; z-index: 9; display: flex; justify-content: center; margin-top: 0.9rem; pointer-events: none; }
+.pick-float:empty { display: none; }
+.pick-float > * { pointer-events: auto; }
+.pick-float .pick-bar.dark { flex: 0 1 auto; gap: 6px; padding: 8px 10px 8px 18px; border-radius: 16px; background: var(--ink); box-shadow: 0 14px 34px rgba(29, 21, 48, 0.32); }
+.pick-float .pick-bar.dark strong { margin-right: 10px; white-space: nowrap; }
+.pick-float .pick-bar.dark button, .pick-float .pick-bar.dark .add-to-folder > button { min-height: 40px; padding: 0 14px; border-color: transparent; border-radius: 10px; background: rgba(255, 255, 255, 0.1); font-size: 13.5px; }
+.pick-float .pick-bar.dark button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+.pick-float .pick-bar.dark .pick-end { margin-left: 4px; gap: 2px; }
+.pick-float .pick-bar.dark .pick-end button { background: transparent; }
+.pick-float :is(.folder-menu, .job-menu) { top: auto; bottom: calc(100% + 12px); }
+.pick-float .pick-bar.dark .folder-menu .pill-btn { min-height: 36px; }
+.pick-float .pick-bar.dark .job-menu li button { min-height: 0; padding: 0.45rem 0.4rem; background: none; }
+.pick-float .pick-bar.dark .job-menu li button:hover:not(:disabled) { background: var(--soft); }
+.pick-float .pick-bar.dark .folder-menu button.link { min-height: 0; padding: 0; background: none; }
+
+@media (min-width: 701px) {
+  main.list-look .pinned-scroll { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 1px 3px rgba(29, 21, 48, 0.05); }
+  main.list-look .pinned-scroll > table { border: 0; border-radius: 0; box-shadow: none; }
+  main.list-look .pinned-scroll > table:not(.sized) { min-width: 1080px; }
+  main.list-look .pinned-scroll th { height: 44px; padding: 0 14px; background: #fbfaff; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  main.list-look .pinned-scroll td { padding: 11px 14px; border-bottom-color: #ece7f7; font-size: 14px; }
+  main.list-look .pinned-scroll tbody tr:hover td { background: #faf8ff; }
+  main.list-look .pinned-scroll .col-acts { width: 1%; padding-left: 0; }
+  main.list-look :is(.col-status, .col-noticePeriod, .col-pay) .cell-two { white-space: nowrap; }
+}
+main.list-look .pick-row.chosen { background: #f3eefe; }
+main.list-look .pinned-scroll .pick-row.chosen:is(*, :hover) > td:is(*, :first-child) { background: #f3eefe; box-shadow: none; }
+main.list-look .pick-row.chosen :is(.last-how, .co-tile) { background: #fff; }
+main.list-look :is(.name-cell, .contacts-table td) { white-space: normal; }
+main.list-look .wa-who { gap: 12px; }
+main.list-look .wa-name { line-height: 1.35; }
+main.list-look .wa-name a { font-size: 14.5px; font-weight: 650; color: var(--ink); text-decoration: none; }
+main.list-look .wa-name a:hover { color: var(--accent-dark); text-decoration: underline; }
+main.list-look .who-under { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+main.list-look .who-under .pass { font-weight: 600; }
+main.list-look td .category-chip { margin-left: 0; }
+main.list-look .category-chip { border-width: 1px; font-size: 12.5px; padding: 2px 10px; }
+
+/* A phone: the search on a line of its own; each row a card with its actions at the foot. */
+@media (max-width: 700px) {
+  .list-title { font-size: 32px; }
+  .list-head .list-top { flex-wrap: wrap; gap: 10px; }
+  .list-head .bool-box { flex-basis: 100%; }
+  .list-head .list-top > :is(.filters-btn, .list-filters, .add-btn) { flex: 1; }
+  .list-head .list-filters .filters-btn { width: 100%; }
+  .row-acts { justify-content: flex-start; margin-left: -9px; }
+  .row-acts .row-act, .row-acts .menu > summary.row-act { width: 44px; height: 40px; }
+  main.list-look td.col-acts { flex-basis: 100%; }
+  main.list-look td.col-placed b::after { content: " placed"; font: 400 12.5px/1 "Inter Variable", system-ui, sans-serif; color: var(--muted); }
+  .pick-float { bottom: 10px; }
+  .pick-float .pick-bar.dark { padding: 8px 10px; justify-content: center; }
+}

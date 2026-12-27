@@ -28,6 +28,8 @@ import { useBenefitsFill, useTermsFill } from "../components/bola/bolaFill";
 import { useRememberedSection } from "../components/rememberedSection";
 
 type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
+/** Those an address opens (?tab=contacts). */
+const FROM_ADDRESS: readonly Tab[] = ["jobs", "contacts", "activity"];
 
 /**
  * One company, laid out like a candidate: its card (where it is based, size,
@@ -37,8 +39,8 @@ type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
 export function CompanyDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  // The bell's "mentioned you": there to see it; else the section last open on it (1.204.0).
-  const [active, setActive] = useRememberedSection<Tab>(`company:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
+  // The section the address names (the bell's "mentioned you", the list's row actions); else the one last open on it (1.204.0).
+  const [active, setActive] = useRememberedSection<Tab>(`company:${id}`, FROM_ADDRESS.find((t) => t === hashParam("tab")) ?? null, "details");
   // Bola's "Review and save" (1.249.0): the benefits or terms it read open in the Terms & benefits section.
   const bolaFill = useBenefitsFill(id), termsFill = useTermsFill(id);
   useEffect(() => { if (bolaFill ?? termsFill) setActive("terms"); }, [bolaFill, termsFill, setActive]);
