@@ -465,7 +465,7 @@ SELECT app_hidden_reference_files(@candidate_id::text)::integer AS hidden;
 -- What a CV's details were last read from: its text's fingerprint, the
 -- reader, and the AI's answers for that text (reading it again replays them).
 -- name: GetReading :one
-SELECT text_sha256, reader, ai_answers, profile_use FROM document_reading WHERE document_id = @document_id;
+SELECT text_sha256, reader, ai_answers FROM document_reading WHERE document_id = @document_id;
 
 -- A reading saved: the AI's answers are kept for the same text when this
 -- reading asked it nothing new, and dropped once the text is another.
@@ -485,23 +485,25 @@ SET reader = EXCLUDED.reader,
 -- name: LockOwnCVs :exec
 SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR UPDATE;
 
--- A candidate's own CVs that were read while they were in the Bin.
--- name: CVsReadHidden :many
-SELECT d.id FROM document d JOIN document_reading r ON r.document_id = d.id
-WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.profile_use IN ('hidden', 'refill')
-ORDER BY d.id;
+-- What a CV's details became for its candidate's profile (00372): they
+-- brought it up to date.
+-- name: SetReadingCounted :exec
+UPDATE document_reading r SET missed = false, counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex')
+FROM document d WHERE d.id = r.document_id AND r.document_id = @document_id;
 
--- What a CV's reading became for its candidate's profile (00372): one that
--- counted before stays so, and one still to fill what is empty does until then.
--- name: SetReadingUse :exec
-UPDATE document_reading SET profile_use = CASE
-  WHEN profile_use = 'refill' AND sqlc.narg(profile_use)::text = 'hidden' THEN 'refill'
-  WHEN profile_use IN ('counted', 'refill') THEN 'counted'
-  ELSE sqlc.narg(profile_use)::text END
-WHERE document_id = @document_id;
+-- They did before, saying the same as now.
+-- name: ReadingCountedBefore :one
+SELECT EXISTS (SELECT 1 FROM document_reading r JOIN document d ON d.id = r.document_id
+  WHERE r.document_id = @document_id AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex'));
 
--- name: RefillFromReading :exec
-UPDATE document_reading SET profile_use = 'refill' WHERE document_id = @document_id AND profile_use = 'counted';
+-- The candidate was in the Bin.
+-- name: SetReadingMissed :exec
+UPDATE document_reading SET missed = true WHERE document_id = @document_id;
+
+-- name: TakeMissedReadings :many
+UPDATE document_reading r SET missed = false FROM document d
+WHERE d.id = r.document_id AND d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.missed
+RETURNING r.document_id;
 
 -- CV readings corrected (cv_reading_correction): the field, the CV, the
 -- candidate, the reader that read it, who and when; never the values.

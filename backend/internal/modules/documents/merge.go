@@ -11,8 +11,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 // MoveCandidate moves this module's records about candidate fromID to toID,
@@ -139,94 +137,4 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, id
 		_, err := store.New(tx).MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids})
 		return err
 	})
-}
-
-// ReadAgain has some CVs read already read again (nothing paid), in the
-// caller's transaction: what they say counts now for whose they are, and did
-// not before. One that did only fills what is empty. One deleted or in the Bin
-// is passed over.
-func (m *Module) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
-	return m.service.readAgain(ctx, tx, tenantID, ids)
-}
-
-// ReadMissed has a candidate's CVs that were read while they were in the Bin
-// read again (nothing paid), in the transaction that takes them out, before it
-// does: their profile was not there to bring up to date. All are locked first,
-// in the order a reading takes its locks (its CV, then the candidate): one
-// being saved ends before, and one saved after finds them back.
-func (m *Module) ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error {
-	q := store.New(tx)
-	if err := q.LockOwnCVs(ctx, candidateID); err != nil {
-		return err
-	}
-	ids, err := q.CVsReadHidden(ctx, candidateID)
-	if err != nil {
-		return err
-	}
-	return m.service.readAgain(ctx, tx, tenantID, ids)
-}
-
-// What a CV's reading became for its candidate's profile (00372).
-const (
-	UseCounted = "counted" // the profile was brought up to date from it
-	UseRefill  = "refill"  // it was, and the next reading only fills what is empty
-	UseOlder   = "older"   // it was not their newest
-	UseHeld    = "held"    // it came for someone merged into them
-	UseHidden  = "hidden"  // they were in the Bin
-)
-
-// ReadingUse is what a CV's readings became for its candidate's profile so far
-// ("": not known), in the caller's transaction.
-func (m *Module) ReadingUse(ctx context.Context, tx pgx.Tx, documentID string) (string, error) {
-	r, err := store.New(tx).GetReading(ctx, documentID)
-	if database.IsNoRows(err) || (err == nil && r.ProfileUse == nil) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	return *r.ProfileUse, nil
-}
-
-// SetReadingUse says what the reading of a CV just saved became for its
-// candidate's profile ("": not known), in the caller's transaction. One that
-// counted before stays so.
-func (m *Module) SetReadingUse(ctx context.Context, tx pgx.Tx, documentID, use string) error {
-	p := store.SetReadingUseParams{DocumentID: documentID}
-	if use != "" {
-		p.ProfileUse = &use
-	}
-	return store.New(tx).SetReadingUse(ctx, p)
-}
-
-func (s *Service) readAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
-	q := store.New(tx)
-	for _, id := range ids {
-		// Locked first: a reading being saved ends before (saveParse), or sees what is so now.
-		if _, err := q.LockDocument(ctx, id); database.IsNoRows(err) {
-			continue
-		} else if err != nil {
-			return err
-		}
-		row, err := q.GetDocument(ctx, id)
-		if err != nil {
-			return err
-		}
-		if row.BinnedAt != nil || !hasText(row.ExtractedText) {
-			continue
-		}
-		if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil {
-			return err
-		} else if active {
-			continue // not saved yet: it ends for whose it is then
-		}
-		if err := q.RefillFromReading(ctx, id); err != nil {
-			return err
-		}
-		row.ReadFree = true
-		if err := s.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal); err != nil {
-			return err
-		}
-	}
-	return nil
 }

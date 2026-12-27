@@ -56,6 +56,10 @@ x-module:
       queue: core
       payload: DocumentCvParsedJob
       description: "Save parsed CV details on the document, keeping only values whose quote is found in the CV (Go worker)."
+    document.count_reading:
+      queue: core
+      payload: DocumentCountReadingJob
+      description: "Bring a candidate's profile up to date from the details saved with a CV of theirs, which could not count when it was read (Go worker). Nothing is read again."
     document.recheck_cv:
       queue: ai
       payload: DocumentRecheckCvJob
@@ -1044,6 +1048,12 @@ components:
           minimum: 0
           maximum: 3
           description: "Of the name, email and phone, how many the learned scorer was sure of, so the AI read the work history without double-checking them."
+    DocumentCountReadingJob:
+      type: object
+      additionalProperties: false
+      required: [documentId]
+      properties:
+        documentId: { $ref: '#/components/schemas/DocumentId' }
     AiAnswer:
       type: object
       additionalProperties: false

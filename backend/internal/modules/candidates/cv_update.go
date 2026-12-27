@@ -23,17 +23,14 @@ import (
 // UpdateFrom is the profile and history after a newer CV: before with the
 // CV's current job, industry and location in place of its own (when the CV
 // names them and is not older than the history), empty fields filled, skills
-// joined, and the CV's history when it is at least as long. The email and the
-// name are left to the caller (the email may be someone else's). With FillOnly
-// nothing that is there changes: what differs from the CV was corrected since.
+// joined, and the CV's history when it is at least as long; one that counted
+// before gives it only where there is none (after an undone merge), as a person
+// may have corrected it since. The email and the name are left to the caller (the email may be someone else's).
 func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History) {
 	fromCV := cv.Profile
 	fromCV.Email = nil
 	after := fillFromCV(before, fromCV)
-	if cv.FillOnly && len(before.Skills) > 0 {
-		after.Skills = before.Skills
-	}
-	if !cv.FillOnly && !olderThan(cv.History.Work, history.Work) {
+	if !olderThan(cv.History.Work, history.Work) {
 		replace := func(field **string, v *string) {
 			if v != nil && strings.TrimSpace(*v) != "" && !sameText(*field, v) {
 				*field = v
@@ -43,10 +40,11 @@ func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History) {
 		replace(&after.CurrentCompany, cv.Profile.CurrentCompany)
 		replace(&after.Industry, cv.Profile.Industry)
 		replace(&after.Location, cv.Profile.Location)
-		if len(cv.History.Work) > 0 && len(cv.History.Work) >= len(history.Work) {
+		takes := func(says, has int) bool { return says > 0 && (has == 0 || (says >= has && !cv.CountedBefore)) }
+		if takes(len(cv.History.Work), len(history.Work)) {
 			history.Work = withDescriptions(cv.History.Work, history.Work)
 		}
-		if len(cv.History.Education) > 0 && len(cv.History.Education) >= len(history.Education) {
+		if takes(len(cv.History.Education), len(history.Education)) {
 			history.Education = cv.History.Education
 		}
 	} else {

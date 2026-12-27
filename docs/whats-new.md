@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.280.1
 
 - JobAdder CVs: an older CV no longer takes the place of a newer one when the same file was attached in JobAdder twice, or when your team had already uploaded it to HyPlug.
-- A CV read while its candidate was in the Bin now updates their profile once you restore them. Undoing a merge no longer overwrites what you corrected on the profile since.
+- A CV read while its candidate was in the Bin now updates their profile once you restore them. Undoing a merge no longer overwrites work history you corrected since.
 
 ## 1.280.0
 

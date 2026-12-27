@@ -404,33 +404,6 @@ func (q *Queries) CVsInCategory(ctx context.Context, arg CVsInCategoryParams) ([
 	return items, nil
 }
 
-const cVsReadHidden = `-- name: CVsReadHidden :many
-SELECT d.id FROM document d JOIN document_reading r ON r.document_id = d.id
-WHERE d.candidate_id = $1 AND d.binned_at IS NULL AND r.profile_use IN ('hidden', 'refill')
-ORDER BY d.id
-`
-
-// A candidate's own CVs that were read while they were in the Bin.
-func (q *Queries) CVsReadHidden(ctx context.Context, candidateID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, cVsReadHidden, candidateID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const cVsStillThere = `-- name: CVsStillThere :many
 SELECT id, file_name, content_type, created_at, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
 FROM document WHERE id = ANY($1::text[]) AND source <> 'reference' AND binned_at IS NULL
@@ -1173,14 +1146,13 @@ func (q *Queries) GetDocument(ctx context.Context, id string) (Document, error) 
 }
 
 const getReading = `-- name: GetReading :one
-SELECT text_sha256, reader, ai_answers, profile_use FROM document_reading WHERE document_id = $1
+SELECT text_sha256, reader, ai_answers FROM document_reading WHERE document_id = $1
 `
 
 type GetReadingRow struct {
 	TextSha256 string
 	Reader     string
 	AiAnswers  []byte
-	ProfileUse *string
 }
 
 // What a CV's details were last read from: its text's fingerprint, the
@@ -1188,12 +1160,7 @@ type GetReadingRow struct {
 func (q *Queries) GetReading(ctx context.Context, documentID string) (GetReadingRow, error) {
 	row := q.db.QueryRow(ctx, getReading, documentID)
 	var i GetReadingRow
-	err := row.Scan(
-		&i.TextSha256,
-		&i.Reader,
-		&i.AiAnswers,
-		&i.ProfileUse,
-	)
+	err := row.Scan(&i.TextSha256, &i.Reader, &i.AiAnswers)
 	return i, err
 }
 
@@ -2137,6 +2104,19 @@ func (q *Queries) ReadWithAI(ctx context.Context, id string) error {
 	return err
 }
 
+const readingCountedBefore = `-- name: ReadingCountedBefore :one
+SELECT EXISTS (SELECT 1 FROM document_reading r JOIN document d ON d.id = r.document_id
+  WHERE r.document_id = $1 AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex'))
+`
+
+// They did before, saying the same as now.
+func (q *Queries) ReadingCountedBefore(ctx context.Context, documentID string) (bool, error) {
+	row := q.db.QueryRow(ctx, readingCountedBefore, documentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const readingStuck = `-- name: ReadingStuck :many
 SELECT tenant_id::text AS tenant_id, document_id::text AS document_id
 FROM document_reading_stuck(make_interval(secs => $1::float8), $2::integer, $3::text[])
@@ -2271,15 +2251,6 @@ func (q *Queries) RecordCorrection(ctx context.Context, arg RecordCorrectionPara
 		arg.Reader,
 		arg.ActorID,
 	)
-	return err
-}
-
-const refillFromReading = `-- name: RefillFromReading :exec
-UPDATE document_reading SET profile_use = 'refill' WHERE document_id = $1 AND profile_use = 'counted'
-`
-
-func (q *Queries) RefillFromReading(ctx context.Context, documentID string) error {
-	_, err := q.db.Exec(ctx, refillFromReading, documentID)
 	return err
 }
 
@@ -2722,23 +2693,25 @@ func (q *Queries) SetMainDocument(ctx context.Context, id string) (Document, err
 	return i, err
 }
 
-const setReadingUse = `-- name: SetReadingUse :exec
-UPDATE document_reading SET profile_use = CASE
-  WHEN profile_use = 'refill' AND $1::text = 'hidden' THEN 'refill'
-  WHEN profile_use IN ('counted', 'refill') THEN 'counted'
-  ELSE $1::text END
-WHERE document_id = $2
+const setReadingCounted = `-- name: SetReadingCounted :exec
+UPDATE document_reading r SET missed = false, counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex')
+FROM document d WHERE d.id = r.document_id AND r.document_id = $1
 `
 
-type SetReadingUseParams struct {
-	ProfileUse *string
-	DocumentID string
+// What a CV's details became for its candidate's profile (00372): they
+// brought it up to date.
+func (q *Queries) SetReadingCounted(ctx context.Context, documentID string) error {
+	_, err := q.db.Exec(ctx, setReadingCounted, documentID)
+	return err
 }
 
-// What a CV's reading became for its candidate's profile (00372): one that
-// counted before stays so, and one still to fill what is empty does until then.
-func (q *Queries) SetReadingUse(ctx context.Context, arg SetReadingUseParams) error {
-	_, err := q.db.Exec(ctx, setReadingUse, arg.ProfileUse, arg.DocumentID)
+const setReadingMissed = `-- name: SetReadingMissed :exec
+UPDATE document_reading SET missed = true WHERE document_id = $1
+`
+
+// The candidate was in the Bin.
+func (q *Queries) SetReadingMissed(ctx context.Context, documentID string) error {
+	_, err := q.db.Exec(ctx, setReadingMissed, documentID)
 	return err
 }
 
@@ -2791,6 +2764,32 @@ func (q *Queries) TagDocumentSource(ctx context.Context, arg TagDocumentSourcePa
 		&i.ReadFree,
 	)
 	return i, err
+}
+
+const takeMissedReadings = `-- name: TakeMissedReadings :many
+UPDATE document_reading r SET missed = false FROM document d
+WHERE d.id = r.document_id AND d.candidate_id = $1 AND d.binned_at IS NULL AND r.missed
+RETURNING r.document_id
+`
+
+func (q *Queries) TakeMissedReadings(ctx context.Context, candidateID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, takeMissedReadings, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const uncheckedPdfs = `-- name: UncheckedPdfs :many

@@ -27,8 +27,7 @@ func (a *testApp) intoBin(token, candidateID string) (back func()) {
 }
 
 // A CV read while its candidate was in the Bin brings their profile up to date
-// once they are back: it is read again. One read before is not: that would undo
-// what a person corrected since.
+// once they are back, with what was read then. One read before is left alone.
 func TestACVReadWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -48,14 +47,14 @@ func TestACVReadWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 	a.readSaying(t, meanwhile, "Finance Manager", "XYZ Berhad", "2025-02")
 	back()
 	assert.Equal(t, "Accountant", given(getCandidate(t, a, owner, id).CurrentTitle))
-	assert.Equal(t, "0", adminText(t, `SELECT count(*) FROM job WHERE kind = 'document.parse_cv' AND status = 'pending' AND payload->>'documentId' = $1`, before))
-	a.readAgainSaying(t, meanwhile, "Finance Manager", "XYZ Berhad", "2025-02")
+	assert.Equal(t, "0", adminText(t, `SELECT count(*) FROM job WHERE kind = 'document.count_reading' AND status = 'pending' AND payload->>'documentId' = $1`, before))
+	a.countsNow(t, meanwhile)
 	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, id).CurrentTitle))
 }
 
-// A CV that counted before stays so, read again while its candidate was in the
-// Bin: once they are back it does not overwrite what a person corrected.
-func TestACVThatCountedIsNotReadAgainAfterTheBin(t *testing.T) {
+// A CV that counted before and says the same, read again while its candidate
+// was in the Bin, overwrites no work history a person corrected.
+func TestACVReadAgainInTheBinLeavesCorrectionsAlone(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
@@ -70,12 +69,12 @@ func TestACVThatCountedIsNotReadAgainAfterTheBin(t *testing.T) {
 	back := a.intoBin(owner, id)
 	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
 	back()
-	assert.Equal(t, "0", adminText(t, `SELECT count(*) FROM job WHERE kind = 'document.parse_cv' AND status = 'pending' AND payload->>'documentId' = $1`, doc))
+	a.countsNow(t, doc)
 	assert.Equal(t, "Senior Accountant", given(getCandidate(t, a, owner, id).Experience[0].Title))
 }
 
 // A reading that is being saved as its candidate comes back out of the Bin
-// found nobody there: the restore waits for it, and has the CV read again.
+// found nobody there: the restore waits for it, and has the CV count.
 func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -93,7 +92,7 @@ func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {
 	_, err = saving.Exec(ctx, `SELECT 1 FROM document WHERE id = $1 FOR UPDATE`, doc)
 	require.NoError(t, err)
 	back := a.intoBin(owner, id)
-	_, err = saving.Exec(ctx, `UPDATE document_reading SET profile_use = 'hidden' WHERE document_id = $1`, doc)
+	_, err = saving.Exec(ctx, `UPDATE document_reading SET missed = true WHERE document_id = $1`, doc)
 	require.NoError(t, err)
 
 	done := make(chan struct{})
@@ -105,7 +104,7 @@ func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {
 	}
 	require.NoError(t, saving.Commit(ctx))
 	<-done
-	a.readAgainSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
+	a.countsNow(t, doc)
 }
 
 // A duplicate's CV whose merge was settled while the one kept was in the Bin
@@ -127,8 +126,8 @@ func TestAMergeSettledWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 
 	back := a.intoBin(owner, kept)
 	a.settled(t, merge)
-	a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+	a.countsNow(t, doc)
 	back()
-	a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+	a.countsNow(t, doc)
 	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
 }

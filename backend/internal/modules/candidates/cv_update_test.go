@@ -99,20 +99,19 @@ func TestKeepingWhatTheRulesAllowEnds(t *testing.T) {
 	assert.Equal(t, "+60123456789", *got.AltPhone)
 }
 
-// A CV that counted before fills only what is empty: a person's corrections
-// since, a skill taken off among them, stay.
-func TestACVThatCountedOnlyFillsWhatIsEmpty(t *testing.T) {
+// Details that counted before give a history only where there is none: a
+// person may have corrected it since.
+func TestACVThatCountedBeforeKeepsTheHistory(t *testing.T) {
 	s := func(v string) *string { return &v }
-	work := []Job{{Title: s("Finance Lead"), Company: s("XYZ"), StartDate: s("2025"), Current: true}}
-	cv := FromCV{FillOnly: true, Profile: Profile{CurrentTitle: s("Finance Manager"), CurrentCompany: s("XYZ"), Skills: []string{"Excel", "SAP"}},
+	corrected := []Job{{Title: s("Finance Lead"), Company: s("XYZ"), StartDate: s("2025"), Current: true}}
+	cv := FromCV{CountedBefore: true, Profile: Profile{CurrentTitle: s("Finance Manager")},
 		History: History{Work: []Job{{Title: s("Finance Manager"), Company: s("XYZ"), StartDate: s("2025"), Current: true}}}}
-	after, h := UpdateFrom(Profile{CurrentTitle: s("Finance Lead"), Skills: []string{"Excel"}}, History{Work: work}, cv)
-	assert.Equal(t, "Finance Lead", *after.CurrentTitle)
-	assert.Equal(t, "XYZ", *after.CurrentCompany)
-	assert.Equal(t, []string{"Excel"}, after.Skills)
-	assert.Equal(t, work, h.Work)
-
-	after, h = UpdateFrom(Profile{}, History{}, cv)
-	assert.Equal(t, []string{"Excel", "SAP"}, after.Skills)
+	after, h := UpdateFrom(Profile{CurrentTitle: s("Accountant")}, History{Work: corrected}, cv)
+	assert.Equal(t, "Finance Manager", *after.CurrentTitle)
+	assert.Equal(t, corrected, h.Work)
+	_, h = UpdateFrom(Profile{}, History{}, cv)
+	assert.Equal(t, cv.History.Work, h.Work)
+	cv.CountedBefore = false
+	_, h = UpdateFrom(Profile{}, History{Work: corrected}, cv)
 	assert.Equal(t, cv.History.Work, h.Work)
 }

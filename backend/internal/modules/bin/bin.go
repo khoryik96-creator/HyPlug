@@ -101,9 +101,9 @@ type Files interface {
 	DocumentLabel(ctx context.Context, tx pgx.Tx, id string) (string, error)
 	BinActiveDocument(ctx context.Context, tx pgx.Tx, id string) error
 	RestoreDocument(ctx context.Context, tx pgx.Tx, id string) error
-	// ReadMissed has the CVs of a candidate about to come back read again that
-	// were read while they were in the Bin: their profile knew nothing of it.
-	ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error
+	// CountMissed has the CVs of a candidate about to come back count for their
+	// profile that were read while they were in the Bin.
+	CountMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error
 	PurgeDocument(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 	PurgeCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error)
 	DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) error
