@@ -8,6 +8,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
@@ -70,6 +71,10 @@ func (j jobadderCandidates) HoldMerging(ctx context.Context, tx pgx.Tx, candidat
 	return j.c.HoldMerging(ctx, tx, candidateID)
 }
 
+func (j jobadderCandidates) MergedIn(ctx context.Context, tx pgx.Tx, candidateID string) ([]json.RawMessage, error) {
+	return j.c.MovedInto(ctx, tx, candidateID, "jobadder")
+}
+
 type jobadderDocuments struct{ d *documents.Module }
 
 // AddCV keeps a file as one of the candidate's CVs (its document id); one
@@ -98,8 +103,8 @@ func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candi
 	return id, added, undo, nil
 }
 
-func (j jobadderDocuments) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
-	return j.d.MoveCVs(ctx, tx, fromID, toID, ids)
+func (j jobadderDocuments) MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID string, ids []string) error {
+	return j.d.MoveCVs(ctx, tx, tenantID, fromID, toID, ids)
 }
 
 func (j jobadderDocuments) GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known jobadder.Answered) error {

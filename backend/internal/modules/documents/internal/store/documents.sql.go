@@ -1760,7 +1760,7 @@ func (q *Queries) NewestCVTexts(ctx context.Context, candidateIds []string) ([]N
 const oldestArchivedCV = `-- name: OldestArchivedCV :one
 SELECT id FROM document
 WHERE candidate_id = $1 AND id = ANY($2::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
-  AND imported AND NOT is_main
+  AND NOT is_main
 ORDER BY array_position($2::text[], id) LIMIT 1
 `
 

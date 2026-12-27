@@ -13,6 +13,9 @@
 --
 -- Everyone brought in before this has what the archive held of them then. A
 -- note's id says when it was first kept (imported_at moves when it changes).
+-- Not one linked to them later on in JobAdder: that one is not among their
+-- notes (none of its date or text is) and comes with the next import, unless a
+-- note brought in with them was deleted since: it may be that one.
 -- A CV was made when they were brought in when the log says so: at the very
 -- moment (now(), the transaction's) of brought_at.
 --
@@ -21,15 +24,23 @@
 -- +goose Up
 ALTER TABLE jobadder_note_person ADD COLUMN live_at timestamptz, ADD COLUMN live_notes text[] NOT NULL DEFAULT '{}';
 ALTER TABLE jobadder_file ADD COLUMN made_document boolean NOT NULL DEFAULT false;
+CREATE INDEX jobadder_file_document_idx ON jobadder_file (tenant_id, document_id) WHERE document_id IS NOT NULL;
 
 UPDATE jobadder_note_person l SET live_at = p.brought_at
-FROM jobadder_person p
+FROM jobadder_person p, jobadder_note n
 WHERE p.tenant_id = l.tenant_id AND p.id = l.person_id AND p.candidate_id IS NOT NULL AND p.brought_at IS NOT NULL
-  AND substr(split_part(l.note_id, '_', 2), 1, 10) COLLATE "C" <= substr(split_part(new_id_at('jan', p.brought_at), '_', 2), 1, 10) COLLATE "C";
+  AND n.tenant_id = l.tenant_id AND n.id = l.note_id
+  AND substr(split_part(l.note_id, '_', 2), 1, 10) COLLATE "C" <= substr(split_part(new_id_at('jan', p.brought_at), '_', 2), 1, 10) COLLATE "C"
+  AND ((n.noted_at IS NULL AND coalesce(btrim(n.body), '') = '') -- nothing to tell by
+    OR EXISTS (SELECT 1 FROM note v WHERE v.tenant_id = l.tenant_id AND v.subject_type = 'candidate' AND v.subject_id = p.candidate_id
+      AND (v.imported_from = 'jobadder' OR v.body LIKE 'From JobAdder%')
+      AND (v.created_at = n.noted_at OR (btrim(n.body) <> '' AND strpos(v.body, left(btrim(n.body, E' \t\r\n'), 200)) > 0)))
+    OR EXISTS (SELECT 1 FROM audit_log a WHERE a.tenant_id = l.tenant_id AND a.action = 'note.created' AND a.created_at = p.brought_at
+      AND a.changes ->> 'importedFrom' = 'jobadder' AND NOT EXISTS (SELECT 1 FROM note v WHERE v.id = a.changes ->> 'noteId')));
 
 UPDATE jobadder_file f SET placed_at = p.brought_at,
   document_id = (SELECT d.id FROM document d
-    WHERE d.tenant_id = f.tenant_id AND d.candidate_id = p.candidate_id AND d.sha256 = f.sha256 AND d.imported
+    WHERE d.tenant_id = f.tenant_id AND d.candidate_id = p.candidate_id AND d.sha256 = f.sha256
     ORDER BY d.created_at LIMIT 1)
 FROM jobadder_person p
 WHERE p.tenant_id = f.tenant_id AND p.id = f.person_id AND p.candidate_id IS NOT NULL
@@ -43,5 +54,6 @@ WHERE p.tenant_id = f.tenant_id AND p.id = f.person_id AND f.document_id IS NOT 
 
 -- +goose Down
 UPDATE jobadder_file SET document_id = NULL, placed_at = NULL WHERE person_id IS NOT NULL;
+DROP INDEX IF EXISTS jobadder_file_document_idx;
 ALTER TABLE jobadder_file DROP COLUMN IF EXISTS made_document;
 ALTER TABLE jobadder_note_person DROP COLUMN IF EXISTS live_notes, DROP COLUMN IF EXISTS live_at;

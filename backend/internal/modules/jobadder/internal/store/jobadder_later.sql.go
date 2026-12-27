@@ -300,6 +300,27 @@ func (q *Queries) JobadderNotesOnCandidate(ctx context.Context, arg JobadderNote
 	return items, nil
 }
 
+const jobadderResumeGivenLater = `-- name: JobadderResumeGivenLater :one
+SELECT f.person_id::text AS person_id, f.placed_at::timestamptz AS placed_at
+FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE f.document_id = $1::text AND f.made_document AND f.placed_at > p.brought_at
+ORDER BY f.placed_at DESC LIMIT 1
+`
+
+type JobadderResumeGivenLaterRow struct {
+	PersonID string
+	PlacedAt time.Time
+}
+
+// Whose CV one the archive made is, and when it was given (not with them, when
+// they were brought in).
+func (q *Queries) JobadderResumeGivenLater(ctx context.Context, documentID string) (JobadderResumeGivenLaterRow, error) {
+	row := q.db.QueryRow(ctx, jobadderResumeGivenLater, documentID)
+	var i JobadderResumeGivenLaterRow
+	err := row.Scan(&i.PersonID, &i.PlacedAt)
+	return i, err
+}
+
 const jobadderResumesGivenSince = `-- name: JobadderResumesGivenSince :many
 SELECT f.id, coalesce(f.document_id, '')::text AS document_id, (f.made_document AND NOT EXISTS (
     SELECT 1 FROM jobadder_file o JOIN jobadder_person p ON p.id = o.person_id

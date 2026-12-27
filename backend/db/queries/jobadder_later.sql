@@ -87,3 +87,11 @@ UPDATE jobadder_note_person SET live_at = NULL, live_notes = '{}' WHERE person_i
 
 -- name: ForgetJobadderResumesPlaced :exec
 UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false WHERE id = ANY(@ids::text[]);
+
+-- Whose CV one the archive made is, and when it was given (not with them, when
+-- they were brought in).
+-- name: JobadderResumeGivenLater :one
+SELECT f.person_id::text AS person_id, f.placed_at::timestamptz AS placed_at
+FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE f.document_id = @document_id::text AND f.made_document AND f.placed_at > p.brought_at
+ORDER BY f.placed_at DESC LIMIT 1;

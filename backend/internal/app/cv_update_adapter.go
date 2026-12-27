@@ -43,3 +43,19 @@ func (a profileFromNewestCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documen
 	}
 	return sp.Commit(ctx)
 }
+
+// notForDuplicate is next, but for a CV that came from JobAdder for someone
+// merged into the candidate while the merge can still be undone: it is with
+// their CVs, and changes or suggests nothing by itself.
+func notForDuplicate(m *Modules, next documents.ReadDoneHook) documents.ReadDoneHook {
+	return func(ctx context.Context, tx pgx.Tx, tenantID, documentID string, profile *api.ParsedProfile) error {
+		candidateID, _, err := m.Documents.DocumentOwner(ctx, tx, documentID)
+		if err != nil {
+			return err
+		}
+		if held, err := m.Jobadder.GivenForDuplicate(ctx, tx, candidateID, documentID); err != nil || held {
+			return err
+		}
+		return next(ctx, tx, tenantID, documentID, profile)
+	}
+}

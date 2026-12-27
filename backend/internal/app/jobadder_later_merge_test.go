@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -75,6 +76,44 @@ func TestAnUndoneMergeTakesLaterNotesAndCVsAlong(t *testing.T) {
 	assert.Equal(t, "Arif 2024.pdf, Arif 2023.pdf, Arif 2010.pdf", cvsOf(t, a, owner, dup))
 	assert.Equal(t, "Dana since. | About both.", lastLines(a.notesOn(owner, "candidate", kept)))
 	assert.Zero(t, a.later(tenant.ID, e))
+}
+
+// The CV that came for a merged duplicate does not say where the candidate
+// kept works while the merge can be undone; undone, it says where the
+// duplicate does.
+func TestACVForAMergedDuplicateLeavesTheOthersProfileAlone(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana+`,"employment":{"current":{"employer":"Contoh Foods","position":"Accountant"}}`, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+	before := getCandidate(t, a, owner, kept)
+	id := a.mergeAway(owner, kept, dup)
+
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-03-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	doc := adminText(t, `SELECT id FROM document WHERE candidate_id = $1`, kept)
+	conn := aiConnFor(t)
+	says := cvProfile("Kuala Lumpur", cvJob("Finance Manager", "XYZ Berhad", "Mar 2025 - Present", "2025-03", true))
+	const text = "ARIF RAHMAN\nKuala Lumpur\nFinance Manager | XYZ Berhad | Mar 2025 - Present\nIFRS\n"
+	readNewCV(t, a, conn, doc, text, says)
+	merged := getCandidate(t, a, owner, kept)
+	assert.Equal(t, before.CurrentTitle, merged.CurrentTitle)
+	assert.Equal(t, before.CurrentCompany, merged.CurrentCompany)
+	assert.Empty(t, merged.Experience)
+	assert.Equal(t, "parsed", adminText(t, `SELECT parse_status FROM document WHERE id = $1`, doc), "its details can still be used by hand")
+
+	a.undone(owner, id)
+	answerAIJob(t, a, conn, claimAIJobFor(t, conn, doc), api.JobKindDocumentCvParsed, api.DocumentCvParsedJob{
+		DocumentId: doc, Profile: nullable.NewNullableWithValue(says), ErrorMessage: nullable.NewNullNullable[string]()})
+	back := getCandidate(t, a, owner, dup)
+	assert.Equal(t, "Finance Manager", given(back.CurrentTitle), "read again for whose it is")
+	assert.Len(t, back.Experience, 1)
+	assert.Equal(t, before.CurrentTitle, getCandidate(t, a, owner, kept).CurrentTitle)
 }
 
 // A merge made before 1.276.0 kept the records it moved alone, not when: its

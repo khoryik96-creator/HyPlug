@@ -117,6 +117,8 @@ type cvsHow struct {
 	// later: they are in HyPlug already (bring_later.go), and over are the
 	// CVs the archive made for them (CVIn's). A file gone from the file
 	// store is then passed over: it would keep the others from them for good.
+	// They come by their dates alone, also those of no type in JobAdder: one
+	// newer than all of theirs is their newest, whatever came with it.
 	later bool
 	over  []madeCV
 	dry   bool // counts what would come (its files are not in the file store)
@@ -151,6 +153,23 @@ func older(cvs []madeCV, at *time.Time) []string {
 	return ids
 }
 
+// byDate puts some files (their places in listed, NewestFirst) in the order of
+// their dates in JobAdder, the newest first, those without one last.
+func byDate(places []int, listed []ResumeFile) {
+	slices.SortStableFunc(places, func(a, b int) int {
+		at, bt := FileDate(listed[a].Meta), FileDate(listed[b].Meta)
+		switch {
+		case at != nil && bt != nil:
+			return bt.Compare(*at)
+		case at != nil:
+			return -1
+		case bt != nil:
+			return 1
+		}
+		return 0
+	})
+}
+
 // ownFile is a file of one of the person's records.
 type ownFile struct {
 	store.JobadderPersonFilesRow
@@ -183,21 +202,26 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		}
 	}
 	behind := "" // the last one added: the next is older
-	for _, i := range NewestFirst(listed) {
+	order := NewestFirst(listed)
+	if how.later {
+		byDate(order, listed)
+	}
+	for _, i := range order {
 		f, r := own[i], own[i].of
-		r.offered = append(r.offered, f.ID)
 		if how.dry {
+			r.offered = append(r.offered, f.ID)
 			r.filesLeft, r.filesAdded = r.filesLeft-1, r.filesAdded+1
 			continue
 		}
 		data, err := s.readFile(f.StorageKey)
 		if how.later && errors.Is(err, fs.ErrNotExist) {
-			r.resumesLeft++
+			r.filesGone++ // not offered: the next import tries again
 			continue
 		}
 		if err != nil {
 			return err
 		}
+		r.offered = append(r.offered, f.ID)
 		dated := FileDate(listed[i].Meta)
 		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Behind: behind, Waited: how.waited, Over: older(how.over, dated)}
 		if f.ID == r.answered.FileID {

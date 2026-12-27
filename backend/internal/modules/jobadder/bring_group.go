@@ -33,6 +33,7 @@ type record struct {
 	answered store.JobadderCvAnswersOfRow // by the paid AI, about the résumé read in the archive
 
 	notesAdded, filesAdded, filesLeft, resumesLeft int
+	filesGone                                      int                 // its résumés gone from the file store, passed over
 	wrote                                          map[string][]string // the candidate's notes its notes are, by note
 	docs                                           map[string]string   // the CVs its files became, by file
 	made                                           map[string]bool     // those CVs made from the file, not theirs already

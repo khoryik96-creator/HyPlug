@@ -160,3 +160,15 @@ func hide(ctx context.Context, q *store.Queries, id string) error {
 	}
 	return q.SetShowBinned(ctx, false)
 }
+
+// MovedInto is what one module (its package: "jobadder") moved in each merge
+// into a candidate that can still be undone, as its MoveCandidateKeeping said,
+// in the caller's transaction.
+func (m *Module) MovedInto(ctx context.Context, tx pgx.Tx, candidateID, module string) ([]json.RawMessage, error) {
+	rows, err := store.New(tx).MovedIntoCandidate(ctx, store.MovedIntoCandidateParams{KeptID: candidateID, Module: module})
+	out := make([]json.RawMessage, len(rows))
+	for i, r := range rows {
+		out[i] = r
+	}
+	return out, err
+}

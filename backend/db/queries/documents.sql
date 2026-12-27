@@ -346,7 +346,7 @@ SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL
 -- name: OldestArchivedCV :one
 SELECT id FROM document
 WHERE candidate_id = @candidate_id AND id = ANY(@over::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
-  AND imported AND NOT is_main
+  AND NOT is_main
 ORDER BY array_position(@over::text[], id) LIMIT 1;
 
 -- How many files a candidate keeps now (all of them, those the caller may not see too).

@@ -35,7 +35,7 @@ type LaterCounts struct {
 	CVs     int
 	CVsLeft int // no room on the profile, or not taken: on their JobAdder page only
 	InBin   int // in HyPlug's Bin: given theirs by an import once restored
-	Failed  int // something went wrong with theirs: the next import tries again
+	Failed  int // something went wrong with theirs, or a file is gone from the server's disk: the next import tries again
 }
 
 // later gives everyone brought in what the archive has of them since, each
@@ -138,6 +138,10 @@ func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, und
 		return did, err
 	}
 	for _, r := range records {
+		if r.filesGone > 0 {
+			did.Failed = 1
+			logx.From(ctx).Warn("someone in HyPlug was not given CVs from JobAdder: their files are not on the disk", "candidate_id", candidateID, "files", r.filesGone)
+		}
 		did.Notes, did.CVs, did.CVsLeft = did.Notes+r.notesAdded, did.CVs+r.filesAdded, did.CVsLeft+r.resumesLeft
 		if r.notesAdded+r.filesAdded+r.resumesLeft == 0 {
 			continue

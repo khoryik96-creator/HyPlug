@@ -14,6 +14,7 @@ package jobadder
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -130,7 +131,11 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 		}
 	}
 	if len(cvs) > 0 {
-		if err := s.deps.Documents.MoveCVs(ctx, tx, keptID, dupID, cvs); err != nil {
+		tenant, err := q.ArchiveTenant(ctx)
+		if err != nil {
+			return err
+		}
+		if err := s.deps.Documents.MoveCVs(ctx, tx, tenant, keptID, dupID, cvs); err != nil {
 			return err
 		}
 	}
@@ -138,6 +143,35 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 		return nil
 	}
 	return q.ForgetJobadderResumesPlaced(ctx, again)
+}
+
+// GivenForDuplicate says whether one of a candidate's CVs came from JobAdder
+// for someone merged into them since the merge, while it can still be undone:
+// it does not change their profile by itself, as an undo could not take that
+// back (it moves the CV, giveBack). A person can still use what it says.
+func (m *Module) GivenForDuplicate(ctx context.Context, tx pgx.Tx, candidateID, documentID string) (yes bool, err error) {
+	err = asSystem(ctx, tx, func(q *store.Queries) error {
+		given, err := q.JobadderResumeGivenLater(ctx, documentID)
+		if database.IsNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		merges, err := m.service.deps.Candidates.MergedIn(ctx, tx, candidateID)
+		if err != nil {
+			return err
+		}
+		for _, raw := range merges {
+			moved, err := readMoved(raw)
+			if err != nil {
+				return err
+			}
+			yes = yes || (slices.Contains(moved.People, given.PersonID) && given.PlacedAt.After(moved.At))
+		}
+		return nil
+	})
+	return yes, err
 }
 
 // MoveCompany makes the JobAdder companies that were a merged duplicate the

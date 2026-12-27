@@ -64,8 +64,9 @@ func TestARefusedCVFromJobAdderTakesNoOnesPlace(t *testing.T) {
 	assert.Empty(t, a.binList(owner))
 }
 
-// Before 1.262.0 a CV brought in was dated that day, not its day in JobAdder:
-// a newer one from there is still their newest, and takes the oldest's place.
+// Before 1.262.0 a CV brought in was dated that day, not its day in JobAdder
+// (and before 1.254.15 not marked as an import's): a newer one from there is
+// still their newest, and takes the oldest's place.
 func TestANewerCVComesBeforeThoseDatedTheDayTheyWereBroughtIn(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -73,7 +74,7 @@ func TestANewerCVComesBeforeThoseDatedTheDayTheyWereBroughtIn(t *testing.T) {
 	owner := tenant.Users[api.RoleOwner].Token
 	e, candidate := fourCVs(t, a, tenant.ID, owner)
 	ctx := context.Background()
-	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE document SET created_at = now() - interval '2 days' WHERE candidate_id = $1`, candidate)
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE document SET created_at = now() - interval '2 days', imported = false WHERE candidate_id = $1`, candidate)
 	require.NoError(t, err)
 
 	resume(e, "1", "14", "Dana 2024.pdf", "Resume", "2024-05-01")
@@ -141,4 +142,24 @@ func TestAFileTheTeamHasAlreadyKeepsItsPlaceAndMovesNoOther(t *testing.T) {
 	resume(e, "1", "11", "Dana 2026.pdf", "Resume", "2026-06-01")
 	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
 	assert.Equal(t, "Dana 2026.pdf, cv.pdf", cvsOf(t, a, owner, candidate), "newer than what they uploaded in 2024")
+}
+
+// What came is ordered by its dates in JobAdder alone: a file of no type
+// there, newer than a résumé that came with it, is their newest CV.
+func TestTheNewestCVFromJobAdderIsTheirNewestWhateverItsType(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana)
+	resume(e, "1", "10", "Dana January.pdf", "Resume", "2024-01-01")
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	candidate := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+
+	resume(e, "1", "11", "Dana 2023.pdf", "Resume", "2023-06-01")
+	e.CandidateFile("1", "12", "Dana June.pdf", "application/pdf", pdfWith("12"), `{"attachmentId":12,"fileName":"Dana June.pdf","dateCreated":"2024-06-01T00:00:00Z"}`)
+	resume(e, "1", "13", "Dana undated.pdf", "Resume", "")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 3}, a.later(tenant.ID, e))
+	assert.Equal(t, "Dana June.pdf, Dana January.pdf, Dana 2023.pdf, Dana undated.pdf", cvsOf(t, a, owner, candidate))
 }

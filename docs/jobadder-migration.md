@@ -151,7 +151,11 @@ file (`made_document` tells them apart), nor the main CV. When there is
 none, it has no date or HyPlug does not take it, it stays on the JobAdder page
 and is counted, and no CV gives its place. Undoing a merge takes what came for
 the duplicate since the merge back to them; a note or file that is also the
-other's stays there, and the next import gives the duplicate theirs. A newer CV updates the profile once it is read, as one uploaded
+other's stays there, and the next import gives the duplicate theirs. While the
+merge can be undone, such a CV changes nothing on the kept one's profile by
+itself (`GivenForDuplicate`: the undo could not take that back); after the undo
+it is read again, for the duplicate. A file gone from the server's disk is
+tried again by the next import. A newer CV updates the profile once it is read, as one uploaded
 does. No webhook is told of what the import wrote and no paid AI reads the
 CVs. What changed in JobAdder's own fields (a phone, a title), a note copied
 before and changed there since, files that are not CVs and notes' own files

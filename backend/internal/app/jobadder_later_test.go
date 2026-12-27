@@ -233,7 +233,8 @@ func TestANewerCVFromJobAdderTakesThePlaceOfTheOldestFromThere(t *testing.T) {
 }
 
 // One person's trouble keeps theirs for the next import, and the others get
-// theirs; a file gone from the disk keeps nothing else back.
+// theirs; a file gone from the disk keeps nothing else back, and is given once
+// it is there again.
 func TestOnePersonsTroubleKeepsOnlyTheirsForTheNextImport(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -258,9 +259,12 @@ func TestOnePersonsTroubleKeepsOnlyTheirsForTheNextImport(t *testing.T) {
 
 	_, err = testutil.Current.Admin.Exec(ctx, fmt.Sprintf(`ALTER TABLE document DROP CONSTRAINT %s`, rule))
 	require.NoError(t, err)
-	loseFile(t, tenant.ID, "1")
-	assert.Equal(t, jobadder.LaterCounts{People: 1, Notes: 1, CVsLeft: 1}, a.later(tenant.ID, e))
+	back := loseFile(t, tenant.ID, "1")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, Notes: 1, Failed: 1}, a.later(tenant.ID, e))
 	assert.Equal(t, "Dana called.", lastLines(a.notesOn(owner, "candidate", troubled)))
+	back()
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Dana 2024.pdf", cvsOf(t, a, owner, troubled))
 	assert.Zero(t, a.later(tenant.ID, e))
 }
 
@@ -311,6 +315,33 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 		return id
 	}
 	before, since := note("n1", "2026-05-01T00:00:00Z", brought, waiting), note("n2", "2026-07-01T00:00:00Z", brought)
+	undated, linked := note("n3", "2026-05-02T00:00:00Z", brought), note("n4", "2026-05-03T00:00:00Z", brought) // linked: to her since, about someone else then
+	set := func(query string, args ...any) {
+		t.Helper()
+		_, err := sqlDB.ExecContext(ctx, query, args...)
+		require.NoError(t, err)
+	}
+	set(`UPDATE jobadder_note SET body = 'Called.', noted_at = '2026-04-30T01:00:00Z' WHERE id = $1`, before)
+	set(`UPDATE jobadder_note SET body = E'\nHer own words. ' WHERE id = $1`, undated)
+	set(`UPDATE jobadder_note SET body = 'About Arif.', noted_at = '2026-04-29T01:00:00Z' WHERE id = $1`, linked)
+	copied := func(candidateID, body, at string) (id string) {
+		id = insert(`INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, author_id, author_name, imported_from, created_at)
+			VALUES ($1, 'candidate', $2, 'general', $3, 'system', 'System', 'jobadder', $4::timestamptz)`, tenant, candidateID, body, at)
+		insert(`INSERT INTO audit_log (tenant_id, actor_id, action, entity_type, entity_id, changes, created_at)
+			VALUES ($1, 'system', 'note.created', 'candidate', $2, jsonb_build_object('noteId', $3::text, 'importedFrom', 'jobadder'), '2026-06-01T00:00:00Z')`, tenant, candidateID, id)
+		return id
+	}
+	copied(candidate, "From JobAdder\n\nCalled, and reworded since.", "2026-04-30T01:00:00Z")
+	copied(candidate, "From JobAdder\n\nHer own words.", "2026-06-01T00:00:00Z")
+	// Someone else, whose copied note was deleted in HyPlug since: it does not come back.
+	other := insert(`INSERT INTO candidate (tenant_id, first_name, last_name, created_by) VALUES ($1, 'Arif', 'Rahman', 'system')`, tenant)
+	cleaned := person("3", other)
+	set(`UPDATE jobadder_person SET brought_at = '2026-06-02T00:00:00Z' WHERE id = $1`, cleaned)
+	deleted := note("n5", "2026-05-04T00:00:00Z", cleaned)
+	set(`UPDATE jobadder_note SET body = 'Deleted since.', noted_at = '2026-04-28T01:00:00Z' WHERE id = $1`, deleted)
+	gone := copied(other, "From JobAdder\n\nDeleted since.", "2026-04-28T01:00:00Z")
+	set(`UPDATE audit_log SET created_at = '2026-06-02T00:00:00Z' WHERE changes ->> 'noteId' = $1`, gone)
+	set(`DELETE FROM note WHERE id = $1`, gone)
 	file := func(name, digit, at, meta string) {
 		insert(`INSERT INTO jobadder_file (tenant_id, source_key, person_id, file_name, content_type, size_bytes, sha256, storage_key, meta, import_id, imported_at)
 			VALUES ($1, $2, $3, $2, 'application/pdf', 1, `+sum+` || $4::text, 'k/' || $2, $5, $6, $7::timestamptz)`, tenant, name, brought, digit, meta, run, at)
@@ -320,14 +351,14 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 	file("too many", "2", "2026-05-01T00:00:00Z", `{"type":"Resume"}`)
 	file("letter", "3", "2026-05-01T00:00:00Z", `{"type":"CoverLetter"}`)
 	file("new cv", "4", "2026-07-01T00:00:00Z", `{"type":"Resume"}`)
-	cv := func(name, digit, uploaded string) string {
+	cv := func(name, digit, uploaded string, imported bool) string {
 		id := insert(`INSERT INTO document (tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported)
-			VALUES ($1, $2, 'original', $3, 'application/pdf', 1, `+sum+` || $4::text, 'k/doc/' || $3, 'system', true)`, tenant, candidate, name, digit)
+			VALUES ($1, $2, 'original', $3, 'application/pdf', 1, `+sum+` || $4::text, 'k/doc/' || $3, 'system', $5)`, tenant, candidate, name, digit, imported)
 		insert(`INSERT INTO audit_log (tenant_id, actor_id, action, entity_type, entity_id, created_at) VALUES ($1, 'system', 'document.uploaded', 'document', $2, $3::timestamptz)`, tenant, id, uploaded)
 		return id
 	}
-	document := cv("cv", "1", "2026-06-01T00:00:00Z")    // made as she was brought in
-	theirs := cv("dropped", "5", "2026-04-01T00:00:00Z") // on Import profiles, before
+	document := cv("cv", "1", "2026-06-01T00:00:00Z", false)   // made as she was brought in, before 1.254.15 marked such
+	theirs := cv("dropped", "5", "2026-04-01T00:00:00Z", true) // on Import profiles, before
 
 	_, err = migrations.UpTo(ctx, version)
 	require.NoError(t, err)
@@ -336,8 +367,9 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 		require.NoError(t, sqlDB.QueryRowContext(ctx, query).Scan(&s))
 		return s
 	}
-	assert.Equal(t, before+" "+brought, text(`SELECT string_agg(note_id || ' ' || person_id, ', ') FROM jobadder_note_person WHERE live_at IS NOT NULL`))
-	assert.Equal(t, since, text(`SELECT string_agg(note_id, ', ') FROM jobadder_note_person WHERE live_at IS NULL AND person_id = '`+brought+`'`))
+	assert.Equal(t, before+" "+brought+", "+undated+" "+brought+", "+deleted+" "+cleaned,
+		text(`SELECT string_agg(note_id || ' ' || person_id, ', ' ORDER BY note_id) FROM jobadder_note_person WHERE live_at IS NOT NULL`))
+	assert.Equal(t, linked+", "+since, text(`SELECT string_agg(note_id, ', ' ORDER BY note_id) FROM jobadder_note_person WHERE live_at IS NULL AND person_id = '`+brought+`'`))
 	assert.Equal(t, "cv "+document+", dropped "+theirs+", too many none", text(`SELECT string_agg(file_name || ' ' || coalesce(document_id, 'none'), ', ' ORDER BY file_name) FROM jobadder_file WHERE placed_at IS NOT NULL`))
 	assert.Equal(t, "cv", text(`SELECT string_agg(file_name, ', ') FROM jobadder_file WHERE made_document`), "only what the archive made gives its place to a newer one")
 }

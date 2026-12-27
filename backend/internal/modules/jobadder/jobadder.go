@@ -31,6 +31,7 @@ package jobadder
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"time"
 
@@ -93,8 +94,11 @@ type Match struct {
 // with one address have clearly different ones, and WhoIs what tells who a
 // candidate is (also one in the Bin, in the Bin's own transaction).
 // HoldMerging has merges of a candidate wait until tx ends, and says whether
-// they are still there (not in the Bin, nor merged away).
+// they are still there (not in the Bin, nor merged away). MergedIn is what
+// each merge into a candidate that can still be undone moved here
+// (MoveCandidateKeeping).
 type Candidates interface {
+	MergedIn(ctx context.Context, tx pgx.Tx, candidateID string) ([]json.RawMessage, error)
 	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming, others ...Incoming) (Brought, error)
 	InHyPlug(ctx context.Context, tx pgx.Tx, people []Looking) ([]Match, error)
 	SameName(a, b string) bool
@@ -124,13 +128,14 @@ type Notes interface {
 // documents module): documentID is "" when the profile has no room for it
 // or HyPlug does not take its kind, and added false when they had that very
 // file already (documentID is theirs); undo removes a file kept, if the
-// transaction rolls back. MoveCVs moves some of theirs, as MoveNotes. The free rules alone read it (1.254.15). GiveAnswers
+// transaction rolls back. MoveCVs moves some of theirs, as MoveNotes, and has
+// them read again for whose they are now. The free rules alone read it (1.254.15). GiveAnswers
 // is for what the paid AI answers after they were brought in: that CV is read
 // again with it, and nothing is asked anew. ImportedWaiting is how many
 // imported CVs the free rules have still to read.
 type Documents interface {
 	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (documentID string, added bool, undo func(), err error)
-	MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error
+	MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID string, ids []string) error
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
 }

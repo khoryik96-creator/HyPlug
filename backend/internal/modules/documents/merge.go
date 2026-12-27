@@ -11,6 +11,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 // MoveCandidate moves this module's records about candidate fromID to toID,
@@ -131,10 +132,34 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 }
 
 // MoveCVs moves some of candidate fromID's CVs (those in the Bin too) to
-// toID, in the caller's transaction; one deleted since is passed over.
-func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
+// toID, in the caller's transaction, and has those read already read again
+// (nothing paid): what they say is about toID now. One deleted since is
+// passed over.
+func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID string, ids []string) error {
 	return withBinnedDocuments(ctx, tx, func() error {
-		_, err := store.New(tx).MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids})
-		return err
+		q := store.New(tx)
+		moved, err := q.MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids})
+		if err != nil {
+			return err
+		}
+		for _, id := range moved {
+			row, err := q.GetDocument(ctx, id)
+			if err != nil {
+				return err
+			}
+			if row.BinnedAt != nil || !hasText(row.ExtractedText) {
+				continue
+			}
+			if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil {
+				return err
+			} else if active {
+				continue // read for whose it is when that ends
+			}
+			row.ReadFree = true
+			if err := m.service.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
