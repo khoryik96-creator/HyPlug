@@ -244,7 +244,7 @@ func keepPeople(ctx context.Context, q *store.Queries, leadID string, found []Pe
 		return err
 	}
 	for i, f := range found {
-		params := store.InsertLeadPersonParams{LeadID: leadID, CandidateID: f.CandidateID, Position: int16(i)} //nolint:gosec // at most peopleKept
+		params := store.InsertLeadPersonParams{LeadID: leadID, CandidateID: f.CandidateID, Position: int16(i), Fits: f.Fits} //nolint:gosec // at most peopleKept
 		if f.Why != nil {
 			why, err := json.Marshal(f.Why)
 			if err != nil {

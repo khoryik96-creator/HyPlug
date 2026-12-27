@@ -9634,7 +9634,7 @@ export interface components {
             read: string | null;
             /** @description Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
             people: components["schemas"]["AssistantPerson"][];
-            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
+            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.280.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
             actions: components["schemas"]["AssistantAction"][];
             dropped?: components["schemas"]["AssistantDropped"];
             /** @description Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none. */
@@ -9706,10 +9706,10 @@ export interface components {
             id: string;
         };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last. pitch = a company that is hiring someone like the candidate asked about ("who can I pitch her to?", 1.280.0): offered by HyPlug itself, never by the AI; its button opens the lead with the email to the company drafted.
          * @enum {string}
          */
-        AssistantActionKind: "note" | "remind" | "move" | "remind_me" | "search" | "folder";
+        AssistantActionKind: "note" | "remind" | "move" | "remind_me" | "search" | "folder" | "pitch";
         /** @description Bola's search (1.250.0): the advanced search's boolean and place, as the Candidates page takes them. Run as the recruiter, so only those they may see are found; never kept with the audit or in logs. */
         AssistantSearch: {
             /** @description AND, OR, NOT, ( ), "phrases", word*: the titles, skills and tools asked for. */
@@ -9725,7 +9725,7 @@ export interface components {
             label: string;
             /** @description Empty for remind_me and search. */
             candidateId: string;
-            /** @description The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them ("Data engineers – Snowflake"). */
+            /** @description The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them ("Data engineers – Snowflake"); for pitch, what is known of the ad ("Your client · posted 3 days ago", may be empty). */
             text: string;
             /**
              * Format: date
@@ -9736,8 +9736,12 @@ export interface components {
             at?: string;
             /** @description move: the stage's name, as Bola wrote it (matched to the job's stages). */
             stage?: string;
-            /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. */
+            /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. pitch: the ad's title. */
             job?: string;
+            /** @description pitch: the company that is hiring (1.280.0). */
+            company?: string;
+            /** @description pitch: the lead that holds the company's ad (1.280.0). */
+            leadId?: components["schemas"]["JobLeadId"];
             search?: components["schemas"]["AssistantSearch"];
             /** @description search, folder: a folder of theirs the recruiter named ("my Q1 Finance folder"); left out: none named. */
             folder?: string;

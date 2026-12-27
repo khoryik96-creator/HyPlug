@@ -45,7 +45,7 @@ type RecordName struct {
 // DeskRecords are the jobs and companies a chat question's sections show,
 // each cleaned as its section shows it (so never with an amount): the
 // companies first (of the open jobs, the clients overview, the job found
-// for, read or open, and the jobs matched), then the titles (the open jobs,
+// for, read or open, the jobs matched and whom to pitch), then the titles (the open jobs,
 // those, and the jobs of the clients written out job by job).
 func DeskRecords(d Desk, clients ClientHistory, question, onScreen string) []RecordName {
 	var out []RecordName
@@ -91,6 +91,14 @@ func DeskRecords(d Desk, clients ClientHistory, question, onScreen string) []Rec
 			add("company", jobWords(j.Job.CompanyName))
 		}
 	}
+	if pt := d.PitchTo; pt != nil {
+		for _, h := range pt.Hiring {
+			add("company", jobWords(h.Company))
+		}
+		for _, t := range pt.Pitched {
+			add("company", jobWords(t.Company))
+		}
+	}
 	for _, j := range jobs {
 		add("job", desk(j.Title))
 	}
@@ -109,6 +117,14 @@ func DeskRecords(d Desk, clients ClientHistory, question, onScreen string) []Rec
 		}
 		for _, j := range jf.Jobs {
 			add("job", jobWords(j.Job.Title))
+		}
+	}
+	if pt := d.PitchTo; pt != nil {
+		for _, h := range pt.Hiring {
+			add("job", jobWords(h.Title))
+		}
+		for _, t := range pt.Pitched {
+			add("job", jobWords(t.Title))
 		}
 	}
 	named := NamedClients(question, clients.Clients)

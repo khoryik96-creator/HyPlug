@@ -99,6 +99,13 @@ type Deps struct {
 	JobsFor interface {
 		JobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (JobsFor, error)
 	}
+	// PitchTo reads whom a candidate can be pitched to (1.280.0): the
+	// companies with an open ad they fit, clients first, and those they were
+	// pitched to lately, as the user may see them; Off says in words why not
+	// (they may not pitch, consent withdrawn). Nil: Bola says none.
+	PitchTo interface {
+		PitchTo(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (PitchTo, error)
+	}
 	// Screen reads the job, company or contact whose page is open (1.224.0),
 	// as the user may see it (nil: none to read, removed, or one they may
 	// not see). Nil: Bola reads none.

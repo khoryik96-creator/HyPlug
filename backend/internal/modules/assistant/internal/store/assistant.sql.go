@@ -159,10 +159,10 @@ func (q *Queries) GetEmail(ctx context.Context, id string) (AssistantEmail, erro
 
 const insertAnswer = `-- name: InsertAnswer :one
 
-INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai)
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai, actions)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7::text[],
         CASE WHEN $3 = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END,
-        $8::jsonb, $9, $10)
+        $8::jsonb, $9, $10, $11::jsonb)
 RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
 `
 
@@ -177,9 +177,11 @@ type InsertAnswerParams struct {
 	Focus       []byte
 	Dropped     *string
 	QuestionAi  *string
+	Actions     []byte
 }
 
 // Queries owned by the assistant module. Run inside a tenant-scoped transaction.
+// actions: what HyPlug itself offers with the answer (whom to pitch, 1.280.0).
 func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, insertAnswer,
 		arg.SubjectType,
@@ -192,6 +194,7 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		arg.Focus,
 		arg.Dropped,
 		arg.QuestionAi,
+		arg.Actions,
 	)
 	var i AssistantAnswer
 	err := row.Scan(
@@ -655,7 +658,7 @@ func (q *Queries) QueuedAnswer(ctx context.Context, id string) (QueuedAnswerRow,
 const saveAnswer = `-- name: SaveAnswer :one
 UPDATE assistant_answer
 SET status = $1, answer = $2, error = $3, model = $4,
-    input_tokens = $5, output_tokens = $6, actions = $7, answered_at = now()
+    input_tokens = $5, output_tokens = $6, actions = $7::jsonb || actions, answered_at = now()
 WHERE id = $8 AND status = 'queued'
 RETURNING user_id
 `
@@ -671,7 +674,8 @@ type SaveAnswerParams struct {
 	ID           string
 }
 
-// Once: no row when it was answered already (a repeated result). Returns who asked.
+// Once: no row when it was answered already (a repeated result). Returns who
+// asked. The AI's offers go before HyPlug's own.
 func (q *Queries) SaveAnswer(ctx context.Context, arg SaveAnswerParams) (string, error) {
 	row := q.db.QueryRow(ctx, saveAnswer,
 		arg.Status,

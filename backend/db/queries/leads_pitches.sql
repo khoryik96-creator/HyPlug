@@ -66,15 +66,24 @@ WHERE p.told_to = app_current_user() AND p.told_at >= @since::timestamptz
 ORDER BY p.told_at DESC, p.lead_id DESC, p.position
 LIMIT @row_limit;
 
--- The open leads a candidate was found for since then (one per job), where
--- they fit best first, then the newest: whom they may be pitched to.
+-- The open leads first seen since then whose ad a candidate fits well (one
+-- per job), where they fit best first, then the newest: whom they may be
+-- pitched to.
 -- name: LeadsFittingCandidate :many
 SELECT sqlc.embed(l) FROM lead_person p JOIN job_lead l ON l.id = p.lead_id
-WHERE p.candidate_id = @candidate_id AND l.closed_at IS NULL AND l.status <> 'ignored' AND l.job_id IS NULL
+WHERE p.candidate_id = @candidate_id AND p.fits AND l.closed_at IS NULL AND l.status <> 'ignored' AND l.job_id IS NULL
   AND l.first_seen_at >= @since
   AND (l.job_key IS NULL OR NOT EXISTS (SELECT 1 FROM job_lead o
     WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.closed_at IS NULL AND o.id < l.id))
 ORDER BY p.position, l.first_seen_at DESC, l.id DESC
+LIMIT @row_limit;
+
+-- Whom a candidate was pitched to since then, the newest first.
+-- name: PitchesOfCandidate :many
+SELECT l.title, l.company_name, p.pitched_at::timestamptz AS pitched_at
+FROM lead_pitch p JOIN job_lead l ON l.id = p.lead_id
+WHERE p.candidate_id = @candidate_id AND p.pitched_at >= @since::timestamptz
+ORDER BY p.pitched_at DESC, l.id DESC
 LIMIT @row_limit;
 
 -- Merging duplicate candidates: what the one kept has stands. What a merge

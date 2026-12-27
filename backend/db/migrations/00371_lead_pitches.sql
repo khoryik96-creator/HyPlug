@@ -3,7 +3,10 @@
 -- lead, one person is told once of those worth pitching to its company
 -- (told_to, told_at: their Today list shows it), and who was pitched is
 -- kept (pitched_at, pitched_by), so nobody is pitched there twice. HyPlug
--- itself never writes to a company.
+-- itself never writes to a company. Which of a lead's candidates fit its ad
+-- well is kept with them (lead_person.fits), to answer "who can I pitch Dana
+-- to?"; those found before this say so once they are found again (the
+-- fresh leads' within a day).
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
@@ -29,6 +32,11 @@ CREATE POLICY tenant_pitches ON lead_pitch
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
 CREATE POLICY candidate_scope ON lead_pitch AS RESTRICTIVE FOR SELECT USING (app_sees_candidate(candidate_id));
 
+ALTER TABLE lead_person ADD COLUMN fits boolean NOT NULL DEFAULT false;
+-- Bola's answer to it offers up to five companies, after the AI's own offers (00323: at most five).
+ALTER TABLE assistant_answer DROP CONSTRAINT assistant_answer_actions_check,
+  ADD CONSTRAINT assistant_answer_actions_check CHECK (jsonb_typeof(actions) = 'array' AND jsonb_array_length(actions) <= 10);
+
 -- The companies with an open lead first seen since then that nobody has
 -- contacted yet (ids only): the worker's hourly upkeep finds the candidates
 -- for each one's fresh leads, as no one is signed in.
@@ -43,5 +51,8 @@ REVOKE ALL ON FUNCTION job_lead_fresh_tenants(timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION job_lead_fresh_tenants(timestamptz) TO hiringplug_app;
 
 -- +goose Down
+ALTER TABLE assistant_answer DROP CONSTRAINT IF EXISTS assistant_answer_actions_check,
+  ADD CONSTRAINT assistant_answer_actions_check CHECK (jsonb_typeof(actions) = 'array' AND jsonb_array_length(actions) <= 5) NOT VALID;
+ALTER TABLE lead_person DROP COLUMN IF EXISTS fits;
 DROP FUNCTION IF EXISTS job_lead_fresh_tenants(timestamptz);
 DROP TABLE IF EXISTS lead_pitch;

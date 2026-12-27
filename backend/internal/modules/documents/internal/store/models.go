@@ -2340,6 +2340,7 @@ type LeadPerson struct {
 	Position    int16
 	Why         []byte
 	Snippet     *string
+	Fits        bool
 }
 
 type LeadPitch struct {

@@ -122,9 +122,13 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		if err != nil {
 			return err
 		}
+		offers, err := offersJSON(c.offers)
+		if err != nil {
+			return err
+		}
 		out, err = qs.InsertAnswer(ctx, store.InsertAnswerParams{
 			SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, UsedCv: c.usedCV || slices.ContainsFunc(sections, func(s Section) bool { return s.Title == cvSectionTitle }),
-			Read: read, People: orEmpty(c.labels), Focus: marshalFocus(c.focus), Dropped: c.dropped, QuestionAi: c.questionAI,
+			Read: read, People: orEmpty(c.labels), Focus: marshalFocus(c.focus), Dropped: c.dropped, QuestionAi: c.questionAI, Actions: offers,
 		})
 		if err != nil {
 			return err

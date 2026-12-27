@@ -210,6 +210,41 @@ func (q *Queries) CandidateIDsByNames(ctx context.Context, arg CandidateIDsByNam
 	return items, nil
 }
 
+const candidateIDsCalled = `-- name: CandidateIDsCalled :many
+SELECT id FROM candidate
+WHERE binned_at IS NULL AND name_text ~ ('\m' || regexp_replace(app_normalize_text($1::text), '([^[:alnum:][:space:]])', '\\\1', 'g') || '\M')
+ORDER BY id = ANY(coalesce($2::text[], '{}')) DESC, created_at DESC, id LIMIT $3
+`
+
+type CandidateIDsCalledParams struct {
+	Name    string
+	Near    []string
+	MaxRows int32
+}
+
+// Candidates whose name holds these words as they stand, whole ones ("Dana",
+// as a question to Bola calls them, 1.280.0), ignoring case and accents:
+// those near the question (on screen, in the chat) first, then the newest.
+func (q *Queries) CandidateIDsCalled(ctx context.Context, arg CandidateIDsCalledParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, candidateIDsCalled, arg.Name, arg.Near, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidateLabel = `-- name: CandidateLabel :one
 SELECT btrim(first_name || ' ' || last_name)::text AS label FROM candidate WHERE id = $1
 `

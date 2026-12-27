@@ -32,6 +32,11 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 	if err != nil {
 		return r, err
 	}
+	called, err := a.called(ctx, tx, ask)
+	if err != nil {
+		return r, err
+	}
+	named = append(called, named...)
 	// Who is asked about by label first, then by name, then who the chat
 	// remembers it means ("notice period?" only when nobody is named), then
 	// the one on screen.
@@ -76,6 +81,9 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 			r.OnPage = id
 		}
 	}
+	if len(called) == 1 && r.Names[called[0]] != "" {
+		r.Called = called[0]
+	}
 	if err = a.editedCV(ctx, tx, ask, &r); err != nil {
 		return r, err
 	}
@@ -94,6 +102,28 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		r.Job = &j
 	}
 	return r, nil
+}
+
+// calledMost is how many candidates of one name are looked at.
+const calledMost = 20
+
+// called are the candidates the name a question calls its one candidate by
+// may be (1.280.0): those of that whole name, else those it is a part of
+// ("Dana"); of several, the one on screen or in the chat alone.
+func (a assistantReader) called(ctx context.Context, tx pgx.Tx, ask assistant.ReadAsk) ([]string, error) {
+	if len(ask.Called) == 0 {
+		return nil, nil
+	}
+	ids, err := a.m.Candidates.IDsByNames(ctx, tx, ask.Called, calledMost)
+	if err == nil && len(ids) == 0 {
+		ids, err = a.m.Candidates.IDsCalled(ctx, tx, ask.Called[0], ask.Near, calledMost)
+	}
+	for _, id := range ask.Near {
+		if slices.Contains(ids, id) {
+			return []string{id}, err
+		}
+	}
+	return ids[:min(len(ids), assistant.ReadPeople)], err
 }
 
 // cvText is the candidate's CV text: the CV dropped on Bola (1.225.0) when

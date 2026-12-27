@@ -31,8 +31,9 @@ type chat struct {
 	focus      Focus
 	dropped    *string
 	questionAI *string
-	records    []RecordName // the jobs and companies its sections name (Bola never exports, 1.241.0)
-	lessons    []Lesson     // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.244.0)
+	records    []RecordName          // the jobs and companies its sections name (Bola never exports, 1.241.0)
+	lessons    []Lesson              // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.244.0)
+	offers     []api.AssistantAction // what HyPlug itself offers under the answer: whom to pitch the candidate to (1.280.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -81,6 +82,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				if err := s.jobsFor(ctx, tx, p, q, &desk); err != nil {
 					return chat{}, err
 				}
+				if err := s.pitchFor(ctx, tx, p, q, &desk); err != nil {
+					return chat{}, err
+				}
 			}
 			if err := s.screenFor(ctx, tx, p, on, &desk); err != nil {
 				return chat{}, err
@@ -89,10 +93,11 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				desk.Screen.Remembered = true // read last in this chat, not open now
 			}
 			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
-			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
+			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read;
+			// nor is "find companies to pitch her to" (1.280.0).
 			_, outright := AsksToFind(question)
 			about := aboutThem(desk.Read, question) || AsksJobsFor(question)
-			if s.deps.Finder != nil && !exporting && !beside && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0); "find the mistakes" beside the CV editor is no search either
+			if s.deps.Finder != nil && !exporting && !beside && desk.PitchTo == nil && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0); "find the mistakes" beside the CV editor is no search either
 				found, err := s.deps.Finder.Find(ctx, tx, p, question, ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err
@@ -109,6 +114,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				}
 			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
+			out.offers = pitchOffers(desk.PitchTo, out.labels)
 			var clients ClientHistory
 			if !beside {
 				contact, err := s.contactFor(ctx, tx, p, question, desk.Read, out.labels)
@@ -227,7 +233,10 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 	ask := ReadAsk{Question: question, Labelled: LabelledIn(question, known), Referred: ref.IDs, ReferredUnlessNamed: ref.Weak,
 		Document: ref.Document, DocumentOf: ref.DocumentOf}
 	if !page {
-		ask.Names = NameRuns(question)
+		ask.Names, ask.Called = NameRuns(question), CalledIn(question)
+		if ask.Near = []string{q.OnPage}; fresh {
+			ask.Near = append(ask.Near, prev.Candidates...)
+		}
 	}
 	if ref.OnPage { // "how many jobs are open?" on their page is not about them
 		ask.OnPage = q.OnPage

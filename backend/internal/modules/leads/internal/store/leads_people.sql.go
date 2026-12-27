@@ -20,8 +20,8 @@ func (q *Queries) ClearLeadPeople(ctx context.Context, leadID string) error {
 }
 
 const insertLeadPerson = `-- name: InsertLeadPerson :exec
-INSERT INTO lead_person (tenant_id, lead_id, candidate_id, position, why, snippet)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5)
+INSERT INTO lead_person (tenant_id, lead_id, candidate_id, position, why, snippet, fits)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6)
 `
 
 type InsertLeadPersonParams struct {
@@ -30,6 +30,7 @@ type InsertLeadPersonParams struct {
 	Position    int16
 	Why         []byte
 	Snippet     *string
+	Fits        bool
 }
 
 func (q *Queries) InsertLeadPerson(ctx context.Context, arg InsertLeadPersonParams) error {
@@ -39,6 +40,7 @@ func (q *Queries) InsertLeadPerson(ctx context.Context, arg InsertLeadPersonPara
 		arg.Position,
 		arg.Why,
 		arg.Snippet,
+		arg.Fits,
 	)
 	return err
 }
