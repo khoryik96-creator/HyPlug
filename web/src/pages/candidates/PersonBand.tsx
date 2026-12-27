@@ -11,10 +11,10 @@ import { CallMenu, candidateCalls } from "../../components/CallMenu";
 import { initials } from "../../components/candidateColumns";
 import { statusFor, statusLook } from "../../components/candidateLook";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { Chevron } from "../../components/list/beside/Chevron";
 import { MatchLine } from "../../components/search/MatchLine";
 import type { Picked } from "../../components/SearchPicker";
 import { WhatsAppButton } from "../../components/WhatsApp";
-import { Chevron } from "./Chevron";
 import type { Hit } from "./useCandidateSearch";
 
 type Summary = Schemas["CandidateSummary"];

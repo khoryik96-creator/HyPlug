@@ -1,0 +1,38 @@
+/* The CV of the one open beside the list (CvDesk.tsx): the bar over it, and its
+   pages. What is around it: components/list/beside/beside.css. */
+.cvs-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 50px; padding: 4px 10px 4px 14px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
+.cvs-file { min-width: 0; max-width: 290px; overflow: hidden; color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+select.cvs-file { flex: 0 1 auto; width: auto; padding-left: 6px; border-color: transparent; background-color: transparent; }
+select.cvs-file:hover { background-color: var(--soft); }
+.cvs-pages { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.cvs-tools { display: flex; align-items: center; margin-left: auto; }
+.cvs-tool { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); box-shadow: none; }
+.cvs-tool:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+.cvs-tool:disabled { opacity: 0.4; }
+.cvs-tool svg { width: 17px; height: 17px; }
+.cvs-zoom { min-width: 48px; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: #3d3652; font-size: 13px; font-weight: 600; box-shadow: none; }
+.cvs-line { width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
+.cvs-details-on { min-height: 36px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; box-shadow: none; }
+.cvs-details-on[aria-pressed="true"] { background: var(--accent-soft); }
+/* On a phone: the file with its pages in one line, what can be done with it in the next (in two on the narrowest), never cut off. */
+.cvs.turns .cvs-file { max-width: calc(100% - 66px); }
+.cvs.turns .cvs-tools { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+.cvs.turns .cvs-tool { width: 36px; }
+.cvs.turns .cvs-zoom { min-width: 44px; padding: 0; }
+.cvs.turns .cvs-line { display: none; }
+.cvs.turns .cvs-details-on { margin-left: auto; padding: 0 10px; }
+.cvs-paper { grid-area: paper; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #e9e4f5; }
+.cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text, .cvs-theirs, .cvs-blank, .cvs-says) { flex: 1; min-height: 0; box-sizing: border-box; }
+.cvs:is(.stacked, .turns) .cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text) { min-height: 20rem; max-height: 80vh; }
+.cvs-paper > .marking { flex: none; margin: 0; padding: 6px 14px; border-width: 0 0 1px; border-radius: 0; }
+.cvs-picture, .cvs-text { overflow: auto; padding: 22px 14px; outline-offset: -3px; }
+.cvs-picture img { display: block; max-width: min(100%, 900px); margin: 0 auto; box-shadow: 0 12px 30px rgba(29, 21, 48, 0.12); }
+.cvs-text { background: #fff; padding: 14px 18px; }
+.cvs-text pre.extracted { max-height: none; overflow: visible; margin: 0; padding: 0; background: none; font: 0.95rem/1.55 Calibri, Carlito, Arial, sans-serif; color: #1f2937; }
+.cvs-theirs { display: flex; flex-direction: column; background: #fff; }
+.cvs-theirs > * { flex: 1; }
+.cvs-theirs .cv-frame { width: 100%; height: 100%; min-height: 24rem; }
+.cvs-says { padding: 26px 20px; background: #fff; overflow: auto; }
+.cvs-says > p { margin: 0 0 12px; }
+.cvs-progress:empty { display: none; }
+.cvs-progress { flex: none; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--line); }

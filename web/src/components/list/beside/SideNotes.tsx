@@ -1,26 +1,26 @@
-// The Notes tab beside a CV: the notes and calls on them, the latest first,
-// each opened in its place to be read in full, changed or deleted, as on
-// their profile.
+// The Notes tab beside a list: the notes and calls on the one open, the latest
+// first, each opened in its place to be read in full, changed or deleted, as
+// on its own page.
 import { Fragment, useRef, useState } from "react";
 
-import type { Permission } from "../../api/client";
-import { callPartsOf } from "../../components/callParts";
-import { startTab } from "../../components/CallTabs";
-import { ErrorMessage } from "../../components/ErrorMessage";
-import { noteActions } from "../../components/noteActions";
-import { NoteEdit } from "../../components/NoteEdit";
-import { CallReader, CallRow, NoteReader, NoteRow } from "../../components/TimelineParts";
-import { myUserId } from "../../components/AttendeePicker";
-import { useCandidateCalls } from "../../components/useCandidateCalls";
-import { useNotesOf } from "../../components/useNotesOf";
-import "../../components/activity.css";
+import type { Permission, Schemas } from "../../../api/client";
+import { callPartsOf } from "../../callParts";
+import { startTab } from "../../CallTabs";
+import { ErrorMessage } from "../../ErrorMessage";
+import { noteActions } from "../../noteActions";
+import { NoteEdit } from "../../NoteEdit";
+import { CallReader, CallRow, NoteReader, NoteRow } from "../../TimelineParts";
+import { myUserId } from "../../AttendeePicker";
+import { useCandidateCalls } from "../../useCandidateCalls";
+import { useNotesOf } from "../../useNotesOf";
+import "../../activity.css";
 
-export function SideNotes({ candidateId, permissions, mayClose }: { candidateId: string; permissions: Permission[]; mayClose: (part: Element | null) => boolean }) {
+export function SideNotes({ kind, id: subjectId, permissions, mayClose }: { kind: Schemas["NoteSubjectType"]; id: string; permissions: Permission[]; mayClose: (part: Element | null) => boolean }) {
   const [me] = useState(myUserId);
   const [open, setOpen] = useState("");
   const [editing, setEditing] = useState(false);
-  const notes = useNotesOf("candidate", candidateId, permissions);
-  const calls = useCandidateCalls(candidateId); // the salary given on each, and its full call
+  const notes = useNotesOf(kind, subjectId, permissions);
+  const calls = useCandidateCalls(subjectId, kind === "candidate"); // the salary given on each, and its full call
   const all = notes.data?.items ?? [];
   const { parts, under, alone } = callPartsOf(calls.data, all, permissions.includes("candidates.compensation:read"));
   const rows = [

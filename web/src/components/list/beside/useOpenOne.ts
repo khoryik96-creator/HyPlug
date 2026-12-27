@@ -5,44 +5,44 @@
 // another is opened or looked for.
 import { useState } from "react";
 
-import type { Hit } from "./useCandidateSearch";
-
-export function useOpenPerson({ hits, searchKey, held, onMore, loadingMore }: {
-  hits: readonly Hit[];
+export function useOpenOne<T>({ items, idOf, searchKey, held, onMore, loadingMore }: {
+  items: readonly T[];
+  idOf: (item: T) => string;
   /** What was searched for: another search, another first person. */
   searchKey: string;
   /** Whoever stays open whatever is searched for. */
-  held: Hit | null;
+  held: T | null;
   /** Loads the next page of results (when there is one): Next goes on into it. */
   onMore?: () => void;
   loadingMore: boolean;
 }) {
-  const [picked, setPicked] = useState<{ key: string; id: string; at: number; stays?: Hit } | null>(null);
+  const [picked, setPicked] = useState<{ key: string; id: string; at: number; stays?: T } | null>(null);
   const [wish, setWish] = useState<{ key: string; id: string } | null>(null); // Next was pressed on this last person
   const mine = picked?.key === searchKey ? picked : null;
   // Once the next page is in, Next carries on into it.
   const nextWhenLoaded = wish?.key === searchKey ? wish.id : null;
-  const after = nextWhenLoaded ? hits.findIndex((h) => h.candidate.id === nextWhenLoaded) + 1 : 0;
-  const waitingFor = after > 0 ? hits[after]?.candidate.id : undefined;
+  const after = nextWhenLoaded ? items.findIndex((x) => idOf(x) === nextWhenLoaded) + 1 : 0;
+  const waiting = after > 0 ? items[after] : undefined;
+  const waitingFor = waiting && idOf(waiting);
   const stays = held ?? mine?.stays;
-  const wanted = held?.candidate.id ?? waitingFor ?? mine?.id;
-  const found = hits.findIndex((h) => h.candidate.id === wanted);
+  const wanted = (held ? idOf(held) : undefined) ?? waitingFor ?? mine?.id;
+  const found = items.findIndex((x) => idOf(x) === wanted);
   // Taken off the list (out of the folder, another status): the one now in their place. Someone who stays and is not in it: before its first.
-  const at = found >= 0 ? found : stays ? -1 : Math.max(0, Math.min(mine?.at ?? 0, hits.length - 1));
-  const current = hits[at] ?? stays;
-  const last = at >= hits.length - 1;
+  const at = found >= 0 ? found : stays ? -1 : Math.max(0, Math.min(mine?.at ?? 0, items.length - 1));
+  const current = items[at] ?? stays;
+  const last = at >= items.length - 1;
   const open = (i: number) => {
-    const h = hits[i];
-    if (!h) return false;
-    setPicked({ key: searchKey, id: h.candidate.id, at: i });
+    const item = items[i];
+    if (!item) return false;
+    setPicked({ key: searchKey, id: idOf(item), at: i });
     setWish(null);
     return true;
   };
   return {
     at, current, open,
     /** No longer held (what was typed is saved): still the one open in this search. */
-    keep: (hit: Hit) => { setPicked({ key: searchKey, id: hit.candidate.id, at: Math.max(0, at), stays: hit }); setWish(null); },
-    following: hits[at + 1]?.candidate,
+    keep: (item: T) => { setPicked({ key: searchKey, id: idOf(item), at: Math.max(0, at), stays: item }); setWish(null); },
+    following: items[at + 1],
     /** On the last person shown, with more to load: Next loads them. */
     loads: last && onMore !== undefined,
     ends: last && !onMore,
@@ -51,7 +51,7 @@ export function useOpenPerson({ hits, searchKey, held, onMore, loadingMore }: {
     /** The next person (true), or the next page asked for. */
     next: () => {
       if (!last) return open(at + 1);
-      if (onMore && current) { setWish({ key: searchKey, id: current.candidate.id }); onMore(); } // again if a load failed
+      if (onMore && current) { setWish({ key: searchKey, id: idOf(current) }); onMore(); } // again if a load failed
       return false;
     },
     previous: () => open(at - 1),

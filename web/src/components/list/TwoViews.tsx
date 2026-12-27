@@ -1,8 +1,13 @@
-// One list in two looks (the Candidates page: a table, or the CVs beside the
-// list), chosen by two words side by side: the one shown is white.
+// One list in two looks (a table, or what is open beside the list: a CV on the
+// Candidates page, the details on the others), chosen by two words side by
+// side: the one shown is white.
 import type { ReactNode } from "react";
 
 import "./two-views.css";
+
+export const TableIcon = () => (
+  <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
+);
 
 export function TwoViews<T extends string>({ label, value, onChange, options, small = false }: {
   /** What is chosen, read out: "How candidates are shown". */

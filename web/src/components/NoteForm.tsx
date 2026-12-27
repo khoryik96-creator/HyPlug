@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { notesKey } from "../api/keys";
+import { lastContactsKey, notesKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
@@ -92,6 +92,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak, compa
       spoken.reset();
       ended.reset();
       void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
+      void queryClient.invalidateQueries({ queryKey: lastContactsKey() }); // beside it in a list
       if (sent.reminders?.length) { // its reminders: in your tasks, and today's in the bell
         void queryClient.invalidateQueries({ queryKey: ["tasks"] });
         void queryClient.invalidateQueries({ queryKey: notificationsKey });

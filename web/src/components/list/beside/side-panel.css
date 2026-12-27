@@ -1,5 +1,5 @@
-/* Beside a CV (SidePanel.tsx): Details, Notes, Activity and Jobs in small tabs,
-   and the box to write a note at the foot. */
+/* At the side of what is open beside a list (SideTabs.tsx): Details, Notes,
+   Activity and Jobs in small tabs, and the box to write a note at the foot. */
 .cvs-side { grid-area: side; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #fff; }
 .cvs.side .cvs-side { border-left: 1px solid var(--line); }
 .cvs:is(.stacked, .turns) .cvs-side { border-top: 1px solid var(--line); }
