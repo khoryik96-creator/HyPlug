@@ -55,9 +55,8 @@
 .ghost-btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .ghost-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-dark); }
 
-/* The folders as chips, with the view tools at their end. */
-main.list-look .folder-row { align-items: center; gap: 8px; border-bottom: 0; }
-main.list-look .folder-strip { align-items: center; gap: 8px; padding: 2px; }
+/* The folders as chips, under the views; the view tools. */
+main.list-look .folder-strip { align-items: center; gap: 8px; padding: 2px; border-bottom: 0; }
 main.list-look .folder-tab { min-height: 40px; margin: 0; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600; }
 main.list-look .folder-tab:hover { border-color: var(--accent); }
 main.list-look .folder-tab:focus-visible { outline-offset: 0; }
@@ -67,7 +66,6 @@ main.list-look .folder-tab .folder-count { padding: 0; background: none; color: 
 main.list-look .folder-tab.folder-add { padding: 0 12px; border-color: transparent; background: none; color: var(--accent-dark); }
 main.list-look .folder-tab.folder-add:hover { background: var(--accent-soft); }
 main.list-look .folder-sep { margin: 0 4px; }
-main.list-look .list-tools-row { border-bottom: 0; }
 main.list-look .list-tools { flex-direction: row; align-items: center; gap: 2px; padding: 0 0 0 0.5rem; }
 main.list-look .list-tools .tool-btn { width: 40px; height: 40px; border-radius: 10px; }
 main.list-look .list-tools .tool-btn svg { width: 18px; height: 18px; }

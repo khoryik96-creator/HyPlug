@@ -83,7 +83,7 @@ func Needs(p authz.Principal, field, message string, permissions ...api.Permissi
 func Counted(n int32, err error) (*int, error) {
 	var refused *apperr.Error
 	if errors.As(err, &refused) {
-		return nil, nil
+		return nil, nil //nolint:nilnil // no number is a valid answer: not counted
 	}
 	if err != nil {
 		return nil, err

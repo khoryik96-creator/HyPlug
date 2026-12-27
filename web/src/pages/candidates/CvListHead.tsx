@@ -1,6 +1,6 @@
 // The top of the list beside the CVs: the page's name with its two looks and
-// Add CVs, the search with its filters, and where it looks (a folder, by
-// meaning), with the rest behind "⋯".
+// Add CVs, the search with its filters, its views, and where it looks (a
+// folder, by meaning), with the rest behind "⋯".
 import type { ReactNode } from "react";
 
 import { MoreIcon } from "../../components/ActionIcons";
@@ -9,17 +9,21 @@ import { ErrorMessage } from "../../components/ErrorMessage";
 import { type ExportFormat, useExport } from "../../components/ExportButton";
 import type { FolderView } from "../../components/folders/FolderView";
 import { AddCvs } from "../../components/list/AddCvs";
+import type { ListViews } from "../../components/list/views/useListViews";
+import { ViewsBeside } from "../../components/list/views/ViewChips";
 import { Menu } from "../../components/Menu";
 import { BooleanSearchBox } from "../../components/search/BooleanSearchBox";
 import { FiltersPill } from "../../components/search/ListFilters";
 import { MeaningSwitch } from "../../components/search/MeaningSearch";
 import type { CandidateSearch } from "./useCandidateSearch";
 
-export function CvListHead({ search, folders, views, filters, rulesHint, onAdd, skipped, canSpeak, canMerge, canAiSearch, onExport, children }: {
+export function CvListHead({ search, folders, views, looks, filters, rulesHint, onAdd, skipped, canSpeak, canMerge, canAiSearch, onExport, children }: {
   search: CandidateSearch;
   folders: FolderView;
+  /** The list's views, ready-made and saved. */
+  views: ListViews;
   /** The switch between the page's two looks. */
-  views: ReactNode;
+  looks: ReactNode;
   /** The Filters panel. */
   filters: { open: boolean; flip: () => void };
   /** The id of what says how a search by meaning reads rules. */
@@ -39,7 +43,7 @@ export function CvListHead({ search, folders, views, filters, rulesHint, onAdd, 
     <div className="cvs-head">
       <div className="cvs-title">
         <h2>Candidates</h2>
-        {views}
+        {looks}
         {onAdd && <AddCvs onAdd={onAdd} className="cvs-add" iconOnly />}
       </div>
       {skipped.length > 0 && <p className="warning small" role="alert">Not a CV file: {skipped.join(", ")}</p>}
@@ -51,6 +55,7 @@ export function CvListHead({ search, folders, views, filters, rulesHint, onAdd, 
         </BooleanSearchBox>
         <FiltersPill on={search.chips.length} open={filters.open} onClick={filters.flip} />
       </div>
+      <ViewsBeside views={views} />
       <div className="cvs-where">
         {folders.on && (folders.list?.length ?? 0) > 0 && (
           <select aria-label="Folder" className={folders.filter ? "on" : undefined} value={folders.filter ?? ""} onChange={(e) => { folders.open(e.target.value || null); }}>

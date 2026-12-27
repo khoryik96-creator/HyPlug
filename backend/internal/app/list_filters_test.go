@@ -47,7 +47,7 @@ func (d listFacts) named(kind, query string) []string {
 	for _, it := range page.Items {
 		out = append(out, it.Name+it.FullName)
 	}
-	file := d.request(http.MethodGet, "/v1/"+kind+"/export?format=csv&"+query, d.token, nil)
+	file := d.request(http.MethodGet, "/v1/"+kind+"/export?format=csv&"+query, d.tenant.Users[api.RoleOwner].Token, nil) // recruiters may not export these
 	require.Equal(d.t, http.StatusOK, file.Status, "%s", file.Body)
 	assert.Equal(d.t, len(out), strings.Count(strings.TrimSpace(string(file.Body)), "\n"), "the export holds the same: %s", file.Body)
 	return out
@@ -165,7 +165,7 @@ func TestAFilterIsForThoseWhoMaySeeWhatItLooksThrough(t *testing.T) {
 	d.createContact(d.token, fields{"firstName": "Hana", "companyId": company.Id})
 	d.addToJob(d.token, d.createJob(d.token, fields{"companyId": company.Id, "title": "Buyer"}).Id, d.createCandidate(d.token, fields{"firstName": "Dana"}).Id)
 	d.setRole(d.tenant.Users[api.RoleOwner].Token, "recruiter", fields{"version": 0, "candidateScope": "all", "jobCandidates": true,
-		"permissions": without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionNotesRead, api.PermissionPipelineRead, api.PermissionLeadsRead)}, http.StatusOK)
+		"permissions": append(without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionNotesRead, api.PermissionPipelineRead, api.PermissionLeadsRead), api.PermissionCompaniesExport)}, http.StatusOK)
 
 	refused := func(res *response, field string) {
 		t.Helper()

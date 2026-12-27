@@ -11,13 +11,15 @@ import { CvImports } from "../components/CvImports";
 import { DictateButton } from "../components/dictation/Dictate";
 import { CV_TYPES } from "../components/DropZone";
 import { ExportButton, type ExportFormat } from "../components/ExportButton";
-import { useFolderView, WithFolders } from "../components/folders/FolderView";
+import { FoldersButton, useFolderView, WithFolders } from "../components/folders/FolderView";
 import { FromJobAdder } from "../components/jobadder/FromJobAdder";
 import { AddCvs } from "../components/list/AddCvs";
 import { BroughtIntoView } from "../components/list/BroughtIntoView";
 import { RowAct } from "../components/list/Cells";
 import { ListFoot, ListHead } from "../components/list/ListHead";
 import { useReach } from "../components/list/useReach";
+import { useCandidateViews } from "../components/list/views/listViews";
+import { ViewChips } from "../components/list/views/ViewChips";
 import { usePageDrop } from "../components/PageDrop";
 import { AdvancedSearch } from "../components/search/AdvancedSearch";
 import { BooleanSearchBox, ListSearchError } from "../components/search/BooleanSearchBox";
@@ -66,6 +68,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const inCvs = openAs === "resume";
   const search = useCandidateSearch({ canSeeSalary, meId, folders, cols, inCvs });
   const { byMeaning, setByMeaning, meaningText, plainQ, folder } = search;
+  const views = useCandidateViews({ shown: search.shown, show: search.show, folders, listed: search.found });
   const [formatting, setFormatting] = useState(false);
   const canPick = canEmail || canFolders || canFormat || canAddToJob; // rows are chosen to email, to put in a folder or a job, or to format
   const [writing, setWriting] = useState<{ to: Person[]; chosen: boolean } | null>(null); // the email being written: to those chosen, or to one from their row
@@ -87,7 +90,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const rulesHint = search.rulesTyped ? rulesId : undefined;
   const filters = { open: panel, flip: () => { setPanel(!panel); } };
   const exportAs = (format: ExportFormat) => downloadExport("/v1/candidates/export", { format, search: search.searchBody() });
-  const views = <OpenAsSwitch value={openAs} onChange={(v) => { setFirst(null); setOpenAs(v); }} />;
+  const looks = <OpenAsSwitch value={openAs} onChange={(v) => { setFirst(null); setOpenAs(v); }} />;
   const readCv = (hit: Hit) => { setFirst(hit); setOpenAs("resume"); window.scrollTo({ top: 0 }); };
   const chosenBar = canPick && !writing && pick.picked.size > 0
     ? <ChosenBar pick={pick} search={search} folders={folders} beside={inCvs} canAddToJob={canAddToJob}
@@ -115,7 +118,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       )}
       {!inCvs && (
         <>
-          <ListHead title="Candidates" count={search.found ? search.hits.length : undefined} more={search.hasMore} what={["person", "people"]}>
+          <ListHead title="Candidates" count={search.found ? views.total ?? search.hits.length : undefined} more={views.total === undefined && search.hasMore} what={["person", "people"]}>
             <BooleanSearchBox value={search.q} onChange={search.setQ} byMeaning={byMeaning} describedBy={rulesHint} placeholder={byMeaning ? undefined : "Name, title, company, email or phone"} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}>
               {byMeaning && canSpeak && <DictateButton what="who you need" onText={search.said} />}
               <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
@@ -142,7 +145,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
           chosen={pick.ids} onChoose={canPick ? (hit, on) => { pick.pick([personOf(hit.candidate)], on); } : undefined} chosenBar={chosenBar}
           seen={seen} onSeen={markSeen} drafts={drafts} onDraft={markDraft} held={held} onHeld={setHeld}
           head={inCvs && (
-            <CvListHead search={search} folders={folders} views={views} filters={filters} rulesHint={rulesHint} onAdd={canImport ? drop.take : undefined} skipped={drop.skipped}
+            <CvListHead search={search} folders={folders} views={views} looks={looks} filters={filters} rulesHint={rulesHint} onAdd={canImport ? drop.take : undefined} skipped={drop.skipped}
               canSpeak={canSpeak} canMerge={canMerge} canAiSearch={canAiSearch} onExport={canExport ? exportAs : undefined}>
               {howItWent}
               <SearchStatus search={search} beside />
@@ -152,13 +155,14 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       {!inCvs && (
         <>
           {howItWent}
-          <WithFolders view={folders} tools={<>
+          <WithFolders view={folders} above={<ViewChips views={views} tools={<>
             {canAiSearch && <a className="dupes-link" href="#/candidates/ai-search">✦ AI search</a>}
             {canMerge && <a className="dupes-link" href="#/candidates/duplicates">Possible duplicates</a>}
+            <FoldersButton view={folders} />
             <ColumnPicker columns={cols.columns} chosen={cols.chosen} onSave={(c) => { cols.save.mutate(c); }} />
             {canExport && <ExportButton icon what="candidates" run={exportAs} />}
-            {views}
-          </>}>
+            {looks}
+          </>} />}>
             <div className="list-meta"><SearchStatus search={search} /></div>
             <CandidateTable search={search} cols={cols} folders={folders} pick={pick} canPick={canPick} canSeeSalary={canSeeSalary} acts={(hit) => {
               const c = hit.candidate;

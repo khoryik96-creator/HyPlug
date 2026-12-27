@@ -30,3 +30,15 @@ func followRecords(m *Modules) {
 	m.Companies.UseAI(reading)
 	m.Companies.UseBenefitsTemplate(benefitsTemplate{m.Settings}) // Bola reads benefits into it (1.249.0)
 }
+
+// useIndustries gives what names industries the company's own list of them.
+func useIndustries(m *Modules) {
+	m.Industries.UseRecords(industryRecords{m}, m.Settings)
+	m.Candidates.UseIndustries(m.Industries)
+	m.Companies.UseIndustries(companyIndustries{m.Industries})
+	m.Documents.UseIndustryRecognition(m.Industries.EnrichParsed)
+	m.Documents.NameUsersWith(m.Identity)             // who corrected a CV reading (Settings › System)
+	m.Candidates.RecordCVCorrectionsWith(m.Documents) // a person correcting what a CV read (1.183.0)
+	m.Documents.UseIndustryLabels(m.Industries.Labels)
+	m.Settings.UseIndustries(m.Industries)
+}

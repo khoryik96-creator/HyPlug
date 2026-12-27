@@ -2,6 +2,7 @@
 import type { Schemas } from "../../api/client";
 import { countryName, formatNotice } from "../../labels";
 import { AVAILABILITY } from "../candidateLook";
+import { quietFor } from "./QuietFilter";
 
 type Availability = Schemas["CandidateAvailability"];
 type Kind = Schemas["WorkAuthorizationKind"];
@@ -24,11 +25,14 @@ export type SearchState = {
   noticeMaxDays: number | null;
   salaryMax: string; // RM per month
   updatedWithinDays: number | null;
+  onJob: boolean; // put forward for a job that is still open (1.288.0)
+  quietDays: number | null; // nobody was in touch with them for so many days
 };
 
 export const EMPTY: SearchState = {
   boolean: "", role: "", availability: [], workAuthorization: [], nationality: [], residence: [], source: [], industry: [], skills: [],
   skillsMatch: "all", specialization: [], certifications: [], tags: [], location: "", noticeMaxDays: null, salaryMax: "", updatedWithinDays: null,
+  onJob: false, quietDays: null,
 };
 
 export const WORK_KINDS: { value: Kind; label: string }[] = [
@@ -129,6 +133,8 @@ export function toBody(s: SearchState, q: string, owners: string[], page?: PageA
   const salary = s.salaryMax.replace(/[^0-9.]/g, "");
   if (salary) body.expectedSalaryMax = { amount: salary, currency: "MYR" };
   if (s.updatedWithinDays !== null) body.updatedWithinDays = s.updatedWithinDays;
+  if (s.onJob) body.onJob = true;
+  if (s.quietDays !== null) body.quietDays = s.quietDays;
   if (owners.length > 0) body.owners = owners;
   if (folderId) body.folderId = folderId;
   if (page?.cursor) body.cursor = page.cursor;
@@ -163,6 +169,8 @@ export function activeChips(s: SearchState, sourceLabel: (key: string) => string
   if (s.updatedWithinDays !== null) {
     out.push({ label: `Updated: ${UPDATED_CHOICES.find((u) => u.days === s.updatedWithinDays)?.label ?? ""}`, clear: (x) => ({ ...x, updatedWithinDays: null }) });
   }
+  if (s.onJob) out.push({ label: "On a job now", clear: (x) => ({ ...x, onJob: false }) });
+  if (s.quietDays !== null) out.push({ label: `Not spoken to in ${quietFor(s.quietDays)}`, clear: (x) => ({ ...x, quietDays: null }) });
   return out;
 }
 
@@ -235,7 +243,7 @@ const allUnlessSaid = (m: SearchState["skillsMatch"] | undefined): SearchState["
 export function fromWritten(w: Schemas["CandidateSearch"], industryId: (name: string) => string | undefined, keep: SearchState = EMPTY): SearchState {
   return {
     ...EMPTY,
-    source: keep.source, tags: keep.tags, // the AI does not write these: kept as chosen
+    source: keep.source, tags: keep.tags, onJob: keep.onJob, quietDays: keep.quietDays, // the AI does not write these: kept as chosen
     boolean: w.boolean ?? "",
     availability: w.availability ?? [],
     workAuthorization: w.workAuthorization ?? [],
