@@ -35,6 +35,33 @@ describe("the top of the list beside the CVs", () => {
     expect(screen.queryByLabelText("Folder")).toBeNull();
   });
 
+  it("has the first two views as chips and the rest in a menu, which says the one that is on", async () => {
+    const saved = { id: "view_1", kind: "candidate", name: "Mine in Penang", createdAt: "2026-12-01T00:00:00Z", query: { q: "", filters: { location: "Penang" }, owners: ["me"], sort: "name" } };
+    const { reads, writes, searches } = serve({ get: (path) => (path === "/v1/saved-views" ? { items: [saved] } : undefined) });
+    openCvs();
+    await ready();
+    const views = within(screen.getByRole("navigation", { name: "Views" }));
+    expect((await views.findByRole("button", { name: "All 100" })).getAttribute("aria-current")).toBe("true");
+    expect(views.getByRole("button", { name: "Looking out 200" })).toBeTruthy();
+    const menu = () => {
+      const more = screen.getByRole("navigation", { name: "Views" }).querySelector("details") as HTMLDetailsElement;
+      more.open = true;
+      fireEvent(more, new Event("toggle"));
+      return within(more);
+    };
+    expect(menu().getAllByRole("button").map((b) => b.textContent), "on a job now: not for who sees no jobs").toEqual(["Free within a month 300", "Not spoken to in 90 days 400", "Mine in Penang 500", "+ Save a view"]);
+    fireEvent.click(menu().getByRole("button", { name: /^Mine in Penang/ }));
+    await waitFor(() => { expect(searches().at(-1)).toMatchObject({ location: "Penang", owners: ["me"], sort: "name" }); });
+    expect(menu().getByText("Mine in Penang", { selector: "summary *" })).toBeTruthy();
+    const counted = (writes.mock.calls as unknown[][]).find((c) => c[0] === "/v1/candidates/counts");
+    expect(counted?.[1]).toMatchObject({ body: { searches: [{}, { availability: ["looking"] }, { noticeMaxDays: 30 }, { quietDays: 90 }, { location: "Penang", owners: ["me"] }] } });
+    fireEvent.click(menu().getByRole("button", { name: "+ Save a view" }));
+    expect(screen.getByRole("textbox", { name: "Name of the new view" })).toBeTruthy();
+    fireEvent.click(views.getByRole("button", { name: /^All/ }));
+    await waitFor(() => { expect(reads.mock.calls.filter((c) => (c[0] as string) === "/v1/candidates").length).toBeGreaterThan(0); });
+    expect(views.getByRole("button", { name: /^All/ }).getAttribute("aria-current")).toBe("true");
+  });
+
   it("keeps the AI search, the possible duplicates and the exports behind one button, for who may", async () => {
     serve({ get: (path) => (path === "/v1/me" ? testMe([...CAN, "candidates:merge"]) : undefined) });
     openCvs({ canAiSearch: true, canExport: true });
@@ -72,12 +99,16 @@ describe("the top of the list beside the CVs", () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: /^Status/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Looking out" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Passive" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await screen.findByRole("region", { name: "Resume of Mei Tan" });
-    expect(searches().at(-1)).toEqual({ limit: 25, skillsMatch: "all", availability: ["looking"], includeSalary: true });
-    fireEvent.click(screen.getByRole("button", { name: "Remove Status: Looking out" }));
+    expect(searches().at(-1)).toEqual({ limit: 25, skillsMatch: "all", availability: ["passive"], includeSalary: true });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Status: Passive" }));
     expect(await screen.findByRole("region", { name: "Resume of Dana Lim" })).toBeTruthy();
+    // A ready-made view says by its name what it is narrowed to: not said again.
+    fireEvent.click(await screen.findByRole("button", { name: /^Looking out/ }));
+    await waitFor(() => { expect(searches().at(-1)).toMatchObject({ availability: ["looking"] }); });
+    expect(screen.queryByLabelText("Search filters")).toBeNull();
   });
 
   it("keeps the order chosen over the table, says so, and gives the way back", async () => {

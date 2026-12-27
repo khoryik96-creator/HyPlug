@@ -131,7 +131,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
           onSaved={(c) => { window.location.hash = `#/contacts/${c.id}`; }}
         />
       )}
-      {!filtering && <FilterChips chips={chips} onClearAll={clearAll} />}
+      {!filtering && !views.said && <FilterChips chips={chips} onClearAll={clearAll} />}
       <ListSearchError error={list.error} />
       {writing && <BroughtIntoView><SeparateEmail people={writing.to} onClose={() => { setWriting(null); if (writing.chosen) pick.clear(); }} /></BroughtIntoView>}
       {reach.dialog}

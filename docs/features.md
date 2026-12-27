@@ -270,8 +270,8 @@ hover or keyboard focus (and for screen readers). There is no AI assistant tab
 
 **The three lists' table** (1.287.0): Candidates, Contacts and Companies look
 and work alike. At the top the title with how many are shown, Table | CVs
-(Candidates), the search, Filters and Add; then the folders, with Possible
-duplicates, ✦ AI search, Columns and Export at their end. A row
+(Candidates), the search, Filters and Add; then the views, with Possible
+duplicates, ✦ AI search, Folders, Columns and Export at their end. A row
 is chosen by a click anywhere on it: its initials turn into a tick (no small
 box to aim at), and the bar with what to do with those chosen floats at the
 foot, with *Select all*. It ends with its actions:
@@ -294,6 +294,31 @@ figures come from `POST /v1/companies/facts`, each null for who may not see
 jobs, placements or leads. Both are asked for the rows shown, 100 at a time.
 Columns that were off by default can be ticked; who had chosen or moved
 columns before keeps theirs.
+
+**Views** (1.288.0) stand over each list as buttons with how many they find.
+A ready-made one sets the list's filters to its own, closes a folder and
+takes an owner off; what is typed stays and looks within it:
+
+- **Candidates**: All, Looking out, Free within a month, On a job now, Not
+  spoken to in 90 days.
+- **Contacts**: All, HR, Hiring managers, With open jobs, Quiet for 60 days,
+  Has left.
+- **Companies**: All, Signed, VIP, Prospects, Hiring, no job with us (job ads
+  in Leads, no open job here), Quiet for 60 days.
+
+One that needs jobs, notes or leads is left out for who may not see those,
+and so is a role or category the agency removed. The filters behind them are
+in the Filters panel too (*Jobs*, *Quiet for* or *Not spoken to in* 30 days to
+a year). Quiet means no call, meeting, WhatsApp, note or sent email in that
+time, or ever. **+ Save a view** keeps what the list shows (search, filters,
+owners, folder, order) under a name, for that person alone, on every computer
+(`/v1/saved-views`); an own view opened and then changed offers *Save
+changes*, and its three dots rename or delete it. The numbers come from
+`POST /v1/{candidates,contacts,companies}/counts` after the list itself, all
+at once; a search by words is not counted. Beside the CVs the first two views
+are buttons, the rest under *More views*. **Folders** now show when the folder
+button is pressed (kept on that computer), while one is open, and while rows
+are dragged.
 
 **Each candidate's initials** sit in a disc of their status's colours
 (Looking out, Passive, Placed, Not looking; grey when not set), as on their

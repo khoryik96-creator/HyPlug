@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.288.0
+
+- Over Candidates, Contacts and Companies are now one-press views, each with how many it finds: Looking out, On a job now, Not spoken to in 90 days, With open jobs, Quiet for 60 days, Hiring but no job with us, and more. Search or filter, then press Save a view to keep your own.
+- Your folders are behind the small folder button at the right above each list, and come out by themselves when you drag someone. Check the numbers on a few views against what you know, such as Quiet for 60 days.
+
 ## 1.287.0
 
 - Candidates, Contacts and Companies have a new, clearer table: each row now says when you were last in touch, and call, WhatsApp and email are one press away at its end. Click anywhere on a row to choose it. Columns you had set yourself stay: press Columns and tick Last contact.

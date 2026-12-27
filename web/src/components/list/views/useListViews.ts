@@ -64,25 +64,29 @@ export function useListViews<F extends object>({ kind, listKey, ready, none, sho
   const save = useMutation({ ...after, mutationFn: async (name: string) => unwrap(await api.POST("/v1/saved-views", { body: { kind, name, query: { ...shown } } })) });
   const change = useMutation({ ...after, mutationFn: async ({ id, name }: { id: string; name?: string }) =>
     unwrap(await api.PATCH("/v1/saved-views/{savedViewId}", { params: { path: { savedViewId: id } }, body: name === undefined ? { query: { ...shown } } : { name } })) });
-  const remove = useMutation({ ...after, mutationFn: async (id: string) => unwrap(await api.DELETE("/v1/saved-views/{savedViewId}", { params: { path: { savedViewId: id } } })) });
+  const remove = useMutation({ ...after, mutationFn: async (id: string) => { unwrap(await api.DELETE("/v1/saved-views/{savedViewId}", { params: { path: { savedViewId: id } } })); } });
 
+  // Which one is on: an own view that holds just what a ready-made one does only once it was opened itself.
+  const same = own.filter((v) => sameFind(v.holds, shown)), likeReady = ready.find((v) => isReady(v, shown));
+  const oneOfMine = same.find((v) => v.id === last) ?? (likeReady && !shown.q.trim() ? undefined : same[0]);
   const mine: ViewChip[] = own.map((v) => {
-    const on = sameFind(v.holds, shown);
+    const on = v === oneOfMine;
     return {
-      key: v.id, label: v.name, count: counts.data?.[v.id], on, changed: !on && last === v.id && isNarrowed(shown, none), saved: true,
+      key: v.id, label: v.name, count: counts.data?.[v.id], on, changed: last === v.id && !on && isNarrowed(shown, none), saved: true,
       gone: v.holds.folder !== null && folderGone(v.holds.folder) ? "Its folder was deleted, or is not shared with you any more" : undefined,
       open: () => { setLast(v.id); show(v.holds); },
     };
   });
-  const oneOfMine = mine.some((v) => v.on);
   const usual: ViewChip[] = ready.map((v) => ({
-    key: v.key, label: v.label, count: counts.data?.[v.key], on: !oneOfMine && isReady(v, shown), changed: false, saved: false,
+    key: v.key, label: v.label, count: counts.data?.[v.key], on: !oneOfMine && v === likeReady, changed: false, saved: false,
     open: () => { setLast(null); show({ ...shown, filters: v.filters, owners: [], folder: null }); },
   }));
   const chips = [...usual, ...mine];
   const on = chips.find((v) => v.on);
   return {
     kind, chips, on,
+    /** A ready-made view is on: its name says what the filters are. */
+    said: on !== undefined && !on.saved,
     /** How many the whole list holds, where a view is what it shows. */
     total: on && !shown.q.trim() ? on.count : undefined,
     narrowed: isNarrowed(shown, none),

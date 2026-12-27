@@ -37,6 +37,7 @@ function serve(items: unknown[]) {
       const users = init?.params?.query?.former ? FORMER : USERS;
       return Promise.resolve(ok({ items: users.map((u) => ({ ...u, role: "recruiter", canInterview: true })) }));
     }
+    if (path === "/v1/me" || path === "/v1/saved-views") return Promise.resolve(ok({ items: [] }));
     asked.push({ path, query: init?.params?.query ?? {} });
     return Promise.resolve(ok({ items, nextCursor: null, tags: [], skills: [], industries: [], specializations: [], certifications: [] }));
   }) as never);

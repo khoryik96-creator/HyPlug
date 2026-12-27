@@ -100,7 +100,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     <>
       {rulesHint && <MeaningRulesHint id={rulesHint} />}
       {meaningText && <MeaningBanner outcome={search.meaning} text={meaningText} tooLong={search.tooLong} onWords={() => { setByMeaning(false); }} onAgain={search.again} />}
-      {!panel && <FilterChips chips={search.chips} onClearAll={search.clearAll} />}
+      {!panel && !views.said && <FilterChips chips={search.chips} onClearAll={search.clearAll} />}
       <ListSearchError error={search.error ?? cols.save.error} />
     </>
   );

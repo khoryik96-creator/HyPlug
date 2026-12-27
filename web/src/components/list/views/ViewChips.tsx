@@ -1,18 +1,18 @@
 // The views of a list as chips over it, each with how many it finds: the
 // ready-made ones, the person's own, and saving what the list shows as one
 // more. Beside the CVs, where the column is narrow, the rest are in a menu.
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type ReactNode, type SubmitEvent, useState } from "react";
 
 import { MoreIcon, PlusIcon } from "../../ActionIcons";
 import { ErrorMessage } from "../../ErrorMessage";
 import { Menu } from "../../Menu";
 import type { ListViews, ViewChip } from "./useListViews";
-import "./views.css";
+import "./view-chips.css";
 
 /** The longest name (SavedViewCreate). */
 const NAME_MAX = 60;
 
-const Count = ({ n }: { n: number | undefined }) => n === undefined ? null : <span className="view-count">{n.toLocaleString("en-US")}</span>;
+const Count = ({ n }: { n: number | undefined }) => n === undefined ? null : <>{" "}<span className="view-count">{n.toLocaleString("en-US")}</span></>;
 
 function Chip({ view }: { view: ViewChip }) {
   return (
@@ -26,7 +26,7 @@ function Chip({ view }: { view: ViewChip }) {
 /** A name to type, for a new view or a view's new name. */
 function Naming({ usual = "", label, does, busy, onName, onClose }: { usual?: string; label: string; does: string; busy: boolean; onName: (name: string) => void; onClose: () => void }) {
   const [name, setName] = useState(usual);
-  const send = (e: FormEvent) => { e.preventDefault(); if (name.trim()) onName(name.trim()); };
+  const send = (e: SubmitEvent) => { e.preventDefault(); if (name.trim()) onName(name.trim()); };
   return (
     <form className="view-naming" onSubmit={send}>
       <input aria-label={label} placeholder="Name of the view" maxLength={NAME_MAX} autoFocus value={name} onChange={(e) => { setName(e.target.value); }}
@@ -43,26 +43,24 @@ function useSaving(views: ListViews) {
   const start = () => { views.save.reset(); setStep(views.narrowed ? "name" : "nothing"); };
   const close = () => { views.save.reset(); setStep(""); };
   return {
-    start, naming: step === "name",
+    start, close, naming: step === "name",
     form: <Naming label="Name of the new view" does="Save" busy={views.save.isPending} onName={(name) => { views.keep(name, close); }} onClose={close} />,
     says: step === "nothing" && !views.narrowed
       ? <p className="view-says small" role="status">Search or choose filters first: a view keeps them, so that they are one press away.</p>
-      : <ErrorMessage error={views.save.error} />,
+      : <ErrorMessage error={views.save.error} fields />,
   };
 }
 
 export function ViewChips({ views, tools }: { views: ListViews; /** The list's view tools, at the row's end. */ tools?: ReactNode }) {
   const saving = useSaving(views);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const named = views.chips.find((v) => v.key === renaming);
   const { change, remove } = views;
   return (
     <div className="views">
       <div className="views-row">
         <nav className="view-strip" aria-label="Views">
-          {views.chips.map((v) => !v.saved ? <Chip key={v.key} view={v} /> : renaming === v.key ? (
-            <Naming key={v.key} usual={v.label} label={`New name of ${v.label}`} does="Rename" busy={change.isPending}
-              onName={(name) => { change.mutate({ id: v.key, name }, { onSuccess: () => { setRenaming(null); } }); }} onClose={() => { change.reset(); setRenaming(null); }} />
-          ) : (
+          {views.chips.map((v) => !v.saved ? <Chip key={v.key} view={v} /> : (
             <span key={v.key} className="view-own">
               <Chip view={v} />
               {v.changed && <button type="button" className="view-add" disabled={change.isPending} title={`Keep what the list shows now as ${v.label}`} onClick={() => { change.mutate({ id: v.key }); }}>Save changes</button>}
@@ -70,7 +68,7 @@ export function ViewChips({ views, tools }: { views: ListViews; /** The list's v
                 <Menu className="view-more" ariaLabel={`Change ${v.label}`} label={<MoreIcon />}>
                   {(close) => (
                     <>
-                      <button type="button" onClick={() => { close(); change.reset(); setRenaming(v.key); }}>Rename</button>
+                      <button type="button" onClick={() => { close(); change.reset(); saving.close(); setRenaming(v.key); }}>Rename</button>
                       <button type="button" className="danger-link" onClick={() => { close(); if (window.confirm(`Delete the view "${v.label}"? What it shows stays in HyPlug.`)) remove.mutate(v.key); }}>Delete</button>
                     </>
                   )}
@@ -78,12 +76,17 @@ export function ViewChips({ views, tools }: { views: ListViews; /** The list's v
               )}
             </span>
           ))}
-          {saving.naming ? saving.form : <button type="button" className="view-add" onClick={saving.start}><PlusIcon />Save a view</button>}
+          <button type="button" className="view-add" onClick={() => { setRenaming(null); saving.start(); }}><PlusIcon />Save a view</button>
         </nav>
         {tools && <span className="list-tools">{tools}</span>}
       </div>
+      {saving.naming && saving.form}
+      {named && (
+        <Naming key={named.key} usual={named.label} label={`New name of ${named.label}`} does="Rename" busy={change.isPending}
+          onName={(name) => { change.mutate({ id: named.key, name }, { onSuccess: () => { setRenaming(null); } }); }} onClose={() => { change.reset(); setRenaming(null); }} />
+      )}
       {saving.says}
-      <ErrorMessage error={views.error ?? change.error ?? remove.error} />
+      <ErrorMessage error={views.error ?? change.error ?? remove.error} fields />
     </div>
   );
 }

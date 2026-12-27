@@ -1,5 +1,5 @@
 // The lists' filter for whom nobody was in touch with for a while: no call,
-// meeting, message or note, and no email, sent or received.
+// meeting, message or note, and no email sent.
 import { FilterSelect } from "./ListFilters";
 
 const CHOICES: { days: number; label: string }[] = [

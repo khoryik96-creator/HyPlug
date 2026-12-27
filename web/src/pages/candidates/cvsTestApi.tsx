@@ -77,6 +77,7 @@ export function serve({ people = [dana, arif, mei], docs = {}, notes = [], chang
   const reads = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: object }) => Promise.resolve(ok(answer(path, init?.params ?? {})))) as never);
   const writes = vi.spyOn(api, "POST").mockImplementation(((path: string, init?: { body?: unknown }) => Promise.resolve(ok(path === "/v1/candidates/search"
     ? { items: people.map((p) => hitOf(p)), nextCursor: null, terms: [], ...found?.(init?.body as Schemas["CandidateSearch"]) }
+    : path === "/v1/candidates/counts" ? { counts: (init?.body as { searches: unknown[] }).searches.map((_, i) => 100 * (i + 1)) }
     : { id: "made_1" }))) as never);
   return { reads, writes, searches: () => writes.mock.calls.filter((c) => (c[0] as string) === "/v1/candidates/search").map((c) => (c[1] as { body: Schemas["CandidateSearch"] }).body) };
 }

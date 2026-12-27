@@ -67,6 +67,14 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
       { at: { role: "button", name: "+ New folder" }, say: "New folder makes one. Then drag people onto it, or click their rows and press Add to folder." }],
   },
   {
+    id: "views", title: "Save a view of the candidates", on: "#/candidates", needs: ["candidates:read"],
+    words: [["view", "views"], ["save", "saved", "make", "create", "new", "own", "keep", "candidate", "candidates", "list", "search", "filters"]], not: ["cv", "resume", "calendar", "contact", "contacts", "company", "companies"],
+    steps: [
+      tableFirst("Views are saved"),
+      { at: { role: "button", name: "Filters*" }, say: "First search, or choose filters here, until the list shows the people you want." },
+      { at: { role: "button", name: "Save a view" }, say: "Then this keeps it under a name you give it. Next time, one press on that name shows the same search." }],
+  },
+  {
     id: "export", title: "Export a list to Excel", on: "#/candidates", needs: ["candidates:export"],
     words: [["export", "excel", "csv", "spreadsheet", "eksport"], ["candidate", "candidates", "list", "calon", "excel", "csv"]], not: ["import", "job", "jobs", "company", "companies", "contact", "contacts", "placement", "placements", "report", "reports", "bola", "can you"],
     steps: [{ at: { role: "fold", name: ["Export candidates", "AI search and more", "More for this list"] }, say: "Export makes an Excel or CSV file of what the list shows. Jobs, Companies, Contacts and Placements have one too." }],

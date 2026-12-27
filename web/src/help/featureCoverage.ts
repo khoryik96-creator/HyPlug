@@ -17,7 +17,7 @@ export const FEATURE_HELP: Record<string, readonly string[] | { none: string }> 
   "Offers": ["offers-placements"],
   "Placements and fees": ["offers-placements"],
   "Automations": ["automations"],
-  "Folders": ["folders"],
+  "Folders": ["folders", "views"],
   "Notes and activity": ["candidate-page", "notifications"],
   "Audit log and who was shown a salary": ["team-roles"],
   "Import": ["add-candidates"],

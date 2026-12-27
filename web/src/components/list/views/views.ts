@@ -18,7 +18,7 @@ export interface ReadyView<F> {
   filters: F;
 }
 
-const parts = (o: object) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]: [string, unknown]) => [k, Array.isArray(v) ? [...v].sort() : v]));
+const parts = (o: object) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]: [string, unknown]) => [k, Array.isArray(v) ? [...(v as unknown[])].sort() : v]));
 
 /** The same filters, in whatever order they were chosen. */
 export const sameFilters = (a: object, b: object): boolean => parts(a) === parts(b);

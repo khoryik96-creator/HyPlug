@@ -134,7 +134,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
           onSaved={(c) => { window.location.hash = `#/companies/${c.id}`; }}
         />
       )}
-      {!filtering && <FilterChips chips={chips} onClearAll={clearAll} />}
+      {!filtering && !views.said && <FilterChips chips={chips} onClearAll={clearAll} />}
       <ListSearchError error={list.error} />
       <WithFolders view={folders} above={<ViewChips views={views} tools={<>
         <a className="dupes-link" href="#/companies/duplicates">Possible duplicates</a>

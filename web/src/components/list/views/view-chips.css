@@ -1,7 +1,8 @@
 /* The views of a list, as chips over it, with the view tools at their end. */
 .views { margin: 0 0 0.6rem; }
-.views-row { display: flex; align-items: center; gap: 8px; }
-.view-strip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 2px; overflow-x: auto; scrollbar-width: thin; }
+.views-row { display: flex; align-items: flex-start; gap: 8px; }
+.views-row > .list-tools { min-height: 44px; }
+.view-strip { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px; }
 .view-chip, .menu > summary.view-chip:not(.small-button) { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 17rem; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .view-chip:hover:not(:disabled) { border-color: var(--accent); }
 .view-chip:focus-visible, .menu > summary.view-chip:focus-visible:not(.small-button) { outline: 2px solid var(--accent); outline-offset: 0; }
@@ -18,21 +19,21 @@
 .menu > summary.view-more:not(.small-button) { display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); }
 .menu > summary.view-more:hover { background: var(--accent-soft); color: var(--accent-dark); }
 .view-more svg { width: 17px; height: 17px; }
-.view-naming { flex: none; display: inline-flex; align-items: center; gap: 8px; }
-.view-naming input { min-height: 38px; width: 13rem; }
+.view-naming { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0.5rem 2px 0; }
+.view-naming input { min-height: 40px; width: 16rem; max-width: 100%; }
 .view-says { margin: 0.4rem 0.2rem 0; color: var(--muted); }
 
 /* Beside the CVs: a narrow column. */
-.view-strip.beside { flex: none; gap: 6px; padding: 0; overflow: visible; }
+.view-strip.beside { flex: none; flex-wrap: nowrap; gap: 6px; padding: 0; }
 .view-strip.beside .view-chip { min-height: 38px; padding: 0 13px; font-size: 13px; }
 .view-strip.beside .menu { min-width: 0; }
 .view-strip.beside .menu-list button { display: flex; justify-content: space-between; gap: 16px; }
 .view-strip.beside .menu-list button[aria-current] { font-weight: 650; }
-.cvs-head .view-naming { flex-wrap: wrap; }
+.cvs-head .view-naming { margin: 0; }
 
 /* A phone: the tools have a line of their own over the chips, which scroll sideways. */
 @media (max-width: 700px) {
   .views-row { flex-wrap: wrap; }
   .views-row > .list-tools { order: -1; flex: 1 1 100%; justify-content: flex-end; padding-left: 0; }
-  .views-row > .view-strip { flex-basis: 100%; }
+  .views-row > .view-strip { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 }
