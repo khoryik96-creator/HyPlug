@@ -10,6 +10,7 @@ Never logs the words."""
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -34,6 +35,12 @@ CUE = 0.08
 # Longer stretches (a speech model that wrote no full stops) are read in
 # pieces of about this many characters, cut between words.
 LONGEST = 300
+# How many calls the meaning model reads at once. A call takes it about three
+# seconds of a processor, and a provider that fails leaves all that wait on it
+# to a rough sort together: the rest wait their turn, or the words of the
+# calls still being recorded would.
+AT_ONCE = 2
+_turn = threading.BoundedSemaphore(AT_ONCE)
 
 
 class Embed(Protocol):
@@ -163,8 +170,9 @@ def rough_sort(text: str, sections: Sequence[DictationSection], embed: Embed) ->
         for anchor in anchors(section):
             read.append(anchor)
             owners.append(i)
-    looked_for = embed(read, query=True)  # what each section looks for, as a search
-    vectors = embed([readable(s) for s in said])
+    with _turn:
+        looked_for = embed(read, query=True)  # what each section looks for, as a search
+        vectors = embed([readable(s) for s in said])
     places = assign(said, nearest(vectors, looked_for, owners, cues(said, sections)))
     boxes: dict[str, list[str]] = {}
     other: list[str] = []

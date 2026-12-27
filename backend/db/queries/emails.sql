@@ -323,3 +323,21 @@ FROM email_attachment a JOIN email e ON e.id = a.email_id
 WHERE e.status <> 'failed' AND e.created_at >= @since::timestamptz
   AND (a.size_bytes = ANY(@sizes::integer[]) OR (a.file_name = ANY(@pdf_names::text[]) AND e.cv_candidate_ids && @candidate_ids::text[]))
 ORDER BY (a.file_name = ANY(@pdf_names::text[])) DESC, e.id DESC LIMIT 1000;
+
+-- When each of these candidates was last sent an email at one of their own addresses, not returned from there (who is
+-- worth a call again for a job, 1.278.0): as the candidate page's Last contact counts them. addresses are theirs, one a
+-- row beside the candidate's id, lower case.
+-- name: LastEmailedCandidates :many
+WITH their AS (
+  SELECT unnest(@candidate_ids::text[]) AS candidate_id, unnest(@addresses::text[]) AS address
+), about AS (
+  SELECT t.candidate_id, t.address, e.id FROM their t JOIN email e ON e.candidate_id = t.candidate_id
+  UNION
+  SELECT t.candidate_id, t.address, c.email_id FROM their t JOIN email_candidate c ON c.candidate_id = t.candidate_id
+)
+SELECT a.candidate_id::text AS candidate_id, max(coalesce(e.sent_at, e.created_at))::timestamptz AS at
+FROM about a JOIN email e ON e.id = a.id
+WHERE e.status = 'sent'
+  AND EXISTS (SELECT 1 FROM unnest(e.to_addresses) AS x WHERE lower(btrim(x)) = a.address)
+  AND NOT EXISTS (SELECT 1 FROM unnest(e.bounced_to) AS x WHERE lower(btrim(x)) = a.address)
+GROUP BY a.candidate_id;

@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Schemas } from "../../api/client";
 import { CheckIcon, CloseIcon, IconButton, NotForThisIcon, PlusIcon, UndoIcon } from "../ActionIcons";
 import { WhyLine } from "../search/MeaningSearch";
+import { callAgainWords } from "./callAgain";
 import { Highlighted, matchedWords, tidySnippet } from "./snippets";
 
 type Suggestion = Schemas["MatchSuggestion"];
@@ -64,8 +65,8 @@ function NotForThisForm({ name, busy, onSave, onCancel }: {
   );
 }
 
-export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotForThis }: {
-  s: Suggestion; showLevel: boolean; canAdd: boolean; canMark: boolean; busy: boolean;
+export function PossibleRow({ s, showLevel, inAgain = false, canAdd, canMark, busy, onAdd, onNotForThis }: {
+  s: Suggestion; showLevel: boolean; inAgain?: boolean; canAdd: boolean; canMark: boolean; busy: boolean;
   onAdd: () => void; onNotForThis: (reason: string) => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -80,6 +81,7 @@ export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotF
           <a href={`#/candidates/${s.candidateId}`} className="pc-name">{s.candidateName}</a>
           {meta && <span className="pc-meta">{meta}</span>}
         </div>
+        {s.again && <p className="pc-again">{!inAgain && <><span className="pc-again-tag why-strength strong">Worth a call again</span> </>}{callAgainWords(s.again)}</p>}
         {s.scope ? (
           <ul className="pc-points">
             {s.scope.line && <li className="pc-line">{s.scope.line}</li>}

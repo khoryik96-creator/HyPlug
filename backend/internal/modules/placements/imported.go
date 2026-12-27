@@ -219,3 +219,15 @@ func importedFeeLines(ctx context.Context, q *store.Queries, jobIDs []string, fr
 func (m *Module) ArchivePeopleInUse(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return store.New(tx).ImportedPlacementPeople(ctx)
 }
+
+// ImportedAt returns the clients the JobAdder placements that stand put
+// these archive people at (none: left out), in the caller's transaction
+// (who is worth a call again, 1.278.0).
+func (m *Module) ImportedAt(ctx context.Context, tx pgx.Tx, archivePeople []string) (map[string][]string, error) {
+	rows, err := store.New(tx).ImportedPlacedAt(ctx, archivePeople)
+	out := make(map[string][]string, len(rows))
+	for _, r := range rows {
+		out[r.PersonID] = append(out[r.PersonID], r.CompanyName)
+	}
+	return out, err
+}

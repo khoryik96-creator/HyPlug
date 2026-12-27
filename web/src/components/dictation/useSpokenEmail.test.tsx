@@ -1,11 +1,12 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
-import { ok, renderWithClient, testMe } from "../../test-utils";
+import { failure, ok, renderWithClient, testMe } from "../../test-utils";
 import { RichEditor } from "../clientEmail/RichEditor";
-import { useSpokenEmail } from "./useSpokenEmail";
+import { away } from "./callFakes";
+import { TIDY_WAIT_MS, useSpokenEmail } from "./useSpokenEmail";
 
 class FakeRecorder {
   static isTypeSupported = (t: string) => t === "audio/webm;codecs=opus";
@@ -25,19 +26,21 @@ const SAID = "Hi Nurul, thanks for the call today. The allowance is 600, call me
 
 /** The server: the speech read as SAID; the AI on (or off), writing `tidied` (or failing). */
 const TIDIED = "Hi ⟦NAME⟧,\n\nThank you for the call today. The allowance is ⟦2⟧.\n\nBest regards,\n⟦ME⟧";
-function server({ aiOn = true, tidied = TIDIED, failed = false, said = SAID, meAfter = 0 }: {
+function server({ aiOn = true, tidied = TIDIED, failed = false, said = SAID, meAfter = 0, written = () => true }: {
   aiOn?: boolean; tidied?: string | null; failed?: boolean; said?: string;
   /** How long the server takes to say who is signed in. */
   meAfter?: number;
+  /** Whether the AI has answered yet. */
+  written?: () => boolean;
 } = {}) {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 }));
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 })));
   vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/me"
     ? new Promise((r) => { setTimeout(() => { r(ok(testMe(["dictations:create", "assistant:use"]))); }, meAfter); })
     : Promise.resolve(ok(
       path === "/v1/assistant" ? { enabled: aiOn, used: 0, limit: 100 }
       : path === "/v1/assistant" ? { enabled: aiOn, used: 0, limit: 100 }
         : path === "/v1/assistant/email-drafts/{draftId}"
-          ? { id: "aem_1", status: failed ? "failed" : "done", subject: failed || !tidied ? null : "Today's call", body: failed ? null : tidied,
+          ? !written() ? { id: "aem_1", status: "queued", subject: null, body: null, error: null, createdAt: "" } : { id: "aem_1", status: failed ? "failed" : "done", subject: failed || !tidied ? null : "Today's call", body: failed ? null : tidied,
             error: failed ? "the provider timed out" : null, createdAt: "" }
           : { id: "dic_1", status: "done", text: said },
     )))) as never);
@@ -69,6 +72,7 @@ async function speak() {
   fireEvent.click(await screen.findByRole("button", { name: "Speak the message" }));
   fireEvent.click(await screen.findByRole("button", { name: "Stop and write it in the message" }));
 }
+const go = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const message = () => screen.getByTestId("message").textContent;
 const shown = () => screen.getByRole("textbox", { name: "Message" }).innerHTML;
 
@@ -80,6 +84,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -156,12 +161,76 @@ describe("speaking an email", () => {
 
   it("keeps the words as said when the AI fails before they are in the message", async () => {
     server();
-    vi.spyOn(api, "POST").mockRejectedValue(new Error("no AI allowance left")); // at once: before the words are drawn in
+    vi.spyOn(api, "POST").mockResolvedValue(failure("ASSISTANT_LIMIT_REACHED", "no AI allowance left", undefined, 429)); // at once: before the words are drawn in
     renderWithClient(<Email />);
     await speak();
     expect((await screen.findByRole("alert", {}, { timeout: 8000 })).textContent).toContain("The AI could not tidy it (no AI allowance left)");
     await waitFor(() => { expect(message()).toBe(SAID); });
     await waitFor(() => { expect(shown()).not.toContain("data-spoken"); }, { timeout: 3000 });
+  });
+
+  it("writes the email when HyPlug is away for 20 seconds meanwhile (an update), asked of the AI once", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let written = false;
+    const post = server({ written: () => written });
+    let down = false;
+    away(() => down);
+    renderWithClient(<Email />);
+    await speak();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); }, { timeout: 5000 });
+    await go(2000);
+    down = true;
+    await go(10_000);
+    written = true; // while HyPlug is away
+    await go(10_000);
+    expect(screen.getByText(/Tidying what you said/), "the screen goes on as before").toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    down = false;
+    await go(2000); // asked every 1.5 seconds
+    expect(screen.getByText("Tidied by AI")).toBeTruthy();
+    expect(message()).toContain("Thank you for the call today. The allowance is 600.");
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes the email when HyPlug is away for 40 seconds as it is sent to the AI; not sent after Keep as said", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const post = server();
+    let down = true;
+    away((path) => down && path === "/v1/assistant/email-drafts");
+    renderWithClient(<Email />);
+    await speak();
+    await waitFor(() => { expect(post).toHaveBeenCalled(); }, { timeout: 5000 });
+    await go(40_000);
+    expect(screen.getByText(/Tidying what you said/), "the screen goes on as before").toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const tries = post.mock.calls.length;
+    down = false;
+    await go(10_000); // tried every 15 seconds by now
+    expect(screen.getByText("Tidied by AI")).toBeTruthy();
+    expect(message()).toContain("Thank you for the call today. The allowance is 600.");
+    expect(post, "sent once more, then not again").toHaveBeenCalledTimes(tries + 1);
+
+    down = true;
+    await speak();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(tries + 2); }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: "Keep as said" }));
+    down = false;
+    await go(10_000);
+    expect(post, "nobody would read it, and it would be paid for").toHaveBeenCalledTimes(tries + 2);
+  });
+
+  it("keeps the words as said when the AI does not answer in its time, saying so", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const post = server({ written: () => false });
+    renderWithClient(<Email />);
+    await speak();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); }, { timeout: 5000 });
+    await go(TIDY_WAIT_MS - 5000);
+    expect(screen.getByText(/Tidying what you said/)).toBeTruthy();
+    await go(7000);
+    expect(screen.getByRole("alert").textContent).toContain("The AI took too long: kept as you said it.");
+    expect(message()).toBe(SAID);
+    expect(post).toHaveBeenCalledTimes(1);
   });
 
   it("writes a whole email without a sign-off when the message has a signature, above it", async () => {

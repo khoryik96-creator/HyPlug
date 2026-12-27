@@ -147,7 +147,8 @@ func page(list []Finished, cursor string, limit int) ([]Finished, string, error)
 
 // goneWords are the lines of what is deleted, or no longer theirs to see.
 var goneWords = map[string]string{
-	KindClientQuiet: "A job", KindNoFeedback: "A job", KindPossibleMatch: "A job", KindMention: "A note", KindTask: "A task",
+	KindClientQuiet: "A job", KindNoFeedback: "A job", KindPossibleMatch: "A job", KindCallAgain: "A job", KindMention: "A note",
+	KindTask:       "A task",
 	KindAutomation: "An automation", KindLeadFollowUp: "A lead",
 }
 
@@ -156,7 +157,7 @@ func describe(f Finished, r Records, loc *time.Location) Entry {
 	e := Entry{Finished: f, Label: labels[f.Kind]}
 	gone := goneWords[f.Kind]
 	switch f.Kind {
-	case KindClientQuiet, KindNoFeedback, KindPossibleMatch, KindAutomation:
+	case KindClientQuiet, KindNoFeedback, KindPossibleMatch, KindCallAgain, KindAutomation:
 		e.Title, e.Href = jobWords(f, r)
 	case KindMention:
 		if n, ok := r.Notes[f.id(1)]; ok {
@@ -298,6 +299,11 @@ func jobWords(f Finished, r Records) ([]Text, string) {
 			return nil, ""
 		}
 		return []Text{many("possible candidate", "Possible candidates"), plain(" for " + name)}, jobHref(jobID)
+	case KindCallAgain:
+		if !ok {
+			return nil, ""
+		}
+		return []Text{strong(worthACall(f.Number)), plain(" for " + name)}, callAgainHref(jobID)
 	}
 	if !ok {
 		return nil, ""

@@ -279,3 +279,9 @@ DELETE FROM jobadder_person_compensation WHERE person_id = ANY(@person_ids::text
 UPDATE jobadder_person SET record = '{}', record_sha256 = encode(sha256('{}'::bytea), 'hex'), first_name = '', last_name = '',
   email = NULL, phone = NULL, mobile = NULL, current_title = NULL, current_employer = NULL, last_active_at = NULL, erased_at = now()
 WHERE id = ANY(@person_ids::text[]);
+
+-- Who these candidates are in the archive they were brought in from (made or joined; those never: left out), and when they
+-- were: someone it made was not met the day they came in (who is worth a call again for a job, 1.278.0).
+-- name: ArchivePeopleOfCandidates :many
+SELECT candidate_id::text AS candidate_id, id, brought_at::timestamptz AS brought_at FROM jobadder_person
+WHERE candidate_id = ANY(@candidate_ids::text[]);

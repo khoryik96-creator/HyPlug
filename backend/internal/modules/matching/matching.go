@@ -15,6 +15,7 @@
 //	domain.go       the texts sent, the check and the score (unit tested)
 //	service.go      use cases: one transaction each
 //	learned*.go     what possible candidates learn from the AI's scores (unit tested)
+//	again.go        who is worth a call again for a job (unit tested)
 //	key_requirements.go  what the AI listed a job asks for, and every CV beside it (unit tested)
 //	jobs.go         the handler for match.scored on the core queue
 //	http.go         HTTP handlers: contract types <-> service calls
@@ -80,6 +81,11 @@ type Deps struct {
 	// turned each of these candidates down (pipeline: client_rejected). Nil: never.
 	Clients interface {
 		TurnedDown(ctx context.Context, tx pgx.Tx, companyID string, candidateIDs []string) (map[string]ClientRejection, error)
+	}
+	// Past says, for a job's client, what is known of candidates' work now and of who last dealt with them (candidates,
+	// notes, emails and others; missing ones are left out): who is worth a call again (1.278.0). Nil: nobody is.
+	Past interface {
+		Of(ctx context.Context, tx pgx.Tx, client string, candidateIDs []string) (map[string]Past, error)
 	}
 	// Users names the team's users (identity). Nil: "Someone".
 	Users interface {

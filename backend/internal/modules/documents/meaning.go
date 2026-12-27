@@ -87,3 +87,21 @@ func (m *Module) NewestCVAddedAt(ctx context.Context, tx pgx.Tx, candidateIDs []
 	}
 	return out, err
 }
+
+// CVAdded is when a CV a candidate sent came in (an archive's: the date it
+// has there, when it has one), and whether an import brought it.
+type CVAdded struct {
+	At       time.Time
+	Imported bool
+}
+
+// CVsAdded returns when each CV of these candidates came in (none: left
+// out), in the caller's transaction (who is worth a call again, 1.278.0).
+func (m *Module) CVsAdded(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string][]CVAdded, error) {
+	rows, err := store.New(tx).CVsAddedAt(ctx, candidateIDs)
+	out := make(map[string][]CVAdded, len(candidateIDs))
+	for _, r := range rows {
+		out[r.CandidateID] = append(out[r.CandidateID], CVAdded{At: r.CreatedAt, Imported: r.Imported})
+	}
+	return out, err
+}

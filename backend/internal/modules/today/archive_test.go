@@ -84,6 +84,7 @@ func TestTheArchivesWordsComeFromTheRecordsAsTheyAreNow(t *testing.T) {
 		{Finished{Key: "no_feedback:job_1", JobID: "job_1", ApplicationID: "app_1", Number: 1}, "No feedback", "Dana Lim at Submitted with no answer · Accountant · Northwind Trading", "#/jobs/job_1"},
 		{Finished{Key: "no_feedback:job_1", JobID: "job_1"}, "No feedback", "Candidates at Submitted with no answer · Accountant · Northwind Trading", "#/jobs/job_1"},
 		{Finished{Key: "possible_match:job_1:1765500000", JobID: "job_1", Number: 2}, "Possible match", "2 possible candidates for Accountant · Northwind Trading", "#/jobs/job_1"},
+		{Finished{Key: "call_again:job_1:1765500000", JobID: "job_1", Number: 2}, "Worth a call", "2 people worth a call again for Accountant · Northwind Trading", "#/jobs/job_1?show=call-again"},
 		{Finished{Key: "automation_approval:aut_1:job_1", JobID: "job_1", Number: 3}, "To approve", `3 emails from "Interview reminder" · Accountant · Northwind Trading`, "#/automations"},
 		{Finished{Key: "mention:note_1"}, "You were mentioned", "Mei Tan tagged you in a note on Dana Lim", "#/candidates/cand_1?tab=activity&note=note_1"},
 		{Finished{Key: "task:task_1"}, "Call back", "Call Dana back · Dana Lim", "#/candidates/cand_1"},
@@ -106,8 +107,8 @@ func TestTheArchivesWordsComeFromTheRecordsAsTheyAreNow(t *testing.T) {
 // Every kind has a plain line for a record deleted, or hidden from them.
 func TestWhatIsGoneHasAPlainLineWithoutItsName(t *testing.T) {
 	want := map[string]string{KindMention: "A note", KindTask: "A task", KindAutomation: "An automation", KindLeadFollowUp: "A lead",
-		KindClientQuiet: "A job", KindNoFeedback: "A job", KindPossibleMatch: "A job"}
-	require.Len(t, tier, 14)
+		KindClientQuiet: "A job", KindNoFeedback: "A job", KindPossibleMatch: "A job", KindCallAgain: "A job"}
+	require.Len(t, tier, 15)
 	for kind := range tier {
 		who := want[kind]
 		if who == "" {

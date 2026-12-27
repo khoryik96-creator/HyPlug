@@ -41,10 +41,27 @@ func (s *Service) newMatches(ctx context.Context, tx pgx.Tx, jobIDs []string, si
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
+	noted := make([]notedFor, len(rows))
+	for i, r := range rows {
+		noted[i] = notedFor{JobID: r.JobID, CandidateID: r.CandidateID, At: r.FoundAt}
+	}
+	return s.byJob(ctx, tx, noted, func(string) bool { return true })
+}
+
+// notedFor is someone noted for a job.
+type notedFor struct {
+	JobID, CandidateID string
+	At                 time.Time
+}
+
+// byJob lists those noted (the newest first) by job, as the user may see
+// them: those still to tell of (still), not on the job or marked not for it
+// since, who did not withdraw consent.
+func (s *Service) byJob(ctx context.Context, tx pgx.Tx, noted []notedFor, still func(candidateID string) bool) ([]JobMatches, error) {
 	var order []string
-	byJob := map[string][]store.NewMatchAlertsRow{}
+	byJob := map[string][]notedFor{}
 	var everyone []string
-	for _, r := range rows {
+	for _, r := range noted {
 		if _, ok := byJob[r.JobID]; !ok {
 			order = append(order, r.JobID)
 		}
@@ -61,10 +78,10 @@ func (s *Service) newMatches(ctx context.Context, tx pgx.Tx, jobIDs []string, si
 		if err != nil {
 			return nil, err
 		}
-		jm := JobMatches{JobID: jobID, Newest: byJob[jobID][0].FoundAt} // the newest first
+		jm := JobMatches{JobID: jobID, Newest: byJob[jobID][0].At} // the newest first
 		for _, r := range byJob[jobID] {
 			b, ok := briefs[r.CandidateID]
-			if !ok || skip[r.CandidateID] {
+			if !ok || skip[r.CandidateID] || !still(r.CandidateID) {
 				continue
 			}
 			if no, err := s.consentWithdrawn(ctx, tx, r.CandidateID); err != nil {

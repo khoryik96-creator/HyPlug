@@ -7,7 +7,61 @@ package store
 
 import (
 	"context"
+	"time"
 )
+
+const candidatesNow = `-- name: CandidatesNow :many
+SELECT c.id, c.email, c.alt_email, c.availability, c.current_company, c.created_at, w.company AS role_company, w.start_date AS role_since
+FROM candidate c
+LEFT JOIN LATERAL (
+  SELECT h.company, h.start_date FROM candidate_work h
+  WHERE h.candidate_id = c.id AND h.end_date IS NULL AND (h.is_current OR h.position = 0)
+  ORDER BY h.is_current DESC, h.position LIMIT 1
+) w ON true
+WHERE c.id = ANY($1::text[])
+`
+
+type CandidatesNowRow struct {
+	ID             string
+	Email          *string
+	AltEmail       *string
+	Availability   *string
+	CurrentCompany *string
+	CreatedAt      time.Time
+	RoleCompany    *string
+	RoleSince      *string
+}
+
+// What candidates do now, and how they are reached (who is worth a call again for a job, 1.278.0): their newest role still
+// going (with none marked as the present one, the newest without an end), beside the employer their profile names.
+func (q *Queries) CandidatesNow(ctx context.Context, ids []string) ([]CandidatesNowRow, error) {
+	rows, err := q.db.Query(ctx, candidatesNow, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidatesNowRow
+	for rows.Next() {
+		var i CandidatesNowRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.AltEmail,
+			&i.Availability,
+			&i.CurrentCompany,
+			&i.CreatedAt,
+			&i.RoleCompany,
+			&i.RoleSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const deleteEducation = `-- name: DeleteEducation :exec
 DELETE FROM candidate_education WHERE candidate_id = $1

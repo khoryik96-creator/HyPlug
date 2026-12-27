@@ -2462,6 +2462,7 @@ type MatchAlert struct {
 	CandidateID string
 	Baseline    bool
 	FoundAt     time.Time
+	AgainAt     *time.Time
 }
 
 type MatchAutoJob struct {

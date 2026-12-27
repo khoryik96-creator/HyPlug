@@ -72,7 +72,10 @@
       // several roles at the company, its location and the other roles are
       // further up), else the first such line.
       const titleLike = l => l !== name && !isRange(l) && !l.startsWith(name + ' · ') && !/ · /.test(l);
-      const title = lines.slice(0, first.at).reverse().find(titleLike) || lines.find(titleLike) || '';
+      // A title with a middle dot of its own ("HR Manager · Payroll") is no such line: then the one
+      // above the dates that is neither the company's nor how long, never what stands under them.
+      const above = lines.slice(0, first.at).reverse();
+      const title = above.find(titleLike) || above.find(l => l !== name && !l.startsWith(name + ' · ') && !/\d\s*(?:yrs?|mos?)\b/i.test(l)) || (first.at ? '' : lines.find(titleLike)) || '';
       roles.push({company_url: pages[0], company_name: name.slice(0, 200), title: title.slice(0, 200), since: since.value});
       if (roles.length === 3) break;
     }

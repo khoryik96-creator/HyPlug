@@ -5,7 +5,10 @@ meaning, by the meaning model on this server; free, and nothing reworded."""
 from __future__ import annotations
 
 import os
+import threading
+import time
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -16,6 +19,7 @@ from hiringplug_ai.jobs import Deps, dictation_sort
 from hiringplug_ai.meaning import model as meaning_model
 from hiringplug_ai.meaning.model import DIMENSIONS
 from hiringplug_ai.meaning.rough_sort import (
+    AT_ONCE,
     CUE,
     LONGEST,
     NEAR_ENOUGH,
@@ -270,6 +274,34 @@ def test_a_section_is_read_as_what_is_looked_for_and_what_was_said_as_it_is() ->
     assert stand.asked == [a for s in SCREENING for a in anchors(s)]
     assert "So why are you thinking of leaving?" in stand.read
     assert "So why are you thinking of leaving?" not in stand.asked
+
+
+def test_two_calls_are_read_at_once_and_no_more() -> None:
+    """A provider that fails leaves every call that ended together to a rough
+    sort: they must not take the processors from the words being written down."""
+    lock, reading, most = threading.Lock(), set[int](), list[int]()
+
+    class Slow(Stand):
+        def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray:
+            with lock:
+                reading.add(threading.get_ident())
+                most.append(len(reading))
+            time.sleep(0.02)
+            vectors = super().embed(texts, query=query)
+            with lock:
+                reading.remove(threading.get_ident())
+            return vectors
+
+    def fails(texts: Sequence[str], *, query: bool = False) -> np.ndarray:
+        raise RuntimeError("the model could not be read")
+
+    for _ in range(AT_ONCE + 1):  # a call that fails leaves its turn to the next
+        with pytest.raises(RuntimeError):
+            rough_sort(CALL, SCREENING, fails)
+    with ThreadPoolExecutor(8) as calls:
+        got = list(calls.map(lambda _: rough_sort(CALL, SCREENING, Slow().embed), range(8)))
+    assert max(most) == AT_ONCE == 2
+    assert all(sorted_ == got[0] for sorted_ in got)
 
 
 def test_a_note_said_aloud_is_never_sorted_roughly() -> None:

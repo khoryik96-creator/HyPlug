@@ -63,35 +63,14 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 		out.KeyRequirements = &got.Key
 	}
 	for i, s := range got.Items {
-		item := api.MatchSuggestion{
-			CandidateId: s.CandidateID, CandidateName: s.Name, CurrentTitle: apiconv.OrNull(s.Title), Rank: ShownRank(s.Rank), Snippet: s.Snippet,
-			Why: apiconv.OrNull(s.Why), Mismatch: apiconv.OrNull(s.Mismatch),
+		out.Items[i] = suggestionToAPI(s)
+	}
+	if len(got.Again) > 0 {
+		more := make([]api.MatchSuggestion, len(got.Again))
+		for i, s := range got.Again {
+			more[i] = suggestionToAPI(s)
 		}
-		if !s.UpdatedAt.IsZero() {
-			item.CvUpdatedAt = apiconv.OrNull(&s.UpdatedAt)
-		}
-		if r := s.Scope; r != nil {
-			item.Scope = apiconv.OrNull(&api.ScopeResult{
-				Fit: r.Fit, Verdict: api.TalentVerdict(r.Verdict), Reasons: orNone(r.Reasons), Gaps: orNone(r.Gaps), CheckedAt: r.CheckedAt,
-				Line: apiconv.OrNull(nonBlank(r.Line)),
-			})
-		}
-		var expected *int
-		if s.Expected != nil {
-			e := whole(*s.Expected)
-			expected = &e
-		}
-		item.Expected = apiconv.OrNull(expected)
-		if len(s.Reasons) > 0 {
-			item.ExpectedReasons = &s.Reasons
-		}
-		if len(s.Gaps) > 0 {
-			item.ExpectedGaps = &s.Gaps
-		}
-		if t := s.TurnedDown; t != nil {
-			item.TurnedDown = apiconv.OrNull(&api.ClientTurnedDown{JobTitle: t.JobTitle, At: t.At, Note: apiconv.OrNull(t.Note)})
-		}
-		out.Items[i] = item
+		out.CallAgain = &more
 	}
 	for i, d := range got.Dismissed {
 		out.Dismissed[i] = api.DismissedCandidate{
@@ -102,6 +81,44 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 		out.Meaning = apiconv.OrNull(got.Meaning)
 	}
 	return out, nil
+}
+
+func suggestionToAPI(s Suggestion) api.MatchSuggestion {
+	item := api.MatchSuggestion{
+		CandidateId: s.CandidateID, CandidateName: s.Name, CurrentTitle: apiconv.OrNull(s.Title), Rank: ShownRank(s.Rank), Snippet: s.Snippet,
+		Why: apiconv.OrNull(s.Why), Mismatch: apiconv.OrNull(s.Mismatch),
+	}
+	if !s.UpdatedAt.IsZero() {
+		item.CvUpdatedAt = apiconv.OrNull(&s.UpdatedAt)
+	}
+	if r := s.Scope; r != nil {
+		item.Scope = apiconv.OrNull(&api.ScopeResult{
+			Fit: r.Fit, Verdict: api.TalentVerdict(r.Verdict), Reasons: orNone(r.Reasons), Gaps: orNone(r.Gaps), CheckedAt: r.CheckedAt,
+			Line: apiconv.OrNull(nonBlank(r.Line)),
+		})
+	}
+	var expected *int
+	if s.Expected != nil {
+		e := whole(*s.Expected)
+		expected = &e
+	}
+	item.Expected = apiconv.OrNull(expected)
+	if len(s.Reasons) > 0 {
+		item.ExpectedReasons = &s.Reasons
+	}
+	if len(s.Gaps) > 0 {
+		item.ExpectedGaps = &s.Gaps
+	}
+	if t := s.TurnedDown; t != nil {
+		item.TurnedDown = apiconv.OrNull(&api.ClientTurnedDown{JobTitle: t.JobTitle, At: t.At, Note: apiconv.OrNull(t.Note)})
+	}
+	if a := s.Again; a != nil {
+		item.Again = apiconv.OrNull(&api.CallAgain{
+			Company: apiconv.OrNull(nonBlank(a.Company)), Since: apiconv.OrNull(nonBlank(a.Since)), Looking: a.Looking,
+			LastContactAt: apiconv.OrNull(a.LastContact), CvFrom: apiconv.OrNull(a.CVFrom),
+		})
+	}
+	return item
 }
 
 // CheckPossibleCandidatesScope handles POST /v1/matches/scope-checks.

@@ -141,8 +141,8 @@ describe("Bola nudges about what needs you", () => {
     vi.restoreAllMocks();
     const { get } = serveToday(MAY, [...rows].filter((r) => r.key !== "task:task_1").reverse()); // done on the dashboard; the rest come back in another order
     await act(async () => { await client.invalidateQueries({ queryKey: ["today"] }); await new Promise((r) => setTimeout(r, 50)); });
-    expect(get).toHaveBeenCalledWith("/v1/today", { params: { query: { kind: ["task", "lead_follow_up", "possible_match"] } } });
-    expect(client.getQueryData<{ items: TodayItem[] }>(["today", "kinds", "task", "lead_follow_up", "possible_match"])?.items.some((i) => i.key === "task:task_1")).toBe(false);
+    expect(get).toHaveBeenCalledWith("/v1/today", { params: { query: { kind: ["task", "lead_follow_up", "possible_match", "call_again"] } } });
+    expect(client.getQueryData<{ items: TodayItem[] }>(["today", "kinds", "task", "lead_follow_up", "possible_match", "call_again"])?.items.some((i) => i.key === "task:task_1")).toBe(false);
     expect(screen.queryByRole("status")).toBeNull();
     expect(document.querySelector(".bola-nudge-dot")).not.toBeNull();
     vi.restoreAllMocks();

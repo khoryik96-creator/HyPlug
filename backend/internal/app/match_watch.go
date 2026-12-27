@@ -40,7 +40,26 @@ func (a todaySources) PossibleMatches(ctx context.Context, tx pgx.Tx, userID str
 	for i, j := range jobs {
 		ids[i] = j.ID
 	}
-	found, err := a.m.Matching.NewMatches(ctx, tx, ids, since)
+	return foundForJobs(a.m.Matching.NewMatches(ctx, tx, ids, since))
+}
+
+// CallAgain is who is worth a call again for the user's open jobs (not
+// those on hold: nobody is called for them now).
+func (a todaySources) CallAgain(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]today.JobMatches, error) {
+	jobs, err := a.m.Jobs.Watched(ctx, tx, todayJobs, []string{p.UserID})
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, j := range jobs {
+		if j.Status == "open" {
+			ids = append(ids, j.ID)
+		}
+	}
+	return foundForJobs(a.m.Matching.CallAgainFor(ctx, tx, p, ids))
+}
+
+func foundForJobs(found []matching.JobMatches, err error) ([]today.JobMatches, error) {
 	out := make([]today.JobMatches, len(found))
 	for i, f := range found {
 		out[i] = today.JobMatches{JobID: f.JobID, At: f.Newest, People: make([]today.Named, len(f.Candidates))}

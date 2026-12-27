@@ -172,6 +172,11 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   lost or point at data that was rolled back.
 - **Claimed with a lease.** If a worker dies, the lease expires and another
   worker takes over; the first worker's late result is discarded.
+- **Given back when its worker stops.** An update stops a worker in the middle
+  of its jobs. What does not end in time waits again as it was, no attempt
+  counted, and the next worker takes it at once: the AI worker gives it back
+  (`Queue.give_back`), the Go worker what its stop rolled back. An outside
+  handler's (below) counts as a failed try: its work may be done.
 - **Postponed, not failed.** A Go handler that cannot start its work yet (a
   limit is reached: the email verifier runs two checks at a time) returns
   `jobqueue.Later(at)`: `job_later` puts the same job back to run then,
@@ -250,7 +255,10 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   (`HP_WORKER_CONCURRENCY`, `HP_AI_CONCURRENCY`), each slot holding its own
   leases, so one slow job (a webhook to a slow server, a long AI call) does
   not hold up the rest. On the AI queue only one general slot takes upkeep and
-  an import's work, upkeep first, so people's own finds a slot free. The Go
+  an import's work, upkeep first, so people's own finds a slot free, and what
+  someone waits for while the AI provider writes (a call's notes and summary,
+  Bola's answers, emails) takes no slot at all: it has a lane of its own, up
+  to 160 jobs on three connections ([ai-worker.md](ai-worker.md)). The Go
   worker has one slot more that takes only what someone waits for on screen
   (`Worker.Urgent`, 1.261.2): a call's words are filed while every other slot
   brings people in. The API and the Go worker may each open 16 database

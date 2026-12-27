@@ -104,6 +104,10 @@ type Sources interface {
 	// PossibleMatches is who Bola found since then who could fit the open
 	// and on-hold jobs the user owns (1.218.0), named, the newest first.
 	PossibleMatches(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]JobMatches, error)
+	// CallAgain is who HyPlug already had, fits the open jobs the user owns
+	// and is worth a call again, as lately noted and still so (1.278.0), named,
+	// the newest first.
+	CallAgain(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]JobMatches, error)
 	// Applications names applications (missing ones are left out).
 	Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
 	// Jobs names jobs, with their hiring contact (missing ones are left out).
@@ -114,7 +118,8 @@ type Sources interface {
 	ContactsByEmail(ctx context.Context, tx pgx.Tx, addresses []string) (map[string]string, error)
 }
 
-// JobMatches is who Bola found who could fit a job, the newest first.
+// JobMatches is who Bola found who could fit a job (or is worth a call
+// again for it), the newest first.
 type JobMatches struct {
 	JobID  string
 	People []Named
