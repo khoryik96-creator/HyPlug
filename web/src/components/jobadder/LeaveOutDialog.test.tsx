@@ -27,7 +27,7 @@ describe("leaving records out of Make live", () => {
     expect(sent(post, "leave-out")).toEqual([]);
     fireEvent.click(yes);
     const said = await screen.findByText("1 contact left out.");
-    expect(document.activeElement).toBe(said);
+    await waitFor(() => { expect(document.activeElement).toBe(said); }); // moved a tick after it is drawn
     expect(screen.queryByRole("button", { name: "Dana Lim" })).toBeNull(); // read again: it went, and is counted
     expect(screen.getByRole("button", { name: "Left out 1" })).toBeTruthy();
   });

@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.289.1
+
+- Behind the scenes: three of HyPlug's own checks no longer fail by chance, on a busy machine or in the first minute after midnight, so updates are not held up by them. Nothing changes on your screens.
+
 ## 1.289.0
 
 - **Contacts and Companies have a Details look.** Press Details at the top: the list stays on the left, and beside it is everything on the one you press: open jobs and how far each is, people to call or email, last contact, notes and activity.
