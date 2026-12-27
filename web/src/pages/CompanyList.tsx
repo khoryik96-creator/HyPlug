@@ -101,7 +101,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
   return (
     <main className="list-page list-look">
       <ListHead title="Companies" count={items?.length} more={list.hasNextPage} what={["company", "companies"]}>
-        <BooleanSearchBox value={q} onChange={setQ} label="Search companies" />
+        <BooleanSearchBox value={q} onChange={setQ} label="Search companies" placeholder="Name, website or phone" />
         <ListFilters wide on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
           <FilterSelect label="Type" value={type} onChange={(v) => { setType(v as TypeFilter); }}>
             <option value="">All types</option>

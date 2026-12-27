@@ -41,6 +41,24 @@ const phoneOf = (c: ContactSummary) => c.mobile ?? c.phone;
 /** "3 open jobs"; nothing while it is not known or may not be seen. */
 const openJobs = (f: CompanyFacts | null | undefined) => f?.openJobs && (f.openJobs.count === 0 ? "No open job" : `${String(f.openJobs.count)} open job${f.openJobs.count === 1 ? "" : "s"}`);
 
+/** Their address with what is known of its mailbox; with their phone, that it exists is a tick beside it. */
+function EmailCell({ c, withPhone }: { c: ContactSummary; withPhone: boolean }) {
+  const asked = c.mailboxCheckedAt ? `Mail server asked ${formatWhen(c.mailboxCheckedAt)}` : undefined;
+  if (withPhone && c.mailboxStatus === "accepted") {
+    return <Two under={phoneOf(c)}>{c.email} <span className="mail-ok" role="img" aria-label="Mailbox exists" title={["Mailbox exists", asked].filter(Boolean).join(". ")}>✓</span></Two>;
+  }
+  return (
+    <>
+      <Two under={withPhone && phoneOf(c)}>{c.email}</Two>{" "}
+      {/* A mailbox answer says more than the quick check of the address. */}
+      {c.mailboxStatus ? <MailboxBadge check={c.mailboxStatus} /> : <EmailCheckBadge check={c.emailCheckStatus} />}
+      {c.mailboxCheckedAt && c.mailboxStatus !== "checking" && (
+        <span className="muted small freshness" title={asked}> {timeAgo(c.mailboxCheckedAt)}</span>
+      )}
+    </>
+  );
+}
+
 /** The columns after the name, in the order they come: their heading and cell. */
 const CELLS = {
   company: { label: "Company", cell: (c: ContactSummary, { company }: Look) => (
@@ -56,16 +74,7 @@ const CELLS = {
     </>
   ) },
   title: { label: "Job title", cell: (c: ContactSummary) => c.title },
-  email: { label: "Email", cell: (c: ContactSummary, { shown }: Look) => (
-    <>
-      <Two under={!shown.includes("phone") && phoneOf(c)}>{c.email}</Two>{" "}
-      {/* A mailbox answer says more than the quick check of the address. */}
-      {c.mailboxStatus ? <MailboxBadge check={c.mailboxStatus} /> : <EmailCheckBadge check={c.emailCheckStatus} />}
-      {c.mailboxCheckedAt && c.mailboxStatus !== "checking" && (
-        <span className="muted small freshness" title={`Mail server asked ${formatWhen(c.mailboxCheckedAt)}`}> {timeAgo(c.mailboxCheckedAt)}</span>
-      )}
-    </>
-  ) },
+  email: { label: "Email", cell: (c: ContactSummary, { shown }: Look) => <EmailCell c={c} withPhone={!shown.includes("phone")} /> },
   phone: { label: "Phone", cell: (c: ContactSummary) => phoneOf(c) },
   owner: { label: "Owner", cell: (c: ContactSummary) => (c.ownerId ? c.ownerName ?? "Someone who left" : <span className="muted">Nobody</span>) },
   lastContact: { label: "Last contact", cell: (c: ContactSummary, { last }: Look) => <LastContactCell last={last(c.id)} /> },

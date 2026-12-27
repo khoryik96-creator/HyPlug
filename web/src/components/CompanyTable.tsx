@@ -50,7 +50,7 @@ const CELLS = {
     </span>
   ) },
   openJobs: { label: "Open jobs", cell: (c: Company, { facts }: Look) => <OpenJobs f={facts(c.id)} /> },
-  placed: { label: "Placed", cell: (c: Company, { facts }: Look) => { const n = facts(c.id)?.placed; return n == null ? null : <b className="co-placed">{n}</b>; } },
+  placed: { label: "Placed", cell: (c: Company, { facts }: Look) => { const n = facts(c.id)?.placed; return n == null ? null : <b className={n > 0 ? "co-placed many" : "co-placed"}>{n}</b>; } },
   terms: { label: "Terms", cell: (c: Company, { facts }: Look) => <Terms f={facts(c.id)} /> },
   lastContact: { label: "Last contact", cell: (c: Company, { last }: Look) => <LastContactCell last={last(c.id)} /> },
   type: { label: "Type", cell: (c: Company) => COMPANY_TYPE[c.type] },

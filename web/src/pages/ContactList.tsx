@@ -99,7 +99,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
   return (
     <main className="list-page list-look">
       <ListHead title="Contacts" count={contacts?.length} more={list.hasNextPage} what={["person", "people"]}>
-        <BooleanSearchBox value={q} onChange={setQ} label="Search contacts" />
+        <BooleanSearchBox value={q} onChange={setQ} label="Search contacts" placeholder="Name, title, email or phone" />
         <ListFilters wide on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
           <FilterSelect label="Role" value={role} onChange={setRole}>
             <option value="">All roles</option>

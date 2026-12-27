@@ -116,7 +116,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       {!inCvs && (
         <>
           <ListHead title="Candidates" count={search.found ? search.hits.length : undefined} more={search.hasMore} what={["person", "people"]}>
-            <BooleanSearchBox value={search.q} onChange={search.setQ} byMeaning={byMeaning} describedBy={rulesHint} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}>
+            <BooleanSearchBox value={search.q} onChange={search.setQ} byMeaning={byMeaning} describedBy={rulesHint} placeholder={byMeaning ? undefined : "Name, title, company, email or phone"} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}>
               {byMeaning && canSpeak && <DictateButton what="who you need" onText={search.said} />}
               <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
             </BooleanSearchBox>
