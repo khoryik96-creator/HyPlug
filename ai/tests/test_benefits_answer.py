@@ -22,7 +22,8 @@ def read(answer: dict[str, Any], grades: list[str] | None = None) -> tuple[dict[
 
 
 def item(reading: dict[str, Any], key: str) -> dict[str, Any]:
-    return next(b for b in reading["benefits"] if b["key"] == key)
+    found: dict[str, Any] = next(b for b in reading["benefits"] if b["key"] == key)
+    return found
 
 
 def test_an_item_written_twice_is_joined_not_cut_to_its_first_entry() -> None:
