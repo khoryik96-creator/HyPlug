@@ -25,5 +25,5 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/bola-pitches (holds main up to 1.280.0)
 - Touches: leads, today, assistant and matching modules; web lead pages (LeadDetail, LeadPeople, LeadInbox, JobLeads), Bola's nudges and chat, EmailComposer, JobForm and JobList (what "Create job" hands over); migration 00372
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
-- State: built, tested and pushed; CI running
-- Next: own review of the whole branch, then the pull request; it is merged once the owner says yes
+- State: built, reviewed and its findings fixed; pull request 269 is open and its checks run
+- Next: merged and put on the server once the owner says yes (asked 27 Dec); nothing else is left to build
