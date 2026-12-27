@@ -24,7 +24,7 @@ import { useLayout } from "./useLayout";
 import { useOpenPerson } from "./useOpenPerson";
 import "./cv-browser.css";
 
-export function CvBrowser({ search, permissions, canAddToJob, head, chosenBar, after, chosen, onChoose, seen, onSeen, drafts, onDraft, held, onHeld, shown }: {
+export function CvBrowser({ search, permissions, canAddToJob, head, chosenBar, after, chosen, onChoose, seen, onSeen, drafts, onDraft, held, onHeld, shown, first }: {
   search: CandidateSearch;
   permissions: Permission[];
   canAddToJob: boolean;
@@ -47,6 +47,8 @@ export function CvBrowser({ search, permissions, canAddToJob, head, chosenBar, a
   onHeld: (hit: Hit | null) => void;
   /** The CVs are the look chosen; else this is only kept for what is typed and not saved. */
   shown: boolean;
+  /** Whose CV was asked for in the table: they are open first. */
+  first: Hit | null;
 }) {
   const area = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null);
   const layout = useLayout(area);
@@ -61,6 +63,11 @@ export function CvBrowser({ search, permissions, canAddToJob, head, chosenBar, a
   if (!search.waiting && (kept.key !== search.key || kept.hits !== search.hits)) setKept({ key: search.key, hits: search.hits });
   const { key, hits } = search.waiting ? kept : search;
   const person = useOpenPerson({ hits, searchKey: key, held, loadingMore: search.loadingMore, onMore: search.hasMore && !search.waiting ? search.nextOf : undefined });
+  const [asked, setAsked] = useState<Hit | null>(null);
+  if (first !== asked) {
+    setAsked(first);
+    if (first && !held) { person.keep(first); setReading(true); }
+  }
   const hit = shown || held ? person.current : undefined;
   const mayClose = useUnsavedInside(card, ".note-line", (typed) => {
     if (!typed && held) person.keep(held);

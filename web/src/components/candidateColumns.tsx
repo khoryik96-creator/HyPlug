@@ -5,45 +5,70 @@ import { type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { countryName, formatNotice } from "../labels";
-import { AVAILABILITY, rangeText, salaryText, sinceText, statusLook, WA_KIND, waColumnLabel, waKind } from "./candidateLook";
+import { payLine, rangeText, salaryText, sinceText, statusLook, WA_KIND, waColumnLabel, waKind } from "./candidateLook";
 import { Chips } from "./LabelInput";
+import { LastContactCell, Two } from "./list/Cells";
+import type { ById, LastContact } from "./list/useByIds";
+import { useCan } from "./useCan";
 import { useFieldSettings } from "./useFieldSettings";
 
 export type Column = Schemas["CandidateColumn"];
 type Summary = Schemas["CandidateSummary"];
-type Look = { label: (list: "candidate_source", key: string) => string };
+type Look = {
+  label: (list: "candidate_source", key: string) => string;
+  /** When each was last in touch, read for the rows shown. */
+  last: ById<LastContact>;
+};
 
 export const preferencesKey = ["me", "preferences"] as const;
 const saveColumnsKey = ["save-candidate-columns"] as const;
 
 /** What a list shows until its person chooses. */
-// Work authorization is not one: it shows under each name, in colour.
-export const DEFAULT_COLUMNS: Column[] = ["currentRole", "status", "noticePeriod", "currentSalary", "expectedSalary", "email"];
+// Their job and their work authorization are not among them: they show under each name, and where they live.
+const DEFAULT_COLUMNS: Column[] = ["status", "noticePeriod", "pay", "location", "lastContact"];
 
 const restricted = <span className="muted">Restricted</span>;
 const pair = (p: [string, string] | null) => p && <>{p[0]} <span className="muted small">{p[1]}</span></>;
+
+/** What someone may work as, in its colour. */
+export function PassLabel({ c }: { c: Summary }) {
+  const wa = workAuth(c), kind = WA_KIND[waKind(wa)];
+  return <span className="pass" style={{ color: kind.color }}>{wa ? waColumnLabel(wa) : kind.label}</span>;
+}
+
+/** "Senior Accountant at Contoh Berhad", whichever are known. */
+export const roleAt = (c: Summary) => [c.currentTitle, c.currentCompany].filter(Boolean).join(" at ");
 
 export function workAuth(c: Summary): Schemas["WorkAuthorization"] | null {
   return c.workAuthorizationStatus ? { status: c.workAuthorizationStatus, basis: c.workAuthorizationBasis ?? null } : null;
 }
 
 export const COLUMNS: Record<Column, { header: string; cell: (c: Summary, look: Look) => ReactNode }> = {
-  currentRole: { header: "Current role", cell: (c) => <>{c.currentTitle ?? c.currentCompany}{c.currentTitle && c.currentCompany && <span className="muted small">{c.currentCompany}</span>}</> },
+  currentRole: { header: "Current role", cell: (c) => <Two under={c.currentTitle && c.currentCompany}>{c.currentTitle ?? c.currentCompany}</Two> },
   status: {
     header: "Status",
     cell: (c) => {
-      const s = c.availability ? AVAILABILITY[c.availability] : null;
-      const since = sinceText(c.availabilitySince, new Date(), true);
-      return s && <><span className="status-dot" style={{ background: s.bg, borderColor: s.edge }} />{s.label}{since && <span className="muted small">{since}</span>}</>;
+      if (!c.availability) return null;
+      const s = statusLook(c.availability);
+      return <Two under={sinceText(c.availabilitySince, new Date(), true)}><span className="look-pill" style={{ background: s.bg, color: s.ink }}>{s.label}</span></Two>;
     },
   },
-  noticePeriod: { header: "Notice period", cell: (c) => (c.noticePeriod ? formatNotice(c.noticePeriod) : "") },
+  noticePeriod: { header: "Can start", cell: (c) => c.noticePeriod && <Two under={c.noticePeriod.value > 0 && "Notice"}>{c.noticePeriod.value > 0 ? formatNotice(c.noticePeriod) : "At once"}</Two> },
+  pay: {
+    header: "Pay a month",
+    cell: (c) => {
+      if (c.salaryRestricted) return restricted;
+      const p = payLine(c);
+      return p && <Two under={p.note}>{p.pay}</Two>;
+    },
+  },
   currentSalary: { header: "Current salary", cell: (c) => (c.salaryRestricted ? restricted : pair(c.currentSalary ? salaryText(c.currentSalary) : null)) },
   expectedSalary: { header: "Expected salary", cell: (c) => (c.salaryRestricted ? restricted : pair(c.expectedSalary ? rangeText(c.expectedSalary) : null)) },
   workAuthorization: { header: "Work authorization", cell: (c) => (c.workAuthorizationStatus ? waColumnLabel(workAuth(c)) : "") },
   nationality: { header: "Nationality", cell: (c) => (c.nationality ? countryName(c.nationality) : "") },
   residence: { header: "Residence", cell: (c) => (c.residenceCountry ? countryName(c.residenceCountry) : "") },
-  location: { header: "Location", cell: (c) => c.location ?? "" },
+  location: { header: "Lives in", cell: (c) => <Two under={<PassLabel c={c} />}>{c.location ?? (c.residenceCountry ? countryName(c.residenceCountry) : <span className="muted">Not known</span>)}</Two> },
+  lastContact: { header: "Last contact", cell: (c, look) => <LastContactCell last={look.last(c.id)} /> },
   source: { header: "Source", cell: (c, look) => (c.source ? look.label("candidate_source", c.source) : "") },
   industry: { header: "Industry", cell: (c) => c.industry ?? "" },
   tags: { header: "Tags", cell: (c) => c.tags.length > 0 && <Chips labels={c.tags} /> },
@@ -57,8 +82,9 @@ export const COLUMNS: Record<Column, { header: string; cell: (c: Summary, look: 
 const ALL = Object.keys(COLUMNS) as Column[];
 
 /** The signed-in person's columns, and saving a new choice (null: back to the default). */
-export function useCandidateColumns() {
+export function useCandidateColumns(canSeeSalary: boolean) {
   const queryClient = useQueryClient();
+  const canReadNotes = useCan("notes:read");
   const prefs = useQuery({ queryKey: preferencesKey, queryFn: async () => unwrap(await api.GET("/v1/me/preferences")), staleTime: 60_000 });
   const save = useMutation({
     mutationKey: saveColumnsKey,
@@ -76,8 +102,10 @@ export function useCandidateColumns() {
     },
   });
   const fs = useFieldSettings();
+  // Until they choose: without what they may not see.
+  const usual = DEFAULT_COLUMNS.filter((col) => (col !== "pay" || canSeeSalary) && (col !== "lastContact" || canReadNotes));
   // ready: the person's own columns are known (or could not be read), so a list can tell whether it shows salaries.
-  return { columns: prefs.data?.candidateColumns ?? DEFAULT_COLUMNS, chosen: prefs.data?.candidateColumns != null, ready: !prefs.isPending, save, look: fs };
+  return { columns: prefs.data?.candidateColumns ?? usual, chosen: prefs.data?.candidateColumns != null, ready: !prefs.isPending, save, look: fs };
 }
 
 /** A name's initials: "Nurul Huda" -> "NH". */
@@ -86,17 +114,25 @@ export function initials(name: string): string {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1]?.[0] ?? "" : "")).toUpperCase() || "?";
 }
 
-/** A candidate in a list: their initials in a disc of their status colour, their name, and their work authorization (in its colour) under it. */
-export function WaName({ c, href, children }: { c: Summary; href: string; children?: React.ReactNode }) {
-  const wa = workAuth(c);
-  const kind = WA_KIND[waKind(wa)];
-  const label = wa ? waColumnLabel(wa) : kind.label;
+/**
+ * A candidate in a list: their initials in a disc of their status's colour, their name, and under it what no
+ * column says: their job, and their work authorization in its colour.
+ */
+export function WaName({ c, href, columns, before, children }: {
+  c: Summary; href: string; columns: readonly Column[];
+  /** Before the disc (the tick box). */
+  before?: ReactNode;
+  children?: ReactNode;
+}) {
+  const job = columns.includes("currentRole") ? "" : roleAt(c);
+  const pass = !columns.includes("location") && !columns.includes("workAuthorization");
   return (
     <span className="wa-who">
+      {before}
       <StatusDisc c={c} named />
       <span className="wa-name">
-        <span><a href={href}>{c.fullName}</a>{children}</span>
-        <small className="wa-label" style={{ color: kind.color }}>{label}</small>
+        <span className="who-name"><a href={href}>{c.fullName}</a>{children}</span>
+        <small className="who-under">{job && <span className="who-job" title={job}>{job}</span>}{job && pass && " · "}{pass && <PassLabel c={c} />}</small>
       </span>
     </span>
   );

@@ -12,11 +12,12 @@ import type { ColumnWidths } from "./useColumnWidths";
 const HIDDEN = "hiringplug.columnsHidden.";
 const SORT = "hiringplug.listSort.";
 
-function readList(key: string): string[] {
+/** What was kept (null: nothing was). */
+function readList(key: string): string[] | null {
   try {
-    const v: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch { return []; }
+    const v: unknown = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
+  } catch { return null; }
 }
 
 function store(key: string, value: string | null) {
@@ -26,11 +27,15 @@ function store(key: string, value: string | null) {
   } catch { /* only a convenience */ }
 }
 
-/** A list's columns: all of them in the person's order, those shown (not hidden), and the changes to them. */
-export function useListColumns<T extends string>(table: string, columns: T[]) {
+/**
+ * A list's columns: all of them in the person's order, those shown (not hidden), and the changes to them.
+ * off: hidden until ticked (1.286.0). Who had chosen or moved columns before keeps every one they had.
+ */
+export function useListColumns<T extends string>(table: string, columns: T[], off: readonly T[] = []) {
   const order = useStoredOrder<T>(table, columns);
-  const [hidden, setHidden] = useState<string[]>(() => readList(HIDDEN + table));
-  const keep = (next: string[]) => { setHidden(next); store(HIDDEN + table, next.length > 0 ? JSON.stringify(next) : null); };
+  const [hidden, setHidden] = useState<string[]>(() => readList(HIDDEN + table) ?? (order.changed ? [] : [...off]));
+  // With columns off by default, showing every one is a choice to keep too.
+  const keep = (next: string[]) => { setHidden(next); store(HIDDEN + table, next.length > 0 || off.length > 0 ? JSON.stringify(next) : null); };
   const isHidden = (c: T) => hidden.includes(c);
   return {
     /** Every column, in the person's order. */
@@ -39,13 +44,13 @@ export function useListColumns<T extends string>(table: string, columns: T[]) {
     shown: order.order.filter((c) => !isHidden(c)),
     isHidden,
     /** Not as the list comes: moved or hidden. */
-    changed: order.changed || columns.some(isHidden),
+    changed: order.changed || columns.some((c) => isHidden(c) !== off.includes(c)),
     orderChanged: order.changed,
     /** The shown columns moved (dragging a heading): the hidden ones keep their places after them. */
-    move: (shown: T[]) => { order.save([...shown, ...order.order.filter((c) => !shown.includes(c))]); },
+    move: (shown: T[]) => { order.save([...shown, ...order.order.filter((c) => !shown.includes(c))]); if (off.length > 0) keep(hidden); },
     show: (c: T, on: boolean) => { keep(on ? hidden.filter((h) => h !== c) : [...hidden, c]); },
-    resetOrder: order.reset,
-    reset: () => { order.reset(); keep([]); },
+    resetOrder: () => { order.reset(); if (off.length > 0) keep(hidden); },
+    reset: () => { order.reset(); setHidden([...off]); store(HIDDEN + table, null); },
   };
 }
 export type ListColumns<T extends string> = ReturnType<typeof useListColumns<T>>;
@@ -92,17 +97,20 @@ export function useListSort<S extends string>(table: string, allowed: readonly S
  * say which), and a third time back to newest first (review of 1.265.0: the order was kept for good); for
  * another, plain. widths and move as on every list's headings.
  */
-export function ListSortHeader({ column, label, sort, sortable, onSort, widths, move, children }: {
+export function ListSortHeader({ column, label, sort, sortable, onSort, widths, move, before, children }: {
   column: string; label: string; sort: string; sortable: boolean; onSort: (s: string) => void; widths: ColumnWidths;
   move?: ReturnType<ColumnMove["props"]>; children?: ReactNode;
+  /** Before its name (the tick box for every row). */
+  before?: ReactNode;
 }) {
   const edge = widths.handle(column, label);
-  if (!sortable) return <th {...widths.head(column, label)} {...move}>{label}{children}{edge}</th>;
+  if (!sortable) return <th {...widths.head(column, label)} {...move}>{before}{label}{children}{edge}</th>;
   const way = sort === column ? "ascending" : sort === `${column}_desc` ? "descending" : undefined;
   const next = way === "ascending" ? `${column}_desc` : way === "descending" ? "newest" : column;
   const says = way === "ascending" ? "Sort Z to A" : way === "descending" ? "Back to newest first" : "Sort A to Z";
   return (
     <th {...widths.head(column, label)} {...move} aria-sort={way ?? "none"}>
+      {before}
       <button type="button" className={`sort-header${way ? " on" : ""}`} title={says} onClick={() => { onSort(next); }}>
         {label}<SortIcon way={way} />
       </button>

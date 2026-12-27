@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { type CandidateSort, flipSort, SORTABLE, sortOf } from "./search/candidateSearch";
 import type { Column } from "./candidateColumns";
 import type { ColumnMove } from "./useColumnMove";
@@ -8,18 +10,21 @@ import type { ColumnWidths } from "./useColumnWidths";
  * list, like a spreadsheet. With no sort (null: best match first, searching by
  * meaning), every header is plain.
  */
-export function SortHeader({ column, label, sort, onSort, canSeeSalary, widths, move }: {
+export function SortHeader({ column, label, sort, onSort, canSeeSalary, widths, move, before }: {
   column: string; label: string; sort: CandidateSort | null; onSort: (s: CandidateSort) => void; canSeeSalary: boolean; widths: ColumnWidths;
   /** Given, the heading can be dragged to move the column. */
   move?: ColumnMove<Column>;
+  /** Before its name (the tick box for everyone). */
+  before?: ReactNode;
 }) {
   const sortable = SORTABLE[column];
   const edge = widths.handle(column, label);
   const moving = move?.props(column as Column); // only given for the chosen columns
-  if (!sortable || sort === null || (sortable.salary && !canSeeSalary)) return <th {...widths.head(column, label)} {...moving}>{label}{edge}</th>;
+  if (!sortable || sort === null || (sortable.salary && !canSeeSalary)) return <th {...widths.head(column, label)} {...moving}>{before}{label}{edge}</th>;
   const way = sortOf(sort, column);
   return (
     <th {...widths.head(column, label)} {...moving} aria-sort={way ?? "none"}>
+      {before}
       <button type="button" className={`sort-header${way ? " on" : ""}`} onClick={() => { onSort(flipSort(sort, column)); }}>
         {label}<SortIcon way={way} />
       </button>

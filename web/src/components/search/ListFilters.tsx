@@ -12,11 +12,15 @@ export const FunnelIcon = () => (
 );
 
 /** The funnel button: lit while filters are on or its panel is open, with the number on. */
-export function FiltersPill({ on, open, onClick }: { on: number; open: boolean; onClick: () => void }) {
+export function FiltersPill({ on, open, onClick, wide = false }: {
+  on: number; open: boolean; onClick: () => void;
+  /** With its word, as a button of its own beside the search. */
+  wide?: boolean;
+}) {
   return (
-    <button type="button" className={`search-pill${on > 0 ? " on" : ""}`} aria-expanded={open} title="Filters"
+    <button type="button" className={`${wide ? "filters-btn" : "search-pill"}${on > 0 ? " on" : ""}`} aria-expanded={open} title="Filters"
       aria-label={`Filters${on > 0 ? `, ${String(on)} on` : ""}`} onClick={onClick}>
-      <FunnelIcon />{on > 0 && <span className="badge">{on}</span>}
+      <FunnelIcon />{wide && "Filters"}{on > 0 && <span className="badge">{on}</span>}
     </button>
   );
 }
@@ -26,12 +30,14 @@ export function FiltersPill({ on, open, onClick }: { on: number; open: boolean; 
  * screen (a 16px gutter) on a phone. Choices apply at once. Escape, a click
  * elsewhere, Done or the button again closes it.
  */
-export function ListFilters({ on, open, onOpen, onClearAll, children }: {
+export function ListFilters({ on, open, onOpen, onClearAll, wide, children }: {
   /** How many filters are on. */
   on: number;
   open: boolean;
   onOpen: (open: boolean) => void;
   onClearAll: () => void;
+  /** Its button as one of its own beside the search (FiltersPill). */
+  wide?: boolean;
   /** The filters. */
   children: ReactNode;
 }) {
@@ -57,7 +63,7 @@ export function ListFilters({ on, open, onOpen, onClearAll, children }: {
   const close = () => { onOpen(false); root.current?.querySelector("button")?.focus(); };
   return (
     <div className="list-filters" ref={root} onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); close(); } }}>
-      <FiltersPill on={on} open={open} onClick={() => { onOpen(!open); }} />
+      <FiltersPill on={on} open={open} wide={wide} onClick={() => { onOpen(!open); }} />
       {open && (
         <div ref={panel} className="list-filters-panel" role="group" aria-label="Filters" style={left === undefined ? undefined : { left, right: "auto" }}>
           {children}

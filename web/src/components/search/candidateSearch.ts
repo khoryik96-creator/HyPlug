@@ -66,6 +66,7 @@ export const SORTABLE: Record<string, { asc: CandidateSort; desc: CandidateSort;
   noticePeriod: { asc: "notice", desc: "notice_desc" },
   currentSalary: { asc: "current_salary_asc", desc: "current_salary_desc", salary: true },
   expectedSalary: { asc: "expected_salary_asc", desc: "expected_salary_desc", salary: true },
+  pay: { asc: "expected_salary_asc", desc: "expected_salary_desc", salary: true }, // both figures: by what they want
   updated: { asc: "updated_asc", desc: "updated_desc", newestFirst: true },
 };
 

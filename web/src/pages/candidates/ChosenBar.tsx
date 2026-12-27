@@ -1,8 +1,6 @@
 // What can be done with the candidates chosen: email each, put them in a
-// folder or on a job, format their CVs. A dark bar over the table; under the
-// list beside the CVs the same with an icon on each button.
-import { type ReactNode, useEffect, useRef } from "react";
-
+// folder or on a job, format their CVs. A dark bar at the foot of the table;
+// under the list beside the CVs the same with an icon on each button.
 import { BriefcaseIcon, CloseIcon, MailManyIcon, MoveFolderIcon, SparkIcon } from "../../components/ActionIcons";
 import { AddManyToJob } from "../../components/AddManyToJob";
 import { BATCH_MAX } from "../../components/BatchFormat";
@@ -11,16 +9,6 @@ import { PickBar } from "../../components/SeparateEmail";
 import type { usePicked } from "../../components/usePicked";
 import { personOf } from "./people";
 import type { CandidateSearch } from "./useCandidateSearch";
-
-/** What a button of the bar opens at the top of the page: brought into view, as the bar may be far down a long list. */
-export function BroughtIntoView({ children }: { children: ReactNode }) {
-  const top = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = top.current, at = el?.getBoundingClientRect().top ?? 0;
-    if (el && (at < 120 || at > window.innerHeight / 2) && typeof el.scrollIntoView === "function") el.scrollIntoView();
-  }, []);
-  return <div ref={top} className="chosen-form">{children}</div>;
-}
 
 /** At most this many are emailed at a time. */
 const EMAIL_MAX = 50;
