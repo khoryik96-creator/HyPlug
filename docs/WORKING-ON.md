@@ -36,10 +36,18 @@ How to write an entry (newest at the top, one per task):
 - State: done and reviewed; its checks are running
 - Next: merge after PR 264, server update, the companion to the Chrome Web Store.
 
-### Bola brings back old candidates for open jobs (next free minor at merge)
+### Worth a call again: old candidates for open jobs (1.278.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-old-candidates (stands on PR 264)
-- Touches: matching module (possible.go, watch.go, a new again.go) and contract, today module (a new kind of row), web/src/components/possible, one migration after 00368; small read-only questions to notes, emails, candidates and pipeline
+- Branch: claude/bola-old-candidates (PR 266; stands on PR 264)
+- Touches: matching module (possible.go, watch.go, again.go) and contract, today module (a new kind of row), assistant/bola_find.go, web/src/components/possible, migration 00369; small read-only questions to notes, emails, candidates, pipeline and placements
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: done and reviewed; its checks are running
+- Next: the owner's word, then merge after PR 265 (join main first), server update.
+
+### Bola pitches candidates to clients who are hiring (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-pitches (stands on PR 266)
+- Touches: leads module (a lead's ad compared with the candidates), today module (a new kind of row), web lead pages and Bola's nudges, one migration after 00369; small read-only questions to matching, meaning, pipeline and contacts
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
 - State: in progress
-- Next: people who fit an open job, 2 years or more in the same role, nobody in touch for 6 months: marked under Possible candidates, told on Today, no paid AI.
+- Next: a lead's job ad that a candidate fits: Bola says so, and drafts the email for a person to edit and send. Never sent by itself.
