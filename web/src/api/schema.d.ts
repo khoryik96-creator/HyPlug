@@ -10733,6 +10733,8 @@ export interface components {
         CandidateSearch: {
             /** @description Name, email, phone, title or company, as the quick search. */
             q?: string;
+            /** @description With q: also finds those whose CV, or profile, has every word of q (1.284.0). Those q finds as the quick search come first, then the others, each newest first (page with offset), unless a sort or a role orders them. Each hit says where the words are and terms has them, as with a boolean. False unless given; ignored with meaning. */
+            qInCvs?: boolean;
             /** @description Search by meaning: a role or what the person did ("talent acquisition", "headhunter for finance roles", "someone who hired engineers"). Those found are the best matches by meaning that pass the other filters, best first (at most 100; sort and paging do not apply), each with why. */
             meaning?: string;
             /** @description The role they are wanted for ("business analyst", "Head of Finance"; 1.254.8): everyone the search finds is ranked for it as a job's possible candidates are, best first: those whose title now is the role, then those who held it before, then those whose CV only says the words, each by meaning, level and job function against their title now. Those three or more levels away, or in another job function, come last (fit.apart). More than one job may be asked for ("accountant or finance manager"): each counts for the nearest, and those doing one of them now come in turn. No sort applies; page with offset. Ignored with meaning; when it is no job title, as findRole. */
@@ -10776,7 +10778,7 @@ export interface components {
             limit: number;
             cursor?: components["schemas"]["CandidateId"];
             sort?: components["schemas"]["CandidateSort"];
-            /** @description With a sort other than newest, or a role, the nextOffset of the previous page. */
+            /** @description With a sort other than newest, a role, or qInCvs, the nextOffset of the previous page. */
             offset?: number;
             /** @description Return current and expected salaries (only for roles that may see them). Ask only when they are shown: each page with salaries is counted in the log of who was shown a salary. Without it (false unless given) both are null; expectedSalaryMax and sorting by salary still work, and such a page is counted too, with every candidate on it (being found, or the order, tells about their salaries). An export always has them, for roles that may see them. */
             includeSalary?: boolean;
@@ -10793,7 +10795,7 @@ export interface components {
         WorkAuthorizationKind: "local" | "pr" | "expat" | "needs_pass" | "unknown";
         CandidateSearchHit: {
             candidate: components["schemas"]["CandidateSummary"];
-            /** @description Where the boolean was found (empty without one). */
+            /** @description Where the boolean was found, or q's words with qInCvs (empty without either). */
             matchedIn: ("cv" | "profile")[];
             /** @description Where the CV matches, the words found between [[ and ]] ("... led [[SAP]] [[BW]] upgrades ..."). */
             cvSnippet: string | null;
@@ -10840,11 +10842,11 @@ export interface components {
          */
         CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc" | "updated_desc" | "updated_asc";
         CandidateSearchPage: {
-            /** @description With a sort other than newest, or a role, pass as offset for the next page. */
+            /** @description With a sort other than newest, a role, or qInCvs, pass as offset for the next page. */
             nextOffset?: number | null;
             items: components["schemas"]["CandidateSearchHit"][];
             nextCursor: components["schemas"]["CandidateId"] | null;
-            /** @description The boolean's words and phrases to highlight (not those left out with NOT). */
+            /** @description The boolean's words and phrases to highlight (not those left out with NOT), and with qInCvs those of q. */
             terms: string[];
             /** @description With a search by meaning, how it went and how it was read. */
             meaning?: components["schemas"]["MeaningOutcome"] | null;

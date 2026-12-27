@@ -5,6 +5,7 @@ package candidates
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -31,6 +32,7 @@ func (m *Module) SearchCVsWith(c CVs) { m.service.cvs = c }
 // SearchFilter is an advanced search: every part given must hold.
 type SearchFilter struct {
 	Query, Boolean                                  *string
+	QueryInCVs                                      bool    // Query's words are looked for in CVs and profiles too
 	Meaning                                         *string // search by meaning: the best matches, in that order
 	Role                                            *string // the role it is for: everyone found ranked for it (search_role.go)
 	FindRole                                        bool    // no role given: the boolean's own job title, when it plainly has one
@@ -140,8 +142,12 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 	}
 	notice, updated := int32Ptr(f.NoticeMaxDays), int32Ptr(f.UpdatedWithinDays)
 	sort, cur, offset := f.Order.paging(p, cursor)
+	words := f.typedWords(&page)
+	if words != nil && sort == "newest" { // those the quick search finds first
+		sort, offset = "match", int32(f.Order.Offset) //nolint:gosec // bounded by the contract
+	}
 	in := store.SearchCandidatesParams{
-		IndustryCandidateIds: industryIDs, Ts: ts, Cursor: cur, Query: f.Query, Phones: s.queryPhones(f.Query), BooleanPlan: plan, Prefilter: prefilter,
+		IndustryCandidateIds: industryIDs, Ts: ts, Words: words, Cursor: cur, Query: f.Query, Phones: s.queryPhones(f.Query), BooleanPlan: plan, Prefilter: prefilter,
 		Availability: orEmpty(f.Availability), WaKinds: orEmpty(f.WorkKinds), Nationality: orEmpty(f.Nationality),
 		Residence: orEmpty(f.Residence), Sources: orEmpty(f.Sources), Industries: orEmpty(f.Industries),
 		Skills: orEmpty(f.Skills), AllSkills: f.AllSkills, Tags: orEmpty(f.Tags), Location: f.Location,
@@ -207,7 +213,11 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 	snippets := map[string]string{}
 	// CV text only to those who may read CVs (the boolean still finds by it).
 	if len(matched) > 0 && s.cvs != nil && !f.NoSnippets && p.Can(api.PermissionDocumentsRead) {
-		if snippets, err = s.cvs.CVSnippets(ctx, tx, *ts, matched); err != nil {
+		lookedFor := ts
+		if lookedFor == nil {
+			lookedFor = words
+		}
+		if snippets, err = s.cvs.CVSnippets(ctx, tx, *lookedFor, matched); err != nil {
 			return page, err
 		}
 	}
@@ -225,6 +235,26 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 		}
 	}
 	return page, nil
+}
+
+// typedWords is the typed text as a text search query, when its words are
+// looked for in CVs and profiles too (nil when not), and adds them to the
+// words to highlight. A search by meaning reads its own words.
+func (f SearchFilter) typedWords(page *SearchPage) *string {
+	if !f.QueryInCVs || f.Query == nil || f.Meaning != nil {
+		return nil
+	}
+	q, ok := boolsearch.AllOf(*f.Query)
+	if !ok {
+		return nil
+	}
+	for _, term := range q.Terms {
+		if text := term.Text(); !slices.Contains(page.Terms, text) {
+			page.Terms = append(page.Terms, text)
+		}
+	}
+	ts := q.TSQuery()
+	return &ts
 }
 
 func orEmpty(s []string) []string {
@@ -249,7 +279,7 @@ func searchRows(ctx context.Context, q *store.Queries, in store.SearchCandidates
 		return q.SearchCandidates(ctx, in)
 	}
 	sorted, err := q.SearchCandidatesSorted(ctx, store.SearchCandidatesSortedParams{
-		Sort: sort, RowOffset: offset, Cursor: in.Cursor, IndustryCandidateIds: in.IndustryCandidateIds, Ts: in.Ts, Query: in.Query, Phones: in.Phones,
+		Sort: sort, RowOffset: offset, Cursor: in.Cursor, IndustryCandidateIds: in.IndustryCandidateIds, Ts: in.Ts, Words: in.Words, Query: in.Query, Phones: in.Phones,
 		BooleanPlan: in.BooleanPlan, Prefilter: in.Prefilter, Availability: in.Availability, WaKinds: in.WaKinds, Nationality: in.Nationality,
 		Residence: in.Residence, Sources: in.Sources, Industries: in.Industries, Skills: in.Skills, AllSkills: in.AllSkills,
 		Tags: in.Tags, Specializations: in.Specializations, Certifications: in.Certifications, Location: in.Location, NoticeMaxDays: in.NoticeMaxDays, SalaryMax: in.SalaryMax, SalaryCurrency: in.SalaryCurrency,
