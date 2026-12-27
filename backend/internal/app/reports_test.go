@@ -80,7 +80,7 @@ func TestReports(t *testing.T) {
 }
 
 // Every application of the period counts, not the first 20,000: an agency's
-// years come over from JobAdder at once (1.285.0). Reports opened before that
+// years come over from JobAdder at once (1.286.0). Reports opened before that
 // left PostgreSQL a plan for a nearly empty table on this one connection:
 // gone on with, it would never end.
 func TestReportsCountEveryApplication(t *testing.T) {

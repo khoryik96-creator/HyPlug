@@ -64,7 +64,7 @@ func afterABigImport(t *testing.T, p authz.Principal, days int, plan, limit stri
 
 // The reports end whatever plan PostgreSQL picks: it took each company to have
 // one application, as most here do, and compared every one of the import's
-// with every move (1.285.0).
+// with every move (1.286.0).
 func TestReportsEndRightAfterABigImport(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -98,7 +98,7 @@ func TestReportsEndRightAfterABigImport(t *testing.T) {
 
 // Someone who sees only their own candidates waits for the period they ask for,
 // not for every move the import brought: whether they may see one is looked up
-// move by move, 20 seconds and more for an agency's years (1.285.0).
+// move by move, 20 seconds and more for an agency's years (1.286.0).
 func TestALimitedReportReadsOnlyItsPeriod(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -115,7 +115,7 @@ func TestALimitedReportReadsOnlyItsPeriod(t *testing.T) {
 
 // A report's queries are planned for the tables as they are, and nothing after
 // it on the same connection is: a plan kept from a nearly empty HyPlug would go
-// on being used once an import has filled it (1.285.0).
+// on being used once an import has filled it (1.286.0).
 func TestPlanningAfreshLastsForItsTransaction(t *testing.T) {
 	t.Parallel()
 	conn, err := testutil.Current.App.Acquire(t.Context())

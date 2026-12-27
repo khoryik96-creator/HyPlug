@@ -307,7 +307,7 @@ VALUES (app_current_tenant(), @job_order_id::text, sqlc.narg(jobadder_person_id)
 RETURNING id;
 
 -- The imported placements on some jobs that stand and name their archive
--- person, the newest start first: which application's each is (1.285.0).
+-- person, the newest start first: which application's each is (1.286.0).
 -- name: ImportedPlacementsStanding :many
 SELECT * FROM placement
 WHERE job_order_id = ANY(@job_ids::text[]) AND imported_from IS NOT NULL AND jobadder_person_id IS NOT NULL

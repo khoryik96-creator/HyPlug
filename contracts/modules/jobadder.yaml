@@ -1262,7 +1262,7 @@ components:
         filesRestricted: { type: boolean, description: "The user may not read files: none are given." }
         applications:
           type: array
-          description: "The jobs JobAdder had them on, the one added last first (1.285.0)."
+          description: "The jobs JobAdder had them on, the one added last first (1.286.0)."
           items: { $ref: '#/components/schemas/JobadderApplication' }
         applicationsRestricted: { type: boolean, description: "The user may not read who is on which job: none are given." }
         candidateId: { nullable: true, allOf: [{ $ref: '#/components/schemas/CandidateId' }], description: "The live candidate once brought into HyPlug." }

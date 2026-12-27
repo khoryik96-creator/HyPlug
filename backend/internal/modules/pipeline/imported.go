@@ -1,6 +1,6 @@
 package pipeline
 
-// The applications JobAdder had (1.285.0): put on their jobs as they stood
+// The applications JobAdder had (1.286.0): put on their jobs as they stood
 // there, under JobAdder's own names for the steps, each dated as it was
 // there. Until someone moves one in HyPlug it stays JobAdder's
 // (as_in_jobadder): a later import may move it on, no reminder nor list of

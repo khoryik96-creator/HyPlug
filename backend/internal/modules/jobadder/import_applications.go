@@ -1,6 +1,6 @@
 package jobadder
 
-// JobAdder's job applications in an import (1.285.0). Each is kept as
+// JobAdder's job applications in an import (1.286.0). Each is kept as
 // extracted, for everyone the archive has. It goes on HyPlug's job once its
 // person is in HyPlug and the job is live, whichever comes last: as they are
 // brought in, else at the end of the import or the release that made the job

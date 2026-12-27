@@ -1,4 +1,4 @@
--- Queries owned by the jobadder module: JobAdder's job applications (1.285.0),
+-- Queries owned by the jobadder module: JobAdder's job applications (1.286.0),
 -- kept in jobadder_record. Run inside a tenant-scoped transaction.
 
 -- Who in HyPlug has applications to put on a live job: every one JobAdder

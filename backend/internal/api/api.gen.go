@@ -18677,7 +18677,7 @@ type JobadderPerson struct {
 	// AlsoInJobadder Their other JobAdder records (JobAdder's own duplicates): brought in with them, as one candidate.
 	AlsoInJobadder []JobadderAlike `json:"alsoInJobadder"`
 
-	// Applications The jobs JobAdder had them on, the one added last first (1.285.0).
+	// Applications The jobs JobAdder had them on, the one added last first (1.286.0).
 	Applications []JobadderApplication `json:"applications"`
 
 	// ApplicationsRestricted The user may not read who is on which job: none are given.

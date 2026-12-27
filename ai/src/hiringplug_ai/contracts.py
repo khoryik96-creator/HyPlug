@@ -7545,7 +7545,7 @@ class JobadderPerson(BaseModel):
     filesRestricted: Annotated[bool, Field(description="The user may not read files: none are given.")]
     applications: Annotated[
         list[JobadderApplication],
-        Field(description="The jobs JobAdder had them on, the one added last first (1.285.0)."),
+        Field(description="The jobs JobAdder had them on, the one added last first (1.286.0)."),
     ]
     applicationsRestricted: Annotated[
         bool, Field(description="The user may not read who is on which job: none are given.")

@@ -95,7 +95,7 @@ DELETE FROM application WHERE id = ANY(@ids::text[]);
 -- What reports read of a whole company, in single reads: moves, then the
 -- applications they are of, never joined. The database may take the company to
 -- have a handful of applications just after an import has brought years of
--- them, and joined, it then compares every one with every move (1.285.0).
+-- them, and joined, it then compares every one with every move (1.286.0).
 
 -- Applications created in a period.
 -- name: ApplicationsCreatedBetween :many

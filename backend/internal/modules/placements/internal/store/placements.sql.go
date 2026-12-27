@@ -531,7 +531,7 @@ ORDER BY start_date DESC, id DESC
 `
 
 // The imported placements on some jobs that stand and name their archive
-// person, the newest start first: which application's each is (1.285.0).
+// person, the newest start first: which application's each is (1.286.0).
 func (q *Queries) ImportedPlacementsStanding(ctx context.Context, jobIds []string) ([]Placement, error) {
 	rows, err := q.db.Query(ctx, importedPlacementsStanding, jobIds)
 	if err != nil {

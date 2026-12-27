@@ -1,6 +1,6 @@
 package jobadder
 
-// JobAdder's job applications (1.285.0): who was on which job, and how far
+// JobAdder's job applications (1.286.0): who was on which job, and how far
 // they got. A status there is read into one of HyPlug's stages, and kept
 // under JobAdder's own name: a step of the job's pipeline, or, once it
 // ended, why it closed. The agency's own steps go where its owner had them;

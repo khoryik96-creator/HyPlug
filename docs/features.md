@@ -541,7 +541,7 @@ when HyPlug cannot hold it as written, it stays on the archive page. Whoever bri
 there for those who may). The archive page then says "Brought into
 HyPlug on …" with a link, and the candidate's history says who brought them
 in. Someone brought in before 1.284.0 gets these once, with the next import.
-Since 1.285.0 they are also put on the live jobs JobAdder had them on (below).
+Since 1.286.0 they are also put on the live jobs JobAdder had them on (below).
 A person is brought in once; each later import gives them their new notes
 and CVs (1.280.0: on a full profile a newer CV takes the place of their oldest
 from JobAdder, which goes to the Bin). JobAdder's dates never send an email or start
@@ -615,7 +615,7 @@ kept in the archive, behind the same fee permission. Nothing imported sends an
 email, starts an automation, a reminder or a guarantee alert, or calls a
 webhook.
 
-**From JobAdder: who was on which job** ✅ (1.285.0; see
+**From JobAdder: who was on which job** ✅ (1.286.0; see
 [the JobAdder migration](jobadder-migration.md#implemented-job-applications-12850)).
 Someone brought into HyPlug is put on each live job JobAdder had them on, at
 the same step and with JobAdder's dates, and so is everyone in HyPlug already

@@ -308,7 +308,7 @@ through each module's own import function in the batch's transaction:
 Recruiters are not matched to HyPlug users yet (imported placements credit no
 one); the reconciliation report below is not built.
 
-## Implemented: job applications (1.285.0)
+## Implemented: job applications (1.286.0)
 
 Who was on which job in JobAdder, and how far they got
 (`import_applications.go`, `domain_applications.go`; the pipeline module's
@@ -554,7 +554,7 @@ has a test with a counting fake provider or on the queued work itself,
 | Fit scores on the open jobs of a candidate joined | started by the CV read | never started by a CV that came with an import (`document.imported`), however often it is read or tagged after |
 | The new-CV check (200 pairs in 24 hours) | took the places of real new CVs | never queued for them, the same way |
 | Jobs made live (page, `hp jobadder-release`) or changed by a later import | each new open job's top 20 by the hourly match watch | noted as they read (`matching.NoteImported`), checked only once a person changes their text |
-| Job applications put on their jobs (1.285.0) | | none: a score is started by a person, or once someone moves them here |
+| Job applications put on their jobs (1.286.0) | | none: a score is started by a person, or once someone moves them here |
 | Companies, contacts, placements, notes made live or brought in | none | none (no industry pick, no call summary is queued) |
 | Read again: a CV read by older rules, when its details are opened | the AI | the free rules (`automatic`); a person pressing Read again has that one CV read with the AI, and nothing else paid starts from it |
 | Tagging an imported CV Formatted, or back as theirs | fit scores and the new-CV check | none, also when tagging another makes the imported one their newest |

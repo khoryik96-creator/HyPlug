@@ -15641,7 +15641,7 @@ export interface components {
             files: components["schemas"]["JobadderFile"][];
             /** @description The user may not read files: none are given. */
             filesRestricted: boolean;
-            /** @description The jobs JobAdder had them on, the one added last first (1.285.0). */
+            /** @description The jobs JobAdder had them on, the one added last first (1.286.0). */
             applications: components["schemas"]["JobadderApplication"][];
             /** @description The user may not read who is on which job: none are given. */
             applicationsRestricted: boolean;

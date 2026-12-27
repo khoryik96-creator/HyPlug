@@ -103,7 +103,7 @@ WHERE r.entity = 'applications' AND r.target_id IS NULL AND r.left_out IS NULL
 ORDER BY 1
 `
 
-// Queries owned by the jobadder module: JobAdder's job applications (1.285.0),
+// Queries owned by the jobadder module: JobAdder's job applications (1.286.0),
 // kept in jobadder_record. Run inside a tenant-scoped transaction.
 // Who in HyPlug has applications to put on a live job: every one JobAdder
 // has of them there that is no HyPlug application yet.

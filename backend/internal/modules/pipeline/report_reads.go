@@ -4,7 +4,7 @@ package pipeline
 // what first happened in one. Always in single reads, matched here and never
 // joined in the database: it may take the company to have a handful of
 // applications just after an import has brought years of them, and joined, it
-// then compares every one with every move (1.285.0).
+// then compares every one with every move (1.286.0).
 
 import (
 	"context"
@@ -25,7 +25,7 @@ var ErrTooManyMoves = errors.New("pipeline: too many moves in the period")
 
 // MaxReportMoves is the most stage moves or applications one report read
 // takes (the queries' LIMIT; an agency's from JobAdder are some 80,000,
-// 1.285.0).
+// 1.286.0).
 const MaxReportMoves = 200000
 
 // Fact is an application as reports count it: every stage it has been at, in

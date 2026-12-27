@@ -52,7 +52,7 @@ function Files({ personId, files }: { personId: string; files: File[] }) {
   );
 }
 
-/** The jobs JobAdder had them on, and how far they got, in its words (1.285.0). */
+/** The jobs JobAdder had them on, and how far they got, in its words (1.286.0). */
 function Applications({ person }: { person: Person }) {
   if (person.applicationsRestricted) return <p className="muted">Hidden: your role does not see who is on which job.</p>;
   if (person.applications.length === 0) return <p className="muted">On no job in JobAdder.</p>;

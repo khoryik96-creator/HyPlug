@@ -9,7 +9,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 )
 
-// jobadderApplications puts people on jobs as JobAdder had them (1.285.0),
+// jobadderApplications puts people on jobs as JobAdder had them (1.286.0),
 // in the pipeline module, under JobAdder's own steps.
 type jobadderApplications struct{ p *pipeline.Module }
 

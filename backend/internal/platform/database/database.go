@@ -73,7 +73,7 @@ func InTx(ctx context.Context, pool interface {
 // as they are now. It otherwise goes on with the plan a connection made
 // earlier, until the tables are next counted: one made while they were nearly
 // empty compares every row with every other, and takes hours once an import
-// has filled them (1.285.0). For a query over a whole company's records, where
+// has filled them (1.286.0). For a query over a whole company's records, where
 // planning costs next to nothing.
 func PlanAfresh(ctx context.Context, tx pgx.Tx) error {
 	if _, err := tx.Exec(ctx, `SELECT set_config('plan_cache_mode', 'force_custom_plan', true)`); err != nil {

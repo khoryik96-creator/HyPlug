@@ -199,7 +199,7 @@ func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Plac
 
 // importedOn are the imported placements that stand of some applications,
 // by application: the one on its job whose archive person is its candidate
-// now (applications come over from JobAdder on their own, 1.285.0).
+// now (applications come over from JobAdder on their own, 1.286.0).
 func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]store.Placement, error) {
 	out := map[string]store.Placement{}
 	if len(applicationIDs) == 0 || s.archive == nil {
