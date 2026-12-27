@@ -108,7 +108,7 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 const calledMost = 20
 
 // called are the candidates the name a question calls its one candidate by
-// may be (1.280.0): those of that whole name, else those it is a part of
+// may be (1.281.0): those of that whole name, else those it is a part of
 // ("Dana"); of several, the one on screen or in the chat alone.
 func (a assistantReader) called(ctx context.Context, tx pgx.Tx, ask assistant.ReadAsk) ([]string, error) {
 	if len(ask.Called) == 0 {

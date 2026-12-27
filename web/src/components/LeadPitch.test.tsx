@@ -71,7 +71,7 @@ const panel = async () => {
   return within(await screen.findByRole("region", { name: "Your candidates for this ad" }));
 };
 
-describe("pitching a lead's candidates to its company (1.280.0)", () => {
+describe("pitching a lead's candidates to its company (1.281.0)", () => {
   it("says of each candidate whether they can be pitched, or why not, and who pitched them", async () => {
     serve();
     renderWithClient(<JobLeads permissions={PERMS} titleId="t" />);

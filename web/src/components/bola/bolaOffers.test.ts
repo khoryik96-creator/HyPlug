@@ -69,7 +69,7 @@ describe("offerWords for a candidate's reminder", () => {
   });
 });
 
-describe("offerWords for a pitch (1.280.0)", () => {
+describe("offerWords for a pitch (1.281.0)", () => {
   it("says whom to and for which ad, and where the email is", () => {
     const a = { kind: "pitch" as const, label: "Candidate 1", candidateId: "can_dana", text: "Shah Alam · your client", job: "Senior Auditor", company: "Northwind Trading", leadId: "lead_1" };
     expect(offerWords(a, [{ label: "Candidate 1", candidateId: "can_dana", name: "Dana Lim" }]))

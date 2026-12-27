@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.281.0
+
+- Pitch your candidates to companies that are hiring: a lead's candidates now have a Pitch button. It opens an email already written, without their name, employer or pay, for you to read, change and send. New ads your people fit show on your Today list, your clients first.
+- Or ask Bola "who can I pitch", their name and "to": it names the companies with an open ad they fit and gives a Write email button for each. HyPlug never writes to a company by itself, and no AI writes the email.
+
 ## 1.279.0
 
 - Bola has a new look: light pulses inside the ball, and a trail to match follows it. Pick yours in Settings › Bola: Northern lights (the one you start with), Silk light, Liquid colour, Pearl, or Classic, the ball from before. Only yours changes, never a colleague's.

@@ -109,7 +109,7 @@ type Sources interface {
 	// the newest first.
 	CallAgain(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]JobMatches, error)
 	// LeadPitches is the companies that are hiring the user was told of, each
-	// with who can be pitched to it, still to do (1.280.0): clients first, then
+	// with who can be pitched to it, still to do (1.281.0): clients first, then
 	// the newest.
 	LeadPitches(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]LeadPitch, error)
 	// Applications names applications (missing ones are left out).

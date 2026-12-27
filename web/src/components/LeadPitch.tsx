@@ -1,4 +1,4 @@
-// Pitching one of a lead's candidates to its company (1.280.0): the email
+// Pitching one of a lead's candidates to its company (1.281.0): the email
 // HyPlug drafted (from a plain template, no AI; it never names them), to one
 // of the company's contacts in the usual email window, or copied, for
 // LinkedIn or WhatsApp. A person reads, changes and sends it; the lead then

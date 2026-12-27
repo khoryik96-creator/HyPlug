@@ -1,6 +1,6 @@
 package leads
 
-// Whom one candidate can be pitched to (1.280.0), asked of Bola ("who can I
+// Whom one candidate can be pitched to (1.281.0), asked of Bola ("who can I
 // pitch Dana to?"): the companies with an open ad they fit well, whoever
 // fits it better, and those they were pitched to lately.
 

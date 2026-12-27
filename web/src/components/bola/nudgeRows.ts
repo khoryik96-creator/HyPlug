@@ -3,7 +3,7 @@
 // today or before, and leads' follow-ups due today), possible candidates for
 // their jobs nobody has looked at yet, people HyPlug already had who are
 // worth a call again for one (1.278.0), and candidates worth pitching to a
-// company that is hiring (1.280.0).
+// company that is hiring (1.281.0).
 import type { TodayItem } from "../today/todayModel";
 
 export type Nudges = { follow: TodayItem[]; matches: TodayItem[]; again: TodayItem[]; pitch: TodayItem[] };

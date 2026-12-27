@@ -1,6 +1,6 @@
 package assistant
 
-// Bola says whom a candidate can be pitched to (1.280.0): "who can I pitch
+// Bola says whom a candidate can be pitched to (1.281.0): "who can I pitch
 // Dana to?", "which clients need someone like her?". Go gathers the
 // companies with an open ad the candidate fits (Deps.PitchTo), clients
 // first; the AI says which and why, the candidate only as their label; and

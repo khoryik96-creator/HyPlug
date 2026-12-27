@@ -33,7 +33,7 @@ type ReadAsk struct {
 	DocumentOf          string // whose CV Document is
 	Editing             string // the formatted CV of OnPage open in the CV editor ("": none, 1.268.0)
 	// Called is the name the question calls its one candidate by (CalledIn,
-	// 1.280.0), maybe a first name alone; Near who it may well be then: the
+	// 1.281.0), maybe a first name alone; Near who it may well be then: the
 	// one whose page is open, and those the chat is about.
 	Called, Near []string
 }

@@ -77,7 +77,7 @@ func (a leadPeople) ForAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad 
 	return out, found.Status == api.MeaningOutcomeStatusReading, err
 }
 
-// AdsFor: whom one candidate may be pitched to (1.280.0).
+// AdsFor: whom one candidate may be pitched to (1.281.0).
 func (a leadPeople) AdsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, ads []leads.PeopleAd) (leads.AdsFit, error) {
 	of := make([]matching.Ad, len(ads))
 	for i, ad := range ads {

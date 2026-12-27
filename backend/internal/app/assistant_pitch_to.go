@@ -1,6 +1,6 @@
 package app
 
-// Bola says whom a candidate can be pitched to (1.280.0): the companies with
+// Bola says whom a candidate can be pitched to (1.281.0): the companies with
 // an open ad they fit well and those they were pitched to lately (leads
 // module), as the user may see them, in the caller's transaction.
 

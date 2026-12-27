@@ -33,7 +33,7 @@ type chat struct {
 	questionAI *string
 	records    []RecordName          // the jobs and companies its sections name (Bola never exports, 1.241.0)
 	lessons    []Lesson              // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.244.0)
-	offers     []api.AssistantAction // what HyPlug itself offers under the answer: whom to pitch the candidate to (1.280.0)
+	offers     []api.AssistantAction // what HyPlug itself offers under the answer: whom to pitch the candidate to (1.281.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -94,7 +94,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read;
-			// nor is "find companies to pitch her to" (1.280.0).
+			// nor is "find companies to pitch her to" (1.281.0).
 			_, outright := AsksToFind(question)
 			about := aboutThem(desk.Read, question) || AsksJobsFor(question)
 			if s.deps.Finder != nil && !exporting && !beside && desk.PitchTo == nil && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0); "find the mistakes" beside the CV editor is no search either

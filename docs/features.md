@@ -1508,6 +1508,16 @@ it does the same; and whatever the words, it says of each person found whether
 they are **worth a call again** (section 3.6), why, and when anybody last was
 in touch, with up to five more of them from further down the job's best
 matches. Where they work is not said to the AI.
+Asked **whom a candidate can be pitched to** (1.281.0: "who can I pitch Dana
+to?", "which clients need someone like her?"), it reads the companies with an
+open ad in Leads that the candidate fits, clients first, at most five, and
+those they were pitched to lately, says which and why, and HyPlug puts a card
+under the answer with **Write email** for each: the lead opens with its email
+written (section 1.5). The AI writes no email and adds no company of its own.
+A first name is enough when one candidate has it; with several, or none, Bola
+asks which. Someone placed, not looking or who withdrew consent is said to be
+so. When ads or the candidate are still being read by meaning it says that,
+and to ask again in a few minutes.
 Bola **tells a recruiter when someone could fit their jobs** (1.218.0): every
 hour the worker checks each company's open and on-hold jobs (those not checked
 in the last hour, 25 a run) for new possible candidates, as each job's owner,
@@ -2954,7 +2964,20 @@ this lead** (1.188.0, for those who add jobs and change leads) opens Add job
 on Jobs filled in from the lead for checking (title, company, place, the ad's
 text as the description); adding it links the job to the lead and marks the
 lead as became a client, and the panel then shows **Job** with a link to it
-(one job per lead; see [leads.md](leads.md)). **+ Save a lead**
+(one job per lead; see [leads.md](leads.md)). **Pitch** (1.281.0), beside a
+candidate who fits the ad, opens an email to the company, already written:
+their role, the skills the ad asks for, where they live and their notice,
+never their name, employer, contact details or pay, and without AI. It goes to
+the company's HR contact; with none, Find HR, or copy the message and press
+**I sent it**. A person always reads, changes and sends it. The lead then says
+who was pitched and when, turns to contacted (a follow-up four days on), and a
+job made from it takes whom you pitched. No button, but the reason, for
+someone who works there, was on one of its jobs, was pitched there in the last
+90 days, or is placed or not looking; and when the company has that job open
+with you already, the lead links to the job. New ads your candidates fit show
+on one person's Today list as **Worth a pitch** (the client's owner, else the
+candidate's recruiter, else who saved the ad), clients first, three at a time;
+never another recruitment agency's. **+ Save a lead**
 takes the ad's text too. One ad is one lead: the same ad saved again (a
 LinkedIn job however its address is written, or any address with tracking
 parts such as `utm_source`) is refused with **Open its lead**, and a source
@@ -5360,6 +5383,7 @@ is set). The same facts never bring a done row back; something new does:
 | Follow up (a lead) | its next follow-up is due |
 | Possible match | Bola finds someone else for the job |
 | Worth a call | someone else is worth a call again for the job |
+| Worth a pitch | never: you are told of an ad once |
 | Offer ends | its Answer by day is changed |
 | New applicant | never: one applies once |
 

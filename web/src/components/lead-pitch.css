@@ -1,4 +1,4 @@
-/* Pitching a candidate to a lead's company (1.280.0): the message, in a window over the page. */
+/* Pitching a candidate to a lead's company (1.281.0): the message, in a window over the page. */
 dialog.lead-pitch { width: min(46rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
 .lead-pitch::backdrop { background: rgb(24 17 40 / 40%); }
 .lead-pitch h3, .lead-pitch > p { margin: 0; }

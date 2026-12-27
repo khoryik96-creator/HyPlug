@@ -344,7 +344,7 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	} else if n > 0 {
 		d.Logger.Info("checks for new possible candidates queued", "companies", n)
 	}
-	// The candidates of each company's fresh leads are found by themselves, so someone is told of those worth pitching (1.280.0).
+	// The candidates of each company's fresh leads are found by themselves, so someone is told of those worth pitching (1.281.0).
 	if n, err := findForFreshLeads(ctx, m); err != nil {
 		if ctx.Err() == nil {
 			d.Logger.Warn("candidates for fresh leads not all being found", "error", err, "leads", n)

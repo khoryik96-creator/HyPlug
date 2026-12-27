@@ -1,4 +1,4 @@
-// Whom a candidate can be pitched to (1.280.0): the companies HyPlug found
+// Whom a candidate can be pitched to (1.281.0): the companies HyPlug found
 // hiring someone like them, under Bola's answer. Each opens its lead with the
 // email already drafted; the recruiter reads, changes and sends it there.
 import type { Permission, Schemas } from "../../api/client";

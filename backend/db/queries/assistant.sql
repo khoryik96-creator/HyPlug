@@ -1,6 +1,6 @@
 -- Queries owned by the assistant module. Run inside a tenant-scoped transaction.
 
--- actions: what HyPlug itself offers with the answer (whom to pitch, 1.280.0).
+-- actions: what HyPlug itself offers with the answer (whom to pitch, 1.281.0).
 -- name: InsertAnswer :one
 INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai, actions)
 VALUES (app_current_tenant(), app_current_user(), @subject_type, @subject_id, @kind, sqlc.narg(question), @used_cv, sqlc.narg(read), @people::text[],

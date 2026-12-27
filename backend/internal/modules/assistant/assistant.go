@@ -99,7 +99,7 @@ type Deps struct {
 	JobsFor interface {
 		JobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (JobsFor, error)
 	}
-	// PitchTo reads whom a candidate can be pitched to (1.280.0): the
+	// PitchTo reads whom a candidate can be pitched to (1.281.0): the
 	// companies with an open ad they fit, clients first, and those they were
 	// pitched to lately, as the user may see them; Off says in words why not
 	// (they may not pitch, consent withdrawn). Nil: Bola says none.
