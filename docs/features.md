@@ -1480,6 +1480,12 @@ still reading a new job by meaning, Bola says the list has word matches only so
 far and to ask again in a minute. An answer built from candidates found is
 hidden, as one from a CV is, from someone who no longer may read CVs. Bola does not search LinkedIn
 Recruiter or Sales Navigator (their terms forbid automated searching).
+Asked who to call again, who is ready to move, for old, past or previous
+candidates, or who to reconnect with or revive, for a job it names (1.278.0),
+it does the same; and whatever the words, it says of each person found whether
+they are **worth a call again** (section 3.6), why, and when anybody last was
+in touch, with up to five more of them from further down the job's best
+matches. Where they work is not said to the AI.
 Bola **tells a recruiter when someone could fit their jobs** (1.218.0): every
 hour the worker checks each company's open and on-hold jobs (those not checked
 in the last hour, 25 a run) for new possible candidates, as each job's owner,
@@ -1496,6 +1502,15 @@ Acquisition Lead · Bluewater Logistics", the first three named, **See them**
 opens the job) for 7 days, leaving out anyone since put on the job, marked not
 for it or who withdrew consent; **Done** hides it until someone new is found.
 Bola reads the row like the rest of the Today list, each person as "Candidate n".
+Of the people there all along, the same hourly check tells who is **worth a
+call again** (1.278.0, section 3.6), for open jobs only: one **Worth a call**
+row per job ("3 people worth a call again for Talent Acquisition Lead ·
+Bluewater Logistics", **See them** opens the job on them), after the possible
+matches. Each person is told of once for a job, for 14 days, ten a job at a
+time and three jobs at a time (the next once one is done or put off), so an
+archive of 80,000 people brings a few a week, not hundreds a day. Someone
+contacted since, moved on a job, put on this one, marked not for it or not
+looking leaves the row by themselves.
 Bola **opens records** (1.219.0): "open Dana Lim", "go to Northwind Trading",
 "take me to Arif Rahman's profile", "buka the Senior Auditor job" (typed or
 spoken) are read in the browser and searched as **/find** does, without the
@@ -1804,7 +1819,8 @@ task's day, never its words.
 
 Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
 follow-up due (a task due today or before, or a lead's follow-up due today) or
-a job with possible candidates nobody has looked at, the ball gets a red dot
+a job with possible candidates nobody has looked at, or people worth a call
+again (1.278.0), the ball gets a red dot
 and a small note under it says what ("2 follow-ups due · possible candidates
 for 1 job"), with **Show** to open the chat; the note goes by itself after 15
 seconds, or with ✕. The chat ends with **Needs you now**: those rows (at most
@@ -2095,6 +2111,29 @@ for each of their jobs, with **Score fit** / **Score again**.
   pairs of 100 of the long ones, other kinds of jobs and people, in the AI's
   order (76 without the lists): with them, what a company's AI scores taught
   holds for a kind of job it has not had before.
+- **Worth a call again** (1.278.0, `again.go`, no AI use): old candidates for a
+  new job. A tab of a job's Possible candidates, after the others, with the
+  people the company knows already (those brought in from JobAdder too) who fit
+  the job and may be ready to move: **in the same role for 2 years or more**
+  (by the dates of their work history; a year alone counts from its December)
+  **or marked Looking out**, and **nobody in touch for 6 months**: no note,
+  call, meeting or email, no new CV, and not added, put or moved on a job.
+  Fitting is as for the match alerts: strong or good by meaning, or a strong
+  fit by the AI scope check, level and job function considered. The job's 150
+  best matches are looked through: those on the usual list are marked there,
+  and up to ten from further down show in this tab only (`callAgain`), so the
+  usual list stays as it is. Each row says why: where they work and since
+  when, the last contact (or "no contact recorded") and the month their CV is
+  from, as an old CV may be out of date: when the profile's employer and the
+  work history's differ, since when is not known, and only Looking out counts.
+  Never someone Placed or Not looking, working for the job's client or still
+  where the agency placed them (JobAdder's placements), turned down by the
+  client before, or who withdrew consent. The day an import made somebody is
+  no contact (for those who may not open the JobAdder archive it counts as the
+  day they were added). It takes notes:read and emails:read too: without them
+  nobody is said to be worth a call, as they could not tell who was called.
+  The owner of an open job is told on their Today list and by Bola (section
+  3.5).
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with
@@ -5284,6 +5323,7 @@ is set). The same facts never bring a done row back; something new does:
 | A task | it is opened again (Undo, its own page) |
 | Follow up (a lead) | its next follow-up is due |
 | Possible match | Bola finds someone else for the job |
+| Worth a call | someone else is worth a call again for the job |
 | Offer ends | its Answer by day is changed |
 | New applicant | never: one applies once |
 

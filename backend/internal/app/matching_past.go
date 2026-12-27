@@ -22,7 +22,7 @@ type matchingPast struct{ m *Modules }
 // emails, or someone called yesterday would count as never called.
 func (a matchingPast) Of(ctx context.Context, tx pgx.Tx, client string, ids []string) (map[string]matching.Past, error) {
 	if len(ids) == 0 {
-		return nil, nil
+		return map[string]matching.Past{}, nil
 	}
 	now, err := a.m.Candidates.NowOf(ctx, tx, ids)
 	if err != nil {

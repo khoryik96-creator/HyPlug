@@ -21,7 +21,7 @@ func (m *Module) LastSentTo(ctx context.Context, tx pgx.Tx, addresses map[string
 		}
 	}
 	if len(ids) == 0 {
-		return nil, nil
+		return map[string]time.Time{}, nil
 	}
 	rows, err := store.New(tx).LastEmailedCandidates(ctx, store.LastEmailedCandidatesParams{CandidateIds: ids, Addresses: theirs})
 	out := make(map[string]time.Time, len(rows))

@@ -190,7 +190,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
                 ))
                 : rows.map((s) => (
                   <PossibleRow key={s.candidateId} s={s} showLevel={showLevel} busy={busy}
-                    canAdd={canAdd} canMark={canMark}
+                    canAdd={canAdd} canMark={canMark} inAgain={tab === "again"}
                     onAdd={() => { add.mutate(s.candidateId); }}
                     onNotForThis={(reason) => { dismiss.mutate({ candidateId: s.candidateId, reason }); }} />
                 ))}

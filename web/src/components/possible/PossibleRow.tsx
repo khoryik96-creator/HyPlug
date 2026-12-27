@@ -65,8 +65,8 @@ function NotForThisForm({ name, busy, onSave, onCancel }: {
   );
 }
 
-export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotForThis }: {
-  s: Suggestion; showLevel: boolean; canAdd: boolean; canMark: boolean; busy: boolean;
+export function PossibleRow({ s, showLevel, inAgain = false, canAdd, canMark, busy, onAdd, onNotForThis }: {
+  s: Suggestion; showLevel: boolean; inAgain?: boolean; canAdd: boolean; canMark: boolean; busy: boolean;
   onAdd: () => void; onNotForThis: (reason: string) => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -102,7 +102,7 @@ export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotF
             {s.snippet && !s.why?.passage && <p className="suggestion-snippet"><Highlighted text={tidySnippet(s.snippet)} /></p>}
           </>
         )}
-        {s.again && <p className="pc-again"><span className="pc-again-tag">Worth a call again</span> {callAgainWords(s.again)}</p>}
+        {s.again && <p className="pc-again">{!inAgain && <><span className="pc-again-tag">Worth a call again</span> </>}{callAgainWords(s.again)}</p>}
         {t && (
           <span className="pc-turned-down">
             Rejected by this client for {t.jobTitle} · {monthYear(t.at)}{t.note && <> (“{t.note}”)</>}

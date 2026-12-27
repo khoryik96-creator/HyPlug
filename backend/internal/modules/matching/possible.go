@@ -290,7 +290,7 @@ func (l rankedList) suggestion(j Job, id string, r *ScopeResult) Suggestion {
 // turnedDown is when this job's client last turned each of these down (never: left out).
 func (s *Service) turnedDown(ctx context.Context, tx pgx.Tx, j Job, ids []string) (map[string]ClientRejection, error) {
 	if s.deps.Clients == nil || j.CompanyID == "" || len(ids) == 0 {
-		return nil, nil
+		return map[string]ClientRejection{}, nil
 	}
 	return s.deps.Clients.TurnedDown(ctx, tx, j.CompanyID, ids)
 }
