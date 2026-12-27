@@ -18,7 +18,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -216,15 +215,7 @@ func cvsThere(ctx context.Context, q *store.Queries, candidateID string) (has []
 		if d.Meta != nil {
 			cv.at = FileDate(json.RawMessage(*d.Meta))
 		}
-		i := slices.IndexFunc(has, func(c datedCV) bool { return c.id == cv.id })
-		if i < 0 {
-			has = append(has, cv)
-			continue
-		}
-		has[i].made = has[i].made || cv.made
-		if cv.newest().After(has[i].newest()) {
-			has[i].at = cv.at
-		}
+		has = alsoThere(has, cv)
 	}
 	return has, err
 }

@@ -236,7 +236,7 @@ func NewModules(d Deps) *Modules {
 	// Imported CVs fill their candidates in; every CV read suggests a work authorization.
 	// Last: search by meaning reads the candidate as the CV left them.
 	m.Documents.WhenReadDone(m.Intake.ReadDone, notForDuplicate(m, workAuthFromCV{m.Documents, m.Candidates}.ReadDone),
-		notForDuplicate(m, profileFromNewestCV{m}.ReadDone), m.Meaning.ReadDone)
+		profileFromNewestCV{m}.ReadDone, m.Meaning.ReadDone)
 	m.Documents.WhenCVBinned(m.Meaning.CVBinned)
 	m.Market = market.New(d.Pool, market.Deps{
 		Jobs: marketJobs{m.Jobs}, Candidates: marketCandidates{m.Candidates}, Insights: marketInsights{m.Assistant},

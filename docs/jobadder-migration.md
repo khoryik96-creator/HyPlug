@@ -142,12 +142,13 @@ is caught up by the next. Each candidate is a transaction of their own that
 waits for a merge of them (bringing in another record of theirs waits for it
 likewise), and one that fails keeps only theirs for the next import. Notes are copied as Bring into HyPlug copies them, by whoever brought
 the person in (the audit log says the import, `jobadder.brought_more`); a note
-about two records of one candidate once. A new CV takes its place by its date
-in JobAdder, in front of those the archive made that are older there (before
-1.262.0 these were dated the day they were brought in) and never of one that is
-newer there: a file attached in JobAdder again counts by its last date, and so
-does one a person uploaded here that JobAdder has too (1.280.1). Those keep
-their own place here, so one already behind an older CV holds no new one back. On a full profile (four CVs of their own, or eight files) it
+about two records of one candidate once. A new CV goes in front of
+the first of theirs that it is newer than (`PlaceArchivedDocument`): by
+JobAdder's dates for those the archive made (before 1.262.0 these were dated
+the day they were brought in), and by the date here for the rest. One that is
+newer in JobAdder stays in front of it: a file attached there again counts by
+its last date, and so does one a person uploaded here that JobAdder has too
+(1.280.1). On a full profile (four CVs of their own, or eight files) it
 takes the place of the oldest of them, which goes to the Bin and stays on the
 JobAdder page (`replaced_document` says which); never of one a person added, also when JobAdder has the same
 file (`made_document` tells them apart), nor the main CV. When there is
@@ -159,7 +160,9 @@ merge can be undone, such a CV changes nothing on the kept one's profile by
 itself (`GivenForDuplicate`: the undo could not take that back); after the undo
 it is read again, for the duplicate, and once the merge can no longer be undone,
 for whoever has it then (`follow_undo.go`). Any CV read while its candidate is
-in the Bin is read again once they are back (1.280.1). The kept one's own newest CV counts
+in the Bin is read again once they are back (1.280.1). What each reading became
+for the profile is kept with it (`document_reading.profile_use`), so one that
+counted already is not read again: that would undo what a person corrected. The kept one's own newest CV counts
 beside it meanwhile. What only counted as the kept one's because the duplicate
 had it already comes for them with the next import after an undo. A CV of either's that went to the Bin to make room comes
 back with the undo where there is room, unless someone put it there. A file

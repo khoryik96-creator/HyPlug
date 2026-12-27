@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -144,32 +143,45 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, id
 
 // ReadAgain has some CVs read already read again (nothing paid), in the
 // caller's transaction: what they say counts now for whose they are, and did
-// not before. One deleted or in the Bin is passed over.
+// not before. One that did, or that is deleted or in the Bin, is passed over.
 func (m *Module) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
 	return m.service.readAgain(ctx, tx, tenantID, ids)
 }
 
 // ReadMissed has a candidate's CVs that were read while they were in the Bin
-// (since) read again (nothing paid), in the transaction that takes them out,
-// before it does: nobody's profile was there to bring up to date. All are
-// locked first, in the order a reading takes its locks (its CV, then the
-// candidate): one being saved ends before, and one saved after finds them back.
-func (m *Module) ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, since time.Time) error {
+// read again (nothing paid), in the transaction that takes them out, before it
+// does: their profile was not there to bring up to date. All are locked first,
+// in the order a reading takes its locks (its CV, then the candidate): one
+// being saved ends before, and one saved after finds them back.
+func (m *Module) ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error {
 	q := store.New(tx)
 	if err := q.LockOwnCVs(ctx, candidateID); err != nil {
 		return err
 	}
-	ids, err := q.CVsReadSince(ctx, store.CVsReadSinceParams{CandidateID: candidateID, Since: since.Add(-savingTime)})
+	ids, err := q.CVsReadHidden(ctx, candidateID)
 	if err != nil {
 		return err
 	}
 	return m.service.readAgain(ctx, tx, tenantID, ids)
 }
 
-// savingTime is longer than saving a reading takes: both times are when their
-// transaction began, so one saved as its candidate went to the Bin may bear a
-// time before it. Read once more for nothing, a CV changes nothing.
-const savingTime = 10 * time.Minute
+// What a CV's reading became for its candidate's profile (00372).
+const (
+	UseCounted = "counted" // the profile was brought up to date from it
+	UseOlder   = "older"   // it was not their newest
+	UseHeld    = "held"    // it came for someone merged into them
+	UseHidden  = "hidden"  // they were in the Bin
+)
+
+// SetReadingUse says what the reading of a CV just saved became for its
+// candidate's profile ("": not known), in the caller's transaction.
+func (m *Module) SetReadingUse(ctx context.Context, tx pgx.Tx, documentID, use string) error {
+	p := store.SetReadingUseParams{DocumentID: documentID}
+	if use != "" {
+		p.ProfileUse = &use
+	}
+	return store.New(tx).SetReadingUse(ctx, p)
+}
 
 func (s *Service) readAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
 	q := store.New(tx)
@@ -191,6 +203,11 @@ func (s *Service) readAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids
 			return err
 		} else if active {
 			continue // not saved yet: it ends for whose it is then
+		}
+		if r, err := q.GetReading(ctx, id); err != nil && !database.IsNoRows(err) {
+			return err
+		} else if err == nil && r.ProfileUse != nil && *r.ProfileUse == UseCounted {
+			continue // again, it would undo what a person corrected since
 		}
 		row.ReadFree = true
 		if err := s.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal); err != nil {

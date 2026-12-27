@@ -318,6 +318,8 @@ func TestAnUndoneMergeWaitsForAReadingBeingSaved(t *testing.T) {
 	require.NoError(t, err)
 	_, err = saving.Exec(ctx, `DELETE FROM job WHERE id::text = $1`, job)
 	require.NoError(t, err)
+	_, err = saving.Exec(ctx, `UPDATE document_reading SET profile_use = 'older' WHERE document_id = $1`, doc)
+	require.NoError(t, err)
 
 	done := make(chan *response, 1)
 	go func() { done <- a.undoMerge(owner, id) }()
@@ -331,4 +333,31 @@ func TestAnUndoneMergeWaitsForAReadingBeingSaved(t *testing.T) {
 	res := <-done
 	require.Less(t, res.Status, 300, "%s", res.Body)
 	a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+}
+
+// A CV that counted for the kept one's profile already is not read again when
+// a merge is undone: that would undo what a person corrected since.
+func TestAnUndoneMergeLeavesACVThatCountedAlone(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+	id := a.mergeAway(owner, kept, dup)
+	resume(e, "1", "10", "Dana 2025.pdf", "Resume", "2025-03-01")
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 2}, a.later(tenant.ID, e))
+	own, theirs := cvNamed(t, kept, "Dana 2025.pdf"), cvNamed(t, kept, "Arif 2025.pdf")
+	a.readSaying(t, own, "Finance Manager", "XYZ Berhad", "2025-02")
+	a.readSaying(t, theirs, "Accountant", "ABC Berhad", "2020-01")
+	require.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
+
+	a.undone(owner, id)
+	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM job WHERE kind = $1 AND status = 'pending' AND payload->>'documentId' = $2`, string(api.JobKindDocumentParseCv), own))
+	a.readAgainSaying(t, theirs, "Accountant", "ABC Berhad", "2020-01")
+	assert.Equal(t, "Accountant", given(getCandidate(t, a, owner, dup).CurrentTitle))
 }

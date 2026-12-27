@@ -1213,6 +1213,7 @@ type DocumentReading struct {
 	AiAnswers     []byte
 	UpdatedAt     time.Time
 	AiChecksSaved int16
+	ProfileUse    *string
 }
 
 type DocumentRecheck struct {

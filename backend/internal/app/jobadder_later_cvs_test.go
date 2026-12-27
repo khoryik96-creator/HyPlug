@@ -122,12 +122,12 @@ func TestACVTheTeamImportedGivesItsPlaceToNone(t *testing.T) {
 	assert.Empty(t, inBinNow(t, candidate))
 }
 
-// uploadedIn has the team upload cv.pdf (resume's file 10) for someone, that long ago.
-func uploadedIn(t *testing.T, a *testApp, owner, candidate, day string) {
+// uploadedIn has the team upload a file (resume's, by its id) for someone, that long ago.
+func uploadedIn(t *testing.T, a *testApp, owner, candidate, id, name, day string) {
 	t.Helper()
-	res := a.upload("/v1/candidates/"+candidate+"/documents", owner, "original", "cv.pdf", pdfWith("10"))
+	res := a.upload("/v1/candidates/"+candidate+"/documents", owner, "original", name, pdfWith(id))
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
-	adminText(t, `UPDATE document SET id = new_id_at('doc', $2::timestamptz), created_at = $2::timestamptz WHERE candidate_id = $1 RETURNING id`, candidate, day)
+	adminText(t, `UPDATE document SET id = new_id_at('doc', $2::timestamptz), created_at = $2::timestamptz WHERE id = $1 RETURNING id`, cvNamed(t, candidate, name), day)
 }
 
 // A file the team uploaded long ago that JobAdder has now too is not new: it
@@ -142,7 +142,7 @@ func TestAnOlderCVFromJobAdderStaysBehindAFileTheTeamHad(t *testing.T) {
 	_, err := a.importJobAdder(tenant.ID, e, false)
 	require.NoError(t, err)
 	candidate := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
-	uploadedIn(t, a, owner, candidate, "2024-01-10")
+	uploadedIn(t, a, owner, candidate, "10", "cv.pdf", "2024-01-10")
 
 	resume(e, "1", "10", "cv.pdf", "Resume", "2026-11-01") // the team's own file, attached in JobAdder
 	resume(e, "1", "11", "Dana June.pdf", "Resume", "2026-06-01")
@@ -165,7 +165,7 @@ func TestBringingSomeoneInKeepsTheFileTheTeamHadInFront(t *testing.T) {
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
 	owner := tenant.Users[api.RoleOwner].Token
 	candidate := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim", "email": "dana.lim@example.test"}).Id
-	uploadedIn(t, a, owner, candidate, "2024-01-10")
+	uploadedIn(t, a, owner, candidate, "10", "cv.pdf", "2024-01-10")
 	e := people(dana)
 	resume(e, "1", "10", "cv.pdf", "Resume", "2026-11-01")
 	resume(e, "1", "11", "Dana June.pdf", "Resume", "2026-06-01")
@@ -202,6 +202,46 @@ func TestANewCVIsNotPutBehindOneAttachedAgain(t *testing.T) {
 	resume(e, "1", "21", "Dana 2021.pdf", "Resume", "2021-05-01")
 	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
 	assert.Equal(t, "Dana 2021.pdf, Dana 2020.pdf, Dana again.pdf", cvsOf(t, a, owner, candidate))
+}
+
+// A new CV is in front of the first of theirs that it is newer than: one of
+// the team's that is newer in JobAdder, but itself behind an older one here,
+// holds it back no more than that one's date does.
+func TestANewCVFromJobAdderIsInFrontOfTheFirstItIsNewerThan(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	candidate := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	uploadedIn(t, a, owner, candidate, "10", "again.pdf", "2015-01-10")
+	uploadedIn(t, a, owner, candidate, "11", "team 2018.pdf", "2018-01-10")
+
+	resume(e, "1", "10", "again.pdf", "Resume", "2026-11-01")
+	resume(e, "1", "11", "team 2018.pdf", "Resume", "2018-01-10")
+	resume(e, "1", "12", "Dana June.pdf", "Resume", "2026-06-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Dana June.pdf, team 2018.pdf, again.pdf", cvsOf(t, a, owner, candidate))
+}
+
+// Brought in, a file of no type in JobAdder that is newer than the one they
+// had already, a résumé there, is their newest CV all the same.
+func TestBringingSomeoneInPutsANewerFileOfNoTypeInFront(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	candidate := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim", "email": "dana.lim@example.test"}).Id
+	uploadedIn(t, a, owner, candidate, "10", "cv.pdf", "2019-01-10")
+	e := people(dana)
+	resume(e, "1", "10", "cv.pdf", "Resume", "2019-01-10")
+	e.CandidateFile("1", "11", "Dana 2026.pdf", "application/pdf", pdfWith("11"), `{"attachmentId":11,"fileName":"Dana 2026.pdf","dateCreated":"2026-06-01T00:00:00Z"}`)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	require.Equal(t, candidate, a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId)
+	assert.Equal(t, "Dana 2026.pdf, cv.pdf", cvsOf(t, a, owner, candidate))
 }
 
 // A CV attached in JobAdder again is as new as the last time: an older one

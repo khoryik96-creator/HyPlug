@@ -36,20 +36,20 @@ type Imported struct {
 	Waited     bool
 	Place      *Place // one of an archive's; nil: added now
 	// Over are the candidate's CVs from the same archive that are older than
-	// this one there, the oldest first: it comes in front of them all, and with
-	// Replace, on a full profile, in the place of the oldest (makeRoom). Under
-	// are their CVs newer there, also one uploaded here that the archive has
-	// too: it comes behind them (PlaceArchivedDocument).
+	// this one there, the oldest first, and Under their CVs newer there, also
+	// one uploaded here that the archive has too: it comes in front of the
+	// first, and behind the others (Place). Replace: on a full profile it takes
+	// the place of the oldest of Over (makeRoom).
 	Over, Under []string
 	Replace     bool
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
-// has there (At; nil: behind them all), in front of those that are older there
-// (Imported.Over: before 1.262.0 an archive's CVs were dated the day they were
-// brought in), and behind those newer there (Imported.Under). Their newest CV
-// is what search, the AI and the page open, so an old one brought in never
-// passes for it.
+// has there (At; nil: behind them all), in front of the first of theirs that it
+// is newer than: there, for those the archive has too (Imported.Over, Under:
+// before 1.262.0 an archive's CVs were dated the day they were brought in), and
+// by their date here for the rest. Their newest CV is what search, the AI and
+// the page open, so an old one brought in never passes for it.
 type Place struct{ At *time.Time }
 
 // newID is a new document's id and when it counts as added (nil: now).

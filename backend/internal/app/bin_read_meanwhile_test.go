@@ -27,32 +27,34 @@ func (a *testApp) intoBin(token, candidateID string) (back func()) {
 }
 
 // A CV read while its candidate was in the Bin brings their profile up to date
-// once they are back: it is read again. One read before is not.
+// once they are back: it is read again. One read before is not: that would undo
+// what a person corrected since.
 func TestACVReadWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
 	owner := tenant.Users[api.RoleOwner].Token
 	id := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim"}).Id
-	for _, name := range []string{"before.pdf", "meanwhile.pdf"} {
+	uploaded := func(name string) string {
 		require.Equal(t, http.StatusCreated, a.upload("/v1/candidates/"+id+"/documents", owner, "original", name, pdfWith(name)).Status)
+		return cvNamed(t, id, name)
 	}
-	before, meanwhile := cvNamed(t, id, "before.pdf"), cvNamed(t, id, "meanwhile.pdf")
+	before := uploaded("before.pdf")
 	a.readSaying(t, before, "Accountant", "ABC Berhad", "2020-01")
-	adminText(t, `UPDATE document_reading SET updated_at = updated_at - interval '1 hour' WHERE document_id = $1 RETURNING document_id`, before)
+	meanwhile := uploaded("meanwhile.pdf")
 
+	require.Equal(t, "Accountant", given(getCandidate(t, a, owner, id).CurrentTitle))
 	back := a.intoBin(owner, id)
 	a.readSaying(t, meanwhile, "Finance Manager", "XYZ Berhad", "2025-02")
 	back()
-	assert.Empty(t, given(getCandidate(t, a, owner, id).CurrentTitle))
+	assert.Equal(t, "Accountant", given(getCandidate(t, a, owner, id).CurrentTitle))
 	assert.Equal(t, "0", adminText(t, `SELECT count(*) FROM job WHERE kind = 'document.parse_cv' AND status = 'pending' AND payload->>'documentId' = $1`, before))
 	a.readAgainSaying(t, meanwhile, "Finance Manager", "XYZ Berhad", "2025-02")
 	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, id).CurrentTitle))
 }
 
 // A reading that is being saved as its candidate comes back out of the Bin
-// found nobody there: the restore waits for it, and has the CV read again. It
-// began before they went there, and says so.
+// found nobody there: the restore waits for it, and has the CV read again.
 func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -63,7 +65,6 @@ func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {
 	require.Equal(t, http.StatusCreated, a.upload("/v1/candidates/"+id+"/documents", owner, "original", "cv.pdf", pdfWith("cv")).Status)
 	doc := cvNamed(t, id, "cv.pdf")
 	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
-	adminText(t, `UPDATE document_reading SET updated_at = updated_at - interval '1 hour' WHERE document_id = $1 RETURNING document_id`, doc)
 
 	saving, err := testutil.Current.Admin.Begin(ctx)
 	require.NoError(t, err)
@@ -71,7 +72,7 @@ func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {
 	_, err = saving.Exec(ctx, `SELECT 1 FROM document WHERE id = $1 FOR UPDATE`, doc)
 	require.NoError(t, err)
 	back := a.intoBin(owner, id)
-	_, err = saving.Exec(ctx, `UPDATE document_reading SET updated_at = now() WHERE document_id = $1`, doc)
+	_, err = saving.Exec(ctx, `UPDATE document_reading SET profile_use = 'hidden' WHERE document_id = $1`, doc)
 	require.NoError(t, err)
 
 	done := make(chan struct{})

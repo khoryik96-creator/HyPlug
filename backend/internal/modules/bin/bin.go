@@ -18,7 +18,6 @@ package bin
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -103,8 +102,8 @@ type Files interface {
 	BinActiveDocument(ctx context.Context, tx pgx.Tx, id string) error
 	RestoreDocument(ctx context.Context, tx pgx.Tx, id string) error
 	// ReadMissed has the CVs of a candidate about to come back read again that
-	// were read while they were in the Bin (since): their profile knew nothing of it.
-	ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, since time.Time) error
+	// were read while they were in the Bin: their profile knew nothing of it.
+	ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error
 	PurgeDocument(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 	PurgeCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error)
 	DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) error

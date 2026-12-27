@@ -165,10 +165,10 @@ type CVIn struct {
 	// it: it is read with people's own work, not after the rest of the import.
 	Waited bool
 	// Over are the CVs the archive made for them that are older than this one
-	// in JobAdder, the oldest first: it comes in front of them. Replace: it came
-	// after they were brought in, and on a full profile the oldest of those goes
-	// to the Bin for it (none: it is left out). Under are their CVs newer there,
-	// and those that came just before it: it comes behind them.
+	// in JobAdder, the oldest first, and Under their CVs newer there, and those
+	// that came just before it: it comes in front of the first, and behind the
+	// others. Replace: it came after they were brought in, and on a full profile
+	// the oldest of Over goes to the Bin for it (none: it is left out).
 	Over, Under []string
 	Replace     bool
 }
