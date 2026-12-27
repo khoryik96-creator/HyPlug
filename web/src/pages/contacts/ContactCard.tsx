@@ -57,7 +57,7 @@ export function ContactCard({ contact: c, facts, permissions, onEmail, writing }
       {permissions.includes("jobs:read") && (
         <div className="cvs-left">
           <OpenJobs title={`Open jobs at ${c.companyName}`} companyId={c.companyId} permissions={permissions} none="None now." />
-          <CouldSend companyId={c.companyId} permissions={permissions} />
+          {!left && <CouldSend companyId={c.companyId} permissions={permissions} />}
         </div>
       )}
     </>

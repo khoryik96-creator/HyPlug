@@ -41,7 +41,7 @@ export function ContactsBeside({ found, kept, permissions, head, chosenBar, empt
   return (
     <Beside kind="contact" found={found} of={of} kept={kept} words={WORDS} permissions={permissions} head={head} chosenBar={chosenBar} shown={shown}
       className={permissions.includes("jobs:read") ? "record" : "record only-side"}
-      after={found.items.length === 0 && !found.waiting && <p className="cvs-nobody">{empty}</p>}
+      after={found.items.length === 0 && !found.waiting && !found.failed && <p className="cvs-nobody">{empty}</p>}
       list={({ items, ...rest }) => <ContactRows {...rest} items={items} kept={kept} chosen={chosen} onChoose={onChoose} />}
       card={(c, { among }) => <Open key={c.id} c={c} among={among} permissions={permissions} onEmail={onEmail && (() => { onEmail(c); })} writing={writing} />}
       side={(c, { mayClose, among }) => (

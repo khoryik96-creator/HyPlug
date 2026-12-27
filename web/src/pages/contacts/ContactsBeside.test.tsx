@@ -94,6 +94,29 @@ describe("a contact beside the list", () => {
     expect(writes.mock.calls.map((c) => c[0] as string).filter((p) => p.startsWith("/v1/matches")), "no check is started").toEqual([]);
   });
 
+  it("offers nobody to send to someone who has left", async () => {
+    const { asked } = serveRecords(world({ contacts: [{ ...mei, status: "left" }], suggestions: { jo_1: [suggested("cand_1", "Dana Lim", "strong", 80)] } }));
+    open();
+    await within(await card("Mei Tan")).findByText("Senior Accountant");
+    await new Promise((done) => { setTimeout(done, 900); });
+    expect(asked("/v1/matches/suggestions")).toEqual([]);
+    expect(screen.queryByRole("heading", { name: "Candidates you could send them" })).toBeNull();
+  });
+
+  it("finds an old job still open behind a hundred that are over", async () => {
+    const over = Array.from({ length: 100 }, (_, i) => jobOf(`jo_9${String(i)}`, `Clerk ${String(i)}`, { status: "filled" }));
+    serveRecords(world({ jobs: [...over, jobOf("jo_1", "Senior Accountant")] }));
+    open();
+    expect(await within(await card("Mei Tan")).findByText("Senior Accountant")).toBeTruthy();
+  });
+
+  it("does not say there are none when they could not be read", async () => {
+    serveRecords(world({ fails: "/v1/contacts" }));
+    open();
+    expect(await screen.findByText(/Something went wrong/)).toBeTruthy();
+    expect(screen.queryByText(/No contacts yet|list is empty|Nobody/)).toBeNull();
+  });
+
   it("shows what was said last, and a note written there is saved on the contact", async () => {
     const at = ago(3);
     const { sent } = serveRecords(world({ last: [{ id: "cont_1", at, how: "bd_call" }], notes: [noteOn("cont_1", "Hiring two accountants in January", { createdAt: at, subjectType: "contact", kind: "bd_call" })] }));

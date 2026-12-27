@@ -170,7 +170,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
       {reach.dialog}
       {(beside || kept.unsaved) && (
         <ContactsBeside kept={kept} shown={beside} permissions={permissions} empty={empty}
-          found={{ key: JSON.stringify([typed, filters, folder, owners, sorting.sort]), items, waiting: !contacts && !list.error, hasMore: list.hasNextPage, loadingMore: list.isFetchingNextPage, nextOf: () => { void list.fetchNextPage(); } }}
+          found={{ key: JSON.stringify([typed, filters, folder, owners, sorting.sort]), items, waiting: !contacts && !list.error, failed: list.isError, hasMore: list.hasNextPage, loadingMore: list.isFetchingNextPage, nextOf: () => { void list.fetchNextPage(); } }}
           chosen={pick.ids} onChoose={choose && ((c, on) => { choose([c], on); })}
           onEmail={canEmail ? (c) => { setWriting({ to: [contactPerson(c).person], chosen: false }); } : undefined} writing={writing !== null}
           chosenBar={canPick && !writing && pick.picked.size > 0 ? (

@@ -3,7 +3,7 @@
 import { vi } from "vitest";
 
 import { api, type ActivityEntry, type CompanySummary, type ContactSummary, type JobOrderSummary, type Note, type Permission, type Schemas } from "../../../api/client";
-import { ok, testFieldSettings, testMe } from "../../../test-utils";
+import { failure, ok, testFieldSettings, testMe } from "../../../test-utils";
 
 /** What a recruiter may do on these pages. */
 export const MAY: Permission[] = [
@@ -41,15 +41,17 @@ export interface Records {
   /** Who could suit a job, by job. */
   suggestions: Record<string, ReturnType<typeof suggested>[]>;
   permissions: Permission[];
+  /** An address that cannot be read. */
+  fails: string;
 }
 
-export function serveRecords({ contacts = [], companies = [], jobs = [], stages = {}, notes = [], changes = [], last = [], facts = [], suggestions = {}, permissions = MAY }: Partial<Records> = {}) {
+export function serveRecords({ contacts = [], companies = [], jobs = [], stages = {}, notes = [], changes = [], last = [], facts = [], suggestions = {}, permissions = MAY, fails }: Partial<Records> = {}) {
   const answer = (path: string, { path: at = {}, query = {} }: { path?: Record<string, string>; query?: Record<string, unknown> }): unknown => {
     switch (path) {
       case "/v1/contacts": return { items: contacts.filter((c) => !query["companyId"] || c.companyId === query["companyId"]), nextCursor: null };
       case "/v1/companies": return { items: companies, nextCursor: null };
       case "/v1/companies/{companyId}": return companies.find((c) => c.id === at["companyId"]);
-      case "/v1/jobs": return { items: jobs.filter((j) => j.companyId === query["companyId"]), nextCursor: null };
+      case "/v1/jobs": return { items: jobs.filter((j) => j.companyId === query["companyId"] && (!query["status"] || j.status === query["status"])).slice(0, Number(query["limit"])), nextCursor: null };
       case "/v1/pipeline/jobs": return { items: (query["jobId"] as string[]).map((jobId) => ({ jobId, stageCounts: { ...NOBODY, ...stages[jobId] }, waitingCounts: NOBODY, waiting: 0, lastMovedAt: null })) };
       case "/v1/matches/suggestions": return { items: suggestions[query["jobId"] as string] ?? [], dismissed: [], needsText: false, scopeCheck: { checked: 1, waiting: 0, failed: 0 } };
       case "/v1/notes": return { items: notes.filter((n) => n.subjectId === query["subjectId"]), hiddenSensitive: 0 };
@@ -59,7 +61,7 @@ export function serveRecords({ contacts = [], companies = [], jobs = [], stages 
       default: return { items: [], fields: [] };
     }
   };
-  const reads = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: object }) => Promise.resolve(ok(answer(path, init?.params ?? {})))) as never);
+  const reads = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: object }) => Promise.resolve(path === fails ? failure("INTERNAL", "Something went wrong.", undefined, 500) : ok(answer(path, init?.params ?? {})))) as never);
   const writes = vi.spyOn(api, "POST").mockImplementation(((path: string, init?: { body?: { ids?: string[] } }) => {
     const asked = init?.body?.ids ?? [];
     return Promise.resolve(ok(path === "/v1/notes/last-contacts" ? { items: last.filter((x) => asked.includes(x.id)) }

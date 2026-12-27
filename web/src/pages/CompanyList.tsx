@@ -175,7 +175,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
       {reach.dialog}
       {(beside || kept.unsaved) && (
         <CompaniesBeside kept={kept} shown={beside} permissions={permissions} empty={empty}
-          found={{ key: JSON.stringify([typed, filters, folder, owners, sorting.sort]), items: listed, waiting: !items && !list.error, hasMore: list.hasNextPage, loadingMore: list.isFetchingNextPage, nextOf: () => { void list.fetchNextPage(); } }}
+          found={{ key: JSON.stringify([typed, filters, folder, owners, sorting.sort]), items: listed, waiting: !items && !list.error, failed: list.isError, hasMore: list.hasNextPage, loadingMore: list.isFetchingNextPage, nextOf: () => { void list.fetchNextPage(); } }}
           chosen={chosen} onChoose={canFolders ? (id, on) => { choose([id], on); } : undefined}
           ways={(c) => reach.ways({ id: c.id, name: c.fullName, email: c.email, calls: contactCalls(c, permissions.includes("notes:create")) })}
           chosenBar={canFolders && chosen.size > 0 ? <ChosenBeside count={chosen.size} onClear={none} shown={shownRows}>{folders.actions([...chosen], FOLDER_LOOK)}</ChosenBeside> : null}

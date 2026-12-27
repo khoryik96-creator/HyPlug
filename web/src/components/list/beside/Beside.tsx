@@ -27,6 +27,8 @@ export interface Found<T> {
   items: T[];
   /** Another search is under way: these are not its results yet. */
   waiting: boolean;
+  /** They could not be read (the page says why): that there are none is not said. */
+  failed: boolean;
   hasMore: boolean;
   loadingMore: boolean;
   nextOf: () => void;
@@ -118,7 +120,7 @@ export function Beside<T>({ kind, found, of, kept, words, permissions, head, cho
     if (id) nameIn(rows.current, id)?.focus(); // brings it into view
   };
   const all = `${String(items.length)}${found.hasMore ? "+" : ""}`;
-  const place = items.length === 0 ? words.nobody : one.at < 0 ? `${all} found` : `${String(one.at + 1)} of ${all}`;
+  const place = items.length === 0 ? (found.failed ? "" : words.nobody) : one.at < 0 ? `${all} found` : `${String(one.at + 1)} of ${all}`;
   const go = (
     <>
       <button type="button" className="cvs-go" disabled={one.at <= 0} onClick={() => { step(-1); }}><Chevron back /><span>Previous</span></button>
@@ -144,7 +146,7 @@ export function Beside<T>({ kind, found, of, kept, words, permissions, head, cho
         <section ref={paper} className={`cvs-card${sideShown ? " with-side" : ""}${className && ` ${className}`}`} hidden={!cardShown} aria-label={it ? words.open(it.name) : words.nothingOpen}>
           {turns && <nav className="cvs-back" aria-label={words.go}><button type="button" className="link" onClick={back}><Chevron back />Back to results</button><span>{go}</span></nav>}
           {item && card(item, { following: one.following, among, mayClose })}
-          {!item && <p className="cvs-none">{found.waiting ? "" : words.none}</p>}
+          {!item && <p className="cvs-none">{found.waiting || found.failed ? "" : words.none}</p>}
           {/* Always here while the card is: a note typed is never lost with the one it is for. */}
           <aside className="cvs-side" hidden={!sideShown && it !== undefined} aria-label={it ? `About ${it.name}` : "Notes not saved yet"}>
             {item && (sideShown || held) && side(item, { among, mayClose })}

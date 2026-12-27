@@ -48,7 +48,7 @@ export function CompaniesBeside({ found, kept, permissions, head, chosenBar, emp
   return (
     <Beside kind="company" found={found} of={of} kept={kept} words={WORDS} permissions={permissions} head={head} chosenBar={chosenBar} shown={shown}
       className={permissions.includes("jobs:read") ? "record" : "record only-side"}
-      after={found.items.length === 0 && !found.waiting && <p className="cvs-nobody">{empty}</p>}
+      after={found.items.length === 0 && !found.waiting && !found.failed && <p className="cvs-nobody">{empty}</p>}
       list={({ items, ...rest }) => <CompanyRows {...rest} items={items} kept={kept} chosen={chosen} onChoose={onChoose} />}
       card={(c, { among }) => <Open key={c.id} c={c} ids={among.map((x) => x.id)} permissions={permissions} />}
       side={(c, { mayClose, among }) => (

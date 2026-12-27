@@ -10,15 +10,24 @@ export const companyQuery = (id: string) => queryOptions({
   queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })),
 });
 
-export function useJobsOf(companyId: string, enabled = true) {
+export function useJobsOf(companyId: string) {
   return useQuery({
-    queryKey: [...jobsKey, "company", companyId], enabled,
+    queryKey: [...jobsKey, "company", companyId],
     queryFn: async () => unwrap(await api.GET("/v1/jobs", { params: { query: { companyId, limit: 100 } } })).items,
   });
 }
 
-/** Worked on now: also while it is on hold (as the lists count them). */
-export const isOpenJob = (j: JobOrderSummary) => j.status === "open" || j.status === "on_hold";
+/** Those worked on now, also while on hold (as the lists count them), the open ones first: asked for by themselves, as an old one can stand behind a hundred that are over. */
+export function useOpenJobsOf(companyId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...jobsKey, "company", companyId, "open"], enabled,
+    queryFn: async (): Promise<JobOrderSummary[]> => {
+      const pages = await Promise.all((["open", "on_hold"] as const).map(async (status) =>
+        unwrap(await api.GET("/v1/jobs", { params: { query: { companyId, status, limit: 100 } } })).items));
+      return pages.flat();
+    },
+  });
+}
 
 export function useContactsOf(companyId: string, enabled = true) {
   return useQuery({

@@ -41,7 +41,7 @@ export function CvBrowser({ search, kept, permissions, canAddToJob, head, chosen
   const [details, flipDetails] = useDetails();
   return (
     <Beside kind="candidate" of={of} kept={kept} words={WORDS} permissions={permissions} head={head} chosenBar={chosenBar} after={after} shown={shown}
-      found={{ key: search.key, items: search.hits, waiting: search.waiting, hasMore: search.hasMore, loadingMore: search.loadingMore, nextOf: search.nextOf }}
+      found={{ key: search.key, items: search.hits, waiting: search.waiting, failed: search.error !== null, hasMore: search.hasMore, loadingMore: search.loadingMore, nextOf: search.nextOf }}
       list={({ items, ...rest }) => <PeopleList {...rest} hits={items} seen={kept.seen} drafts={kept.drafts} chosen={chosen} onChoose={onChoose} />}
       card={(hit, { following, mayClose }) => (
         <>

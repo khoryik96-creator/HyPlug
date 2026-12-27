@@ -3,11 +3,13 @@
 import type { Permission, Schemas } from "../../../api/client";
 import { ErrorMessage } from "../../ErrorMessage";
 import { useJobProgress } from "../../JobProgressTable";
-import { isOpenJob, useJobsOf } from "../../ofCompany";
+import { useOpenJobsOf } from "../../ofCompany";
 import { Chevron } from "./Chevron";
 
 /** How many are shown; the rest are on the company's page. */
 const SHOWN = 6;
+/** How far this many are is asked for at once (the API takes no more). */
+const ASKED = 100;
 
 const STEPS: [keyof Schemas["StageCounts"], (n: string) => string][] = [
   ["applied", (n) => `${n} applied`], ["screening", (n) => `${n} in screening`], ["submitted", (n) => `${n} submitted`],
@@ -22,13 +24,12 @@ const inProcess = (p: Schemas["JobProgress"]) => STEPS.reduce((n, [s]) => (s ===
 
 /** A company's open jobs, and what is known of each: nothing is asked for that they may not see. */
 export function useOpenJobs(companyId: string, permissions: readonly Permission[]) {
-  const list = useJobsOf(companyId, permissions.includes("jobs:read"));
-  const jobs = list.data?.filter(isOpenJob);
-  const progress = useJobProgress(permissions.includes("pipeline:read") ? jobs?.map((j) => j.id) ?? [] : []).data;
+  const { data: jobs, error } = useOpenJobsOf(companyId, permissions.includes("jobs:read"));
+  const progress = useJobProgress(permissions.includes("pipeline:read") ? jobs?.slice(0, ASKED).map((j) => j.id) ?? [] : []).data;
   return {
-    jobs, progress, error: list.error,
+    jobs, progress, error,
     /** On all of them together; undefined while it is not known. */
-    inProcess: jobs && progress ? jobs.reduce((n, j) => { const p = progress.get(j.id); return p ? n + inProcess(p) : n; }, 0) : undefined,
+    inProcess: jobs && progress && jobs.length <= ASKED ? jobs.reduce((n, j) => { const p = progress.get(j.id); return p ? n + inProcess(p) : n; }, 0) : undefined,
   };
 }
 
