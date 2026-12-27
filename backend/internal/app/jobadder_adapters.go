@@ -42,7 +42,35 @@ func (j jobadderCandidates) BringIn(ctx context.Context, tx pgx.Tx, p authz.Prin
 func archivedOf(in jobadder.Incoming) candidates.Archived {
 	return candidates.Archived{FirstName: in.FirstName, LastName: in.LastName, KnownName: in.KnownName, Email: in.Email,
 		Phone: in.Phone, AltPhone: in.AltPhone, LinkedinURL: in.LinkedinURL, CurrentTitle: in.CurrentTitle,
-		CurrentCompany: in.CurrentCompany, Location: in.Location}
+		CurrentCompany: in.CurrentCompany, Location: in.Location, Extras: extrasOf(in.Extras)}
+}
+
+func extrasOf(e jobadder.Extras) candidates.Extras {
+	out := candidates.Extras{Skills: e.Skills}
+	if w := e.Work; w != nil {
+		out.WorkAuthorization = &candidates.WorkAuthorization{Status: w.Status}
+		if w.Basis != "" {
+			out.WorkAuthorization.Basis = &w.Basis
+		}
+		if w.Note != "" {
+			out.WorkAuthorization.Note = &w.Note
+		}
+	}
+	if c := e.Current; c != nil {
+		out.Current = &candidates.SalaryAmount{Amount: c.Amount, Currency: c.Currency, Period: c.Period}
+	}
+	if x := e.Expected; x != nil {
+		out.Expected = &candidates.SalaryRange{Min: x.Min, Max: x.Max, Currency: x.Currency, Period: x.Period}
+	}
+	return out
+}
+
+func (j jobadderCandidates) GiveExtras(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, records ...jobadder.Extras) ([]string, bool, error) {
+	theirs := make([]candidates.Extras, len(records))
+	for i, r := range records {
+		theirs[i] = extrasOf(r)
+	}
+	return j.c.GiveExtras(ctx, tx, p, candidateID, theirs...)
 }
 
 // InHyPlug says who archive people already are, by the one duplicate
