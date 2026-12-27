@@ -120,7 +120,7 @@ func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, und
 	if !there {
 		return LaterCounts{InBin: 1}, nil
 	}
-	records, made, err := laterOf(ctx, store.New(tx), candidateID)
+	records, has, err := laterOf(ctx, store.New(tx), candidateID)
 	if err != nil {
 		return did, err
 	}
@@ -131,7 +131,7 @@ func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, und
 	if err := im.s.bringNotes(ctx, tx, by, candidateID, records); err != nil {
 		return did, err
 	}
-	if err := im.s.bringFiles(ctx, tx, im.who, candidateID, records, cvsHow{later: true, made: made, dry: im.dry != nil}, undo); err != nil {
+	if err := im.s.bringFiles(ctx, tx, im.who, candidateID, records, cvsHow{later: true, has: has, dry: im.dry != nil}, undo); err != nil {
 		return did, err
 	}
 	if err := given(ctx, tx, im.who.TenantID, records); err != nil {
@@ -179,8 +179,8 @@ func (im *importer) broughtBy(ctx context.Context, tx pgx.Tx, records []*record)
 }
 
 // laterOf are a candidate's JobAdder records, held, each with only what came
-// since, and the CVs the archive made for them already.
-func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records []*record, made []madeCV, err error) {
+// since, and the CVs they have that JobAdder has too.
+func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records []*record, has []datedCV, err error) {
 	people, err := q.LockJobadderPeopleOfCandidate(ctx, candidateID)
 	if err != nil {
 		return nil, nil, err
@@ -203,13 +203,19 @@ func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records
 		}
 		records = append(records, r)
 	}
+	has, err = cvsThere(ctx, q, candidateID)
+	return records, has, err
+}
+
+// cvsThere are a candidate's CVs that JobAdder has too, as far as is known.
+func cvsThere(ctx context.Context, q *store.Queries, candidateID string) (has []datedCV, err error) {
 	docs, err := q.JobadderDocumentsOfCandidate(ctx, candidateID)
 	for _, d := range docs {
-		cv := madeCV{id: d.ID}
+		cv := datedCV{id: d.ID, made: d.MadeDocument}
 		if d.Meta != nil {
 			cv.at = FileDate(json.RawMessage(*d.Meta))
 		}
-		made = append(made, cv)
+		has = alsoThere(has, cv)
 	}
-	return records, made, err
+	return has, err
 }

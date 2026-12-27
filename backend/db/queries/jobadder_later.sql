@@ -39,11 +39,12 @@ SELECT DISTINCT ON (l.note_id) l.note_id, l.live_notes FROM jobadder_note_person
 WHERE p.candidate_id = @candidate_id::text AND l.live_at IS NOT NULL AND l.note_id = ANY(@note_ids::text[])
 ORDER BY l.note_id, cardinality(l.live_notes) DESC;
 
--- The CVs made for a candidate from JobAdder's archive (some may be deleted
--- since), and what JobAdder says of each (its date).
+-- A candidate's CVs that JobAdder has too (some may be deleted since), once for
+-- each time it has that very file: what it says of it then (its date), and
+-- whether the archive made the CV, or they had it already.
 -- name: JobadderDocumentsOfCandidate :many
-SELECT f.document_id::text AS id, f.meta FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
-WHERE p.candidate_id = @candidate_id::text AND f.document_id IS NOT NULL AND f.made_document
+SELECT f.document_id::text AS id, f.meta, f.made_document FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id = @candidate_id::text AND f.document_id IS NOT NULL
 ORDER BY f.id;
 
 -- written: the notes each became on the candidate, by its id. live_at and
