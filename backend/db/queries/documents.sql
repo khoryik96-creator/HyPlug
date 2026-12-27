@@ -486,24 +486,28 @@ SET reader = EXCLUDED.reader,
 SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR UPDATE;
 
 -- What a CV's details became for its candidate's profile (00372): they
--- brought it up to date.
+-- brought it up to date, and those of another CV of theirs last did no more.
 -- name: SetReadingCounted :exec
-UPDATE document_reading r SET missed = false, counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex')
-FROM document d WHERE d.id = r.document_id AND r.document_id = @document_id;
+UPDATE document_reading r SET
+  missed = r.missed AND r.document_id <> me.id,
+  counted_for = CASE WHEN r.document_id = me.id THEN me.candidate_id END,
+  counted_sha256 = CASE WHEN r.document_id = me.id THEN encode(sha256(convert_to(me.parsed_profile::text, 'UTF8')), 'hex') END
+FROM document me
+WHERE me.id = @document_id AND r.tenant_id = me.tenant_id AND (r.document_id = me.id OR r.counted_for = me.candidate_id);
 
--- They did before, saying the same as now.
+-- They were the last to, for whose it is now, saying the same.
 -- name: ReadingCountedBefore :one
 SELECT EXISTS (SELECT 1 FROM document_reading r JOIN document d ON d.id = r.document_id
-  WHERE r.document_id = @document_id AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex'));
+  WHERE r.document_id = @document_id AND r.counted_for = d.candidate_id
+    AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex'));
 
--- The candidate was in the Bin.
+-- The candidate was in the Bin (until the details count: SetReadingCounted).
 -- name: SetReadingMissed :exec
 UPDATE document_reading SET missed = true WHERE document_id = @document_id;
 
--- name: TakeMissedReadings :many
-UPDATE document_reading r SET missed = false FROM document d
-WHERE d.id = r.document_id AND d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.missed
-RETURNING r.document_id;
+-- name: MissedReadings :many
+SELECT r.document_id FROM document_reading r JOIN document d ON d.id = r.document_id
+WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.missed ORDER BY r.document_id;
 
 -- CV readings corrected (cv_reading_correction): the field, the CV, the
 -- candidate, the reader that read it, who and when; never the values.

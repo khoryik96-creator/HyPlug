@@ -1547,6 +1547,31 @@ func (q *Queries) MaySeeSalary(ctx context.Context) (bool, error) {
 	return may, err
 }
 
+const missedReadings = `-- name: MissedReadings :many
+SELECT r.document_id FROM document_reading r JOIN document d ON d.id = r.document_id
+WHERE d.candidate_id = $1 AND d.binned_at IS NULL AND r.missed ORDER BY r.document_id
+`
+
+func (q *Queries) MissedReadings(ctx context.Context, candidateID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, missedReadings, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveDocumentsBack = `-- name: MoveDocumentsBack :many
 
 UPDATE document SET candidate_id = $1 WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
@@ -2106,10 +2131,11 @@ func (q *Queries) ReadWithAI(ctx context.Context, id string) error {
 
 const readingCountedBefore = `-- name: ReadingCountedBefore :one
 SELECT EXISTS (SELECT 1 FROM document_reading r JOIN document d ON d.id = r.document_id
-  WHERE r.document_id = $1 AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex'))
+  WHERE r.document_id = $1 AND r.counted_for = d.candidate_id
+    AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex'))
 `
 
-// They did before, saying the same as now.
+// They were the last to, for whose it is now, saying the same.
 func (q *Queries) ReadingCountedBefore(ctx context.Context, documentID string) (bool, error) {
 	row := q.db.QueryRow(ctx, readingCountedBefore, documentID)
 	var exists bool
@@ -2694,12 +2720,16 @@ func (q *Queries) SetMainDocument(ctx context.Context, id string) (Document, err
 }
 
 const setReadingCounted = `-- name: SetReadingCounted :exec
-UPDATE document_reading r SET missed = false, counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex')
-FROM document d WHERE d.id = r.document_id AND r.document_id = $1
+UPDATE document_reading r SET
+  missed = r.missed AND r.document_id <> me.id,
+  counted_for = CASE WHEN r.document_id = me.id THEN me.candidate_id END,
+  counted_sha256 = CASE WHEN r.document_id = me.id THEN encode(sha256(convert_to(me.parsed_profile::text, 'UTF8')), 'hex') END
+FROM document me
+WHERE me.id = $1 AND r.tenant_id = me.tenant_id AND (r.document_id = me.id OR r.counted_for = me.candidate_id)
 `
 
 // What a CV's details became for its candidate's profile (00372): they
-// brought it up to date.
+// brought it up to date, and those of another CV of theirs last did no more.
 func (q *Queries) SetReadingCounted(ctx context.Context, documentID string) error {
 	_, err := q.db.Exec(ctx, setReadingCounted, documentID)
 	return err
@@ -2709,7 +2739,7 @@ const setReadingMissed = `-- name: SetReadingMissed :exec
 UPDATE document_reading SET missed = true WHERE document_id = $1
 `
 
-// The candidate was in the Bin.
+// The candidate was in the Bin (until the details count: SetReadingCounted).
 func (q *Queries) SetReadingMissed(ctx context.Context, documentID string) error {
 	_, err := q.db.Exec(ctx, setReadingMissed, documentID)
 	return err
@@ -2764,32 +2794,6 @@ func (q *Queries) TagDocumentSource(ctx context.Context, arg TagDocumentSourcePa
 		&i.ReadFree,
 	)
 	return i, err
-}
-
-const takeMissedReadings = `-- name: TakeMissedReadings :many
-UPDATE document_reading r SET missed = false FROM document d
-WHERE d.id = r.document_id AND d.candidate_id = $1 AND d.binned_at IS NULL AND r.missed
-RETURNING r.document_id
-`
-
-func (q *Queries) TakeMissedReadings(ctx context.Context, candidateID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, takeMissedReadings, candidateID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var document_id string
-		if err := rows.Scan(&document_id); err != nil {
-			return nil, err
-		}
-		items = append(items, document_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const uncheckedPdfs = `-- name: UncheckedPdfs :many

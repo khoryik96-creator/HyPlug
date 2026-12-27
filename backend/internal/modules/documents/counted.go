@@ -20,8 +20,9 @@ import (
 )
 
 // CountAgain has what some CVs say count for the profile of whoever has them
-// now, once the caller's transaction is saved. One not read yet, being read
-// again, deleted or in the Bin is passed over.
+// now, once the caller's transaction is saved. One not read yet, deleted or in
+// the Bin is passed over. One being read again counts too, with what is saved:
+// that reading may never end well.
 func (m *Module) CountAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
 	q := store.New(tx)
 	for _, id := range ids {
@@ -38,10 +39,10 @@ func (m *Module) CountAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids
 		if row.BinnedAt != nil || row.ParsedProfile == nil {
 			continue
 		}
-		if active, err := jobqueue.Active(ctx, tx, append([]api.JobKind{api.JobKindDocumentCountReading}, readingKinds...), "documentId", id); err != nil {
+		if active, err := jobqueue.Active(ctx, tx, []api.JobKind{api.JobKindDocumentCountReading}, "documentId", id); err != nil {
 			return err
 		} else if active {
-			continue // not saved yet: it counts for whose it is then
+			continue // it counts for whose it is then
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentCountReading, api.DocumentCountReadingJob{DocumentId: id}); err != nil {
 			return err
@@ -59,7 +60,7 @@ func (m *Module) CountMissed(ctx context.Context, tx pgx.Tx, tenantID, candidate
 	if err := q.LockOwnCVs(ctx, candidateID); err != nil {
 		return err
 	}
-	ids, err := q.TakeMissedReadings(ctx, candidateID)
+	ids, err := q.MissedReadings(ctx, candidateID)
 	if err != nil {
 		return err
 	}
@@ -91,8 +92,9 @@ func (s *Service) countReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 }
 
 // Counted records that a CV's details brought its candidate's profile up to
-// date, in the caller's transaction; CountedBefore says whether they did
-// before, saying the same; Missed that the candidate was in the Bin.
+// date, in the caller's transaction; CountedBefore says whether they were the
+// last to, for that candidate and saying the same; Missed that the candidate
+// was in the Bin.
 func (m *Module) Counted(ctx context.Context, tx pgx.Tx, documentID string) error {
 	return store.New(tx).SetReadingCounted(ctx, documentID)
 }

@@ -6,7 +6,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
@@ -32,31 +34,41 @@ func (a profileFromNewestCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documen
 	if cv.CountedBefore, err = a.m.Documents.CountedBefore(ctx, tx, documentID); err != nil {
 		return err
 	}
-	// In a savepoint: the CV's details are kept even when the profile cannot
-	// be updated from them (a value the rules refuse, a save at the same time).
-	sp, err := tx.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	failed := a.m.Candidates.UpdateFromCV(ctx, sp, candidateID, documentID, cv)
-	if failed == nil {
-		if err := sp.Commit(ctx); err != nil {
+	for try := 1; ; try++ {
+		failed, err := a.update(ctx, tx, candidateID, documentID, cv)
+		if err != nil {
 			return err
 		}
-		return a.m.Documents.Counted(ctx, tx, documentID)
+		if failed == nil {
+			return a.m.Documents.Counted(ctx, tx, documentID)
+		}
+		seen, err := a.m.Candidates.Briefs(ctx, tx, []string{candidateID})
+		if err != nil {
+			return err
+		}
+		if _, there := seen[candidateID]; !there { // in the Bin: used once they are back
+			return a.m.Documents.Missed(ctx, tx, documentID)
+		}
+		if database.IsNoRows(failed) && try < 3 {
+			continue // someone saved the profile meanwhile: from what it is now
+		}
+		logx.From(ctx).WarnContext(ctx, "profile not updated from its newest CV", "candidate_id", candidateID, "document_id", documentID, "error", failed)
+		return nil
 	}
-	if err := sp.Rollback(ctx); err != nil {
-		return err
-	}
-	seen, err := a.m.Candidates.Briefs(ctx, tx, []string{candidateID})
+}
+
+// update is UpdateFromCV in a savepoint: the CV's details are kept even when
+// the profile cannot be updated from them (failed: a value the rules refuse, a
+// save at the same time).
+func (a profileFromNewestCV) update(ctx context.Context, tx pgx.Tx, candidateID, documentID string, cv candidates.FromCV) (failed, err error) {
+	sp, err := tx.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if _, there := seen[candidateID]; !there { // in the Bin: used once they are back
-		return a.m.Documents.Missed(ctx, tx, documentID)
+	if failed = a.m.Candidates.UpdateFromCV(ctx, sp, candidateID, documentID, cv); failed != nil {
+		return failed, sp.Rollback(ctx)
 	}
-	logx.From(ctx).WarnContext(ctx, "profile not updated from its newest CV", "candidate_id", candidateID, "document_id", documentID, "error", failed)
-	return nil
+	return nil, sp.Commit(ctx)
 }
 
 // newest says whether a CV is the candidate's newest, but for those held.
