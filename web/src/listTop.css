@@ -44,11 +44,8 @@ select.search-pill.on { background: var(--accent-soft); }
 .list-filters-check input { width: auto; margin: 0; }
 .list-filters-foot { display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; }
 
-/* The folder tabs' row ends with the view tools (or they stand alone). */
+/* The view tools, at the end of the views' row. */
 .list-tools { display: flex; align-items: center; gap: 0.15rem; margin-left: auto; padding: 0 0 0.3rem 0.5rem; flex: none; }
-.folder-row { display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
-.folder-row > .folder-strip { flex: 1; min-width: 0; border-bottom: 0; }
-.list-tools-row { display: flex; justify-content: flex-end; border-bottom: 1px solid var(--line); margin-bottom: 0.4rem; }
 .tool-btn { all: unset; box-sizing: border-box; width: 32px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); cursor: pointer; }
 .tool-btn:hover { background: var(--soft); color: var(--ink, #1d1a2e); }
 .tool-btn.on, .tool-btn[aria-pressed="true"], .tool-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-dark, #5b3fd0); }
@@ -94,10 +91,6 @@ select.search-pill.on { background: var(--accent-soft); }
 @media (max-width: 640px) {
   .list-top .bool-box { flex-wrap: wrap; row-gap: 0.2rem; }
   .list-top .bool-box .bool-field { flex-basis: calc(100% - 2rem); }
-  /* With Possible duplicates or two looks the view tools take a row of their own above the folder tabs, which keep the width. */
-  .folder-row:has(> .list-tools :is(.dupes-link, .two-views)) { flex-wrap: wrap; }
-  .folder-row:has(> .list-tools :is(.dupes-link, .two-views)) > .list-tools { order: -1; flex: 1 1 100%; justify-content: flex-end; padding-left: 0; }
-  .folder-row:has(> .list-tools :is(.dupes-link, .two-views)) > .folder-strip { flex-basis: 100%; }
   .list-tools { flex-wrap: wrap; row-gap: 0.3rem; }
   .list-tools .two-views svg { display: none; } /* the words alone, closer: all the tools fit on one line */
   .list-tools .two-views button { padding-inline: 0.55rem; }

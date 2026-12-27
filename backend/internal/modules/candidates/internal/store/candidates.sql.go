@@ -1407,9 +1407,10 @@ WHERE ($5::text IS NULL OR c.id < $5::text)
   AND ($24::text[] IS NULL OR c.owner_id = ANY ($24::text[])
        OR ($25::boolean AND c.owner_id IS NULL))
   AND ($26::text[] IS NULL OR c.id = ANY ($26::text[])) -- a folder's
-  AND ($27::int IS NULL OR c.updated_at >= now() - make_interval(days => $27::int))
+  AND NOT EXISTS (SELECT 1 FROM unnest($27::text[]) AS x WHERE x = c.id) -- those in touch lately (quiet for)
+  AND ($28::int IS NULL OR c.updated_at >= now() - make_interval(days => $28::int))
 ORDER BY c.id DESC
-LIMIT $28
+LIMIT $29
 `
 
 type SearchCandidatesParams struct {
@@ -1439,6 +1440,7 @@ type SearchCandidatesParams struct {
 	Owners               []string
 	NoOwner              bool
 	InIds                []string
+	NotIds               []string
 	UpdatedWithinDays    *int32
 	RowLimit             int32
 }
@@ -1505,6 +1507,7 @@ func (q *Queries) SearchCandidates(ctx context.Context, arg SearchCandidatesPara
 		arg.Owners,
 		arg.NoOwner,
 		arg.InIds,
+		arg.NotIds,
 		arg.UpdatedWithinDays,
 		arg.RowLimit,
 	)
@@ -1559,7 +1562,7 @@ WITH anchor AS MATERIALIZED (
     THEN to_jsonb(CASE WHEN a.search_text LIKE ALL (app_search_patterns($6::text)) OR a.phone = ANY ($7::text[]) OR a.alt_phone = ANY ($7::text[]) THEN 0 ELSE 1 END)
     ELSE app_candidate_order_key($5::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
-  WHERE a.id = $28::text
+  WHERE a.id = $29::text
 )
 SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
@@ -1624,17 +1627,18 @@ WHERE (CASE WHEN $3::text IS NOT NULL -- also looked for in CVs and profiles
   AND ($24::text[] IS NULL OR c.owner_id = ANY ($24::text[])
        OR ($25::boolean AND c.owner_id IS NULL))
   AND ($26::text[] IS NULL OR c.id = ANY ($26::text[])) -- a folder's
-  AND ($27::int IS NULL OR c.updated_at >= now() - make_interval(days => $27::int))
+  AND NOT EXISTS (SELECT 1 FROM unnest($27::text[]) AS x WHERE x = c.id) -- those in touch lately (quiet for)
+  AND ($28::int IS NULL OR c.updated_at >= now() - make_interval(days => $28::int))
 AND (NOT EXISTS (SELECT 1 FROM anchor) OR (
   CASE WHEN $5::text = 'name_desc' THEN ordered.key < (SELECT key FROM anchor)
        ELSE ordered.key > (SELECT key FROM anchor) END
-  OR (ordered.key = (SELECT key FROM anchor) AND c.id < $28::text)
+  OR (ordered.key = (SELECT key FROM anchor) AND c.id < $29::text)
 ))
 ORDER BY
   CASE WHEN $5::text = 'name_desc' THEN ordered.key END DESC,
   CASE WHEN $5::text <> 'name_desc' THEN ordered.key END ASC,
   c.id DESC
-LIMIT $30 OFFSET CASE WHEN EXISTS (SELECT 1 FROM anchor) THEN 0 ELSE $29::int END
+LIMIT $31 OFFSET CASE WHEN EXISTS (SELECT 1 FROM anchor) THEN 0 ELSE $30::int END
 `
 
 type SearchCandidatesSortedParams struct {
@@ -1664,6 +1668,7 @@ type SearchCandidatesSortedParams struct {
 	Owners               []string
 	NoOwner              bool
 	InIds                []string
+	NotIds               []string
 	UpdatedWithinDays    *int32
 	Cursor               *string
 	RowOffset            int32
@@ -1729,6 +1734,7 @@ func (q *Queries) SearchCandidatesSorted(ctx context.Context, arg SearchCandidat
 		arg.Owners,
 		arg.NoOwner,
 		arg.InIds,
+		arg.NotIds,
 		arg.UpdatedWithinDays,
 		arg.Cursor,
 		arg.RowOffset,

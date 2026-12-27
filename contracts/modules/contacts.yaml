@@ -57,6 +57,27 @@ x-module:
       description: Look up one work email in Apollo after explicit credit confirmation.
 
 paths:
+  /v1/contacts/counts:
+    post:
+      operationId: countContacts
+      tags: [contacts]
+      summary: How many contacts some filters find (the numbers on the list's views)
+      x-permission: contacts:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactCountsQuery' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListCounts' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/contacts/export:
     get:
       operationId: exportContacts
@@ -92,6 +113,14 @@ paths:
           in: query
           description: "Only contacts nobody touched for a year: not edited, written a note on, emailed or named on a job (touchedAt)."
           schema: { type: boolean, default: false }
+        - name: withOpenJobs
+          in: query
+          description: Only contacts whose company has a job with you that is open or on hold. Only for roles that may see jobs.
+          schema: { type: boolean, default: false }
+        - name: quietDays
+          in: query
+          description: "Only contacts nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email. Only for roles that may read notes."
+          schema: { type: integer, minimum: 1, maximum: 3650 }
         - name: status
           in: query
           description: Only contacts who still work there (active) or have left.
@@ -163,6 +192,14 @@ paths:
           in: query
           description: "Only contacts nobody touched for a year: not edited, written a note on, emailed or named on a job (touchedAt)."
           schema: { type: boolean, default: false }
+        - name: withOpenJobs
+          in: query
+          description: Only contacts whose company has a job with you that is open or on hold. Only for roles that may see jobs.
+          schema: { type: boolean, default: false }
+        - name: quietDays
+          in: query
+          description: "Only contacts nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email. Only for roles that may read notes."
+          schema: { type: integer, minimum: 1, maximum: 3650 }
         - name: status
           in: query
           description: Only contacts who still work there (active) or have left.
@@ -1142,6 +1179,29 @@ components:
           nullable: true
         updatedAt: { type: string, format: date-time }
         touchedAt: { type: string, format: date-time, description: "When someone last did something with the contact (edited, a note, an email to them, a job naming them)." }
+    ContactFilter:
+      type: object
+      additionalProperties: false
+      description: The list's filters, each as the query parameter of that name.
+      properties:
+        role: { $ref: '#/components/schemas/ContactRole' }
+        roleNotSet: { type: boolean }
+        status: { $ref: '#/components/schemas/ContactStatus' }
+        stale: { type: boolean }
+        withOpenJobs: { type: boolean }
+        quietDays: { type: integer, minimum: 1, maximum: 3650 }
+        folder: { type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$' }
+        owners:
+          type: array
+          maxItems: 50
+          description: 'Only those these people own: user ids, "me" (yours) or "none" (nobody''s).'
+          items: { $ref: '#/components/schemas/OwnerChoice' }
+    ContactCountsQuery:
+      type: object
+      additionalProperties: false
+      required: [filters]
+      properties:
+        filters: { type: array, minItems: 1, maxItems: 60, items: { $ref: '#/components/schemas/ContactFilter' } }
     ContactPage:
       type: object
       required: [items, nextCursor]

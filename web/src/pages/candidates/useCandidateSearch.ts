@@ -14,6 +14,7 @@ import { categoryLabel, useIndustries } from "../../components/IndustryPicker";
 import { useOwners, useOwnersChip } from "../../components/OwnerFilter";
 import { looksBoolean } from "../../components/search/BooleanSearchBox";
 import { activeChips, type CandidateSort, countsSalary, EMPTY, isEmpty, loadSearch, nextPage, type PageAt, saveSearch, type SearchState, SORTABLE, toBody, wantsSalary } from "../../components/search/candidateSearch";
+import type { Shown } from "../../components/list/views/views";
 import type { FilterChip } from "../../components/search/ListFilters";
 import { readingInterval, useMeaningMode, useMeaningOffer, useReadingTooLong } from "../../components/search/MeaningSearch";
 import { runSearch } from "../../components/search/roleFit";
@@ -26,7 +27,7 @@ export type CandidateSearch = ReturnType<typeof useCandidateSearch>;
 
 export function useCandidateSearch({ canSeeSalary, meId, folders, cols, inCvs }: {
   canSeeSalary: boolean; meId: string;
-  folders: Pick<FolderView, "filter" | "ready">;
+  folders: Pick<FolderView, "filter" | "ready" | "open">;
   cols: Pick<ReturnType<typeof useCandidateColumns>, "columns" | "ready" | "look">;
   /** The CVs are shown beside the list. */
   inCvs: boolean;
@@ -53,13 +54,13 @@ export function useCandidateSearch({ canSeeSalary, meId, folders, cols, inCvs }:
   const wordsInCvs = inCvs && plainQ.trim() !== ""; // the search that reads the CVs too, and says which words to mark
   const advanced = meaningText !== "" || !isEmpty(effective) || wordsInCvs;
   const apply = (s: SearchState) => { setAdv(s); saveSearch(s); };
-  const [sortBy, setSortBy] = useState<CandidateSort>(() => {
-    const kept = readSort();
-    return Object.values(SORTABLE).some((s) => (s.asc === kept || s.desc === kept) && (!s.salary || canSeeSalary)) ? kept : "newest";
-  });
+  // An order there is, by what they may see; else the newest first.
+  const known = (v: string) => Object.values(SORTABLE).flatMap((s) => (s.salary && !canSeeSalary ? [] : [s.asc, s.desc])).find((s) => s === v) ?? "newest";
+  const [sortBy, setSortBy] = useState<CandidateSort>(() => known(readSort()));
   // A search for a role (Bola's Open in search, 1.254.8) lists the best for it first; choosing an order puts the role aside.
   const role = meaningText ? "" : effective.role.trim();
-  const sortList = (v: CandidateSort) => { setSortBy(v); keepSort(v); if (role) apply({ ...adv, role: "" }); };
+  const orderBy = (v: CandidateSort) => { setSortBy(v); keepSort(v); };
+  const sortList = (v: CandidateSort) => { orderBy(v); if (role) apply({ ...adv, role: "" }); };
   // A search by meaning is best match first: no order applies (the kept one is back with the words).
   const order = meaningText || role ? null : sortBy;
   const headed = role ? "newest" : order; // no column shows as sorted, each still sorts
@@ -127,13 +128,23 @@ export function useCandidateSearch({ canSeeSalary, meId, folders, cols, inCvs }:
     ...searchChips.map((c) => ({ label: c.label, clear: () => { apply(c.clear(adv)); } })),
   ];
   const clearAll = () => { apply(EMPTY); setOwners([]); };
+  /** What the list is narrowed to, as its views keep it; `show` brings such a one back. */
+  const shown: Shown<SearchState> = { q, byMeaning, filters: adv, owners, folder: folder ?? null, sort: sortBy };
+  const show = (s: Shown<SearchState>) => {
+    setQ(s.q);
+    if (s.q.trim()) setByMeaning(s.byMeaning); // no words: how the next are looked for stays as it was
+    apply(canSeeSalary ? s.filters : { ...s.filters, salaryMax: "" });
+    setOwners(s.owners);
+    folders.open(s.folder);
+    orderBy(known(s.sort));
+  };
   // Pages of a search for a role are of one order: those shown before meaning had read it are read again first.
   const nextOf = () => { void (role && found.data?.pages[0]?.ranking?.meaning === "reading" ? found.refetch().then(() => found.fetchNextPage()) : shownList.fetchNextPage()); };
 
   return {
     q, setQ, said, owners, setOwners, adv, apply, folder,
     byMeaning, setByMeaning, meaningText, meaning, tooLong, rulesTyped,
-    plainQ, advanced, terms, order, headed, sortList, bestFor, chips, clearAll, offerMeaning,
+    plainQ, advanced, terms, order, headed, sortList, bestFor, chips, clearAll, offerMeaning, shown, show,
     /** Looked for again (the reading by meaning failed or took too long). */
     again: () => { void found.refetch(); },
     /** Every search this one is not: a list starts again at its first person. */
@@ -155,5 +166,5 @@ export function useCandidateSearch({ canSeeSalary, meId, folders, cols, inCvs }:
 
 // The chosen order is kept on this device (a convenience only).
 const SORT_KEY = "hiringplug.candidates.sort";
-function readSort(): CandidateSort { try { return (window.localStorage.getItem(SORT_KEY) ?? "newest") as CandidateSort; } catch { return "newest"; } }
+function readSort(): string { try { return window.localStorage.getItem(SORT_KEY) ?? ""; } catch { return ""; } }
 function keepSort(v: CandidateSort) { try { window.localStorage.setItem(SORT_KEY, v); } catch { /* only a convenience */ } }

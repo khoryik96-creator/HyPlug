@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/blob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/listfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
@@ -38,6 +39,8 @@ type Service struct {
 	files       *blob.Store
 	mailboxes   Mailboxes
 	folderItems folderfilter.Items // a folder's contacts (UseFolders)
+	hiring      listfilter.Holding // the companies with open jobs (NarrowWith)
+	touched     listfilter.InTouch // ... and the contacts in touch lately
 	movers      []RecordMover      // other modules' records that follow a merge
 	rules       FieldRules         // the company's mandatory fields (UseFieldRules)
 	users       Users              // owners: their names, and who may own a contact
@@ -243,6 +246,8 @@ type Filter struct {
 	RoleNotSet       bool               // only contacts without a role (ignored with Role)
 	Folder           *string            // only the contacts in this folder
 	Stale            bool               // only contacts nobody touched for a year (StaleSince)
+	WithOpenJobs     bool               // only contacts whose company has a job open or on hold
+	QuietDays        *int               // only contacts nobody was in touch with for so many days
 	Owners           ownerfilter.Filter // only the contacts these people own
 	// Similar: names like Query (typos), the closest first, one page only.
 	Similar bool

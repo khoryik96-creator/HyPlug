@@ -12,10 +12,10 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates/internal/store"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/boolsearch"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/listfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
@@ -45,6 +45,8 @@ type SearchFilter struct {
 	SalaryMax, SalaryCurrency                       *string            // per month
 	Owners                                          ownerfilter.Filter // only the candidates these people own
 	Folder                                          *string            // only the candidates in this folder
+	OnJob                                           bool               // only those on a job now: still in progress on an open one
+	QuietDays                                       *int               // only those nobody was in touch with for so many days
 	Order                                           Order
 	NoSnippets                                      bool // an export: no CV snippets (they are not shown)
 	// IncludeSalary: return salaries (for roles that may see them; a search
@@ -125,36 +127,17 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 			page.Terms = append(page.Terms, term.Text())
 		}
 	}
-	if f.SalaryMax != nil && !canSeeSalary(p) {
-		return page, apperr.Validation(apperr.FieldErrors{{Field: "expectedSalaryMax", Message: "needs a role that may see salaries"}})
-	}
-	industryIDs := []string{}
-	if len(f.Industries) > 0 && s.industries != nil {
-		var err error
-		industryIDs, err = s.industries.CandidateIDsIn(ctx, tx, f.Industries)
-		if err != nil {
-			return page, err
-		}
-	}
-	inIDs, err := s.folderItems.IDs(ctx, tx, p, f.Folder)
+	in, err := s.narrowed(ctx, tx, p, f)
 	if err != nil {
 		return page, err
 	}
-	notice, updated := int32Ptr(f.NoticeMaxDays), int32Ptr(f.UpdatedWithinDays)
 	sort, cur, offset := f.Order.paging(p, cursor)
 	words := f.typedWords(&page)
 	if words != nil && sort == "newest" { // those the quick search finds first
 		sort, offset = "match", int32(f.Order.Offset) //nolint:gosec // bounded by the contract
 	}
-	in := store.SearchCandidatesParams{
-		IndustryCandidateIds: industryIDs, Ts: ts, Words: words, Cursor: cur, Query: f.Query, Phones: s.queryPhones(f.Query), BooleanPlan: plan, Prefilter: prefilter,
-		Availability: orEmpty(f.Availability), WaKinds: orEmpty(f.WorkKinds), Nationality: orEmpty(f.Nationality),
-		Residence: orEmpty(f.Residence), Sources: orEmpty(f.Sources), Industries: orEmpty(f.Industries),
-		Skills: orEmpty(f.Skills), AllSkills: f.AllSkills, Tags: orEmpty(f.Tags), Location: f.Location,
-		Specializations: orEmpty(f.Specializations), Certifications: orEmpty(f.Certifications),
-		NoticeMaxDays: notice, SalaryMax: f.SalaryMax, SalaryCurrency: f.SalaryCurrency, Owners: f.Owners.Owners(), NoOwner: f.Owners.None, InIds: inIDs,
-		UpdatedWithinDays: updated,
-	}
+	in.Ts, in.Words, in.Cursor, in.Query, in.Phones = ts, words, cur, f.Query, s.queryPhones(f.Query)
+	in.BooleanPlan, in.Prefilter = plan, prefilter
 	var why map[string]api.MeaningWhy
 	var ranked []string
 	pageSize := limit
@@ -166,7 +149,7 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 		if ranked, why, err = s.byMeaning(ctx, tx, p, *f.Meaning, within, &page); err != nil || ranked == nil {
 			return page, err // still being read, or no model: nothing yet
 		}
-		in.InIds = keepOrder(ranked, inIDs)
+		in.InIds = listfilter.Both(ranked, in.InIds)
 		sort, in.Cursor, offset, limit = "newest", nil, 0, len(in.InIds) // all of them, ordered by meaning below
 	}
 	var rows []store.SearchCandidatesRow
@@ -283,7 +266,7 @@ func searchRows(ctx context.Context, q *store.Queries, in store.SearchCandidates
 		BooleanPlan: in.BooleanPlan, Prefilter: in.Prefilter, Availability: in.Availability, WaKinds: in.WaKinds, Nationality: in.Nationality,
 		Residence: in.Residence, Sources: in.Sources, Industries: in.Industries, Skills: in.Skills, AllSkills: in.AllSkills,
 		Tags: in.Tags, Specializations: in.Specializations, Certifications: in.Certifications, Location: in.Location, NoticeMaxDays: in.NoticeMaxDays, SalaryMax: in.SalaryMax, SalaryCurrency: in.SalaryCurrency,
-		Owners: in.Owners, NoOwner: in.NoOwner, InIds: in.InIds, UpdatedWithinDays: in.UpdatedWithinDays, RowLimit: in.RowLimit,
+		Owners: in.Owners, NoOwner: in.NoOwner, InIds: in.InIds, NotIds: in.NotIds, UpdatedWithinDays: in.UpdatedWithinDays, RowLimit: in.RowLimit,
 	})
 	rows := make([]store.SearchCandidatesRow, len(sorted))
 	for i, r := range sorted {

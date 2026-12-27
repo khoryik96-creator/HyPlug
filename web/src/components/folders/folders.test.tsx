@@ -50,12 +50,18 @@ function serve(folders: Folder[] | (() => Folder[])) {
   return listed;
 }
 
+/** Shows the folders over the list, once it is there. */
+async function showFolders() {
+  fireEvent.click(await screen.findByRole("button", { name: "Folders" }));
+  return screen.getByRole("navigation", { name: "Folders" });
+}
+
 describe("folders on a list", () => {
   it("lists the person's folders and those shared with them, and opens one", async () => {
     const listed = serve([folder({}), folder({ id: "fld_01jbz6w0m0k8q9x2r3s4t5v6f2", name: "Q4 clients", mine: false, ownerId: AINA, itemCount: 8 })]);
     vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] }));
     renderWithClient(<ContactList canCreate={false} canFolders meId={ME} />);
-    const panel = await screen.findByRole("navigation", { name: "Folders" });
+    const panel = await showFolders();
     expect(within(panel).getByRole("button", { name: "All contacts" }).getAttribute("aria-current")).toBe("true");
     expect((await within(panel).findByRole("button", { name: /HR in KL/ })).textContent).toContain("2");
     await within(panel).findByText("from Aina Ismail");
@@ -131,26 +137,51 @@ describe("folders on a list", () => {
         : { nextCursor: "cont_00000000000000000000000049", items: many.slice(0, 50) }));
     }) as never);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] }));
+    const asked = () => post.mock.calls.filter((c) => (c[0] as string) === "/v1/folders/memberships").map((c) => (c[1] as { body: { itemIds: string[] } }).body.itemIds.length);
     renderWithClient(<ContactList canCreate={false} canFolders meId={ME} />);
     await screen.findByRole("link", { name: "Person 0" });
-    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    await waitFor(() => { expect(asked()).toHaveLength(1); });
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await screen.findByRole("link", { name: "Person 59" });
-    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-    const asked = post.mock.calls.map((c) => (c[1] as { body: { itemIds: string[] } }).body.itemIds.length);
-    expect(asked).toEqual([50, 10]); // the second page only
+    await waitFor(() => { expect(asked()).toEqual([50, 10]); }); // the second page only
   });
 
   it("refuses more than 500 dropped on a folder at once", async () => {
     serve([folder({})]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] }));
     renderWithClient(<ContactList canCreate={false} canFolders meId={ME} />);
-    const target = await within(await screen.findByRole("navigation", { name: "Folders" })).findByRole("button", { name: /HR in KL/ });
+    const target = await within(await showFolders()).findByRole("button", { name: /HR in KL/ });
     const many = Array.from({ length: 501 }, (_, i) => `cont_${String(i).padStart(26, "0")}`);
     const dataTransfer = { types: ["application/x-hiringplug-records"], getData: () => JSON.stringify(many), dropEffect: "" };
     fireEvent.drop(target, { dataTransfer });
     expect((await screen.findByRole("alert")).textContent).toContain("At most 500 at a time");
     expect(post).not.toHaveBeenCalledWith("/v1/folders/{folderId}/items", expect.anything());
+  });
+
+  it("shows the folders when asked, for a folder that is open, and while rows are dragged", async () => {
+    serve([folder({})]);
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] }));
+    const tabs = () => screen.queryByRole("navigation", { name: "Folders" });
+    renderWithClient(<ContactList canCreate={false} canFolders meId={ME} />);
+    await screen.findByRole("link", { name: "Ali Hassan" });
+    expect(tabs(), "out of the way at first").toBeNull();
+    fireEvent.click(within(await showFolders()).getByRole("button", { name: /HR in KL/ }));
+    expect(await screen.findByRole("heading", { name: "HR in KL" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide folders" }));
+    expect([tabs(), screen.queryByRole("heading", { name: "HR in KL" })], "the open one is closed with them").toEqual([null, null]);
+
+    // Dragging a row brings them in sight; let go anywhere else and they are gone again.
+    const name = await screen.findByRole("link", { name: "Ali Hassan" });
+    const dataTransfer = { types: ["application/x-hiringplug-records"], getData: () => JSON.stringify([ALI.id]), setData: vi.fn(), setDragImage: vi.fn(), dropEffect: "" };
+    fireEvent.dragStart(name, { dataTransfer });
+    await waitFor(() => { expect(tabs()).not.toBeNull(); });
+    fireEvent.dragEnd(name, { dataTransfer });
+    expect(tabs()).toBeNull();
+    fireEvent.dragStart(name, { dataTransfer });
+    await waitFor(() => { expect(tabs()).not.toBeNull(); });
+    fireEvent.drop(within(tabs() as HTMLElement).getByRole("button", { name: /HR in KL/ }), { dataTransfer });
+    fireEvent.dragEnd(name, { dataTransfer });
+    expect(await screen.findByText("✓ 1 contact put in HR in KL"), "still there to say so").toBeTruthy();
   });
 
   it("makes a new folder and opens it", async () => {
@@ -159,7 +190,7 @@ describe("folders on a list", () => {
     serve(() => folders);
     const post = vi.spyOn(api, "POST").mockImplementation((() => { folders.push(made); return Promise.resolve(ok(made)); }) as never);
     renderWithClient(<ContactList canCreate={false} canFolders meId={ME} />);
-    const panel = await screen.findByRole("navigation", { name: "Folders" });
+    const panel = await showFolders();
     await within(panel).findByRole("button", { name: "+ New folder" });
     expect(within(panel).queryByText(/make a folder, then drag rows onto it/)).toBeNull(); // no hint line beside the folders
     fireEvent.click(within(panel).getByRole("button", { name: "+ New folder" }));

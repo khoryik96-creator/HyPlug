@@ -6,6 +6,7 @@ import type { HelpTopic } from "./help";
 import { CLAIMS_TOPIC } from "./topicsClaims";
 import { EXPORTS_TOPIC } from "./topicsExports";
 import { LEADS_TOPIC } from "./topicsLeads";
+import { VIEWS_TOPIC } from "./topicsViews";
 
 export const TOOL_TOPICS: HelpTopic[] = [
   {
@@ -112,6 +113,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
       },
     ],
   },
+  VIEWS_TOPIC,
   {
     id: "folders",
     title: "Folders",
@@ -123,8 +125,8 @@ export const TOOL_TOPICS: HelpTopic[] = [
       {
         heading: "Use folders",
         points: [
-          "Folders are in the row above the Candidates, Companies and Contacts lists. \"+ New folder\" makes one.",
-          "Choose rows (a click anywhere on them, Shift+click, Ctrl+A), then Add to folder; or drag a row by its name onto a folder.",
+          "The folder button above the Candidates, Companies and Contacts lists, on the right, shows your folders; press it again to put them away. \"+ New folder\" makes one.",
+          "Choose rows (a click anywhere on them, Shift+click, Ctrl+A), then Add to folder; or drag a row by its name: your folders come in sight, so that you can drop it on one.",
           "Search and filters still work inside a folder. Deleting a folder never deletes the records in it.",
           "Share a folder with anyone in your agency; they can add and remove records, only you rename, share or delete it.",
         ],

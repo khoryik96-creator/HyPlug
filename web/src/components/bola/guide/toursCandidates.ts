@@ -63,7 +63,16 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
     words: [["folder", "folders"], ["candidate", "candidates", "add", "create", "make", "new", "use", "folder", "share", "put"]], not: ["lead", "leads", "outlook", "mail"],
     steps: [
       tableFirst("Folders are made"),
+      { at: { role: "button", name: "Folders" }, press: true, maybe: true, say: "This button shows your folders over the list." },
       { at: { role: "button", name: "+ New folder" }, say: "New folder makes one. Then drag people onto it, or click their rows and press Add to folder." }],
+  },
+  {
+    id: "views", title: "Save a view of the candidates", on: "#/candidates", needs: ["candidates:read"],
+    words: [["view", "views"], ["save", "saved", "make", "create", "new", "own", "keep", "candidate", "candidates", "list", "search", "filters"]], not: ["cv", "resume", "calendar", "contact", "contacts", "company", "companies"],
+    steps: [
+      tableFirst("Views are saved"),
+      { at: { role: "button", name: "Filters*" }, say: "First search, or choose filters here, until the list shows the people you want." },
+      { at: { role: "button", name: "Save a view" }, say: "Then this keeps it under a name you give it. Next time, one press on that name shows the same search." }],
   },
   {
     id: "export", title: "Export a list to Excel", on: "#/candidates", needs: ["candidates:export"],

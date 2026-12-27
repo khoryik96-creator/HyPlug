@@ -71,7 +71,8 @@ func (h *HTTP) ExportCompanies(ctx context.Context, req api.ExportCompaniesReque
 		kind = &k
 	}
 	file, err := h.svc.Export(ctx, authz.MustFromContext(ctx), ListFilter{
-		Query: q.Q, Boolean: q.Boolean, Type: kind, Category: q.Category, LinkedinCompany: q.LinkedinCompany, Folder: q.Folder, Stale: q.Stale != nil && *q.Stale,
+		Query: q.Q, Boolean: q.Boolean, Type: kind, Category: q.Category, LinkedinCompany: q.LinkedinCompany, Folder: q.Folder, Stale: isTrue(q.Stale),
+		HiringElsewhere: isTrue(q.HiringElsewhere), QuietDays: q.QuietDays,
 		Owners: ownerfilter.Of(q.Owner, authz.MustFromContext(ctx).UserID),
 	}, string(q.Format))
 	if err != nil {

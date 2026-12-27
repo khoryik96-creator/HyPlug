@@ -51,6 +51,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/problems"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/rates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/reports"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/savedviews"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/scheduling"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
@@ -105,6 +106,7 @@ type Modules struct {
 	Companion     *companion.Module
 	Today         *today.Module
 	Jobadder      *jobadder.Module
+	SavedViews    *savedviews.Module
 	// scaffold:fields
 }
 
@@ -250,14 +252,7 @@ func NewModules(d Deps) *Modules {
 		PublicURL: d.Config.PublicURL, OrganizerEmail: d.Config.SMTP.From, DefaultTimeZone: d.Config.TimeZone,
 		AllowPrivateNetworks: d.Config.AllowPrivateNetworks,
 	})
-	m.Industries.UseRecords(industryRecords{m}, m.Settings)
-	m.Candidates.UseIndustries(m.Industries)
-	m.Companies.UseIndustries(companyIndustries{m.Industries})
-	m.Documents.UseIndustryRecognition(m.Industries.EnrichParsed)
-	m.Documents.NameUsersWith(m.Identity)             // who corrected a CV reading (Settings › System)
-	m.Candidates.RecordCVCorrectionsWith(m.Documents) // a person correcting what a CV read (1.183.0)
-	m.Documents.UseIndustryLabels(m.Industries.Labels)
-	m.Settings.UseIndustries(m.Industries)
+	useIndustries(m)
 	m.Automations = automations.New(d.Pool, automations.Deps{
 		Applications: automationApplications{m.Pipeline, m.Jobs}, Interviews: automationInterviews{m.Interviews},
 		Placements: automationPlacements{m.Placements}, Companies: m.Companies, Users: m.Identity, Records: recordNamer{m},
@@ -268,6 +263,7 @@ func NewModules(d Deps) *Modules {
 	records := folderRecords{m.Candidates, m.Contacts, m.Companies, m.Leads}
 	m.Folders = folders.New(d.Pool, folderUsers{m.Identity}, records)
 	m.Notes.ReachedBy(reached{records, m}) // the lists' Last contact (1.287.0)
+	filterLists(m)                         // ... and what narrows them (1.288.0)
 	m.Companies.UseDealings(dealings{m})   // and what they say beside a company
 	m.Leads.ForgetInFoldersWith(m.Folders) // a deleted lead leaves its folders (1.182.1)
 	// The lists show a folder's records.
@@ -334,6 +330,7 @@ func NewModules(d Deps) *Modules {
 	})
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
+	m.SavedViews = savedviews.New(d.Pool)
 	// scaffold:constructors
 	followRecords(m) // merged records, removals and the AI allowance (modules_follow.go)
 	return m
@@ -385,6 +382,7 @@ type (
 	companionHTTP     = companion.HTTP
 	todayHTTP         = today.HTTP
 	jobadderHTTP      = jobadder.HTTP
+	savedviewsHTTP    = savedviews.HTTP
 	// scaffold:aliases
 )
 
@@ -435,6 +433,7 @@ type Server struct {
 	*companionHTTP
 	*todayHTTP
 	*jobadderHTTP
+	*savedviewsHTTP
 	// scaffold:embeds
 }
 
@@ -486,6 +485,7 @@ func (m *Modules) Server() *Server {
 		companionHTTP:     m.Companion.HTTP,
 		todayHTTP:         m.Today.HTTP,
 		jobadderHTTP:      m.Jobadder.HTTP,
+		savedviewsHTTP:    m.SavedViews.HTTP,
 		// scaffold:server-fields
 	}
 }

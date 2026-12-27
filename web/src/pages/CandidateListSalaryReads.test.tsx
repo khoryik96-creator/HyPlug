@@ -6,7 +6,7 @@ import { focusManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { ok, postsTo, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CandidateList } from "./CandidateList";
 
 afterEach(() => {
@@ -42,7 +42,7 @@ async function refocus() {
 describe("candidate pages counted as salary views", () => {
   it("are never read again on focus when sorted or found by salary, salary columns or not", async () => {
     const get = vi.spyOn(api, "GET").mockImplementation(answer);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [{ candidate: summary, matchedIn: [], cvSnippet: null }], nextCursor: null, terms: [] }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [{ candidate: summary, matchedIn: [], cvSnippet: null }], nextCursor: null, terms: [] }));
     const lists = () => get.mock.calls.filter((c) => c[0] === "/v1/candidates").length;
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByRole("link", { name: "Siti Aisyah" });

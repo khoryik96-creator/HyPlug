@@ -131,7 +131,7 @@ export function dragRows(ids: () => string[]): Pick<React.HTMLAttributes<HTMLEle
   };
 }
 
-export const carriesRows = (e: React.DragEvent) => e.dataTransfer.types.includes(ROWS_TYPE);
+export const carriesRows = (e: React.DragEvent | DragEvent) => e.dataTransfer?.types.includes(ROWS_TYPE) ?? false;
 
 export function droppedRows(e: React.DragEvent): string[] {
   try {
@@ -144,8 +144,19 @@ export function droppedRows(e: React.DragEvent): string[] {
 
 // The folder last opened on each list is kept on this device (a convenience only).
 const OPEN_KEY = "hiringplug.folder.";
+const TABS_KEY = "hiringplug.folderTabs.";
 export function readOpenFolder(kind: FolderKind): string | null {
   try { return window.localStorage.getItem(OPEN_KEY + kind); } catch { return null; }
+}
+/** Whether the folders' tabs stay in sight over the list (a convenience, kept on this device). */
+export function readTabsShown(kind: FolderKind): boolean {
+  try { return window.localStorage.getItem(TABS_KEY + kind) === "1"; } catch { return false; }
+}
+export function keepTabsShown(kind: FolderKind, shown: boolean) {
+  try {
+    if (shown) window.localStorage.setItem(TABS_KEY + kind, "1");
+    else window.localStorage.removeItem(TABS_KEY + kind);
+  } catch { /* only a convenience */ }
 }
 export function keepOpenFolder(kind: FolderKind, id: string | null) {
   try {

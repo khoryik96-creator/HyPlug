@@ -64,7 +64,8 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR id < sqlc.narg(cursor)::text)
        OR (sqlc.arg(no_owner)::boolean AND owner_id IS NULL))
   AND (sqlc.narg(type)::text IS NULL OR type = sqlc.narg(type)::text)
   AND (sqlc.narg(category)::text IS NULL OR category = sqlc.narg(category)::text)
-  AND (sqlc.narg(in_ids)::text[] IS NULL OR id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
+  AND (sqlc.narg(in_ids)::text[] IS NULL OR id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's, or those hiring elsewhere
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.narg(not_ids)::text[]) AS x WHERE x = company.id) -- those in touch lately (quiet for)
   AND (sqlc.narg(untouched_since)::timestamptz IS NULL OR touched_at < sqlc.narg(untouched_since)::timestamptz) -- stale
   -- The page's name is letters, digits, _ and - only (the contract), so it is safe in the pattern.
   AND (sqlc.narg(linkedin_company)::text IS NULL
@@ -526,3 +527,19 @@ RETURNING *;
 SELECT c.id, c.name, t.tiers FROM company c
 LEFT JOIN company_terms t ON t.tenant_id = c.tenant_id AND t.company_id = c.id
 WHERE c.id = ANY(@ids::text[]) AND c.binned_at IS NULL;
+
+-- How many companies a view of the list finds (1.288.0): ListCompanies' own filters, without the words. A filter
+-- added there is added here.
+-- name: CountCompanies :one
+SELECT count(*)::int FROM company
+WHERE (sqlc.narg(type)::text IS NULL OR type = sqlc.narg(type)::text)
+  AND (sqlc.narg(category)::text IS NULL OR category = sqlc.narg(category)::text)
+  AND (sqlc.narg(owners)::text[] IS NULL OR owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND owner_id IS NULL))
+  AND (sqlc.narg(untouched_since)::timestamptz IS NULL OR touched_at < sqlc.narg(untouched_since)::timestamptz)
+  AND (sqlc.narg(in_ids)::text[] IS NULL OR id = ANY (sqlc.narg(in_ids)::text[]))
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.narg(not_ids)::text[]) AS x WHERE x = company.id);
+
+-- Every company the user may see, by name (which of them hire elsewhere, 1.288.0).
+-- name: EveryCompanyName :many
+SELECT id, name FROM company;

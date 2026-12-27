@@ -2161,6 +2161,14 @@ class SpecializationItem(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
 
+class Count(RootModel[int | None]):
+    root: Annotated[int | None, Field(ge=0)] = None
+
+
+class ListCounts(BaseModel):
+    counts: list[Count | None]
+
+
 class SalaryCap(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3206,6 +3214,32 @@ class CompanySummary(BaseModel):
     ]
 
 
+class CompanyFilter(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: CompanyType | None = None
+    category: Annotated[str | None, Field(pattern="^[a-z0-9_]{1,40}$")] = None
+    stale: bool | None = None
+    hiringElsewhere: bool | None = None
+    quietDays: Annotated[int | None, Field(ge=1, le=3650)] = None
+    folder: Annotated[str | None, Field(pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$")] = None
+    owners: Annotated[
+        list[OwnerChoice] | None,
+        Field(
+            description='Only those these people own: user ids, "me" (yours) or "none" (nobody\'s).',
+            max_length=50,
+        ),
+    ] = None
+
+
+class CompanyCountsQuery(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    filters: Annotated[list[CompanyFilter], Field(max_length=60, min_length=1)]
+
+
 class CompanyPage(BaseModel):
     items: list[CompanySummary]
     nextCursor: Annotated[
@@ -3946,6 +3980,33 @@ class ContactDuplicateGroup(BaseModel):
 
 class ContactDuplicateGroups(BaseModel):
     items: list[ContactDuplicateGroup]
+
+
+class ContactFilter(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    role: ContactRole | None = None
+    roleNotSet: bool | None = None
+    status: ContactStatus | None = None
+    stale: bool | None = None
+    withOpenJobs: bool | None = None
+    quietDays: Annotated[int | None, Field(ge=1, le=3650)] = None
+    folder: Annotated[str | None, Field(pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$")] = None
+    owners: Annotated[
+        list[OwnerChoice] | None,
+        Field(
+            description='Only those these people own: user ids, "me" (yours) or "none" (nobody\'s).',
+            max_length=50,
+        ),
+    ] = None
+
+
+class ContactCountsQuery(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    filters: Annotated[list[ContactFilter], Field(max_length=60, min_length=1)]
 
 
 class ContactSort(StrEnum):
@@ -10000,7 +10061,7 @@ class ScopeCheckProgress(BaseModel):
     failed: Annotated[int, Field(description="Candidates in batches the AI could not answer.", ge=0)]
 
 
-class Count(IntEnum):
+class Count1(IntEnum):
     integer_30 = 30
     integer_100 = 100
     integer_300 = 300
@@ -10012,7 +10073,7 @@ class ScopeCheckRequest(BaseModel):
         extra="forbid",
     )
     jobId: Annotated[str, Field(max_length=40)]
-    count: Annotated[Count, Field(description="How many more possible candidates to check.")]
+    count: Annotated[Count1, Field(description="How many more possible candidates to check.")]
 
 
 class ScopeCheckStarted(BaseModel):
@@ -12373,6 +12434,49 @@ class ForecastTypedInput(BaseModel):
     ]
 
 
+class SavedViewId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^view_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class SavedViewKind(StrEnum):
+    candidate = "candidate"
+    contact = "contact"
+    company = "company"
+
+
+class SavedViewQuery(RootModel[dict[str, Any]]):
+    root: Annotated[dict[str, Any], Field(max_length=60)]
+
+
+class SavedView(BaseModel):
+    id: SavedViewId
+    kind: SavedViewKind
+    name: str
+    query: SavedViewQuery
+    createdAt: AwareDatetime
+
+
+class SavedViewList(BaseModel):
+    items: list[SavedView]
+
+
+class SavedViewCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: SavedViewKind
+    name: Annotated[str, Field(max_length=60, min_length=1)]
+    query: SavedViewQuery
+
+
+class SavedViewUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[str | None, Field(max_length=60, min_length=1)] = None
+    query: SavedViewQuery | None = None
+
+
 class BookingLinkId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["bkl_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^bkl_[0-9a-hjkmnp-tv-z]{26}$")
@@ -14045,6 +14149,20 @@ class CandidateSearch(BaseModel):
         ),
     ] = None
     updatedWithinDays: Annotated[int | None, Field(ge=1, le=3650)] = None
+    onJob: Annotated[
+        bool | None,
+        Field(
+            description="Only those on a job now: a job that is open or on hold, not placed, rejected or withdrawn there. Only for roles that may see jobs' candidates."
+        ),
+    ] = None
+    quietDays: Annotated[
+        int | None,
+        Field(
+            description="Only those nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email, as the lists' Last contact counts them. Only for roles that may read notes.",
+            ge=1,
+            le=3650,
+        ),
+    ] = None
     limit: Annotated[int, Field(ge=1, le=100)] = 25
     cursor: CandidateId | None = None
     sort: CandidateSort | None = None
@@ -14062,6 +14180,13 @@ class CandidateSearch(BaseModel):
             description="Return current and expected salaries (only for roles that may see them). Ask only when they are shown: each page with salaries is counted in the log of who was shown a salary. Without it (false unless given) both are null; expectedSalaryMax and sorting by salary still work, and such a page is counted too, with every candidate on it (being found, or the order, tells about their salaries). An export always has them, for roles that may see them.\n"
         ),
     ] = None
+
+
+class CandidateCountsQuery(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    searches: Annotated[list[CandidateSearch], Field(max_length=60, min_length=1)]
 
 
 class CandidateSearchHit(BaseModel):

@@ -37,6 +37,10 @@ type Reached interface {
 	Emailed(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) (map[string]time.Time, error)
 	// ContactsOf returns the contacts of these companies, by id with their company.
 	ContactsOf(ctx context.Context, tx pgx.Tx, companyIDs []string) (map[string]string, error)
+	// EmailedSince returns the candidates or contacts sent an email since then.
+	EmailedSince(ctx context.Context, tx pgx.Tx, subjectType string, since time.Time) ([]string, error)
+	// CompaniesOf returns the companies of these contacts.
+	CompaniesOf(ctx context.Context, tx pgx.Tx, contactIDs []string) ([]string, error)
 }
 
 // ReachedBy tells the module where to look for what the notes do not say.

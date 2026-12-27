@@ -22,6 +22,7 @@ it("pages through every company, 100 at a time", async () => {
   const asked: Record<string, unknown>[] = [];
   vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path !== "/v1/companies") return Promise.resolve(ok({ items: [] }));
     const query = init?.params?.query ?? {};
     asked.push(query);
     return Promise.resolve(ok(query.cursor
@@ -196,6 +197,7 @@ it("shows no figure, column or action that this person may not have", async () =
   renderWithClient(<CompanyList canCreate={false} />);
   await screen.findByText("No terms saved");
   expect(screen.getAllByRole("columnheader").map((h) => h.getAttribute("aria-label"))).toEqual(["Name", "Category", "Terms", "Actions"]);
-  expect(post.mock.calls.map((c) => c[0] as string), "last contacts are not asked for").toEqual(["/v1/companies/facts"]);
+  await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+  expect(post.mock.calls.map((c) => c[0] as string).sort(), "last contacts are not asked for").toEqual(["/v1/companies/counts", "/v1/companies/facts"]);
   expect(document.querySelector(".row-acts")?.children).toHaveLength(0);
 });

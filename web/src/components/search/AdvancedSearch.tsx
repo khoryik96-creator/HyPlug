@@ -7,11 +7,14 @@ import { type ReactNode, useState } from "react";
 
 import { countryName } from "../../labels";
 import { AVAILABILITY } from "../candidateLook";
+import { useCan } from "../useCan";
 import { useFieldSettings } from "../useFieldSettings";
 import { useUsedValues } from "../useUsedValues";
 import { booleanTokens, EMPTY, NOTICE_CHOICES, type SearchState, UPDATED_CHOICES, WORK_KINDS } from "./candidateSearch";
 import { type Category, categoryLabel, useIndustries } from "../IndustryPicker";
+import { FilterSelect } from "./ListFilters";
 import { MultiSelect } from "./MultiSelect";
+import { QuietFilter } from "./QuietFilter";
 import { SearchWriter } from "./SearchWriter";
 import { countryGroups, type Fav, useFavourites } from "../favourites";
 import { OwnerFilter, type Owners } from "../OwnerFilter";
@@ -39,7 +42,7 @@ export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, owners 
       {showBoolean && <BooleanField value={draft.boolean} onChange={(boolean) => { setDraft((d) => ({ ...d, boolean })); }} />}
       {!showBoolean && <BooleanTips />}{/* the boolean box has its own */}
       <SearchFields draft={draft} setDraft={setDraft} canSeeSalary={canSeeSalary}
-        lead={<OwnerFilter value={whose} onChange={setWhose} meId={meId} />} />
+        lead={<OwnerFilter value={whose} onChange={setWhose} meId={meId} />} end={<LatelyFilters draft={draft} setDraft={setDraft} />} />
       <div className="power-search-actions">
         <button type="submit">Search</button>
         <button type="button" className="link" onClick={() => { setDraft(EMPTY); setWhose([]); onSearch(EMPTY, []); }}>Clear all</button>
@@ -81,13 +84,31 @@ export function BooleanTips() {
   );
 }
 
+/** Whether they are on a job now and how long nobody spoke to them, for those who may see jobs and notes. */
+function LatelyFilters({ draft, setDraft }: { draft: SearchState; setDraft: (f: (d: SearchState) => SearchState) => void }) {
+  const mayJobs = useCan("jobs:read"), mayPipeline = useCan("pipeline:read"), mayNotes = useCan("notes:read");
+  return (
+    <>
+      {mayJobs && mayPipeline && (
+        <FilterSelect label="Jobs" value={draft.onJob ? "on" : ""} onChange={(v) => { setDraft((d) => ({ ...d, onJob: v === "on" })); }}>
+          <option value="">Any</option>
+          <option value="on">On a job now</option>
+        </FilterSelect>
+      )}
+      {mayNotes && <QuietFilter label="Not spoken to in" value={draft.quietDays} onChange={(quietDays) => { setDraft((d) => ({ ...d, quietDays })); }} />}
+    </>
+  );
+}
+
 /** The dropdowns of a search: status, work authorization, where they are from and live, and the rest. */
-export function SearchFields({ draft, setDraft, canSeeSalary, lead }: {
+export function SearchFields({ draft, setDraft, canSeeSalary, lead, end }: {
   draft: SearchState;
   setDraft: (f: (d: SearchState) => SearchState) => void;
   canSeeSalary: boolean;
   /** A field before the rest (the candidate list's Owner). */
   lead?: ReactNode;
+  /** Fields after the rest. */
+  end?: ReactNode;
 }) {
   const used = useUsedValues();
   const industries = useIndustries();
@@ -155,6 +176,7 @@ export function SearchFields({ draft, setDraft, canSeeSalary, lead }: {
           {UPDATED_CHOICES.map((u) => <option key={u.days} value={u.days}>{u.label}</option>)}
         </select>
       </label>
+      {end}
     </div>
   );
 }

@@ -2,20 +2,18 @@
 // folders, those shared with them, and making a new one. A tab opens its
 // folder (the list then shows what is in it) and takes rows dragged onto it.
 // A long row of tabs scrolls sideways.
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { ErrorMessage } from "../ErrorMessage";
 import { carriesRows, droppedRows, MAX_AT_ONCE, type Folder, type FolderKind, plural, useFolderChanges, useUsers } from "./useFolders";
 
-export function FolderPanel({ kind, folders, open, onOpen, error, tools }: {
+export function FolderPanel({ kind, folders, open, onOpen, error }: {
   kind: FolderKind;
   folders: Folder[] | undefined;
   /** The open folder's id (null: everything). */
   open: string | null;
   onOpen: (id: string | null) => void;
   error?: unknown;
-  /** The list's view tools, at the end of the tabs' row. */
-  tools?: ReactNode;
 }) {
   const users = useUsers();
   const change = useFolderChanges(kind);
@@ -57,7 +55,6 @@ export function FolderPanel({ kind, folders, open, onOpen, error, tools }: {
 
   return (
     <nav className="folder-tabs" aria-label="Folders">
-      <div className="folder-row">
       <div className="folder-strip">
         <button type="button" className={`folder-tab all${open === null ? " on" : ""}`} aria-current={open === null ? "true" : undefined}
           onClick={() => { onOpen(null); }}>
@@ -76,8 +73,6 @@ export function FolderPanel({ kind, folders, open, onOpen, error, tools }: {
         ) : (
           <button type="button" className="folder-tab folder-add" onClick={() => { setNaming(true); }}>+ New folder</button>
         )}
-      </div>
-      {tools && <span className="list-tools">{tools}</span>}
       </div>
       {tooMany && <p role="alert" className="warning small folder-done">At most {MAX_AT_ONCE} at a time: choose fewer.</p>}
       {dropped && <p role="status" className="small folder-done">✓ {dropped.n} {plural(kind, dropped.n)} put in {dropped.folder}</p>}

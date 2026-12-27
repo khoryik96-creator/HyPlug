@@ -75,7 +75,7 @@ func (f SearchFilter) narrows() bool {
 	}
 	set := func(v *string) bool { return v != nil && *v != "" }
 	return set(f.Query) || set(f.Boolean) || set(f.Location) || set(f.SalaryMax) || f.Owners.On() || f.Folder != nil ||
-		f.NoticeMaxDays != nil || f.UpdatedWithinDays != nil
+		f.NoticeMaxDays != nil || f.UpdatedWithinDays != nil || f.OnJob || f.QuietDays != nil
 }
 
 // meaningWithin returns the candidates a search's folder and filters leave,
@@ -95,25 +95,6 @@ func meaningWithinOf(ctx context.Context, q *store.Queries, f SearchFilter, in s
 		ids[i] = r.ID
 	}
 	return ids, nil
-}
-
-// keepOrder keeps the ids found by both, in the first one's order (a
-// folder, when one is chosen, as well as a search by meaning).
-func keepOrder(ranked, allowed []string) []string {
-	if allowed == nil {
-		return ranked
-	}
-	in := make(map[string]bool, len(allowed))
-	for _, id := range allowed {
-		in[id] = true
-	}
-	out := []string{}
-	for _, id := range ranked {
-		if in[id] {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 // inOrder puts rows in the order of ids.

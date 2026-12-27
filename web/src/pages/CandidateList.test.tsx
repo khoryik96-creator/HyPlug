@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../api/client";
-import { ok, RECRUITER, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
+import { api, type Schemas } from "../api/client";
+import { ok, RECRUITER, renderWithClient, testFieldSettings, testMe } from "../test-utils";
 import { CandidateList } from "./CandidateList";
 
 afterEach(() => {
@@ -30,6 +30,9 @@ function answer(items: unknown[], columns: string[] | null | (() => string[] | n
     return Promise.resolve(ok({ tags: ["relocate"], skills: ["SAP"], industries: [], specializations: [], certifications: [] }));
   }) as never;
 }
+
+/** What was searched for, one after the other (the views' counts ask for more). */
+const searched = (post: { mock: { calls: unknown[][] } }) => post.mock.calls.filter((c) => c[0] === "/v1/candidates/search").map((c) => (c[1] as { body: Schemas["CandidateSearch"] }).body);
 
 describe("candidate list", () => {
   it("chooses candidates by clicking anywhere on their rows (one, or all shown) to email each separately", async () => {
@@ -164,9 +167,9 @@ describe("candidate list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.change(screen.getByLabelText("Search candidates"), { target: { value: "SAP AND (BW OR BPC) NOT internship" } });
 
-    await waitFor(() => { expect(post.mock.calls.some((c) => JSON.stringify(c).includes("internship"))).toBe(true); });
-    post.mock.calls.splice(0, post.mock.calls.findIndex((c) => JSON.stringify(c).includes("internship")));
-    expect(sentBody(post)).toEqual({
+    await waitFor(() => { expect(searched(post).at(-1)?.boolean).toContain("internship"); });
+    const before = searched(post).length;
+    expect(searched(post).at(-1)).toEqual({
       limit: 25, skillsMatch: "all", boolean: "SAP AND (BW OR BPC) NOT internship", skills: ["SAP"], availability: ["looking"],
       expectedSalaryMax: { amount: "12000", currency: "MYR" }, includeSalary: true,
     });
@@ -175,8 +178,8 @@ describe("candidate list", () => {
     expect(screen.getAllByText(/^(SAP|BW)$/).filter((el) => el.tagName === "MARK")).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Status: Looking out" }));
-    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-    expect((sentBody(post, 1) as { availability?: string[] }).availability).toBeUndefined();
+    await waitFor(() => { expect(searched(post)).toHaveLength(before + 1); });
+    expect(searched(post).at(-1)?.availability).toBeUndefined();
   });
 
   it("sorts the whole list on the server and pages on in that order", async () => {
@@ -224,8 +227,8 @@ describe("candidate list", () => {
     expect(screen.queryByRole("checkbox", { name: /ERP/ })).toBeNull(); // narrowed to Financial Services
     fireEvent.click(screen.getByRole("checkbox", { name: "FSI – Banking" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect((sentBody(post) as { industry?: string[] }).industry).toEqual(["industry_bank", "industry_banking"]);
+    await waitFor(() => { expect(searched(post)).toHaveLength(1); });
+    expect(searched(post)[0]?.industry).toEqual(["industry_bank", "industry_banking"]);
   });
 
   it("shows each candidate's status and since when, their notice and what they ask against their pay today, or that salary is restricted", async () => {
@@ -293,7 +296,7 @@ describe("candidate list", () => {
     expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
     fireEvent.change(screen.getByRole("textbox", { name: "Search candidates" }), { target: { value: "a" } });
     expect(await screen.findByRole("region", { name: "Resume of Siti Aisyah" })).toBeTruthy();
-    expect(sentBody(post), "their CVs' words too").toEqual({ limit: 25, skillsMatch: "all", q: "a", qInCvs: true });
+    expect(searched(post)[0], "their CVs' words too").toEqual({ limit: 25, skillsMatch: "all", q: "a", qInCvs: true });
   });
 
   it("asks for salaries only while it shows them: a salary column, or beside the CVs", async () => {

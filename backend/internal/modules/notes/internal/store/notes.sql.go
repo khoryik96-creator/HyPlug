@@ -365,6 +365,37 @@ func (q *Queries) HoldNote(ctx context.Context, id string) (string, error) {
 	return author_id, err
 }
 
+const inTouchSince = `-- name: InTouchSince :many
+SELECT DISTINCT subject_id FROM note
+WHERE subject_type = $1 AND created_at >= $2 AND kind IN ('general', 'screening', 'call', 'bd_call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting')
+`
+
+type InTouchSinceParams struct {
+	SubjectType string
+	Since       time.Time
+}
+
+// Those of a kind someone was in touch with since then (the lists' "quiet for" filter, 1.288.0): the same kinds of note.
+func (q *Queries) InTouchSince(ctx context.Context, arg InTouchSinceParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, inTouchSince, arg.SubjectType, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var subject_id string
+		if err := rows.Scan(&subject_id); err != nil {
+			return nil, err
+		}
+		items = append(items, subject_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertAttendees = `-- name: InsertAttendees :exec
 INSERT INTO note_attendee (tenant_id, note_id, user_id, position)
 SELECT app_current_tenant(), $1::text, u.id, u.n FROM unnest($2::text[]) WITH ORDINALITY AS u(id, n)

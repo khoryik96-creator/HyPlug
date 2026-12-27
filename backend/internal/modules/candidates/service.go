@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/listfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
@@ -39,6 +40,8 @@ type Service struct {
 	used        usedCache           // the suggestions of values already used
 	zone        *time.Location      // the agency's time zone: what day it is (UseTimeZone)
 	folderItems folderfilter.Items  // a folder's candidates (UseFolders)
+	onJob       listfilter.Holding  // those on a job now (NarrowWith)
+	touched     listfilter.InTouch  // ... and in touch lately
 	meaning     Meaning             // search by meaning (SearchByMeaningWith)
 	roles       RoleRanker          // a search for a role (RankRolesWith)
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)

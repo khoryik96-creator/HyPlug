@@ -5,7 +5,7 @@ import { render } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import type { ReactElement } from "react";
 
-import type { Candidate, ErrorBody, Me, Permission, Schemas } from "./api/client";
+import { api, type Candidate, type ErrorBody, type Me, type Permission, type Schemas } from "./api/client";
 
 export function testCandidate(overrides: Partial<Candidate> = {}): Candidate {
   return {
@@ -66,6 +66,13 @@ export function renderWithClient(ui: ReactElement) {
   const wrap = (node: ReactElement) => <QueryClientProvider client={client}>{node}</QueryClientProvider>;
   const result = render(wrap(ui));
   return { client, rerender: (next: ReactElement) => { result.rerender(wrap(next)); } };
+}
+
+/** What a page sends to POST `path`, alone: its other posts (the views' counts, the last contacts) get an empty answer. */
+export function postsTo(path: string) {
+  const sent = vi.fn();
+  vi.spyOn(api, "POST").mockImplementation(((to: string, init: unknown) => (to === path ? sent(to, init) as unknown : Promise.resolve(ok({ items: [] })))) as never);
+  return sent;
 }
 
 /** The body of a mocked API call (calls[n][1].body), whatever the endpoint. */

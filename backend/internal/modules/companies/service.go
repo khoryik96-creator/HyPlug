@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/listfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
@@ -36,6 +37,7 @@ type Service struct {
 	users        Users
 	dealings     Dealings           // what other modules know of a company (UseDealings)
 	folderItems  folderfilter.Items // a folder's companies (UseFolders)
+	touched      listfilter.InTouch // those in touch lately (NarrowWith)
 	movers       []RecordMover      // other modules' records that follow a merge
 	rules        FieldRules         // the agency's mandatory fields (UseFieldRules)
 }
@@ -270,6 +272,8 @@ func (s *Service) List(ctx context.Context, p authz.Principal, f ListFilter, cur
 type ListFilter struct {
 	Query, Boolean, Type, Category, LinkedinCompany, Folder *string
 	Stale                                                   bool               // only companies nobody touched for a year (StaleSince)
+	HiringElsewhere                                         bool               // only companies with job ads out and no open job here
+	QuietDays                                               *int               // only companies nobody was in touch with for so many days
 	Owners                                                  ownerfilter.Filter // only the companies these people own
 	// Sort: by a column (CompanySort), from Offset; "" or newest: newest first, by cursor.
 	Sort   string
@@ -287,23 +291,18 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Li
 			return page, err
 		}
 	}
-	inIDs, err := s.folderItems.IDs(ctx, tx, p, f.Folder)
+	by, err := s.narrowed(ctx, tx, p, f)
 	if err != nil {
 		return page, err
-	}
-	var untouchedSince *time.Time
-	if f.Stale {
-		since := StaleSince(time.Now())
-		untouchedSince = &since
 	}
 	sort, offset := "", 0
 	if f.Sort != "" && f.Sort != "newest" {
 		sort, offset, cursor = f.Sort, max(f.Offset, 0), nil // a sorted list pages by position
 	}
 	rows, err := store.New(tx).ListCompanies(ctx, store.ListCompaniesParams{
-		Cursor: cursor, Type: f.Type, Category: f.Category, LinkedinCompany: f.LinkedinCompany, Query: f.Query, Tsquery: tsquery, InIds: inIDs, UntouchedSince: untouchedSince,
+		Cursor: cursor, Type: by.Type, Category: by.Category, LinkedinCompany: f.LinkedinCompany, Query: f.Query, Tsquery: tsquery, InIds: by.InIds, NotIds: by.NotIds, UntouchedSince: by.UntouchedSince,
 		Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..10,000,000 and limit 1..100 per the contract
-		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
+		Owners: by.Owners, NoOwner: by.NoOwner,
 	})
 	if err != nil {
 		return page, err

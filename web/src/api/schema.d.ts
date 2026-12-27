@@ -912,6 +912,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/candidates/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How many candidates some searches find (the numbers on the list's views) */
+        post: operations["countCandidates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/candidates/find": {
         parameters: {
             query?: never;
@@ -1674,6 +1691,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How many companies some filters find (the numbers on the list's views) */
+        post: operations["countCompanies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companies/facts": {
         parameters: {
             query?: never;
@@ -2199,6 +2233,23 @@ export interface paths {
          * @description apply: a ready fix, or one being tried, is put over the server's page locations for the agency (each place it changes; a later fix of the same place replaces it). dismiss: a ready fix is put aside. undo: an applied fix's places go back to the server's own, and one being tried stops. Audited with the places and counts only.
          */
         post: operations["decideCompanionFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contacts/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How many contacts some filters find (the numbers on the list's views) */
+        post: operations["countContacts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8569,6 +8620,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your saved views of one list, in the order you made them */
+        get: operations["listSavedViews"];
+        put?: never;
+        /** Save a view of a list (at most 50 of each list; each name once) */
+        post: operations["createSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/saved-views/{savedViewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                savedViewId: components["schemas"]["SavedViewId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of your views (what it showed stays) */
+        delete: operations["deleteSavedView"];
+        options?: never;
+        head?: never;
+        /** Rename one of your views, or save what it shows anew */
+        patch: operations["updateSavedView"];
+        trace?: never;
+    };
     "/v1/scheduling/me": {
         parameters: {
             query?: never;
@@ -10814,6 +10903,10 @@ export interface components {
             /** @description Only the candidates these people own: user ids, "me" (yours) or "none" (nobody's). With owner, either one. */
             owners?: components["schemas"]["OwnerChoice"][];
             updatedWithinDays?: number;
+            /** @description Only those on a job now: a job that is open or on hold, not placed, rejected or withdrawn there. Only for roles that may see jobs' candidates. */
+            onJob?: boolean;
+            /** @description Only those nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email, as the lists' Last contact counts them. Only for roles that may read notes. */
+            quietDays?: number;
             /** @default 25 */
             limit: number;
             cursor?: components["schemas"]["CandidateId"];
@@ -10822,6 +10915,13 @@ export interface components {
             offset?: number;
             /** @description Return current and expected salaries (only for roles that may see them). Ask only when they are shown: each page with salaries is counted in the log of who was shown a salary. Without it (false unless given) both are null; expectedSalaryMax and sorting by salary still work, and such a page is counted too, with every candidate on it (being found, or the order, tells about their salaries). An export always has them, for roles that may see them. */
             includeSalary?: boolean;
+        };
+        /** @description How many of a list each filter asked about finds, in their order (candidates, contacts and companies). Null for one not counted: a search by words, by meaning, for a role or by salary, a folder that is gone, or a filter you may not use. */
+        ListCounts: {
+            counts: (number | null)[];
+        };
+        CandidateCountsQuery: {
+            searches: components["schemas"]["CandidateSearch"][];
         };
         SalaryCap: {
             /** @example 12000 */
@@ -11879,6 +11979,20 @@ export interface components {
              */
             touchedAt: string;
         };
+        /** @description The list's filters, each as the query parameter of that name. */
+        CompanyFilter: {
+            type?: components["schemas"]["CompanyType"];
+            category?: string;
+            stale?: boolean;
+            hiringElsewhere?: boolean;
+            quietDays?: number;
+            folder?: string;
+            /** @description Only those these people own: user ids, "me" (yours) or "none" (nobody's). */
+            owners?: components["schemas"]["OwnerChoice"][];
+        };
+        CompanyCountsQuery: {
+            filters: components["schemas"]["CompanyFilter"][];
+        };
         CompanyPage: {
             items: components["schemas"]["CompanySummary"][];
             /** @description Pass as `cursor` to get the next page; null on the last page (and on a sorted list). */
@@ -12663,6 +12777,21 @@ export interface components {
              * @description When someone last did something with the contact (edited, a note, an email to them, a job naming them).
              */
             touchedAt: string;
+        };
+        /** @description The list's filters, each as the query parameter of that name. */
+        ContactFilter: {
+            role?: components["schemas"]["ContactRole"];
+            roleNotSet?: boolean;
+            status?: components["schemas"]["ContactStatus"];
+            stale?: boolean;
+            withOpenJobs?: boolean;
+            quietDays?: number;
+            folder?: string;
+            /** @description Only those these people own: user ids, "me" (yours) or "none" (nobody's). */
+            owners?: components["schemas"]["OwnerChoice"][];
+        };
+        ContactCountsQuery: {
+            filters: components["schemas"]["ContactFilter"][];
         };
         ContactPage: {
             items: components["schemas"]["ContactSummary"][];
@@ -19941,6 +20070,36 @@ export interface components {
             gaps: components["schemas"]["ForecastGap"][];
             stageWeights: components["schemas"]["StageWeight"][];
         };
+        SavedViewId: string;
+        /**
+         * @description The list it is a view of.
+         * @enum {string}
+         */
+        SavedViewKind: "candidate" | "contact" | "company";
+        /** @description What the list is narrowed to, as the app keeps it (its words, filters and order; at most 8,000 characters). HyPlug's server only keeps it. */
+        SavedViewQuery: {
+            [key: string]: unknown;
+        };
+        SavedView: {
+            id: components["schemas"]["SavedViewId"];
+            kind: components["schemas"]["SavedViewKind"];
+            name: string;
+            query: components["schemas"]["SavedViewQuery"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SavedViewList: {
+            items: components["schemas"]["SavedView"][];
+        };
+        SavedViewCreate: {
+            kind: components["schemas"]["SavedViewKind"];
+            name: string;
+            query: components["schemas"]["SavedViewQuery"];
+        };
+        SavedViewUpdate: {
+            name?: string;
+            query?: components["schemas"]["SavedViewQuery"];
+        };
         /** @example bkl_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         BookingLinkId: string;
         WeeklyHours: {
@@ -22925,6 +23084,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    countCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateCountsQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCounts"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     findCandidates: {
         parameters: {
             query: {
@@ -24079,6 +24265,10 @@ export interface operations {
                 linkedinCompany?: string;
                 /** @description Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt). */
                 stale?: boolean;
+                /** @description Only companies with job ads out now (Leads) and no open job with you. Only for roles that may see leads and jobs. */
+                hiringElsewhere?: boolean;
+                /** @description Only companies nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note about the company or with its people, nor email to them. Only for roles that may read notes. */
+                quietDays?: number;
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
                 /** @description Only the companies these people own; repeat it for more than one. Each is a user id, "me" (yours) or "none" (nobody's). None given: everyone's. */
@@ -24129,6 +24319,10 @@ export interface operations {
                 linkedinCompany?: string;
                 /** @description Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt). */
                 stale?: boolean;
+                /** @description Only companies with job ads out now (Leads) and no open job with you. Only for roles that may see leads and jobs. */
+                hiringElsewhere?: boolean;
+                /** @description Only companies nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note about the company or with its people, nor email to them. Only for roles that may read notes. */
+                quietDays?: number;
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
                 /** @description Only the companies these people own; repeat it for more than one. Each is a user id, "me" (yours) or "none" (nobody's). None given: everyone's. */
@@ -24273,6 +24467,33 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    countCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyCountsQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCounts"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     companyFacts: {
@@ -25212,6 +25433,33 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    countContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactCountsQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCounts"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     exportContacts: {
         parameters: {
             query: {
@@ -25228,6 +25476,10 @@ export interface operations {
                 roleNotSet?: boolean;
                 /** @description Only contacts nobody touched for a year: not edited, written a note on, emailed or named on a job (touchedAt). */
                 stale?: boolean;
+                /** @description Only contacts whose company has a job with you that is open or on hold. Only for roles that may see jobs. */
+                withOpenJobs?: boolean;
+                /** @description Only contacts nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email. Only for roles that may read notes. */
+                quietDays?: number;
                 /** @description Only contacts who still work there (active) or have left. */
                 status?: components["schemas"]["ContactStatus"];
                 /** @description Only the records in this folder (yours, or shared with you). */
@@ -25283,6 +25535,10 @@ export interface operations {
                 roleNotSet?: boolean;
                 /** @description Only contacts nobody touched for a year: not edited, written a note on, emailed or named on a job (touchedAt). */
                 stale?: boolean;
+                /** @description Only contacts whose company has a job with you that is open or on hold. Only for roles that may see jobs. */
+                withOpenJobs?: boolean;
+                /** @description Only contacts nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email. Only for roles that may read notes. */
+                quietDays?: number;
                 /** @description Only contacts who still work there (active) or have left. */
                 status?: components["schemas"]["ContactStatus"];
                 /** @description Only the records in this folder (yours, or shared with you). */
@@ -37217,6 +37473,107 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listSavedViews: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["SavedViewKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedViewCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedView"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    deleteSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                savedViewId: components["schemas"]["SavedViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                savedViewId: components["schemas"]["SavedViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedViewUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedView"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMySchedule: {

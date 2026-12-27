@@ -1,0 +1,129 @@
+# Module contract: saved_views. See contracts/README.md for the format.
+x-module:
+  name: saved_views
+  description: >
+    A person's own views of the lists of candidates, contacts and companies:
+    a name and what the list is narrowed to (its words, filters and order).
+    No one else sees or changes them.
+  permissions: {}
+  errorCodes: {}
+  jobs: {}
+
+paths:
+  /v1/saved-views:
+    get:
+      operationId: listSavedViews
+      tags: ["saved_views"]
+      summary: Your saved views of one list, in the order you made them
+      x-permission: authenticated
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/SavedViewKind' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedViewList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      operationId: createSavedView
+      tags: ["saved_views"]
+      summary: Save a view of a list (at most 50 of each list; each name once)
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedViewCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedView' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /v1/saved-views/{savedViewId}:
+    parameters:
+      - name: savedViewId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/SavedViewId' }
+    patch:
+      operationId: updateSavedView
+      tags: ["saved_views"]
+      summary: Rename one of your views, or save what it shows anew
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedViewUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedView' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteSavedView
+      tags: ["saved_views"]
+      summary: Delete one of your views (what it showed stays)
+      x-permission: authenticated
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  schemas:
+    SavedViewId:
+      type: string
+      pattern: '^view_[0-9a-hjkmnp-tv-z]{26}$'
+    SavedViewKind:
+      type: string
+      description: The list it is a view of.
+      enum: [candidate, contact, company]
+    SavedViewQuery:
+      type: object
+      description: >
+        What the list is narrowed to, as the app keeps it (its words, filters
+        and order; at most 8,000 characters). HyPlug's server only keeps it.
+      additionalProperties: true
+      maxProperties: 60
+    SavedView:
+      type: object
+      required: [id, kind, name, query, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/SavedViewId' }
+        kind: { $ref: '#/components/schemas/SavedViewKind' }
+        name: { type: string }
+        query: { $ref: '#/components/schemas/SavedViewQuery' }
+        createdAt: { type: string, format: date-time }
+    SavedViewList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SavedView' } }
+    SavedViewCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, name, query]
+      properties:
+        kind: { $ref: '#/components/schemas/SavedViewKind' }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        query: { $ref: '#/components/schemas/SavedViewQuery' }
+    SavedViewUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        query: { $ref: '#/components/schemas/SavedViewQuery' }

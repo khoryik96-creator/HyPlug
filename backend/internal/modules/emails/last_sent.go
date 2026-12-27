@@ -41,3 +41,14 @@ func (m *Module) LastSentToContacts(ctx context.Context, tx pgx.Tx, contactIDs [
 	}
 	return out, err
 }
+
+// SentAbout returns the candidates the emails sent since then are about (as
+// their page shows them); whether one reached them, LastSentTo says.
+func (m *Module) SentAbout(ctx context.Context, tx pgx.Tx, since time.Time) ([]string, error) {
+	return store.New(tx).CandidatesEmailedAbout(ctx, since)
+}
+
+// SentToContacts is the same for contacts (LastSentToContacts).
+func (m *Module) SentToContacts(ctx context.Context, tx pgx.Tx, since time.Time) ([]string, error) {
+	return store.New(tx).ContactsEmailed(ctx, since)
+}
