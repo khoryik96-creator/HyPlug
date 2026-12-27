@@ -239,6 +239,11 @@ describe("Settings › JobAdder import", () => {
       "Placements: 1 made, 3 left in the archive with no job, 6 left in the archive with no start date, 1 left in the archive (their company or job is left out)");
   });
 
+  it("says how many job applications went on their jobs", () => {
+    expect(runSummary(run({ summary: { applications: { added: 5, updated: 2, unchanged: 9, noJob: 3, put: 4, moved: 1, failed: 1 } } }))).toBe(
+      "Job applications: 5 added to the archive, 2 updated there, 4 on their job in HyPlug, 1 moved on, as in JobAdder, 1 person not put on their jobs (the next import tries again)");
+  });
+
   it("tells what an import read that was left out itself from what stays with it", () => {
     expect(runSummary(run({ summary: { companies: { leftOut: 1, held: 2 }, contacts: { leftOut: 3, leftOutWith: 14 }, jobs: { leftOut: 1 }, placements: { leftOut: 1, leftOutWith: 1 } } }))).toBe(
       "Companies: 2 waiting, 1 left out · Contacts: 3 left out, 14 left in the archive (their company is left out) · Jobs: 1 left out · " +

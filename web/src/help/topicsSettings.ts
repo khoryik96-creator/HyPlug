@@ -176,6 +176,17 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "What comes for someone you merged into another goes to the one you kept. While that merge can be undone (30 days), such a CV does not change the profile by itself: open it and press Review details to use it sooner. Undo the merge, and it goes back with them; a CV that went to the Bin to make room comes back too.",
         ],
       },
+      {
+        heading: "The jobs people were on in JobAdder",
+        needs: ["jobadder.transfer:manage"],
+        points: [
+          "JobAdder's job applications come over with an import: someone you bring into HyPlug is put on the jobs they were on, at the same step and with JobAdder's dates, as long as the job is live here. People already in HyPlug are put on theirs by the next import. If you sent the export before this came (1.285.0), press Import again once on Settings › JobAdder import.",
+          "A job with no stages of its own and no one on it yet gets JobAdder's steps: Applied, Sourced, A Possibility, Left message to call, Internal Interview, Resume Submitted, Client Interview 1, Client Interview 2/3/4, Final Interview, Reference Checking, Offered, Placed PERM and Placed CONTRACT. They are kept as the stage template JobAdder.",
+          "JobAdder's steps under Ended close them: Withdrew application is Withdrawn, and To Be Rejected, Offer Rejected and every Unsuccessful is Rejected, with JobAdder's wording as the reason.",
+          "While people still work in JobAdder, each import moves someone on as they have moved there, until someone moves them in HyPlug: from then on HyPlug's step counts. Until then no reminder is sent about them, they are not shown as waiting too long, and the AI does not score them by itself. Someone taken off a job in HyPlug is not put back.",
+          "A person's JobAdder page lists every job they were on, also those that are not live here, under Jobs they were on. A placement made in JobAdder shows on that job too, so there is none to record again.",
+        ],
+      },
     ],
   },
 ];

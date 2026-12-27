@@ -64,7 +64,7 @@ export function ApplicationPlacement({ applicationId, stage, permissions, button
       </>
     );
   }
-  return <PlacementCard p={placement} permissions={permissions} onEdit={canManage ? () => { setEditing(true); } : undefined} />;
+  return <PlacementCard p={placement} permissions={permissions} onEdit={canManage && !placement.importedFrom ? () => { setEditing(true); } : undefined} />;
 }
 
 /** A placement: what and where, four figures, the billing timeline, details on request, and the invoice. */
@@ -87,6 +87,7 @@ function PlacementCard({ p, permissions, onEdit }: { p: Placement; permissions: 
         <strong className="placement-title">{p.jobTitle} · {p.companyName}</strong>
         <span className="placement-chip accent">{PLACEMENT_JOB_TYPE[p.jobType]}</span>
         {p.poNumber && <span className="placement-chip">{p.poNumber}</span>}
+        {p.importedFrom && <span className="placement-chip">From JobAdder</span>}
         {p.status !== "active" && <span className={`badge ${p.status}`}>{PLACEMENT_STATUS[p.status]}</span>}
         {onEdit && <IconButton label="Edit placement" icon={<EditIcon />} className="icon-outline placement-edit" onClick={onEdit} />}
       </div>
@@ -119,7 +120,7 @@ function PlacementCard({ p, permissions, onEdit }: { p: Placement; permissions: 
           {p.statusNote && detail("Note", p.statusNote)}
         </dl>
       </details>
-      <PlacementInvoice p={p} permissions={permissions} />
+      {!p.importedFrom && <PlacementInvoice p={p} permissions={permissions} />}
     </div>
   );
 }

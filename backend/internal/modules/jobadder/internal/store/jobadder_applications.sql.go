@@ -22,7 +22,7 @@ func (q *Queries) DeleteJobadderApplicationsOf(ctx context.Context, personIds []
 }
 
 const jobadderApplicationsToPut = `-- name: JobadderApplicationsToPut :many
-SELECT r.id, r.record, j.target_id::text AS job_id
+SELECT r.id, coalesce(r.edited_record, r.record) AS record, j.target_id::text AS job_id
 FROM jobadder_person p
 JOIN jobadder_record r ON r.entity = 'applications' AND r.person_ref = p.jobadder_id AND r.target_id IS NULL AND r.left_out IS NULL
 JOIN jobadder_record j ON j.entity = 'jobs' AND j.jobadder_id = r.job_ref AND j.target_id IS NOT NULL
@@ -92,7 +92,7 @@ func (q *Queries) JobadderCandidatesToPut(ctx context.Context) ([]string, error)
 }
 
 const jobadderPersonApplications = `-- name: JobadderPersonApplications :many
-SELECT r.id, r.jobadder_id, r.record, r.target_id, j.target_id AS job_id
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record) AS record, r.target_id, j.target_id AS job_id
 FROM jobadder_record r
 LEFT JOIN jobadder_record j ON j.entity = 'jobs' AND j.jobadder_id = r.job_ref
 WHERE r.entity = 'applications' AND r.person_ref = $1::text

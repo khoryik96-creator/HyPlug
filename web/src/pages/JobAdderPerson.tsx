@@ -1,6 +1,7 @@
 // A person kept in the JobAdder archive (1.196.0), read-only: their record
 // exactly as it was extracted (every field, in its order), their pay only
-// for roles that see salaries, their notes and files, and Bring into HyPlug.
+// for roles that see salaries, the jobs they were on, their notes and files,
+// and Bring into HyPlug.
 // Once brought in, the page links to the candidate they are. Before, it says
 // whether they are in HyPlug already, and lists the other records JobAdder
 // kept of the same person (1.205.0).
@@ -48,6 +49,29 @@ function Files({ personId, files }: { personId: string; files: File[] }) {
       </ul>
       {download.error && <ErrorMessage error={download.error} />}
     </>
+  );
+}
+
+/** The jobs JobAdder had them on, and how far they got, in its words (1.285.0). */
+function Applications({ person }: { person: Person }) {
+  if (person.applicationsRestricted) return <p className="muted">Hidden: your role does not see who is on which job.</p>;
+  if (person.applications.length === 0) return <p className="muted">On no job in JobAdder.</p>;
+  return (
+    <ul className="archive-applications">
+      {person.applications.map((a) => {
+        const title = a.jobTitle ?? "A job with no title";
+        const about = [a.addedAt && `Added ${archiveDay(a.addedAt)}`, a.updatedAt && a.updatedAt !== a.addedAt && `last changed ${archiveDay(a.updatedAt)}`,
+          a.source && `source: ${a.source}`, a.jobReference && `reference ${a.jobReference}`].filter(Boolean).join(" · ");
+        return (
+          <li key={a.id}>
+            <span>{a.jobId ? <a href={`#/jobs/${a.jobId}`}>{title}</a> : <strong>{title}</strong>}{a.company && ` · ${a.company}`}</span>
+            {a.status && <span className="badge">{a.status}</span>}
+            {a.onJob && <span className="badge archive-here">On this job in HyPlug</span>}
+            {about && <span className="muted small">{about}</span>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -108,6 +132,10 @@ export function JobAdderPerson({ id, permissions }: { id: string; permissions: P
         <h3>Salary</h3>
         {p.compensationRestricted ? <p className="muted">Hidden: your role does not see salaries.</p>
           : p.compensation ? <Fields fields={p.compensation} /> : <p className="muted">None in their record.</p>}
+      </section>
+      <section className="panel" aria-label="Jobs">
+        <h3>Jobs they were on{p.applications.length > 0 ? ` (${String(p.applications.length)})` : ""}</h3>
+        <Applications person={p} />
       </section>
       <section className="panel" aria-label="Notes">
         <h3>Notes{p.notes.length > 0 ? ` (${String(p.notes.length)})` : ""}</h3>

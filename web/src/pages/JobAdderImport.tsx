@@ -197,6 +197,8 @@ export function runSummary(run: Run): string {
     part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noCompany", "left in the archive with no company"], LEFT_OUT, leftOutWith("company"), IN_BIN]),
     part("Placements", "placements", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noJob", "left in the archive with no job"],
       ["noStartDate", "left in the archive with no start date"], LEFT_OUT, leftOutWith("company or job"), IN_BIN]),
+    part("Job applications", "applications", [["added", "added to the archive"], ["updated", "updated there"], ["put", "on their job in HyPlug"], ["moved", "moved on, as in JobAdder"],
+      ["held", "moved on in JobAdder (the import after Make live brings it)"], ["failed", "people not put on their jobs (the next import tries again)", "person not put on their jobs (the next import tries again)"]]),
   ].filter(Boolean);
   return lines.length ? lines.join(" · ") : "Nothing new.";
 }

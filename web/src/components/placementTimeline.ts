@@ -15,7 +15,8 @@ export function billingTimeline(p: Placement, today: string): TimelineEntry[] {
   if (p.invoicedOn) out.push({ day: p.invoicedOn, label: "Invoiced", state: "done" });
   else if (inv.sendsAt) out.push(at(localDay(inv.sendsAt), "Invoice goes out"));
   const retainer = p.money?.retainer;
-  if (p.paidOn) out.push({ day: p.paidOn, label: retainer ? "Balance paid" : "Paid", state: "done" });
+  if (p.importedFrom) { /* invoiced and paid in JobAdder: nothing is due here */ }
+  else if (p.paidOn) out.push({ day: p.paidOn, label: retainer ? "Balance paid" : "Paid", state: "done" });
   else if (p.status !== "cancelled" && p.status !== "backed_out") out.push({ day: inv.dueOn, label: retainer ? "Balance due" : "Payment due", state: inv.dueOn < today ? "overdue" : "due" });
   for (const s of retainer?.stages ?? []) {
     if (!s.dueOn) continue;
