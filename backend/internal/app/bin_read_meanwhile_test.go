@@ -53,6 +53,27 @@ func TestACVReadWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, id).CurrentTitle))
 }
 
+// A CV that counted before stays so, read again while its candidate was in the
+// Bin: once they are back it does not overwrite what a person corrected.
+func TestACVThatCountedIsNotReadAgainAfterTheBin(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	id := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim"}).Id
+	require.Equal(t, http.StatusCreated, a.upload("/v1/candidates/"+id+"/documents", owner, "original", "cv.pdf", pdfWith("cv")).Status)
+	doc := cvNamed(t, id, "cv.pdf")
+	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
+	a.jobsOf(owner, getCandidate(t, a, owner, id), job("Senior Accountant", "ABC Berhad", "2020-01", nil, true))
+	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/documents/"+doc+"/parse", owner, nil).Status)
+
+	back := a.intoBin(owner, id)
+	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
+	back()
+	assert.Equal(t, "0", adminText(t, `SELECT count(*) FROM job WHERE kind = 'document.parse_cv' AND status = 'pending' AND payload->>'documentId' = $1`, doc))
+	assert.Equal(t, "Senior Accountant", given(getCandidate(t, a, owner, id).Experience[0].Title))
+}
+
 // A reading that is being saved as its candidate comes back out of the Bin
 // found nobody there: the restore waits for it, and has the CV read again.
 func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {

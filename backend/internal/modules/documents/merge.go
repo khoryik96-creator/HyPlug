@@ -143,7 +143,8 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, id
 
 // ReadAgain has some CVs read already read again (nothing paid), in the
 // caller's transaction: what they say counts now for whose they are, and did
-// not before. One that did, or that is deleted or in the Bin, is passed over.
+// not before. One that did only fills what is empty. One deleted or in the Bin
+// is passed over.
 func (m *Module) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
 	return m.service.readAgain(ctx, tx, tenantID, ids)
 }
@@ -168,13 +169,28 @@ func (m *Module) ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateI
 // What a CV's reading became for its candidate's profile (00372).
 const (
 	UseCounted = "counted" // the profile was brought up to date from it
+	UseRefill  = "refill"  // it was, and the next reading only fills what is empty
 	UseOlder   = "older"   // it was not their newest
 	UseHeld    = "held"    // it came for someone merged into them
 	UseHidden  = "hidden"  // they were in the Bin
 )
 
+// ReadingUse is what a CV's readings became for its candidate's profile so far
+// ("": not known), in the caller's transaction.
+func (m *Module) ReadingUse(ctx context.Context, tx pgx.Tx, documentID string) (string, error) {
+	r, err := store.New(tx).GetReading(ctx, documentID)
+	if database.IsNoRows(err) || (err == nil && r.ProfileUse == nil) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return *r.ProfileUse, nil
+}
+
 // SetReadingUse says what the reading of a CV just saved became for its
-// candidate's profile ("": not known), in the caller's transaction.
+// candidate's profile ("": not known), in the caller's transaction. One that
+// counted before stays so.
 func (m *Module) SetReadingUse(ctx context.Context, tx pgx.Tx, documentID, use string) error {
 	p := store.SetReadingUseParams{DocumentID: documentID}
 	if use != "" {
@@ -204,10 +220,8 @@ func (s *Service) readAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids
 		} else if active {
 			continue // not saved yet: it ends for whose it is then
 		}
-		if r, err := q.GetReading(ctx, id); err != nil && !database.IsNoRows(err) {
+		if err := q.RefillFromReading(ctx, id); err != nil {
 			return err
-		} else if err == nil && r.ProfileUse != nil && *r.ProfileUse == UseCounted {
-			continue // again, it would undo what a person corrected since
 		}
 		row.ReadFree = true
 		if err := s.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal); err != nil {

@@ -98,3 +98,21 @@ func TestKeepingWhatTheRulesAllowEnds(t *testing.T) {
 	assert.Nil(t, got.Phone, "their alternate number is not their phone too")
 	assert.Equal(t, "+60123456789", *got.AltPhone)
 }
+
+// A CV that counted before fills only what is empty: a person's corrections
+// since, a skill taken off among them, stay.
+func TestACVThatCountedOnlyFillsWhatIsEmpty(t *testing.T) {
+	s := func(v string) *string { return &v }
+	work := []Job{{Title: s("Finance Lead"), Company: s("XYZ"), StartDate: s("2025"), Current: true}}
+	cv := FromCV{FillOnly: true, Profile: Profile{CurrentTitle: s("Finance Manager"), CurrentCompany: s("XYZ"), Skills: []string{"Excel", "SAP"}},
+		History: History{Work: []Job{{Title: s("Finance Manager"), Company: s("XYZ"), StartDate: s("2025"), Current: true}}}}
+	after, h := UpdateFrom(Profile{CurrentTitle: s("Finance Lead"), Skills: []string{"Excel"}}, History{Work: work}, cv)
+	assert.Equal(t, "Finance Lead", *after.CurrentTitle)
+	assert.Equal(t, "XYZ", *after.CurrentCompany)
+	assert.Equal(t, []string{"Excel"}, after.Skills)
+	assert.Equal(t, work, h.Work)
+
+	after, h = UpdateFrom(Profile{}, History{}, cv)
+	assert.Equal(t, []string{"Excel", "SAP"}, after.Skills)
+	assert.Equal(t, cv.History.Work, h.Work)
+}

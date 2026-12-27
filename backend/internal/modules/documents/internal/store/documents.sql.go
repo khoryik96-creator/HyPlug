@@ -406,7 +406,7 @@ func (q *Queries) CVsInCategory(ctx context.Context, arg CVsInCategoryParams) ([
 
 const cVsReadHidden = `-- name: CVsReadHidden :many
 SELECT d.id FROM document d JOIN document_reading r ON r.document_id = d.id
-WHERE d.candidate_id = $1 AND d.binned_at IS NULL AND r.profile_use = 'hidden'
+WHERE d.candidate_id = $1 AND d.binned_at IS NULL AND r.profile_use IN ('hidden', 'refill')
 ORDER BY d.id
 `
 
@@ -2268,6 +2268,15 @@ func (q *Queries) RecordCorrection(ctx context.Context, arg RecordCorrectionPara
 	return err
 }
 
+const refillFromReading = `-- name: RefillFromReading :exec
+UPDATE document_reading SET profile_use = 'refill' WHERE document_id = $1 AND profile_use = 'counted'
+`
+
+func (q *Queries) RefillFromReading(ctx context.Context, documentID string) error {
+	_, err := q.db.Exec(ctx, refillFromReading, documentID)
+	return err
+}
+
 const renameFormattedDocument = `-- name: RenameFormattedDocument :one
 WITH was AS (
   SELECT w.id AS doc_id, w.file_name AS old_name FROM document w
@@ -2708,7 +2717,11 @@ func (q *Queries) SetMainDocument(ctx context.Context, id string) (Document, err
 }
 
 const setReadingUse = `-- name: SetReadingUse :exec
-UPDATE document_reading SET profile_use = $1::text WHERE document_id = $2
+UPDATE document_reading SET profile_use = CASE
+  WHEN profile_use = 'refill' AND $1::text = 'hidden' THEN 'refill'
+  WHEN profile_use IN ('counted', 'refill') THEN 'counted'
+  ELSE $1::text END
+WHERE document_id = $2
 `
 
 type SetReadingUseParams struct {
@@ -2716,7 +2729,8 @@ type SetReadingUseParams struct {
 	DocumentID string
 }
 
-// What a CV's reading became for its candidate's profile (00372).
+// What a CV's reading became for its candidate's profile (00372): one that
+// counted before stays so, and one still to fill what is empty does until then.
 func (q *Queries) SetReadingUse(ctx context.Context, arg SetReadingUseParams) error {
 	_, err := q.db.Exec(ctx, setReadingUse, arg.ProfileUse, arg.DocumentID)
 	return err

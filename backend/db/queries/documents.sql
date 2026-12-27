@@ -484,12 +484,20 @@ SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL 
 -- A candidate's own CVs that were read while they were in the Bin.
 -- name: CVsReadHidden :many
 SELECT d.id FROM document d JOIN document_reading r ON r.document_id = d.id
-WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.profile_use = 'hidden'
+WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.profile_use IN ('hidden', 'refill')
 ORDER BY d.id;
 
--- What a CV's reading became for its candidate's profile (00372).
+-- What a CV's reading became for its candidate's profile (00372): one that
+-- counted before stays so, and one still to fill what is empty does until then.
 -- name: SetReadingUse :exec
-UPDATE document_reading SET profile_use = sqlc.narg(profile_use)::text WHERE document_id = @document_id;
+UPDATE document_reading SET profile_use = CASE
+  WHEN profile_use = 'refill' AND sqlc.narg(profile_use)::text = 'hidden' THEN 'refill'
+  WHEN profile_use IN ('counted', 'refill') THEN 'counted'
+  ELSE sqlc.narg(profile_use)::text END
+WHERE document_id = @document_id;
+
+-- name: RefillFromReading :exec
+UPDATE document_reading SET profile_use = 'refill' WHERE document_id = @document_id AND profile_use = 'counted';
 
 -- CV readings corrected (cv_reading_correction): the field, the CV, the
 -- candidate, the reader that read it, who and when; never the values.

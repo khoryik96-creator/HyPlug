@@ -335,29 +335,42 @@ func TestAnUndoneMergeWaitsForAReadingBeingSaved(t *testing.T) {
 	a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
 }
 
-// A CV that counted for the kept one's profile already is not read again when
-// a merge is undone: that would undo what a person corrected since.
-func TestAnUndoneMergeLeavesACVThatCountedAlone(t *testing.T) {
+// A CV that counted for the kept one's profile only fills what is empty when
+// an undone merge has it read again: the work history that went back to the
+// duplicate, and nothing that a person corrected since.
+func TestAnUndoneMergeOnlyFillsWhatItEmptied(t *testing.T) {
 	t.Parallel()
-	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
-	owner := tenant.Users[api.RoleOwner].Token
-	e := people(dana, arif)
-	_, err := a.importJobAdder(tenant.ID, e, false)
-	require.NoError(t, err)
-	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
-	dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
-	id := a.mergeAway(owner, kept, dup)
-	resume(e, "1", "10", "Dana 2025.pdf", "Resume", "2025-03-01")
-	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
-	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 2}, a.later(tenant.ID, e))
-	own, theirs := cvNamed(t, kept, "Dana 2025.pdf"), cvNamed(t, kept, "Arif 2025.pdf")
-	a.readSaying(t, own, "Finance Manager", "XYZ Berhad", "2025-02")
-	a.readSaying(t, theirs, "Accountant", "ABC Berhad", "2020-01")
-	require.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
+	for name, theirs := range map[string]bool{"a history that went back": true, "a history corrected since": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newTestApp(t)
+			tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+			owner := tenant.Users[api.RoleOwner].Token
+			e := people(dana, arif)
+			_, err := a.importJobAdder(tenant.ID, e, false)
+			require.NoError(t, err)
+			kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+			dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+			if theirs {
+				a.jobsOf(owner, getCandidate(t, a, owner, dup), job("Clerk", "Grab", "2015", nil, false), job("Clerk", "Shell", "2013", nil, false))
+			}
+			id := a.mergeAway(owner, kept, dup)
+			resume(e, "1", "10", "Dana 2025.pdf", "Resume", "2025-03-01")
+			assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+			doc := cvNamed(t, kept, "Dana 2025.pdf")
+			a.readSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+			require.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
+			want := "Finance Manager"
+			if !theirs {
+				want = "Finance Lead"
+				a.jobsOf(owner, getCandidate(t, a, owner, kept), job(want, "XYZ Berhad", "2025-02", nil, true))
+			}
 
-	a.undone(owner, id)
-	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM job WHERE kind = $1 AND status = 'pending' AND payload->>'documentId' = $2`, string(api.JobKindDocumentParseCv), own))
-	a.readAgainSaying(t, theirs, "Accountant", "ABC Berhad", "2020-01")
-	assert.Equal(t, "Accountant", given(getCandidate(t, a, owner, dup).CurrentTitle))
+			a.undone(owner, id)
+			a.readAgainSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+			got := getCandidate(t, a, owner, kept).Experience
+			require.Len(t, got, 1)
+			assert.Equal(t, want, given(got[0].Title))
+		})
+	}
 }

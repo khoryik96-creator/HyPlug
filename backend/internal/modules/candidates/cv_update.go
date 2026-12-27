@@ -24,12 +24,16 @@ import (
 // CV's current job, industry and location in place of its own (when the CV
 // names them and is not older than the history), empty fields filled, skills
 // joined, and the CV's history when it is at least as long. The email and the
-// name are left to the caller (the email may be someone else's).
+// name are left to the caller (the email may be someone else's). With FillOnly
+// nothing that is there changes: what differs from the CV was corrected since.
 func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History) {
 	fromCV := cv.Profile
 	fromCV.Email = nil
 	after := fillFromCV(before, fromCV)
-	if !olderThan(cv.History.Work, history.Work) {
+	if cv.FillOnly && len(before.Skills) > 0 {
+		after.Skills = before.Skills
+	}
+	if !cv.FillOnly && !olderThan(cv.History.Work, history.Work) {
 		replace := func(field **string, v *string) {
 			if v != nil && strings.TrimSpace(*v) != "" && !sameText(*field, v) {
 				*field = v

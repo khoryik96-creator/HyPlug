@@ -33,7 +33,13 @@ func (a profileFromNewestCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documen
 		return err
 	}
 	if use == documents.UseCounted {
-		if use, err = a.update(ctx, tx, candidateID, documentID, cvFromParsed(*profile)); err != nil {
+		before, err := a.m.Documents.ReadingUse(ctx, tx, documentID)
+		if err != nil {
+			return err
+		}
+		cv := cvFromParsed(*profile)
+		cv.FillOnly = before == documents.UseRefill
+		if use, err = a.update(ctx, tx, candidateID, documentID, cv); err != nil {
 			return err
 		}
 	}

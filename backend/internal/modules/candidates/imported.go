@@ -19,6 +19,7 @@ type FromCV struct {
 	FirstName, LastName string
 	Profile             Profile // the other fields; FirstName and LastName unused
 	History             History
+	FillOnly            bool // it counted before: only what is empty is filled from it now (UpdateFrom)
 }
 
 // PlaceholderName is a candidate's first name while their CV is read: the

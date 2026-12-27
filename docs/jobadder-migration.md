@@ -162,7 +162,8 @@ it is read again, for the duplicate, and once the merge can no longer be undone,
 for whoever has it then (`follow_undo.go`). Any CV read while its candidate is
 in the Bin is read again once they are back (1.280.1). What each reading became
 for the profile is kept with it (`document_reading.profile_use`), so one that
-counted already is not read again: that would undo what a person corrected. The kept one's own newest CV counts
+counted already only fills what the undo emptied, and overwrites nothing a
+person corrected. The kept one's own newest CV counts
 beside it meanwhile. What only counted as the kept one's because the duplicate
 had it already comes for them with the next import after an undo. A CV of either's that went to the Bin to make room comes
 back with the undo where there is room, unless someone put it there. A file
