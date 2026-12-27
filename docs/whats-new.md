@@ -24,6 +24,15 @@ number is not the top one here.
 - LinkedIn reading now holds when LinkedIn redesigns a page: names, titles and companies are also found by what a redesign does not change (the links, the page's own title, the words you see). What it cannot tell for sure it leaves out.
 - Update the companion to 1.27.0 to get this. A page that used to end in an error after 20 seconds is now often read in about 6. Adding a contact says when LinkedIn shows a current role HyPlug could not read, instead of "no current role".
 
+## 1.276.0
+
+- When many calls end at the same time, nobody's notes wait behind a colleague's any more: the AI starts on each call at once, and so it does on its summary, on Bola's answers and on the emails it writes for you.
+- If HyPlug updates while your call is being sorted, or while a note or email you said aloud is being tidied, it now finishes by itself and you stay signed in. Longer notes can be saved too: a screening call's may hold 30,000 characters (10,000 before).
+
+## 1.275.2
+
+- Behind the scenes: HyPlug's updates no longer fail when GitHub is busy while the fonts for candidates' CVs are fetched. Nothing changes on your screens.
+
 ## 1.275.1
 
 - Possible candidates: the reasons beside a ~ score are right more often. Excel is no longer seen in “excellent”, IT audit in any audit, nor .NET in “net profit”. HTML/CSS, payable/receivable and certified (for certification) are now recognised, and “SAP or Oracle” takes only one of them.

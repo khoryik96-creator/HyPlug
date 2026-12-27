@@ -1246,8 +1246,8 @@ API (`/v1/assistant/answers` with a candidate or a job) is as it was.
   older one is saved: 1.261.10), ChatGPT through the Responses API, Qwen through Model
   Studio's OpenAI-compatible chat API (the international endpoint in
   Singapore, thinking off; keys from its international console); a request is sent again
-  only on 429/529 (the provider did no work), never after an error that might
-  have billed. The server's own provider (`HP_AI_PROVIDER`,
+  only when the provider did no work (429, 503, 529, or no connection), never
+  after an error that might have billed. The server's own provider (`HP_AI_PROVIDER`,
   `HP_AI_PROVIDER_URL`, `HP_AI_PROVIDER_KEY`, `HP_AI_MODEL`: any
   OpenAI-compatible chat API, e.g. a host running DeepSeek's open model in a
   region you choose) serves companies that chose none. Data location matters
@@ -4452,7 +4452,7 @@ sourcers, hiring managers): speak instead of typing.
   noted with what it answers (1.215.1), never the question alone. Every number and amount said in words is hidden from the AI (the
   call notes' sort, kind *note*); without the AI the words stay as said. A
   call note may hold up to 100,000 characters (a whole call the AI could not
-  shorten); other notes 10,000. Counted in Settings › AI usage as *Call notes
+  shorten); other notes 30,000. Counted in Settings › AI usage as *Call notes
   sorted* (`dictations:create`).
 - **Record the call, both sides** (1.66.0, in the same call box): for a call on
   this computer (WhatsApp, Teams, Zoom, Google Meet). **● Record call** asks
@@ -4517,7 +4517,9 @@ sourcers, hiring managers): speak instead of typing.
   is sent again for about three minutes while the server restarts, and once
   more at End if it still was not read (a part the server kept, not read in
   time, is read again from its copy); *could not be written* counts a part
-  only after that, or when the server says it can never be read. The AI
+  only after that, or when the server says it can never be read. What comes
+  after goes on too: a sort, or a note or email said aloud, waits for HyPlug
+  (up to a minute to start) and finishes by itself. The AI
   worker is restarted by an update only when its own code changed: then it is
   stopped on its own first, while HyPlug goes on serving, finishes the parts
   it is reading (a CV being formatted is left and taken up again), and

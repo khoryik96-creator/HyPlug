@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,7 @@ import { addTo, CallTranscript, ROUGH, type SortedCall } from "./CallTranscript"
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -49,6 +50,25 @@ describe("call notes, in any order", () => {
     expect(ROUGH).toContain("without the AI");
     expect(ROUGH).toContain("Check each box");
     expect(sorted).toHaveBeenCalledWith({ sections: [{ key: "rfl", text: "No growth since the merger." }], other: "Has a cat.", rough: true });
+  });
+
+  it("gives up on an AI that does not answer in 2 minutes, saying so, the notes left where they are", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sorting = ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null });
+    const post = vi.spyOn(api, "POST").mockResolvedValue(sorting);
+    vi.spyOn(api, "GET").mockResolvedValue(sorting);
+    const sorted = vi.fn();
+    renderWithClient(<Call onSorted={sorted} />);
+    const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Call notes" });
+    fireEvent.change(box, { target: { value: "Leaving: no growth." } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(118_000); });
+    expect(screen.getByText(/Sorting into the boxes…/)).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByRole("alert").textContent).toBe("The AI is not answering: the notes stay here, and are saved with the other notes.");
+    expect(box.value).toBe("Leaving: no growth.");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sorted).not.toHaveBeenCalled();
   });
 
   it("sorts long notes a part at a time, under what the server takes, and keeps a part it could not sort", async () => {

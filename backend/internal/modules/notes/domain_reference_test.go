@@ -40,7 +40,7 @@ func TestAReferenceFilesNoteFitsWithItsReferee(t *testing.T) {
 	in.Note = strings.Repeat("c", 10000-413)
 	body, errs := ReferenceFileBody(in)
 	assert.Empty(t, errs, "exactly fits")
-	assert.Equal(t, MaxBody(KindReference), utf8.RuneCountInString(body))
+	assert.Equal(t, maxReferenceBody, utf8.RuneCountInString(body))
 	_, errs = ReferenceFileBody(ReferenceFromFile{Note: strings.Repeat("c", 10000)})
 	assert.Empty(t, errs, "a note alone may be as long as the contract says")
 }
