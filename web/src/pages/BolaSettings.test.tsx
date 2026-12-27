@@ -83,8 +83,8 @@ describe("Settings › Bola", () => {
     expect(menu("settings", without).some((r) => r.section === "settings-bola")).toBe(false);
     expect(resolve("#/settings/bola", without).route.section).not.toBe("settings-bola");
     const parts = (who: Permission[]) => settingsSearchEntries(groupSettings(menu("settings", who)), who).filter((e) => e.href.startsWith("#/settings/bola#")).map((e) => e.label);
-    expect(parts(owner)).toEqual(["How Bola looks", "What Bola learned"]);
-    expect(parts(recruiter), "Settings' search leads nobody to a part they do not see").toEqual(["How Bola looks"]);
+    expect(parts(owner)).toEqual(["How Bola looks", "Bola's size", "What Bola learned"]);
+    expect(parts(recruiter), "Settings' search leads nobody to a part they do not see").toEqual(["How Bola looks", "Bola's size"]);
 
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me/preferences" ? {} : { items: lessons }))) as never);
     renderWithClient(<BolaSettings permissions={recruiter} />);

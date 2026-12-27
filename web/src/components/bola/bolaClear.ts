@@ -3,7 +3,8 @@
 // covered the "Owner:" label. It is shown at the nearest spot that covers
 // none of them (the spot it was let go at is kept, and it goes back there once
 // that is free), looked at again whenever the page changes under it.
-import { BALL, type Box, type Vec, clampTo } from "./bolaThrow";
+import { ballSize } from "./bolaSize";
+import { type Box, type Vec, clampTo } from "./bolaThrow";
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 
@@ -11,7 +12,7 @@ const GAP = 6; // px kept clear around the ball
 const STEP = 8; // px between the spots tried
 const FARTHEST = 400; // px: no free spot nearer, and it stays where it was let go
 
-const covers = (p: Vec, r: Rect) => p.x - GAP < r.right && p.x + BALL + GAP > r.left && p.y - GAP < r.bottom && p.y + BALL + GAP > r.top;
+const covers = (p: Vec, r: Rect, ball: number) => p.x - GAP < r.right && p.x + ball + GAP > r.left && p.y - GAP < r.bottom && p.y + ball + GAP > r.top;
 
 /**
  * The nearest spot to p (its top left), inside the window and not above `top` (the bars kept at the top), where the
@@ -20,9 +21,9 @@ const covers = (p: Vec, r: Rect) => p.x - GAP < r.right && p.x + BALL + GAP > r.
 export function clearOf(p: Vec, rects: Rect[], box: Box, top = 0): Vec {
   const start = clampTo(p, box);
   // Only what is near enough to matter: the square every spot tried lies in.
-  const reach = FARTHEST + BALL + GAP;
+  const ball = ballSize(), reach = FARTHEST + ball + GAP;
   const near = rects.filter((r) => r.right > start.x - reach && r.left < start.x + reach && r.bottom > start.y - reach && r.top < start.y + reach);
-  const free = (q: Vec) => q.y >= top && !near.some((r) => covers(q, r));
+  const free = (q: Vec) => q.y >= top && !near.some((r) => covers(q, r, ball));
   if (free(start)) return start;
   const best: { at: Vec | null; d: number } = { at: null, d: Infinity };
   const tryAt = (dx: number, dy: number) => {

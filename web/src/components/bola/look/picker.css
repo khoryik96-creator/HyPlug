@@ -19,6 +19,13 @@
 .bola-looks-one .bola-orb { width: 64px; height: 64px; box-shadow: none; }
 .bola-looks-one .bola-orb::before { filter: blur(9px); }
 .bola-looks-what { min-height: 2.9em; margin: 0 0 0.6rem; }
+.bola-size { margin: 0.2rem 0 0.9rem; }
+.bola-size h4 { margin: 0 0 0.25rem; }
+.bola-size h4 label { font: inherit; color: inherit; margin: 0; }
+.bola-size-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; min-height: 2.2rem; font-size: 0.86rem; color: var(--muted); }
+.bola-size-slide { display: flex; flex: 0 1 370px; align-items: center; gap: 0.7rem; min-width: 0; }
+.bola-size-slide input { flex: 1; min-width: 0; width: auto; height: 1.5rem; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
+.bola-size > p { margin: 0.1rem 0 0; font-size: 0.86rem; }
 @media (max-width: 900px) { .bola-looks-list { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } }
 @media (max-width: 640px) {
   .bola-looks { grid-template-columns: minmax(0, 1fr); gap: 1rem; }

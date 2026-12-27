@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BALL } from "./bolaThrow";
+import { START_SIZE as BALL } from "./bolaSize";
 import { clearOf, type Rect } from "./bolaClear";
 
 const box = { w: 1440, h: 900 };

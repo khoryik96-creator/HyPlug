@@ -27,6 +27,7 @@ describe("what a question asks to be shown", () => {
     ["take me to the calendar", "place #/calendar"], ["buka kalendar", "place #/calendar"], ["open companies", "place #/companies"],
     ["how do I find email templates", "place #/email-templates"], ["show me around", "around"], ["how do I use this ATS?", "around"], ["how to navigate the ats", "around"],
     // Near each other: what is asked for is told from what it is about.
+    ["how do I make bola bigger?", "bola-size"], ["how to adjust bola size", "bola-size"], ["how do I make the ball smaller", "bola-size"], ["how do I change how bola looks", "bola-look"], ["how do I change bola's colour", "bola-look"],
     ["how to edit a company", "edit-company"], ["how to edit contact", "edit-contact"], ["how to edit job", "edit-job"], ["how do I close a job", "job-status"],
     ["how do I email the client a cv", "email-client"], ["how do I download the formatted cv", "download-cv"], ["how to edit cv template", "place #/cv-templates"],
     ["how do I make a claim", "claim"], ["how do I add a new team member", "invite"], ["how to schedule interview", "interview"], ["how do I post a job on linkedin", "job-ad"],

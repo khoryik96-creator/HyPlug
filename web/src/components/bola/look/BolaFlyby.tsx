@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { GUIDE_BALL } from "../guide/flight";
+import { guideBall } from "../guide/flight";
 import { GuideSky, type Sky } from "../guide/GuideSky";
 import { calm, homeNow, useOverPage } from "../guide/overPage";
 import { BolaFace } from "./BolaFace";
@@ -42,11 +42,12 @@ function Round({ onEnd }: { onEnd: () => void }) {
     frame = requestAnimationFrame(fly);
     return () => { cancelAnimationFrame(frame); };
   }, [start]);
+  const across = guideBall();
   return (
     <>
       <GuideSky skyRef={sky} />
       <span ref={ball} className="bola-guide-ball" aria-hidden="true"
-        style={{ width: GUIDE_BALL, height: GUIDE_BALL, margin: -GUIDE_BALL / 2, transform: `translate(${String(start.x)}px, ${String(start.y)}px)` }}>
+        style={{ width: across, height: across, margin: -across / 2, transform: `translate(${String(start.x)}px, ${String(start.y)}px)` }}>
         <span className="bola-orb"><BolaFace /></span>
       </span>
     </>

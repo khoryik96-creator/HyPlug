@@ -344,7 +344,7 @@ func (q *Queries) GetNamedRole(ctx context.Context, id string) (NamedRole, error
 }
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format, bola_look FROM user_preference WHERE user_id = app_current_user()
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format, bola_look, bola_size FROM user_preference WHERE user_id = app_current_user()
 `
 
 type GetPreferencesRow struct {
@@ -356,6 +356,7 @@ type GetPreferencesRow struct {
 	WhatsNewSeen      *string
 	CvFormat          []byte
 	BolaLook          *string
+	BolaSize          *int32
 }
 
 // The signed-in person's own settings (none until they change one).
@@ -371,6 +372,7 @@ func (q *Queries) GetPreferences(ctx context.Context) (GetPreferencesRow, error)
 		&i.WhatsNewSeen,
 		&i.CvFormat,
 		&i.BolaLook,
+		&i.BolaSize,
 	)
 	return i, err
 }
@@ -1482,6 +1484,22 @@ WHERE user_preference.bola_look IS DISTINCT FROM EXCLUDED.bola_look
 // How Bola looks for them. 0 rows: as it was already (nothing to audit).
 func (q *Queries) SetBolaLook(ctx context.Context, bolaLook string) (int64, error) {
 	result, err := q.db.Exec(ctx, setBolaLook, bolaLook)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setBolaSize = `-- name: SetBolaSize :execrows
+INSERT INTO user_preference (tenant_id, user_id, bola_size)
+VALUES (app_current_tenant(), app_current_user(), $1::integer)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET bola_size = EXCLUDED.bola_size, updated_at = now()
+WHERE user_preference.bola_size IS DISTINCT FROM EXCLUDED.bola_size
+`
+
+// How large Bola is for them. 0 rows: as it was already (nothing to audit).
+func (q *Queries) SetBolaSize(ctx context.Context, bolaSize int32) (int64, error) {
+	result, err := q.db.Exec(ctx, setBolaSize, bolaSize)
 	if err != nil {
 		return 0, err
 	}
