@@ -6,6 +6,7 @@ package candidates
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,15 +15,12 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
-// HistoryParts names parts of a history: those a CV gave.
-type HistoryParts struct{ Work, Education bool }
-
 // FromCV is what a read CV says about someone (any part may be missing).
 type FromCV struct {
 	FirstName, LastName string
 	Profile             Profile // the other fields; FirstName and LastName unused
 	History             History
-	Gave                HistoryParts // what the same details gave the profile before (UpdateFrom)
+	ReadAt              time.Time // when it was read: a history a person changed since stays (UpdateFromCV)
 }
 
 // PlaceholderName is a candidate's first name while their CV is read: the

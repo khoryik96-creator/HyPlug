@@ -28,13 +28,6 @@ func (a *testApp) givenCV(t *testing.T, token, id, name string) (doc string) {
 	return cvNamed(t, id, name)
 }
 
-// readAgainSaying is a person's "Read again", which finds the same as before.
-func (a *testApp) readAgainSaying(t *testing.T, token, doc, title, company, since string) {
-	t.Helper()
-	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/documents/"+doc+"/parse", token, nil).Status)
-	a.readSaying(t, doc, title, company, since)
-}
-
 func textOn(t *testing.T, conn *pgx.Conn, query string, args ...any) (text string) {
 	t.Helper()
 	require.NoError(t, conn.QueryRow(context.Background(), query, args...).Scan(&text))
@@ -47,59 +40,6 @@ func (a *testApp) onlyJob(t *testing.T, token, id string) string {
 	require.Len(t, c.Experience, 1)
 	assert.Equal(t, given(c.CurrentTitle), given(c.Experience[0].Title), "the title and the history say the same")
 	return given(c.Experience[0].Title)
-}
-
-// A CV that counted for someone merged into another has not counted for the one
-// kept: read again, it gives them its history as well as its title.
-func TestACVThatCountedForTheDuplicateCountsForTheOneKept(t *testing.T) {
-	t.Parallel()
-	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
-	owner := tenant.Users[api.RoleOwner].Token
-	kept, own := a.withCV(t, owner, "Dana", "dana.pdf")
-	a.readSaying(t, own, "Accountant", "ABC Berhad", "2020-01")
-	dup, doc := a.withCV(t, owner, "Arif", "arif.pdf")
-	a.readSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
-
-	a.mergeAway(owner, kept, dup)
-	require.Equal(t, "Accountant", a.onlyJob(t, owner, kept))
-	a.readAgainSaying(t, owner, doc, "Finance Manager", "XYZ Berhad", "2025-02")
-	assert.Equal(t, "Finance Manager", a.onlyJob(t, owner, kept))
-}
-
-// Nor does it count as the last one once another CV of theirs did.
-func TestACVCountsAgainAfterAnotherDid(t *testing.T) {
-	t.Parallel()
-	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
-	owner := tenant.Users[api.RoleOwner].Token
-	id, right := a.withCV(t, owner, "Dana", "right.pdf")
-	a.readSaying(t, right, "Accountant", "ABC Berhad", "2025-03")
-	wrong := a.givenCV(t, owner, id, "someone else's.pdf")
-	a.readSaying(t, wrong, "Chef", "Contoh Foods", "2025-03")
-	require.Equal(t, "Chef", a.onlyJob(t, owner, id))
-
-	res := a.bin(owner, map[string]any{"kind": "document", "id": wrong})
-	require.Less(t, res.Status, 300, "%s", res.Body)
-	a.readAgainSaying(t, owner, right, "Accountant", "ABC Berhad", "2025-03")
-	assert.Equal(t, "Accountant", a.onlyJob(t, owner, id))
-}
-
-// A history shorter than the profile's is not taken, and has not counted: read
-// again once the profile's is shorter, it is.
-func TestAHistoryNotTakenYetIsTakenLater(t *testing.T) {
-	t.Parallel()
-	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
-	owner := tenant.Users[api.RoleOwner].Token
-	id, doc := a.withCV(t, owner, "Dana", "cv.pdf")
-	a.jobsOf(owner, getCandidate(t, a, owner, id), job("Chef", "Contoh Foods", "2024-01", nil, true), job("Cook", "Contoh Foods", "2021", nil, false))
-	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2025-03")
-	require.Len(t, getCandidate(t, a, owner, id).Experience, 2, "longer than the CV's")
-
-	a.jobsOf(owner, getCandidate(t, a, owner, id), job("Chef", "Contoh Foods", "2024-01", nil, true))
-	a.readAgainSaying(t, owner, doc, "Accountant", "ABC Berhad", "2025-03")
-	assert.Equal(t, "Accountant", a.onlyJob(t, owner, id))
 }
 
 // A duplicate's CV without any details when the merge is undone (its reading
@@ -195,26 +135,38 @@ func TestACVCountsForAProfileSavedMeanwhile(t *testing.T) {
 	assert.Equal(t, "Lim Abdullah", getCandidate(t, a, owner, id).LastName)
 }
 
-// The CVs that brought a profile up to date before the update to 1.280.1 are
-// known from the log: the last one named for each candidate.
-func TestTheUpdateKnowsWhichCVsCounted(t *testing.T) {
+// What a person changed in the work history since the CV was read stays, when
+// the CV counts only after that.
+func TestACVThatCountsLateLeavesAHistoryChangedSince(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
-	ctx := context.Background()
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
 	owner := tenant.Users[api.RoleOwner].Token
-	id, first := a.withCV(t, owner, "Dana", "first.pdf")
-	a.readSaying(t, first, "Accountant", "ABC Berhad", "2020-01")
-	last := a.givenCV(t, owner, id, "last.pdf")
-	a.readSaying(t, last, "Finance Manager", "XYZ Berhad", "2025-02")
-	const counted = `SELECT string_agg(document_id || ' ' || counted_for || ' ' || counted_sha256, ',') FROM document_reading WHERE tenant_id = $1 AND 'work' = ANY(counted)`
-	want := adminText(t, counted, tenant.ID)
-	require.Contains(t, want, last+" "+id)
-	require.NotContains(t, want, first)
+	id, doc := a.withCV(t, owner, "Dana", "cv.pdf")
+	back := a.intoBin(owner, id)
+	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
+	back()
+	a.jobsOf(owner, getCandidate(t, a, owner, id), job("Senior Accountant", "ABC Berhad", "2020-01", nil, true))
+	a.countsNow(t, doc)
+	c := getCandidate(t, a, owner, id)
+	require.Len(t, c.Experience, 1)
+	assert.Equal(t, "Senior Accountant", given(c.Experience[0].Title))
+	assert.Equal(t, "Accountant", given(c.CurrentTitle), "what was empty is filled")
+}
 
-	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE document_reading SET counted = '{}', counted_for = NULL, counted_sha256 = NULL WHERE tenant_id = $1`, tenant.ID)
-	require.NoError(t, err)
-	_, err = testutil.Current.Admin.Exec(ctx, migrationStatement(t, "00372_cv_reading_counted.sql", "UPDATE document_reading")+` AND r.tenant_id = '`+tenant.ID+`'`)
-	require.NoError(t, err)
-	assert.Equal(t, want, adminText(t, counted, tenant.ID))
+// One that is no longer their newest by then waits no more: it does not come
+// back with a later stay in the Bin.
+func TestACVPassedByANewerOneWaitsNoMore(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	id, doc := a.withCV(t, owner, "Dana", "cv.pdf")
+	back := a.intoBin(owner, id)
+	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
+	back()
+	a.givenCV(t, owner, id, "newer.pdf")
+	a.countsNow(t, doc)
+	assert.Empty(t, getCandidate(t, a, owner, id).Experience)
+	assert.Equal(t, "false", adminText(t, `SELECT missed::text FROM document_reading WHERE document_id = $1`, doc))
 }

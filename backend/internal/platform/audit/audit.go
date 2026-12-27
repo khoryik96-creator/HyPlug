@@ -124,6 +124,16 @@ func Lately(ctx context.Context, tx pgx.Tx, action, entityType string, while tim
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
+// Since says whether an action was done to a record after a time, in the
+// caller's transaction.
+func Since(ctx context.Context, tx pgx.Tx, action, entityType, entityID string, after time.Time) (done bool, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM audit_log
+		WHERE tenant_id = app_current_tenant() AND entity_type = $1 AND entity_id = $2 AND action = $3 AND created_at > $4)`,
+		entityType, entityID, action, after).Scan(&done)
+	return done, err
+}
+
 // List returns the newest entries about one entity (at most limit), in the
 // transaction's tenant.
 func List(ctx context.Context, tx pgx.Tx, entityType, entityID string, limit int) ([]Logged, error) {

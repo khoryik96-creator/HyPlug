@@ -10,6 +10,7 @@ package documents
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -110,29 +111,17 @@ func (s *Service) countReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	return s.readDone(ctx, tx, job.TenantID, row.ID, &profile)
 }
 
-// The parts of a candidate's history a CV's details can give (document_reading.counted).
-const (
-	PartWork      = "work"
-	PartEducation = "education"
-)
-
-// Counted records that a CV's details brought its candidate's profile up to
-// date and gave these parts of their history, in the caller's transaction;
-// CountedBefore is which parts of whose it is now came from the very same
-// details, and no other CV's since; Missed records that the candidate was in
-// the Bin.
-func (m *Module) Counted(ctx context.Context, tx pgx.Tx, documentID string, parts []string) error {
-	return store.New(tx).SetReadingCounted(ctx, store.SetReadingCountedParams{DocumentID: documentID, Parts: nonNil(parts)})
+// SetMissed records that a CV was read while its candidate was in the Bin
+// (CountMissed), or that what it says no longer waits for them.
+func (m *Module) SetMissed(ctx context.Context, tx pgx.Tx, documentID string, missed bool) error {
+	return store.New(tx).SetReadingMissed(ctx, store.SetReadingMissedParams{DocumentID: documentID, Missed: missed})
 }
 
-func (m *Module) CountedBefore(ctx context.Context, tx pgx.Tx, documentID string) ([]string, error) {
-	parts, err := store.New(tx).ReadingCounted(ctx, documentID)
+// ReadAt is when the details of a CV were last read (the zero time: not known).
+func (m *Module) ReadAt(ctx context.Context, tx pgx.Tx, documentID string) (time.Time, error) {
+	at, err := store.New(tx).ReadingSavedAt(ctx, documentID)
 	if database.IsNoRows(err) {
-		return nil, nil
+		return time.Time{}, nil
 	}
-	return parts, err
-}
-
-func (m *Module) Missed(ctx context.Context, tx pgx.Tx, documentID string) error {
-	return store.New(tx).SetReadingMissed(ctx, documentID)
+	return at, err
 }

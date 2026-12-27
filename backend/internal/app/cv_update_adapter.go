@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,29 +27,29 @@ func (a profileFromNewestCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documen
 	if err != nil || source == "formatted" {
 		return err
 	}
-	if newest, err := a.newest(ctx, tx, candidateID, documentID); err != nil || !newest {
+	if newest, err := a.newest(ctx, tx, candidateID, documentID); err != nil {
 		return err
+	} else if !newest {
+		return a.m.Documents.SetMissed(ctx, tx, documentID, false)
 	}
 	cv := cvFromParsed(*profile)
-	gave, err := a.m.Documents.CountedBefore(ctx, tx, documentID)
-	if err != nil {
+	if cv.ReadAt, err = a.m.Documents.ReadAt(ctx, tx, documentID); err != nil {
 		return err
 	}
-	cv.Gave = candidates.HistoryParts{Work: slices.Contains(gave, documents.PartWork), Education: slices.Contains(gave, documents.PartEducation)}
 	for try := 1; ; try++ {
-		gave, failed, err := a.update(ctx, tx, candidateID, documentID, cv)
+		failed, err := a.update(ctx, tx, candidateID, documentID, cv)
 		if err != nil {
 			return err
 		}
 		if failed == nil {
-			return a.m.Documents.Counted(ctx, tx, documentID, gave)
+			return a.m.Documents.SetMissed(ctx, tx, documentID, false)
 		}
 		seen, err := a.m.Candidates.Briefs(ctx, tx, []string{candidateID})
 		if err != nil {
 			return err
 		}
 		if _, there := seen[candidateID]; !there { // in the Bin: used once they are back
-			return a.m.Documents.Missed(ctx, tx, documentID)
+			return a.m.Documents.SetMissed(ctx, tx, documentID, true)
 		}
 		if database.IsNoRows(failed) && try < 3 {
 			continue // someone saved the profile meanwhile: from what it is now
@@ -60,25 +59,18 @@ func (a profileFromNewestCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documen
 	}
 }
 
-// update is UpdateFromCV in a savepoint, and which parts of the history the CV
-// gave: its details are kept even when the profile cannot be updated from them
-// (failed: a value the rules refuse, a save at the same time).
-func (a profileFromNewestCV) update(ctx context.Context, tx pgx.Tx, candidateID, documentID string, cv candidates.FromCV) (gave []string, failed, err error) {
+// update is UpdateFromCV in a savepoint: the CV's details are kept even when
+// the profile cannot be updated from them (failed: a value the rules refuse, a
+// save at the same time).
+func (a profileFromNewestCV) update(ctx context.Context, tx pgx.Tx, candidateID, documentID string, cv candidates.FromCV) (failed, err error) {
 	sp, err := tx.Begin(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	parts, failed := a.m.Candidates.UpdateFromCV(ctx, sp, candidateID, documentID, cv)
-	if failed != nil {
-		return nil, failed, sp.Rollback(ctx)
+	if failed = a.m.Candidates.UpdateFromCV(ctx, sp, candidateID, documentID, cv); failed != nil {
+		return failed, sp.Rollback(ctx)
 	}
-	if parts.Work {
-		gave = append(gave, documents.PartWork)
-	}
-	if parts.Education {
-		gave = append(gave, documents.PartEducation)
-	}
-	return gave, nil, sp.Commit(ctx)
+	return nil, sp.Commit(ctx)
 }
 
 // newest says whether a CV is the candidate's newest, but for those held.

@@ -1213,9 +1213,6 @@ type DocumentReading struct {
 	AiAnswers     []byte
 	UpdatedAt     time.Time
 	AiChecksSaved int16
-	Counted       []string
-	CountedFor    *string
-	CountedSha256 *string
 	Missed        bool
 }
 

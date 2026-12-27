@@ -23,16 +23,15 @@ import (
 // UpdateFrom is the profile and history after a newer CV: before with the
 // CV's current job, industry and location in place of its own (when the CV
 // names them and is not older than the history), empty fields filled, skills
-// joined, and the CV's work history and education when each is at least as
-// long. What the same details gave before (cv.Gave) they give again only where
-// there is none (after an undone merge): a person may have corrected it since.
-// It says which of the two came from the CV, now or before. The email and the
-// name are left to the caller (the email may be someone else's).
-func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History, HistoryParts) {
+// joined, and the CV's history when it is at least as long; when a person
+// changed the history since the CV was read (edited), only where there is none.
+// The email and the name are left to the caller (the email may be someone
+// else's).
+func UpdateFrom(before Profile, history History, cv FromCV, edited bool) (Profile, History) {
 	fromCV := cv.Profile
 	fromCV.Email = nil
 	after := fillFromCV(before, fromCV)
-	older, gave := olderThan(cv.History.Work, history.Work), cv.Gave
+	older := olderThan(cv.History.Work, history.Work)
 	if !older {
 		replace := func(field **string, v *string) {
 			if v != nil && strings.TrimSpace(*v) != "" && !sameText(*field, v) {
@@ -44,16 +43,14 @@ func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History, H
 		replace(&after.Industry, cv.Profile.Industry)
 		replace(&after.Location, cv.Profile.Location)
 	}
-	takes := func(says, has int, before bool) bool {
-		return says > 0 && (has == 0 || (says >= has && !older && !before))
+	takes := func(says, has int) bool { return says > 0 && (has == 0 || (says >= has && !older && !edited)) }
+	if takes(len(cv.History.Work), len(history.Work)) {
+		history.Work = withDescriptions(cv.History.Work, history.Work)
 	}
-	if takes(len(cv.History.Work), len(history.Work), gave.Work) {
-		history.Work, gave.Work = withDescriptions(cv.History.Work, history.Work), true
+	if takes(len(cv.History.Education), len(history.Education)) {
+		history.Education = cv.History.Education
 	}
-	if takes(len(cv.History.Education), len(history.Education), gave.Education) {
-		history.Education, gave.Education = cv.History.Education, true
-	}
-	return after, history, gave
+	return after, history
 }
 
 // withDescriptions is the CV's jobs, each keeping the description written on
@@ -109,63 +106,67 @@ func latestStart(work []Job) string {
 // none and it is nobody else's. A CV value the rules refuse is left out. An
 // audit entry names what changed and from which CV; nothing changed, nothing
 // written.
-func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID string, cv FromCV) (gave HistoryParts, err error) {
+func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID string, cv FromCV) error {
 	if m.service.industries != nil {
 		if err := m.service.industries.LockIn(ctx, tx); err != nil {
-			return gave, err
+			return err
 		}
 	}
 	q := store.New(tx)
 	row, err := q.GetCandidate(ctx, id)
 	if err != nil {
-		return gave, err
+		return err
 	}
 	before := fromRow(row).Profile
 	history, err := loadHistory(ctx, q, id)
 	if err != nil {
-		return gave, err
+		return err
 	}
 	cv.Profile.Phone = cvPhone(cv.Profile)
-	after, newHistory, gave := UpdateFrom(before, history, cv)
+	edited, err := audit.Since(ctx, tx, historyReplaced, "candidate", id, cv.ReadAt)
+	if err != nil {
+		return err
+	}
+	after, newHistory := UpdateFrom(before, history, cv, edited)
 	if e := cv.Profile.Email; e != nil && after.Email == nil {
 		lower := strings.ToLower(strings.TrimSpace(*e))
 		if err := q.LockCandidateEmail(ctx, lower); err != nil { // as checkEmailsFree
-			return gave, err
+			return err
 		}
 		existing, err := q.FindCandidateIDByEmail(ctx, &lower)
 		switch {
 		case database.IsNoRows(err) || (err == nil && existing == id):
 			after.Email = e
 		case err != nil:
-			return gave, err
+			return err
 		}
 	}
 	normal, err := keepAllowed(after, before, m.service.phoneRegion)
 	if err != nil {
-		return gave, err
+		return err
 	}
 	// What a person set stays theirs: what the CV says instead is suggested.
 	suggested, err := guardFromCV(ctx, q, id, documentID, before, &normal, cv.Profile)
 	if err != nil {
-		return gave, err
+		return err
 	}
 	changes := audit.Diff(profileFields(before), profileFields(normal))
 	if len(changes) > 0 {
 		if _, err := q.UpdateCandidate(ctx, updateParams(id, int(row.Version), normal)); err != nil {
-			return gave, err
+			return err
 		}
 		m.service.used.learnAny(normal)
 		if err := m.service.saveIndustries(ctx, tx, id, normal); err != nil {
-			return gave, err
+			return err
 		}
 	}
 	if clean, changed := historyChange(newHistory, history); changed {
 		if err := saveHistory(ctx, q, id, clean); err != nil {
-			return gave, err
+			return err
 		}
 		if len(changes) == 0 { // the profile is as it was: the history's change still moves its version on (open editors check it)
 			if _, err := q.TouchCandidate(ctx, store.TouchCandidateParams{ID: id, ExpectedVersion: row.Version}); err != nil {
-				return gave, err
+				return err
 			}
 		}
 		changes["workHistory"] = map[string]any{"from": len(history.Work), "to": len(clean.Work)}
@@ -174,10 +175,10 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 		changes["suggested"] = suggested // field names only: what the CV says is on the candidate
 	}
 	if len(changes) == 0 {
-		return gave, nil
+		return nil
 	}
 	changes["documentId"] = documentID
-	return gave, audit.Record(ctx, tx, audit.Entry{
+	return audit.Record(ctx, tx, audit.Entry{
 		Action: "candidate.updated_from_cv", EntityType: "candidate", EntityID: id, Changes: changes,
 	})
 }

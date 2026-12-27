@@ -485,31 +485,16 @@ SET reader = EXCLUDED.reader,
 -- name: LockOwnCVs :exec
 SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR UPDATE;
 
--- What a CV's details became for its candidate's profile (00372): they were
--- used, and gave these parts of their history, which another CV's no longer do.
--- name: SetReadingCounted :exec
-UPDATE document_reading r SET
-  missed = r.missed AND r.document_id <> me.id,
-  counted = CASE WHEN r.document_id = me.id THEN @parts::text[]
-                 ELSE ARRAY(SELECT p FROM unnest(r.counted) AS p WHERE p <> ALL(@parts::text[])) END,
-  counted_for = CASE WHEN r.document_id = me.id THEN me.candidate_id ELSE r.counted_for END,
-  counted_sha256 = CASE WHEN r.document_id = me.id THEN encode(sha256(convert_to(me.parsed_profile::text, 'UTF8')), 'hex') ELSE r.counted_sha256 END
-FROM document me
-WHERE me.id = @document_id AND r.tenant_id = me.tenant_id AND (r.document_id = me.id OR r.counted_for = me.candidate_id);
-
--- The parts of whose history it is now that came from the very same details.
--- name: ReadingCounted :one
-SELECT r.counted FROM document_reading r JOIN document d ON d.id = r.document_id
-WHERE r.document_id = @document_id AND r.counted_for = d.candidate_id
-  AND r.counted_sha256 = encode(sha256(convert_to(d.parsed_profile::text, 'UTF8')), 'hex');
-
--- The candidate was in the Bin (until the details count: SetReadingCounted).
+-- Read while its candidate was in the Bin (00372), or not (any more).
 -- name: SetReadingMissed :exec
-UPDATE document_reading SET missed = true WHERE document_id = @document_id;
+UPDATE document_reading SET missed = @missed WHERE document_id = @document_id AND missed <> @missed;
 
 -- name: MissedReadings :many
 SELECT r.document_id FROM document_reading r JOIN document d ON d.id = r.document_id
 WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND r.missed ORDER BY r.document_id;
+
+-- name: ReadingSavedAt :one
+SELECT updated_at FROM document_reading WHERE document_id = @document_id;
 
 -- CV readings corrected (cv_reading_correction): the field, the CV, the
 -- candidate, the reader that read it, who and when; never the values.
