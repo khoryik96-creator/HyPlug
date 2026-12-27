@@ -1,7 +1,7 @@
 // The Notes tab beside a CV: the notes and calls on them, the latest first,
 // each opened in its place to be read in full, changed or deleted, as on
 // their profile.
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import type { Permission } from "../../api/client";
 import { callPartsOf } from "../../components/callParts";
@@ -15,7 +15,7 @@ import { useCandidateCalls } from "../../components/useCandidateCalls";
 import { useNotesOf } from "../../components/useNotesOf";
 import "../../components/activity.css";
 
-export function SideNotes({ candidateId, permissions }: { candidateId: string; permissions: Permission[] }) {
+export function SideNotes({ candidateId, permissions, mayClose }: { candidateId: string; permissions: Permission[]; mayClose: (part: Element | null) => boolean }) {
   const [me] = useState(myUserId);
   const [open, setOpen] = useState("");
   const [editing, setEditing] = useState(false);
@@ -27,14 +27,19 @@ export function SideNotes({ candidateId, permissions }: { candidateId: string; p
     ...all.filter((n) => !under.has(n.id)).map((note) => ({ id: note.id, at: note.createdAt, note, call: undefined })),
     ...alone.map((call) => ({ id: call.id, at: call.createdAt, note: undefined, call })), // a call with only a salary given on it
   ].sort((x, y) => y.at.localeCompare(x.at));
-  const flip = (id: string) => { setOpen(open === id ? "" : id); setEditing(false); };
+  const list = useRef<HTMLUListElement>(null);
+  const flip = (id: string) => {
+    if (!mayClose(list.current)) return; // another note, or this one folded, while it is being changed
+    setOpen(open === id ? "" : id);
+    setEditing(false);
+  };
   const hidden = notes.data?.hiddenSensitive ?? 0;
   return (
     <>
       <ErrorMessage error={notes.error} />
       {rows.length === 0 && !notes.error && <p className="cvs-more">{notes.data ? "No notes yet: write the first below." : "Loading…"}</p>}
       {rows.length > 0 && (
-        <ul className="cvs-notes activity" aria-label="Notes and calls">
+        <ul ref={list} className="cvs-notes activity" aria-label="Notes and calls">
           {rows.map(({ id, note, call }) => (
             <Fragment key={id}>
               {note && <NoteRow note={note} chosen={id === open} linked={false} withFullCall={!!parts.get(id)?.transcript} onChoose={() => { flip(id); }} />}

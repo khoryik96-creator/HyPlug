@@ -21,13 +21,13 @@ import { SeparateEmail } from "../components/SeparateEmail";
 import { useCan } from "../components/useCan";
 import { usePicked } from "../components/usePicked";
 import { CandidateTable } from "./candidates/CandidateTable";
-import { ChosenBar } from "./candidates/ChosenBar";
+import { BroughtIntoView, ChosenBar } from "./candidates/ChosenBar";
 import { CvBrowser } from "./candidates/CvBrowser";
 import { CvListHead } from "./candidates/CvListHead";
 import type { Drafts } from "./candidates/NoteBoxes";
 import { personOf } from "./candidates/people";
 import { SearchStatus } from "./candidates/SearchStatus";
-import { useCandidateSearch } from "./candidates/useCandidateSearch";
+import { type Hit, useCandidateSearch } from "./candidates/useCandidateSearch";
 
 /** Search and add candidates: as a table, or their CVs read beside the list. */
 export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEmail = false, canAddToJob = false, canFolders = false, canImport = false, canExport = false, canFormat = false, meId = "", permissions = [] }: {
@@ -73,6 +73,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       return next;
     });
   }, []);
+  const [held, setHeld] = useState<Hit | null>(null); // whoever has something else typed beside their CV and not saved
   const rulesId = useId();
   const rulesHint = search.rulesTyped ? rulesId : undefined;
   const filters = { open: panel, flip: () => { setPanel(!panel); } };
@@ -88,15 +89,6 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       {meaningText && <MeaningBanner outcome={search.meaning} text={meaningText} tooLong={search.tooLong} onWords={() => { setByMeaning(false); }} onAgain={search.again} />}
       {!panel && <FilterChips chips={search.chips} onClearAll={search.clearAll} />}
       <ListSearchError error={search.error ?? cols.save.error} />
-    </>
-  );
-  const withChosen = (
-    <>
-      {formatting && (
-        <BatchFormat people={pick.people.flatMap((p) => (p.candidateId ? [{ candidateId: p.candidateId, name: p.name }] : []))}
-          onClose={() => { setFormatting(false); pick.clear(); }} />
-      )}
-      {emailing && <SeparateEmail people={pick.people} onClose={() => { setEmailing(false); pick.clear(); }} />}
     </>
   );
   const fromJobAdder = plainQ.trim() && !folder ? <FromJobAdder q={plainQ} /> : null;
@@ -125,11 +117,18 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       )}
       {panel && <AdvancedSearch value={search.adv} canSeeSalary={canSeeSalary} owners={search.owners} meId={meId}
         onSearch={(s, whose) => { search.apply(s); search.setOwners(whose); setPanel(false); }} onClose={() => { setPanel(false); }} />}
-      {inCvs && withChosen}
-      {(inCvs || drafts.size > 0) && (
+      {/* At one place in both looks, so that what is written stays when the other is chosen. */}
+      {formatting && (
+        <BroughtIntoView>
+          <BatchFormat people={pick.people.flatMap((p) => (p.candidateId ? [{ candidateId: p.candidateId, name: p.name }] : []))}
+            onClose={() => { setFormatting(false); pick.clear(); }} />
+        </BroughtIntoView>
+      )}
+      {emailing && <BroughtIntoView><SeparateEmail people={pick.people} onClose={() => { setEmailing(false); pick.clear(); }} /></BroughtIntoView>}
+      {(inCvs || drafts.size > 0 || held !== null) && (
         <CvBrowser search={search} permissions={permissions} canAddToJob={canAddToJob} shown={inCvs} after={fromJobAdder}
           chosen={pick.ids} onChoose={canPick ? (hit, on) => { pick.pick([personOf(hit.candidate)], on); } : undefined} chosenBar={chosenBar}
-          seen={seen} onSeen={markSeen} drafts={drafts} onDraft={markDraft}
+          seen={seen} onSeen={markSeen} drafts={drafts} onDraft={markDraft} held={held} onHeld={setHeld}
           head={inCvs && (
             <CvListHead search={search} folders={folders} views={views} filters={filters} rulesHint={rulesHint} onAdd={canImport ? drop.take : undefined} skipped={drop.skipped}
               canSpeak={canSpeak} canMerge={canMerge} canAiSearch={canAiSearch} onExport={canExport ? exportAs : undefined}>
@@ -148,7 +147,6 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
             {canExport && <ExportButton what="candidates" run={exportAs} />}
           </>}>
             <div className="list-meta"><SearchStatus search={search} />{chosenBar}</div>
-            {withChosen}
             <CandidateTable search={search} cols={cols} folders={folders} pick={pick} canPick={canPick} canSeeSalary={canSeeSalary} />
             {search.hasMore && <button type="button" className="doc-btn" disabled={search.loadingMore} onClick={search.nextOf}>Show more</button>}
             {fromJobAdder}

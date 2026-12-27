@@ -27,6 +27,7 @@ export function CvView({ doc, name, file, asText, marks, onStopMarking, ...pages
   most: number;
   words: readonly string[];
   at: number;
+  asked: number;
   onPages: (count: number) => void;
   onMarks: (marks: Marks) => void;
   onZoom: (zoom: number) => void;
@@ -35,7 +36,7 @@ export function CvView({ doc, name, file, asText, marks, onStopMarking, ...pages
   const [failed, setFailed] = useState(false);
   const view = previewOf(doc.id, doc.contentType, doc.pdfStatus);
   if (asText || !view) return isImage(doc) && !asText ? <p className="cvs-says">{notShown(doc.contentType)}</p> : <CvText doc={doc} name={name} marks={marks} onStopMarking={onStopMarking} />;
-  if (file.error) return <div className="cvs-says"><ErrorMessage error={file.error} /></div>;
+  if (file.error && !file.data) return <div className="cvs-says"><ErrorMessage error={file.error} /></div>;
   if (!file.data) return <div className="cvs-blank" role="status" aria-busy="true"><span className="visually-hidden">Opening the CV…</span></div>;
   if (view.type !== "application/pdf") return <Picture file={file.data} name={name} />;
   if (failed) return <div className="cvs-theirs"><Original doc={doc} /></div>;
@@ -59,7 +60,7 @@ function CvText({ doc, name, marks, onStopMarking }: { doc: Document; name: stri
       {doc.pdfStatus === "failed" && isWord(doc) && <p className="muted small">No preview of this Word file could be made, so this is its text. Download the Word file to see it as it looks.</p>}
       <ErrorMessage error={full.error} />
       {full.data && (marks
-        ? <Marked doc={full.data} boolean={marks} onClear={onStopMarking} />
+        ? <Marked key={marks} doc={full.data} boolean={marks} onClear={onStopMarking} />
         : <pre className="extracted">{full.data.extractedText ?? full.data.errorMessage ?? "No text has been read from this file yet."}</pre>)}
     </div>
   );

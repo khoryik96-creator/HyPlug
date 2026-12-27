@@ -12,16 +12,17 @@ const drawn = vi.hoisted(() => ({ written: true, places: [] as string[], fails: 
 vi.mock("../../components/cvPages/CvPages", async () => {
   const { useEffect, useRef } = await import("react");
   return {
-    CvPages: function Pages({ title, zoom, words, at, onPages, onMarks, onZoom, onFail }: Parameters<typeof CvPages>[0]) {
+    CvPages: function Pages({ title, zoom, words, at, asked, onPages, onMarks, onZoom, onFail }: Parameters<typeof CvPages>[0]) {
       const tell = useRef({ onPages, onMarks, onZoom, onFail }); // as the real one: told once, whatever is drawn again
       useEffect(() => { tell.current = { onPages, onMarks, onZoom, onFail }; });
       useEffect(() => {
         if (drawn.fails) { tell.current.onFail(new Error("a password")); return; }
         tell.current.onPages?.(2);
-        tell.current.onMarks?.({ written: drawn.written, places: drawn.places });
       }, []);
+      const marked = words.join(",");
+      useEffect(() => { if (!drawn.fails) tell.current.onMarks?.({ written: drawn.written, places: drawn.places }); }, [marked]);
       useEffect(() => { tell.current.onZoom?.(zoom ?? 0.93); }, [zoom]);
-      return <div role="document" aria-label={title} data-words={words.join(",")} data-at={at} data-zoom={zoom ?? "wide"} />;
+      return <div role="document" aria-label={title} data-words={words.join(",")} data-at={at} data-asked={asked} data-zoom={zoom ?? "wide"} />;
     },
   };
 });
@@ -130,6 +131,57 @@ describe("the CV beside the list", () => {
     expect(cv.dataset["at"]).toBe("0");
     fireEvent.click(screen.getByRole("button", { name: "Next place (1 of 3)" }));
     expect(cv.dataset["at"]).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: /^IFRS/ }));
+    expect([cv.dataset["at"], cv.dataset["asked"]], "its only place, asked for again: brought back into view").toEqual(["1", "3"]);
+  });
+
+  it("marks a new search's words from the start, also after Stop marking", async () => {
+    drawn.places = ["sap", "sap"];
+    serve({ people: [dana], docs: { cand_1: [pdfOf("cand_1")] }, found: (body) => ({ items: [hitOf(dana, { matchedIn: ["cv"] })], terms: [body.q ?? ""] }) });
+    openCvs();
+    await pages("Dana Lim");
+    const type = (q: string) => { fireEvent.change(screen.getByLabelText("Search candidates"), { target: { value: q } }); };
+    type("sap");
+    fireEvent.click(await screen.findByRole("button", { name: "Go to the first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next place (1 of 2)" }));
+    drawn.places = ["payroll", "payroll", "payroll"];
+    type("payroll");
+    expect(await screen.findByText("3 places")).toBeTruthy();
+    expect((await pages("Dana Lim")).dataset["at"], "at none of them yet").toBe("-1");
+    fireEvent.click(screen.getByRole("button", { name: "Go to the first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop marking" }));
+    expect((await pages("Dana Lim")).dataset["words"]).toBe("");
+    drawn.places = ["ifrs"];
+    type("ifrs");
+    expect(await screen.findByText("1 place")).toBeTruthy();
+    expect((await pages("Dana Lim")).dataset["words"], "other words: marked").toBe("ifrs");
+  });
+
+  it("starts at the first place of its text too with other words", async () => {
+    serve({ people: [dana], found: (body) => ({ items: [hitOf(dana, { matchedIn: ["cv"] })], terms: [body.q ?? ""] }),
+      get: (path) => (path.endsWith("/highlights") ? { parts: [{ text: "one", match: true }, { text: " and ", match: false }, { text: "two", match: true }], matches: 2 } : undefined) });
+    openCvs();
+    await screen.findByText("the CV of cand_1");
+    const type = (q: string) => { fireEvent.change(screen.getByLabelText("Search candidates"), { target: { value: q } }); };
+    type("sap");
+    fireEvent.click(await screen.findByRole("button", { name: "Go to the first" }));
+    expect(screen.getByRole("button", { name: "Next place (1 of 2)" })).toBeTruthy();
+    type("payroll");
+    expect(await screen.findByRole("button", { name: "Go to the first" })).toBeTruthy();
+  });
+
+  it("keeps the CV open when looking again in the background fails", async () => {
+    const { reads } = serve({ people: [dana], docs: { cand_1: [pdfOf("cand_1")] } });
+    openCvs();
+    await pages("Dana Lim");
+    const before = reads.mock.calls.length;
+    reads.mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.mocked(fetchFile).mockRejectedValue(new TypeError("Failed to fetch"));
+    window.dispatchEvent(new Event("visibilitychange")); // back in HyPlug's window
+    await waitFor(() => { expect(reads.mock.calls.slice(before).some((c) => (c[0] as string).endsWith("/documents"))).toBe(true); });
+    await new Promise((r) => { setTimeout(r, 50); });
+    expect(screen.getByRole("document", { name: "CV of Dana Lim" })).toBeTruthy();
+    expect(bar().getByText("cv-cand_1.pdf")).toBeTruthy();
   });
 
   it("says that words cannot be marked on a scan, and shows its text marked instead", async () => {

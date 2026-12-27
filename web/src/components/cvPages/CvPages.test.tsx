@@ -86,6 +86,9 @@ describe("a CV's own pages", () => {
     rerender(<CvPages {...PROPS} words={words} at={1} onMarks={onMarks} />);
     expect(container.querySelector(".cv-mark.cur")?.getAttribute("data-place")).toBe("1");
     expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
+    scrolled.mockClear();
+    rerender(<CvPages {...PROPS} words={words} at={1} asked={1} onMarks={onMarks} />);
+    expect(scrolled, "the same place asked for again").toHaveBeenCalledTimes(1);
     rerender(<CvPages {...PROPS} words={[]} onMarks={onMarks} />);
     expect(container.querySelectorAll(".cv-mark"), "nothing searched").toHaveLength(0);
   });

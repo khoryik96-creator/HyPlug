@@ -20,7 +20,7 @@ const AROUND = 28;
 export type Marks = { places: string[]; written: boolean };
 
 /** Give it a new key for a new file: it starts again at the first page. */
-export function CvPages({ file, title, zoom, most, words, at, onPages, onMarks, onZoom, onFail }: {
+export function CvPages({ file, title, zoom, most, words, at, asked = 0, onPages, onMarks, onZoom, onFail }: {
   /** A PDF. */
   file: Blob;
   /** Whose CV it is, read out: "CV of Dana Lim". */
@@ -32,6 +32,8 @@ export function CvPages({ file, title, zoom, most, words, at, onPages, onMarks, 
   words: readonly string[];
   /** Which marked place to bring into view (-1: none yet). */
   at: number;
+  /** How often a place was asked for: the same one again is brought back into view. */
+  asked?: number;
   onPages?: (count: number) => void;
   onMarks?: (marks: Marks) => void;
   /** The zoom it is shown at. */
@@ -73,7 +75,7 @@ export function CvPages({ file, title, zoom, most, words, at, onPages, onMarks, 
     if (!box || !mark) return;
     const top = box.scrollTop + mark.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
     box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-  }, [at]);
+  }, [at, asked]);
 
   return (
     <div ref={area} className="cv-pages" role="document" aria-label={title} tabIndex={0} aria-busy={!shown || undefined}

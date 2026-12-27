@@ -100,6 +100,57 @@ describe("the CVs beside the list of candidates", () => {
     expect(reads.mock.calls.filter((c) => c[0] === "/v1/candidates")).toHaveLength(2);
   });
 
+  it("offers the next page again when loading it failed", async () => {
+    let calls = 0;
+    const { reads } = serve({ get: (path, { query }) => (path === "/v1/candidates" ? { items: query?.["cursor"] ? [person("cand_4", "Cara Tan")] : [dana, arif, mei], nextCursor: query?.["cursor"] ? null : "more" } : undefined) });
+    const answers = reads.getMockImplementation();
+    reads.mockImplementation(((path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
+      if (path === "/v1/candidates" && init?.params?.query?.["cursor"] && calls++ === 0) return Promise.reject(new TypeError("Failed to fetch"));
+      return (answers as unknown as (path: string, init?: object) => unknown)(path, init);
+    }) as never);
+    openCvs();
+    await screen.findByText("the CV of cand_1");
+    fireEvent.click(inList("Mei Tan"));
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() => { expect(calls).toBe(1); });
+    const again = await screen.findByRole<HTMLButtonElement>("button", { name: "Load more" });
+    expect(again.disabled).toBe(false);
+    fireEvent.click(again);
+    await whose("Cara Tan");
+  });
+
+  it("starts at the first one found by a new search, also when the next page of the one before was asked for", async () => {
+    serve({ get: (path) => (path === "/v1/candidates" ? { items: [dana, arif, mei], nextCursor: "more" } : undefined), found: () => ({ items: [hitOf(arif), hitOf(mei), hitOf(dana)] }) });
+    openCvs();
+    await screen.findByText("the CV of cand_1");
+    fireEvent.click(inList("Mei Tan"));
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    type("accountant");
+    await whose("Arif Rahman");
+    await waitFor(() => { expect(place()).toBe("1 of 3"); });
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Next" }).disabled).toBe(false);
+  });
+
+  it("follows the one open in its own list, with another Candidates page kept behind it", async () => {
+    serve();
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 366 });
+    openCvs();
+    await waitFor(() => { inList("Dana Lim"); });
+    openCvs();
+    const front = await waitFor(() => {
+      const cvs = document.querySelectorAll<HTMLElement>(".cvs")[1];
+      if (!cvs?.querySelector("li")) throw new Error("not there yet");
+      return cvs;
+    });
+    const list = within(front).getByRole("list", { name: "Candidates" });
+    const into = vi.spyOn(HTMLElement.prototype, "focus");
+    fireEvent.click(within(list).getByRole("button", { name: /^Arif Rahman/ }));
+    fireEvent.click(await within(front).findByRole("button", { name: "Back to results" }));
+    const row = into.mock.contexts.at(-1) as HTMLElement | undefined;
+    expect(row?.textContent).toContain("Arif Rahman");
+    expect(front.contains(row ?? null), "in the page shown, not the one behind").toBe(true);
+  });
+
   it("keeps pay from those who may not see it", async () => {
     serve();
     openCvs();

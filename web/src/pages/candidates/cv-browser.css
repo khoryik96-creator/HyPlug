@@ -81,6 +81,8 @@ button.cvs-pick:hover .cvs-face { outline: 3px solid var(--accent); outline-offs
 .cvs-go:disabled { opacity: 0.5; }
 .cvs-place { flex: none; min-width: 78px; color: #3d3652; font-size: 13px; text-align: center; }
 .cvs-chosen { position: relative; padding: 4px 6px 6px; border-radius: 14px; background: var(--ink); color: #fff; }
+.cvs.turns .cvs-chosen { position: sticky; bottom: 8px; z-index: 5; } /* on a phone the list is long: always at the screen's foot */
+.chosen-form { scroll-margin-top: 7.5rem; }
 .cvs-chosen-top { display: flex; align-items: center; gap: 8px; padding-left: 10px; }
 .cvs-chosen-top strong { margin-right: auto; font-weight: 650; }
 .cvs-chosen-top button { min-height: 40px; border: 0; background: transparent; color: #d9d3f0; font-size: 12.5px; }

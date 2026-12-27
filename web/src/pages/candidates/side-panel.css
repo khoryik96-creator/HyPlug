@@ -61,6 +61,7 @@
 .cvs-note-boxes { flex: none; padding: 10px 12px 12px; border-top: 1px solid #ece7f7; background: #fff; }
 .note-line { position: relative; display: block; }
 .note-line .field > label, .note-line .field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.note-line .mention-suggestions { top: auto; bottom: calc(100% + 4px); } /* upwards: the box is at the foot of what is shown */
 .note-line textarea { display: block; width: 100%; min-height: 44px; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--line-strong); border-radius: 12px; font: inherit; line-height: 20px; }
 .note-line:not(.typed) textarea { height: 44px; padding-right: 104px; resize: none; overflow: hidden; }
 .note-line:not(.typed) .dictation-box > .dictate { right: 62px; bottom: 6px; }

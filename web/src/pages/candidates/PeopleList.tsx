@@ -8,8 +8,8 @@ import { MatchMark } from "../../components/search/MatchLine";
 import { formatNotice } from "../../labels";
 import type { Hit } from "./useCandidateSearch";
 
-/** The element of a person in the list, to bring it into view. */
-export const personRowId = (id: string) => `cv-person-${id}`;
+/** A person's name in this list, to bring it into view: another Candidates page may be kept behind this one, with the same people. */
+export const personIn = (list: HTMLElement | null, id: string) => list?.querySelector<HTMLElement>(`[data-person="${id}"]`);
 
 export function PeopleList({ hits, openId, seen, drafts, chosen, onChoose, onOpen, onArrow, busy }: {
   hits: readonly Hit[];
@@ -43,7 +43,7 @@ export function PeopleList({ hits, openId, seen, drafts, chosen, onChoose, onOpe
             {onChoose
               ? <button type="button" className="cvs-pick" aria-pressed={on} aria-label={`Choose ${c.fullName}`} title={`${look.label}. Press to choose`} onClick={() => { onChoose(hit, !on); }}>{face}</button>
               : <span className="cvs-pick" title={look.label}>{face}</span>}
-            <button type="button" id={personRowId(c.id)} className="cvs-who" aria-current={open ? "true" : undefined} onClick={() => { onOpen(i); }}>
+            <button type="button" data-person={c.id} className="cvs-who" aria-current={open ? "true" : undefined} onClick={() => { onOpen(i); }}>
               <span className="cvs-top">
                 <span className={`cvs-name${read ? " read" : ""}`}>{c.fullName}</span>
                 {read && <span className="cvs-read-mark" title="CV read"><Tick /><span className="visually-hidden">CV read</span></span>}
