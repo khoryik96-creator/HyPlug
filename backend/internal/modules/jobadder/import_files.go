@@ -1,14 +1,12 @@
 package jobadder
 
-// The importer's files: each file JobAdder served of a person or of a note
-// about them, its bytes as served, kept in HyPlug's file store (checked for
+// The importer's files: each file JobAdder served of a person, of a note
+// about them or (1.271.0) of a company, its bytes as served, kept in HyPlug's file store (checked for
 // viruses as an upload is) with its listing as extracted. Keyed by where
 // JobAdder served it, so a file is kept once; files are only added.
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -21,13 +19,14 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 )
 
-// filesQuery is each file's newest download.
+// filesQuery is each file's newest download, of some routes: people's and
+// notes', then (once the companies are in the archive) companies'.
 const filesQuery = `
 SELECT DISTINCT ON (split_part(t.path, '?', 1)) t.path, t.route, f.blob_id, f.content_type, f.disposition, o.part, o.sha256, o.bytes
 FROM ja_fetch f
 JOIN ja_task t ON t.id = f.task_id
 JOIN ja_object o ON o.blob_id = f.blob_id
-WHERE f.native AND t.route IN ('` + routeCandidateFile + `', '` + routeNoteFile + `')
+WHERE f.native AND t.route IN (%s)
 ORDER BY split_part(t.path, '?', 1), f.id DESC`
 
 // fileBatch is fewer than a batch of records: each is read whole.
@@ -38,8 +37,19 @@ type served struct {
 	path, route, contentType, disposition string
 	obj                                   located
 	// read from the path and the listing
-	key, candidate, note, attachment string
-	listed                           []byte
+	key, candidate, note, company, attachment string
+	listed                                    []byte
+}
+
+// of is whose the file is, as owners names them.
+func (f served) of() string {
+	switch {
+	case f.note != "":
+		return "notes/" + f.note
+	case f.company != "":
+		return "companies/" + f.company
+	}
+	return "candidates/" + f.candidate
 }
 
 func scanServed(rows pgx.Rows) ([]served, error) {
@@ -56,14 +66,23 @@ func scanServed(rows pgx.Rows) ([]served, error) {
 }
 
 func (im *importer) files(ctx context.Context) error {
-	return batches(ctx, im.stage, "ja_files", filesQuery, fileBatch, scanServed, func(batch []served) error {
+	return im.filesOf(ctx, "ja_files", &im.counts.Files, "'"+routeCandidateFile+"', '"+routeNoteFile+"'")
+}
+
+func (im *importer) companyFiles(ctx context.Context) error {
+	return im.filesOf(ctx, "ja_company_files", &im.counts.CompanyFiles, "'"+routeCompanyFile+"'")
+}
+
+// filesOf keeps the files served of some routes, counted apart.
+func (im *importer) filesOf(ctx context.Context, cursor string, c *FileCounts, routes string) error {
+	return batches(ctx, im.stage, cursor, fmt.Sprintf(filesQuery, routes), fileBatch, scanServed, func(batch []served) error {
 		for i := range batch {
 			if err := im.describe(ctx, &batch[i]); err != nil {
 				return err
 			}
 		}
 		var put []string
-		err := im.write(ctx, func(tx pgx.Tx) error { return im.writeFiles(ctx, tx, batch, &put) })
+		err := im.write(ctx, func(tx pgx.Tx) error { return im.writeFiles(ctx, tx, batch, c, &put) })
 		if err != nil {
 			for _, key := range put {
 				_ = im.s.files.Delete(key)
@@ -78,10 +97,13 @@ func (im *importer) describe(ctx context.Context, f *served) error {
 	f.key = SourceKey(f.path)
 	ids, _ := PathIDs(f.route, f.path)
 	switch f.route {
-	case routeCandidateFile:
-		f.candidate, f.attachment = ids["candidateId"], ids["attach"]
-		base := "/candidates/" + f.candidate + "/attachments"
-		listings, err := im.listings(ctx, base)
+	case routeCandidateFile, routeCompanyFile:
+		f.candidate, f.company, f.attachment = ids["candidateId"], ids["companyId"], ids["attach"]
+		route, base := routeCandidateFiles, "/candidates/"+f.candidate+"/attachments"
+		if f.company != "" {
+			route, base = routeCompanyFiles, "/companies/"+f.company+"/attachments"
+		}
+		listings, err := im.listings(ctx, route, base)
 		if err != nil {
 			return err
 		}
@@ -112,14 +134,14 @@ func (im *importer) describe(ctx context.Context, f *served) error {
 	return nil
 }
 
-// listings are a candidate's attachment listings, newest first.
-func (im *importer) listings(ctx context.Context, base string) ([]located, error) {
+// listings are a candidate's or company's attachment listings, newest first.
+func (im *importer) listings(ctx context.Context, route, base string) ([]located, error) {
 	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(base) + `?%`
 	rows, err := im.stage.db.Query(ctx, `
 		SELECT '', f.blob_id, '', o.part, o.sha256, o.bytes
 		FROM ja_task t JOIN ja_fetch f ON f.task_id = t.id JOIN ja_object o ON o.blob_id = f.blob_id
 		WHERE t.route = $1 AND (t.path = $2 OR t.path LIKE $3)
-		ORDER BY f.id DESC LIMIT 20`, routeCandidateFiles, base, like)
+		ORDER BY f.id DESC LIMIT 20`, route, base, like)
 	if err != nil {
 		return nil, err
 	}
@@ -144,9 +166,9 @@ func (im *importer) noteRecordAt(ctx context.Context, noteID string) (located, b
 	return found[0], true, nil
 }
 
-func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, put *[]string) error {
+func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c *FileCounts, put *[]string) error {
 	q := store.New(tx)
-	var keys, candidates, notes []string
+	var keys, candidates, notes, companies []string
 	for _, f := range batch {
 		keys = append(keys, f.key)
 		if f.candidate != "" {
@@ -154,6 +176,9 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, p
 		}
 		if f.note != "" {
 			notes = append(notes, f.note)
+		}
+		if f.company != "" {
+			companies = append(companies, f.company)
 		}
 	}
 	have, err := q.JobadderFilesBySourceKeys(ctx, keys)
@@ -164,21 +189,17 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, p
 	for _, h := range have {
 		kept[h.SourceKey] = true
 	}
-	owners, err := im.owners(ctx, q, candidates, notes)
+	owners, err := im.owners(ctx, q, candidates, notes, companies)
 	if err != nil {
 		return err
 	}
 	var added []string
-	c := &im.counts.Files
 	for _, f := range batch {
 		if kept[f.key] {
 			c.Unchanged++
 			continue
 		}
-		owner := owners["candidates/"+f.candidate]
-		if f.note != "" {
-			owner = owners["notes/"+f.note]
-		}
+		owner := owners[f.of()]
 		if owner == "" {
 			c.NoOwner++
 			continue
@@ -189,6 +210,15 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, p
 		}
 		if im.opts.DryRun {
 			c.Added++
+			if f.company != "" { // kept as a row until the dry run is rolled back: the companies' details look at it
+				id, err := q.NewJobadderFileID(ctx)
+				if err != nil {
+					return err
+				}
+				if _, err := q.InsertJobadderFile(ctx, im.fileRow(f, owner, id, "(dry run)", f.obj.sha, f.obj.size)); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		id, err := im.keepFile(ctx, q, f, owner, put)
@@ -208,9 +238,10 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, p
 	return im.s.audit(ctx, tx, "jobadder.files_imported", "jobadder_import", im.run, map[string]any{"added": added})
 }
 
-// owners are the archive rows the files belong to, by "candidates/<id>"
-// and "notes/<id>" (on a dry run, also those the run would keep).
-func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, notes []string) (map[string]string, error) {
+// owners are the archive rows the files belong to, by "candidates/<id>",
+// "notes/<id>" and "companies/<id>" (on a dry run, also those the run would
+// keep; its companies it wrote already).
+func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, notes, companies []string) (map[string]string, error) {
 	out, erased := map[string]string{}, map[string]bool{}
 	people, err := q.JobadderPeopleByJobadderIDs(ctx, candidates)
 	if err != nil {
@@ -229,6 +260,15 @@ func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, no
 	}
 	for _, n := range kept {
 		out["notes/"+n.JobadderID] = n.ID
+	}
+	if len(companies) > 0 {
+		records, err := q.JobadderCompanyRecordIDs(ctx, companies)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range records {
+			out["companies/"+r.JobadderID] = r.ID
+		}
 	}
 	if !im.opts.DryRun {
 		return out, nil
@@ -274,24 +314,31 @@ func (im *importer) keepFile(ctx context.Context, q *store.Queries, f served, ow
 		return "", fmt.Errorf("keeping %s: %w", f.key, err)
 	}
 	*put = append(*put, key)
-	sum := sha256.Sum256(data)
+	if _, err := q.InsertJobadderFile(ctx, im.fileRow(f, owner, id, key, sha256Hex(data), int64(len(data)))); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// fileRow is a file's row, on whose it is (owner: their archive row).
+func (im *importer) fileRow(f served, owner, id, key, sha string, size int64) store.InsertJobadderFileParams {
 	contentType := strings.TrimSpace(f.contentType)
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
 	params := store.InsertJobadderFileParams{ID: id, SourceKey: f.key, FileName: FileName(f.listed, f.disposition, f.attachment),
-		ContentType: cut(contentType, 200), SizeBytes: int64(len(data)), Sha256: hex.EncodeToString(sum[:]), StorageKey: key, ImportID: im.run}
-	if f.note != "" {
+		ContentType: cut(contentType, 200), SizeBytes: size, Sha256: sha, StorageKey: key, ImportID: im.run}
+	switch {
+	case f.note != "":
 		params.NoteID = &owner
-	} else {
+	case f.company != "":
+		params.RecordID = &owner
+	default:
 		params.PersonID = &owner
 	}
 	if f.listed != nil {
 		meta := string(f.listed)
 		params.Meta = &meta
 	}
-	if _, err := q.InsertJobadderFile(ctx, params); err != nil {
-		return "", err
-	}
-	return id, nil
+	return params
 }

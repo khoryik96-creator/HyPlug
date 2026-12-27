@@ -1,6 +1,7 @@
 -- meaning module: what the meaning model read of candidates and searches,
 -- and the comparisons. Vectors come in as text ('[0.1,0.2,...]') and are
--- compared here; Go never reads them back.
+-- compared here; Go reads back only those of a job and of the people the AI
+-- scored for it (Vectors), to learn how alike they are.
 
 -- The company's read-through (a plain read: searches never wait on it).
 -- name: GetSweep :one
@@ -108,19 +109,21 @@ SELECT id, status, level, describes, exact, understood, created_at, read_at, rer
 FROM meaning_query q WHERE text_hash = @text_hash;
 
 -- name: InsertQuery :one
-INSERT INTO meaning_query (tenant_id, text_hash, title, body, status)
-VALUES (app_current_tenant(), @text_hash, sqlc.narg(title), @body, 'reading')
+INSERT INTO meaning_query (tenant_id, text_hash, title, body, each_line, status)
+VALUES (app_current_tenant(), @text_hash, sqlc.narg(title), @body, @each_line, 'reading')
 ON CONFLICT (tenant_id, text_hash) DO UPDATE SET used_at = now()
 RETURNING id, status, created_at;
 
 -- name: RereadQuery :exec
 UPDATE meaning_query SET status = 'reading', created_at = now(), read_at = NULL, rereads = least(rereads + 1, 100) WHERE id = @id;
 
+-- Used now (kept 90 days from its last use). Never waits: whoever has the row at this moment is using it too.
 -- name: TouchQuery :exec
-UPDATE meaning_query SET used_at = now() WHERE id = @id AND used_at < now() - interval '1 hour';
+UPDATE meaning_query SET used_at = now() WHERE id = (
+  SELECT q.id FROM meaning_query q WHERE q.id = @id AND q.used_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED);
 
 -- name: QueryText :one
-SELECT title, body FROM meaning_query WHERE id = @id;
+SELECT title, body, each_line FROM meaning_query WHERE id = @id;
 
 -- name: SaveQuery :execrows
 UPDATE meaning_query
@@ -134,6 +137,10 @@ UPDATE meaning_query SET status = 'failed', read_at = now() WHERE id = @id;
 
 -- name: DeleteNeeds :exec
 DELETE FROM meaning_query_need WHERE query_id = @query_id;
+
+-- What a job's description lists, line by line, as read.
+-- name: NeedsOf :many
+SELECT need FROM meaning_query_need WHERE query_id = @query_id ORDER BY ordinal;
 
 -- name: InsertNeeds :exec
 INSERT INTO meaning_query_need (tenant_id, query_id, ordinal, need, vec)
@@ -217,3 +224,18 @@ SELECT p.candidate_id::text, n.ordinal, max(1 - (p.vec <=> n.vec))::float4 AS si
 FROM meaning_passage p JOIN meaning_query_need n ON n.query_id = @query_id
 WHERE p.candidate_id = ANY(@candidate_ids::text[])
 GROUP BY p.candidate_id, n.ordinal;
+
+-- How the model reads a job (or a search) as a whole.
+-- name: QueryWhole :one
+SELECT coalesce(whole::real[], '{}')::real[] AS whole FROM meaning_query WHERE id = @id;
+
+-- ... and these candidates.
+-- name: ProfileVectors :many
+SELECT candidate_id, model, profile::real[] AS profile FROM meaning_candidate
+WHERE candidate_id = ANY(@candidate_ids::text[]) AND profile IS NOT NULL;
+
+-- How far these candidates lie along a direction among the numbers of the model.
+-- name: ProfilesAlong :many
+SELECT m.candidate_id::text, m.model, inner_product(m.profile, d.towards)::float4 AS along
+FROM meaning_candidate m, (SELECT sqlc.arg(direction)::text::vector AS towards) d
+WHERE m.candidate_id = ANY(sqlc.arg(candidate_ids)::text[]) AND m.profile IS NOT NULL;

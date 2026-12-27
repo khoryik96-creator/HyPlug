@@ -209,7 +209,7 @@ func (s *Service) queryRead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 	if len(payload.Needs) > 0 {
 		in := store.InsertNeedsParams{QueryID: payload.QueryId}
 		for i, need := range payload.Needs {
-			in.Ordinals = append(in.Ordinals, int16(i)) //nolint:gosec // at most 12 (contract)
+			in.Ordinals = append(in.Ordinals, int16(i)) //nolint:gosec // at most 40 (contract)
 			in.Needs = append(in.Needs, need.Need)
 			in.Vecs = append(in.Vecs, vector(need.Vec))
 		}

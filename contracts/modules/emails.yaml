@@ -19,10 +19,10 @@ x-module:
       description: Send email from the app.
       roles: [owner, admin, recruiter, sourcer]
     emails.templates:create:
-      description: "Add new email templates, e.g. save an email being written as one (changing or deleting the company's needs emails.templates:manage); and add, change and delete your own WhatsApp templates, which only you see."
+      description: "Add, change and delete your own email templates (e.g. save an email being written as one) and WhatsApp templates, which only you see. The company's email templates need emails.templates:manage."
       roles: [owner, admin, recruiter, sourcer]
     emails.templates:manage:
-      description: "Change and delete the company's email templates, and add banners (admins: give it to the people you trust). WhatsApp templates are each person's own: nobody else changes them."
+      description: "Add, change and delete the company's email templates, which everyone sees, and add banners (admins: give it to the people you trust). Someone's own email and WhatsApp templates are theirs: nobody else sees or changes them."
       roles: [owner, admin]
     emails.apps:manage:
       description: "Enter the agency's Microsoft and Google app details (client ID and secret) that let people connect their mailbox."
@@ -1430,7 +1430,8 @@ paths:
     get:
       operationId: listEmailTemplates
       tags: [emails]
-      summary: The company's email templates (starter templates are added the first time)
+      summary: The company's email templates and your own (starter templates are added the first time)
+      description: "The company's (shared) are seen by everyone who writes emails; your own by you alone, owners and admins included. Of two with one name, yours comes first."
       x-permission: emails:send
       responses:
         '200':
@@ -1443,7 +1444,8 @@ paths:
     post:
       operationId: createEmailTemplate
       tags: [emails]
-      summary: Add a template
+      summary: Add a template of your own, or the company's (shared)
+      description: "shared needs emails.templates:manage."
       x-permission: emails.templates:create
       requestBody:
         required: true
@@ -1467,7 +1469,8 @@ paths:
       operationId: updateEmailTemplate
       tags: [emails]
       summary: Change a template
-      x-permission: emails.templates:manage
+      description: "Your own needs emails.templates:create; the company's (shared), emails.templates:manage. Someone else's own is not found."
+      x-permission: emails:send
       requestBody:
         required: true
         content:
@@ -1488,7 +1491,8 @@ paths:
       operationId: deleteEmailTemplate
       tags: [emails]
       summary: Delete a template
-      x-permission: emails.templates:manage
+      description: "Your own needs emails.templates:create; the company's (shared), emails.templates:manage. Someone else's own is not found."
+      x-permission: emails:send
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -3042,11 +3046,12 @@ components:
         salary: { type: boolean, description: "The email shows salary, so it may be hidden from roles that may not see salaries." }
     EmailTemplate:
       type: object
-      required: [id, version, name, subject, body, bodyHtml, createdAt, updatedAt]
+      required: [id, version, name, subject, body, bodyHtml, shared, createdAt, updatedAt]
       properties:
         id: { $ref: '#/components/schemas/EmailTemplateId' }
         version: { type: integer }
         name: { type: string }
+        shared: { type: boolean, description: "One of the company's, which everyone sees (Settings, Email templates); false: your own, which only you see." }
         subject: { type: string }
         body:
           type: string
@@ -3082,6 +3087,7 @@ components:
         subject: { type: string, minLength: 1, maxLength: 200 }
         body: { type: string, maxLength: 20000 }
         bodyHtml: { type: string, maxLength: 100000 }
+        shared: { type: boolean, description: "For everyone in the company (needs emails.templates:manage). Left out or false: your own, which only you see." }
     EmailTemplateUpdate:
       type: object
       additionalProperties: false
@@ -3093,6 +3099,7 @@ components:
         subject: { type: string, minLength: 1, maxLength: 200 }
         body: { type: string, maxLength: 20000 }
         bodyHtml: { type: string, maxLength: 100000 }
+        shared: { type: boolean, description: "Make it the company's (true) or your own (false). Left out: as it is." }
     EmailDraftRequest:
       type: object
       additionalProperties: false

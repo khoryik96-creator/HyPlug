@@ -24,7 +24,7 @@ describe("a client's terms of business", () => {
   it("are tiers by annual salary, each with a fee, guarantee, payment terms and payment remarks", async () => {
     reads(none);
     const put = vi.spyOn(api, "PUT").mockResolvedValueOnce(invalidField("tiers.1.salaryFrom", "overlaps rate 1")).mockResolvedValue(ok(tiered));
-    renderWithClient(<CompanyTerms companyId="comp_1" permissions={["companies:read", "companies:update"]} />);
+    renderWithClient(<CompanyTerms companyId="comp_1" companyName="Northwind" permissions={["companies:read", "companies:update"]} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add terms" }));
     fireEvent.change(screen.getByLabelText("Rate 1: annual salary from"), { target: { value: "120,000" } });
     fireEvent.change(screen.getByLabelText("Rate 1: fee %"), { target: { value: "25%" } });
@@ -53,20 +53,20 @@ describe("a client's terms of business", () => {
 
   it("show no descriptions, with or without terms", async () => {
     reads(none);
-    renderWithClient(<CompanyTerms companyId="comp_1" permissions={["companies:read", "companies:update"]} />);
+    renderWithClient(<CompanyTerms companyId="comp_1" companyName="Northwind" permissions={["companies:read", "companies:update"]} />);
     expect(await screen.findByRole("button", { name: "Add terms" })).toBeTruthy();
     expect(screen.queryByText(/starts from the rate for its salary/)).toBeNull();
     expect(screen.queryByText(/No terms recorded yet/)).toBeNull();
     cleanup();
     reads(tiered);
-    renderWithClient(<CompanyTerms companyId="comp_1" permissions={["companies:read", "companies:update"]} />);
+    renderWithClient(<CompanyTerms companyId="comp_1" companyName="Northwind" permissions={["companies:read", "companies:update"]} />);
     expect(await screen.findByText("2 months")).toBeTruthy();
     expect(screen.queryByText(/starts from the rate for its salary/)).toBeNull();
   });
 
   it("are read only without companies:update", async () => {
     reads(tiered);
-    renderWithClient(<CompanyTerms companyId="comp_1" permissions={["companies:read"]} />);
+    renderWithClient(<CompanyTerms companyId="comp_1" companyName="Northwind" permissions={["companies:read"]} />);
     expect(await screen.findByText("2 months")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });

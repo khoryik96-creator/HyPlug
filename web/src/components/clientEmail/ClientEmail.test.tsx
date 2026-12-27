@@ -18,7 +18,7 @@ const fields: Schemas["EmailField"][] = [
 ];
 const template: Schemas["EmailTemplate"] = {
   id: "etpl_1", version: 2, name: "Client submission", subject: "[Full name] for [Job title]", body: "x",
-  bodyHtml: "<p>Dear [Client contact],</p><p>Expecting [Expected salary].</p>", createdAt: "x", updatedAt: "x",
+  bodyHtml: "<p>Dear [Client contact],</p><p>Expecting [Expected salary].</p>", shared: true, createdAt: "x", updatedAt: "x",
 };
 const docs = [
   { id: "doc_1", source: "original", fileName: "Siti CV.pdf", sizeBytes: 120000, pdfStatus: null },
@@ -26,10 +26,10 @@ const docs = [
 ];
 const ALL: Permission[] = ["emails:send", "emails.templates:manage", "documents:read", "candidates.compensation:read"];
 
-function setup(permissions: Permission[] = ALL) {
+function setup(permissions: Permission[] = ALL, templates = [template]) {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/me") return Promise.resolve(ok(testMe(permissions)));
-    if (path === "/v1/email-templates") return Promise.resolve(ok({ items: [template], placeholders: [], fields }));
+    if (path === "/v1/email-templates") return Promise.resolve(ok({ items: templates, placeholders: [], fields }));
     if (path === "/v1/email-banners") return Promise.resolve(ok({ items: [] }));
     if (path === "/v1/candidates/{candidateId}/documents") return Promise.resolve(ok({ items: docs }));
     return Promise.resolve(ok({ items: [] }));
@@ -140,6 +140,19 @@ describe("emailing the client", () => {
     expect(within(sourcer).queryByRole("button", { name: "Save as new" })).toBeNull();
     expect(within(sourcer).queryByText(/From the ATS/)).toBeNull(); // CVs need documents:read
     expect(within(sourcer).getByText(/Salary fields need a role that may see salaries/)).toBeTruthy();
+  });
+
+  it("offers a recruiter's own templates apart from the company's, and changes only their own (1.269.0)", async () => {
+    const { panel } = setup(["emails:send", "emails.templates:create"], [template, { ...template, id: "etpl_9", name: "My short one", shared: false }]);
+    await within(panel).findByRole("option", { name: "Client submission" });
+    const picker = within(panel).getByLabelText("Template");
+    expect(within(within(picker).getByRole("group", { name: "Your own" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["My short one"]);
+    expect(within(within(picker).getByRole("group", { name: "The company's" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["Client submission"]);
+    fireEvent.change(picker, { target: { value: "etpl_1" } });
+    expect(within(panel).queryByRole("button", { name: "Delete template" }), "the company's").toBeNull();
+    fireEvent.change(picker, { target: { value: "etpl_9" } });
+    expect(within(panel).getByRole<HTMLButtonElement>("button", { name: "Delete template" }).disabled).toBe(false);
+    expect(within(panel).getByRole<HTMLButtonElement>("button", { name: "Save changes" }).disabled).toBe(false);
   });
 });
 

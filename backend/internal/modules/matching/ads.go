@@ -48,22 +48,18 @@ func (s *Service) forAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad Ad
 	if j.Title == "" {
 		return out, nil
 	}
-	ids, found, hits, _, err := s.ranked(ctx, tx, p, j, nil, 2*limit)
+	list, err := s.ranked(ctx, tx, p, j, nil, 2*limit, byLikelyScore)
 	if err != nil {
 		return out, err
 	}
 	if s.deps.Meaning != nil {
-		out.Status = found.Outcome.Status
-	}
-	why := map[string]api.MeaningWhy{}
-	for _, f := range found.Matches {
-		why[f.CandidateID] = f.Why
+		out.Status = list.found.Outcome.Status
 	}
 	snippet := map[string]string{}
-	for _, h := range hits {
+	for _, h := range list.hits {
 		snippet[h.CandidateID] = h.Snippet
 	}
-	for _, id := range ids {
+	for _, id := range list.ids {
 		if len(out.Matches) == limit {
 			break
 		}
@@ -73,8 +69,8 @@ func (s *Service) forAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad Ad
 			continue
 		}
 		m := AdMatch{CandidateID: id, Snippet: snippet[id]}
-		if w, ok := why[id]; ok {
-			m.Why = &w
+		if f, ok := list.why[id]; ok {
+			m.Why = &f.Why
 		}
 		out.Matches = append(out.Matches, m)
 	}

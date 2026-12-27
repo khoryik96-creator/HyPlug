@@ -6,23 +6,26 @@ import { api, ApiError, type Schemas, unwrap } from "../../api/client";
 
 export type Entity = Schemas["JobadderWaitingEntity"];
 export type WaitingFilter = Schemas["JobadderWaitingBucket"] | "";
+/** What a kind's list is narrowed to: contacts by their bucket; companies by the category they go in with (none: without one), and to those without a LinkedIn page. */
+export interface Narrow { bucket?: Schemas["JobadderWaitingBucket"]; category?: string; linkedin?: "none" }
 /** waiting: what Make live would take. left_out: what someone left out of it. */
 export type View = Schemas["JobadderWaitingView"];
-/** Records chosen: by their ids, or all that match the search and bucket shown (counted by the server, never sent as ids). */
+/** Records chosen: by their ids, or all that match the search and filters shown (counted by the server, never sent as ids). */
 export type Chosen = Pick<Schemas["JobadderWaitingChosen"], "ids" | "match">;
 export type Change = Schemas["JobadderWaitingChange"];
 
-const transferKey = ["jobadder", "transfer"] as const;
+/** The page: its codes, what it holds and its runs. */
+export const transferKey = ["jobadder", "transfer"] as const;
 /** The Waiting list's queries sit under the page's, so refreshing the page refreshes them. */
 export const waitingKey = [...transferKey, "waiting"] as const;
 
 /** A page of one kind's waiting (or left out) records: read again after half a minute or a run; let go (signal) when another is asked for. */
-export function waitingQuery(entity: Entity, view: View, bucket: WaitingFilter, q: string, after: number) {
+export function waitingQuery(entity: Entity, view: View, narrow: Narrow, q: string, after: number) {
   return {
-    queryKey: [...waitingKey, entity, view, bucket, q, after] as const,
+    queryKey: [...waitingKey, entity, view, narrow, q, after] as const,
     staleTime: 30_000,
     queryFn: async ({ signal }: { signal: AbortSignal }) => unwrap(await api.GET("/v1/jobadder/transfer/waiting", {
-      signal, params: { query: { entity, ...(view === "left_out" ? { view } : {}), ...(bucket ? { bucket } : {}), ...(q ? { q } : {}), ...(after ? { after } : {}) } },
+      signal, params: { query: { entity, ...(view === "left_out" ? { view } : {}), ...narrow, ...(q ? { q } : {}), ...(after ? { after } : {}) } },
     })),
   };
 }
@@ -30,7 +33,7 @@ export function waitingQuery(entity: Entity, view: View, bucket: WaitingFilter, 
 export const ofView = (key: readonly unknown[] | undefined, view: View) => key?.[waitingKey.length + 1] === view;
 
 /** How many wait of each kind and bucket: they come with every page, and this is the Contacts tab's first, read once for all. */
-export const useWaitingCounts = () => useQuery(waitingQuery("contacts", "waiting", "", "", 0));
+export const useWaitingCounts = () => useQuery(waitingQuery("contacts", "waiting", {}, "", 0));
 
 /** How many of those waiting stay in the archive at a Make live as their company or job is left out (asked for once one is). */
 export const useWaitingStaying = (enabled: boolean) => useQuery({

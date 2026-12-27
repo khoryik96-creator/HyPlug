@@ -19,6 +19,7 @@ func (h *HTTP) ListJobadderWaiting(ctx context.Context, req api.ListJobadderWait
 	if req.Params.Q != nil {
 		wq.Q = *req.Params.Q
 	}
+	wq.Companies = companiesFilter(req.Params.Category, req.Params.Linkedin)
 	if req.Params.View != nil {
 		wq.LeftOut = *req.Params.View == api.JobadderWaitingViewLeftOut
 	}
@@ -31,7 +32,20 @@ func (h *HTTP) ListJobadderWaiting(ctx context.Context, req api.ListJobadderWait
 	}
 	out := api.ListJobadderWaiting200JSONResponse{Items: make([]api.JobadderWaitingItem, len(page.Items)), Matched: page.Matched, Next: orNull(page.Next),
 		Counts: waitingCounts(page.Counts), LeftOut: waitingCounts(page.LeftOut),
-		Buckets: waitingBuckets(page.Buckets)}
+		Buckets: waitingBuckets(page.Buckets), Companies: nullable.NewNullNullable[api.JobadderWaitingCompanies]()}
+	if n := page.Companies; n != nil {
+		of := api.JobadderWaitingCompanies{NoLinkedin: n.NoLinkedin, Categories: []struct {
+			Category api.JobadderWaitingCategory `json:"category"`
+			Count    int                         `json:"count"`
+		}{}}
+		for _, c := range n.Categories {
+			of.Categories = append(of.Categories, struct {
+				Category api.JobadderWaitingCategory `json:"category"`
+				Count    int                         `json:"count"`
+			}(c))
+		}
+		out.Companies = nullable.NewNullableWithValue(of)
+	}
 	for i, w := range page.Items {
 		out.Items[i] = waitingToAPI(w)
 	}
@@ -46,7 +60,10 @@ func (h *HTTP) GetJobadderWaiting(ctx context.Context, req api.GetJobadderWaitin
 	}
 	out := api.GetJobadderWaiting200JSONResponse{Item: waitingToAPI(w.Waiting), Fields: fieldsToAPI(w.Fields), Version: w.Version,
 		Editable: make([]api.JobadderWaitingField, len(w.Form)), InHyplug: nullable.NewNullNullable[api.JobadderWaitingInHyplug](),
-		EditedBy: orNull(w.EditedBy), EditedAt: orNull(w.EditedAt)}
+		EditedBy: orNull(w.EditedBy), EditedAt: orNull(w.EditedAt), Files: make([]api.JobadderCompanyFile, len(w.Files))}
+	for i, f := range w.Files {
+		out.Files[i] = api.JobadderCompanyFile{Name: f.Name, Section: api.JobadderCompanyFileSection(f.Section), SizeBytes: f.Size}
+	}
 	for i, f := range w.Form {
 		out.Editable[i] = api.JobadderWaitingField{Field: api.JobadderWaitingFieldName(f.Name), Value: orNull(f.Value), Sent: orNull(f.Sent),
 			Shown: orNull(f.Shown), SentShown: orNull(f.SentShown), Changed: f.Changed, Required: f.Required, HidesMoney: f.HidesMoney, Locked: f.Locked}
@@ -70,6 +87,7 @@ func waitingToAPI(w Waiting) api.JobadderWaitingItem {
 		Company: orNull(w.Company), Position: orNull(w.Position), Email: orNull(w.Email), Phone: orNull(w.Phone), Website: orNull(w.Website),
 		Industry: orNull(w.Industry), Location: orNull(w.Location), Status: orNull(w.Status), Date: orNull(w.Date), Job: orNull(w.Job),
 		Jobs: orNull(w.Jobs), Placements: orNull(w.Placements), Score: orNull(w.Score), Reasons: w.Reasons, KeptBack: w.KeptBack, Forgotten: w.Forgotten, Edited: w.Edited,
+		Category: orNull(w.Category), LinkedinUrl: orNull(w.LinkedinURL), Files: len(w.Files),
 		LeftOut:    nullable.NewNullNullable[api.JobadderLeftOut](),
 		LastActive: nullable.NewNullNullable[openapi_types.Date](), Bucket: nullable.NewNullNullable[api.JobadderContactBucket](),
 		Stays: nullable.NewNullNullable[api.JobadderWaitingStays]()}

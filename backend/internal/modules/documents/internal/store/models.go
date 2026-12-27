@@ -926,6 +926,24 @@ type CompanyTerm struct {
 	SalaryCurrency string
 }
 
+type CompanyTermsReading struct {
+	ID           string
+	TenantID     string
+	CompanyID    string
+	AskedBy      string
+	Source       string
+	FileName     *string
+	StorageKey   *string
+	Status       string
+	Result       []byte
+	Error        *string
+	Model        *string
+	InputTokens  int32
+	OutputTokens int32
+	CreatedAt    time.Time
+	ReadAt       *time.Time
+}
+
 type Contact struct {
 	ID                string
 	TenantID          string
@@ -1101,6 +1119,7 @@ type CvSearch struct {
 	TenantID    string
 	CandidateID string
 	Terms       interface{}
+	Words       interface{}
 }
 
 type CvTemplate struct {
@@ -1427,6 +1446,12 @@ type EmailTemplate struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	BodyHtml  *string
+	OwnedBy   *string
+}
+
+type EmailTemplateStarter struct {
+	TenantID string
+	AddedAt  time.Time
 }
 
 type ExchangeRate struct {
@@ -2090,6 +2115,9 @@ type JobadderFile struct {
 	ImportID    string
 	ImportedAt  time.Time
 	IsResume    *bool
+	RecordID    *string
+	PlacedAt    *time.Time
+	DocumentID  *string
 }
 
 type JobadderHold struct {
@@ -2211,6 +2239,7 @@ type JobadderRecord struct {
 	EditedBy       *string
 	EditedAt       *time.Time
 	ScoredAs       *string
+	DetailsAt      *time.Time
 }
 
 type JobadderRecordPay struct {
@@ -2262,6 +2291,13 @@ type JobadderTransferRun struct {
 	CreatedAt  time.Time
 	StartedAt  *time.Time
 	FinishedAt *time.Time
+	Chosen     *int32
+}
+
+type JobadderTransferRunRecord struct {
+	TenantID string
+	RunID    string
+	RecordID string
 }
 
 type LeadFollow struct {
@@ -2450,6 +2486,31 @@ type MatchAutoSetting struct {
 	UpdatedAt  time.Time
 }
 
+type MatchLearning struct {
+	TenantID  string
+	Active    bool
+	Readings  int32
+	Jobs      int32
+	Agreement float32
+	Before    float32
+	OffBy     float32
+	Space     string
+	Learned   []byte
+	LearnedAt *time.Time
+	Waits     int16
+	DueAt     time.Time
+}
+
+type MatchMemory struct {
+	TenantID string
+	JobID    string
+	Whole    []float32
+	Taste    []float32
+	People   []string
+	Points   []float32
+	Above    []float32
+}
+
 type MatchPairCheck struct {
 	TenantID    string
 	JobID       string
@@ -2511,6 +2572,7 @@ type MeaningQuery struct {
 	ReadAt     *time.Time
 	UsedAt     time.Time
 	Rereads    int16
+	EachLine   bool
 }
 
 type MeaningQueryNeed struct {
@@ -3020,6 +3082,8 @@ type TalentSearch struct {
 	FinishedAt       *time.Time
 	JobID            *string
 	FirstID          *string
+	JobHash          *string
+	KeyRequirements  []string
 }
 
 type TalentSearchWriting struct {

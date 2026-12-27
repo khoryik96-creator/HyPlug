@@ -12,6 +12,7 @@ import { keepSaved } from "../api/keepSaved";
 import { Owner } from "../components/Owner";
 import { CompanyAutofill } from "../components/CompanyAutofill";
 import { CompanyBanner } from "../components/CompanyBanner";
+import { CompanyDocuments } from "../components/CompanyDocuments";
 import { CompanyBenefits } from "../components/CompanyBenefits";
 import { CompanyTerms } from "../components/CompanyTerms";
 import { CompanyContacts } from "../components/CompanyContacts";
@@ -23,7 +24,7 @@ import { AiFillingNote, useAiFilling } from "../components/AiFilling";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { Timeline } from "../components/Timeline";
 import { hashParam } from "../hashQuery";
-import { useBenefitsFill } from "../components/bola/bolaFill";
+import { useBenefitsFill, useTermsFill } from "../components/bola/bolaFill";
 import { useRememberedSection } from "../components/rememberedSection";
 
 type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
@@ -38,9 +39,9 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
   const [editing, setEditing] = useState(false);
   // The bell's "mentioned you": there to see it; else the section last open on it (1.204.0).
   const [active, setActive] = useRememberedSection<Tab>(`company:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
-  // Bola's "Review and save" (1.249.0): the benefits it read open in the Terms & benefits section.
-  const bolaFill = useBenefitsFill(id);
-  useEffect(() => { if (bolaFill) setActive("terms"); }, [bolaFill, setActive]);
+  // Bola's "Review and save" (1.249.0): the benefits or terms it read open in the Terms & benefits section.
+  const bolaFill = useBenefitsFill(id), termsFill = useTermsFill(id);
+  useEffect(() => { if (bolaFill ?? termsFill) setActive("terms"); }, [bolaFill, termsFill, setActive]);
   const company = useQuery({
     queryKey: companyKey(id),
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })),
@@ -76,8 +77,13 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
       {canEdit && !editing && <CompanyAutofill companyId={c.id} website={c.website} />}
     </> },
     { id: "terms", label: "Terms & benefits", content: <>
-      <CompanyTerms companyId={c.id} permissions={permissions} />
+      <CompanyTerms companyId={c.id} companyName={c.name} permissions={permissions} />
       <CompanyBenefits companyId={c.id} companyName={c.name} permissions={permissions} />
+      <section className="panel" aria-label="Files of this company">
+        <h3>Other files</h3>
+        <p className="muted small">What is neither its terms nor its benefits: a company profile, a rate card, what came from JobAdder.</p>
+        <CompanyDocuments companyId={c.id} section="other" permissions={permissions} />
+      </section>
     </> },
     { id: "jobs", label: "Jobs", content: <CompanyJobs company={c} canCreate={permissions.includes("jobs:create")} /> },
     { id: "contacts", label: "Contacts", content:

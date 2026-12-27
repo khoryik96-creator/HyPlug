@@ -211,6 +211,21 @@ def test_a_job_is_read_as_its_title_and_the_needs_it_lists() -> None:
     assert "fintech" not in " ".join(texts)
 
 
+def test_a_list_is_read_line_by_line_as_it_is_written() -> None:
+    """A job's key requirements: what each line asks for, nothing else about
+    the text, and no line dropped or shortened as a job ad's are."""
+    model = Recorder()
+    body = "month-end closing\nACCA\n\n  SAP FICO \nequal opportunity employer"
+    got, _ = read_query(MeaningReadQueryJob(queryId="mnq_3", body=body, eachLine=True), model)
+    lines = ["month-end closing", "ACCA", "SAP FICO", "equal opportunity employer"]
+    assert [n.need for n in got.needs] == lines
+    assert model.asked == lines, "read as what is searched for"
+    assert (got.role, got.whole, got.context, got.understood, got.level) == (None, None, None, None, None)
+    many = "\n".join(f"line {n}" for n in range(60))
+    got, _ = read_query(MeaningReadQueryJob(queryId="mnq_4", body=many, eachLine=True))
+    assert len(got.needs) == 40
+
+
 def test_a_job_title_that_cannot_say_is_placed_by_the_work_it_lists() -> None:
     """Many accounts jobs in Malaysia are titled "Account Executive": the
     duties place it, as a candidate's work places their title."""

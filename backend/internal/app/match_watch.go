@@ -52,7 +52,8 @@ func (a todaySources) PossibleMatches(ctx context.Context, tx pgx.Tx, userID str
 }
 
 // watchForMatches queues each company's hourly check for new possible
-// candidates (those with an open or on-hold job), unless one waits.
+// candidates (those with an open or on-hold job), unless one waits, and
+// the learning from the AI's scores once it is due.
 func watchForMatches(ctx context.Context, m *Modules) (int, error) {
 	tenants, err := m.Jobs.WatchedTenants(ctx)
 	if err != nil {
@@ -66,6 +67,9 @@ func watchForMatches(ctx context.Context, m *Modules) (int, error) {
 		}
 		if ok {
 			queued++
+		}
+		if _, err := m.Matching.ScheduleLearning(ctx, id); err != nil {
+			return queued, err
 		}
 	}
 	return queued, nil

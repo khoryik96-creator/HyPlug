@@ -11,7 +11,8 @@ comes at the very end, after a line of dashes: that short block is put
 first, where a CV's name is looked for, when it has a contact as a header
 does (1.199.1: a CV's name in its header was read as its file name). Each
 tool runs in its own temporary folder with a time limit; missing tools are
-skipped.
+skipped. For a table of values (grid) LibreOffice comes first: antiword gives a
+cell merged across rows or columns to its first one only.
 """
 
 from __future__ import annotations
@@ -59,10 +60,15 @@ def aside_first(text: str) -> str:
     return aside + "\n\n" + text[: cut.start()].rstrip("\n") + "\n"
 
 
-def extract_doc(data: bytes, limits: Limits) -> Extraction:
+def extract_doc(data: bytes, limits: Limits, *, grid: bool = False) -> Extraction:
     with tempfile.TemporaryDirectory(prefix="hp-doc-") as tmp:
         path = Path(tmp) / "cv.doc"
         path.write_bytes(data)
+        if grid:
+            as_docx = office.convert(path, Path(tmp), "docx")
+            result = extract_docx(as_docx, limits, grid=True) if as_docx is not None else None
+            if result is not None and result.status == "extracted":
+                return replace(result, extractor=f"libreoffice+{result.extractor}")
         text = _antiword(path)
         read = (
             Extraction("extracted", clean_text(_PICTURE.sub("", aside_first(text))), None, "antiword@0.37")

@@ -144,7 +144,7 @@ func TestJobAdderImportBringsClientsJobsPlacementsAndInvoicesOnce(t *testing.T) 
 	a.request(http.MethodGet, "/v1/companies/"+recordTarget(t, tenant.ID, "companies", "503"), recruiter, nil).JSON(&tiga)
 	assert.Equal(t, "Tiga Bintang Trading", tiga.Name)
 	assert.Equal(t, "jobadder", string(tiga.ImportedFrom.MustGet()))
-	assert.True(t, tiga.Website.IsNull() || !tiga.Website.IsSpecified(), "an address with no https:// is left in the archive")
+	assert.Equal(t, "https://tigabintang.example", tiga.Website.MustGet(), "an address with no https:// is written with it")
 	assert.Equal(t, "Delima Resources", adminText(t, `SELECT name FROM company WHERE id = $1`, recordTarget(t, tenant.ID, "companies", "504")),
 		"a company JobAdder only named, made from the name")
 

@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade",
+  words: "bola owl terms of business tob fee agreement assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle catch me up speed gaps red flags dance disco trick edit formatted cv beside",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -36,7 +36,7 @@ const BOLA: HelpTopic = {
       points: [
         "Ask about your work (who needs a call today, where a job stands), about a candidate by name or the one you have open, or about the job, company or contact on your screen. Bola reads only the records you may see.",
         "Say open and a name to go to a candidate, job, company or contact. Type /find and a name, email or phone to search HyPlug without the AI.",
-        "Ask how to do something in HyPlug, or what something on the screen is (\"how do I add my email signature?\", \"what is the badge beside the name?\"): Bola answers from this Help.",
+        "Ask how to do something in HyPlug (\"how do I blind a CV?\", \"where is the audit log?\") and Bola shows you: see Bola shows you how. Ask what something on the screen is (\"what is the badge beside the name?\") and Bola answers from this Help.",
         "The microphone (for those who may dictate) asks a question aloud. The speaker in the chat's header reads answers aloud.",
       ],
     },
@@ -45,7 +45,7 @@ const BOLA: HelpTopic = {
       points: [
         "Bola may offer Add note, Set reminder or Move for a candidate, and \"remind me…\" gets a Remind me card. Nothing happens until you press the card.",
         "Every reminder Bola sets also goes on your calendar (and in Outlook when it is connected), if your role has the calendar: for 30 minutes at the time you said, else all day without making you look busy. If it could not go there, the card says so: press Add to calendar. A reminder about a candidate leaves the calendar when its note is deleted.",
-        "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings or click anything for you, and it never sends anything or rejects anyone.",
+        "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings, and it never sends anything or rejects anyone. Showing you how, it opens pages, tabs and forms, and nothing else.",
         "Chat messages are kept 30 days, then deleted. Only you see your chat.",
       ],
     },
@@ -89,6 +89,52 @@ const BOLA: HelpTopic = {
         "\"Shortlist finance controllers into my Q1 Finance folder\" chooses that folder for you. Afterwards, \"add Arif Rahman to that folder too\" offers Add to folder for him, into the folder you saved to last in the chat.",
         "Without the AI, type search and the words (\"search data engineer snowflake\"): HyPlug searches your candidates for those words. Bola never exports or makes a file of them.",
       ],
+    },
+    {
+      heading: "Bola shows you how",
+      points: [
+        "Ask \"how do I…\", \"where is…\" or \"open the calendar\", typed or spoken. The ball flies over the page, sparkles behind it, to each button in turn and says what it is. It works without the AI.",
+        "Bola opens pages, tabs and forms by itself. Send, Save, Delete and Format it only points at: those are yours to press. Next goes on, or just press what it shows; Stop or Escape ends it.",
+        "Step by step, for CVs: blind one, line up its paragraphs, format, edit, compare, add one to someone you already have, download and delete.",
+        "For candidates: search, the three ways to source (Boolean, by meaning, AI search), filters, from LinkedIn or a spreadsheet, edit, each detail on its own (industry, specialization, job title, notice period, phone and more), status, salary, work rights, tags, notes, reminders, screening, update and internal calls, reference checks, email, booking links, WhatsApp, interviews and their feedback, offers, placements, folders, duplicates and export.",
+        "For calls: make, record and log one, update calls, reference checks, screening, a call with a client, and reading a call's summary. For the rest: add, edit, close and advertise a job, its stages, who fits it, move or reject on it, client links, companies, their fees, their benefits (dropped as a file, pasted, or through Bola), contacts, HR people, who owns what, the calendar, claims, inviting a teammate, leads, your activity and the bell. It shows the way to every page and every part of Settings too.",
+        "For something on a candidate or a job, it uses the one you have open, or waits for you to open one. Say \"show me around\" for a walk along the top bar.",
+        "When it is not sure a tutorial is what you asked for, the AI answers first, when it is on, and Show me under the answer has the tutorial.",
+        "The steps stay in the chat: Show me again, or Not this? Ask Bola for an answer in words. Under an answer to a how-to question, Show me takes you there.",
+      ],
+    },
+    {
+      heading: "Catch me up on a candidate or a job",
+      points: [
+        "With a candidate's or a job's page open, Catch me up stands above Bola's box: where things stand, who we are waiting on, the risks and the next step, from the last 90 days. Typing \"catch me up on\" and a name does the same from any page.",
+        "Gaps and red flags, beside it, says what to ask the candidate about; on a job it is Gaps to ask the client.",
+        "Bola reads only what you may see, never sensitive notes, salaries, names or contact details. With the AI off, Catch me up still works, from the record alone.",
+        "There is no AI assistant tab on those pages any more: this is where it went.",
+      ],
+    },
+    {
+      heading: "Bola beside the CV you are editing",
+      needs: ["cvformats:create"],
+      points: [
+        "Editing a formatted CV, press Bola in the panel on the right (Call notes). It reads this CV as you last saved it, and their original CV.",
+        "Press Write a profile summary, Find the mistakes or What is missing?, or paste a part of the CV and say what you want done with it. Copy takes the answer, ready to paste into the CV.",
+        "Money is hidden from Bola: where its answer says [amount removed], put the amount back yourself. It writes nothing into the CV by itself.",
+      ],
+    },
+    {
+      heading: "Fill a client's terms of business from their document",
+      needs: ["companies:read"],
+      points: [
+        "Under Terms of business on the company's page, drop the signed terms (PDF, Word, text or a picture) in the box under Documents. The file is kept, Bola reads it, and the form above opens filled in: a row for each salary band with its fee, guarantee, payment days and remarks, the date signed, the currency and notes.",
+        "Or give them to Bola from any page: drop the file on it, paste the terms into its chat, or type them in one line (\"Northwind terms: 18%, 3 months guarantee, 30 days\"). It asks which company, as for benefits. If it takes them for benefits, press No, these are its terms of business; when a file's name does not tell, choose which on the card.",
+        "Each field Bola filled in is shaded, and the rates before are listed at the top. What the document does not say stays as it was. Your own notes stay, with what it read under them. Nothing is saved until you press Save terms.",
+        "Check these lists what to compare with the document: a percentage it could not place, a guarantee or payment days it did not find, a date that can be read two ways, fees by level and not by salary, and every scan or picture. A figure that is not in the document is left empty, never guessed.",
+        "Your role must be able to change companies, and the AI must be on.",
+      ],
+    },
+    {
+      heading: "Bola dances",
+      points: ["Say \"dance\": Bola flies to the middle of the page and turns into a disco ball for a few seconds. There is no sound. Press anywhere, or Escape, to stop it."],
     },
   ],
 };

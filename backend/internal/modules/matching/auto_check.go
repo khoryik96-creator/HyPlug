@@ -29,6 +29,7 @@ type AutoCheck struct {
 	AIOn         bool
 	Version      int
 	UpdatedAt    *time.Time
+	Learning     Learning // what possible candidates learned from the AI's scores
 }
 
 func (s *Service) autoSetting(ctx context.Context, tx pgx.Tx) (AutoCheck, error) {
@@ -63,6 +64,9 @@ func (s *Service) autoView(ctx context.Context, tx pgx.Tx) (AutoCheck, error) {
 		return out, err
 	}
 	out.CheckedToday = int(n)
+	if out.Learning, err = s.learning(ctx, tx); err != nil {
+		return out, err
+	}
 	_, out.AIOn, err = s.deps.AI.Access(ctx, tx)
 	return out, err
 }

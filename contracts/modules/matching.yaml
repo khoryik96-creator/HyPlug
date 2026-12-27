@@ -75,6 +75,17 @@ x-module:
         profile, or a new CV) is compared with the company's open jobs by meaning and words, and the closest jobs, at most
         10, are sent to the AI with them, one AI candidate search per job (as the job's scope check), unless the AI has
         checked that pair from the same CV and job text, the setting is off, today's cap or the AI limit is reached (Go worker).
+    match.learn:
+      queue: core
+      payload: MatchLearnJob
+      priority: low
+      description: >
+        Learn from the AI's scores (1.272.0): everyone the AI scored for the company's latest jobs is compared with the job
+        again, a weight is learned for each number they are compared by (for a job whose key requirements the AI listed, with
+        how much of those each CV shows, 1.275.0), and what the scores say beyond those numbers is remembered from job to job
+        (1.273.0), so those it has not read come in the order it would likely score them. In use
+        only when it beats the fixed rules on jobs left out. It learns from the AI's scores alone, never from what the team
+        decides. Queued by the worker's hourly upkeep, every night (Go worker).
     talent.write_search:
       queue: ai
       payload: TalentWriteSearchJob
@@ -618,6 +629,10 @@ components:
         requirements: { type: string, maxLength: 24000, description: "The JD (without salary), or the boolean and filters when there is none." }
         strict: { type: boolean }
         lean: { type: boolean, default: false, description: "Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean." }
+        listKeyRequirements:
+          type: boolean
+          default: false
+          description: "List the job's key requirements too (until an answer about this version of its text brought them): what every CV is then compared with, at no AI use."
         candidates: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/TalentCandidate' } }
         ai:
           allOf: [{ $ref: '#/components/schemas/AiAccess' }]
@@ -639,6 +654,7 @@ components:
           description: 'One line on their level and job function against the job''s, e.g. "Too senior: managing director for a business analyst role".'
     TalentNote: { type: string, maxLength: 400, description: "A reason or a gap, in a sentence." }
     TalentRequirement: { type: string, maxLength: 200, description: "A must-have or nice-to-have the AI read in the job." }
+    TalentKeyRequirement: { type: string, minLength: 1, maxLength: 80, description: 'One thing that tells a fit for the job apart, as a CV would name it: "month-end closing", "SAP FICO", "ACCA".' }
     TalentRankedJob:
       type: object
       additionalProperties: false
@@ -648,6 +664,7 @@ components:
         summary: { type: string, nullable: true, maxLength: 3000 }
         mustHaves: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/TalentRequirement' } }
         niceToHaves: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/TalentRequirement' } }
+        keyRequirements: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/TalentKeyRequirement' }, description: "Only when asked for (listKeyRequirements), the most telling first." }
         suggestedBoolean: { type: string, nullable: true, maxLength: 1000 }
         results: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/TalentRanked' } }
         error: { type: string, nullable: true, maxLength: 2000 }
@@ -780,6 +797,22 @@ components:
           description: The AI scope check's reading of them for this job (null when not checked yet).
           allOf: [{ $ref: '#/components/schemas/ScopeResult' }]
           nullable: true
+        expected:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: "The score the AI would likely give them, learned from its scores so far (null when it has read them, or there is not enough to go by)."
+        expectedReasons:
+          type: array
+          maxItems: 2
+          items: { type: string }
+          description: What speaks for them in that score, the most telling first.
+        expectedGaps:
+          type: array
+          maxItems: 2
+          items: { type: string }
+          description: What speaks against them in it.
         turnedDown:
           description: The latest time this job's client turned them down (null when never).
           allOf: [{ $ref: '#/components/schemas/ClientTurnedDown' }]
@@ -849,6 +882,19 @@ components:
         aiOn: { type: boolean, description: "Whether an AI provider is set up (without one nothing is checked)." }
         version: { type: integer, description: "0 until first saved." }
         updatedAt: { type: string, format: date-time, nullable: true }
+        learning: { $ref: '#/components/schemas/MatchLearning' }
+    MatchLearning:
+      type: object
+      description: What possible candidates learned from the AI's scores (never from what the team decides).
+      required: [inUse, scores, jobs, agreement, before, offBy, learnedAt]
+      properties:
+        inUse: { type: boolean, description: "Whether those the AI has not read are ordered by it (enough scores, and it beat the fixed rules on jobs left out)." }
+        scores: { type: integer, minimum: 0, description: The AI scores it learned from. }
+        jobs: { type: integer, minimum: 0, description: The jobs they were for. }
+        agreement: { type: integer, minimum: 0, maximum: 100, description: "Of 100 pairs of people the AI scored apart, how many it puts in the AI's order, on jobs left out of the learning." }
+        before: { type: integer, minimum: 0, maximum: 100, description: The same by the fixed rules. }
+        offBy: { type: integer, minimum: 0, maximum: 100, description: "How many points an expected score is from the AI's, on average." }
+        learnedAt: { type: string, format: date-time, nullable: true, description: When it last learned (null before the first time). }
     MatchAutoCheckUpdate:
       type: object
       additionalProperties: false
@@ -857,6 +903,12 @@ components:
         enabled: { type: boolean }
         dailyPairs: { type: integer, minimum: 0, maximum: 5000 }
         version: { type: integer, minimum: 0, description: The version you loaded (0 before first saved). }
+    MatchLearnJob:
+      type: object
+      additionalProperties: false
+      required: [learn]
+      properties:
+        learn: { type: string, enum: [scores], description: "What to learn from: the AI's scores (one job per company at a time)." }
     MatchAutoProfilesJob:
       type: object
       additionalProperties: false
@@ -883,6 +935,12 @@ components:
           description: Those marked not for this job, newest first (the job's possible candidates leave them out).
           items: { $ref: '#/components/schemas/DismissedCandidate' }
         scopeCheck: { $ref: '#/components/schemas/ScopeCheckProgress' }
+        learning: { $ref: '#/components/schemas/MatchLearning' }
+        keyRequirements:
+          type: array
+          maxItems: 12
+          items: { type: string }
+          description: "What the AI listed the job asks for when it read it, the most telling first: every CV is compared with it (left out before the AI has read this version of the job's text)."
         meaning:
           description: How the job was read by meaning (null for a job without text).
           allOf: [{ $ref: '#/components/schemas/MeaningOutcome' }]

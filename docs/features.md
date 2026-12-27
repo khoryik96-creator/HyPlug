@@ -265,8 +265,8 @@ not searchable (C++ is C, .NET is NET).
 neat row of icons above the card: for a candidate email, screening call,
 update call, reference check, edit profile; for a contact verify email, email, edit; for a
 company or job, edit; and, set apart, delete. Each is named in a tooltip on
-hover or keyboard focus (and for screen readers). The AI assistant is a tab
-of its own on candidate and job pages.
+hover or keyboard focus (and for screen readers). There is no AI assistant tab
+(until 1.268.0): Bola catches you up on the record open (3.5).
 
 **Each candidate's initials** sit in a disc of their status's colours
 (Looking out, Passive, Placed, Not looking; grey when not set), as on their
@@ -1139,22 +1139,22 @@ joined into one. The AI is also told to keep the structure exactly and to use
 "[Company]" only for an organisation or brand, never ordinary words or tax
 terms (GST, TDS, TCS).
 
-## 3.5 AI assistant sidebar ✅ (off until an AI provider is set up)
+## 3.5 AI assistant ✅ (off until an AI provider is set up)
 
-A panel on candidate and job pages (on a candidate's page its own tab,
-**AI assistant**, beside Email; docked, it stays on the right whatever tab is
-open): **Catch me up** (in place of Summary since 1.189.0, below), **Gaps and red flags** (on a job's page **Gaps to ask the client**: the AI is told it is reading a job, not a candidate), and your own questions. On a candidate's page, "About" switches to one of their
-jobs for **Fit for this job** ("how well does this candidate fit?").
-Answers come back in a few seconds and are kept, newest first; each person
-sees only their own. Each answer is a card; long ones past the newest are
-folded (**Show all**). **Dock right** moves the assistant to a panel on the
-right of the screen that stays put while you scroll (the page makes room for
-it; drag its edge to make it wider or narrower), **–** tucks it away as a tab
-on the right edge, and **Back in the page** returns it. The choice and width
-are remembered on that browser, on every page with the assistant (on a phone
-the panel takes the whole width).
+Until 1.268.0 candidate and job pages had an **AI assistant** tab, which could
+be docked, and a screening call had it under the CV. The owner: "remove ai
+assistant tab since we have bola already". Bola does it now: with a
+candidate's or a job's page open (their screening, update or reference call
+too), two buttons stand above Bola's box
+(`web/src/components/bola/BolaQuick.tsx`): **Catch me up** and **Gaps and red
+flags** (on a job **Gaps to ask the client**). Any other question about the
+record is typed there ("is she a fit for the auditor job?"). Answers given in
+the tab before 1.268.0 are still in the database, but no page lists them; the
+API (`/v1/assistant/answers` with a candidate or a job) is as it was.
 
-- **Catch me up** (1.189.0, approved from the product review). It reads the
+- **Catch me up** (1.189.0, approved from the product review; in Bola's chat
+  since 1.268.0: the button, or "catch me up", "bring me up to speed on Dana
+  Lim", "where are we with this job?", read in `bola_catch_up.go`). It reads the
   candidate's or the job's last 90 days that are not sensitive, as far as
   your permissions go: notes and call notes not marked sensitive (never a
   call's transcript; with `notes:read`), interviews with the feedback you may
@@ -1175,9 +1175,8 @@ the panel takes the whole width).
   "Candidate 2" (two who share a surname keep their own numbers). What you
   may not see is told to the AI as not read, never as none (a sourcer is not
   told the client gave no answer). It is
-  queued like every assistant answer (`assistant.ask`, kind `catch_up`) and
-  kept with the answers. With the AI off (no provider) or this month's
-  allowance used, **Catch me up** fills the same four parts from the record
+  queued like every question to Bola (`assistant.ask`) and kept in the chat. With the AI off (no provider) or this month's
+  allowance used, **Catch me up**, pressed or typed, fills the same four parts from the record
   without the AI (`GET /v1/assistant/catch-up`): the latest stage move of
   each application, the last contact (its kind and day, never its words),
   the next interview, the client's latest answers and the open tasks, with
@@ -1512,6 +1511,59 @@ passes the words to the AI as an ordinary question
 (or says so when no AI is set up); words that ask about many records ("open
 jobs at Northwind", "show me all open jobs") go to the AI too. On a phone the
 chat folds down to its bar so the record shows.
+Bola **shows how** (1.266.0): "how do I blind a CV?", "where is the audit log?",
+"open the calendar", "show me around" (typed or spoken) are read in the browser
+(`web/src/components/bola/guide/guideAsk.ts`), without the AI. The ball leaves
+its place and flies over the page, sparkles behind it, to each thing in turn;
+the rest of the page dims, a few words stand beside it with Next, Back and Stop
+(Escape), and the page underneath keeps working: pressing what is shown goes on
+too. Bola opens pages, tabs, menus and forms by itself; **what sends, saves,
+formats or deletes it only points at** (a test holds the tutorials to it, and
+`pressable` in `findTarget.ts` refuses any button that sends a form: "Add job"
+opens the form, and in the open form another "Add job" makes the job).
+Two kinds: 159 **written tutorials** (`toursCvs.ts`: a CV and files;
+`toursCandidates.ts`: a candidate's page; `toursCalls.ts`: calls, recordings
+and notes; `toursFields.ts`: each detail of a candidate, company or contact
+("how do I change industry tagging"); `toursFind.ts`: search, the three ways to
+source (Boolean, by meaning, AI search), filters, imports, activity, reports,
+the bell; `toursMore.ts`: many at once, scoring, leads, placements; `toursRecords.ts`: what several
+lists or records have alike, made once for each: notes, owner, export, merge,
+columns; `toursWork.ts`: jobs, clients, contacts, the calendar, claims, leads,
+the team), and **the way to any page or part of Settings** (`places.ts`), read
+from the app's own menus and Settings' search index, so a new page is known at
+once (`pageSays.ts` needs its one sentence; a test fails without it). Things are found as a screen reader finds them, by role
+and name, and a test fails when a name a tutorial uses is no longer in the app.
+A tutorial on a candidate or a job uses the one open, else waits for the person
+to open one. A question with a word its tutorial says nothing of (`sureOf`) goes
+to the AI when it is on, with *Show me* under the answer (1.267.0). A page still
+loading is waited for, up to 25 seconds. Someone whose role cannot do it gets no tutorial; the question goes
+to the AI as before. The steps stay in the chat (*Show me again*, *Not this? Ask
+Bola*), and an AI answer to a how-to question has a *Show me* button for its
+Help topic's page. Advice ("how do I convince a candidate…") is never taken for
+a tutorial. With reduced motion set there is no flight and no sparkle, only the
+light and the words. A page that must stay (a call being recorded) asks first.
+Bola **dances** (1.268.0, asked by the owner): "dance", "do a trick" or "turn
+into a disco ball", when that is all the message says (`dance/danceAsk.ts`), and
+the ball flies to the middle of the page, becomes a disco ball for ten seconds
+with its lights going round the page, and flies home. Read in the browser, so
+it asks nobody and works without the AI. No sound, nothing flashes, and with
+reduced motion set the ball hangs there still. A press anywhere does what it
+always does and ends the dance; Escape too.
+
+Bola **helps with the CV you are editing** (1.268.0, asked by the owner: "Beside
+call summary tab can I add another tab which is bola"): the panel beside a
+formatted CV (Call notes) has a **Bola** tab, on the page editor and the
+Word-like one (`BolaBeside.tsx`). It is the same chat, but every question there
+is about that CV whatever its words (`editingCvId`): Bola reads the formatted CV
+as last saved, the candidate's newest original CV and their profile, without
+names, contact details or money (`bola_editing.go`; a CV that is not this
+candidate's, or that the person may not see, is refused). A question may be
+4,000 characters, for a part of the CV pasted in (`00356`). It answers with the
+words to put in, not talk about them, and **Copy** takes them without dashes or
+stars; where an amount was hidden it says to put it back. Nothing is written
+into the CV by itself. Three buttons start it: Write a profile summary, Find the
+mistakes, What is missing?
+
 Bola **reads a candidate** (1.220.0): "is Dana Lim a fit for the DevOps
 Engineer job?", "what are Candidate 2's gaps?", or "is this candidate any
 good?" with their page (or their screening call) open. The candidates a
@@ -1895,9 +1947,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   board column's count chooses its stage, and in Steps "Choose all N"
   chooses those shown.
 - **Possible candidates** on each job's page (folded under the pipeline): those
-  whose work matches the job **by meaning** (its title and the needs its
-  description lists, read as in Search by meaning; each with why, the job's
-  words in their CV counted too) and people whose CVs
+  whose work matches the job **by meaning** (its title and every line its
+  description lists, up to forty, read as in Search by meaning; each with why,
+  the job's words in their CV counted too) and people whose CVs
   best match the job's distinctive terms, in **one ranking** (1.63.3): a CV with
   the job's terms as strongly as the best ranks like a good meaning match, so a
   strong keyword match is not buried under weak meaning ones, and someone found
@@ -1949,13 +2001,108 @@ for each of their jobs, with **Score fit** / **Score again**.
   at director level. The AI scope check weighs level and function first and
   adds one line on them; those it scored under 40 fold under **Not a fit (N)**
   with its reason, out of the tabs.
+  **Learned from the AI's scores** (1.272.0, `match.learn`, no AI use): every
+  night (from 2 am, `HP_TIME_ZONE`) everyone the AI scored for the company's
+  latest 120 jobs (at most 150 a job, from its best to its lowest) is compared
+  with the job again by the numbers the ranking already has (titles, the CV
+  against the job's needs, the job's words, level, job function), by how much of
+  each line of the job's description their CV says (1.274.0, below) and by how
+  near, by meaning, they are to the **reasons** the AI gave for the five it
+  scored best (`learned_logic.go`; while learning, each half of a job's people
+  with the other half's reasons, so nobody is compared with what it said of
+  them), and a weight is learned for each number (a ridge regression on scores
+  compared within each job; `learned.go`). Those the AI has not read then come
+  in the order of the score it would likely give them, shown as **~72** in the
+  dashed circle with up to two reasons for it and two against ("Same line of
+  work", "2 levels above the job"), and the next scope check reads the
+  likeliest first (Bola's alerts of a strong new match stay by meaning,
+  whatever was learned). It learns from the AI **only, never from what the
+  team decides** (added, not for this job, rejected). It needs 100 scores on 8
+  jobs, is checked on whole jobs left out of the learning, and is used only
+  while it puts two people in the AI's order at least 1 time in 100 more often
+  than the fixed rules; otherwise the order stays as above and it tries again
+  the next night.
+  **Remembered from job to job** (1.273.0, `learned_memory.go`): what the AI's
+  scores say beyond those numbers is learned too, by how alike the jobs are and
+  how alike the people are (by meaning), the same person counting once more:
+  someone it scored above expectation on a job like this one is expected higher
+  here, and so, less, are people like them, and the reasons say so ("AI scored
+  them above expectation on other jobs"; never which job, as not everyone may
+  see it). What the AI has read **for the job itself** counts the same way at
+  once, with no learning in between. It is used only while it agrees with the
+  AI at least as often as the numbers alone on the jobs left out. **Everyone
+  compared by meaning is chosen from** (up to 2,000 one by one, a larger
+  company by its nearest), not only those the usual search lists: someone it
+  leaves out is listed when their likely score is 50 or more, or 40 or more
+  once the AI has read ten such people and found half of them a fit.
+  What is kept is numbers: `match_learning` (one row a company: weights and
+  counts) and `match_memory` (one row a job: the job's vector, the direction
+  its favourites lie in, and each scored person's points, by id), made anew at
+  each learning; who withdrew consent or is in the Bin is left out. On made-up
+  jobs and candidates scored as the AI is asked to
+  (`testdata/ai_scores.json`) it agrees on 91 pairs of 100 (89 without the
+  memory, the fixed rules 85) and on 84 of 100 of the rest once the AI has read
+  the eight likeliest (78 by the numbers alone), its likely scores are about 10
+  points off, and the first ten of each job hold 85 of the 96 people the AI
+  scores 60 or more (the fixed rules 79). **Settings › AI provider › Learning from the AI's scores**
+  shows those numbers for the company's own.
+  **The whole job description** (1.274.0, `learned_lines.go`): the AI scores by
+  what the job's description asks for, so every line it lists is compared (up
+  to forty; before, the first twelve, which in a long ad are its duties and
+  leave out what the person must have; tools and qualifications listed one a
+  bullet, "ACCA", were not read at all), by meaning and in the line's own
+  words: of each line, the share of its words the CV has, on average
+  (`documents.LineShares`). A word counts in all its forms and spellings
+  (reconciled for reconciliation, accountant for accounting, HTML/CSS for each
+  of them, IT for information technology), and never for another that only
+  looks like it: "excellent" is not Excel, nor C C#, nor a net profit .NET
+  (1.275.1, `app_cv_words`, which makes the words of both sides; the search's
+  own did both). Benefits and job facts listed one a bullet ("EPF",
+  "Full-time") are none of the lines. The reasons name the job's own lines: "CV
+  covers what the job asks for, such as “…”" (at least seven in ten of the
+  line's words within thirty words of the CV: spread over a long CV they prove
+  nothing) and "CV says little on “…”" (at most 15 in 100 of them anywhere,
+  while those listed have 35 on average; said of nobody whose CV says little on
+  every line, as one in another language does); never a line that shared words
+  do not settle (years, a degree, what someone is like). On 22 long ads with 40
+  real CVs of the same line of work each (public sets, not kept here), scored
+  by an AI, it puts 87 pairs of 100 in the AI's order (84 before, the fixed
+  rules 74), and of the AI's five best for a job 4.8 are among its first twenty
+  (4.6 before, the fixed rules 4.1).
+  **The job's key requirements** (1.275.0, `key_requirements.go`): the first
+  time the AI reads a version of a job's text (its title, description and ad)
+  it also lists 8 to 12 things a CV shows that tell a fit apart ("month-end
+  closing", "SAP FICO", "ACCA"), in the scope check it does anyway, from the
+  whole of the text (every batch asks for it until an answer has brought it,
+  and that list stays; `talent_search.key_requirements`). Every CV is then
+  compared with the list at no AI use, by its words and by meaning (read line
+  by line, `meaning.Each`), and that counts like the other numbers: a job with
+  a list has weights of its own, learned from every job, those without a list
+  too (what their description lists stands in for it), so it helps before the
+  AI has listed many, and jobs without one keep the weights they had
+  (`learned_fit.go`). The list shows above the likely scores, and the reasons
+  name it: "CV names “SAP FICO” and “month-end closing” (6 of 11 key
+  requirements)" (all of its words within thirty words of the CV; of "SAP or
+  Oracle ERP", one is enough), "CV doesn't name “ACCA”" (none of its words
+  anywhere, and further from it by meaning than most of those listed; never
+  said of "ACCA or equivalent", which may be there by another name). Where a CV
+  is said to name one, the AI had found it there 93 times of 100 (92 before
+  1.275.1). Nothing about who a person is (age, sex, nationality) is kept in
+  it. On the same 22 long ads 88 pairs of 100 come in the AI's order (87
+  without the lists) and 4.0 of the AI's five best are among the first ten
+  (3.8, the fixed rules 3.1); on 40 ordinary ads 96 pairs of 100 (94 without,
+  the fixed rules 89). What was learned from the ordinary ads alone puts 84
+  pairs of 100 of the long ones, other kinds of jobs and people, in the AI's
+  order (76 without the lists): with them, what a company's AI scores taught
+  holds for a kind of job it has not had before.
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read; never one that came with
   an import, 1.254.15) the AI scope check reads
   it against its closest open jobs (up to 10 a profile, shortlisted by meaning
   and the job's words, level and function guard applied), as a lean scope
-  check (no JD notes, job text up to 8,000 characters). Each new or changed
+  check (no JD notes, job text up to 8,000 characters, or all of it while the
+  job's key requirements are still to be listed). Each new or changed
   open job (the hourly match watch notices its text changed) has its top 20
   possible candidates read the same way, as soon as there is room (a job
   opened while it was off is checked once it is on); jobs open before 1.252.0,
@@ -2183,6 +2330,41 @@ for each of their jobs, with **Score fit** / **Score again**.
   these**, for the recruiter to compare; nothing doubtful is moved or dropped
   by a guess. Salaries in the text are "Not placed", never in an item or in
   Check these (`ai/.../jobs/benefits_*.py`).
+- **Terms of business read by Bola** ✅ (1.270.0): signed terms dropped under
+  Documents in a client's terms of business are kept and read by the AI, and
+  the Terms of business form above opens filled in; or they are given to Bola
+  as benefits are (pasted, typed in one message, or a file dropped on it from
+  any page), with the same card first and **Review and save** after. The card
+  says which of the two it takes them for (told in the browser by code:
+  `termsKinds.ts`, `termsSpot.ts`), with a link to say it is the other, and
+  asks when a file's name tells neither. The AI gives the figures as the
+  document words them; plain rules make the form's rates of them ("up to
+  60,000" and "above 60,000" meet at 60,001, "below 60,000" ends at 60,000, a
+  monthly salary counts 12 times, a table in RM'000 a thousand times, a month
+  is 30 days). Figures are known as Malaysian, Indian (₹25 Lakhs), Indonesian
+  (Rp 120.000.000, 17,5%) and European documents write them, and in words. A
+  figure that is not in the document is left empty. A percentage in no rate,
+  a missing fee, guarantee or payment (or one found for some rates only), a
+  guarantee taken from a refund scale (it lasts as long as something is given
+  back), two fees for the same salary (exclusive or not, retained or
+  contingent, by number of hires, paid early: the ordinary one is the rate, the
+  others go in its remarks), salaries no rate is for, a fee charged slice by
+  slice, rates by level instead of salary, a date that reads two ways, a scan
+  and a document longer than it reads are listed under **Check these**; a
+  guarantee longer than the form's 365 days goes in that rate's remarks.
+  Tables are read cell by cell from Word (old .doc files too), PDFs, scans
+  with or without lines, and a picture of the table pasted into the file;
+  small print in three columns is read column by column; a long file is cut
+  between lines, its fee table kept whole. The rates read take the
+  place of the saved ones (listed as "Before: …"); what the document does not
+  say keeps what was saved; notes are added under the recruiter's own; every
+  field changed is marked, and nothing is saved until **Save terms** (with
+  its version check). Changes being typed in the form are never replaced
+  unasked. A reading is its asker's own, and its text is never kept, logged
+  or audited, as for benefits (`companies/terms_read*.go`,
+  `ai/.../jobs/read_terms.py` and `terms_*.py`,
+  `ai/.../extraction/pictures.py` and `many_columns.py`, `web/src/components/termsFill.ts`,
+  `CompanyTermsForm.tsx`, `TermsDropReading.tsx`, `bola/BolaReadingAnswer.tsx`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who
@@ -2956,8 +3138,8 @@ the ad you are viewing, and AI-suggested titles.
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its
   JDs), **Job ads**, **Market map**, **Budget & retainer**, **Interview
-  insights**, **Client links** (with its number of links; 1.202.0) and
-  **AI assistant**. The ads panel folds away, and each ad is a card (title, status, facts and
+  insights** and **Client links** (with its number of links; 1.202.0).
+  The ads panel folds away, and each ad is a card (title, status, facts and
   its buttons) that opens to its versions, side by side or one at a time; the
   newest is open, older ones folded.
 - **Blind ads** ✅: every ad is shown in two columns, as written and blind.
@@ -3131,12 +3313,22 @@ the ad you are viewing, and AI-suggested titles.
   the subject or the message, wherever the cursor last was (templates and
   both composers); a template's fields show the candidate's values in the
   subject as in the message.
-- **Who changes templates** ✅: changing and deleting the company's email
-  templates is for owners and admins (`emails.templates:manage`; WhatsApp
-  templates are each person's own, see WhatsApp); anyone who
-  writes emails may add new ones (`emails.templates:create`), e.g. **Save as
-  a new template** under an email being written (its values go back in as
-  fields, so a template never keeps a candidate's details).
+- **Your own templates, and the company's** ✅ (1.269.0): everyone who writes
+  emails sees the **company templates** and **their own**, never a
+  colleague's, owners and admins included (row-level security on
+  `email_template`: `owned_by` is empty for the company's; someone else's is
+  not found). A template saved while writing an email (**+** beside Template:
+  its values go back in as fields, so it never keeps a candidate's details)
+  is one's own, and one's own are changed and deleted by whoever has
+  `emails.templates:create`. The company's are added, changed and deleted in
+  Settings › Email templates by owners and admins
+  (`emails.templates:manage`), who choose **Who sees it**: Everyone in the
+  company (a new one there starts so) or Only me; either can be changed
+  later. Template pickers list **Your own** apart from **The company's**, and
+  two people may use the same name (one's own comes first). Templates saved
+  before 1.269.0: the starters, those an owner or admin added or changed, and
+  those of people who have left stayed the company's; the rest went to who
+  saved them (migration 00357; none was deleted).
 - **Email the client** ✅ (CV Studio's composer): **Email client** on any
   candidate on a job (the job's board, or the candidate's job list) opens a
   composer addressed to the job's hiring contact, from you (replies come to
@@ -3449,7 +3641,9 @@ the ad you are viewing, and AI-suggested titles.
   job's pipeline has two views (a switch, remembered in the browser):
   **Steps**, the stages as a funnel (each flags how many have waited 7+ days;
   it opens where most wait) with that stage's people below, longest waiting
-  first, each with the button for the usual next step (Screen, Submit to
+  first, each with **Rejected** (1.268.0, asked by the owner: "create a rejected
+  button to the left of interview button": one press, no reason asked, with
+  **Undo** above the list), the button for the usual next step (Screen, Submit to
   client, Interview, Offer, Placed) and a "Move to" menu (whose "Take off this job…" removes a person added by
   mistake, unless they already have an interview, offer, placement or client
   link on it); and the **Board**, a
@@ -3601,8 +3795,8 @@ answers on a page of their own (module `shortlists`, permission
   which stays) and clears a rejection's reason, and the client can answer
   again. After 30 minutes an approval or rejection stands
   (`SHORTLIST_ANSWER_FINAL`: the page says to contact the recruiter).
-- **What the recruiter sees** (the **Client links** tab on the job, beside
-  AI assistant, with the number of links on it; 1.202.0): each link's status
+- **What the recruiter sees** (the **Client links** tab on the job, last,
+  with the number of links on it; 1.202.0): each link's status
   (open, expired, revoked), whether and when the client opened it, and each
   candidate's answer and comment (how many have a question, and "changed
   their answer: was …" after Change my answer). **Revoke** stops a link at
@@ -3736,7 +3930,8 @@ the Placements page) until it is marked provided or refunded.
 **Terms of business and invoicing ✅.** Each client has **terms of business**
 on its page: one rate, or **tiers by annual salary** (e.g. RM 120,000 and
 above: 25%, 3 months' guarantee, 30 days to pay; below: 18%, 2 months, 14
-days), edited as a table where rows are added and removed. Each rate has the
+days), edited as a table where rows are added and removed, or filled in from the
+signed document by Bola (1.270.0). Each rate has the
 fee as a % of the annual salary, the guarantee (in months or days), the
 payment terms in days, and a **payment method / remarks** column for other
 arrangements (e.g. 50% on signing). Also when signed, notes, and the currency
@@ -4011,8 +4206,8 @@ log.
 ✅ **Screening call** (candidate page: *Screening call*): the candidate's CV
 on one side (the newest one they sent; PDFs as they are, Word files as text;
 any version can be picked) and the call on the other, so the CV stays in view
-while you take notes, with the **AI assistant** underneath (or docked to the right of the screen) for
-prompting (summary, questions to ask). One *Save the call* updates the
+while you take notes. For questions to ask, open **Bola**: it knows whose call
+it is (1.268.0; an AI assistant panel stood under the CV before). One *Save the call* updates the
 profile with what was asked: **salary and currency** (current and expected;
 needs `candidates.compensation:update`), **notice period** (the company's
 list, as buttons, wrapping onto two rows; *Not known* clears it),
@@ -5739,7 +5934,7 @@ only they see it, use it, change it and delete it, owners and admins included
 (row-level security on `whatsapp_template`; someone else's is not found), and
 two people may use the same name. Everyone gets the three starters as their
 own the first time they open the list (and again if they have none left).
-Email templates stay the company's. Salary fields are never filled. "Open in WhatsApp" opens the
+Email templates are the company's or one's own (Email). Salary fields are never filled. "Open in WhatsApp" opens the
 recruiter's own WhatsApp (app or web, a wa.me chat link) with the message
 typed in (a blank message just opens the chat, 1.41.0), and keeps it on their
 timeline as a **WhatsApp** note. In the window (1.42.0): **Insert field** puts

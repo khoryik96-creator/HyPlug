@@ -265,9 +265,10 @@ SELECT r.id, r.jobadder_id, r.record, r.record_sha256, r.target_id, r.target_ver
 FROM jobadder_record r LEFT JOIN jobadder_record_pay p ON p.record_id = r.id
 WHERE r.entity = $1 AND r.id > $2::text AND CASE WHEN $3::boolean THEN r.target_id IS NOT NULL AND r.left_out IS NULL
   ELSE (r.left_out = 'held' OR ($4::boolean AND r.left_out = 'triaged'))
-    AND r.set_aside_at IS NULL END
+    AND r.set_aside_at IS NULL
+    AND ($5::text = '' OR EXISTS (SELECT 1 FROM jobadder_transfer_run_record c WHERE c.run_id = $5::text AND c.record_id = r.id)) END
 ORDER BY r.id
-LIMIT $5
+LIMIT $6
 `
 
 type JobadderHeldRecordsParams struct {
@@ -275,6 +276,7 @@ type JobadderHeldRecordsParams struct {
 	AfterID     string
 	Live        bool
 	WithTriaged bool
+	ChosenRun   string
 	RowLimit    int32
 }
 
@@ -296,12 +298,14 @@ type JobadderHeldRecordsRow struct {
 // with the whole record as extracted when its pay was kept apart; with
 // live, the records of the kind made live instead (a release gives jobs
 // the contacts it made live). Never those someone left out of Make live.
+// chosen_run: only the records that run was asked to make live ("": all).
 func (q *Queries) JobadderHeldRecords(ctx context.Context, arg JobadderHeldRecordsParams) ([]JobadderHeldRecordsRow, error) {
 	rows, err := q.db.Query(ctx, jobadderHeldRecords,
 		arg.Entity,
 		arg.AfterID,
 		arg.Live,
 		arg.WithTriaged,
+		arg.ChosenRun,
 		arg.RowLimit,
 	)
 	if err != nil {

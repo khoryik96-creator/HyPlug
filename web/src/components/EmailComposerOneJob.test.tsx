@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 const template: Schemas["EmailTemplate"] = {
-  id: "etpl_1", version: 1, name: "Interview invitation", subject: "s", body: "b", bodyHtml: null, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
+  id: "etpl_1", version: 1, name: "Interview invitation", subject: "s", body: "b", bodyHtml: null, shared: true, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
 };
 const preview = { subject: "", bodyHtml: "", missing: [], salary: false, clientEmail: null, fieldValues: {} };
 const firstName = [{ token: "[First name]", key: "candidate.firstName", label: "First name", salary: false }];

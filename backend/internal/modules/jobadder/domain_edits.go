@@ -32,7 +32,8 @@ type EditField struct {
 }
 
 var editFields = map[string][]EditField{
-	"companies": {{"name", true}, {"website", false}, {"phone", false}},
+	"companies": {{"name", true}, {"category", false}, {"website", false}, {"phone", false}, {"linkedinUrl", false}, {"industry", false}, {"size", false},
+		{"address", false}, {"city", false}, {"country", false}, {"about", false}},
 	"contacts": {{"firstName", true}, {"lastName", false}, {"position", false}, {"company", true}, {"email", false}, {"mobile", false},
 		{"phone", false}},
 	"jobs": {{"title", true}, {"company", true}, {"contact", false}, {"location", false}, {"status", true}, {"description", false}},
@@ -86,7 +87,8 @@ func (e Edits) ScoredAs(entity, sha string) *string {
 
 // hyplugMember holds what an edit says that JobAdder's own fields would lose
 // or misstate: HyPlug's status of a job or placement (JobAdder's is kept
-// beside it, as JobAdder wrote it).
+// beside it, as JobAdder wrote it), and what a company has in HyPlug only
+// (companyChoices; null: emptied).
 const hyplugMember = "hyplug"
 
 var hyplugRef = regexp.MustCompile(`^(comp|cont)_[0-9a-hjkmnp-tv-z]{26}$`)
@@ -118,11 +120,18 @@ func ApplyEdits(entity string, record []byte, e Edits) ([]byte, error) {
 func applyEdit(o map[string]json.RawMessage, entity, field string, v Edit) {
 	switch entity + "." + field {
 	case "companies.website":
+		page := companyLinkedin(o)
 		put(o, v.Value, "website", "url", "webSite")
 		inside(o, "primaryAddress", func(a map[string]json.RawMessage) { put(a, nil, "url", "website") })
+		if page != nil && companyLinkedin(o) == nil { // JobAdder had it as the website: the company keeps it
+			choose(o, "linkedinUrl", page)
+		}
 	case "companies.phone":
 		put(o, v.Value, "phone")
 		inside(o, "primaryAddress", func(a map[string]json.RawMessage) { put(a, nil, "phone") })
+	case "companies.category", "companies.linkedinUrl", "companies.industry", "companies.size", "companies.address", "companies.city",
+		"companies.country", "companies.about":
+		choose(o, field, v.Value)
 	case "contacts.position":
 		put(o, v.Value, "position", "title")
 	case "contacts.company", "jobs.company":
@@ -149,6 +158,13 @@ func applyEdit(o map[string]json.RawMessage, entity, field string, v Edit) {
 	default: // a contact's names, email and phones, a company's name, a job's location, a placement's dates and type
 		put(o, v.Value, field)
 	}
+}
+
+// choose keeps a company's field in the hyplug member (nil: emptied).
+func choose(o map[string]json.RawMessage, field string, value *string) {
+	chosen := orEmpty(object(o[hyplugMember]))
+	chosen[field] = raw(value)
+	o[hyplugMember] = raw(chosen)
 }
 
 // putCompanyName names a placement's company where ReadPlacement reads it:
@@ -219,7 +235,10 @@ func EditValues(entity string, record []byte) Edits {
 	switch entity {
 	case "companies":
 		c := ReadCompany(record)
-		return Edits{"name": {Value: c.Name}, "website": {Value: c.Website}, "phone": {Value: c.Phone}}
+		return Edits{"name": {Value: c.Name}, "website": {Value: c.Website}, "phone": {Value: c.Phone},
+			"category":    {Value: c.Category}, // as chosen; what JobAdder's says needs the agency's list (Service.valuesOf)
+			"linkedinUrl": {Value: c.LinkedinURL}, "industry": {Value: c.Industry}, "size": {Value: c.Size}, "address": {Value: c.Address},
+			"city": {Value: c.City}, "country": {Value: c.Country}, "about": {Value: c.About}}
 	case "contacts":
 		c := ReadContact(record)
 		return Edits{"firstName": {Value: opt(c.FirstName)}, "lastName": {Value: opt(c.LastName)}, "position": {Value: c.Title},

@@ -3,7 +3,6 @@ import { useState } from "react";
 
 import { api, ApiError, type Permission, unwrap } from "../api/client";
 import { candidateKey, candidatesKey } from "../api/keys";
-import { Assistant } from "../components/Assistant";
 import { CandidateApplications } from "../components/CandidateApplications";
 import { CandidateBanner } from "../components/CandidateBanner";
 import { LastContact } from "../components/LastContact";
@@ -114,9 +113,6 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
       editing={editingSalary} onEditingChange={setEditingSalary} /> },
     ...(permissions.includes("emails:read") ? [{ id: "email" as const, label: "Email", content:
       <CandidateEmails candidateId={c.id} email={c.email} permissions={permissions} writing={writing} onWritingChange={setWriting} /> }] : []),
-    // Beside Email; kept mounted, as it may be docked on the right whatever tab is open.
-    ...(permissions.includes("assistant:use") ? [{ id: "assistant" as const, label: "AI assistant", keep: true, content:
-      <Assistant subjectType="candidate" subjectId={c.id} permissions={permissions} /> }] : []),
   ];
 
   return (

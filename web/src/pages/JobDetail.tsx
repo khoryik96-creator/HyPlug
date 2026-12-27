@@ -4,7 +4,6 @@ import { useState } from "react";
 import { api, type Permission, unwrap } from "../api/client";
 import { applicationsKey, jobKey } from "../api/keys";
 import { BuildingIcon, EditIcon, IconActions, IconButton, PersonIcon } from "../components/ActionIcons";
-import { Assistant } from "../components/Assistant";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
 import { Timeline } from "../components/Timeline";
@@ -30,7 +29,7 @@ import { useFieldSettings } from "../components/useFieldSettings";
 import { hashParam } from "../hashQuery";
 import { useRememberedSection } from "../components/rememberedSection";
 
-type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "links" | "assistant";
+type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "links";
 
 // Tabs a link may open (?tab=): the bell's "Blind ad ready" and "Ad published" open the ads, a client's answer the client
 // links, a note's mention or reminder the activity (over the section last open there, 1.204.1).
@@ -81,13 +80,10 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
       <InterviewQuestions jobId={j.id} canManage={permissions.includes("interview_prep:manage")} />
       <InterviewPrepPanel jobId={j.id} jobTitle={j.title} canManage={permissions.includes("interview_prep:manage")} />
     </> }] : []),
-    // Beside the AI assistant; the pipeline's "Client link for N" opens it with those chosen.
+    // The pipeline's "Client link for N" opens it with those chosen.
     ...(canShare ? [{ id: "links" as const, label: "Client links", count: links.data?.length || undefined,
       content: <ClientShortlists jobId={j.id} contactName={j.contactName} canEmail={permissions.includes("emails:send")}
         start={linkFor} onStarted={() => { setLinkFor(null); }} /> }] : []),
-    // Kept mounted: it may be docked on the right whatever tab is open.
-    ...(permissions.includes("assistant:use") ? [{ id: "assistant" as const, label: "AI assistant", keep: true,
-      content: <Assistant subjectType="job" subjectId={j.id} permissions={permissions} /> }] : []),
   ];
 
   return (

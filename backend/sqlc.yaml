@@ -22,7 +22,7 @@ sql:
             go_type:
               type: time.Time
               pointer: true
-          # Meaning vectors go in as text and are compared in the database; Go never reads them.
+          # Meaning vectors go in as text and are compared in the database (those Go reads are cast to real[]).
           - column: meaning_role.field
             go_type: string
           - column: meaning_role.work
@@ -361,7 +361,7 @@ sql:
         <<: *go
         out: internal/modules/today/internal/store
   - <<: *module
-    queries: [db/queries/jobadder.sql, db/queries/jobadder_holding.sql, db/queries/jobadder_cv.sql, db/queries/jobadder_health.sql, db/queries/jobadder_transfer.sql, db/queries/jobadder_waiting.sql, db/queries/jobadder_waiting_edit.sql, db/queries/jobadder_bring_all.sql]
+    queries: [db/queries/jobadder.sql, db/queries/jobadder_holding.sql, db/queries/jobadder_cv.sql, db/queries/jobadder_health.sql, db/queries/jobadder_transfer.sql, db/queries/jobadder_waiting.sql, db/queries/jobadder_waiting_edit.sql, db/queries/jobadder_bring_all.sql, db/queries/jobadder_companies.sql]
     gen:
       go:
         <<: *go

@@ -169,6 +169,66 @@ FROM best b JOIN document d ON d.id = b.document_id, q, worth
 ORDER BY b.rank DESC, b.candidate_id
 LIMIT @row_limit;
 
+-- How much of the terms' worth each of these candidates' CVs has: SearchCVs'
+-- rank (change both together), of everyone asked for and without the snippets.
+-- name: CVWordRanks :many
+WITH t AS (
+  SELECT (@weights::real[])[u.i] AS weight, phraseto_tsquery('english', u.term) AS q
+  FROM unnest(@terms::text[]) WITH ORDINALITY AS u(term, i)
+), terms AS (
+  SELECT q, max(weight) AS weight FROM t WHERE numnode(q) > 0 GROUP BY q
+), n AS (
+  SELECT greatest(count(*), 1)::real AS total FROM cv_search
+), w AS (
+  SELECT terms.q, terms.weight, terms.weight * ln(1 + n.total / (1 + (SELECT count(*) FROM cv_search s WHERE s.terms @@ terms.q)))::real AS score
+  FROM terms, n
+), scored AS (
+  SELECT s.candidate_id, s.document_id, sum(w.score)::real AS rank, count(*) AS hits, max(w.weight) AS top
+  FROM cv_search s JOIN w ON s.terms @@ w.q
+  WHERE s.candidate_id = ANY (@candidate_ids::text[])
+  GROUP BY s.candidate_id, s.document_id
+), worth AS (
+  SELECT greatest(sum(score), 0.0001)::real AS total FROM w
+)
+SELECT scored.candidate_id::text AS candidate_id, (max(scored.rank) / max(worth.total))::real AS rank
+FROM scored, worth
+WHERE scored.hits >= 2 OR scored.top >= 2.5
+GROUP BY scored.candidate_id;
+
+-- How much of these lines (what a job asks for) each of these candidates'
+-- CVs says, on average: of each line, the share of its words the CV has (0 to
+-- 1; none at all: left out). The words are app_cv_words' (00367), not the
+-- search's. Each CV's are unpacked once (|| '' in a list of its own), not
+-- again for every word asked for.
+-- name: CVLineShares :many
+WITH word AS (
+  SELECT u.line, x AS lexeme, 1.0::real / count(*) OVER (PARTITION BY u.line) AS part
+  FROM unnest(@lines::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(app_cv_words(u.said))) AS x
+), asked AS MATERIALIZED (
+  SELECT quote_literal(lexeme)::tsquery AS q, sum(part) / (SELECT count(DISTINCT line) FROM word) AS part
+  FROM word GROUP BY lexeme
+), cv AS MATERIALIZED (
+  SELECT c.candidate_id, c.words || ''::tsvector AS words
+  FROM unnest(@candidate_ids::text[]) AS who(id) JOIN cv_search c ON c.candidate_id = who.id
+)
+SELECT cv.candidate_id::text AS candidate_id, max(said.share)::real AS share
+FROM cv CROSS JOIN LATERAL (SELECT sum(asked.part) AS share FROM asked WHERE cv.words @@ asked.q) AS said
+WHERE said.share IS NOT NULL
+GROUP BY cv.candidate_id;
+
+-- ... and where in each CV the words of each line stand: a row for each word
+-- (lexeme) of a line a CV has (words: how many the line has).
+-- name: CVLineWords :many
+WITH word AS (
+  SELECT u.line, x AS lexeme, count(*) OVER (PARTITION BY u.line) AS words
+  FROM unnest(@lines::text[]) WITH ORDINALITY AS u(said, line), unnest(tsvector_to_array(app_cv_words(u.said))) AS x
+)
+SELECT c.candidate_id::text AS candidate_id, c.document_id::text AS document_id, word.line::int AS line, word.words::int AS words,
+       word.lexeme::text AS lexeme, has.positions::int[] AS places
+FROM cv_search c CROSS JOIN LATERAL unnest(c.words) AS has(lexeme, positions, weights) JOIN word ON word.lexeme = has.lexeme
+WHERE c.candidate_id = ANY (@candidate_ids::text[])
+ORDER BY c.candidate_id, c.document_id, word.line;
+
 -- name: RecordAIUse :exec
 INSERT INTO document_ai_use (tenant_id, document_id, tokens) VALUES (app_current_tenant(), @document_id, @tokens);
 

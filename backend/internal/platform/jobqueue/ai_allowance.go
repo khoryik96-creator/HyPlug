@@ -38,6 +38,7 @@ var AIResultOf = map[api.JobKind]api.JobKind{
 	api.JobKindJobadderCvRead:      api.JobKindJobadderCvReadDone,
 	api.JobKindCompanionSuggestFix: api.JobKindCompanionFixSuggested,
 	api.JobKindCompanyReadBenefits: api.JobKindCompanyBenefitsRead,
+	api.JobKindCompanyReadTerms:    api.JobKindCompanyTermsRead,
 }
 
 // PendingAIOf is PendingAI for some kinds only (one feature's AI jobs and

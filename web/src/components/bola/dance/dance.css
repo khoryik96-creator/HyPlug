@@ -1,0 +1,12 @@
+/* Bola dances (1.268.0): a disco ball in the middle of the dimmed page. It is
+   drawn over the page (guide.css has the layer) and nothing in it can be pressed. */
+.bola-dance-dim { position: absolute; inset: 0; background: rgba(17, 9, 44, 0.62); opacity: 0; transition: opacity 0.6s ease; }
+.bola-dance-dim.on { opacity: 1; }
+.bola-dance-ball { filter: drop-shadow(0 0 26px rgba(170, 130, 255, 0.75)); }
+.bola-dance-ball canvas { position: absolute; }
+.bola-dance-says {
+  position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); margin: 0; padding: 0.45rem 0.95rem; border-radius: 999px; white-space: nowrap;
+  background: rgba(24, 12, 58, 0.86); color: #fff; font-size: 0.88rem; opacity: 0; transition: opacity 0.4s ease;
+}
+.bola-dance-says.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .bola-dance-dim, .bola-dance-says { transition: none; } }

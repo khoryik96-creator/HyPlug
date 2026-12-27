@@ -101,3 +101,43 @@ def test_a_letter_spaced_name_is_read_as_words() -> None:
     c.save()
     text = extract(buffer.getvalue(), ocr=None).text or ""
     assert "AINA KAMAL" in text.splitlines()
+
+
+CLAUSES = [
+    ["A. Permanent staff", "The fee is worked out on the", "salary of the first year:"]
+    + ["Premium 27%", "Advanced 25%", "Standard 22%"]
+    + [f"Salary clause line {n} of ours" for n in range(14)],
+    ["1. Meaning of the words here", "Client means who asked us to", "find somebody for a position"]
+    + ["6. Invoices are payable within", "14 days of the invoice date", "and tax is added to them"]
+    + [f"Meaning clause line {n} of ours" for n in range(14)],
+    ["18. No claim may be brought", "for a refund, a credit note or", "(tax included) any repayment"]
+    + ["once four years have gone by", "after the day that payment", "was made to the agency"]
+    + [f"Claims clause line {n} of ours" for n in range(14)],
+]
+
+
+def _columns_pdf(columns: list[list[str]]) -> bytes:
+    buffer = io.BytesIO()
+    c = canvas.Canvas(buffer, pagesize=A4)
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(40, 800, "Contoh Search: terms of business for permanent and executive placements")
+    c.setFont("Helvetica", 8)
+    for x, lines in zip((40, 220, 400), columns, strict=False):
+        for i, line in enumerate(lines):
+            c.drawString(x, 760 - i * 30, line)
+    c.save()
+    return buffer.getvalue()
+
+
+def test_small_print_in_three_columns_is_read_column_by_column() -> None:
+    # Two of the three were read across: "payable within  once four years have gone by".
+    text = extract(_columns_pdf(CLAUSES), ocr=None, grid=True).text or ""
+    lines = [line for line in text.splitlines() if line.strip()]
+    assert lines[0].startswith("Contoh Search: terms of business")
+    assert lines[1:] == [line for column in CLAUSES for line in column]
+
+
+def test_a_page_of_one_or_two_columns_is_read_the_same_for_values() -> None:
+    for columns in (CLAUSES[:1], CLAUSES[:2]):
+        data = _columns_pdf(columns)
+        assert extract(data, ocr=None, grid=True).text == extract(data, ocr=None).text

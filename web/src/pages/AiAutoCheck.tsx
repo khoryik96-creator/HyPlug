@@ -1,11 +1,13 @@
 // Settings > AI provider: whether the AI checks each new CV against the open
 // jobs (and each new job's top possible candidates) by itself, and the most
-// pairs it checks in a day, so the monthly AI limit lasts (1.252.0).
+// pairs it checks in a day, so the monthly AI limit lasts (1.252.0); and what
+// possible candidates learned from its scores (1.272.0).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { LearningStatus } from "../components/possible/Learned";
 
 export const autoCheckKey = ["match-auto-check"] as const;
 
@@ -18,6 +20,7 @@ export function AiAutoCheck() {
       <ErrorMessage error={state.error} />
       {/* Starts again from what is saved each time it is saved. */}
       {st && <AutoCheckForm key={`${String(st.version)}-${String(st.enabled)}-${String(st.dailyPairs)}`} st={st} />}
+      <LearningStatus learning={st?.learning} />
     </section>
   );
 }

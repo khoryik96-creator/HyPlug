@@ -2,8 +2,8 @@ package companies
 
 // hp jobadder-import's companies (1.196.0): a JobAdder company is the
 // company already here by the duplicate rules' exact keys only (its
-// website's address, else its name in any case or accents; never a
-// lookalike), else a new company marked as from JobAdder. The importer runs
+// website's address, else its LinkedIn page (1.271.0), else its name in any
+// case or accents; never a lookalike), else a new company marked as from JobAdder. The importer runs
 // this in its own transaction and audits it; nothing is queued (no website
 // reading, no industry pick) and no audit action anything listens for is
 // recorded.
@@ -25,6 +25,7 @@ import (
 type ImportedCompany struct {
 	Name           string
 	Website, Phone *string
+	LinkedinURL    *string // to find it by; FillImported writes it
 	CreatedAt      *time.Time
 }
 
@@ -38,7 +39,7 @@ var (
 const MatchedInBin = "in_bin"
 
 // ImportCompany is the company a JobAdder company is: matched (matchedBy
-// "website" or "name"), made (""), or in the Bin (MatchedInBin).
+// "website", "linkedin" or "name"), made (""), or in the Bin (MatchedInBin).
 func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompany) (id, matchedBy string, err error) {
 	q := store.New(tx)
 	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // one in the Bin is seen: none is made beside it
@@ -48,13 +49,13 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 	if s := importedSite(in); s != "" {
 		site = &s
 	}
-	match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Name: in.Name})
+	match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Linkedin: in.LinkedinURL, Name: in.Name})
 	if herr := q.HideBinnedCompaniesAfterImport(ctx); err == nil {
 		err = herr
 	}
 	switch {
 	case err == nil:
-		found := importMatch(match.ID, match.Binned, match.ByWebsite)
+		found := importMatch(match.ID, match.Binned, match.MatchedBy)
 		return found.ID, found.By, nil
 	case !database.IsNoRows(err):
 		return "", "", err
@@ -71,18 +72,15 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 	return id, "", err
 }
 
-// ImportMatch is what a JobAdder company already is here: By "website" or
-// "name", MatchedInBin (ID ""), or "" (none: an import would make it).
+// ImportMatch is what a JobAdder company already is here: By "website",
+// "linkedin" or "name", MatchedInBin (ID ""), or "" (none: an import would make it).
 type ImportMatch struct{ ID, By string }
 
-func importMatch(id string, binned, byWebsite bool) ImportMatch {
-	switch {
-	case binned:
+func importMatch(id string, binned bool, by string) ImportMatch {
+	if binned {
 		return ImportMatch{By: MatchedInBin}
-	case byWebsite:
-		return ImportMatch{id, "website"}
 	}
-	return ImportMatch{id, "name"}
+	return ImportMatch{id, by}
 }
 
 // importedSite is a JobAdder company's website to look for ("": none).
@@ -107,16 +105,16 @@ func (m *Module) MatchImportedCompanies(ctx context.Context, tx pgx.Tx, ins []Im
 			err = herr
 		}
 	}()
-	want := store.MatchImportedCompaniesParams{Websites: make([]string, len(ins)), Names: make([]string, len(ins))}
+	want := store.MatchImportedCompaniesParams{Websites: make([]string, len(ins)), Linkedins: make([]string, len(ins)), Names: make([]string, len(ins))}
 	for i, in := range ins {
-		want.Websites[i], want.Names[i] = importedSite(in), in.Name
+		want.Websites[i], want.Linkedins[i], want.Names[i] = importedSite(in), deref(in.LinkedinURL), in.Name
 	}
 	rows, err := q.MatchImportedCompanies(ctx, want)
 	if err != nil {
 		return out, err
 	}
 	for _, r := range rows {
-		out[r.N-1] = importMatch(r.ID, r.Binned, r.ByWebsite)
+		out[r.N-1] = importMatch(r.ID, r.Binned, r.MatchedBy)
 	}
 	return out, nil
 }

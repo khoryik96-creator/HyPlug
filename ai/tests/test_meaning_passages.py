@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from hiringplug_ai.meaning.passages import MAX_CHARS, needs, passages
 
 CV = """Aina Binti Rahman
@@ -128,10 +130,84 @@ def test_jobstreet_headings_keep_every_duty_and_requirement() -> None:
         "Prepare monthly management reports",
         "Liaise with auditors and tax agents",
         "Degree in Accounting",
+        "ACCA",
         "Experience in AutoCount",  # a need that starts with a heading's word, not a heading
         "At least 2 years of working experience",
         "Able to start immediately",
     ]
+
+
+def test_every_line_of_a_long_job_description_is_read() -> None:
+    duties = [f"Prepare the report number {i} of the finance team" for i in range(14)]
+    asked = ["Degree in Accounting or ACCA", "Five years in a listed company"]
+    jd = "Responsibilities:\n" + "".join(f"- {d}\n" for d in duties) + "Requirements:\n"
+    jd += "".join(f"- {a}\n" for a in asked)
+    assert needs(jd) == duties + asked  # the requirements come last in most ads
+    twice = jd + "\nJob ad\n" + jd
+    assert needs(twice) == duties + asked  # the ad says the same again
+
+
+def test_tools_and_qualifications_listed_one_a_bullet_are_read_together() -> None:
+    jd = (
+        "Requirements:\n- Degree in Computer Science\n- Java\n- Spring Boot\n- Kafka\n- AWS\n"
+        "- Three years of backend work\n- SQL\nKuala Lumpur\n"  # no bullet: a place
+        "Nice to have:\n- Kotlin\n- React\n- Angular\n- Vue\n- Node.js\n- Docker\n- Terraform\n"
+        "- Jenkins\n- Grafana\n"
+        "Benefits:\n- Free parking\n- Medical\n"
+    )
+    assert needs(jd) == [
+        "Degree in Computer Science",
+        "Java, Spring Boot, Kafka, AWS",
+        "Three years of backend work",
+        "SQL",
+        "Kotlin, React, Angular, Vue, Node.js, Docker, Terraform, Jenkins",
+        "Grafana",
+    ]
+
+
+def test_perks_and_job_facts_one_a_bullet_are_not_needs() -> None:
+    jd = (
+        "Accountant wanted!\n- Full-time\n- Permanent\n- Kuala Lumpur\n"
+        "Requirements:\n- Degree in Accounting\n- ACCA\n- SAP\n"
+        "Perks & Benefits\n- EPF\n- SOCSO\n- Medical card\n"
+        "Job type:\n- Hybrid\n- Permanent\n"
+    )
+    assert needs(jd) == ["Degree in Accounting", "ACCA, SAP"]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Benefits",
+        "Employee Benefits",
+        "Staff benefits:",
+        "Benefits & Perks",
+        "Salary and Benefits",
+        "Our benefits package",
+        "Remuneration, allowances and benefits",
+        "Company Benefits Offered",
+    ],
+)
+def test_a_heading_of_benefits_ends_the_needs(heading: str) -> None:
+    offered = "- Medical and dental card\n- EPF\n- Education\n- Yearly company trip\n"
+    assert needs(f"Requirements:\n- Degree in Accounting\n{heading}\n{offered}") == ["Degree in Accounting"]
+
+
+def test_a_duty_about_benefits_does_not_end_them() -> None:
+    plain = "Responsibilities\nHandle payroll and employee benefits\nRecruit engineers for three plants\n"
+    assert needs(plain) == ["Recruit engineers for three plants"]
+    pay = "Requirements\nCompetitive salary\nThree years of plant hiring\n"
+    assert needs(pay) == ["Three years of plant hiring"]
+    listed = "Requirements:\n- Payroll, allowances and benefits\n- Knowledge of the Employment Act\n- ACCA\n"
+    assert needs(listed) == ["Knowledge of the Employment Act", "ACCA"]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["Tech stack:", "Tools & Technologies", "Software", "Skills and tools", "Certifications required:"],
+)
+def test_a_heading_of_tools_lists_needs(heading: str) -> None:
+    assert needs(f"We build banking apps.\n{heading}\n- Python\n- Django\n- AWS\n") == ["Python, Django, AWS"]
 
 
 def test_a_need_starting_with_a_headings_word_is_not_a_heading() -> None:
