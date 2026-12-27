@@ -131,3 +131,22 @@ group("what a CV changed in the timeline", () => {
     expect(briefly(entry("candidate.tagged", { tag: "night shifts" }))).toBe("tag: night shifts");
   });
 });
+
+group("what happened with a contact or a company, in words", () => {
+  it("says what a check of an email address found, never its codes", () => {
+    expect(describe(entry("contact.mailbox_checked", { status: "invalid", outcome: "no_domain" }))).toBe("checked their email address: emails to it bounce");
+    expect(describe(entry("contact.mailbox_checked", { status: "accepted", outcome: "accepted" }))).toBe("checked their email address: it works");
+    expect(describe(entry("contact.mailbox_checked", { status: "greylisted" }))).toBe("checked their email address: no answer yet");
+  });
+
+  it("names a change of industries or a file by what it is, not by a count or an id", () => {
+    expect(describe(entry("company.industries_saved", { categoryCount: 1 }))).toBe("changed the industries");
+    expect(describe(entry("candidate.industries_saved", { categoryCount: 2 }))).toBe("changed the industries");
+    expect(describe(entry("company.document_added", { documentId: "cdoc_1", section: "other", fileName: "Rate card.pdf" }))).toBe("added the file Rate card.pdf");
+    expect(describe(entry("company.hr_scan_started", { country: "Malaysia", keywords: ["hr"], pages: 3 }))).toBe("looked for its HR people on LinkedIn");
+  });
+
+  it("says in few words beside a list that the terms changed", () => {
+    expect(briefly(entry("company.terms_saved", { rates: { from: [], to: ["20%"] }, salaryCurrency: { from: "", to: "MYR" } }))).toBe("changed the terms");
+  });
+});

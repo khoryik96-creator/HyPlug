@@ -60,6 +60,7 @@ export function describe(entry: Entry): string | null {
 export function briefly(entry: Entry): string | null {
   const own = ownWords(entry);
   if (own !== undefined) return own;
+  if (entry.action === "company.terms_saved") return "changed the terms";
   const named = changesOf(entry).flatMap(([field, change]) => (change !== null && typeof change === "object" && !Array.isArray(change) ? [field === "ownerId" ? "owner" : fieldName(field)] : []));
   if (named.length === 0) return describe(entry);
   const last = named.pop() ?? "";
@@ -71,9 +72,30 @@ const changesOf = (entry: Entry) => Object.entries(entry.changes).filter(([field
 const byCv = (entry: Entry) => (entry.action === "candidate.updated_from_cv" ? ", read from their CV" : "");
 const plainly = ({ action }: Entry) => action.split(".")[1] ?? action;
 
+/** What the mail server said of a contact's address (contact.mailbox_checked). */
+const MAILBOX: Record<string, string> = {
+  accepted: "it works", catch_all: "it may work", invalid: "emails to it bounce", unknown: "the mail server did not say",
+};
+/** Said the same whatever the entry holds: a count or an id, which mean nothing to a reader. */
+const ALWAYS: Record<string, string> = {
+  "contact.mailbox_check_started": "asked whether their email address works",
+  "contact.mailbox_bounced": "found their email address does not work: an email to it came back",
+  "contact.linkedin_checked": "checked on LinkedIn whether they still work there",
+  "contact.linkedin_checks_started": "checked its contacts on LinkedIn",
+  "contact.mailbox_checks_started": "asked whether its contacts' email addresses work",
+  "company.hr_scan_started": "looked for its HR people on LinkedIn",
+  "company.hr_scan_page": "read more of its people on LinkedIn",
+  "company.hr_scan_joined": "read on LinkedIn since when one of its people works there",
+  "company.autofill_requested": "asked the AI to read its website",
+  "company.autofilled": "read its website for its details",
+};
+
 /** The entries with words of their own; undefined for the others. */
 function ownWords(entry: Entry): string | null | undefined {
   const [, verb] = entry.action.split(".");
+  const always = ALWAYS[entry.action];
+  if (always) return always;
+  if (verb === "industries_saved") return "changed the industries";
   switch (entry.action) {
     case "candidate.screened": {
       const on = typeof entry.changes.calledOn === "string" ? ` on ${formatDay(entry.changes.calledOn)}` : "";
@@ -207,6 +229,14 @@ function ownWords(entry: Entry): string | null | undefined {
       const filled = Array.isArray(entry.changes.filled) ? (entry.changes.filled as unknown[]).map((f) => fieldName(String(f))) : [];
       return `filled in the empty ${filled.join(" and ") || "details"} from who sent the CV (a WhatsApp chat or an email)`;
     }
+    case "contact.mailbox_checked":
+      return `checked their email address: ${MAILBOX[String(entry.changes.status)] ?? "no answer yet"}`;
+    case "company.industry_picked":
+      return `chose its industry with AI: ${show(entry.changes.industry)}`;
+    case "company.document_added":
+      return `added the file ${show(entry.changes.fileName)}`;
+    case "company.document_deleted":
+      return `deleted the file ${show(entry.changes.fileName)}`;
     case "contact.employment_check_started":
       return `checked their LinkedIn profile (${show(entry.changes.fileName)})`;
     case "contact.employment_checked":

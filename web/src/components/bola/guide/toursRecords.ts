@@ -6,13 +6,15 @@ const exported = (["jobs", "companies", "contacts", "placements"] as const).map(
   id: `export-${list}`, title: `Export ${list} to Excel`, on: `#/${list}`, needs: [`${list}:export`],
   words: [["export", "excel", "csv", "spreadsheet", "eksport", "download"], [list, list === "companies" ? "company" : list.slice(0, -1)]],
   not: ["import", "add", "create", "upload", "candidate", "candidates", "cv", "report", "reports", "invoice"],
-  steps: [{ at: { role: "fold", name: `Export ${list}` }, say: `Export makes an Excel or CSV file of the ${list} the list shows. Filter it first for fewer.` }],
+  steps: [{ at: { role: "fold", name: [`Export ${list}`, "More for this list"] }, say: `Export makes an Excel or CSV file of the ${list} the list shows. Filter it first for fewer.` }],
 }));
 
 const merged = (["companies", "contacts"] as const).map((list): WrittenTour => ({
   id: `merge-${list}`, title: `Merge duplicate ${list}`, on: `#/${list}`, needs: [`${list}:merge`],
   words: [["merge", "duplicate", "duplicates", "combine", "gabung"], [list, list === "companies" ? "company" : "contact"]], not: ["candidate", "candidates", "undo", "unmerge"],
-  steps: [{ at: { role: "link", name: "Possible duplicates" }, say: `Possible duplicates lists ${list} that look the same, side by side, to merge or keep apart.` }],
+  steps: [
+    tableFirst("Possible duplicates are", "Details"),
+    { at: { role: "link", name: "Possible duplicates" }, say: `Possible duplicates lists ${list} that look the same, side by side, to merge or keep apart.` }],
 }));
 
 /** Asked of no list ("how do I sort by status?"): the list open now, else Candidates, the first of them. */
@@ -26,7 +28,7 @@ const columns = ([
   words: [["column", "columns", "sort", "sorting"], [...own, ...ANY_LIST]],
   not: ["job", "jobs", "email", "table", "lead", "leads", "placement", "placements", ...all.flatMap(([, others], k) => (k === i ? [] : [...others]))],
   steps: [
-    ...(list === "candidates" ? [tableFirst("Columns are")] : []),
+    tableFirst("Columns are", list === "candidates" ? "CVs" : "Details"),
     { at: { role: "button", name: "Columns" }, say: "Columns: tick what you want to see. Drag a name in it, or a heading, to move a column. Candidates, Contacts and Companies each remember theirs." },
     { at: { role: "button", name: headings }, maybe: true, say: "Press a heading to sort by it, and again for the other way round." }],
 }));

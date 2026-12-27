@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Company, unwrap } from "../api/client";
@@ -8,6 +8,7 @@ import { ContactForm } from "./ContactForm";
 import { ContactTable } from "./ContactTable";
 import { ErrorMessage } from "./ErrorMessage";
 import { useLinkedinChecks } from "./LinkedinChecks";
+import { useContactsOf } from "./ofCompany";
 import { PickBar, SeparateEmail } from "./SeparateEmail";
 import { contactPerson, usePicked } from "./usePicked";
 
@@ -21,13 +22,7 @@ export function CompanyContacts({ company, canCreate, canEmail = false, canCheck
   const [adding, setAdding] = useState(false);
   const pick = usePicked();
   const [emailing, setEmailing] = useState(false);
-  const list = useQuery({
-    queryKey: [...contactsKey, "company", company.id],
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/contacts", { params: { query: { companyId: company.id, limit: 100 } } })).items,
-    // Follow emails being verified.
-    refetchInterval: (q) => (q.state.data?.some((c) => c.mailboxStatus === "checking") ? 2000 : false),
-  });
+  const list = useContactsOf(company.id);
   const verify = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/contacts/mailbox-checks", { body: { companyId: company.id } })),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: contactsKey }); },

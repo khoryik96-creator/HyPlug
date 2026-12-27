@@ -8,7 +8,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
+import { activityKey, lastContactsKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
 import { IconButton, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
@@ -34,6 +34,7 @@ export function DeleteNote({ note, onDeleted, label = "Delete note", tip = "Dele
       await Promise.all([
         client.invalidateQueries({ queryKey: notesKey(note.subjectType, note.subjectId) }),
         client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
+        client.invalidateQueries({ queryKey: lastContactsKey() }), // it may have been the last contact a list shows
         ...(note.subjectType === "candidate" ? [client.invalidateQueries({ queryKey: screeningCallsKey(note.subjectId) })] : []),
         client.invalidateQueries({ queryKey: ["reports"] }), // the dashboard's and reports' call counts
         // Its /date reminders go with it: out of your tasks, and today's out of the bell.

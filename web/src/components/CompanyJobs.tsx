@@ -1,22 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { api, type Company, unwrap } from "../api/client";
-import { jobsKey } from "../api/keys";
+import type { Company } from "../api/client";
 import { dropHashParam, hashParam } from "../hashQuery";
 import { IconButton, PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { JobForm } from "./JobForm";
 import { JobTable } from "./JobTable";
+import { useJobsOf } from "./ofCompany";
 
 /** A company's jobs, with "Add job" already set to this company; the companies list's "Create job" opens it (?tab=jobs&add=job). */
 export function CompanyJobs({ company, canCreate }: { company: Company; canCreate: boolean }) {
   const [adding, setAdding] = useState(() => canCreate && hashParam("add") === "job");
   useEffect(() => { dropHashParam("add"); }, []); // asked once: not again on a reload
-  const list = useQuery({
-    queryKey: [...jobsKey, "company", company.id],
-    queryFn: async () => unwrap(await api.GET("/v1/jobs", { params: { query: { companyId: company.id, limit: 100 } } })).items,
-  });
+  const list = useJobsOf(company.id);
   return (
     <section className="panel" aria-label="Jobs">
       <div className="row spread">

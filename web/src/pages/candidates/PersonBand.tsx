@@ -11,10 +11,11 @@ import { CallMenu, candidateCalls } from "../../components/CallMenu";
 import { initials } from "../../components/candidateColumns";
 import { statusFor, statusLook } from "../../components/candidateLook";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { Band, BandChip } from "../../components/list/beside/Band";
+import { Chevron } from "../../components/list/beside/Chevron";
 import { MatchLine } from "../../components/search/MatchLine";
 import type { Picked } from "../../components/SearchPicker";
 import { WhatsAppButton } from "../../components/WhatsApp";
-import { Chevron } from "./Chevron";
 import type { Hit } from "./useCandidateSearch";
 
 type Summary = Schemas["CandidateSummary"];
@@ -28,23 +29,17 @@ export function PersonBand({ hit, permissions, canAddToJob, marks, showLevel }: 
   const c = hit.candidate;
   const look = statusLook(c.availability);
   return (
-    <header className="cvs-band" style={{ background: look.bg }}>
-      <span className="cvs-disc" style={{ boxShadow: `inset 0 0 0 3px ${look.edge}` }} aria-hidden="true">{initials(c.fullName)}</span>
-      <div className="cvs-person">
-        <div className="cvs-person-top">
-          <h3>{c.fullName}</h3>
-          <span className="cvs-status" style={{ color: look.ink }}><i style={{ background: look.edge }} aria-hidden="true" />{statusFor(c.availability, c.availabilitySince)}</span>
-        </div>
-        <div className="cvs-person-job">{[c.currentTitle, c.currentCompany].filter(Boolean).join(" at ") || "No job on their profile"}</div>
-      </div>
-      <div className="cvs-acts">
+    <Band fill={look.bg} edge={look.edge} letters={initials(c.fullName)} name={c.fullName}
+      says={<BandChip color={look.ink} dot={look.edge}>{statusFor(c.availability, c.availabilitySince)}</BandChip>}
+      under={[c.currentTitle, c.currentCompany].filter(Boolean).join(" at ") || "No job on their profile"}
+      acts={<>
         <WhatsAppButton className="cvs-act primary" subject={{ kind: "candidate", id: c.id, name: c.fullName }} hasNumber={!!(c.phone ?? c.altPhone)} />
         <CallMenu {...candidateCalls(c, permissions)} className="cvs-act" label={<><PhoneIcon />Call</>} />
         {canAddToJob && <AddToJob c={c} />}
         <a className="cvs-act" href={`#/candidates/${c.id}${marks ? `?hl=${encodeURIComponent(marks)}` : ""}`}>Profile<Chevron /></a>
-      </div>
+      </>}>
       {(hit.why ?? hit.fit) && <div className="cvs-why"><MatchLine hit={hit} showLevel={showLevel} /></div>}
-    </header>
+    </Band>
   );
 }
 

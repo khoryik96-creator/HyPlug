@@ -358,6 +358,25 @@ Profile are over the CV. The page fits its own width, not the window's: the
 right side moves under the CV below 1,000 px, and on a phone the list and
 the CV take turns ("Back to results").
 
+**Table | Details** (1.289.0; Contacts and Companies, kept on that computer)
+is the same page for them: the list on the left (their last contact, their
+open jobs, chosen by the round initials), and beside it the one pressed.
+
+- **A contact**: name, job title and company over the colour of their role,
+  with Email, WhatsApp, Call and Open. In a row: what their company is to the
+  agency, its open jobs, whether their email works, their numbers. Under it
+  the open jobs with how far each is, and **Candidates you could send them**:
+  those the AI scope check already found a strong fit for one of the first
+  three open jobs, the best first, five at most, for who may see possible
+  candidates. Asked for only when someone rests on a contact, and it starts
+  no check.
+- **A company**: Create job, Find HR and Open; its open jobs with how many
+  candidates are in process, people placed, the fee, the last contact; its
+  open jobs; and at the side its people, each with call, WhatsApp and email.
+- Both have Details, Notes and Activity at the side with the box to write a
+  note under them, Previous and Next, the arrow keys and the phone's turns as
+  beside a CV. What a role may not see is neither asked for nor shown.
+
 **Search by meaning** ✅ (1.40.0; the **≈ Meaning** switch in the search box,
 kept on that computer): type who you need in your own words, a role
 ("talent acquisition", "accounts executive") or the work ("someone who hired

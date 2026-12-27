@@ -1,5 +1,5 @@
-// How the CVs beside the list are laid out, by the page's own width (a mail or
-// calendar pane may be docked beside it), not the window's: list and CV take
+// How a list and what is open beside it are laid out, by the page's own width
+// (a mail or calendar pane may be docked beside it), not the window's: they take
 // turns on a phone; one under the other when there is a little more; else side
 // by side.
 import { type RefObject, useLayoutEffect, useState } from "react";

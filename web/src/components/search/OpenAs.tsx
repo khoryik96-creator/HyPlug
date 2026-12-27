@@ -2,7 +2,7 @@
 // profile), or the CVs, each read beside the list.
 import { useState } from "react";
 
-import { TwoViews } from "../list/TwoViews";
+import { TableIcon, TwoViews } from "../list/TwoViews";
 
 export type OpenAs = "profile" | "resume";
 
@@ -32,9 +32,6 @@ export function OpenAsSwitch({ value, onChange }: { value: OpenAs; onChange: (v:
   );
 }
 
-const TableIcon = () => (
-  <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
-);
 const PageIcon = () => (
   <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 1.8h5.5L12.5 5v9.2H4z" /><path d="M6.2 8h4M6.2 10.5h4M6.2 5.5h2" /></svg>
 );

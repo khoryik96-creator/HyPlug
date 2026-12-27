@@ -1,0 +1,40 @@
+// A company, its jobs and its contacts, as its own page and what is beside a
+// list read them (the same questions to the server, so each is asked once).
+import { queryOptions, useQuery } from "@tanstack/react-query";
+
+import { api, type JobOrderSummary, unwrap } from "../api/client";
+import { companyKey, contactsKey, jobsKey } from "../api/keys";
+
+export const companyQuery = (id: string) => queryOptions({
+  queryKey: companyKey(id),
+  queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })),
+});
+
+export function useJobsOf(companyId: string) {
+  return useQuery({
+    queryKey: [...jobsKey, "company", companyId],
+    queryFn: async () => unwrap(await api.GET("/v1/jobs", { params: { query: { companyId, limit: 100 } } })).items,
+  });
+}
+
+/** Those worked on now, also while on hold (as the lists count them), the open ones first: asked for by themselves, as an old one can stand behind a hundred that are over. */
+export function useOpenJobsOf(companyId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...jobsKey, "company", companyId, "open"], enabled,
+    queryFn: async (): Promise<JobOrderSummary[]> => {
+      const pages = await Promise.all((["open", "on_hold"] as const).map(async (status) =>
+        unwrap(await api.GET("/v1/jobs", { params: { query: { companyId, status, limit: 100 } } })).items));
+      return pages.flat();
+    },
+  });
+}
+
+export function useContactsOf(companyId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...contactsKey, "company", companyId], enabled,
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/contacts", { params: { query: { companyId, limit: 100 } } })).items,
+    // Follow emails being verified.
+    refetchInterval: (q) => (q.state.data?.some((c) => c.mailboxStatus === "checking") ? 2000 : false),
+  });
+}

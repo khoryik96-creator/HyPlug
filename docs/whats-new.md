@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.289.0
+
+- **Contacts and Companies have a Details look.** Press Details at the top: the list stays on the left, and beside it is everything on the one you press: open jobs and how far each is, people to call or email, last contact, notes and activity.
+- A contact also shows candidates you could send them: those the AI found fitting for an open job at their company.
+
 ## 1.288.0
 
 - Over Candidates, Contacts and Companies are now one-press views, each with how many it finds: Looking out, On a job now, Not spoken to in 90 days, With open jobs, Quiet for 60 days, Hiring but no job with us, and more. Search or filter, then press Save a view to keep your own.

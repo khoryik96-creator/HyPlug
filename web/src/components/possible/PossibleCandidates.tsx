@@ -10,6 +10,7 @@ import { useCallAgainAsked } from "./callAgain";
 import { KeyRequirements, LearnedNote } from "./Learned";
 import { DismissedRow, PossibleRow } from "./PossibleRow";
 import { ScopeCheckCard } from "./ScopeCheckCard";
+import { maySuggest, suggestionsQuery } from "./suggestions";
 import "./possible.css";
 
 export { Highlighted, matchedWords, tidySnippet } from "./snippets";
@@ -29,11 +30,6 @@ const tabOf = (s: Schemas["MatchSuggestion"]): Tab => s.scope?.verdict ?? "unche
 /** Below this AI score someone is not a fit: folded away under the tabs, with the AI's reason. */
 export const NOT_A_FIT = 40;
 const notAFit = (s: Schemas["MatchSuggestion"]) => s.scope != null && s.scope.fit < NOT_A_FIT;
-
-const NO_CHECK: Schemas["ScopeCheckProgress"] = { checked: 0, waiting: 0, failed: 0 };
-
-/** The scope check's progress, which an API from before it does not send. */
-const sentProgress = (d: { scopeCheck?: Schemas["ScopeCheckProgress"] }): Schemas["ScopeCheckProgress"] | undefined => d.scopeCheck;
 
 /** While the AI scope check reads CVs, how often to ask how far it is. */
 const SCOPE_POLL_MS = 5000;
@@ -56,7 +52,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Tab | null>(null);
-  const allowed = ["matching:read", "candidates:read", "documents:read", "pipeline:read"].every((p) => permissions.includes(p as Permission));
+  const allowed = maySuggest(permissions);
   const canMark = permissions.includes("matching:create");
   const canAdd = permissions.includes("pipeline:update");
   const stillChecking = useRef(0); // the latest answer that had the AI still reading CVs
@@ -71,12 +67,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
     fold.current.scrollIntoView({ block: "start" });
   }, []));
   const list = useQuery({
-    queryKey: jobSuggestionsKey(jobId),
-    queryFn: async () => {
-      const d = unwrap(await api.GET("/v1/matches/suggestions", { params: { query: { jobId } } }));
-      // An API from before the scope check (mid-update) sends neither.
-      return { ...d, dismissed: Array.isArray(d.dismissed) ? d.dismissed : [], scopeCheck: sentProgress(d) ?? NO_CHECK };
-    },
+    ...suggestionsQuery(jobId),
     enabled: allowed,
     // While the job is being read by meaning (a moment), or the AI scope check
     // is reading CVs, ask again: only while the list is open, and not for

@@ -1,7 +1,8 @@
-/* The Candidates page as CVs (CvBrowser.tsx): the people found on the left, the
-   CV of the one open on the right, in the window's height. Laid out by the
-   page's own width (useLayout.ts): side by side, stacked, or taking turns. */
-main.candidates-page.in-cvs { max-width: none; margin: 14px 0; padding: 0 14px; }
+/* A list with what is open beside it (Beside.tsx): those found on the left, the
+   one open (a CV, a contact, a company) on the right, in the window's height.
+   Laid out by the page's own width (useLayout.ts): side by side, stacked, or
+   taking turns. */
+main:is(.candidates-page, .list-page).in-cvs { max-width: none; margin: 14px 0; padding: 0 14px; }
 .cvs { scroll-margin-top: calc(var(--under-bars, 4rem) + 14px); font-size: 14px; line-height: 1.5; }
 .cvs[hidden], .cvs-card[hidden], .cvs-side[hidden], .cvs-note-boxes > [hidden] { display: none; }
 .cvs.side { display: grid; grid-template-columns: clamp(344px, 26%, 368px) minmax(0, 1fr); gap: 14px; }
@@ -10,12 +11,12 @@ main.candidates-page.in-cvs { max-width: none; margin: 14px 0; padding: 0 14px; 
 .cvs.turns.reading > .cvs-list { display: none; }
 
 /* The list's column. */
-.cvs-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cvs-list { z-index: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cvs-head { display: flex; flex-direction: column; gap: 10px; }
 .cvs-head > * { margin: 0; }
 .cvs-title { display: flex; align-items: center; gap: 8px; }
 .cvs-title h2 { margin: 0 auto 0 0; font: 700 clamp(28px, 2.2vw, 32px)/1 var(--display); color: var(--ink); }
-.cvs-add { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer; }
+.cvs-add { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer; }
 .cvs-add:hover { background: var(--accent-dark); }
 .cvs-add:focus-within { box-shadow: 0 0 0 3px var(--ring); }
 .cvs-add svg { width: 18px; height: 18px; }
@@ -36,7 +37,8 @@ main.candidates-page.in-cvs { max-width: none; margin: 14px 0; padding: 0 14px; 
 .cvs-where > .on { border-color: var(--ink); background-color: var(--ink); color: #fff; }
 .cvs-where > .search-pill.on:hover { color: #fff; background-color: #33284f; }
 .cvs-where .menu { margin-left: auto; }
-.cvs-where .menu > summary.cvs-dots { display: grid; place-items: center; width: 38px; height: 38px; box-sizing: border-box; padding: 0; border: 1px solid #d9d1ee; border-radius: 999px; background: #fff; color: #3d3652; }
+:is(.cvs-where, .cvs-search) .menu > summary.cvs-dots { display: grid; place-items: center; width: 38px; height: 38px; box-sizing: border-box; padding: 0; border: 1px solid #d9d1ee; border-radius: 999px; background: #fff; color: #3d3652; }
+.cvs-search .menu > summary.cvs-dots { width: 44px; height: 44px; border-color: var(--line-strong); border-radius: 12px; }
 .cvs-dots svg { width: 18px; height: 18px; }
 .cvs .menu-list a { padding: 0.45rem 0.6rem; border-radius: 6px; color: var(--text); font-size: 0.88rem; text-decoration: none; }
 .cvs .menu-list a:is(:hover, :focus-visible) { background: var(--soft); }
@@ -55,6 +57,7 @@ button.cvs-pick { cursor: pointer; }
 button.cvs-pick:hover { background: transparent; }
 button.cvs-pick:hover .cvs-face { outline: 3px solid var(--accent); outline-offset: 1px; }
 .cvs-face { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: #1f2937; font-size: 13px; font-weight: 700; }
+.cvs-face.square { border-radius: 11px; }
 .cvs-face.on { background: var(--accent); color: #fff; }
 .cvs-face svg { width: 19px; height: 19px; }
 .cvs-who { flex: 1; min-width: 0; display: block; min-height: 64px; padding: 9px 12px 9px 2px; border: 0; border-radius: 11px; background: transparent; box-shadow: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
@@ -74,7 +77,7 @@ button.cvs-pick:hover .cvs-face { outline: 3px solid var(--accent); outline-offs
 .cvs-nobody, .cvs-people-card > .muted { margin: 0; padding: 18px 14px; color: var(--muted); }
 .cvs-show-more { display: block; width: 100%; margin-top: 5px; border-color: transparent; background: transparent; color: var(--accent-dark); font-size: 13px; }
 
-/* Under the list: going through the CVs, or what to do with those chosen. */
+/* Under the list: going through them, or what to do with those chosen. */
 .cvs-foot, .cvs-back > span { display: flex; align-items: center; gap: 8px; }
 .cvs-go { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; white-space: nowrap; }
 .cvs-go svg { width: 16px; height: 16px; }
@@ -99,7 +102,7 @@ button.cvs-pick:hover .cvs-face { outline: 3px solid var(--accent); outline-offs
 .cvs-dos .add-to-job-done a { color: #fff; }
 .cvs-chosen :is(.folder-menu, .job-menu) { top: auto; right: 0; bottom: calc(100% + 6px); left: 0; width: auto; }
 
-/* Whose CV it is. */
+/* Whose it is. */
 .cvs-card { overflow: hidden; display: grid; grid-template: "back" auto "band" auto "bar" auto "paper" minmax(0, 1fr) "side" auto / minmax(0, 1fr); }
 .cvs.side .cvs-card { grid-template: "back back" auto "band band" auto "bar bar" auto "paper side" minmax(0, 1fr) / minmax(0, 1fr) 0; }
 .cvs.side .cvs-card.with-side { grid-template-columns: minmax(0, 1fr) clamp(274px, 22%, 360px); }
@@ -115,14 +118,17 @@ button.cvs-pick:hover .cvs-face { outline: 3px solid var(--accent); outline-offs
 .cvs-person-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .cvs-person h3 { margin: 0; font: 700 31px/1 var(--display); color: var(--ink); overflow-wrap: anywhere; }
 .cvs-person-job { margin-top: 3px; color: #3d3652; overflow-wrap: anywhere; }
+.cvs-person-job a { color: var(--accent-dark); } /* read on every colour a band has */
 .cvs-status { display: inline-flex; align-items: center; gap: 7px; padding: 2px 11px 2px 9px; border-radius: 999px; background: #fff; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
 .cvs-status i { width: 9px; height: 9px; border-radius: 50%; }
 .cvs-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .cvs.turns .cvs-acts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
 .cvs.turns .cvs-acts > *, .cvs.turns .cvs-acts .cvs-act { width: 100%; }
+.cvs.turns .cvs-acts:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, auto); }
 .cvs-act, .cvs-acts .menu > summary.cvs-act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .cvs-act svg { width: 16px; height: 16px; }
-a.cvs-act { gap: 3px; padding-right: 9px; }
+.cvs.turns .cvs-acts:has(> :nth-child(3):last-child) .cvs-act { padding: 0 7px; }
+.cvs-acts > a.cvs-act:last-child { gap: 3px; padding-right: 9px; } /* Open, and its arrow */
 .cvs-act:hover:not(:disabled), .cvs-acts .menu > summary.cvs-act:hover { background: var(--soft); }
 .cvs-act.primary, .cvs-act.primary:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: #fff; }
 .cvs-act.primary:hover:not(:disabled) { background: var(--accent-dark); }
@@ -130,42 +136,4 @@ a.cvs-act { gap: 3px; padding-right: 9px; }
 .cvs-add-to-job .job-menu { right: 0; left: auto; }
 .cvs-added { font-size: 12.5px; }
 .cvs-why { flex: 1 1 100%; }
-
-/* The bar over a CV, and the CV. */
-.cvs-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 50px; padding: 4px 10px 4px 14px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
-.cvs-file { min-width: 0; max-width: 290px; overflow: hidden; color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-select.cvs-file { flex: 0 1 auto; width: auto; padding-left: 6px; border-color: transparent; background-color: transparent; }
-select.cvs-file:hover { background-color: var(--soft); }
-.cvs-pages { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-.cvs-tools { display: flex; align-items: center; margin-left: auto; }
-.cvs-tool { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); box-shadow: none; }
-.cvs-tool:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
-.cvs-tool:disabled { opacity: 0.4; }
-.cvs-tool svg { width: 17px; height: 17px; }
-.cvs-zoom { min-width: 48px; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: #3d3652; font-size: 13px; font-weight: 600; box-shadow: none; }
-.cvs-line { width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
-.cvs-details-on { min-height: 36px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; box-shadow: none; }
-.cvs-details-on[aria-pressed="true"] { background: var(--accent-soft); }
-/* On a phone: the file with its pages in one line, what can be done with it in the next (in two on the narrowest), never cut off. */
-.cvs.turns .cvs-file { max-width: calc(100% - 66px); }
-.cvs.turns .cvs-tools { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
-.cvs.turns .cvs-tool { width: 36px; }
-.cvs.turns .cvs-zoom { min-width: 44px; padding: 0; }
-.cvs.turns .cvs-line { display: none; }
-.cvs.turns .cvs-details-on { margin-left: auto; padding: 0 10px; }
-.cvs-paper { grid-area: paper; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #e9e4f5; }
-.cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text, .cvs-theirs, .cvs-blank, .cvs-says) { flex: 1; min-height: 0; box-sizing: border-box; }
-.cvs:is(.stacked, .turns) .cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text) { min-height: 20rem; max-height: 80vh; }
-.cvs-paper > .marking { flex: none; margin: 0; padding: 6px 14px; border-width: 0 0 1px; border-radius: 0; }
-.cvs-picture, .cvs-text { overflow: auto; padding: 22px 14px; outline-offset: -3px; }
-.cvs-picture img { display: block; max-width: min(100%, 900px); margin: 0 auto; box-shadow: 0 12px 30px rgba(29, 21, 48, 0.12); }
-.cvs-text { background: #fff; padding: 14px 18px; }
-.cvs-text pre.extracted { max-height: none; overflow: visible; margin: 0; padding: 0; background: none; font: 0.95rem/1.55 Calibri, Carlito, Arial, sans-serif; color: #1f2937; }
-.cvs-theirs { display: flex; flex-direction: column; background: #fff; }
-.cvs-theirs > * { flex: 1; }
-.cvs-theirs .cv-frame { width: 100%; height: 100%; min-height: 24rem; }
-.cvs-says { padding: 26px 20px; background: #fff; overflow: auto; }
-.cvs-says > p { margin: 0 0 12px; }
-.cvs-progress:empty { display: none; }
-.cvs-progress { flex: none; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--line); }
 .cvs-none { grid-area: paper; margin: 0; padding: 26px 20px; color: var(--muted); }

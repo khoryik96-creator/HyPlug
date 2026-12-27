@@ -3,15 +3,12 @@
 // folder, by meaning), with the rest behind "⋯".
 import type { ReactNode } from "react";
 
-import { MoreIcon } from "../../components/ActionIcons";
 import { DictateButton } from "../../components/dictation/Dictate";
-import { ErrorMessage } from "../../components/ErrorMessage";
-import { type ExportFormat, useExport } from "../../components/ExportButton";
+import type { ExportFormat } from "../../components/ExportButton";
 import type { FolderView } from "../../components/folders/FolderView";
 import { AddCvs } from "../../components/list/AddCvs";
+import { BesideHead } from "../../components/list/beside/BesideHead";
 import type { ListViews } from "../../components/list/views/useListViews";
-import { ViewsBeside } from "../../components/list/views/ViewChips";
-import { Menu } from "../../components/Menu";
 import { BooleanSearchBox } from "../../components/search/BooleanSearchBox";
 import { FiltersPill } from "../../components/search/ListFilters";
 import { MeaningSwitch } from "../../components/search/MeaningSearch";
@@ -40,55 +37,23 @@ export function CvListHead({ search, folders, views, looks, filters, rulesHint, 
 }) {
   const { byMeaning, setByMeaning } = search;
   return (
-    <div className="cvs-head">
-      <div className="cvs-title">
-        <h2>Candidates</h2>
-        {looks}
-        {onAdd && <AddCvs onAdd={onAdd} className="cvs-add" iconOnly />}
-      </div>
-      {skipped.length > 0 && <p className="warning small" role="alert">Not a CV file: {skipped.join(", ")}</p>}
-      <div className="cvs-search">
+    <BesideHead title="Candidates" looks={looks} add={onAdd && <AddCvs onAdd={onAdd} className="cvs-add" iconOnly />}
+      says={skipped.length > 0 && <p className="warning small" role="alert">Not a CV file: {skipped.join(", ")}</p>}
+      search={<>
         <BooleanSearchBox value={search.q} onChange={search.setQ} byMeaning={byMeaning} describedBy={rulesHint}
           placeholder={byMeaning ? undefined : "Name, skill or word in the CV"} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}>
           {/* What is said is a description of who is needed: looked for by its meaning. */}
           {canSpeak && <DictateButton what="who you need" onText={(text) => { if (!byMeaning) setByMeaning(true); search.said(text); }} />}
         </BooleanSearchBox>
         <FiltersPill on={search.chips.length} open={filters.open} onClick={filters.flip} />
-      </div>
-      <ViewsBeside views={views} />
-      <div className="cvs-where">
-        {folders.on && (folders.list?.length ?? 0) > 0 && (
-          <select aria-label="Folder" className={folders.filter ? "on" : undefined} value={folders.filter ?? ""} onChange={(e) => { folders.open(e.target.value || null); }}>
-            <option value="">All candidates</option>
-            {folders.list?.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.itemCount})</option>)}
-          </select>
-        )}
-        <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
-        {(canMerge || canAiSearch || onExport) && <More canMerge={canMerge} canAiSearch={canAiSearch} onExport={onExport} />}
-      </div>
+      </>}
+      views={views} folders={folders} all="All candidates" where={<MeaningSwitch on={byMeaning} onChange={setByMeaning} />}
+      more={[
+        ...(canAiSearch ? [{ label: "✦ AI search", href: "#/candidates/ai-search" }] : []),
+        ...(canMerge ? [{ label: "Possible duplicates", href: "#/candidates/duplicates" }] : []),
+      ]}
+      moreSays={canAiSearch ? "AI search and more" : undefined} onExport={onExport}>
       {children}
-    </div>
-  );
-}
-
-function More({ canMerge, canAiSearch, onExport }: { canMerge: boolean; canAiSearch: boolean; onExport?: (format: ExportFormat) => Promise<void> }) {
-  const { go, busy, error } = useExport((format) => onExport?.(format) ?? Promise.resolve());
-  return (
-    <>
-      <Menu className="cvs-dots" ariaLabel={canAiSearch ? "AI search and more" : "More for this list"} label={<MoreIcon />}>
-        {(close) => (
-          <>
-            {canAiSearch && <a href="#/candidates/ai-search" onClick={close}>✦ AI search</a>}
-            {canMerge && <a href="#/candidates/duplicates" onClick={close}>Possible duplicates</a>}
-            {onExport && <>
-              <button type="button" disabled={busy} onClick={() => { close(); go("xlsx"); }}>Export to Excel</button>
-              <button type="button" disabled={busy} onClick={() => { close(); go("csv"); }}>Export to CSV</button>
-            </>}
-          </>
-        )}
-      </Menu>
-      {busy && <span className="muted small" role="status">Exporting…</span>}
-      {error !== null && <ErrorMessage error={error} />}
-    </>
+    </BesideHead>
   );
 }

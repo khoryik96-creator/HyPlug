@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import type { Permission } from "../api/client";
 import { downloadExport } from "../api/files";
@@ -14,6 +14,7 @@ import { ExportButton, type ExportFormat } from "../components/ExportButton";
 import { FoldersButton, useFolderView, WithFolders } from "../components/folders/FolderView";
 import { FromJobAdder } from "../components/jobadder/FromJobAdder";
 import { AddCvs } from "../components/list/AddCvs";
+import { useKept } from "../components/list/beside/kept";
 import { BroughtIntoView } from "../components/list/BroughtIntoView";
 import { RowAct } from "../components/list/Cells";
 import { ListFoot, ListHead } from "../components/list/ListHead";
@@ -33,7 +34,6 @@ import { CandidateTable } from "./candidates/CandidateTable";
 import { ChosenBar } from "./candidates/ChosenBar";
 import { CvBrowser } from "./candidates/CvBrowser";
 import { CvListHead } from "./candidates/CvListHead";
-import type { Drafts } from "./candidates/NoteBoxes";
 import { personOf } from "./candidates/people";
 import { SearchStatus } from "./candidates/SearchStatus";
 import { type Hit, useCandidateSearch } from "./candidates/useCandidateSearch";
@@ -73,25 +73,13 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const canPick = canEmail || canFolders || canFormat || canAddToJob; // rows are chosen to email, to put in a folder or a job, or to format
   const [writing, setWriting] = useState<{ to: Person[]; chosen: boolean } | null>(null); // the email being written: to those chosen, or to one from their row
   const reach = useReach("candidate", { onEmail: canEmail ? (to) => { setWriting({ to: [to], chosen: false }); } : undefined, writing: writing !== null });
-  const [first, setFirst] = useState<Hit | null>(null); // whose CV was asked for from their row
-  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set()); // CVs read, while on this page
-  const markSeen = useCallback((id: string) => { setSeen((s) => (s.has(id) ? s : new Set(s).add(id))); }, []);
-  const [drafts, setDrafts] = useState<Drafts>(new Map()); // notes typed beside a CV and not saved
-  const markDraft = useCallback((id: string, name: string, typed: boolean) => {
-    setDrafts((cur) => {
-      if (cur.has(id) === typed) return cur;
-      const next = new Map(cur);
-      if (typed) next.set(id, name); else next.delete(id);
-      return next;
-    });
-  }, []);
-  const [held, setHeld] = useState<Hit | null>(null); // whoever has something else typed beside their CV and not saved
+  const kept = useKept<Hit>(); // what is typed beside a CV and not saved, in both looks
   const rulesId = useId();
   const rulesHint = search.rulesTyped ? rulesId : undefined;
   const filters = { open: panel, flip: () => { setPanel(!panel); } };
   const exportAs = (format: ExportFormat) => downloadExport("/v1/candidates/export", { format, search: search.searchBody() });
-  const looks = <OpenAsSwitch value={openAs} onChange={(v) => { setFirst(null); setOpenAs(v); }} />;
-  const readCv = (hit: Hit) => { setFirst(hit); setOpenAs("resume"); window.scrollTo({ top: 0 }); };
+  const looks = <OpenAsSwitch value={openAs} onChange={(v) => { kept.setFirst(null); setOpenAs(v); }} />;
+  const readCv = (hit: Hit) => { kept.setFirst(hit); setOpenAs("resume"); window.scrollTo({ top: 0 }); };
   const chosenBar = canPick && !writing && pick.picked.size > 0
     ? <ChosenBar pick={pick} search={search} folders={folders} beside={inCvs} canAddToJob={canAddToJob}
       onEmail={canEmail ? () => { setWriting({ to: pick.people, chosen: true }); } : undefined} onFormat={canFormat ? () => { setFormatting(true); } : undefined} />
@@ -140,10 +128,9 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       )}
       {writing && <BroughtIntoView><SeparateEmail people={writing.to} onClose={() => { setWriting(null); if (writing.chosen) pick.clear(); }} /></BroughtIntoView>}
       {reach.dialog}
-      {(inCvs || drafts.size > 0 || held !== null) && (
-        <CvBrowser search={search} permissions={permissions} canAddToJob={canAddToJob} shown={inCvs} first={first} after={fromJobAdder}
+      {(inCvs || kept.unsaved) && (
+        <CvBrowser search={search} kept={kept} permissions={permissions} canAddToJob={canAddToJob} shown={inCvs} after={fromJobAdder}
           chosen={pick.ids} onChoose={canPick ? (hit, on) => { pick.pick([personOf(hit.candidate)], on); } : undefined} chosenBar={chosenBar}
-          seen={seen} onSeen={markSeen} drafts={drafts} onDraft={markDraft} held={held} onHeld={setHeld}
           head={inCvs && (
             <CvListHead search={search} folders={folders} views={views} looks={looks} filters={filters} rulesHint={rulesHint} onAdd={canImport ? drop.take : undefined} skipped={drop.skipped}
               canSpeak={canSpeak} canMerge={canMerge} canAiSearch={canAiSearch} onExport={canExport ? exportAs : undefined}>

@@ -4,12 +4,12 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
 
 import type { Schemas } from "../../api/client";
-import { timeAgo } from "../../labels";
 import { companyInitials } from "../ColourDisc";
 import { CheckIcon, MailIcon, MeetingIcon, PhoneIcon, TextIcon } from "../ActionIcons";
 import type { ColumnWidths } from "../useColumnWidths";
 import { WhatsAppIcon } from "../WhatsApp";
 import { fullWhen } from "../when";
+import { howSaid, lastSaid } from "./said";
 import type { LastContact } from "./useByIds";
 import "./list-look.css";
 
@@ -19,17 +19,9 @@ export function Two({ children, under }: { children: ReactNode; under?: ReactNod
 }
 
 type How = Schemas["LastContactHow"];
-const HOW: Record<How, { said: string; icon: () => ReactNode }> = {
-  general: { said: "Note", icon: TextIcon },
-  screening: { said: "Screening call", icon: PhoneIcon },
-  call: { said: "Call", icon: PhoneIcon },
-  bd_call: { said: "BD call", icon: PhoneIcon },
-  update_call: { said: "Update call", icon: PhoneIcon },
-  whatsapp: { said: "WhatsApp", icon: WhatsAppIcon },
-  interview: { said: "Interview", icon: MeetingIcon },
-  internal_interview: { said: "Internal interview", icon: MeetingIcon },
-  client_meeting: { said: "Meeting", icon: MeetingIcon },
-  email: { said: "Email", icon: MailIcon },
+const ICONS: Record<How, () => ReactNode> = {
+  general: TextIcon, screening: PhoneIcon, call: PhoneIcon, bd_call: PhoneIcon, update_call: PhoneIcon, whatsapp: WhatsAppIcon,
+  interview: MeetingIcon, internal_interview: MeetingIcon, client_meeting: MeetingIcon, email: MailIcon,
 };
 
 /** Not in touch for longer than this: shown in amber. */
@@ -40,12 +32,11 @@ const isQuiet = (at: string, now = Date.now()) => now - Date.parse(at) > QUIET_D
 export function LastContactCell({ last, now }: { last: LastContact | null | undefined; now?: number }) {
   if (last === undefined) return null;
   if (last === null) return <span className="last-contact never">Not yet</span>;
-  const { said, icon: Icon } = HOW[last.how];
-  const ago = timeAgo(last.at, now);
+  const said = howSaid(last.how), Icon = ICONS[last.how];
   return (
     <span className={isQuiet(last.at, now) ? "last-contact quiet" : "last-contact"} title={`${said}, ${fullWhen(last.at)}`}>
       <span className="last-how" aria-hidden="true"><Icon /></span>
-      <span>{ago.charAt(0).toUpperCase() + ago.slice(1)}<span className="visually-hidden"> ({said})</span></span>
+      <span>{lastSaid(last, now)}<span className="visually-hidden"> ({said})</span></span>
     </span>
   );
 }
