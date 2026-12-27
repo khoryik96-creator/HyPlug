@@ -26,6 +26,7 @@ type AdMatch struct {
 	CandidateID string
 	Why         *api.MeaningWhy
 	Snippet     string
+	Fits        bool // a strong or good match by meaning, at the ad's level (as those a job's owner is alerted about)
 }
 
 // AdFound is who fits an ad, best first, and how meaning read it (Status
@@ -71,6 +72,8 @@ func (s *Service) forAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad Ad
 		m := AdMatch{CandidateID: id, Snippet: snippet[id]}
 		if f, ok := list.why[id]; ok {
 			m.Why = &f.Why
+			level, _ := Guard(j.Title, trimmed(list.briefs[id].Title))
+			m.Fits = !f.Below && goodFit(f.Why) && !farDown(level)
 		}
 		out.Matches = append(out.Matches, m)
 	}

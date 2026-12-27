@@ -19,6 +19,9 @@ x-module:
     stay with the run until a recruiter saves them for the candidate. Job leads
     can search the internet the same way. The AI can suggest related job
     titles from a CV (counted in the AI usage as lead_finder).
+    A candidate who fits a lead's ad can be pitched to its company (1.279.0):
+    one person is told of each fresh lead with someone worth it, HyPlug
+    drafts the email without the candidate's name, and a person sends it.
     HyPlug's server never reads LinkedIn or JobStreet pages: an internet
     search gives an ad's address, title and a few words from the provider.
   permissions:
@@ -62,6 +65,12 @@ x-module:
     JOB_LEAD_HAS_JOB:
       status: 409
       description: A job was made from this lead already (1.188.0). `details.jobId` names it.
+    JOB_LEAD_PITCH_OFF:
+      status: 422
+      description: >
+        This candidate is not pitched to the lead's company (1.279.0). `details.reason` says why, as a LeadPitchState
+        (they work there, were on one of its jobs, are placed or not looking), or has_job, when the company has that
+        job open in HyPlug already (`details.jobId`).
     LEAD_AI_OFF:
       status: 422
       description: Suggesting titles needs the AI, and the company has none (or this month's AI allowance is used up).
@@ -249,6 +258,57 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/job-leads/{jobLeadId}/pitch-draft:
+    parameters:
+      - { name: jobLeadId, in: path, required: true, schema: { $ref: '#/components/schemas/JobLeadId' } }
+    get:
+      operationId: getLeadPitchDraft
+      tags: [leads]
+      summary: "An email pitching a candidate to the lead's company, to read, change and send (1.279.0)"
+      description: >
+        Drafted from a plain template, no AI: what the ad asks for that their profile shows, where they are and when
+        they can start. Never their name, employer, contact details or pay. HyPlug sends nothing itself. Needs
+        candidates:read too. Refused with JOB_LEAD_PITCH_OFF for someone not to be pitched there.
+      x-permission: leads:manage
+      parameters:
+        - { name: candidateId, in: query, required: true, schema: { $ref: '#/components/schemas/CandidateId' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadPitchDraft' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/LeadPitchOff' }
+  /v1/job-leads/{jobLeadId}/pitches:
+    parameters:
+      - { name: jobLeadId, in: path, required: true, schema: { $ref: '#/components/schemas/JobLeadId' } }
+    post:
+      operationId: noteLeadPitch
+      tags: [leads]
+      summary: "A candidate was pitched to the lead's company (1.279.0): kept on the lead, so nobody is pitched there twice"
+      description: >
+        A lead not contacted yet is marked contacted, as if by hand: its first follow-up is set four days on, and the
+        caller follows it up. Needs candidates:read too.
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadPitchInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobLead' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/job-leads/inbox:
     get:
       operationId: getLeadInbox
@@ -940,6 +1000,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    LeadPitchOff:
+      description: This candidate is not pitched to this company (JOB_LEAD_PITCH_OFF).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     LeadSearchRefused:
       description: >
         Internet search or the AI cannot be used now (LEAD_SEARCH_NOT_SET_UP, LEAD_SEARCH_NO_KEY,
@@ -1025,7 +1090,16 @@ components:
         leadId: { $ref: '#/components/schemas/JobLeadId' }
         finding: { type: boolean, description: "Its candidates are being found (ask again in a moment); those found before, if any, are listed meanwhile." }
         foundAt: { type: string, format: date-time, description: When its candidates were last found. }
-        people: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/LeadPerson' } }
+        people:
+          type: array
+          maxItems: 15
+          description: Those pitched to the company first (1.279.0), then the best 5 others.
+          items: { $ref: '#/components/schemas/LeadPerson' }
+        openJob:
+          description: >
+            The lead's company has this very job open or on hold in HyPlug (the same title, 1.279.0): put its candidates
+            on it rather than pitch them.
+          allOf: [{ $ref: '#/components/schemas/JobLeadJob' }]
     LeadPerson:
       type: object
       required: [candidateId, name, currentTitle]
@@ -1037,6 +1111,36 @@ components:
           description: Why meaning found them (none for a candidate found only by the ad's words).
           allOf: [{ $ref: '#/components/schemas/MeaningWhy' }]
         snippet: { type: string, description: "Where their CV has the ad's words, marked [[like this]] (for those who may read documents)." }
+        pitch:
+          description: Whether they can be pitched to the lead's company, or why not (1.279.0; for those who may manage leads).
+          allOf: [{ $ref: '#/components/schemas/LeadPitch' }]
+    LeadPitchState:
+      type: string
+      enum: [ok, pitched, works_there, on_their_job, placed, not_looking]
+      description: >
+        ok: pitch them; pitched: they were, for this lead or lately for another of the company's; works_there: it is where they work now; on_their_job: they are
+        or were on one of the company's jobs in HyPlug (the client has seen them); placed: marked Placed, or still where
+        the agency placed them; not_looking: marked Not looking.
+    LeadPitch:
+      type: object
+      required: [state]
+      properties:
+        state: { $ref: '#/components/schemas/LeadPitchState' }
+        at: { type: string, format: date-time, description: When they were pitched. }
+        byName: { type: string, description: Who pitched them. }
+        forTitle: { type: string, description: "They were pitched to this company lately for another ad of its, this one (none: for this lead)." }
+    LeadPitchDraft:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string, description: "Plain text, beginning \"Hi,\" (the page adds the contact's first name)." }
+    LeadPitchInput:
+      type: object
+      additionalProperties: false
+      required: [candidateId]
+      properties:
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
     LeadPeopleFindJob:
       type: object
       additionalProperties: false

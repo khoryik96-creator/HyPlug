@@ -11,7 +11,7 @@ import (
 )
 
 const candidatesNow = `-- name: CandidatesNow :many
-SELECT c.id, c.email, c.alt_email, c.availability, c.current_company, c.created_at, w.company AS role_company, w.start_date AS role_since
+SELECT c.id, c.email, c.alt_email, c.availability, c.current_company, c.created_at, c.owner_id, w.company AS role_company, w.start_date AS role_since
 FROM candidate c
 LEFT JOIN LATERAL (
   SELECT h.company, h.start_date FROM candidate_work h
@@ -28,6 +28,7 @@ type CandidatesNowRow struct {
 	Availability   *string
 	CurrentCompany *string
 	CreatedAt      time.Time
+	OwnerID        *string
 	RoleCompany    *string
 	RoleSince      *string
 }
@@ -50,6 +51,7 @@ func (q *Queries) CandidatesNow(ctx context.Context, ids []string) ([]Candidates
 			&i.Availability,
 			&i.CurrentCompany,
 			&i.CreatedAt,
+			&i.OwnerID,
 			&i.RoleCompany,
 			&i.RoleSince,
 		); err != nil {

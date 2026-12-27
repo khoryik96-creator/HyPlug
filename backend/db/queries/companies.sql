@@ -93,6 +93,9 @@ OFFSET @row_offset LIMIT @row_limit;
 -- name: CompanyNames :many
 SELECT id, name FROM company WHERE id = ANY(@ids::text[]);
 
+-- name: CompanyOwner :one
+SELECT owner_id FROM company WHERE id = @id;
+
 -- name: CompanyLinkedinPages :many
 SELECT id, linkedin_url::text AS linkedin_url FROM company WHERE id = ANY(@ids::text[]) AND linkedin_url IS NOT NULL AND linkedin_url <> '';
 

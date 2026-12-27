@@ -468,6 +468,17 @@ func (q *Queries) CompanyNamesWithWords(ctx context.Context, arg CompanyNamesWit
 	return items, nil
 }
 
+const companyOwner = `-- name: CompanyOwner :one
+SELECT owner_id FROM company WHERE id = $1
+`
+
+func (q *Queries) CompanyOwner(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, companyOwner, id)
+	var owner_id *string
+	err := row.Scan(&owner_id)
+	return owner_id, err
+}
+
 const companyWebsite = `-- name: CompanyWebsite :one
 SELECT coalesce(website, '')::text FROM company WHERE id = $1
 `

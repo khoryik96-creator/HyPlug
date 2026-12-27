@@ -228,6 +228,7 @@ func NewModules(d Deps) *Modules {
 	m.Matching.UseWatch(matchWatch{m})                      // Bola's alerts: new possible candidates (1.218.0)
 	m.Leads.FindPeopleWith(leadPeople{m.Matching})          // a lead's candidates (1.171.0)
 	m.Leads.UseJobs(leadJobs{m.Jobs})                       // the morning search (1.179.0); the job a lead became (1.188.0)
+	m.Leads.PitchWith(leadPitches{m})                       // pitching candidates to companies that are hiring (1.279.0)
 	m.Jobs.LinkLeadsWith(m.Leads)                           // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,

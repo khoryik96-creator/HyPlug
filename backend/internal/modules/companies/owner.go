@@ -119,3 +119,16 @@ func (h *HTTP) SetCompanyOwner(ctx context.Context, req api.SetCompanyOwnerReque
 }
 
 func sameOwner(a, b *string) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+// OwnerOf is who a company belongs to ("": nobody, or no such company), in
+// the caller's transaction, for other modules.
+func (m *Module) OwnerOf(ctx context.Context, tx pgx.Tx, companyID string) (string, error) {
+	owner, err := store.New(tx).CompanyOwner(ctx, companyID)
+	if database.IsNoRows(err) || (err == nil && owner == nil) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return *owner, nil
+}

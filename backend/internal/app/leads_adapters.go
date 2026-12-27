@@ -72,7 +72,7 @@ func (a leadPeople) ForAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad 
 	found, err := a.matching.ForAd(ctx, tx, p, matching.Ad{Title: ad.Title, Text: ad.Text, CompanyName: ad.CompanyName, Location: ad.Location}, limit)
 	out := make([]leads.PeopleMatch, len(found.Matches))
 	for i, m := range found.Matches {
-		out[i] = leads.PeopleMatch{CandidateID: m.CandidateID, Why: m.Why, Snippet: m.Snippet}
+		out[i] = leads.PeopleMatch{CandidateID: m.CandidateID, Why: m.Why, Snippet: m.Snippet, Fits: m.Fits}
 	}
 	return out, found.Status == api.MeaningOutcomeStatusReading, err
 }

@@ -41,6 +41,7 @@ type PeopleMatch struct {
 	CandidateID string
 	Why         *api.MeaningWhy
 	Snippet     string
+	Fits        bool // a strong or good match by meaning, at the ad's level: worth telling someone of (pitches.go)
 }
 
 // People finds the candidates who fit an ad (matching module), best first,
@@ -65,6 +66,7 @@ type LeadPeople struct {
 	Finding bool
 	FoundAt *time.Time
 	People  []api.LeadPerson
+	OpenJob *JobLink // the company has this very job open with the agency (pitches.go)
 }
 
 // People returns the candidates who fit each of these leads, as the user may
@@ -105,7 +107,10 @@ func (s *Service) People(ctx context.Context, p authz.Principal, leadIDs []strin
 		for _, st := range states {
 			out = append(out, LeadPeople{LeadID: st.ID, Finding: st.Due && s.people != nil, FoundAt: st.PeopleAt, People: byLead[st.ID]})
 		}
-		return nil
+		if s.pitch == nil || !mayPitch(p) || len(out) == 0 {
+			return nil
+		}
+		return s.withPitches(ctx, tx, out)
 	})
 	return out, err
 }
@@ -170,14 +175,20 @@ func (s *Service) findPeople(ctx context.Context, job jobqueue.Job) error {
 	system := authz.System(job.TenantID)
 	var again []string
 	for _, id := range payload.LeadIds {
+		var fits []string
 		err := database.InTx(ctx, s.pool, system, func(tx pgx.Tx) error {
-			reading, err := s.findFor(ctx, tx, system, id)
+			found, reading, err := s.findFor(ctx, tx, system, id)
 			if reading {
 				again = append(again, id)
+			} else {
+				fits = found
 			}
 			return err
 		})
 		if err != nil {
+			return err
+		}
+		if err := s.tellOfPitch(ctx, system, id, fits); err != nil {
 			return err
 		}
 	}
@@ -193,16 +204,17 @@ func (s *Service) findPeople(ctx context.Context, job jobqueue.Job) error {
 	})
 }
 
-// findFor finds and keeps one lead's candidates; reading: meaning is still
-// reading its ad (found again in a moment). A lead deleted since is skipped.
-func (s *Service) findFor(ctx context.Context, tx pgx.Tx, system authz.Principal, id string) (reading bool, err error) {
+// findFor finds and keeps one lead's candidates, and returns those who fit
+// it well, best first; reading: meaning is still reading its ad (found again
+// in a moment). A lead deleted since is skipped.
+func (s *Service) findFor(ctx context.Context, tx pgx.Tx, system authz.Principal, id string) (fits []string, reading bool, err error) {
 	q := store.New(tx)
 	lead, err := q.LeadForPeople(ctx, id)
 	if database.IsNoRows(err) {
-		return false, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	ad := PeopleAd{Title: lead.Title, Text: lead.Ad, CompanyName: lead.CompanyName}
 	if lead.Location != nil {
@@ -210,15 +222,20 @@ func (s *Service) findFor(ctx context.Context, tx pgx.Tx, system authz.Principal
 	}
 	found, reading, err := s.people.ForAd(ctx, tx, system, ad, peopleKept)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if err := keepPeople(ctx, q, id, found); err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if reading {
-		return true, nil
+		return nil, true, nil
 	}
-	return false, q.LeadPeopleFound(ctx, id)
+	for _, f := range found {
+		if f.Fits {
+			fits = append(fits, f.CandidateID)
+		}
+	}
+	return fits, false, q.LeadPeopleFound(ctx, id)
 }
 
 // keepPeople replaces a lead's kept candidates.
@@ -262,7 +279,7 @@ func shownPeople(rows []store.LeadPeopleRow, briefs map[string]PersonBrief, mayR
 		if !ok || len(out[r.LeadID]) == peopleShown {
 			continue
 		}
-		person := api.LeadPerson{CandidateId: r.CandidateID, Name: b.Name, CurrentTitle: apiconv.OrNull(b.Title)}
+		person := personOf(r.CandidateID, b)
 		var why api.MeaningWhy
 		if len(r.Why) > 0 && json.Unmarshal(r.Why, &why) == nil {
 			if !mayReadCVs {
@@ -278,6 +295,10 @@ func shownPeople(rows []store.LeadPeopleRow, briefs map[string]PersonBrief, mayR
 	return out
 }
 
+func personOf(id string, b PersonBrief) api.LeadPerson {
+	return api.LeadPerson{CandidateId: id, Name: b.Name, CurrentTitle: apiconv.OrNull(b.Title)}
+}
+
 // ListLeadPeople handles POST /v1/job-leads/people.
 func (h *HTTP) ListLeadPeople(ctx context.Context, req api.ListLeadPeopleRequestObject) (api.ListLeadPeopleResponseObject, error) {
 	got, err := h.svc.People(ctx, authz.MustFromContext(ctx), req.Body.LeadIds)
@@ -291,6 +312,9 @@ func (h *HTTP) ListLeadPeople(ctx context.Context, req api.ListLeadPeopleRequest
 			people = []api.LeadPerson{}
 		}
 		items[i] = api.LeadPeople{LeadId: g.LeadID, Finding: g.Finding, FoundAt: g.FoundAt, People: people}
+		if g.OpenJob != nil {
+			items[i].OpenJob = &api.JobLeadJob{Id: g.OpenJob.ID, Title: g.OpenJob.Title}
+		}
 	}
 	return api.ListLeadPeople200JSONResponse{Items: items}, nil
 }

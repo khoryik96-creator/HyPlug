@@ -231,6 +231,7 @@ class ErrorCode(StrEnum):
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
     JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
     JOB_LEAD_HAS_JOB = "JOB_LEAD_HAS_JOB"
+    JOB_LEAD_PITCH_OFF = "JOB_LEAD_PITCH_OFF"
     LEAD_AI_OFF = "LEAD_AI_OFF"
     LEAD_CV_NOT_READABLE = "LEAD_CV_NOT_READABLE"
     LEAD_MORNING_OFF = "LEAD_MORNING_OFF"
@@ -8856,6 +8857,41 @@ class LeadPeopleAsk(BaseModel):
     leadIds: Annotated[list[JobLeadId], Field(max_length=100, min_length=1)]
 
 
+class LeadPitchState(StrEnum):
+    ok = "ok"
+    pitched = "pitched"
+    works_there = "works_there"
+    on_their_job = "on_their_job"
+    placed = "placed"
+    not_looking = "not_looking"
+
+
+class LeadPitch(BaseModel):
+    state: LeadPitchState
+    at: Annotated[AwareDatetime | None, Field(description="When they were pitched.")] = None
+    byName: Annotated[str | None, Field(description="Who pitched them.")] = None
+    forTitle: Annotated[
+        str | None,
+        Field(
+            description="They were pitched to this company lately for another ad of its, this one (none: for this lead)."
+        ),
+    ] = None
+
+
+class LeadPitchDraft(BaseModel):
+    subject: str
+    body: Annotated[
+        str, Field(description='Plain text, beginning "Hi," (the page adds the contact\'s first name).')
+    ]
+
+
+class LeadPitchInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidateId: CandidateId
+
+
 class LeadPeopleFindJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -13052,6 +13088,7 @@ class TodayKind(StrEnum):
     lead_follow_up = "lead_follow_up"
     possible_match = "possible_match"
     call_again = "call_again"
+    lead_pitch = "lead_pitch"
 
 
 class TodayCategory(StrEnum):
@@ -16104,6 +16141,12 @@ class LeadPerson(BaseModel):
             description="Where their CV has the ad's words, marked [[like this]] (for those who may read documents)."
         ),
     ] = None
+    pitch: Annotated[
+        LeadPitch | None,
+        Field(
+            description="Whether they can be pitched to the lead's company, or why not (1.279.0; for those who may manage leads)."
+        ),
+    ] = None
 
 
 class JobLead(BaseModel):
@@ -17985,7 +18028,18 @@ class LeadPeople(BaseModel):
         ),
     ]
     foundAt: Annotated[AwareDatetime | None, Field(description="When its candidates were last found.")] = None
-    people: Annotated[list[LeadPerson], Field(max_length=5)]
+    people: Annotated[
+        list[LeadPerson],
+        Field(
+            description="Those pitched to the company first (1.279.0), then the best 5 others.", max_length=15
+        ),
+    ]
+    openJob: Annotated[
+        JobLeadJob | None,
+        Field(
+            description="The lead's company has this very job open or on hold in HyPlug (the same title, 1.279.0): put its candidates on it rather than pitch them.\n"
+        ),
+    ] = None
 
 
 class LeadRun(BaseModel):
