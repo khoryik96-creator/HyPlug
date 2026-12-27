@@ -202,7 +202,7 @@ first); with none, **Find HR**, or the message to copy and **I sent it**. No
 CV goes with it unless the sender attaches one (a blind one, say).
 
 **Sent**: `POST /v1/job-leads/{id}/pitches` keeps who pitched whom and when
-(`lead_pitch`, 00372; `job_lead.pitched` in the audit log, ids only), marks the
+(`lead_pitch`, 00373; `job_lead.pitched` in the audit log, ids only), marks the
 lead contacted when nobody had written yet (so its follow-ups start), and puts
 it in the sender's Archive for the day. **Create job from this lead** then
 offers to put those pitched on the job.

@@ -91,7 +91,7 @@ func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candi
 	}
 	added, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
 		documents.Imported{TextSHA256: cv.Known.TextSHA256, Answers: cv.Known.Answers, Waited: cv.Waited,
-			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}, Over: cv.Over, Under: cv.Under})
+			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}, Over: cv.Over, Under: cv.Under, Replace: cv.Replace})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {
@@ -106,8 +106,8 @@ func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candi
 	return jobadder.CVKept{ID: added.ID, Added: added.New, Replaced: added.Replaced}, undo, nil
 }
 
-func (j jobadderDocuments) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
-	return j.d.ReadAgain(ctx, tx, tenantID, ids)
+func (j jobadderDocuments) CountAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
+	return j.d.CountAgain(ctx, tx, tenantID, ids)
 }
 
 func (j jobadderDocuments) OwnerOf(ctx context.Context, tx pgx.Tx, id string) (string, error) {

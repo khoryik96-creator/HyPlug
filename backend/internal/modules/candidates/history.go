@@ -14,6 +14,9 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
+// historyReplaced is the audit action of a history a person changed.
+const historyReplaced = "candidate.history_replaced"
+
 // ReplaceHistory replaces a candidate's work history and education. The
 // candidate's version moves on, so a form opened before this is stale.
 func (s *Service) ReplaceHistory(ctx context.Context, p authz.Principal, id string, expectedVersion int, h History) (View, error) {
@@ -43,7 +46,7 @@ func (s *Service) ReplaceHistory(ctx context.Context, p authz.Principal, id stri
 		}
 		// Counts only: the entries are on the candidate's page.
 		if err := audit.Record(ctx, tx, audit.Entry{
-			Action: "candidate.history_replaced", EntityType: "candidate", EntityID: id,
+			Action: historyReplaced, EntityType: "candidate", EntityID: id,
 			Changes: map[string]any{
 				"experience": map[string]int{"from": len(before.Work), "to": len(h.Work)},
 				"education":  map[string]int{"from": len(before.Education), "to": len(h.Education)},

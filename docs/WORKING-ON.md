@@ -20,10 +20,34 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola pitches candidates to clients who are hiring (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-pitches (stands on PR 266)
-- Touches: leads module (a lead's ad compared with the candidates), today module (a new kind of row), web lead pages and Bola's nudges, one migration after 00370; small read-only questions to matching, meaning, pipeline and contacts
+### Bola's ball is as large as each person chooses (1.282.0, migration 00373 or the next free one)
+- Who: Claude (account B), session "JobAdder migration"
+- Branch: claude/bola-size (stands on claude/jobadder-later-notes, 1.280.1, which goes to main first and takes migration 00372)
+- Touches: Bola's ball only: web/src/components/bola (Bola.tsx, bolaThrow, bolaClear, useBolaThrow, bolaLook.css, look/, guide/flight.ts), Settings › Bola, Preferences in the identity module; not its nudges or chat
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
-- State: in progress again; half done and pushed
-- Next: the hourly step, the Today row, the screens, Bola's nudge, tests. A lead's job ad that a candidate fits: Bola says so, and drafts the email for a person to edit and send. Never sent by itself.
+- State: built, tested and pushed; waiting for the owner's yes
+- Next: renumber its migration if main has a higher one by then, merge. For claude/bola-pitches: migration 00372 is taken by 1.280.1, so yours needs the next free number when it merges
+
+### Bola pitches candidates to clients who are hiring (1.281.0, migration 00372)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-pitches (holds main up to 1.280.0)
+- Touches: leads, today, assistant and matching modules; web lead pages (LeadDetail, LeadPeople, LeadInbox, JobLeads), Bola's nudges and chat, EmailComposer, JobForm and JobList (what "Create job" hands over); migration 00372
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: built, reviewed and its findings fixed; pull request 269 is open and green
+- Next: merged and put on the server once the owner says yes (asked 27 Dec); nothing else is left to build
+
+### A PDF page that is stuck being drawn holds up nobody (1.281.1)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/pdf-apart (stands on claude/bola-pitches)
+- Touches: the AI worker only: ai/src/hiringplug_ai/pdfium.py, pdf_check.py, extraction/ocr.py and limits.py
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: built and tested; pull request 270 is open, its checks run
+- Next: merged after the pitches
+
+### Library updates (1.281.2)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/library-updates (stands on claude/pdf-apart)
+- Touches: every lock file and version list (backend/go.mod and tools, ai/uv.lock, web/package.json and pnpm-lock.yaml), the CI workflows' own versions, api.gen.go (newer generator), backend/internal/platform/httpserver/contract.go
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: 19 of Dependabot's 23 pull requests taken in and pushed; CI running
+- Next: merged after the PDF fix. If you add a library meanwhile, expect a small conflict in the lock file: run the package manager's lock command again

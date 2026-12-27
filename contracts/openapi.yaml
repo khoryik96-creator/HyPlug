@@ -14657,6 +14657,7 @@ components:
         - dictation.transcribe
         - dictation.transcribed
         - dictation.whisper
+        - document.count_reading
         - document.cv_parsed
         - document.cv_rechecked
         - document.extract_text
@@ -20796,6 +20797,12 @@ components:
           minimum: 0
           maximum: 3
           description: "Of the name, email and phone, how many the learned scorer was sure of, so the AI read the work history without double-checking them."
+    DocumentCountReadingJob:
+      type: object
+      additionalProperties: false
+      required: [documentId]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
     AiAnswer:
       type: object
       additionalProperties: false
@@ -30878,6 +30885,12 @@ x-jobs:
     priority: high
     description: |
       Read a recording with Whisper (Python AI worker, slots of its own, so it never holds up the fast reader): Malay and Chinese, English the fast reader broke on and, only where the small model for Malay and Chinese words is not in use, English it was unsure of (the words it heard stand when Whisper does not get to it in time, or makes nothing out).
+  document.count_reading:
+    module: documents
+    queue: core
+    payload: DocumentCountReadingJob
+    priority: normal
+    description: Bring a candidate's profile up to date from the details saved with a CV of theirs, which could not count when it was read (Go worker). Nothing is read again.
   document.cv_parsed:
     module: documents
     queue: core

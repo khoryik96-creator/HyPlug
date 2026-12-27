@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -108,10 +107,9 @@ func TestACVForAMergedDuplicateLeavesTheOthersProfileAlone(t *testing.T) {
 	assert.Equal(t, "parsed", adminText(t, `SELECT parse_status FROM document WHERE id = $1`, doc), "its details can still be used by hand")
 
 	a.undone(owner, id)
-	answerAIJob(t, a, conn, claimAIJobFor(t, conn, doc), api.JobKindDocumentCvParsed, api.DocumentCvParsedJob{
-		DocumentId: doc, Profile: nullable.NewNullableWithValue(says), ErrorMessage: nullable.NewNullNullable[string]()})
+	a.countsNow(t, doc)
 	back := getCandidate(t, a, owner, dup)
-	assert.Equal(t, "Finance Manager", given(back.CurrentTitle), "read again for whose it is")
+	assert.Equal(t, "Finance Manager", given(back.CurrentTitle), "it counts for whose it is")
 	assert.Len(t, back.Experience, 1)
 	assert.Equal(t, before.CurrentTitle, getCandidate(t, a, owner, kept).CurrentTitle)
 }

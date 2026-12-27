@@ -1512,16 +1512,27 @@ func (q *Queries) LockCandidateCVs(ctx context.Context, candidateID string) erro
 }
 
 const lockDocument = `-- name: LockDocument :one
-SELECT id FROM document WHERE id = $1 FOR UPDATE
+SELECT id FROM document WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // The document, locked until the transaction ends: ending a reading waits
-// for one asked for at the same moment (and then sees its job).
+// for one asked for at the same moment (and then sees its job). Not its key: a
+// save that names the document (cv_reading_correction) does not wait for it.
 func (q *Queries) LockDocument(ctx context.Context, id string) (string, error) {
 	row := q.db.QueryRow(ctx, lockDocument, id)
 	var id_2 string
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockOwnCVs = `-- name: LockOwnCVs :exec
+SELECT 1 FROM document WHERE candidate_id = $1 AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR NO KEY UPDATE
+`
+
+// A candidate's own CVs, held until the transaction ends.
+func (q *Queries) LockOwnCVs(ctx context.Context, candidateID string) error {
+	_, err := q.db.Exec(ctx, lockOwnCVs, candidateID)
+	return err
 }
 
 const maySeeSalary = `-- name: MaySeeSalary :one
@@ -1535,6 +1546,31 @@ func (q *Queries) MaySeeSalary(ctx context.Context) (bool, error) {
 	var may bool
 	err := row.Scan(&may)
 	return may, err
+}
+
+const missedReadings = `-- name: MissedReadings :many
+SELECT r.document_id FROM document_reading r JOIN document d ON d.id = r.document_id
+WHERE d.candidate_id = $1 AND d.binned_at IS NULL AND r.missed ORDER BY r.document_id
+`
+
+func (q *Queries) MissedReadings(ctx context.Context, candidateID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, missedReadings, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const moveDocumentsBack = `-- name: MoveDocumentsBack :many
@@ -1858,21 +1894,29 @@ func (q *Queries) ParsedCVsOf(ctx context.Context, candidateID string) ([]Parsed
 }
 
 const placeArchivedDocument = `-- name: PlaceArchivedDocument :one
-SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
+WITH own AS (
+  SELECT d.id, d.created_at AS at,
+    d.id = ANY(coalesce($3::text[], '{}')) OR (NOT d.id = ANY(coalesce($4::text[], '{}')) AND coalesce(d.created_at >= $1::timestamptz, true)) AS ahead
+  FROM document d
+  WHERE d.candidate_id = $5 AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
+)
+SELECT new_id_at('doc', p.at)::text AS id, p.at::timestamptz AS created_at
+FROM (SELECT CASE WHEN m.at >= b.at THEN b.at - interval '1 second' ELSE m.at END AS at
 FROM (SELECT least(now(),
-  coalesce(greatest($1::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
-      WHERE d.candidate_id = $2 AND d.id = ANY($3::text[]) AND d.created_at >= $1::timestamptz)),
-    (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = $2), now()),
-  (SELECT min(d.created_at) - interval '1 millisecond' FROM document d WHERE d.candidate_id = $2 AND d.id = ANY($4::text[])),
-  (SELECT d.created_at - interval '1 millisecond' FROM document d WHERE d.id = $5::text)) AS at) m
+    CASE WHEN o.at >= $1::timestamptz THEN o.at + interval '1 minute' ELSE $1::timestamptz END,
+    CASE WHEN o.at < u.at THEN greatest(u.at - interval '1 second', o.at + (u.at - o.at) / 2) ELSE u.at - interval '1 second' END) AS at
+  FROM (SELECT 1) one
+  LEFT JOIN (SELECT own.at, own.id FROM own WHERE NOT own.ahead ORDER BY own.at DESC, own.id DESC LIMIT 1) o ON true
+  LEFT JOIN LATERAL (SELECT min(own.at) AS at FROM own WHERE o.id IS NULL OR (own.at, own.id) > (o.at, o.id)) u ON true) m
+  LEFT JOIN own b ON b.id = $2::text) p
 `
 
 type PlaceArchivedDocumentParams struct {
 	At          *time.Time
-	CandidateID string
-	Over        []string
-	Under       []string
 	Behind      string
+	Under       []string
+	Over        []string
+	CandidateID string
 }
 
 type PlaceArchivedDocumentRow struct {
@@ -1880,20 +1924,25 @@ type PlaceArchivedDocumentRow struct {
 	CreatedAt time.Time
 }
 
-// A CV from an archive, put among the candidate's by the date it has there
-// (at; none: behind them all), and behind the one added just before it: an old
-// CV never passes for their newest. Its id is made from that date too, as
-// which is the newest is asked by either. Those that are older there (over)
-// are behind it whatever they are dated here (a minute: their ids were made as
-// each was added, a little after their created_at), and those newer there
-// (under) in front of it all the same.
+// A CV from an archive, put among the candidate's own by the date it has there
+// (at; none: behind them all): in front of the first of them, from the newest
+// on, that it is newer than (o), and so behind the one before that (u). It is
+// newer than those that are older there (over) and older than those newer there
+// (under), whatever they are dated here; for the others their date here says.
+// So an old CV never passes for their newest, nor does one stay it that is
+// older than this. Its id is made from its date too, as which is the newest is
+// asked by either: a minute after o, as the ids were made as each was added, a
+// little after their created_at; a second before u, or half way when that is
+// nearer. Those in the Bin, and files that are not their own CVs, do not count.
+// One brought in with others stays behind the one added just before it (behind)
+// whatever their dates: that one is more surely their CV (a certificate is not).
 func (q *Queries) PlaceArchivedDocument(ctx context.Context, arg PlaceArchivedDocumentParams) (PlaceArchivedDocumentRow, error) {
 	row := q.db.QueryRow(ctx, placeArchivedDocument,
 		arg.At,
-		arg.CandidateID,
-		arg.Over,
-		arg.Under,
 		arg.Behind,
+		arg.Under,
+		arg.Over,
+		arg.CandidateID,
 	)
 	var i PlaceArchivedDocumentRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
@@ -2079,6 +2128,18 @@ UPDATE document SET read_free = false WHERE id = $1
 func (q *Queries) ReadWithAI(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, readWithAI, id)
 	return err
+}
+
+const readingSavedAt = `-- name: ReadingSavedAt :one
+SELECT (CASE WHEN updated_at = now() THEN updated_at ELSE first_read_at END)::timestamptz AS at FROM document_reading WHERE document_id = $1
+`
+
+// When a CV was read: now, for a reading this transaction saved, or the first time.
+func (q *Queries) ReadingSavedAt(ctx context.Context, documentID string) (time.Time, error) {
+	row := q.db.QueryRow(ctx, readingSavedAt, documentID)
+	var at time.Time
+	err := row.Scan(&at)
+	return at, err
 }
 
 const readingStuck = `-- name: ReadingStuck :many
@@ -2655,6 +2716,21 @@ func (q *Queries) SetMainDocument(ctx context.Context, id string) (Document, err
 		&i.ReadFree,
 	)
 	return i, err
+}
+
+const setReadingMissed = `-- name: SetReadingMissed :exec
+UPDATE document_reading SET missed = $1 WHERE document_id = $2 AND missed <> $1
+`
+
+type SetReadingMissedParams struct {
+	Missed     bool
+	DocumentID string
+}
+
+// Read while its candidate was in the Bin (00372), or not (any more).
+func (q *Queries) SetReadingMissed(ctx context.Context, arg SetReadingMissedParams) error {
+	_, err := q.db.Exec(ctx, setReadingMissed, arg.Missed, arg.DocumentID)
+	return err
 }
 
 const tagDocumentSource = `-- name: TagDocumentSource :one

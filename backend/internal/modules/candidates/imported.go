@@ -6,6 +6,7 @@ package candidates
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -19,6 +20,7 @@ type FromCV struct {
 	FirstName, LastName string
 	Profile             Profile // the other fields; FirstName and LastName unused
 	History             History
+	ReadAt              time.Time // when it was read: a history a person changed since stays (UpdateFromCV)
 }
 
 // PlaceholderName is a candidate's first name while their CV is read: the
