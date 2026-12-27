@@ -21,13 +21,13 @@ number is not the top one here.
 
 ## 1.279.0
 
-- Old candidates for new jobs: a job's Possible candidates has a tab Worth a call again, with people you already know (JobAdder's too) who fit it, are 2 years or more in the same role or marked Looking out, and nobody was in touch with for 6 months. It uses no AI allowance.
-- For the jobs you own, they come up on your Today list and from Bola, a few at a time. Or ask Bola: "who is worth a call again for" and the job's title. Each row says when their CV is from: ask for a new one if it is old.
-
-## 1.279.0
-
 - Bola has a new look: light pulses inside the ball, and a trail to match follows it. Pick yours in Settings › Bola: Northern lights (the one you start with), Silk light, Liquid colour, Pearl, or Classic, the ball from before. Only yours changes, never a colleague's.
 - The one you pick flies once round the page to show its trail. To see it again, throw the ball, or ask Bola “how do I…”.
+
+## 1.278.0
+
+- Old candidates for new jobs: a job's Possible candidates has a tab Worth a call again, with people you already know (JobAdder's too) who fit it, are 2 years or more in the same role or marked Looking out, and nobody was in touch with for 6 months. It uses no AI allowance.
+- For the jobs you own, they come up on your Today list and from Bola, a few at a time. Or ask Bola: "who is worth a call again for" and the job's title. Each row says when their CV is from: ask for a new one if it is old.
 
 ## 1.277.0
 
