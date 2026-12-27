@@ -78,3 +78,25 @@ func TestReports(t *testing.T) {
 	assert.Equal(t, []string{"from"}, fieldNames(t, res.Error()))
 	assert.Empty(t, a.report(testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token, "").Sources, "another company sees nothing")
 }
+
+// Every application of the period counts, not the first 20,000: an agency's
+// years come over from JobAdder at once (1.286.0). Reports opened before that
+// left PostgreSQL a plan for a nearly empty table on this one connection:
+// gone on with, it would never end.
+func TestReportsCountEveryApplication(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, map[string]string{"HP_DATABASE_URL": testutil.Current.AppURL + "&pool_max_conns=1&statement_timeout=60000"})
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter]
+	company := a.createCompany(recruiter.Token, map[string]any{"name": "Contoh Berhad"})
+	job := a.createJob(recruiter.Token, map[string]any{"companyId": company.Id, "title": "Accountant"})
+	for range 8 {
+		require.Zero(t, a.report(recruiter.Token, "").Funnel[0].Reached)
+	}
+	_, err := testutil.Current.Admin.Exec(t.Context(), `
+		WITH c AS (INSERT INTO candidate (tenant_id, first_name, created_by) SELECT $1, 'Person ' || g, $2 FROM generate_series(1, 20050) g RETURNING id),
+		     a AS (INSERT INTO application (tenant_id, job_order_id, candidate_id, stage, created_by) SELECT $1, $3, id, 'applied', $2 FROM c RETURNING id)
+		INSERT INTO application_stage_change (tenant_id, application_id, to_stage, changed_by) SELECT $1, id, s, $2 FROM a, unnest(ARRAY['applied', 'placed']) s`, tenant.ID, recruiter.ID, job.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 20050, a.report(recruiter.Token, "").Funnel[0].Reached)
+}

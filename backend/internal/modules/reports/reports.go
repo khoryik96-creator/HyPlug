@@ -165,7 +165,8 @@ type ActivitySources interface {
 type ForecastSources interface {
 	AtStages(ctx context.Context, tx pgx.Tx, stages []string) ([]OpenApplication, error)
 	ToInvoice(ctx context.Context, tx pgx.Tx) ([]Uninvoiced, error)
-	// WithPlacement reports which of some applications have a placement.
+	// WithPlacement reports which of some applications have a placement,
+	// recorded here or in JobAdder.
 	WithPlacement(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]bool, error)
 	Jobs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]FeeJob, error)
 	Terms(ctx context.Context, tx pgx.Tx, companyID string) (Terms, error)

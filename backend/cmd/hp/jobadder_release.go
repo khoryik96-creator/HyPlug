@@ -5,7 +5,8 @@ package main
 // Makes live what hp jobadder-import -archive-only held in the company's
 // JobAdder archive: its companies and contacts found in HyPlug by the
 // duplicate rules' exact keys or made, then its jobs and placements, and
-// its invoices put on their jobs, through the same import functions and
+// its invoices put on their jobs, and the people brought into HyPlug on the
+// jobs they were on, through the same import functions and
 // rules as a plain run (each found or made once, HyPlug's Bin respected,
 // nothing fires). The hold then ends: later runs make records live again.
 // -dry-run prints what is held and what the release would do, and writes
@@ -79,6 +80,8 @@ func printJobAdderReleased(w io.Writer, dry, triage bool, r jobadder.Released) {
 	}
 	_, _ = fmt.Fprintf(w, "placements        %d added, %d with no job, %d with no start date (archive only)\n", pl.Added, pl.NoJob, pl.NoStartDate)
 	_, _ = fmt.Fprintf(w, "invoices          %d put on their jobs\n", c.Invoices.Updated)
+	_, _ = fmt.Fprintf(w, "job applications\n")
+	printJobAdderPut(w, c.Applications)
 	if n := co.InBin + ct.InBin + j.InBin + pl.InBin; n > 0 {
 		_, _ = fmt.Fprintf(w, "in HyPlug's Bin   %d companies, %d contacts (or their company is), %d jobs, %d placements whose company or contact is\n",
 			co.InBin, ct.InBin, j.InBin, pl.InBin)

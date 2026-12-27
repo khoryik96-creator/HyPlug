@@ -14,6 +14,10 @@
 .archive-note-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.35rem 0 0; }
 .archive-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.3rem 0; }
 .archive-files { list-style: none; margin: 0; padding: 0; }
+.archive-applications { list-style: none; margin: 0; padding: 0; }
+.archive-applications li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.archive-applications li:first-child { border-top: none; }
+.archive-applications li > .muted { flex-basis: 100%; }
 .archive-record { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f5f9; padding: 0.75rem; max-height: 24rem; overflow: auto; font-size: 0.8rem; }
 @media (max-width: 640px) {
   .archive-fields { grid-template-columns: 1fr; gap: 0.1rem; }

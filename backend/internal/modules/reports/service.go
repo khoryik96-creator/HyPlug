@@ -32,6 +32,18 @@ type Report struct {
 	FeesHidden     bool
 }
 
+// read runs fn in a transaction scoped to p, for what a report reads: whole
+// tables at a time, so planned for their size now (an import may just have
+// filled them).
+func (s *Service) read(ctx context.Context, p authz.Principal, fn func(pgx.Tx) error) error {
+	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		if err := database.PlanAfresh(ctx, tx); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+}
+
 // Report works out the reports for the days from..to (the last 90 days by
 // default), in the company's time zone.
 func (s *Service) Report(ctx context.Context, p authz.Principal, from, to *time.Time) (Report, error) {
@@ -46,7 +58,7 @@ func (s *Service) Report(ctx context.Context, p authz.Principal, from, to *time.
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
 	out := Report{From: first, To: last, FeesHidden: !p.Can(api.PermissionPlacementsFeesRead)}
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		apps, err := s.applications(ctx, tx, start, end)
 		if err != nil {
 			return err

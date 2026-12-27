@@ -5,6 +5,7 @@ package pipeline
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,14 +24,23 @@ type MovedBy struct {
 // transaction.
 func (m *Module) MovesTo(ctx context.Context, tx pgx.Tx, stage string, from, to time.Time, by []string) ([]MovedBy, error) {
 	rows, err := store.New(tx).MovesToStageBetween(ctx, store.MovesToStageBetweenParams{Stage: stage, FromTime: from, ToTime: to, UserIds: nonNil(by)})
-	if err == nil && len(rows) >= MaxReportMoves {
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) >= MaxReportMoves {
 		return nil, ErrTooManyMoves
 	}
-	out := make([]MovedBy, len(rows))
-	for i, r := range rows {
-		out[i] = MovedBy{By: r.ChangedBy, CandidateID: r.CandidateID, ApplicationID: r.ApplicationID, JobID: r.JobID, At: r.ChangedAt}
+	apps, err := applicationsNow(ctx, tx, rows, func(r store.MovesToStageBetweenRow) string { return r.ApplicationID })
+	if err != nil {
+		return nil, err
 	}
-	return out, err
+	out := make([]MovedBy, 0, len(rows))
+	for _, r := range rows {
+		if a, ok := apps[r.ApplicationID]; ok {
+			out = append(out, MovedBy{By: r.ChangedBy, CandidateID: a.CandidateID, ApplicationID: a.ID, JobID: a.JobOrderID, At: r.ChangedAt})
+		}
+	}
+	return out, nil
 }
 
 // CategoryMove is a user moving an application into a stage of a category.
@@ -51,6 +61,10 @@ func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.T
 	if len(rows) >= MaxReportMoves {
 		return nil, ErrTooManyMoves
 	}
+	apps, err := applicationsNow(ctx, tx, rows, func(r store.MovesToCategoryBetweenRow) string { return r.ApplicationID })
+	if err != nil {
+		return nil, err
+	}
 	cats, _, err := categories(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -58,24 +72,34 @@ func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.T
 	history := historyOf(cats)
 	var out []CategoryMove
 	for _, r := range rows {
+		a, seen := apps[r.ApplicationID]
 		into := history.categoryOf(r.ToStage, r.ToCategory)
 		was := ""
 		if r.FromStage != nil {
 			was = history.categoryOf(*r.FromStage, r.FromCategory)
 		}
-		if into == "" || into == was {
+		if !seen || into == "" || into == was {
 			continue
 		}
-		out = append(out, CategoryMove{By: r.ChangedBy, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, JobID: r.JobID, Category: into, At: r.ChangedAt})
+		out = append(out, CategoryMove{By: r.ChangedBy, ApplicationID: a.ID, CandidateID: a.CandidateID, JobID: a.JobOrderID, Category: into, At: r.ChangedAt})
 	}
 	return out, nil
 }
 
 // AtStages returns the applications now at any of stages (at most 5,000),
 // with their job, candidate, category and version, in the caller's
-// transaction.
+// transaction. Those that stand as JobAdder had them only on open jobs, and
+// not once placed: old ones are done with, and a fee was invoiced there.
 func (m *Module) AtStages(ctx context.Context, tx pgx.Tx, stages []string) ([]Brief, error) {
-	rows, err := store.New(tx).ApplicationsAtStages(ctx, stages)
+	open, err := m.service.jobs.OpenJobs(ctx, tx, math.MaxInt32, nil)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(open))
+	for i, j := range open {
+		ids[i] = j.ID
+	}
+	rows, err := store.New(tx).ApplicationsAtStages(ctx, store.ApplicationsAtStagesParams{Stages: stages, OpenJobs: ids})
 	if err != nil {
 		return nil, err
 	}

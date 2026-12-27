@@ -5476,7 +5476,7 @@ export interface paths {
         };
         /**
          * An archive person as extracted from JobAdder (read-only)
-         * @description Their fields as JobAdder sent them; the fields that hold pay only with candidates.compensation:read (compensationRestricted says when they are left out); their notes with notes:read; their files with documents:read.
+         * @description Their fields as JobAdder sent them; the fields that hold pay only with candidates.compensation:read (compensationRestricted says when they are left out); their notes with notes:read; their files with documents:read; the jobs they were on with pipeline:read.
          */
         get: operations["getJobadderPerson"];
         put?: never;
@@ -8006,7 +8006,7 @@ export interface paths {
         };
         /**
          * Placements, newest start date first, with fee totals
-         * @description `money` is only included with placements.fees:read, and so are the fee totals. The list stops at 500 placements; the totals count every placement that matches.
+         * @description `money` is only included with placements.fees:read, and so are the fee totals. The list stops at 500 placements; the totals count every placement that matches. An application with none of its own gives the one JobAdder had of that candidate on that job, if it came over (importedFrom); no other is recorded for it.
          */
         get: operations["listPlacements"];
         put?: never;
@@ -15660,6 +15660,29 @@ export interface components {
             /** Format: date-time */
             importedAt: string;
         };
+        JobadderApplication: {
+            id: string;
+            jobadderId: string;
+            jobTitle: string | null;
+            /** @description The client, as JobAdder names it. */
+            company: string | null;
+            jobReference: string | null;
+            /** @description How far they got, in JobAdder's words. */
+            status: string | null;
+            /** @description Where it came from, as written. */
+            source: string | null;
+            /** Format: date-time */
+            addedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Last changed in JobAdder.
+             */
+            updatedAt: string | null;
+            /** @description The job in HyPlug, while it is live there. */
+            jobId: string | null;
+            /** @description They are on that job in HyPlug now. */
+            onJob: boolean;
+        };
         JobadderPerson: {
             id: components["schemas"]["JobadderPersonId"];
             jobadderId: string;
@@ -15683,6 +15706,10 @@ export interface components {
             files: components["schemas"]["JobadderFile"][];
             /** @description The user may not read files: none are given. */
             filesRestricted: boolean;
+            /** @description The jobs JobAdder had them on, the one added last first (1.286.0). */
+            applications: components["schemas"]["JobadderApplication"][];
+            /** @description The user may not read who is on which job: none are given. */
+            applicationsRestricted: boolean;
             /** @description The live candidate once brought into HyPlug. */
             candidateId: components["schemas"]["CandidateId"] | null;
             /** Format: date-time */
@@ -15900,6 +15927,8 @@ export interface components {
             filesLeft: number;
             /** @description Their other JobAdder records brought in with them (their notes and files too), as the same candidate. */
             alsoBrought: number;
+            /** @description The live jobs JobAdder had them on: they are on them now, as far as they got there. */
+            applications: number;
         };
         /** @enum {string} */
         JobadderCvField: "name" | "title" | "employer" | "location" | "email" | "phone";
@@ -18797,6 +18826,8 @@ export interface components {
              * @description When it entered its current stage.
              */
             stageChangedAt: string;
+            /** @description True while it stands as JobAdder had it: put on the job by the JobAdder import, and moved by no one in HyPlug since. No one waits on it here. Left out for every other. */
+            asInJobadder?: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

@@ -344,9 +344,11 @@ type Deps struct {
 	Jobs       Jobs
 	Placements Placements
 	Bin        Bin
-	Users      Users
-	Reader     CVReader
-	Cost       CVCost
+	// Applications puts people on jobs as JobAdder had them (import_applications.go).
+	Applications Applications
+	Users        Users
+	Reader       CVReader
+	Cost         CVCost
 	// Emails is the contacts module's email check (1.226.0: a migrated contact's health); nil: emails not checked.
 	Emails EmailChecks
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).

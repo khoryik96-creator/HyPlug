@@ -5,7 +5,8 @@ package jobadder
 // filled), with their notes as notes and their résumés as CVs, in one
 // transaction; the archive row then points at the candidate, and so do their
 // other JobAdder records (bring_group.go). What else HyPlug has a place for
-// comes along too: their work status, IT skills and salary (domain_extras.go).
+// comes along too: their work status, IT skills and salary (domain_extras.go),
+// and their applications to jobs that are live (import_applications.go).
 // Pay it cannot hold as written (one per week, say) stays on the
 // archive, as do files HyPlug does not take as CVs and files of their notes.
 // Nothing brought in fires an email, an automation, a reminder
@@ -13,6 +14,7 @@ package jobadder
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,11 +30,32 @@ type Outcome struct {
 	NotesAdded, FilesAdded, FilesLeft int
 	ResumesLeft                       int // of FilesLeft, their résumés
 	AlsoBrought                       int // their other JobAdder records, brought in with them
+	Applications                      int // the live jobs JobAdder had them on: they are on them now
 }
 
 // Bring brings an archive person into HyPlug.
 func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outcome, error) {
-	return s.bring(ctx, p, id, bringing{})
+	return s.bringAgain(ctx, p, id, bringing{})
+}
+
+// bringAgain is bring, tried again when another change at the same moment
+// was in its way (two people brought onto the same new jobs, say).
+func (s *Service) bringAgain(ctx context.Context, p authz.Principal, id string, how bringing) (out Outcome, err error) {
+	err = tryAgain(ctx, func() error {
+		out, err = s.bring(ctx, p, id, how)
+		return err
+	})
+	return out, err
+}
+
+// tryAgain runs do, at most three times while others were at work on the same.
+func tryAgain(ctx context.Context, do func() error) error {
+	err := do()
+	for try := 1; try < 3 && err != nil && troubleOf(err) == troubleAgain && ctx.Err() == nil; try++ {
+		time.Sleep(time.Duration(try) * 100 * time.Millisecond)
+		err = do()
+	}
+	return err
 }
 
 // bringing is how someone is brought in when one press brings in many: done
@@ -76,6 +99,12 @@ func (s *Service) bring(ctx context.Context, p authz.Principal, id string, how b
 			return err
 		}
 		if err := s.setBrought(ctx, tx, p, records, &out); err != nil {
+			return err
+		}
+		if err := database.AsSystem(ctx, tx, p.TenantID, func() (err error) { // on their jobs, whatever p may see of those
+			out.Applications, err = s.putApplications(ctx, tx, out.CandidateID)
+			return err
+		}); err != nil {
 			return err
 		}
 		if how.done != nil {

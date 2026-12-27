@@ -110,10 +110,13 @@ var routes = map[string]bool{
 	routeCompanyFiles: true, routeCompanyFile: true,
 	routeJob: true, routeJobs: true, routeCompanyJobs: true, routeContactJobs: true, routePlacement: true, routePlacements: true,
 	routeJobPlacements: true, routePersonPlacements: true, routeCompanyPlaces: true, routeJobInvoices: true, routeJobInvoice: true,
+	routeApplication: true, routeApplications: true, routePersonApplications: true, routeJobApplications: true,
+	routePersonApplications + activeOnly: true, routeJobApplications + activeOnly: true,
 }
 
 // entities are the records the archive reads.
-var entities = map[string]bool{"candidates": true, "notes": true, "companies": true, "contacts": true, "jobs": true, "placements": true}
+var entities = map[string]bool{"candidates": true, "notes": true, "companies": true, "contacts": true, "jobs": true, "placements": true,
+	"applications": true}
 
 // load copies the manifest's indexes into the staging tables: the tasks of
 // the routes read, every fetch (a blob's request), the records of the

@@ -54,6 +54,7 @@ func printJobAdderCleared(w io.Writer, dry bool, c jobadder.Cleared) {
 	_, _ = fmt.Fprintf(w, "people            %d never brought into HyPlug, with %d notes about no one kept and %d files\n", c.People, c.Notes, c.Files)
 	_, _ = fmt.Fprintf(w, "records           %d companies, %d contacts, %d jobs, %d placements not made live\n", c.Companies, c.Contacts, c.Jobs, c.Placements)
 	_, _ = fmt.Fprintf(w, "invoices          %d on no job\n", c.Invoices)
+	_, _ = fmt.Fprintf(w, "job applications  %d of the people removed\n", c.Applications)
 	_, _ = fmt.Fprintf(w, "import runs       %d nothing kept comes from any more\n", c.Runs)
 	if c.FilesNotRemoved > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d stored files could not be removed from the file store (named above; only space)\n", c.FilesNotRemoved)

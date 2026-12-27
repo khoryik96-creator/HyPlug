@@ -95,7 +95,9 @@ func (q *Queries) ClearJobadderPeople(ctx context.Context, personIds []string) (
 }
 
 const clearJobadderRecords = `-- name: ClearJobadderRecords :many
-WITH gone AS (DELETE FROM jobadder_record WHERE target_id IS NULL RETURNING entity)
+WITH gone AS (DELETE FROM jobadder_record r WHERE r.target_id IS NULL
+  AND (r.entity <> 'applications' OR NOT EXISTS (SELECT 1 FROM jobadder_person p WHERE p.jobadder_id = r.person_ref))
+  RETURNING r.entity)
 SELECT entity, count(*)::int AS removed FROM gone GROUP BY entity
 `
 
@@ -105,7 +107,8 @@ type ClearJobadderRecordsRow struct {
 }
 
 // Companies, contacts, jobs and placements not made live (held, in
-// HyPlug's Bin, with no company, job or start date).
+// HyPlug's Bin, with no company, job or start date), and the applications
+// of those cleared before them (of someone brought in they stay, on their page).
 func (q *Queries) ClearJobadderRecords(ctx context.Context) ([]ClearJobadderRecordsRow, error) {
 	rows, err := q.db.Query(ctx, clearJobadderRecords)
 	if err != nil {

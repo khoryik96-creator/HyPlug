@@ -43,6 +43,7 @@ type Application struct {
 	ReasonNote     *string
 	Channel        *string // where the application came from; nil when a recruiter added it
 	StageChangedAt time.Time
+	AsInJobAdder   *bool // true while it stands as JobAdder had it (moved by no one here); nil for any other
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }

@@ -205,6 +205,10 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 	if err := im.linkInvoices(ctx); err != nil {
 		return err
 	}
+	im.say("Putting people in HyPlug on the jobs made live, as they were in JobAdder…")
+	if err := im.putApplications(ctx); err != nil {
+		return err
+	}
 	summary := im.summary()
 	raw, err := json.Marshal(summary)
 	if err != nil {

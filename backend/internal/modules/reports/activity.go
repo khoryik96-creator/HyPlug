@@ -15,7 +15,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/reports/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // ActivityRow is a user's activity, with their target (nil when none).
@@ -52,7 +51,7 @@ func (s *Service) Activity(ctx context.Context, p authz.Principal, period string
 		return ActivityReport{}, err
 	}
 	var out ActivityReport
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		out, err = s.activityIn(ctx, tx, p, first, last)
 		if err != nil {
@@ -287,7 +286,7 @@ type Settings struct {
 // Settings returns the targets and weights.
 func (s *Service) Settings(ctx context.Context, p authz.Principal) (Settings, error) {
 	var out Settings
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		if out.Targets, err = s.currentTargets(ctx, tx); err != nil {
 			return err
@@ -301,7 +300,7 @@ func (s *Service) Settings(ctx context.Context, p authz.Principal) (Settings, er
 // SaveSettings replaces the targets, and sets the weights given (stages left
 // out keep theirs).
 func (s *Service) SaveSettings(ctx context.Context, p authz.Principal, in Settings) (Settings, error) {
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		members, err := s.deps.Activity.Members(ctx, tx)
 		if err != nil {
 			return err

@@ -88,6 +88,12 @@ describe("where they are now", () => {
     expect(screen.queryByRole("button", { name: /more/ }), "two jobs: no more").toBeNull();
   });
 
+  it("keeps them plain while they stand as JobAdder had them: no one waits here (1.286.0)", async () => {
+    reads({ apps: [{ ...app(1, "interview", 250), asInJobadder: true }] });
+    renderWithClient(<WhereNow candidate={candidate} permissions={ALL} onMore={() => {}} now={NOW} />);
+    expect((await screen.findByText("250 days")).className).toBe("now-days");
+  });
+
   it("gives the next interview booked, not a past or cancelled one", async () => {
     const soon = ahead(2);
     reads({ apps: [app(1, "interview", 3)], interviews: { appl_1: [interview("appl_1", ago(1)), interview("appl_1", ahead(1), "cancelled"),

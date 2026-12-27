@@ -306,7 +306,64 @@ through each module's own import function in the batch's transaction:
   appear only in this output, never in a log or the audit trail.
 
 Recruiters are not matched to HyPlug users yet (imported placements credit no
-one); applications and the reconciliation report below are not built.
+one); the reconciliation report below is not built.
+
+## Implemented: job applications (1.286.0)
+
+Who was on which job in JobAdder, and how far they got
+(`import_applications.go`, `domain_applications.go`; the pipeline module's
+`imported.go` puts them on). Each application is kept as extracted in
+`jobadder_record` (entity `applications`) for everyone the archive has, also
+while the rest is held, and their JobAdder page lists them all in JobAdder's
+words (**Jobs they were on**, `pipeline:read`).
+
+- **On its job.** It becomes a HyPlug application once its person is in HyPlug
+  and its job is live, whichever comes last: as they are brought in (one,
+  many or everyone), at the end of the release that makes the job live, or at
+  the end of an import for people in HyPlug already. Each person is a
+  transaction of their own; one that fails, or is in the Bin, gets theirs with
+  the next import. `target_id` is the application it became, and it is made
+  once: someone taken off the job here is not put back. Someone on that job
+  here already stays as they are; of two applications there to one job, the
+  one that moved last says how far they got. One on no job there (only on a
+  job ad) stays on their page.
+- **Steps.** The owner's mapping: Applied and Sourced are Applied; A
+  Possibility, Left message to call and Internal Interview are Screening;
+  Resume Submitted is Submitted; Client Interview 1, Client Interview 2/3/4,
+  Final Interview and Reference Checking are Interview; Offered is Offer;
+  Placed PERM and Placed CONTRACT are Placed. A job that follows the
+  company's default stages, with no one on it yet, gets these thirteen as its
+  own, copied from a stage template named **JobAdder** (made with the first
+  one, not the default; a company's own template of that name is used as it
+  is). On a job with stages of its own, they are at the stage of the same
+  name, else at that kind's first.
+- **Ended.** Withdrew application is Withdrawn, and To Be Rejected, Offer
+  Rejected and every Unsuccessful is Rejected, with JobAdder's name of it as
+  the reason's note. A status named otherwise goes by its words, else by what
+  JobAdder says of it (rejected, its workflow stage, active or not).
+- **Dates.** Added when it was made in JobAdder and at its step since it last
+  changed there, both in the history too, done by no one here. Where it came
+  from (LinkedIn, JobStreet, a referral) is kept for those who applied; one a
+  recruiter added has none.
+- **As in JobAdder, until someone here moves it** (`application.as_in_jobadder`).
+  A later import moves it on as JobAdder has since, unless it has been moved
+  here, or has an interview, an offer, a placement or a client link. One in
+  HyPlug's Bin just then moves with the next import after it is restored, and
+  of two merged candidates on one job, the place kept moves on as either has
+  there. Until
+  then it is history: it is on the board and in the counts per stage, but no
+  reminder, Today list or "waiting too long" names it (its days in the stage
+  stay plain, never amber or red), a CV read does not
+  have the AI score it, and the revenue forecast counts it only on an open
+  job and not once placed.
+- **Nothing fires.** The importer audits as `jobadder.applications_imported`
+  and `jobadder.applications_put` (ids only); no webhook, automation, email or
+  paid AI starts.
+- **Placements.** An imported placement is shown as that person's on that job
+  (`GET /v1/placements?applicationId=`), and no second one can be recorded
+  while it stands: its fee is counted already.
+- Deleted for good in HyPlug, their applications go from the archive with
+  them; `hp jobadder-clear` removes those of the people it removes.
 
 ## Implemented: holding, the archive list, bringing many in and clearing (1.205.0)
 
@@ -352,8 +409,8 @@ one); applications and the reconciliation report below are not built.
   what would go; with `-yes` it removes, in one transaction, the archive
   records never brought in or made live: people not brought in and not on an
   imported placement, their notes and stored files, held or left-out
-  companies, contacts, jobs and placements, invoices on no job and runs no
-  longer used. Live records and the archive rows linked to them are never
+  companies, contacts, jobs and placements, their job applications, invoices
+  on no job and runs no longer used. Live records and the archive rows linked to them are never
   touched; the audit trail has the counts only.
 
 Not built: an owner setting hiding archive people from candidate searches
@@ -497,6 +554,7 @@ has a test with a counting fake provider or on the queued work itself,
 | Fit scores on the open jobs of a candidate joined | started by the CV read | never started by a CV that came with an import (`document.imported`), however often it is read or tagged after |
 | The new-CV check (200 pairs in 24 hours) | took the places of real new CVs | never queued for them, the same way |
 | Jobs made live (page, `hp jobadder-release`) or changed by a later import | each new open job's top 20 by the hourly match watch | noted as they read (`matching.NoteImported`), checked only once a person changes their text |
+| Job applications put on their jobs (1.286.0) | | none: a score is started by a person, or once someone moves them here |
 | Companies, contacts, placements, notes made live or brought in | none | none (no industry pick, no call summary is queued) |
 | Read again: a CV read by older rules, when its details are opened | the AI | the free rules (`automatic`); a person pressing Read again has that one CV read with the AI, and nothing else paid starts from it |
 | Tagging an imported CV Formatted, or back as theirs | fit scores and the new-CV check | none, also when tagging another makes the imported one their newest |

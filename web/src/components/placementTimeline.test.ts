@@ -64,6 +64,15 @@ describe("invoiceBadge", () => {
   });
 });
 
+describe("a placement from JobAdder", () => {
+  it("has nothing due here", () => {
+    const there = { ...base, importedFrom: "jobadder" as const, startDate: "2022-05-02", guaranteeEndsOn: "2022-07-31",
+      endDate: null, invoicing: { ...base.invoicing, sendsAt: null } };
+    expect(billingTimeline(there, "2027-01-01").map((e) => [e.label, e.state])).toEqual([["Starts", "done"], ["Guarantee ends", "done"]]);
+    expect(invoiceBadge(there, "2027-01-01").label).toBe("Invoiced in JobAdder");
+  });
+});
+
 describe("figures", () => {
   it("says how the fee was worked out and how long the placement runs", () => {
     const money = base.money as Schemas["PlacementMoney"];

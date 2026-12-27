@@ -5,9 +5,9 @@ package jobadder
 // HyPlug goes: the people never brought in (and not deleted for good in
 // HyPlug, nor named by a placement made live), their notes about no one
 // kept, their files and their notes' files (removed from the file store
-// too, once the removal has committed), the companies, contacts, jobs and
-// placements not made live (held, in HyPlug's Bin, of no company, job or
-// start date), the invoices on no job, and the runs nothing kept comes from
+// too, once the removal has committed), their job applications, the
+// companies, contacts, jobs and placements not made live (held, in HyPlug's
+// Bin, of no company, job or start date), the invoices on no job, and the runs nothing kept comes from
 // any more. Nothing live is touched, nor any archive row linked to it. The
 // company's hold (-archive-only) stays as it is. Audited with counts only.
 
@@ -34,7 +34,7 @@ type ClearOptions struct {
 type Cleared struct {
 	People, Notes, Files                          int
 	Companies, Contacts, Jobs, Placements, Others int // jobadder_record rows (Others: none expected)
-	Invoices, Runs                                int
+	Invoices, Runs, Applications                  int
 	FilesNotRemoved                               int // stored files that could not be removed from the file store
 }
 
@@ -130,6 +130,8 @@ func (s *Service) clear(ctx context.Context, tx pgx.Tx, tenantID string, out *Cl
 			out.Jobs = int(r.Removed)
 		case "placements":
 			out.Placements = int(r.Removed)
+		case "applications":
+			out.Applications = int(r.Removed)
 		default:
 			out.Others += int(r.Removed)
 		}

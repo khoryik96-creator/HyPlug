@@ -96,9 +96,14 @@ type Invoicing struct {
 	TimeZone *time.Location
 }
 
+// JobCandidate is who an application puts on which job.
+type JobCandidate struct{ JobID, CandidateID string }
+
 // Applications reads applications and moves them to placed (pipeline module).
 type Applications interface {
 	Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
+	// On are the job and candidate alone of some applications, thousands at once.
+	On(ctx context.Context, tx pgx.Tx, ids []string) (map[string]JobCandidate, error)
 	// PlacedOfCompany returns the applications on a company's jobs that are
 	// or were ever placed (only they can have a placement: its billing).
 	PlacedOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error)

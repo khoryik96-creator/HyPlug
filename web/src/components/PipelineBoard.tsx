@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, type Application, type Permission, type Schemas } from "../api/client";
 import { completePipelineStage, usePipelinePages } from "./pipelinePages";
 import { applicationsKey } from "../api/keys";
-import { CLOSE_REASON, OPEN_STAGES, STAGE } from "../labels";
+import { closedWhy, OPEN_STAGES, STAGE } from "../labels";
 import { BoardIcon, CloseIcon, FileIcon, IconButton, LinkIcon, MailIcon, StepsIcon } from "./ActionIcons";
 import { MoveChosen, MoveMenu } from "./ApplicationCard";
 import { ClientEmail } from "./clientEmail/ClientEmail";
@@ -304,7 +304,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
               <li key={a.id}>
                 <a href={`#/candidates/${a.candidateId}`}>{a.candidateName}</a>{" "}
                 <span className={`badge ${a.stage}`}>{STAGE[a.stage]}</span>{" "}
-                <span className="muted">{a.reason ? CLOSE_REASON[a.reason] : ""}{a.reasonNote ? `: ${a.reasonNote}` : ""}</span>{" "}
+                <span className="muted">{closedWhy(a)}</span>{" "}
                 {canUpdate && <MoveMenu app={a} busy={move.isPending} onMove={requestMove} columns={columns} />}
               </li>
             ))}

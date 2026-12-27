@@ -14,7 +14,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // MaxPerformanceDays is the longest range a performance report covers.
@@ -56,7 +55,7 @@ func (s *Service) Performance(ctx context.Context, p authz.Principal, grain stri
 	out.Users, out.Team, counts = perfPeople(p, users)
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		f, err := s.perfFacts(ctx, tx, first, last, out.Users, out.FeesHidden)
 		if err != nil {
 			return err

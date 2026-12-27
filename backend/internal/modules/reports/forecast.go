@@ -17,7 +17,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/reports/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // At most this many lines and gaps are listed (all are added up).
@@ -46,7 +45,7 @@ func (s *Service) Forecast(ctx context.Context, p authz.Principal) (Forecast, er
 		return Forecast{}, apperr.New(api.ErrorCodeFORBIDDEN, "The revenue forecast needs permission to see fees.")
 	}
 	var out Forecast
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		all, weights, err := s.forecastLines(ctx, tx, s.today())
 		if err != nil {
 			return err

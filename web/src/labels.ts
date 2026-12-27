@@ -187,6 +187,12 @@ export const CLOSE_REASON: Record<Schemas["CloseReason"], string> = {
   other: "Other",
 };
 
+/** Why an application closed, in words: the reason and its note ("" for none given). "Other" with a note is what the note says. */
+export function closedWhy(a: { reason: Schemas["CloseReason"] | null; reasonNote: string | null }): string {
+  if (!a.reason || (a.reason === "other" && a.reasonNote)) return a.reasonNote ?? "";
+  return a.reasonNote ? `${CLOSE_REASON[a.reason]}: ${a.reasonNote}` : CLOSE_REASON[a.reason];
+}
+
 export const NOTE_KIND: Record<Schemas["NoteKind"], string> = {
   general: "Note",
   screening: "Screening",

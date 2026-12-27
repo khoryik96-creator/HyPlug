@@ -22,16 +22,8 @@ How to write an entry (newest at the top, one per task):
 
 ### The three lists' new look (Candidates, Contacts, Companies)
 - Who: Claude (account A), "relaxed-hopper"
-- Branch: claude/list-tables
+- Branch: claude/list-views
 - Touches: `web/src/pages/CandidateList.tsx`, `web/src/pages/candidates/`, `web/src/pages/ContactList.tsx`, `CompanyList.tsx`, `web/src/components/list/`, `candidateColumns.tsx`, `listColumns.tsx`, `ContactTable.tsx`; the list endpoints of candidates, contacts and companies; a new module for saved views (one migration)
 - Started: 2026-12-27    Last update: 2026-12-27
 - State: in progress
-- Next: part 1 (Candidates with the CV beside the list, 1.285.0, and Bola's default look, 1.285.1) is in pull request 274 from claude/candidate-cv-view and merges once green. Then part 2: the table's look on all three lists, last contact, company facts and saved views; part 3: Contacts and Companies with their details beside the list. Each: code review, fixes, merge once green
-
-### JobAdder's job applications come over
-- Who: Claude (account A), "JobAdder migration"
-- Branch: claude/jobadder-applications
-- Touches: jobadder module (new domain_applications.go, import_applications.go; import.go, bring*.go), pipeline module (new imported.go), the reports that count applications, a migration on `application`, `web/src/pages/JobAdderImport.tsx`
-- Started: 2026-12-27    Last update: 2026-12-27
-- State: in progress
-- Next: who was on which job and how far in JobAdder, onto HyPlug's job boards: its 13 active steps under their own names, its 7 ended ones as rejected or withdrawn with JobAdder's wording as the reason
+- Next: part 1 (the CV beside the list, 1.285.0) is merged; part 2a (the table look, last contact, company facts, 1.286.0) is pull request 275 from claude/list-tables and merges once green. Then part 2b: ready-made views with their counts and saved views (a new module, one migration); part 3: Contacts and Companies with their details beside the list. Each: code review, fixes, merge once green

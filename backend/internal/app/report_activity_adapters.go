@@ -180,7 +180,7 @@ func (a reportForecast) ToInvoice(ctx context.Context, tx pgx.Tx) ([]reports.Uni
 }
 
 func (a reportForecast) WithPlacement(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]bool, error) {
-	return a.placements.OnApplications(ctx, tx, applicationIDs)
+	return a.placements.Recorded(ctx, tx, applicationIDs)
 }
 
 func (a reportForecast) Jobs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]reports.FeeJob, error) {

@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import type { Application, Permission, Schemas } from "../api/client";
-import { CLOSE_REASON } from "../labels";
+import { closedWhy } from "../labels";
 import { IconButton, MailIcon } from "./ActionIcons";
 import { MoveMenu, timeInStage } from "./ApplicationCard";
 import { ApplicationPlacement, usePlacementOnce } from "./ApplicationPlacement";
@@ -45,7 +45,7 @@ export function CandidateJobCard({ app: a, columns, cats, candidateName, canUpda
         <div className="part-place" ref={setFitAt} />
         <div className="app-card-stage">
           <span className={`badge ${a.stage}`}>{stageLabel(a, columns, cats)}</span>
-          <span className="muted small">{a.reason ? CLOSE_REASON[a.reason] : `${timeInStage(a)} in this stage`}</span>
+          <span className="muted small">{closedWhy(a) || `${timeInStage(a)} in this stage`}</span>
         </div>
         <div className="app-card-actions">
           {canUpdate && <MoveMenu app={a} busy={moving} onMove={onMove} columns={columns} />}

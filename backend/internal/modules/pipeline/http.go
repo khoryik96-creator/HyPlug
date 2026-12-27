@@ -91,7 +91,7 @@ func toAPI(v View) api.Application {
 		CandidateAvailability: c.OrNull(c.Convert[api.CandidateAvailability](v.CandidateAvailability)),
 		Stage:                 api.Stage(v.Stage), Step: c.OrNull(v.Step), Category: c.OrNull(v.Category), Reason: c.OrNull(c.Convert[api.CloseReason](v.Reason)), ReasonNote: c.OrNull(v.ReasonNote),
 		Channel:        c.OrNull(c.Convert[api.ApplicationChannel](v.Channel)),
-		StageChangedAt: v.StageChangedAt, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+		StageChangedAt: v.StageChangedAt, AsInJobadder: v.AsInJobAdder, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
 	}
 }
 

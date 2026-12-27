@@ -93,6 +93,15 @@ type placementApplications struct {
 	companies *companies.Module
 }
 
+func (a placementApplications) On(ctx context.Context, tx pgx.Tx, ids []string) (map[string]placements.JobCandidate, error) {
+	links, err := a.pipeline.Links(ctx, tx, ids)
+	out := make(map[string]placements.JobCandidate, len(links))
+	for id, l := range links {
+		out[id] = placements.JobCandidate{JobID: l.JobID, CandidateID: l.CandidateID}
+	}
+	return out, err
+}
+
 func (a placementApplications) PlacedOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error) {
 	jobIDs, err := a.jobs.IDsOfCompany(ctx, tx, companyID)
 	if err != nil {
