@@ -4,13 +4,15 @@ package jobadder
 // besides who they are (ReadPerson): the drop-downs the agency added to its
 // JobAdder (IT Skills, Residential Status, Currency) and what they earn and
 // ask for. JobAdder gives a salary without its currency, and HyPlug holds one
-// only with it: the Currency drop-down is what makes a salary whole. Nothing is
-// guessed: what HyPlug cannot hold as written stays on their JobAdder page.
+// only with it: it is the Currency drop-down's or, when that was left empty (it
+// mostly was), that of where they live (homeCurrency, the agency's own rule).
+// What HyPlug still cannot hold as written stays on their JobAdder page.
 
 import (
 	"encoding/json"
 	"math/big"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -67,7 +69,10 @@ func ReadExtras(record, whole []byte) Extras {
 		return f
 	}
 	cur := ""
-	if is := choices(o, labelCurrency); len(is) == 1 {
+	switch is := choices(o, labelCurrency); len(is) {
+	case 0:
+		cur = homeCurrency(object(o["address"]))
+	case 1:
 		cur = currencyCode(is[0])
 	}
 	employment := object(object(whole)["employment"])
@@ -122,6 +127,27 @@ func currencyCode(choice string) string {
 		return m[1]
 	}
 	return ""
+}
+
+// homeCurrency is what a salary with no currency in JobAdder is in, by their
+// address, as the agency decided: ringgit for someone in Malaysia or with no
+// country, Singapore dollars for someone in Singapore (its name as the city
+// says so too). "" for any other country: that salary is not taken over.
+func homeCurrency(addr map[string]json.RawMessage) string {
+	if code := countryOf(addr); code != nil {
+		return map[string]string{"MY": "MYR", "SG": "SGD"}[*code]
+	}
+	for _, k := range []string{"countryCode", "country"} {
+		if named(addr, k) != nil { // one HyPlug does not know
+			return ""
+		}
+	}
+	for _, k := range []string{"city", "state"} {
+		if s := named(addr, k); s != nil && slices.Contains(words(*s), "singapore") {
+			return "SGD"
+		}
+	}
+	return "MYR"
 }
 
 // measure is a salary's currency (its own, else cur) and period; false when

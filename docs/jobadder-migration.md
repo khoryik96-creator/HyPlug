@@ -131,9 +131,13 @@ and Currency goes with the salary, as JobAdder's own salary fields
 (`employment.current.salary` and `employment.ideal.salary`: `rate`, `rateLow`,
 `rateHigh`, `ratePer`) have none and HyPlug holds no amount without one. Only
 what the profile lacks is filled, and a salary only when HyPlug has none of
-theirs, current or expected: one it has is newer. Nothing is worked out: a
-salary with no Currency, no period or one per week, or an amount with more than
-two decimals stays on the archive page, and so does a Currency with no salary.
+theirs, current or expected: one it has is newer. Hardly any salary there has
+its Currency chosen, so the agency decided what one without is in, by the
+person's address: MYR for Malaysia or no country, SGD for Singapore (also when
+only the city says so), and none for any other country. A Currency that is
+chosen always comes first. A salary with no currency by these, no period or one
+per week, or an amount with more than two decimals stays on the archive page,
+and so does a Currency with no salary.
 It is written as the system on behalf of whoever brings them in, so that their
 own right to see salaries does not decide what comes along; the audit log says
 that the salary changed, never the amount. Another of their JobAdder records

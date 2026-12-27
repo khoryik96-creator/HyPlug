@@ -49,7 +49,7 @@ func TestReadExtrasReadsASalaryWithItsCurrency(t *testing.T) {
 	assert.Nil(t, read(`"MYR"`, `null`, `{"rateLow":7000,"rateHigh":7000.00,"ratePer":"Month"}`).Expected.Max, "the same figure twice is one")
 
 	for _, c := range []struct{ why, cur, current, ideal string }{
-		{"no currency", `null`, `{"rate":8000,"ratePer":"Month"}`, `{"rateLow":9000,"ratePer":"Month"}`},
+		{"two currencies", `["MYR","SGD"]`, `{"rate":8000,"ratePer":"Month"}`, `{"rateLow":9000,"ratePer":"Month"}`},
 		{"a currency with no code", `"Ringgit"`, `{"rate":8000,"ratePer":"Month"}`, `{"rateLow":9000,"ratePer":"Month"}`},
 		{"no period", `"MYR"`, `{"rate":8000}`, `{"rateLow":9000}`},
 		{"a period HyPlug does not have", `"MYR"`, `{"rate":800,"ratePer":"Week"}`, `{"rateLow":900,"ratePer":"Week"}`},
@@ -60,4 +60,32 @@ func TestReadExtrasReadsASalaryWithItsCurrency(t *testing.T) {
 	} {
 		assert.Equal(t, Extras{}, read(c.cur, c.current, c.ideal), c.why)
 	}
+}
+
+// With no Currency chosen, a salary is in that of where they live: ringgit too
+// when no country is given; one from any other country is left out.
+func TestReadExtrasReadsASalaryWithNoCurrencyByWhereTheyLive(t *testing.T) {
+	for address, want := range map[string]string{
+		`{"country":"Malaysia","countryCode":"MY"}`: "MYR",
+		`{"country":"Malaysia"}`:                    "MYR",
+		`{"city":"Ipoh"}`:                           "MYR",
+		`{}`:                                        "MYR",
+		`null`:                                      "MYR",
+		`{"country":"Singapore","countryCode":"SG"}`: "SGD",
+		`{"country":"Singapore"}`:                    "SGD",
+		`{"city":"Singapore"}`:                       "SGD",
+		`{"city":"Singapore","country":"Malaysia"}`:  "MYR",
+		`{"country":"Thailand","countryCode":"TH"}`:  "",
+		`{"country":"Nowhere"}`:                      "",
+	} {
+		record := `{"address":` + address + `,"custom":[{"name":"Currency","value":null}],"employment":{"current":{"salary":{"rate":8000,"ratePer":"Month"}},"ideal":{"salary":{"rateLow":9000,"ratePer":"Month"}}}}`
+		got := ReadExtras([]byte(record), []byte(record))
+		if want == "" {
+			assert.Equal(t, Extras{}, got, address)
+			continue
+		}
+		assert.Equal(t, Extras{Current: &Salary{"8000", want, "month"}, Expected: &SalaryRange{Min: "9000", Currency: want, Period: "month"}}, got, address)
+	}
+	record := `{"address":{"countryCode":"SG"},"custom":[{"name":"Currency","value":"Malaysian Ringgit (MYR)"}],"employment":{"current":{"salary":{"rate":8000,"ratePer":"Month"}}}}`
+	assert.Equal(t, "MYR", ReadExtras([]byte(record), []byte(record)).Current.Currency, "the one JobAdder names comes first")
 }

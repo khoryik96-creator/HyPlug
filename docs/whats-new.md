@@ -21,8 +21,8 @@ number is not the top one here.
 
 ## 1.284.0
 
-- Bringing someone in from JobAdder now fills in their work authorization (from Residential Status), their IT skills, and their salary when JobAdder has its Currency. What the profile already has is never changed.
-- People you brought in before get theirs with the next JobAdder import. A salary with no Currency in JobAdder stays on their JobAdder page. Worth a look: open a few of them and check the work authorization.
+- Bringing someone in from JobAdder now fills in their work authorization (from Residential Status), their IT skills, and their salary. What the profile already has is never changed.
+- People you brought in before get theirs with the next JobAdder import. A salary with no Currency in JobAdder counts as RM (Malaysia, or no country) or S$ (Singapore); from other countries it stays on their JobAdder page. Check a few of them.
 
 ## 1.283.2
 

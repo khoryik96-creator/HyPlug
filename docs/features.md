@@ -534,9 +534,10 @@ Expat, no visa required: Spousal / RP-T, its pass kept as "other" with
 JobAdder's words as the note, as JobAdder does not say which; Expat, work visa
 required: Needs pass), **IT Skills** are added to theirs, and **Currency**
 makes the salary JobAdder has of them whole: current and expected salary come
-over with it when HyPlug has no salary of theirs at all. A salary with no
-Currency there, or that HyPlug cannot hold as written, stays on the archive
-page; nothing is guessed. Whoever brings them in need not see salaries (it is
+over with it when HyPlug has no salary of theirs at all. Where JobAdder has no
+Currency for it, it is in ringgit for someone in Malaysia or with no country
+and in Singapore dollars for someone in Singapore; from any other country, or
+when HyPlug cannot hold it as written, it stays on the archive page. Whoever brings them in need not see salaries (it is
 there for those who may). The archive page then says "Brought into
 HyPlug on …" with a link, and the candidate's history says who brought them
 in. Someone brought in before 1.284.0 gets these once, with the next import.

@@ -6,7 +6,7 @@ package jobadder
 // transaction; the archive row then points at the candidate, and so do their
 // other JobAdder records (bring_group.go). What else HyPlug has a place for
 // comes along too: their work status, IT skills and salary (domain_extras.go).
-// Pay it cannot hold as written (most often with no currency) stays on the
+// Pay it cannot hold as written (one per week, say) stays on the
 // archive, as do files HyPlug does not take as CVs and files of their notes.
 // Nothing brought in fires an email, an automation, a reminder
 // or an invoice: its dates are only written into the notes' text.

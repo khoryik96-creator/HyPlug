@@ -59,6 +59,22 @@ func TestBringInFillsWorkStatusSkillsAndSalaryFromJobAdder(t *testing.T) {
 	}
 }
 
+// Most salaries in JobAdder name no currency: ringgit for someone in Malaysia
+// or with no country, Singapore dollars in Singapore, and none from elsewhere.
+func TestASalaryWithNoCurrencyInJobAdderIsInThatOfWhereTheyLive(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	pay := `,"employment":{"current":{"salary":{"rate":7654,"ratePer":"Month"}}}`
+	_, err := a.importJobAdder(tenant.ID, people(dana+pay, arif+pay+`,"address":{"country":"Singapore","countryCode":"SG"}`,
+		`"firstName":"Som","lastName":"Chai","email":"som@example.test","address":{"country":"Thailand","countryCode":"TH"}`+pay), false)
+	require.NoError(t, err)
+	for id, want := range map[string]string{"1": "7654.00 MYR month /", "2": "7654.00 SGD month /", "3": "none"} {
+		assert.Equal(t, want, salaryText(t, a.bringIn(owner, archivePerson(t, tenant.ID, id)).CandidateId), id)
+	}
+}
+
 // Someone here already keeps what they have: a status set in HyPlug stays,
 // skills are added to theirs, and any salary here, even half of one, is newer.
 func TestBringInKeepsTheStatusAndSalaryTheyHaveInHyPlug(t *testing.T) {
