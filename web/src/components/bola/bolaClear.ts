@@ -41,7 +41,7 @@ export function clearOf(p: Vec, rects: Rect[], box: Box, top = 0): Vec {
 
 const CONTROLS = "a[href], button, input, select, textarea, label, summary, [role='button'], [role='tab'], [role='link'], [role='checkbox'], [contenteditable='true']";
 /** Bola's own ball, chat and bubble. */
-export const BOLA_OWN = ".bola-ball, .bola-chat, .bola-bubble";
+export const BOLA_OWN = ".bola-ball, .bola-chat, .bola-bubble, .bola-trail";
 // Bola itself and the top bar it goes home to are not the page's.
 const NOT_PAGE = `${BOLA_OWN}, .topbar`;
 

@@ -1421,6 +1421,28 @@ does, and while the chat is open the chat stands in for the ball (it is back
 where it rested when the chat closes or folds down). Dropped back on the top
 bar, or coming to rest over it, it goes home. With reduced motion set on the
 computer it does not fly: it rests where it is let go.
+**Each person picks how the ball looks** (1.279.0, the owner: "something like
+siri with like aurora inside the ball", "the trail needs complementary designs
+too", "it should be personal"): in **Settings › Bola**, under My settings, for
+everyone who has Bola. **Northern lights** (the one everyone starts with,
+`START_LOOK`), **Silk light**, **Liquid colour**, **Pearl**, or **Classic**,
+the ball of before. In the four new ones the light pulses, as if the ball
+breathed: it surges from the middle and sinks back every 2.4 seconds (the
+owner: "the aurora ought to pulsating inside the ball rather than being
+static"), and quickly while Bola thinks. The look is saved at once with the
+person's own settings (`bolaLook` of `/v1/me/preferences`), so nobody else's
+Bola changes, and every ball on the page takes it: the top bar's, the chat's,
+the ones beside answers, and, as one still picture, the grip on a record. A
+trail to match follows the ball when it is thrown or shows how to do something
+(a curtain of light, silk threads, liquid that melts into drops, a film with
+bubbles; Classic sparkles when it shows how, as before), and one picked in
+Settings flies once round the page to show it. The four are drawn by the
+computer's graphics chip (`web/src/components/bola/look/`: WebGL, no library,
+no picture files), in the background until they are ready; only balls in sight
+are drawn, small ones about 30 times a second and all of them more seldom on a
+busy computer. Where a browser cannot draw them, or the chip stops for good,
+every ball is the Classic one. With reduced motion set each ball is a still
+picture, with no trail and no flight.
 The chat can be **minimised** (1.214.0), with its button or a double-click on
 its top or any empty place in it (1.261.15; one on a message's words picks a
 word, to copy it): it folds into a small bar at the bottom, as a LinkedIn chat does,
@@ -1529,7 +1551,7 @@ chat folds down to its bar so the record shows.
 Bola **shows how** (1.266.0): "how do I blind a CV?", "where is the audit log?",
 "open the calendar", "show me around" (typed or spoken) are read in the browser
 (`web/src/components/bola/guide/guideAsk.ts`), without the AI. The ball leaves
-its place and flies over the page, sparkles behind it, to each thing in turn;
+its place and flies over the page, its trail behind it, to each thing in turn;
 the rest of the page dims, a few words stand beside it with Next, Back and Stop
 (Escape), and the page underneath keeps working: pressing what is shown goes on
 too. Bola opens pages, tabs, menus and forms by itself; **what sends, saves,
@@ -1555,7 +1577,7 @@ loading is waited for, up to 25 seconds. Someone whose role cannot do it gets no
 to the AI as before. The steps stay in the chat (*Show me again*, *Not this? Ask
 Bola*), and an AI answer to a how-to question has a *Show me* button for its
 Help topic's page. Advice ("how do I convince a candidate…") is never taken for
-a tutorial. With reduced motion set there is no flight and no sparkle, only the
+a tutorial. With reduced motion set there is no flight and no trail, only the
 light and the words. A page that must stay (a call being recorded) asks first.
 Bola **dances** (1.268.0, asked by the owner): "dance", "do a trick" or "turn
 into a disco ball", when that is all the message says (`dance/danceAsk.ts`), and
@@ -1752,10 +1774,10 @@ sections; Go's guards still check every answer. Lessons older than 180 days
 are never used or shown, and are deleted as chats expire. Audit entries
 (`assistant.answer_rated`, `assistant.answer_unrated`,
 `assistant.lesson_approved`, `assistant.lesson_deleted`) say which answer or
-lesson and the rating only, never the words. **Settings › Bola**
-(`assistant.lessons:manage`, owners) lists what Bola learned, newest first,
-exactly as kept, each correction with Approve and each with Delete: a lesson
-deleted is never used again.
+lesson and the rating only, never the words. **Settings › Bola** lists, for
+owners (`assistant.lessons:manage`), what Bola learned, newest first, exactly
+as kept, each correction with Approve and each with Delete: a lesson deleted
+is never used again.
 
 Bola **answers how-to questions** (1.242.0): "how do I add my email
 signature?", "can I export my candidates?", "where do I set the targets?" or
@@ -2694,6 +2716,20 @@ for each of their jobs, with **Score fit** / **Score again**.
   companions older than the newest one in use are folded under *From older
   companions*, as updating comes before copying them, but never one with a
   fix in force or waiting to be decided on.
+- **LinkedIn reads hold when LinkedIn redesigns a page** ✅ (1.277.0,
+  companion 1.27.0): every page is also read a second way, by what a redesign
+  does not change: LinkedIn's addresses, the page's title, the words a person
+  sees and which stand together. It steps in about 6 seconds after a page
+  loaded that the companion's own readers find nothing on (they gave up after
+  15 to 20), and gives an answer only when two signs agree on whose page it is.
+  An answer of the companion's own readers goes out unchanged; only when the
+  page clearly names another company, job ad or person is nothing saved, and it
+  says so. A current role it sees but cannot read for sure is told as such, not
+  as no role. Such a read shows as **Coped** in Settings › LinkedIn companion, and HyPlug heals
+  the companion's own reader meanwhile. No AI, no new permission, nothing
+  pressed or opened beyond before. Tried on made-up pages redrawn some 30
+  ways (`extension/linkedin-companion/test/drill`). Not read so: job results
+  LinkedIn numbers without a link, and most of a page not in English.
 - **LinkedIn reads heal by themselves** ✅ (1.264.0, companion 1.26.0): the
   companion finds places on a page in more than one way (**find recipes**:
   "the paragraph saying Industry, then the first paragraph of the part after

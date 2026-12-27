@@ -184,7 +184,7 @@ components:
         possible candidate's again), found so in the last 14 days, one row per job and at most 3 jobs at a time (1.278.0;
         as possible_match, with notes:read and emails:read);
         lead_pitch: a company that is hiring (a fresh lead nobody contacted) and a candidate worth pitching to it, told to
-        you in the last 14 days, one row per lead and at most 3 at a time, your clients first (1.279.0; leads:manage and
+        you in the last 14 days, one row per lead and at most 3 at a time, your clients first (1.280.0; leads:manage and
         candidates:read).
     TodayCategory:
       type: string

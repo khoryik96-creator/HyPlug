@@ -1,5 +1,5 @@
 -- leads module: queries over its own tables only (rule 3). Pitching a
--- candidate to a company that is hiring (1.279.0, 00370).
+-- candidate to a company that is hiring (1.280.0, 00371).
 
 -- The agencies with a fresh open lead nobody contacted yet (ids only).
 -- name: FreshLeadTenants :many

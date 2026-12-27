@@ -1,0 +1,21 @@
+/* The looks of Bola's ball (1.279.0). Drawn ones lie over the ball's own
+   circle; the glow round the ball follows the look (looks.ts sets it on the page). */
+:root { --bola-glow: 139 108 255; }
+:root[data-bola-look="lights"] { --bola-glow: 47 214 176; }
+:root[data-bola-look="silk"] { --bola-glow: 143 123 255; }
+:root[data-bola-look="liquid"] { --bola-glow: 214 100 240; }
+:root[data-bola-look="pearl"] { --bola-glow: 178 164 255; }
+
+.bola-face { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; opacity: 0; transition: opacity 0.35s ease; pointer-events: none; }
+.bola-face.on { opacity: 1; }
+/* A faint disc until its first picture is there, then nothing behind it. */
+.bola-ball:has(> .bola-face), .bola-orb:has(> .bola-face) { background: rgb(var(--bola-glow) / 0.3); }
+.bola-ball:has(> .bola-face.on), .bola-orb:has(> .bola-face.on) { background: none; }
+.bola-ball:has(> .bola-face)::before, .bola-orb:has(> .bola-face)::before { content: none; }
+
+/* The trail: over the page, under the ball. */
+.bola-trail { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+.bola-trail:empty { display: none; }
+.bola-trail canvas { display: block; width: 100%; height: 100%; }
+.bola-guide .bola-trail { position: absolute; z-index: auto; }
+@media (prefers-reduced-motion: reduce) { .bola-face { transition: none; } }

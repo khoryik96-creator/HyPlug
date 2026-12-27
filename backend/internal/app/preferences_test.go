@@ -289,3 +289,53 @@ func TestEachPersonKeepsHowTheyFormatCvs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, prefs(me).CvFormat)
 }
+
+// How Bola looks is each person's own (1.279.0): "it should be personal, their
+// preference shouldn't affect others".
+func TestBolaLooksAsEachPersonChose(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	me, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	prefs := func(token string) api.Preferences {
+		var p api.Preferences
+		res := a.request(http.MethodGet, "/v1/me/preferences", token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&p)
+		return p
+	}
+	save := func(token string, body map[string]any) int {
+		return a.request(http.MethodPut, "/v1/me/preferences", token, body).Status
+	}
+	assert.Nil(t, prefs(me).BolaLook, "none chosen: the app shows the one everyone starts with")
+
+	require.Equal(t, http.StatusOK, save(me, map[string]any{"candidateColumns": []string{"status"}}))
+	require.Equal(t, http.StatusOK, save(me, map[string]any{"bolaLook": "pearl"}))
+	require.NotNil(t, prefs(me).BolaLook)
+	assert.Equal(t, api.BolaLook("pearl"), *prefs(me).BolaLook)
+	assert.Equal(t, []api.CandidateColumn{"status"}, prefs(me).CandidateColumns.MustGet(), "the other settings are kept")
+	assert.Nil(t, prefs(owner).BolaLook, "nobody else's Bola changes, the owner's neither")
+	require.Equal(t, http.StatusOK, save(owner, map[string]any{"bolaLook": "classic"}))
+	assert.Equal(t, api.BolaLook("pearl"), *prefs(me).BolaLook, "nor by what the owner chooses")
+
+	assert.Equal(t, http.StatusBadRequest, save(me, map[string]any{"bolaLook": "gold"}), "only the looks there are")
+	assert.Equal(t, http.StatusBadRequest, save(me, map[string]any{"bolaLook": ""}))
+	assert.Equal(t, api.BolaLook("pearl"), *prefs(me).BolaLook, "a refused save changes nothing")
+
+	// The same look again is no change, so not audited.
+	require.Equal(t, http.StatusOK, save(me, map[string]any{"bolaLook": "pearl"}))
+	require.Equal(t, http.StatusOK, save(me, map[string]any{"bolaLook": "silk"}))
+	rows, err := testutil.Current.Admin.Query(context.Background(), `SELECT changes->>'bolaLook' FROM audit_log
+		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed' AND changes ? 'bolaLook' ORDER BY created_at, id`,
+		tenant.ID, tenant.Users[api.RoleRecruiter].ID)
+	require.NoError(t, err)
+	audited, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"pearl", "silk"}, audited)
+
+	// A look since retired reads as none chosen, never as one the app cannot show.
+	_, err = testutil.Current.Admin.Exec(context.Background(), `UPDATE user_preference SET bola_look = 'retired'
+		WHERE tenant_id = $1 AND user_id = $2`, tenant.ID, tenant.Users[api.RoleRecruiter].ID)
+	require.NoError(t, err)
+	assert.Nil(t, prefs(me).BolaLook)
+}

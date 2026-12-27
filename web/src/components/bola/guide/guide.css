@@ -1,5 +1,5 @@
 /* Bola's tutorials (1.266.0): the page dims but for what is shown, the ball
-   flies over it with sparkles, and its words stand beside. Only the words
+   flies over it with its trail, and its words stand beside. Only the words
    can be pressed; the page underneath works as always. */
 .bola-guide {
   position: fixed; inset: 0; z-index: 70; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
@@ -21,9 +21,9 @@
 .bola-guide-light.off { opacity: 0; }
 @keyframes bola-guide-glow { 50% { outline-color: #ff7ad9; } }
 
-.bola-guide-ball { position: absolute; left: 0; top: 0; will-change: transform; filter: drop-shadow(0 0 12px rgba(139, 108, 255, 0.85)); }
+.bola-guide-ball { position: absolute; left: 0; top: 0; will-change: transform; filter: drop-shadow(0 0 12px rgb(var(--bola-glow) / 0.85)); }
 .bola-guide-ball .bola-orb { display: block; width: 100%; height: 100%; }
-.bola-guide-ball::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #8b6cff; opacity: 0; }
+.bola-guide-ball::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgb(var(--bola-glow)); opacity: 0; }
 .bola-guide-ball.pressing::after { animation: bola-guide-press 1.2s ease-out infinite; }
 @keyframes bola-guide-press { 0% { transform: scale(0.9); opacity: 0.9; } 100% { transform: scale(2.1); opacity: 0; } }
 

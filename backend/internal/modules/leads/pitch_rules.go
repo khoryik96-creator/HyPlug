@@ -1,6 +1,6 @@
 package leads
 
-// Pitching a candidate to a company that is hiring (1.279.0): pure rules, no
+// Pitching a candidate to a company that is hiring (1.280.0): pure rules, no
 // database. Who can be pitched to a lead's company, whether the company has
 // that very job open with the agency already, and the email, drafted from a
 // plain template: never the candidate's name, employer, contact details or

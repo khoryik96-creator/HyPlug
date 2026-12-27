@@ -6219,6 +6219,14 @@ class MyPhone(BaseModel):
     ]
 
 
+class BolaLook(StrEnum):
+    lights = "lights"
+    silk = "silk"
+    liquid = "liquid"
+    pearl = "pearl"
+    classic = "classic"
+
+
 class CvFormatSummaryLength(StrEnum):
     short = "short"
     normal = "normal"
@@ -16144,7 +16152,7 @@ class LeadPerson(BaseModel):
     pitch: Annotated[
         LeadPitch | None,
         Field(
-            description="Whether they can be pitched to the lead's company, or why not (1.279.0; for those who may manage leads)."
+            description="Whether they can be pitched to the lead's company, or why not (1.280.0; for those who may manage leads)."
         ),
     ] = None
 
@@ -17923,6 +17931,7 @@ class Preferences(BaseModel):
         ),
     ] = None
     cvFormat: CvFormatChoices | None = None
+    bolaLook: BolaLook | None = None
 
 
 class Session(BaseModel):
@@ -18031,13 +18040,13 @@ class LeadPeople(BaseModel):
     people: Annotated[
         list[LeadPerson],
         Field(
-            description="Those pitched to the company first (1.279.0), then the best 5 others.", max_length=15
+            description="Those pitched to the company first (1.280.0), then the best 5 others.", max_length=15
         ),
     ]
     openJob: Annotated[
         JobLeadJob | None,
         Field(
-            description="The lead's company has this very job open or on hold in HyPlug (the same title, 1.279.0): put its candidates on it rather than pitch them.\n"
+            description="The lead's company has this very job open or on hold in HyPlug (the same title, 1.280.0): put its candidates on it rather than pitch them.\n"
         ),
     ] = None
 

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { GUIDE_BALL } from "../guide/flight";
 import { GuideSky, type Sky } from "../guide/GuideSky";
 import { calm, homeNow, useOverPage } from "../guide/overPage";
+import { BolaFace } from "../look/BolaFace";
 import { paintBall, paintLights } from "./discoBall";
 import { BEAT, DANCE, FLY, middleOf, type Pose, poseAt, radiusIn, turnAt } from "./moves";
 import "../guide/guide.css";
@@ -74,7 +75,7 @@ function Dance({ onEnd }: { onEnd: (watched: boolean) => void }) {
       else {
         setThere(true);
         const beat = Math.floor((now - FLY) / BEAT);
-        if (beat > beats) { beats = beat; if (beat % 2 === 0) sky.current?.sparkle(pose, 16, true); }
+        if (beat > beats) { beats = beat; if (beat % 2 === 0) sky.current?.sparkle(pose, 16, true, radiusIn(winNow())); }
       }
       frame = requestAnimationFrame(step);
     };
@@ -103,7 +104,7 @@ function Dance({ onEnd }: { onEnd: (watched: boolean) => void }) {
       <div className={`bola-dance-dim${there ? " on" : ""}`} aria-hidden="true" />
       <canvas ref={lights} className="bola-guide-sky" aria-hidden="true" />
       <span ref={ball} className="bola-guide-ball bola-dance-ball" aria-hidden="true" style={{ transform: `translate(${String(start.x)}px, ${String(start.y)}px) scale(0)` }}>
-        <span className="bola-orb"><span className="bola-shine" /></span>
+        <span className="bola-orb"><BolaFace /></span>
         <canvas ref={mirrors} style={{ inset: `${String((1 - ROOM) * 50)}%`, width: `${String(ROOM * 100)}%`, height: `${String(ROOM * 100)}%` }} />
       </span>
       <GuideSky skyRef={sky} />

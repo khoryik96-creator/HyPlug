@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { Vec } from "../bolaThrow";
+import { BolaFace } from "../look/BolaFace";
 import { GUIDE_BALL, wordsAt } from "./flight";
 import { GuideSky, type Sky } from "./GuideSky";
 import type { Tour } from "./guideTypes";
@@ -13,10 +14,10 @@ const PAD = 6; // px of light around what is shown
 
 /**
  * Bola shows how (1.266.0): the ball leaves its place and flies over the page,
- * sparkles behind it, to each thing the tutorial names. The rest of the page
+ * its trail behind it, to each thing the tutorial names. The rest of the page
  * dims, Bola's words stand beside it, and the page underneath still works.
  * Escape or Stop ends it. With reduced motion set there is no flight and there
- * are no sparkles: the light and the words just move on.
+ * is no trail: the light and the words just move on.
  */
 export function BolaGuide({ tour, onEnd, loading = () => false }: { tour: Tour; onEnd: () => void; loading?: () => boolean }) {
   return createPortal(<Flight tour={tour} onEnd={onEnd} loading={loading} />, useOverPage("bola-guide"));
@@ -68,7 +69,7 @@ function Flight({ tour, onEnd, loading }: { tour: Tour; onEnd: () => void; loadi
       <GuideSky skyRef={skyRef} />
       <span ref={ballRef} className={`bola-guide-ball${phase === "there" && step?.press ? " pressing" : ""}`} aria-hidden="true"
         style={{ width: GUIDE_BALL, height: GUIDE_BALL, margin: -GUIDE_BALL / 2, transform: `translate(${String(start.x)}px, ${String(start.y)}px)` }}>
-        <span className="bola-orb"><span className="bola-shine" /></span>
+        <span className="bola-orb"><BolaFace thinking={phase === "flying"} /></span>
       </span>
       {phase !== "home" && (
         <div ref={words} className={`bola-guide-words${visible ? " shown" : ""}`} role="dialog" aria-label={`Bola shows you: ${tour.title}`}
