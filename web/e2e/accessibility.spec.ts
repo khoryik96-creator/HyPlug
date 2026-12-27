@@ -124,3 +124,11 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     expect(found, found.join("\n")).toEqual([]);
   });
 }
+
+test("a source's logo is called by its name, read aloud once (its hover label left out)", async ({ page }) => {
+  await signIn(page);
+  await settle(page, "#/import");
+  const sources = page.getByRole("group", { name: "Source" });
+  await expect(sources.getByRole("button", { name: "Referral", exact: true })).toBeVisible();
+  await expect(sources.getByRole("button", { name: "LinkedIn", exact: true })).toBeVisible();
+});
