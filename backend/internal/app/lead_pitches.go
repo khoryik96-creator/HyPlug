@@ -1,6 +1,6 @@
 package app
 
-// Pitching candidates to companies that are hiring (leads, 1.281.0): what
+// Pitching candidates to companies that are hiring (leads, 1.283.0): what
 // the other modules know of the candidates, the companies and whom they
 // belong to.
 

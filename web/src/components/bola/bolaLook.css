@@ -21,9 +21,10 @@
 .bola-ball.thinking::before, .bola-orb.thinking::before { animation-duration: 1.4s; }
 @keyframes bola-swirl { to { transform: rotate(360deg); } }
 
-/* 24px, the size of the bar's icons. */
+/* As large as each person chose (bolaSize.ts, 1.282.0); in the top bar it takes no more height than the bar has. */
+:root { --bola-size: 32px; --bola-size-phone: min(var(--bola-size), 42px); }
 .bola-ball {
-  width: 24px; height: 24px; min-width: 24px; min-height: 0; max-height: 24px; aspect-ratio: 1; cursor: pointer;
+  width: var(--bola-size); height: var(--bola-size); min-width: var(--bola-size); min-height: 0; max-height: var(--bola-size); aspect-ratio: 1; cursor: pointer;
   overflow: visible; isolation: isolate; /* the tooltip shows outside; the colours are clipped below */
   touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
   transition: transform 0.15s ease, box-shadow 0.2s ease;
@@ -34,10 +35,10 @@
 .bola-ball.open { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 14px rgba(255, 255, 255, 0.55); }
 .topbar .bola-ball[data-tip]::after { top: calc(100% + 8px); }
 /* Close to the search and the Outlook button either side, not the bar's wide gap. */
-.topbar .bola-ball { margin-inline: -0.6rem -0.4rem; }
+.topbar .bola-ball { margin: min(0px, calc((38px - var(--bola-size)) / 2)) -0.4rem min(0px, calc((38px - var(--bola-size)) / 2)) -0.6rem; }
 @media (max-width: 700px) {
-  /* Phones: the search has its own row; the ball sits just before Outlook. */
-  .topbar .bola-ball { margin: 0 0.25rem 0 auto; }
+  /* Phones: the search has its own row; the ball sits just before Outlook, no larger there than that row's icons leave room for. */
+  .topbar .bola-ball { --bola-size: var(--bola-size-phone); margin-inline: auto 0.25rem; }
   .topbar .bola-ball ~ .topbar-tools { margin-left: 0; }
 }
 .bola-orb.m { width: 34px; height: 34px; }
@@ -160,7 +161,7 @@
 
 /* Thrown (1.221.0): the ball floats above the page and the chat where it rests; it can be grabbed again. */
 .bola-ball { cursor: grab; touch-action: none; }
-.bola-ball.floating { position: fixed; z-index: 31; margin: 0; width: 24px; height: 24px; box-shadow: 0 0 14px rgb(var(--bola-glow) / 0.6), 0 4px 12px rgba(40, 10, 90, 0.35); }
+.bola-ball.floating { position: fixed; z-index: 31; margin: 0; box-shadow: 0 0 14px rgb(var(--bola-glow) / 0.6), 0 4px 12px rgba(40, 10, 90, 0.35); }
 .bola-ball.floating:active { cursor: grabbing; transform: scale(1.15); }
 .bola-ball.floating[data-tip]::after { top: auto; bottom: calc(100% + 8px); }
 
@@ -208,8 +209,8 @@
 .cv-library .cv-entry > .record-grip ~ button { padding-right: 30px; }
 .cv-library .record-grip span { margin-top: 0; }
 
-/* 1.233.0: nudges. A dot on the ball, a bubble under it, the rows at the end of the chat. */
-.bola-nudge-dot { position: absolute; z-index: 1; pointer-events: none; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%;
+/* 1.233.0: nudges. A dot on the ball's rim, however large it is, a bubble under it, the rows at the end of the chat. */
+.bola-nudge-dot { position: absolute; z-index: 1; pointer-events: none; top: calc(14.6% - 5px); right: calc(14.6% - 5px); width: 10px; height: 10px; border-radius: 50%;
   background: #e5484d; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
 /* Under the top bar's layer (10), so its menus and search results and any dialog (50) cover the bubble, not it them. */
 .bola-bubble { position: fixed; z-index: 9; width: 300px; max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; align-items: center; gap: 0.5rem;

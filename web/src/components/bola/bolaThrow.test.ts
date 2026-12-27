@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { BALL, EDGE, atRest, clampTo, overTopBar, releaseVelocity, sideOf, step, throwVelocity } from "./bolaThrow";
+import { START_SIZE as BALL } from "./bolaSize";
+import { EDGE, atRest, clampTo, overTopBar, releaseVelocity, sideOf, step, throwVelocity } from "./bolaThrow";
 
 const box = { w: 1200, h: 800 };
 

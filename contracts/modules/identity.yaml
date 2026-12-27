@@ -1389,6 +1389,14 @@ components:
             panel back).
         cvFormat: { $ref: '#/components/schemas/CvFormatChoices' }
         bolaLook: { $ref: '#/components/schemas/BolaLook' }
+        bolaSize:
+          type: integer
+          minimum: 24
+          maximum: 56
+          description: >
+            How large Bola's ball is for you, and only for you, in pixels
+            across. Left out until you choose one in Settings › Bola: it is 32
+            then.
     BolaLook:
       type: string
       description: >

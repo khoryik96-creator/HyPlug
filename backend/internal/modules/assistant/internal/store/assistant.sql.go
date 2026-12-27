@@ -181,7 +181,7 @@ type InsertAnswerParams struct {
 }
 
 // Queries owned by the assistant module. Run inside a tenant-scoped transaction.
-// actions: what HyPlug itself offers with the answer (whom to pitch, 1.281.0).
+// actions: what HyPlug itself offers with the answer (whom to pitch, 1.283.0).
 func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, insertAnswer,
 		arg.SubjectType,

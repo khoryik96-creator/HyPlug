@@ -19,7 +19,7 @@ x-module:
     stay with the run until a recruiter saves them for the candidate. Job leads
     can search the internet the same way. The AI can suggest related job
     titles from a CV (counted in the AI usage as lead_finder).
-    A candidate who fits a lead's ad can be pitched to its company (1.281.0):
+    A candidate who fits a lead's ad can be pitched to its company (1.283.0):
     one person is told of each fresh lead with someone worth it, HyPlug
     drafts the email without the candidate's name, and a person sends it.
     HyPlug's server never reads LinkedIn or JobStreet pages: an internet
@@ -68,7 +68,7 @@ x-module:
     JOB_LEAD_PITCH_OFF:
       status: 422
       description: >
-        This candidate is not pitched to the lead's company (1.281.0). `details.reason` says why, as a LeadPitchState
+        This candidate is not pitched to the lead's company (1.283.0). `details.reason` says why, as a LeadPitchState
         (they work there, were on one of its jobs, are placed or not looking), or has_job, when the company has that
         job open in HyPlug already (`details.jobId`).
     LEAD_AI_OFF:
@@ -264,7 +264,7 @@ paths:
     get:
       operationId: getLeadPitchDraft
       tags: [leads]
-      summary: "An email pitching a candidate to the lead's company, to read, change and send (1.281.0)"
+      summary: "An email pitching a candidate to the lead's company, to read, change and send (1.283.0)"
       description: >
         Drafted from a plain template, no AI: what the ad asks for that their profile shows, where they are and when
         they can start. Never their name, employer, contact details or pay. HyPlug sends nothing itself. Needs
@@ -289,7 +289,7 @@ paths:
     post:
       operationId: noteLeadPitch
       tags: [leads]
-      summary: "A candidate was pitched to the lead's company (1.281.0): kept on the lead, so nobody is pitched there twice"
+      summary: "A candidate was pitched to the lead's company (1.283.0): kept on the lead, so nobody is pitched there twice"
       description: >
         A lead not contacted yet is marked contacted, as if by hand: its first follow-up is set four days on, and the
         caller follows it up. Needs candidates:read too.
@@ -1093,11 +1093,11 @@ components:
         people:
           type: array
           maxItems: 15
-          description: Those pitched to the company first (1.281.0), then the best 5 others.
+          description: Those pitched to the company first (1.283.0), then the best 5 others.
           items: { $ref: '#/components/schemas/LeadPerson' }
         openJob:
           description: >
-            The lead's company has this very job open or on hold in HyPlug (the same title, 1.281.0): put its candidates
+            The lead's company has this very job open or on hold in HyPlug (the same title, 1.283.0): put its candidates
             on it rather than pitch them.
           allOf: [{ $ref: '#/components/schemas/JobLeadJob' }]
     LeadPerson:
@@ -1112,7 +1112,7 @@ components:
           allOf: [{ $ref: '#/components/schemas/MeaningWhy' }]
         snippet: { type: string, description: "Where their CV has the ad's words, marked [[like this]] (for those who may read documents)." }
         pitch:
-          description: Whether they can be pitched to the lead's company, or why not (1.281.0; for those who may manage leads).
+          description: Whether they can be pitched to the lead's company, or why not (1.283.0; for those who may manage leads).
           allOf: [{ $ref: '#/components/schemas/LeadPitch' }]
     LeadPitchState:
       type: string

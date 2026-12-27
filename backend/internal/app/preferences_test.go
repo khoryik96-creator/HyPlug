@@ -339,3 +339,36 @@ func TestBolaLooksAsEachPersonChose(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, prefs(me).BolaLook)
 }
+
+// How large Bola is, as how it looks, is each person's own (1.282.0).
+func TestBolaIsAsLargeAsEachPersonChose(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	me, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	prefs := func(token string) api.Preferences {
+		var p api.Preferences
+		res := a.request(http.MethodGet, "/v1/me/preferences", token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&p)
+		return p
+	}
+	save := func(body map[string]any) int {
+		return a.request(http.MethodPut, "/v1/me/preferences", me, body).Status
+	}
+	assert.Nil(t, prefs(me).BolaSize, "none chosen: the app shows the size everyone starts with")
+	require.Equal(t, http.StatusOK, save(map[string]any{"bolaLook": "pearl"}))
+	require.Equal(t, http.StatusOK, save(map[string]any{"bolaSize": 48}))
+	require.NotNil(t, prefs(me).BolaSize)
+	assert.Equal(t, 48, *prefs(me).BolaSize)
+	assert.Equal(t, api.BolaLook("pearl"), *prefs(me).BolaLook, "the look is kept")
+	assert.Nil(t, prefs(owner).BolaSize, "nobody else's Bola changes")
+
+	for _, size := range []any{23, 57, 32.5, "large"} {
+		assert.Equal(t, http.StatusBadRequest, save(map[string]any{"bolaSize": size}), "%v", size)
+	}
+	require.Equal(t, http.StatusOK, save(map[string]any{"bolaSize": 48}), "the same again")
+	assert.Equal(t, 48, *prefs(me).BolaSize)
+	assert.Equal(t, "1", adminText(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id = $1 AND action = 'user.preferences_changed' AND changes ? 'bolaSize'`, tenant.ID),
+		"audited once")
+}

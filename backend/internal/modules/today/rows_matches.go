@@ -4,7 +4,7 @@ package today
 // (1.218.0), and who HyPlug already had and is worth a call again for one of
 // their open jobs (1.278.0): one row per job each, until they are done with
 // it. A later find makes the row anew. And who is worth pitching to a
-// company that is hiring (1.281.0): one row per lead.
+// company that is hiring (1.283.0): one row per lead.
 
 import (
 	"fmt"

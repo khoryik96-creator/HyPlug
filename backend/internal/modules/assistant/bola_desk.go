@@ -29,7 +29,7 @@ type Desk struct {
 	Read    *Read             // the candidates the question is about, read in full (1.220.0); nil: none
 	Screen  *OnScreen         // the job, company or contact open on screen (1.224.0); nil: none
 	JobsFor *JobsFor          // the jobs to match the one candidate read against (1.225.0); nil: not asked
-	PitchTo *PitchTo          // the companies the one candidate read can be pitched to (1.281.0); nil: not asked
+	PitchTo *PitchTo          // the companies the one candidate read can be pitched to (1.283.0); nil: not asked
 }
 
 // ToDo is one row of the Today list.

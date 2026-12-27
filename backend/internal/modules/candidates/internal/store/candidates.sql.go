@@ -223,7 +223,7 @@ type CandidateIDsCalledParams struct {
 }
 
 // Candidates whose name holds these words as they stand, whole ones ("Dana",
-// as a question to Bola calls them, 1.281.0), ignoring case and accents:
+// as a question to Bola calls them, 1.283.0), ignoring case and accents:
 // those near the question (on screen, in the chat) first, then the newest.
 func (q *Queries) CandidateIDsCalled(ctx context.Context, arg CandidateIDsCalledParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, candidateIDsCalled, arg.Name, arg.Near, arg.MaxRows)

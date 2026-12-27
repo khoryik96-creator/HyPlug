@@ -1,4 +1,4 @@
-// Help on pitching candidates to companies that are hiring (1.281.0), a
+// Help on pitching candidates to companies that are hiring (1.283.0), a
 // section of "Leads" (topicsLeads.ts).
 import type { HelpSection } from "./help";
 

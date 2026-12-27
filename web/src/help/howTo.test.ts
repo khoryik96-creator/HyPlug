@@ -35,7 +35,7 @@ describe("the Help sent with a how-to question", () => {
     expect(headings("what is the red dot on the bola ball on the dashboard").flat()).toContain("Bola's ball");
   });
 
-  it("finds how to pitch a candidate to a company that is hiring (1.281.0)", () => {
+  it("finds how to pitch a candidate to a company that is hiring (1.283.0)", () => {
     for (const q of ["how do I pitch a candidate to a client?", "how does pitching work?", "how do I pitch Dana Lim to companies?", "how to pitch candidates to leads"]) {
       expect(first(q), q).toBe("Pitching to companies that are hiring");
     }

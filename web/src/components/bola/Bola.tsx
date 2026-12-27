@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import type { Permission } from "../../api/client";
@@ -8,7 +8,8 @@ import { BolaChat, useBolaChat } from "./BolaChat";
 import { type DropAsk, MANY_NOTE } from "./bolaDrop";
 import { BolaNudgeBubble } from "./BolaNudges";
 import { type BolaSide, saveSide, savedSide } from "./bolaSide";
-import { BALL, sideOf } from "./bolaThrow";
+import { ballSize, onSize, showSize } from "./bolaSize";
+import { sideOf } from "./bolaThrow";
 import { useBolaThrow } from "./useBolaThrow";
 import { type DropTake, useBolaDrop, useRecordDragging } from "./useBolaDrop";
 import { useBolaNudges } from "./useBolaNudges";
@@ -20,7 +21,7 @@ import { BolaFlyby } from "./look/BolaFlyby";
 import { BolaTrail } from "./look/BolaTrail";
 import { onFlyby, showLook, useShownLook } from "./look/looks";
 import type { Trail } from "./look/trailSky";
-import { useBolaLook } from "./look/useBolaLook";
+import { useBolaLook, useBolaSize } from "./look/useOwnBola";
 import "./bolaLook.css";
 
 /**
@@ -41,8 +42,8 @@ import "./bolaLook.css";
  * for which company (1.256.0). Asked how to do something (1.266.0), the ball
  * flies out over the page and shows it, step by step, the chat folded meanwhile.
  * Asked to dance (1.268.0), it does so in the middle of the page, as a disco ball.
- * The ball looks the way each person chose in Settings (1.279.0, look/), and
- * leaves that look's trail when it is thrown or flies.
+ * The ball looks the way and is as large as each person chose in Settings
+ * (1.279.0, 1.282.0, look/), and leaves that look's trail when it is thrown or flies.
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -54,7 +55,10 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const chat = useBolaChat(allowed && open);
   const { look } = useBolaLook(allowed);
   useEffect(() => { showLook(look); }, [look]); // every ball on the page follows it
-  useEffect(() => () => { showLook(undefined); }, []); // the next person to sign in here has their own
+  const { size } = useBolaSize(allowed);
+  useEffect(() => { showSize(size); }, [size]);
+  const across = useSyncExternalStore(onSize, ballSize);
+  useEffect(() => () => { showLook(undefined); showSize(undefined); }, []); // the next person to sign in here has their own
   const shownLook = useShownLook();
   const trail = useRef<Trail>(null);
   const { at, press, dragged, moving } = useBolaThrow((p) => {
@@ -108,7 +112,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
           onNear={() => { trail.current?.warm(); }} onPress={(e) => { press(e, e.currentTarget); }}
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
       )}
-      {shownLook && shownLook !== "classic" && createPortal(<BolaTrail look={shownLook} r={BALL / 2} trailRef={trail} />, document.body)}
+      {shownLook && shownLook !== "classic" && createPortal(<BolaTrail look={shownLook} r={across / 2} trailRef={trail} />, document.body)}
       {news.length > 0 && !open && !moving && !show && (
         <BolaNudgeBubble key={news.join(" ")} nudges={nudge.nudges} ballRef={ball} ballAt={at}
           onShow={() => { setOpen(true); setMin(false); }} onDismiss={nudge.markSeen}

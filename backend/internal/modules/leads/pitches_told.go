@@ -1,6 +1,6 @@
 package leads
 
-// Whom HyPlug tells of a candidate worth pitching (1.281.0): the candidates
+// Whom HyPlug tells of a candidate worth pitching (1.283.0): the candidates
 // of every fresh lead are found by themselves (the hourly upkeep), one
 // person is told once of each lead with someone worth pitching to its
 // company, and their Today list shows it for two weeks.

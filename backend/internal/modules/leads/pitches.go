@@ -1,6 +1,6 @@
 package leads
 
-// Pitching candidates to companies that are hiring (1.281.0): who of a
+// Pitching candidates to companies that are hiring (1.283.0): who of a
 // lead's candidates (people.go) can be pitched to its company, the email
 // drafted for a person to send (pitch_rules.go), who was pitched, and one
 // person told of each fresh lead with someone worth it. HyPlug itself never

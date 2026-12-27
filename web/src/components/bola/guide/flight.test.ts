@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { along, drift, flightMs, GUIDE_BALL, readingMs, sparkles, standBy, wordsAt } from "./flight";
+import { along, drift, flightMs, guideBall, readingMs, sparkles, standBy, wordsAt } from "./flight";
 
 const WIN = { w: 1200, h: 800 }, BUBBLE = { w: 340, h: 140 };
 const rect = (left: number, top: number, w: number, h: number) => ({ left, top, right: left + w, bottom: top + h });
@@ -30,8 +30,8 @@ describe("Bola's flight", () => {
   it("stands at the lower right of what it shows, as a cursor does, inside the window", () => {
     expect(standBy(rect(100, 100, 80, 30), WIN)).toEqual({ x: 184, y: 134 });
     const far = standBy(rect(1100, 780, 200, 100), WIN);
-    expect(far.x + GUIDE_BALL / 2).toBeLessThan(WIN.w);
-    expect(far.y + GUIDE_BALL / 2).toBeLessThan(WIN.h);
+    expect(far.x + guideBall() / 2).toBeLessThan(WIN.w);
+    expect(far.y + guideBall() / 2).toBeLessThan(WIN.h);
   });
 
   it("puts its words where they cover nothing it shows", () => {

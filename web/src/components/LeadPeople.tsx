@@ -1,7 +1,7 @@
 // Leads › Job leads (1.171.0): the candidates who fit each lead's ad, found
 // in the background (by meaning, then by the ad's words), on its row
 // ("3 people") and in its panel (who, and why). Each can be pitched to the
-// ad's company (1.281.0: LeadPitch), or says why not.
+// ad's company (1.283.0: LeadPitch), or says why not.
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 
