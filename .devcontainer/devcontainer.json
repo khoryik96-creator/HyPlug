@@ -5,7 +5,7 @@
   "name": "HyPlug (try it out)",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
   },
   "hostRequirements": { "cpus": 4, "memory": "8gb", "storage": "32gb" },
   "forwardPorts": [3000, 8025],

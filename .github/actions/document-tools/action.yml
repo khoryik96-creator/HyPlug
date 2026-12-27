@@ -9,7 +9,7 @@ runs:
       run: printf 'version=%s-%s\n' "${ImageOS:?}" "${ImageVersion:?}" >> "$GITHUB_OUTPUT"
     - name: Restore document-tool packages
       id: packages
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/document-tools/*.deb
         key: document-tools-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ hashFiles('.github/scripts/document-tools.packages') }}
@@ -19,7 +19,7 @@ runs:
     # Publish immediately: a later failure (fonts, tests) must not discard valid packages.
     - name: Save document-tool packages
       if: steps.packages.outputs.cache-hit != 'true'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/document-tools/*.deb
         key: ${{ steps.packages.outputs.cache-primary-key }}
@@ -39,7 +39,7 @@ runs:
     # then kept, like the packages.
     - name: Restore the downloaded fonts
       id: fonts
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/hyplug-fonts
         # This file too: it names the fontTools version that cuts them.
@@ -53,7 +53,7 @@ runs:
         FONTS_JOBS=$(nproc) "$RUNNER_TEMP/fonttools/bin/python" -I "$GITHUB_WORKSPACE/deploy/fonts/fetch_fonts.py" "$RUNNER_TEMP/hyplug-fonts"
     - name: Save the downloaded fonts
       if: steps.fonts.outputs.cache-hit != 'true'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/hyplug-fonts
         key: ${{ steps.fonts.outputs.cache-primary-key }}
