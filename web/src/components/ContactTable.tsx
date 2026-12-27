@@ -2,13 +2,14 @@ import type React from "react";
 import { useRef } from "react";
 
 import type { ContactSummary } from "../api/client";
-import { formatWhen, linkedinDates, timeAgo } from "../labels";
+import { formatWhen, timeAgo } from "../labels";
 import { ColourDisc, initials } from "./ColourDisc";
 import { chipStyle } from "./companyCategory";
 import { roleColor, roleLabel } from "./contactRole";
 import { EmailCheckBadge } from "./EmailCheckBadge";
 import { InFolders } from "./folders/FolderView";
 import { ACTS, ActsCell, ActsHead, CompanyTile, LastContactCell, PickDisc, Two } from "./list/Cells";
+import { linkedinSaid, openJobsSaid } from "./list/said";
 import { type ById, type CompanyFacts, type LastContact, useCompanyFacts, useLastContacts } from "./list/useByIds";
 import { type ListColumns, ListSortHeader, useListColumns } from "./listColumns";
 import { MailboxBadge } from "./MailboxBadge";
@@ -22,9 +23,7 @@ import { useRowPicking } from "./useRowPicking";
 
 /** What LinkedIn showed of a contact's time at the company, under their status. */
 function LinkedinNote({ e }: { e: NonNullable<ContactSummary["linkedinEmployment"]> }) {
-  const text = (e.current === null ? "LinkedIn: unclear" : e.current ? `LinkedIn: since ${linkedinDates(e.joined)}` : `LinkedIn: left ${linkedinDates(e.left)}`)
-    + (e.matchedByName && e.current !== null ? " (by the company's name, not acted on)" : "");
-  return <span className="muted small linkedin-note" title={`Checked ${formatWhen(e.checkedAt)}`}>{text} · {timeAgo(e.checkedAt)}</span>;
+  return <span className="muted small linkedin-note" title={`Checked ${formatWhen(e.checkedAt)}`}>{linkedinSaid(e)} · {timeAgo(e.checkedAt)}</span>;
 }
 
 /** What a cell needs besides the contact. */
@@ -38,8 +37,6 @@ type Look = {
 };
 
 const phoneOf = (c: ContactSummary) => c.mobile ?? c.phone;
-/** "3 open jobs"; nothing while it is not known or may not be seen. */
-const openJobs = (f: CompanyFacts | null | undefined) => f?.openJobs && (f.openJobs.count === 0 ? "No open job" : `${String(f.openJobs.count)} open job${f.openJobs.count === 1 ? "" : "s"}`);
 
 /** Their address with what is known of its mailbox; with their phone, that it exists is a tick beside it. */
 function EmailCell({ c, withPhone }: { c: ContactSummary; withPhone: boolean }) {
@@ -62,7 +59,7 @@ function EmailCell({ c, withPhone }: { c: ContactSummary; withPhone: boolean }) 
 /** The columns after the name, in the order they come: their heading and cell. */
 const CELLS = {
   company: { label: "Company", cell: (c: ContactSummary, { company }: Look) => (
-    <span className="co-cell"><CompanyTile name={c.companyName} /><Two under={openJobs(company(c.companyId))}><a href={`#/companies/${c.companyId}`}>{c.companyName}</a></Two></span>
+    <span className="co-cell"><CompanyTile name={c.companyName} /><Two under={openJobsSaid(company(c.companyId))}><a href={`#/companies/${c.companyId}`}>{c.companyName}</a></Two></span>
   ) },
   role: { label: "Role", cell: (c: ContactSummary, { fs }: Look) => (
     <span className="category-chip" style={chipStyle(roleColor(fs, c.role))}>{roleLabel(fs, c.role)}</span>

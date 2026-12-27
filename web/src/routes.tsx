@@ -141,7 +141,7 @@ export const ROUTES: Route[] = [
   { section: "companies", path: /^#\/companies\/(comp_[0-9a-z]+)$/,
     render: (c) => <CompanyDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "companies", path: /^#\/companies/, menu: { in: "main", label: "Companies", href: "#/companies" },
-    render: (c) => <CompanyList canCreate={can(c, "companies:create")} canExport={can(c, "companies:export")} canFolders={can(c, "folders:use")} meId={c.me.user.id} /> },
+    render: (c) => <CompanyList canCreate={can(c, "companies:create")} canExport={can(c, "companies:export")} canFolders={can(c, "folders:use")} meId={c.me.user.id} permissions={c.permissions} /> },
   { section: "contacts", path: /^#\/contacts\/duplicates$/, render: () => <Duplicates kind="contacts" /> },
   // A business development call, an update call and a meeting with a contact (the route says which).
   { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)\/calls\/bd$/,
@@ -153,7 +153,7 @@ export const ROUTES: Route[] = [
   { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)$/,
     render: (c) => <ContactDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "contacts", path: /^#\/contacts/, menu: { in: "main", label: "Contacts", href: "#/contacts" },
-    render: (c) => <ContactList canCreate={can(c, "contacts:create")} canExport={can(c, "contacts:export")} canEmail={can(c, "emails:send")} canFolders={can(c, "folders:use")} meId={c.me.user.id} /> },
+    render: (c) => <ContactList canCreate={can(c, "contacts:create")} canExport={can(c, "contacts:export")} canEmail={can(c, "emails:send")} canFolders={can(c, "folders:use")} meId={c.me.user.id} permissions={c.permissions} /> },
   { section: "placements", path: /^#\/placements/, permission: "placements:read", menu: { in: "main", label: "Placements", href: "#/placements" },
     render: (c) => <Placements permissions={c.permissions} /> },
   { section: "leads", path: /^#\/leads/, permission: "leads:read", menu: { in: "main", label: "Leads", href: "#/leads" },

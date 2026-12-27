@@ -32,6 +32,9 @@ export interface Found<T> {
   nextOf: () => void;
 }
 
+interface RowsOf<T> { items: T[]; openId: string | undefined; onOpen: (at: number) => void; onArrow: (step: 1 | -1) => void; busy: boolean }
+const Drawn = <T,>({ draw, ...p }: RowsOf<T> & { draw: (p: RowsOf<T>) => ReactNode }) => draw(p);
+
 export interface Words {
   /** Going through them: "Go through the CVs". */
   go: string;
@@ -60,11 +63,11 @@ export function Beside<T>({ kind, found, of, kept, words, permissions, head, cho
   /** This look is the one chosen; else this is only kept for what is typed and not saved. */
   shown: boolean;
   /** The rows: which is open, opening one, ↑ and ↓ in the list. */
-  list: (p: { items: T[]; openId: string | undefined; onOpen: (at: number) => void; onArrow: (step: 1 | -1) => void; busy: boolean }) => ReactNode;
+  list: (p: RowsOf<T>) => ReactNode;
   /** What is shown of the one open. */
-  card: (item: T, p: { following: T | undefined; mayClose: (part: Element | null) => boolean }) => ReactNode;
+  card: (item: T, p: { following: T | undefined; /** Those listed, for what is asked of all of them at once; it alone when the list no longer has it. */ among: T[]; mayClose: (part: Element | null) => boolean }) => ReactNode;
   /** At its side: over the box to write a note. */
-  side: (item: T, p: { mayClose: (part: Element | null) => boolean }) => ReactNode;
+  side: (item: T, p: { among: T[]; mayClose: (part: Element | null) => boolean }) => ReactNode;
   sideShown?: boolean;
   className?: string;
 }) {
@@ -90,7 +93,7 @@ export function Beside<T>({ kind, found, of, kept, words, permissions, head, cho
     if (!typed && held) one.keep(held);
     setHeld(typed ? item ?? null : null);
   });
-  const it = item && of(item);
+  const it = item && of(item), among = !item || items.some((x) => of(x).id === it?.id) ? items : [item];
   const cardShown = shown && layout !== null && (layout !== "turns" || reading);
   if (cardShown && !opened) setOpened(true); // once open, it stays as it was read when the list has its turn
 
@@ -130,7 +133,7 @@ export function Beside<T>({ kind, found, of, kept, words, permissions, head, cho
       <div className="cvs-list">
         {head}
         <div className={`cvs-people-card${found.waiting ? " waiting" : ""}`} ref={rows}>
-          {shown && items.length > 0 && list({ items, openId: id, onOpen: open, onArrow: step, busy: found.waiting })}
+          {shown && items.length > 0 && <Drawn draw={list} items={items} openId={id} onOpen={open} onArrow={step} busy={found.waiting} />}
           {items.length === 0 && found.waiting && <p className="cvs-nobody" role="status">{words.looking}</p>}
           {found.hasMore && !found.waiting && <button type="button" className="cvs-show-more" disabled={found.loadingMore} onClick={found.nextOf}>{found.loadingMore ? "Loading…" : "Show more"}</button>}
           {after}
@@ -140,11 +143,11 @@ export function Beside<T>({ kind, found, of, kept, words, permissions, head, cho
       {(opened || drafts.size > 0) && (
         <section ref={paper} className={`cvs-card${sideShown ? " with-side" : ""}${className && ` ${className}`}`} hidden={!cardShown} aria-label={it ? words.open(it.name) : words.nothingOpen}>
           {turns && <nav className="cvs-back" aria-label={words.go}><button type="button" className="link" onClick={back}><Chevron back />Back to results</button><span>{go}</span></nav>}
-          {item && card(item, { following: one.following, mayClose })}
+          {item && card(item, { following: one.following, among, mayClose })}
           {!item && <p className="cvs-none">{found.waiting ? "" : words.none}</p>}
           {/* Always here while the card is: a note typed is never lost with the one it is for. */}
           <aside className="cvs-side" hidden={!sideShown && it !== undefined} aria-label={it ? `About ${it.name}` : "Notes not saved yet"}>
-            {item && (sideShown || held) && side(item, { mayClose })}
+            {item && (sideShown || held) && side(item, { among, mayClose })}
             <NoteBoxes kind={kind} open={it} drafts={drafts} listed={(who) => items.some((x) => of(x).id === who)} onDraft={kept.markDraft} permissions={permissions} />
           </aside>
         </section>

@@ -11,6 +11,7 @@ import { chipStyle, UNKNOWN_CATEGORY } from "./companyCategory";
 import { CountryTag } from "./CountryTag";
 import { type FolderView, InFolders, useInFolders } from "./folders/FolderView";
 import { ACTS, ActsCell, ActsHead, LastContactCell, PickDisc, RowAct, Two } from "./list/Cells";
+import { feeSaid, jobTitlesSaid } from "./list/said";
 import { type ById, type CompanyFacts, type LastContact, useCompanyFacts, useLastContacts } from "./list/useByIds";
 import { type ListColumns, ListSortHeader, useListColumns } from "./listColumns";
 import { StaleTag } from "./StaleTag";
@@ -29,8 +30,8 @@ type Look = { fs: ReturnType<typeof useFieldSettings>; facts: ById<CompanyFacts>
 /** Our open jobs there: how many, and the first of them; with none, whether they advertise jobs we are not on. */
 function OpenJobs({ f }: { f: CompanyFacts | null | undefined }) {
   if (!f?.openJobs) return null;
-  const { count, titles } = f.openJobs, ads = f.jobAds ?? 0, more = count - titles.length;
-  const says = count > 0 ? `${titles.join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}`
+  const { count } = f.openJobs, ads = f.jobAds ?? 0;
+  const says = count > 0 ? jobTitlesSaid(f.openJobs)
     : ads > 0 ? `${String(ads)} job ad${ads === 1 ? "" : "s"} out, none with us` : "None";
   return <span className="co-jobs"><b className={count > 0 ? "many" : undefined}>{count}</b><small title={says}>{says}</small></span>;
 }
@@ -38,8 +39,7 @@ function OpenJobs({ f }: { f: CompanyFacts | null | undefined }) {
 function Terms({ f }: { f: CompanyFacts | null | undefined }) {
   if (!f) return null;
   if (!f.fee) return <span className="muted">No terms saved</span>;
-  const { lowest, highest } = f.fee;
-  return <Two under="Of a year's pay">{lowest === highest ? `${lowest}%` : `${lowest}% to ${highest}%`}</Two>;
+  return <Two under="Of a year's pay">{feeSaid(f.fee)}</Two>;
 }
 
 /** The columns after the name: their heading and cell. */

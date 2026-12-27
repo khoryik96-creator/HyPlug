@@ -11,12 +11,12 @@ main:is(.candidates-page, .list-page).in-cvs { max-width: none; margin: 14px 0; 
 .cvs.turns.reading > .cvs-list { display: none; }
 
 /* The list's column. */
-.cvs-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cvs-list { z-index: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cvs-head { display: flex; flex-direction: column; gap: 10px; }
 .cvs-head > * { margin: 0; }
 .cvs-title { display: flex; align-items: center; gap: 8px; }
 .cvs-title h2 { margin: 0 auto 0 0; font: 700 clamp(28px, 2.2vw, 32px)/1 var(--display); color: var(--ink); }
-.cvs-add { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer; }
+.cvs-add { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer; }
 .cvs-add:hover { background: var(--accent-dark); }
 .cvs-add:focus-within { box-shadow: 0 0 0 3px var(--ring); }
 .cvs-add svg { width: 18px; height: 18px; }
@@ -37,7 +37,8 @@ main:is(.candidates-page, .list-page).in-cvs { max-width: none; margin: 14px 0; 
 .cvs-where > .on { border-color: var(--ink); background-color: var(--ink); color: #fff; }
 .cvs-where > .search-pill.on:hover { color: #fff; background-color: #33284f; }
 .cvs-where .menu { margin-left: auto; }
-.cvs-where .menu > summary.cvs-dots { display: grid; place-items: center; width: 38px; height: 38px; box-sizing: border-box; padding: 0; border: 1px solid #d9d1ee; border-radius: 999px; background: #fff; color: #3d3652; }
+:is(.cvs-where, .cvs-search) .menu > summary.cvs-dots { display: grid; place-items: center; width: 38px; height: 38px; box-sizing: border-box; padding: 0; border: 1px solid #d9d1ee; border-radius: 999px; background: #fff; color: #3d3652; }
+.cvs-search .menu > summary.cvs-dots { width: 44px; height: 44px; border-color: var(--line-strong); border-radius: 12px; }
 .cvs-dots svg { width: 18px; height: 18px; }
 .cvs .menu-list a { padding: 0.45rem 0.6rem; border-radius: 6px; color: var(--text); font-size: 0.88rem; text-decoration: none; }
 .cvs .menu-list a:is(:hover, :focus-visible) { background: var(--soft); }

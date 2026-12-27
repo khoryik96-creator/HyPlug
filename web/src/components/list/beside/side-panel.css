@@ -8,6 +8,7 @@
 .cvs-side .candidate-tablist [role="tab"] { min-height: 40px; padding: 0 8px; font-size: 13px; font-weight: 600; }
 .cvs-side .candidate-tablist .tab-count { margin-left: 0; padding: 0 5px; }
 .cvs-side [role="tabpanel"]:not([hidden]) { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 16px 18px 20px; overscroll-behavior: contain; outline-offset: -3px; }
+.cvs-side section:first-child { padding-top: 0; border-top: 0; }
 .cvs-side section { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding-top: 16px; border-top: 1px solid #ece7f7; }
 .cvs-side h4 { margin: 0; color: var(--ink); font: 650 14px/1.4 inherit; font-family: inherit; }
 .cvs-side p { margin: 0; }

@@ -19,6 +19,7 @@ import { CompanyContacts } from "../components/CompanyContacts";
 import { CompanyForm } from "../components/CompanyForm";
 import { CompanyJobs } from "../components/CompanyJobs";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { companyQuery } from "../components/ofCompany";
 import { useTabName } from "../components/openRecords";
 import { AiFillingNote, useAiFilling } from "../components/AiFilling";
 import { type Section, SectionTabs } from "../components/SectionTabs";
@@ -29,7 +30,7 @@ import { useRememberedSection } from "../components/rememberedSection";
 
 type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
 /** Those an address opens (?tab=contacts). */
-const FROM_ADDRESS: readonly Tab[] = ["jobs", "contacts", "activity"];
+const FROM_ADDRESS: readonly Tab[] = ["jobs", "contacts", "find-hr", "activity"];
 
 /**
  * One company, laid out like a candidate: its card (where it is based, size,
@@ -45,8 +46,7 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
   const bolaFill = useBenefitsFill(id), termsFill = useTermsFill(id);
   useEffect(() => { if (bolaFill ?? termsFill) setActive("terms"); }, [bolaFill, termsFill, setActive]);
   const company = useQuery({
-    queryKey: companyKey(id),
-    queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })),
+    ...companyQuery(id),
     // While the AI picks a new company's industry, it is read again: the
     // industry shows, and an edit starts from the version with it.
     refetchInterval: (q) => (q.state.data?.industryPending ? 3000 : false),

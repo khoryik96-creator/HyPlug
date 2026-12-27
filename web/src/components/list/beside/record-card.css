@@ -1,0 +1,39 @@
+/* A contact or a company open beside its list: four facts in a row, its jobs
+   on the left, what is known of it in tabs on the right (SideTabs.tsx). */
+.cvs.side .cvs-card.record.with-side { grid-template-columns: minmax(0, 1fr) clamp(300px, 46%, 520px); }
+.cvs.side .cvs-card.record.only-side { grid-template-columns: 0 minmax(0, 1fr); }
+.cvs-disc.square { border-radius: 14px; }
+.cvs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cvs-chips a { color: inherit; }
+.cvs-tiles { grid-area: bar; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); }
+.cvs-tiles > div { min-width: 0; padding: 13px 16px 12px; }
+.cvs-tiles > div + div { border-left: 1px solid #ece7f7; }
+.cvs-tiles dt { color: var(--muted); font-size: 12.5px; }
+.cvs-tiles dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvs.turns .cvs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cvs.turns .cvs-tiles > div:nth-child(odd) { border-left: 0; }
+.cvs.turns .cvs-tiles > div:nth-child(n + 3) { border-top: 1px solid #ece7f7; }
+.cvs.turns .cvs-tiles dd { white-space: normal; overflow-wrap: anywhere; }
+.cvs-left { grid-area: paper; display: flex; flex-direction: column; gap: 24px; min-width: 0; min-height: 0; overflow-y: auto; padding: 18px 20px 22px; overscroll-behavior: contain; }
+.cvs-left section { display: flex; flex-direction: column; gap: 10px; }
+.cvs-left :is(h4, p) { margin: 0; }
+.cvs-left h4 { color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 650; }
+.cvs-left a.small { align-self: flex-start; }
+.cvs-open-job { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
+.cvs-open-job:hover { border-color: var(--accent); }
+.cvs-open-job > span { min-width: 0; }
+.cvs-open-job :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.cvs-open-job strong { font-weight: 600; }
+.cvs-open-job small { color: var(--muted); font-size: 12.5px; }
+.cvs-open-job svg { flex: none; width: 16px; height: 16px; color: var(--accent-dark); }
+
+/* People in short rows: who a company's contacts are, who could be sent to one. */
+.cvs-folk { list-style: none; margin: 0; padding: 0; }
+.cvs-folk li { display: flex; align-items: center; gap: 11px; padding: 8px 0; }
+.cvs-folk li + li { border-top: 1px solid #ece7f7; }
+.cvs-folk .cvs-face { flex: none; width: 38px; height: 38px; font-size: 12.5px; }
+.cvs-folk .who { flex: 1; min-width: 0; }
+.cvs-folk .who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvs-folk .who a { color: var(--ink); font-weight: 600; }
+.cvs-folk .who small { color: var(--muted); font-size: 12.5px; }
+.cvs-folk .row-acts { flex: none; }
