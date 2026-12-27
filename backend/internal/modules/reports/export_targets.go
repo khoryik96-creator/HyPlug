@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/sheet"
 )
 
@@ -20,7 +19,7 @@ import (
 func (s *Service) Extras(ctx context.Context, p authz.Principal, first, last time.Time) (ActivityReport, *Forecast, error) {
 	var activity ActivityReport
 	var forecast *Forecast
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		if activity, err = s.activityIn(ctx, tx, p, first, last); err != nil {
 			return err

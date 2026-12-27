@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 var applicationsQuery = recordsQuery("applications", routeApplication, routeApplications, routePersonApplications, routeJobApplications,
@@ -173,6 +174,9 @@ func (im *importer) putApplications(ctx context.Context) error {
 	}
 	var ids []string
 	if err := im.write(ctx, func(tx pgx.Tx) (err error) {
+		if err := database.PlanAfresh(ctx, tx); err != nil { // the run may just have filled the archive
+			return err
+		}
 		ids, err = store.New(tx).JobadderCandidatesToPut(ctx)
 		return err
 	}); err != nil {

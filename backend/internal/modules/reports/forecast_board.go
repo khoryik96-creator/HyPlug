@@ -53,7 +53,7 @@ func (s *Service) Board(ctx context.Context, p authz.Principal, month *string) (
 		}
 		out.Month = *month
 	}
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		lines, _, err := s.forecastLines(ctx, tx, today)
 		if err != nil {
 			return err

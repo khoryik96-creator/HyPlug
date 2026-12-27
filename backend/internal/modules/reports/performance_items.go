@@ -14,7 +14,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // PerfItemsReport is what is behind one performance number.
@@ -45,7 +44,7 @@ func (s *Service) PerformanceItems(ctx context.Context, p authz.Principal, from,
 	who, _, counts := perfPeople(p, users)
 	feesHidden := !p.Can(api.PermissionPlacementsFeesRead)
 	out := PerfItemsReport{From: first, To: last, Users: who, Metric: metric}
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		categories, err := s.deps.Activity.Categories(ctx, tx)
 		if err != nil {
 			return err

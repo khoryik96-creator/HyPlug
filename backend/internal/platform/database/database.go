@@ -69,6 +69,19 @@ func InTx(ctx context.Context, pool interface {
 	})
 }
 
+// PlanAfresh has PostgreSQL plan each query of the rest of tx for the tables
+// as they are now. It otherwise goes on with the plan a connection made
+// earlier, until the tables' statistics are next gathered: one made while they
+// were nearly empty compares every row with every other, and takes hours once
+// an import has filled them (1.285.0). For a query over a whole company's
+// records, where planning costs next to nothing.
+func PlanAfresh(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT set_config('plan_cache_mode', 'force_custom_plan', true)`); err != nil {
+		return fmt.Errorf("database: planning afresh: %w", err)
+	}
+	return nil
+}
+
 // AsSystem runs fn in tx scoped to the whole company (the system principal),
 // then puts the caller's scope back. It is for checks a caller's own limits
 // must not narrow: whether an interview still exists is not the same as

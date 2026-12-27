@@ -14,7 +14,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // MaxItems is the most items a list holds: the newest.
@@ -73,7 +72,7 @@ func (s *Service) ActivityItems(ctx context.Context, p authz.Principal, period s
 		return ItemsReport{}, err
 	}
 	out := ItemsReport{Period: period, Activity: activity, From: first, To: last}
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err := s.read(ctx, p, func(tx pgx.Tx) error {
 		categories, err := s.deps.Activity.Categories(ctx, tx)
 		if err != nil {
 			return err
