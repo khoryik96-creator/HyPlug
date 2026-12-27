@@ -12,7 +12,7 @@ describe("the light inside Bola's ball", () => {
       const inside = ballShader(look, detail);
       expect(inside).toContain("float pulse(vec2 p)");
       expect(inside).toMatch(/beat = pulse\(p\)/);
-      expect(inside.match(/\bbeat\b/g)!.length).toBeGreaterThan(2); // and the light follows it
+      expect([...inside.matchAll(/\bbeat\b/g)].length).toBeGreaterThan(2); // and the light follows it
     }
   });
 });
