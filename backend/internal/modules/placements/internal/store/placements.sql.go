@@ -1628,7 +1628,7 @@ type StandingPlacementsRow struct {
 }
 
 // The placements that stand of these applications, and those imported from JobAdder on these jobs (how many people each
-// company of a list has had placed, 1.286.0).
+// company of a list has had placed, 1.287.0).
 func (q *Queries) StandingPlacements(ctx context.Context, arg StandingPlacementsParams) ([]StandingPlacementsRow, error) {
 	rows, err := q.db.Query(ctx, standingPlacements, arg.ApplicationIds, arg.JobIds)
 	if err != nil {

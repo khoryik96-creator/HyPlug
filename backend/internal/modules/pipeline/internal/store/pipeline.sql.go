@@ -1654,7 +1654,7 @@ type PlacedApplicationsByJobRow struct {
 	JobOrderID string
 }
 
-// The same applications with their jobs (how many people each company of a list has had placed, 1.286.0).
+// The same applications with their jobs (how many people each company of a list has had placed, 1.287.0).
 func (q *Queries) PlacedApplicationsByJob(ctx context.Context, jobOrderIds []string) ([]PlacedApplicationsByJobRow, error) {
 	rows, err := q.db.Query(ctx, placedApplicationsByJob, jobOrderIds)
 	if err != nil {

@@ -1,6 +1,6 @@
 package app_test
 
-// What the lists say beside each row (1.286.0): when someone was last in
+// What the lists say beside each row (1.287.0): when someone was last in
 // touch, and a company's open jobs, placements, job ads and fee.
 
 import (

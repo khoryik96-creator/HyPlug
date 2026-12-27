@@ -354,7 +354,7 @@ SELECT jobadder_person_id::text AS person_id, company_name::text AS company_name
 WHERE jobadder_person_id = ANY(@person_ids::text[]) AND status = 'active' AND company_name IS NOT NULL;
 
 -- The placements that stand of these applications, and those imported from JobAdder on these jobs (how many people each
--- company of a list has had placed, 1.286.0).
+-- company of a list has had placed, 1.287.0).
 -- name: StandingPlacements :many
 SELECT application_id, job_order_id FROM placement
 WHERE status = 'active' AND (application_id = ANY(@application_ids::text[]) OR (imported_from IS NOT NULL AND job_order_id = ANY(@job_ids::text[])));

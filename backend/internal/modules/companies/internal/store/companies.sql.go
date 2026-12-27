@@ -362,7 +362,7 @@ type CompanyFactsRowsRow struct {
 	Tiers []byte
 }
 
-// The lists' few facts of each company (1.286.0): its name, and the rates of its terms.
+// The lists' few facts of each company (1.287.0): its name, and the rates of its terms.
 func (q *Queries) CompanyFactsRows(ctx context.Context, ids []string) ([]CompanyFactsRowsRow, error) {
 	rows, err := q.db.Query(ctx, companyFactsRows, ids)
 	if err != nil {

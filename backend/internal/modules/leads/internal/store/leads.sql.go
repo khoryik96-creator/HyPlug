@@ -1695,7 +1695,7 @@ type OpenAdsOfCompaniesRow struct {
 	Ads       int32
 }
 
-// How many jobs each of these companies advertises now, linked to it or under its name (1.286.0): a job on several
+// How many jobs each of these companies advertises now, linked to it or under its name (1.287.0): a job on several
 // sites counts once, one set aside does not.
 func (q *Queries) OpenAdsOfCompanies(ctx context.Context, arg OpenAdsOfCompaniesParams) ([]OpenAdsOfCompaniesRow, error) {
 	rows, err := q.db.Query(ctx, openAdsOfCompanies, arg.CompanyIds, arg.Names)

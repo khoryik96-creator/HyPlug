@@ -29,7 +29,7 @@ function store(key: string, value: string | null) {
 
 /**
  * A list's columns: all of them in the person's order, those shown (not hidden), and the changes to them.
- * off: hidden until ticked (1.286.0). Who had chosen or moved columns before keeps every one they had.
+ * off: hidden until ticked (1.287.0). Who had chosen or moved columns before keeps every one they had.
  */
 export function useListColumns<T extends string>(table: string, columns: T[], off: readonly T[] = []) {
   const order = useStoredOrder<T>(table, columns);

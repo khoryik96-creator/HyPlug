@@ -992,7 +992,7 @@ type LastEmailedContactsRow struct {
 	At        time.Time
 }
 
-// When each of these contacts was last sent an email that did not come back (the lists' Last contact, 1.286.0).
+// When each of these contacts was last sent an email that did not come back (the lists' Last contact, 1.287.0).
 func (q *Queries) LastEmailedContacts(ctx context.Context, contactIds []string) ([]LastEmailedContactsRow, error) {
 	rows, err := q.db.Query(ctx, lastEmailedContacts, contactIds)
 	if err != nil {

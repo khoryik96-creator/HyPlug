@@ -6,7 +6,7 @@ import { type CSSProperties, type ReactNode, type RefObject, useState } from "re
 
 const MIN = 48; // narrowest a column goes, in pixels
 const KEY = "hiringplug.columnWidths.";
-// Columns that came later than widths someone kept (1.286.0) need this much; any other gets PLAIN.
+// Columns that came later than widths someone kept (1.287.0) need this much; any other gets PLAIN.
 const NEEDS: Record<string, number> = { acts: 165, lastContact: 165, pay: 175 };
 const PLAIN = 120;
 

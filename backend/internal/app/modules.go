@@ -267,7 +267,7 @@ func NewModules(d Deps) *Modules {
 	m.Documents.BinWith(m.Bin)
 	records := folderRecords{m.Candidates, m.Contacts, m.Companies, m.Leads}
 	m.Folders = folders.New(d.Pool, folderUsers{m.Identity}, records)
-	m.Notes.ReachedBy(reached{records, m}) // the lists' Last contact (1.286.0)
+	m.Notes.ReachedBy(reached{records, m}) // the lists' Last contact (1.287.0)
 	m.Companies.UseDealings(dealings{m})   // and what they say beside a company
 	m.Leads.ForgetInFoldersWith(m.Folders) // a deleted lead leaves its folders (1.182.1)
 	// The lists show a folder's records.

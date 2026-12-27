@@ -10,7 +10,7 @@ import (
 
 // AdsOut returns how many jobs each of these companies (names by id)
 // advertises now, by the leads linked to it or under its name; those with
-// none are left out. In the caller's transaction (the companies' list, 1.286.0).
+// none are left out. In the caller's transaction (the companies' list, 1.287.0).
 func (m *Module) AdsOut(ctx context.Context, tx pgx.Tx, companies map[string]string) (map[string]int, error) {
 	ids, names := make([]string, 0, len(companies)), make([]string, 0, len(companies))
 	for id, name := range companies {

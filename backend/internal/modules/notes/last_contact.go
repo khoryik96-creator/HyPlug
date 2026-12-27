@@ -2,7 +2,7 @@ package notes
 
 // When someone was last in touch with a candidate, a contact or a company,
 // for many at once: who is worth a call again (matching, 1.278.0) and the
-// lists' Last contact (1.286.0).
+// lists' Last contact (1.287.0).
 
 import (
 	"context"

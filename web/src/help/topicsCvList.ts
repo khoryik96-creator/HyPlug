@@ -1,4 +1,4 @@
-// Help on the list of candidates: its table (1.286.0) and the CVs beside it
+// Help on the list of candidates: its table (1.287.0) and the CVs beside it
 // (1.285.0), sections of "Search for candidates" (topicsRecruiting.ts).
 import type { HelpSection } from "./help";
 

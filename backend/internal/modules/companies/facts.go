@@ -1,6 +1,6 @@
 package companies
 
-// What the lists say beside a company (1.286.0): its open jobs, the people
+// What the lists say beside a company (1.287.0): its open jobs, the people
 // placed there, the job ads it has out and its fee, for many at once.
 
 import (

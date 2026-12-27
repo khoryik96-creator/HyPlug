@@ -496,7 +496,7 @@ DELETE FROM job_lead WHERE id = @id;
 -- name: OpenLeadCopies :many
 SELECT id, created_by FROM job_lead WHERE job_key = @job_key AND id <> @id AND closed_at IS NULL ORDER BY id;
 
--- How many jobs each of these companies advertises now, linked to it or under its name (1.286.0): a job on several
+-- How many jobs each of these companies advertises now, linked to it or under its name (1.287.0): a job on several
 -- sites counts once, one set aside does not.
 -- name: OpenAdsOfCompanies :many
 WITH asked AS (

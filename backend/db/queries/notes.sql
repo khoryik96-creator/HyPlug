@@ -225,7 +225,7 @@ UPDATE call_summary SET status = @status, sections = sqlc.narg(sections), error 
 WHERE note_id = @note_id AND run = @run AND status = 'writing';
 
 -- The newest note of being in touch with each of these candidates, contacts or companies (who is worth a call again for a
--- job, 1.278.0; the lists' Last contact, 1.286.0): the kinds the candidate page's Last contact counts, and a business
+-- job, 1.278.0; the lists' Last contact, 1.287.0): the kinds the candidate page's Last contact counts, and a business
 -- development call; one copied from JobAdder by its date there.
 -- name: LastContactNotes :many
 SELECT DISTINCT ON (subject_id) subject_id, kind, created_at AS at FROM note

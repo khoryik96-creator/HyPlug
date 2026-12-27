@@ -1,7 +1,7 @@
 package app
 
 // What the lists of candidates, contacts and companies say beside each row
-// (1.286.0): when someone was last in touch (notes), and a company's jobs,
+// (1.287.0): when someone was last in touch (notes), and a company's jobs,
 // placements and job ads (companies).
 
 import (

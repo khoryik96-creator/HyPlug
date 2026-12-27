@@ -268,7 +268,7 @@ company or job, edit; and, set apart, delete. Each is named in a tooltip on
 hover or keyboard focus (and for screen readers). There is no AI assistant tab
 (until 1.268.0): Bola catches you up on the record open (3.5).
 
-**The three lists' table** (1.286.0): Candidates, Contacts and Companies look
+**The three lists' table** (1.287.0): Candidates, Contacts and Companies look
 and work alike. At the top the title with how many are shown, Table | CVs
 (Candidates), the search, Filters and Add; then the folders, with Possible
 duplicates, ✦ AI search, Columns and Export at their end. A row

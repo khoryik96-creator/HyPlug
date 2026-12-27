@@ -58,7 +58,7 @@ describe("company pages", () => {
     expect(selected(), "another company: its own").toBe("Details");
   });
 
-  it("opens the contacts, or a new job, that the companies list's row asked for (1.286.0)", async () => {
+  it("opens the contacts, or a new job, that the companies list's row asked for (1.287.0)", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
     window.location.hash = `#/companies/${company.id}?tab=contacts`;
     renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);
