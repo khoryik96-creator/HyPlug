@@ -24,7 +24,9 @@ async function ask(page: Page, hash: string, question: string): Promise<{ saved:
   await page.getByRole("button", { name: "Bola", exact: true }).dblclick();
   await page.getByLabel("Ask Bola").fill(question);
   page.on("request", (r) => {
-    if (r.method() !== "GET" && /\/v1\/(?:candidates|calendar|appointments|account|me|assistant)/.test(r.url())) saved.push(`${r.method()} ${new URL(r.url()).pathname}`);
+    const path = new URL(r.url()).pathname;
+    if (path.endsWith("/counts")) return; // how many each view finds: asked, nothing is kept
+    if (r.method() !== "GET" && /^\/v1\/(?:candidates|calendar|appointments|account|me|assistant)/.test(path)) saved.push(`${r.method()} ${path}`);
   });
   await page.keyboard.press("Enter");
   return { saved, errors };
