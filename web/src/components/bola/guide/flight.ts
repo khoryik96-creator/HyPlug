@@ -1,9 +1,10 @@
 // How Bola flies in a tutorial, and the sparkles left behind. Pure: the
 // drawing is in GuideSky.tsx.
+import { ballSize } from "../bolaSize";
 import type { Vec } from "../bolaThrow";
 
-/** The ball in a tutorial, across. */
-export const GUIDE_BALL = 30;
+/** The ball in a tutorial, across: as large as the person's own, and never too small to follow. */
+export const guideBall = () => Math.max(30, ballSize());
 export const COLOURS = ["#5ec8ff", "#8b6cff", "#ff7ad9", "#ffb35c", "#ffffff"] as const;
 
 export const distance = (a: Vec, b: Vec) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -48,7 +49,7 @@ type Size = { w: number; h: number };
 
 /** Where the ball stands by what it shows, as a cursor does: at its lower right, never over its words, inside the window. */
 export function standBy(r: Rect, win: Size): Vec {
-  const half = GUIDE_BALL / 2;
+  const half = guideBall() / 2;
   return { x: Math.min(Math.max(r.right + 4, half + 4), win.w - half - 4), y: Math.min(Math.max(r.bottom + 4, half + 4), win.h - half - 4) };
 }
 

@@ -3204,6 +3204,7 @@ type UserPreference struct {
 	WhatsNewSeen      *string
 	CvFormat          []byte
 	BolaLook          *string
+	BolaSize          *int32
 }
 
 type UserTwoStep struct {

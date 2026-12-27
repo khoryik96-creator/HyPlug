@@ -20,6 +20,8 @@ const saves = () => vi.spyOn(api, "PUT").mockImplementation(((_: string, { body 
   kept = { ...kept, ...body };
   return Promise.resolve(ok({ ...kept }));
 }) as never);
+/** What it says of the look (the size below has its own). */
+const said = () => screen.getAllByRole("status")[0] as HTMLElement;
 const checked = () => screen.getAllByRole<HTMLInputElement>("radio").filter((r) => r.checked).map((r) => r.closest("label")?.textContent);
 
 describe("Settings › Bola: how Bola looks", () => {
@@ -27,7 +29,7 @@ describe("Settings › Bola: how Bola looks", () => {
     renderWithClient(<BolaLookPicker />);
     expect(screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(LOOKS.map((l) => l.name));
     await waitFor(() => { expect(checked()).toEqual(["Northern lights"]); });
-    expect(screen.getByRole("status").textContent).toBe(LOOKS[0]?.what);
+    expect(said().textContent).toBe(LOOKS[0]?.what);
     expect(flown, "nothing flies before one is chosen").not.toHaveBeenCalled();
     expect(screen.getByText(/only for you: nobody else's Bola changes/)).toBeTruthy();
   });
@@ -38,7 +40,7 @@ describe("Settings › Bola: how Bola looks", () => {
     await waitFor(() => { expect(checked()).toEqual(["Northern lights"]); });
     fireEvent.click(screen.getByRole("radio", { name: "Pearl" }));
     await waitFor(() => { expect(checked()).toEqual(["Pearl"]); });
-    await waitFor(() => { expect(screen.getByRole("status").textContent).toContain("Saved."); });
+    await waitFor(() => { expect(said().textContent).toContain("Saved."); });
     expect(put).toHaveBeenCalledTimes(1);
     expect(sentBody(put)).toEqual({ bolaLook: "pearl" });
     expect(flown).toHaveBeenCalledTimes(1);
@@ -68,7 +70,7 @@ describe("Settings › Bola: how Bola looks", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Silk light" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(checked()).toEqual(["Northern lights"]);
-    expect(screen.getByRole("status").textContent).not.toContain("Saved.");
+    expect(said().textContent).not.toContain("Saved.");
   });
 
   it("says so where the browser cannot draw them (as here)", () => {

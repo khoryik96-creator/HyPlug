@@ -2,11 +2,12 @@
 // out of the top bar and let go; it flies on at the speed it was thrown,
 // slows down, bounces off the window's edges and comes to rest.
 
+import { ballSize } from "./bolaSize";
+
 export type Vec = { x: number; y: number };
 export type Sample = Vec & { t: number }; // where the pointer was, and when (ms)
 export type Box = { w: number; h: number }; // the window
 
-export const BALL = 24; // the ball's size, px
 export const EDGE = 8; // how close to the window's edge it may come, px
 export const DRAG_FROM = 6; // px the pointer moves before a press becomes a drag
 const SAMPLE_MS = 80; // the throw's speed is the pointer's over its last 80 ms
@@ -37,7 +38,7 @@ export function throwVelocity(moves: Sample[], letGo: Sample): Vec {
 
 /** Where the ball may be: inside the window, off its very edge. */
 export function clampTo(p: Vec, box: Box): Vec {
-  const maxX = Math.max(EDGE, box.w - BALL - EDGE), maxY = Math.max(EDGE, box.h - BALL - EDGE);
+  const maxX = Math.max(EDGE, box.w - ballSize() - EDGE), maxY = Math.max(EDGE, box.h - ballSize() - EDGE);
   return { x: Math.min(Math.max(p.x, EDGE), maxX), y: Math.min(Math.max(p.y, EDGE), maxY) };
 }
 
@@ -46,7 +47,7 @@ export function step(p: Vec, v: Vec, dt: number, box: Box): { p: Vec; v: Vec } {
   const k = Math.exp(-dt / SLOW_MS);
   const travel = SLOW_MS * (1 - k); // the distance a slowing ball covers in dt, per unit of speed
   let x = p.x + v.x * travel, y = p.y + v.y * travel, vx = v.x * k, vy = v.y * k;
-  const maxX = Math.max(EDGE, box.w - BALL - EDGE), maxY = Math.max(EDGE, box.h - BALL - EDGE);
+  const maxX = Math.max(EDGE, box.w - ballSize() - EDGE), maxY = Math.max(EDGE, box.h - ballSize() - EDGE);
   if (x < EDGE) { x = EDGE + (EDGE - x) * BOUNCE; vx = -vx * BOUNCE; }
   else if (x > maxX) { x = maxX - (x - maxX) * BOUNCE; vx = -vx * BOUNCE; }
   if (y < EDGE) { y = EDGE + (EDGE - y) * BOUNCE; vy = -vy * BOUNCE; }
@@ -58,7 +59,7 @@ export function step(p: Vec, v: Vec, dt: number, box: Box): { p: Vec; v: Vec } {
 export const atRest = (v: Vec): boolean => Math.hypot(v.x, v.y) < REST;
 
 /** A ball that comes to rest over the top bar goes back home there. */
-export const overTopBar = (p: Vec, barBottom: number): boolean => p.y + BALL / 2 < barBottom;
+export const overTopBar = (p: Vec, barBottom: number): boolean => p.y + ballSize() / 2 < barBottom;
 
 /** The side of the window the ball is on, for the chat to dock there. */
-export const sideOf = (p: Vec, box: Box): "left" | "right" => (p.x + BALL / 2 < box.w / 2 ? "left" : "right");
+export const sideOf = (p: Vec, box: Box): "left" | "right" => (p.x + ballSize() / 2 < box.w / 2 ? "left" : "right");

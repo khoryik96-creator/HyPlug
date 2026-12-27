@@ -1445,6 +1445,15 @@ are drawn, small ones about 30 times a second and all of them more seldom on a
 busy computer. Where a browser cannot draw them, or the chip stops for good,
 every ball is the Classic one. With reduced motion set each ball is a still
 picture, with no trail and no flight.
+**Each person picks how large the ball is** (1.282.0, the owner: "gotta
+increase it", "add a gauge in settings that allow me to adjust bola size"):
+the **Size** slider under the looks in Settings › Bola, from 24 px (the ball of
+before) to 56 (as large as fits in the top bar, which keeps its height); 32
+until they choose (`START_SIZE`, `bolaSize.ts`). On a phone the ball in the
+bar is at most 42. The ball in the bar follows
+the slider, and the size is saved when it is let go (`bolaSize` of
+`/v1/me/preferences`). Thrown, dancing off or showing how, the ball is as
+large; the little orbs in the chat and beside records keep their size.
 The chat can be **minimised** (1.214.0), with its button or a double-click on
 its top or any empty place in it (1.261.15; one on a message's words picks a
 word, to copy it): it folds into a small bar at the bottom, as a LinkedIn chat does,

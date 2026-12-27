@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import type { Vec } from "../bolaThrow";
 import { BolaFace } from "../look/BolaFace";
-import { GUIDE_BALL, wordsAt } from "./flight";
+import { guideBall, wordsAt } from "./flight";
 import { GuideSky, type Sky } from "./GuideSky";
 import type { Tour } from "./guideTypes";
 import { homeNow, useOverPage } from "./overPage";
@@ -62,13 +62,14 @@ function Flight({ tour, onEnd, loading }: { tour: Tour; onEnd: () => void; loadi
   }, []);
 
   const over = phase === "lost" || phase === "stayed";
+  const across = guideBall();
   return (
     <>
       <div className={`bola-guide-light${lit ? " on" : ""}${phase === "flying" ? " moving" : ""}${phase === "home" ? " off" : ""}`} aria-hidden="true"
         style={lit ? { left: lit.left - PAD, top: lit.top - PAD, width: lit.right - lit.left + PAD * 2, height: lit.bottom - lit.top + PAD * 2 } : undefined} />
       <GuideSky skyRef={skyRef} />
       <span ref={ballRef} className={`bola-guide-ball${phase === "there" && step?.press ? " pressing" : ""}`} aria-hidden="true"
-        style={{ width: GUIDE_BALL, height: GUIDE_BALL, margin: -GUIDE_BALL / 2, transform: `translate(${String(start.x)}px, ${String(start.y)}px)` }}>
+        style={{ width: across, height: across, margin: -across / 2, transform: `translate(${String(start.x)}px, ${String(start.y)}px)` }}>
         <span className="bola-orb"><BolaFace thinking={phase === "flying"} /></span>
       </span>
       {phase !== "home" && (

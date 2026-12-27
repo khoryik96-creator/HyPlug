@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.282.0
+
+- Bola's ball is a bit larger, and you choose how large: move the Size slider in Settings › Bola, and the ball in the top bar changes as you slide. It is only for you: your colleagues' Bola stays as they chose it.
+
 ## 1.280.1
 
 - JobAdder CVs: an older CV no longer takes the place of a newer one when the same file was attached in JobAdder twice, or when your team had already uploaded it to HyPlug.
