@@ -153,7 +153,7 @@ def test_a_long_table_with_the_same_words_takes_no_longer(monkeypatch: pytest.Mo
         return look(page, *args, **settings)
 
     monkeypatch.setattr(pypdfium2.PdfTextPage, "get_charbox", one)
-    assert pdf_check.compare(data, pdf) == RIGHT
+    assert pdf_check._compare(data, pdf) == RIGHT  # in this process, where the looks are counted
     letters = sum(len(line) for _, _, line in lines(pdf))
     assert 0 < looks < 2 * letters
 

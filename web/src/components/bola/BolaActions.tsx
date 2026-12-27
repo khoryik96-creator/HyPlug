@@ -7,6 +7,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { pickApplication, pickStage, withForm } from "./bolaOffers";
 import { withNames } from "./bolaNames";
 import { useMarkOffer, usePressOnce } from "./bolaPress";
+import { BolaPitches } from "./BolaPitches";
 import { BolaReminder } from "./BolaReminder";
 import { BolaSearch } from "./BolaSearch";
 import { BolaFolderAdd, useMarkDone } from "./BolaSaveFolder";
@@ -29,10 +30,12 @@ const mayDo = (move: boolean, permissions: Permission[]) =>
  */
 export function BolaActions({ answer, permissions }: { answer: Answer; permissions: Permission[] }) {
   if (answer.actions.length === 0) return null;
+  const pitches = answer.actions.filter((a) => a.kind === "pitch");
   return (
     <ul className="bola-actions" aria-label="Bola can do">
       {answer.actions.map((a, i) => {
         const key = `${answer.id}-${String(i)}`;
+        if (a.kind === "pitch") return null; // 1.283.0: together, below
         // 1.250.0: a search Bola wrote, run as the recruiter, and a candidate to put in a folder.
         if (a.kind === "search") return <BolaSearchOffer key={key} a={a} answerId={answer.id} index={i} permissions={permissions} />;
         if (a.kind === "folder") {
@@ -42,6 +45,7 @@ export function BolaActions({ answer, permissions }: { answer: Answer; permissio
         if (a.kind === "remind" || a.kind === "remind_me") return <BolaReminder key={key} a={a} answerId={answer.id} index={i} people={answer.people} permissions={permissions} />;
         return <BolaAction key={key} a={a} answerId={answer.id} index={i} people={answer.people} permissions={permissions} />;
       })}
+      <BolaPitches pitches={pitches} permissions={permissions} name={answer.people.find((p) => p.candidateId === pitches[0]?.candidateId)?.name ?? "this candidate"} />
     </ul>
   );
 }

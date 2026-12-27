@@ -202,7 +202,7 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 }
 
 // gatherPeople reads the user's interviews, mentions, tasks, the emails
-// waiting for an OK and the lead follow-ups.
+// waiting for an OK, the lead follow-ups and who is worth pitching.
 func (s *Service) gatherPeople(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, o only, in *Inputs, apps *ids) error {
 	var err error
 	if p.Can(api.PermissionInterviewsRead) && o.wants(KindInterview, KindInterviewQuiet, KindFeedbackDue) {
@@ -243,7 +243,12 @@ func (s *Service) gatherPeople(ctx context.Context, tx pgx.Tx, p authz.Principal
 		}
 	}
 	if p.Can(api.PermissionLeadsRead) && o.wants(KindLeadFollowUp) { // the leads the user follows up
-		in.FollowUps, err = s.src.LeadFollowUps(ctx, tx, p)
+		if in.FollowUps, err = s.src.LeadFollowUps(ctx, tx, p); err != nil {
+			return err
+		}
+	}
+	if p.Can(api.PermissionLeadsManage) && p.Can(api.PermissionCandidatesRead) && o.wants(KindLeadPitch) { // as candidates are pitched
+		in.Pitches, err = s.src.LeadPitches(ctx, tx, p)
 	}
 	return err
 }

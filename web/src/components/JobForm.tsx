@@ -13,6 +13,7 @@ import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { JdDrop } from "./JdDrop";
 import { JobQuickAdd, type QuickAdd } from "./JobQuickAdd";
 import { useCan } from "./useCan";
+import { usePutOnJob } from "./usePutOnJob";
 import { companyKey, fillFromJd, formFromJob, formFromLead, JOB_PATHS, type JdFilled, jobFields, type JobFormState, jobProblems, todayLocal } from "./jobFormState";
 import type { LeadDraft } from "./jdHandover";
 import { SaveError } from "./SaveError";
@@ -66,6 +67,7 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
   const canAddContact = useCan("contacts:create");
   const [adding, setAdding] = useState<QuickAdd | null>(null);
   const [added, setAdded] = useState<Contact | null>(null); // shown before the contacts list has it
+  const pitched = usePutOnJob(opened.id ? undefined : lead?.people); // whom the lead's company was pitched
   const contacts = useQuery({
     queryKey: [...contactsKey, "company", companyId],
     queryFn: async () =>
@@ -78,7 +80,11 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
       const problems = jobProblems(form);
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
       const fields = jobFields(form);
-      if (!opened.id) return unwrap(await api.POST("/v1/jobs", { body: { ...fields, ...(jdFileId ? { jdFileId } : {}), ...(lead ? { jobLeadId: lead.leadId } : {}) } }));
+      if (!opened.id) {
+        const made = unwrap(await api.POST("/v1/jobs", { body: { ...fields, ...(jdFileId ? { jdFileId } : {}), ...(lead ? { jobLeadId: lead.leadId } : {}) } }));
+        await pitched.putOn(made.id);
+        return made;
+      }
       if (sameBody(fields, jobFields(opened.form))) return null; // nothing changed
       return unwrap(await api.PATCH("/v1/jobs/{jobId}", {
         params: { path: { jobId: opened.id } }, body: { ...fields, version: opened.version },
@@ -122,6 +128,7 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
           From the lead <strong>{lead.title}</strong> at {lead.companyName}: check what it filled in. Adding the job links it to the lead and marks the lead as became a client.
         </p>
       )}
+      {pitched.field}
       {!opened.id && (
         <div className="full">
           <JdDrop start={jdFile} readText="Check it, then add the job: the file is kept with it." onRead={(d, _name, id) => {

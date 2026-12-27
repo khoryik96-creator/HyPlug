@@ -170,6 +170,63 @@ person only the candidates they may see (a restrictive `candidate_scope`
 policy, as on `job_lead_match`, 00285); the job ranks each lead in its own
 transaction (an outside handler), so no lead is held while others are ranked.
 
+## Pitching candidates to companies that are hiring (1.283.0)
+
+Beside each of a lead's candidates, **Pitch** opens an email to its company,
+already written, for a person to read, change and send. HyPlug itself never
+writes to a company, and no AI is used.
+
+**Who can be pitched** (`PitchStateOf`, `pitch_rules.go`, pure; what is known
+of them comes from the other modules through `leads.PitchDesk`, wired in
+`internal/app/lead_pitches.go`): not someone who works there now, is or was on
+one of the company's jobs in HyPlug (it has seen them), is placed (marked so,
+or still where the agency placed them), is not looking, withdrew consent, or
+was pitched to the company: for this ad ever, for another in the last 90 days.
+Beside such a candidate the reason stands instead of the button. When the company has
+this very job open or on hold with the agency (`SameJob`: the same title,
+whatever is in brackets or after a dash), the lead links to that job instead:
+its candidates go on it.
+
+**Its company** (`byName`): a lead nobody linked to a company is at the one of
+its name in HyPlug, legal words aside, unless their LinkedIn pages say they are
+two (`samePage`). So it is wherever a lead is shown, not only for pitches: a
+client's lead links to the client, and its follow-up can go to a contact of
+theirs. It is worked out each time and not kept on the lead.
+
+**The email** (`GET /v1/job-leads/{id}/pitch-draft?candidateId=`, `PitchDraft`):
+the role and place of the ad, then what is known of the candidate: their
+current role, the skills the ad asks for, where they live and their notice.
+Never their name, employer (nor a title or skill that names it), contact
+details or pay. It opens in the email composer to the company's contact (HR
+first); with none, **Find HR**, or the message to copy and **I sent it**. No
+CV goes with it unless the sender attaches one (a blind one, say).
+
+**Sent**: `POST /v1/job-leads/{id}/pitches` keeps who pitched whom and when
+(`lead_pitch`, 00374; `job_lead.pitched` in the audit log, ids only), marks the
+lead contacted when nobody had written yet (so its follow-ups start), and puts
+it in the sender's Archive for the day. **Create job from this lead** then
+offers to put those pitched on the job.
+
+**Who is told**: the worker's hourly upkeep finds the candidates of every
+agency's fresh leads (first seen within 7 days, not contacted; at most 60 an
+hour, again a day later) without anybody opening Leads. Of each lead with
+someone who fits it well and can be pitched, **one** person is told, once: the
+company's owner in HyPlug, else the best candidate's recruiter, else who saved
+the lead; the first of them who may write to companies and see one of these
+candidates. Never of another recruitment agency's ad (`IsAgency`, by its
+name). Their Today list shows it for 14 days (**Worth a pitch**), clients
+first, one ad of a company and three companies at a time (the next comes
+once one is done, put off or has nobody left), checked again each time it is
+read, and not while the company was written to in the last four days.
+
+**"Who can I pitch Dana to?"** (Bola, `HiringFor`, `pitches_where.go`): the
+open leads first seen in the last 30 days, those with a title like the
+candidate's first (at most 120), are each compared with that one candidate by
+meaning (`matching.AdsFor`), whoever fits the ad better; those they fit well
+and can be pitched for are given, one a company, clients first, at most five,
+with the companies they were pitched to lately. Ads or a candidate meaning has
+not read yet are said so, never "none".
+
 ## Today: the morning inbox (1.179.0)
 
 `GET /v1/job-leads/inbox` (`leads:read`) weighs the open leads still `new`

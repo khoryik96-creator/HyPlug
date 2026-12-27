@@ -124,7 +124,8 @@ def backing(met: np.ndarray) -> np.ndarray:
     best = float(met.max())
     if best <= 0:
         return np.ones_like(met)
-    return np.clip((met / best - BACK_LOW) / (BACK_HIGH - BACK_LOW), BACK_FLOOR, 1.0)
+    counts: np.ndarray = np.clip((met / best - BACK_LOW) / (BACK_HIGH - BACK_LOW), BACK_FLOOR, 1.0)
+    return counts
 
 
 def job_scores(r: Read, m: meaning_model.MeaningModel, title: str, needs: list[str]) -> np.ndarray:

@@ -19,6 +19,7 @@ class Limits:
     max_zip_expanded_bytes: int = 160 * 1024 * 1024
     max_zip_single_entry_bytes: int = 64 * 1024 * 1024
     ocr_dpi: int = 220
+    page_draw_timeout_seconds: float = 40
     ocr_page_timeout_seconds: int = 35
     ocr_total_deadline_seconds: int = 180
 

@@ -193,3 +193,14 @@ func (m *Module) Watched(ctx context.Context, tx pgx.Tx, limit int, owners []str
 func (m *Module) WatchedTenants(ctx context.Context) ([]string, error) {
 	return store.New(m.service.pool).WatchedTenants(ctx)
 }
+
+// OpenOfCompanies returns the jobs some companies have open or on hold, by
+// company, the most recently changed first, in the caller's transaction.
+func (m *Module) OpenOfCompanies(ctx context.Context, tx pgx.Tx, companyIDs []string) (map[string][]OpenJob, error) {
+	rows, err := store.New(tx).OpenJobsOfCompanies(ctx, companyIDs)
+	out := map[string][]OpenJob{}
+	for _, r := range rows {
+		out[r.CompanyID] = append(out[r.CompanyID], OpenJob{ID: r.ID, Title: r.Title, CompanyID: r.CompanyID})
+	}
+	return out, err
+}

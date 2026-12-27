@@ -32,6 +32,10 @@ type ReadAsk struct {
 	Document            string // a CV dropped on Bola, read for DocumentOf instead of their newest ("": none)
 	DocumentOf          string // whose CV Document is
 	Editing             string // the formatted CV of OnPage open in the CV editor ("": none, 1.268.0)
+	// Called is the name the question calls its one candidate by (CalledIn,
+	// 1.283.0), maybe a first name alone; Near who it may well be then: the
+	// one whose page is open, and those the chat is about.
+	Called, Near []string
 }
 
 // Read is what Bola read of the candidates a question is about.
@@ -51,6 +55,7 @@ type Read struct {
 	Plural                         []string
 	Dropped                        string
 	MeantWeak                      bool
+	Called                         string    // the one candidate ReadAsk.Called is ("": none, or several)
 	Editing                        *EditedCV // the CV open in the editor beside the chat (nil: none)
 }
 
@@ -102,17 +107,29 @@ func NameRuns(question string) []string {
 	}
 	ws = ws[:min(len(ws), nameWords)]
 	var out []string
-	add := func(run []string) {
-		if s := strings.Join(run, " "); !slices.Contains(out, s) {
-			out = append(out, s)
+	add := func(names []string) {
+		for _, s := range names {
+			if !slices.Contains(out, s) {
+				out = append(out, s)
+			}
 		}
 	}
 	for n := 2; n <= nameRunMax; n++ {
 		for i := 0; i+n <= len(ws); i++ {
-			run := ws[i : i+n]
-			add(run)
-			add(slices.Concat(run[1:], run[:1]))     // "tan mei ling" as "mei ling tan"
-			add(slices.Concat(run[n-1:], run[:n-1])) // "mei ling tan" as "tan mei ling"
+			add(surnameMoved(ws[i : i+n]))
+		}
+	}
+	return out
+}
+
+// surnameMoved is a name as it may be kept: its words as they stand, then
+// "tan mei ling" as "mei ling tan" and "mei ling tan" as "tan mei ling".
+func surnameMoved(ws []string) []string {
+	n := len(ws)
+	out := []string{strings.Join(ws, " ")}
+	for _, run := range [][]string{slices.Concat(ws[1:], ws[:1]), slices.Concat(ws[n-1:], ws[:n-1])} {
+		if s := strings.Join(run, " "); !slices.Contains(out, s) {
+			out = append(out, s)
 		}
 	}
 	return out

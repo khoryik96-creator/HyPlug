@@ -25,6 +25,7 @@ type Inputs struct {
 	Runs                                     []AutomationRun
 	FollowUps                                []FollowUp
 	Matches, CallAgain                       []JobMatches
+	Pitches                                  []LeadPitch
 	Apps                                     map[string]Application
 	Jobs                                     map[string]Job
 	Contacts                                 map[string]Contact
@@ -50,6 +51,7 @@ func Build(in Inputs, now time.Time, loc *time.Location) []Item {
 	out = append(out, noteRows(in, now, loc)...)
 	out = append(out, taskRows(in, now, loc)...)
 	out = append(out, matchRows(in)...)
+	out = append(out, pitchRows(in)...)
 	return out
 }
 

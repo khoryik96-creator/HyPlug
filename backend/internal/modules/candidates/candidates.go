@@ -148,6 +148,17 @@ func (m *Module) NamesWithWords(ctx context.Context, tx pgx.Tx, words []string, 
 	return out, nil
 }
 
+// IDsCalled returns candidates whose name holds name as whole words ("Dana"
+// of Dana Lim; case and accents ignored): those of near first, then the
+// newest, at most max.
+func (m *Module) IDsCalled(ctx context.Context, tx pgx.Tx, name string, near []string, max int) ([]string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, nil
+	}
+	return store.New(tx).CandidateIDsCalled(ctx, store.CandidateIDsCalledParams{Name: name, Near: near, MaxRows: int32(max)}) //nolint:gosec // a small limit
+}
+
 // IDsByNames returns candidates whose whole name is one of names (case,
 // accents and spaces aside), newest first, at most max, in the caller's
 // transaction (Bola reads a candidate a question names, 1.220.0).

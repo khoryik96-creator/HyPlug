@@ -309,6 +309,43 @@ def test_bola_matches_a_dropped_candidate_to_the_jobs_listed() -> None:
     assert "<<< Open jobs to match Candidate 1 against >>>" in user
 
 
+def test_bola_says_whom_to_pitch_a_candidate_to_of_the_companies_listed() -> None:
+    # 1.283.0: HyPlug offers each company under the answer itself; the AI only says whom and why.
+    ai = FakeProvider(
+        Completion(
+            text="Pitch Candidate 1 to Northwind Trading first.\nDO pitch | Candidate 1 | Made Up Bhd",
+            model="m",
+            input_tokens=10,
+            output_tokens=5,
+        )
+    )
+    job = AssistantAskJob.model_validate(
+        {
+            "answerId": ANSWER_ID,
+            "kind": "question",
+            "subjectType": "chat",
+            "question": "Who can I pitch Candidate 1 to?",
+            "sections": [
+                {"title": "The recruiter's HyPlug: their Today list", "text": "Today is Sunday, 2026-12-27."},
+                {"title": "Candidate 1: Candidate profile", "text": "Current title: Audit Senior"},
+                {
+                    "title": "Companies hiring someone like Candidate 1",
+                    "text": "1. Northwind Trading: Senior Auditor (a client)\n   The ad: Lead audits.",
+                },
+            ],
+        }
+    )
+    out = result(assistant_ask.run(job, deps(ai)))
+    assert out.answer == "Pitch Candidate 1 to Northwind Trading first."
+    assert not out.actions, "a pitch the AI makes up is no offer"
+    [(system, user)] = ai.calls
+    assert '"Companies hiring someone like Candidate n"' in system
+    assert "never write that email yourself" in system
+    assert "never name one that is not listed there" in system
+    assert "Never suggest again a company they were pitched to already" in system
+    assert "<<< Companies hiring someone like Candidate 1 >>>" in user
+
+
 def test_market_insights_may_use_market_knowledge_marked_as_estimates() -> None:
     ai = FakeProvider(Completion(text="Talent supply\n- Tight.", model="m", input_tokens=10, output_tokens=5))
     r = result(assistant_ask.run(ask("market_map"), deps(ai)))

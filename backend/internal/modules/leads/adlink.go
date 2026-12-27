@@ -153,3 +153,16 @@ func firstPage(linked string, named *string) *string {
 	}
 	return named
 }
+
+// samePage: whether the LinkedIn page an ad named can be the one a company
+// has in HyPlug, where the names are the same: another "Apex" has another
+// page. Unknown on either side, or one of them by its number: it can be.
+func samePage(named *string, ours string) bool {
+	a, b := companyPageOf(named), companyPageOf(&ours)
+	return a == nil || b == nil || byNumber(*a) != byNumber(*b) || strings.EqualFold(*a, *b)
+}
+
+// byNumber: LinkedIn's number for a company in its page, instead of its name.
+func byNumber(page string) bool {
+	return strings.Trim(companyPageRe.FindStringSubmatch(page)[1], "0123456789") == ""
+}

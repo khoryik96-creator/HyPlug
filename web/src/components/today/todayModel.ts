@@ -20,10 +20,10 @@ export const FILTERS: { id: Filter; label: string }[] = [
   { id: "approvals", label: "Approvals" }, { id: "tasks", label: "Tasks" },
 ];
 
-/** The tag's colour: red about to lapse, blue the client answered, green new (an applicant, someone Bola found or worth a call again), purple an interview, amber gone quiet, grey yours to do. */
+/** The tag's colour: red about to lapse, blue the client answered, green new (an applicant, someone Bola found, worth a call again or a pitch), purple an interview, amber gone quiet, grey yours to do. */
 const TONE: Record<Schemas["TodayKind"], string> = {
   offer_ends: "urgent", client_answer: "client", new_applicant: "new", interview: "today",
-  possible_match: "new", call_again: "new", client_quiet: "quiet", no_feedback: "quiet", interview_quiet: "quiet",
+  possible_match: "new", call_again: "new", lead_pitch: "new", client_quiet: "quiet", no_feedback: "quiet", interview_quiet: "quiet",
   offer_approval: "you", mention: "you", task: "you", feedback_due: "you", automation_approval: "you", lead_follow_up: "you",
 };
 export const tone = (it: Pick<TodayItem, "kind">) => TONE[it.kind];

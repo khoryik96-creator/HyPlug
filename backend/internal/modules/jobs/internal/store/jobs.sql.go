@@ -1558,6 +1558,39 @@ func (q *Queries) OpenJobOrders(ctx context.Context, arg OpenJobOrdersParams) ([
 	return items, nil
 }
 
+const openJobsOfCompanies = `-- name: OpenJobsOfCompanies :many
+SELECT id, title, company_id FROM job_order
+WHERE company_id = ANY($1::text[]) AND status IN ('open', 'on_hold')
+ORDER BY updated_at DESC, id DESC
+`
+
+type OpenJobsOfCompaniesRow struct {
+	ID        string
+	Title     string
+	CompanyID string
+}
+
+// The jobs some companies have open or on hold (an ad of theirs may be for one of them), the most recently changed first.
+func (q *Queries) OpenJobsOfCompanies(ctx context.Context, companyIds []string) ([]OpenJobsOfCompaniesRow, error) {
+	rows, err := q.db.Query(ctx, openJobsOfCompanies, companyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenJobsOfCompaniesRow
+	for rows.Next() {
+		var i OpenJobsOfCompaniesRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.CompanyID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openSharedFile = `-- name: OpenSharedFile :one
 UPDATE job_shared_file s SET opened = s.opened + 1, last_opened_at = now()
 WHERE s.token_hash = $1 AND s.expires_at > now()

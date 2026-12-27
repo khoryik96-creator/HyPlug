@@ -20,6 +20,8 @@ often its words are repeated, so a long table takes no longer than a long text.
 from __future__ import annotations
 
 import io
+import json
+import logging
 import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
@@ -45,8 +47,11 @@ from .docx_boxes import (
     top_and_bottom,
 )
 from .docx_text import SHORTEST, WordText, plain
-from .pdfium import ONE_AT_A_TIME
+from .pdfium import StoppedError, TooSlowError, answer, apart
 
+log = logging.getLogger(__name__)
+
+SECONDS = 60  # for one comparison; that of 17 pages takes a quarter of one
 _PROBE = 14  # letters looked for at a paragraph's beginning, middle and end
 _NUMBERING = 4  # letters a list may draw before each of its paragraphs: "viii"
 _LINE = 24  # points: a box less high than this may show no line in Word either
@@ -70,10 +75,23 @@ class Difference:
 
 
 def compare(docx: bytes, pdf: bytes) -> Difference | None:
-    """The PDF compared with the Word file it was made from; None when it is
-    not a .docx, or one of them cannot be read."""
-    with ONE_AT_A_TIME:
-        return _compare(docx, pdf)
+    """The PDF compared with the Word file it was made from, in a program of
+    its own (pdfium.py); None when it is not a .docx, or one of them cannot be
+    read, or not in time."""
+    try:
+        said = apart("pdf_check", str(len(docx)), data=docx + pdf, seconds=SECONDS)
+    except (TooSlowError, StoppedError) as exc:
+        log.warning("a pdf could not be compared with its Word file", extra={"reason": str(exc)})
+        return None
+    found = json.loads(said)
+    return found and Difference(found["lost"], found["misplaced"], tuple(found["past"]))
+
+
+def _answer(data: bytes, args: list[str]) -> bytes:
+    found, at = None, int(args[0])
+    if (difference := _compare(data[:at], data[at:])) is not None:
+        found = {"lost": difference.lost, "misplaced": difference.misplaced, "past": difference.past}
+    return json.dumps(found).encode()
 
 
 def _compare(docx: bytes, pdf: bytes) -> Difference | None:
@@ -435,3 +453,7 @@ class _Drawn:
             if (letters := sum(there.values())) > most:
                 best, most = near, letters
         return best, most
+
+
+if __name__ == "__main__":
+    answer(_answer)

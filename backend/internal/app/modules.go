@@ -210,6 +210,7 @@ func NewModules(d Deps) *Modules {
 		Reader:       assistantReader{m},    // and reads a candidate asked about (1.220.0)
 		Screen:       assistantScreen{m},    // and the job, company or contact open on screen (1.224.0)
 		JobsFor:      assistantJobsFor{m},   // and matches a candidate to open jobs (1.225.0)
+		PitchTo:      assistantPitchTo{m},   // and says whom to pitch a candidate to (1.283.0)
 		Reminders:    assistantReminders{m}, // puts the reminders it sets on the calendar (1.253.13)
 		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,
@@ -228,6 +229,7 @@ func NewModules(d Deps) *Modules {
 	m.Matching.UseWatch(matchWatch{m})                      // Bola's alerts: new possible candidates (1.218.0)
 	m.Leads.FindPeopleWith(leadPeople{m.Matching})          // a lead's candidates (1.171.0)
 	m.Leads.UseJobs(leadJobs{m.Jobs})                       // the morning search (1.179.0); the job a lead became (1.188.0)
+	m.Leads.PitchWith(leadPitches{m})                       // pitching candidates to companies that are hiring (1.283.0)
 	m.Jobs.LinkLeadsWith(m.Leads)                           // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,
@@ -314,6 +316,7 @@ func NewModules(d Deps) *Modules {
 	m.Companion.UseAI(cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders})                        // suggested LinkedIn fixes (1.207.0), in the AI allowance
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	m.Leads.WhenFollowedUp(m.Today.FollowedUp)                                                // ... whose Archive keeps each follow-up sent (1.259.0)
+	m.Leads.WhenPitched(m.Today.Pitched)                                                      // ... and each candidate pitched (1.283.0)
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents, m.Bin},
 		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements},

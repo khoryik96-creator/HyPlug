@@ -39,6 +39,12 @@ type Authenticator func(ctx context.Context, bearerToken string) (authz.Principa
 // they only check business rules.
 func enforceContract(router routers.Router, authenticate Authenticator, maxBody, maxUpload int64, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The contract's router reads the decoded path, the mux that serves the path as it was sent:
+		// with an encoded slash the operation checked here would be another than the one served.
+		if strings.Contains(strings.ToUpper(r.URL.EscapedPath()), "%2F") {
+			WriteError(w, r, apperr.New(api.ErrorCodeROUTENOTFOUND, "No such endpoint."))
+			return
+		}
 		route, pathParams, err := router.FindRoute(r)
 		if err != nil {
 			if pathExistsForOtherMethod(router, r) {

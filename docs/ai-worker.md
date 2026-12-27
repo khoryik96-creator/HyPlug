@@ -53,6 +53,12 @@ rebuilt here as small, separately tested modules.
    it): the worker reads several files at once, and Tesseracts each using every
    core starved one another (three receipt photos: 90 seconds together, 0.3 s
    each this way).
+   PDFium has a program of its own for each page (`pdfium.py`): two threads in
+   it at once end the whole process, and a page with 30 see-through shapes over
+   one another keeps it for 40 seconds. A page not drawn by then is left out
+   like one that cannot be read, the others are kept, and no other job waits.
+   The check of a preview against its Word file (`pdf_check.py`) runs the same
+   way; when it is not done in a minute the preview is shown unchecked.
 4. **Word** (`docx_reader.py`): page headers first (names often live there),
    list paragraphs keep a `•` marker (including numbering inherited from
    styles), tables keep their rows and multi-line cells, and text boxes are read

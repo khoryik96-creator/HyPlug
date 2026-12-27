@@ -11,6 +11,7 @@ read again turned 90, 180 and 270 degrees, and the clearly best reading wins.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import re
 import shutil
@@ -18,10 +19,12 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from ..pdfium import ONE_AT_A_TIME
+from .. import pdfium
 from .limits import DocumentRejectedError, Limits
 from .ocr_grid import LARGER, ReadWord, read_tables
 from .ocr_layout import APART, ROWS, by_column, cells_apart, in_pieces, without_scraps, words
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -29,7 +32,7 @@ class OcrPages:
     texts: dict[int, str] = field(default_factory=dict)  # page number (1-based) -> text
     blank: set[int] = field(default_factory=set)
     skipped: list[int] = field(default_factory=list)  # not attempted, or not in time
-    slow: bool = False  # Tesseract ran out of time on a page
+    slow: bool = False  # a page was not drawn, or not read, in its time
 
 
 class OcrEngine(Protocol):
@@ -52,14 +55,14 @@ IMAGE_FORMATS = frozenset({"PNG", "JPEG", "MPO", "TIFF", "BMP", "WEBP", "HEIF"})
 MIN_OCR_WIDTH = 1600
 
 
-# What a file says when Tesseract ran out of time on it: the file is fine, the server was busy.
+# What a file says when time ran out on it: mostly the file is fine, and the server was busy.
 TOOK_TOO_LONG = "Reading this scan or picture took too long. Try again in a few minutes."
 # The share of a page's words its reading by cells must keep to stand for the plain one.
 KEPT = 0.75
 
 
 class OcrTimeoutError(RuntimeError):
-    """Tesseract did not finish a page in its time."""
+    """A page was not drawn, or Tesseract did not read it, in its time."""
 
 
 def _on_white(image: Any) -> Any:
@@ -102,36 +105,28 @@ class TesseractOcr:
     def read_pdf_pages(
         self, data: bytes, pages: list[int], limits: Limits, *, grid: bool = False
     ) -> OcrPages:
-        """The pages' text; a page that takes too long is among the skipped, the others kept. grid: a
-        table with lines drawn round its cells is read cell by cell (ocr_grid.py)."""
-        import pypdfium2  # noqa: PLC0415
+        """The pages' text; a page that takes too long, or cannot be drawn, is among the skipped, the
+        others kept. grid: a table with lines drawn round its cells is read cell by cell (ocr_grid.py)."""
         import pytesseract  # noqa: PLC0415
 
         pytesseract.pytesseract.tesseract_cmd = self.binary
         result = OcrPages()
         deadline = time.monotonic() + limits.ocr_total_deadline_seconds
-        with ONE_AT_A_TIME:
-            document = pypdfium2.PdfDocument(data)
-        try:
-            for position, number in enumerate(pages):
-                if position >= limits.max_ocr_pages or time.monotonic() > deadline:
-                    result.skipped.extend(pages[position:])
-                    break
-                image = _render(document, number, limits)
+        for position, number in enumerate(pages):
+            if position >= limits.max_ocr_pages or time.monotonic() > deadline:
+                result.skipped.extend(pages[position:])
+                break
+            try:
+                image = render_page(data, number, limits)
                 if image is None:
                     result.skipped.append(number)
-                    continue
-                if _visually_blank(image):
+                elif _visually_blank(image):
                     result.blank.add(number)
-                    continue
-                try:
+                else:
                     result.texts[number] = self._read_upright(image, limits, deadline, grid=grid)
-                except OcrTimeoutError:
-                    result.skipped.append(number)
-                    result.slow = True
-        finally:
-            with ONE_AT_A_TIME:
-                document.close()
+            except OcrTimeoutError:
+                result.skipped.append(number)
+                result.slow = True
         return result
 
     def read_image(self, data: bytes, limits: Limits, *, grid: bool = False) -> str | None:
@@ -281,30 +276,22 @@ def _keeps(plain: str, read: str) -> bool:
     return bool(again) and len(said & again) >= len(said) * KEPT
 
 
-def _render(document: Any, number: int, limits: Limits) -> Any | None:
-    with ONE_AT_A_TIME:
-        page = document[number - 1]
-        try:
-            width, height = page.get_size()
-            scale = limits.ocr_dpi / 72
-            if width * scale * height * scale > limits.max_image_pixels:
-                return None
-            return page.render(scale=scale).to_pil().convert("L")
-        finally:
-            page.close()
-
-
 def render_page(data: bytes, number: int, limits: Limits) -> Any | None:
-    """One page of a PDF as a picture in greys; None when it is too large."""
-    import pypdfium2  # noqa: PLC0415
-
-    with ONE_AT_A_TIME:
-        document = pypdfium2.PdfDocument(data)
+    """One page of a PDF as a picture in greys; None when it is too large or cannot be drawn. Raises
+    OcrTimeoutError when it takes too long."""
     try:
-        return _render(document, number, limits)
-    finally:
-        with ONE_AT_A_TIME:
-            document.close()
+        return pdfium.draw(
+            data,
+            number,
+            scale=limits.ocr_dpi / 72,
+            most_pixels=limits.max_image_pixels,
+            seconds=limits.page_draw_timeout_seconds,
+        )
+    except pdfium.TooSlowError as exc:
+        raise OcrTimeoutError from exc
+    except pdfium.StoppedError as exc:
+        log.warning("a page of a PDF could not be drawn", extra={"page": number, "reason": str(exc)})
+        return None
 
 
 def _visually_blank(image: Any) -> bool:

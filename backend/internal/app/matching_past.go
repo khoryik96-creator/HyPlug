@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -48,17 +49,7 @@ func (a matchingPast) Of(ctx context.Context, tx pgx.Tx, client string, ids []st
 	if err != nil {
 		return nil, err
 	}
-	archive, err := a.m.Jobadder.InArchive(ctx, tx, ids)
-	if err != nil {
-		return nil, err
-	}
-	var people []string
-	for _, brought := range archive {
-		for _, b := range brought {
-			people = append(people, b.PersonID)
-		}
-	}
-	placedAt, err := a.m.Placements.ImportedAt(ctx, tx, people)
+	archive, placedAt, err := a.m.placedAt(ctx, tx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -68,9 +59,7 @@ func (a matchingPast) Of(ctx context.Context, tx pgx.Tx, client string, ids []st
 		if client != "" {
 			clients = append(clients, client)
 		}
-		for _, b := range archive[id] {
-			clients = append(clients, placedAt[b.PersonID]...)
-		}
+		clients = append(clients, placedAt[id]...)
 		out[id] = pastOf(n, clients, archive[id], cvs[id], timeOf(noted, id), timeOf(emailed, id), timeOf(moved, id))
 	}
 	return out, nil
@@ -86,9 +75,7 @@ func pastOf(n candidates.Now, clients []string, archive []jobadder.BroughtAs, cv
 	case n.RoleCompany != "" && !contacts.SameCompany(p.Company, n.RoleCompany):
 		p.Since = "" // their history is not up to date with their profile: since when is not known
 	}
-	for _, c := range clients {
-		p.OffLimits = p.OffLimits || contacts.SameCompany(p.Company, c) || (n.RoleCompany != "" && contacts.SameCompany(n.RoleCompany, c))
-	}
+	p.OffLimits = worksAtAny(n, clients)
 	p.Touched = laterOf(p.LastContact, moved)
 	came := broughtAt(archive)
 	if came == nil || n.AddedAt.Before(came.Add(-atOnce)) { // else the JobAdder import made them: nobody met them that day
@@ -102,6 +89,40 @@ func pastOf(n candidates.Now, clients []string, archive []jobadder.BroughtAs, cv
 	}
 	p.Touched = laterOf(p.Touched, p.CVFrom)
 	return p
+}
+
+// placedAt returns who these candidates are in the JobAdder archive, and
+// the clients the placements brought in from it put each of them at.
+func (m *Modules) placedAt(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]jobadder.BroughtAs, map[string][]string, error) {
+	archive, err := m.Jobadder.InArchive(ctx, tx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	var people []string
+	for _, brought := range archive {
+		for _, b := range brought {
+			people = append(people, b.PersonID)
+		}
+	}
+	clients, err := m.Placements.ImportedAt(ctx, tx, people)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make(map[string][]string, len(archive))
+	for id, brought := range archive {
+		for _, b := range brought {
+			out[id] = append(out[id], clients[b.PersonID]...)
+		}
+	}
+	return archive, out, nil
+}
+
+// worksAtAny says whether someone works at one of these companies now, by
+// their profile or by the newest role in their work history.
+func worksAtAny(n candidates.Now, companies []string) bool {
+	return slices.ContainsFunc(companies, func(c string) bool {
+		return (n.Employer != "" && contacts.SameCompany(n.Employer, c)) || (n.RoleCompany != "" && contacts.SameCompany(n.RoleCompany, c))
+	})
 }
 
 // atOnce is how close together what one import brings is dated.

@@ -79,3 +79,21 @@ func (h *HTTP) NudgeJobLead(ctx context.Context, req api.NudgeJobLeadRequestObje
 	}
 	return api.NudgeJobLead200JSONResponse(leadToAPI(v)), nil
 }
+
+// GetLeadPitchDraft handles GET /v1/job-leads/{jobLeadId}/pitch-draft.
+func (h *HTTP) GetLeadPitchDraft(ctx context.Context, req api.GetLeadPitchDraftRequestObject) (api.GetLeadPitchDraftResponseObject, error) {
+	d, err := h.svc.PitchDraft(ctx, authz.MustFromContext(ctx), req.JobLeadId, req.Params.CandidateId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetLeadPitchDraft200JSONResponse{CandidateName: d.Candidate, Subject: d.Subject, Body: d.Body, CompanyId: d.CompanyID}, nil
+}
+
+// NoteLeadPitch handles POST /v1/job-leads/{jobLeadId}/pitches.
+func (h *HTTP) NoteLeadPitch(ctx context.Context, req api.NoteLeadPitchRequestObject) (api.NoteLeadPitchResponseObject, error) {
+	v, err := h.svc.NotePitch(ctx, authz.MustFromContext(ctx), req.JobLeadId, req.Body.CandidateId)
+	if err != nil {
+		return nil, err
+	}
+	return api.NoteLeadPitch200JSONResponse(leadToAPI(v)), nil
+}

@@ -69,6 +69,7 @@ export function offerWords(a: Schemas["AssistantAction"], people: Schemas["Assis
   // 1.250.0: who a search found shows in Bola in HyPlug, where it runs as the recruiter.
   if (a.kind === "search") return `Search HyPlug for ${[a.search?.boolean, a.search?.location ? `in ${a.search.location}` : ""].filter(Boolean).join(" ")} (open Bola in HyPlug to see who and save them to a folder)`;
   const name = people.find((p) => p.candidateId === a.candidateId)?.name ?? "a candidate";
+  if (a.kind === "pitch") return `Pitch ${name} to ${a.company ?? "a company"}${a.job ? ` for ${a.job}` : ""} (the email is written: open it from Bola in HyPlug)`;
   if (a.kind === "folder") return `Add ${name} to ${a.folder ?? "that folder"}`;
   if (a.kind === "move") return `Move ${name} to ${a.stage ?? ""}${a.job ? ` on ${a.job}` : ""}`;
   const text = withNames(a.text, people);

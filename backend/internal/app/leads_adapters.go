@@ -69,12 +69,22 @@ func (a leadCandidates) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (ma
 type leadPeople struct{ matching *matching.Module }
 
 func (a leadPeople) ForAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad leads.PeopleAd, limit int) ([]leads.PeopleMatch, bool, error) {
-	found, err := a.matching.ForAd(ctx, tx, p, matching.Ad{Title: ad.Title, Text: ad.Text, CompanyName: ad.CompanyName, Location: ad.Location}, limit)
+	found, err := a.matching.ForAd(ctx, tx, p, matching.Ad(ad), limit)
 	out := make([]leads.PeopleMatch, len(found.Matches))
 	for i, m := range found.Matches {
-		out[i] = leads.PeopleMatch{CandidateID: m.CandidateID, Why: m.Why, Snippet: m.Snippet}
+		out[i] = leads.PeopleMatch{CandidateID: m.CandidateID, Why: m.Why, Snippet: m.Snippet, Fits: m.Fits}
 	}
 	return out, found.Status == api.MeaningOutcomeStatusReading, err
+}
+
+// AdsFor: whom one candidate may be pitched to (1.283.0).
+func (a leadPeople) AdsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, ads []leads.PeopleAd) (leads.AdsFit, error) {
+	of := make([]matching.Ad, len(ads))
+	for i, ad := range ads {
+		of[i] = matching.Ad(ad)
+	}
+	fit, err := a.matching.AdsFor(ctx, tx, p, candidateID, of)
+	return leads.AdsFit(fit), err
 }
 
 // leadJobs gives the morning search (1.179.0) the titles of the newest open jobs, each once,

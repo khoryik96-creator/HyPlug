@@ -44,7 +44,7 @@ WHERE m.candidate_id = sqlc.arg(from_id)::text
 -- What candidates do now, and how they are reached (who is worth a call again for a job, 1.278.0): their newest role still
 -- going (with none marked as the present one, the newest without an end), beside the employer their profile names.
 -- name: CandidatesNow :many
-SELECT c.id, c.email, c.alt_email, c.availability, c.current_company, c.created_at, w.company AS role_company, w.start_date AS role_since
+SELECT c.id, c.email, c.alt_email, c.availability, c.current_company, c.created_at, c.owner_id, w.company AS role_company, w.start_date AS role_since
 FROM candidate c
 LEFT JOIN LATERAL (
   SELECT h.company, h.start_date FROM candidate_work h

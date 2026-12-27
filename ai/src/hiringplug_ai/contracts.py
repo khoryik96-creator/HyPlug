@@ -231,6 +231,7 @@ class ErrorCode(StrEnum):
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
     JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
     JOB_LEAD_HAS_JOB = "JOB_LEAD_HAS_JOB"
+    JOB_LEAD_PITCH_OFF = "JOB_LEAD_PITCH_OFF"
     LEAD_AI_OFF = "LEAD_AI_OFF"
     LEAD_CV_NOT_READABLE = "LEAD_CV_NOT_READABLE"
     LEAD_MORNING_OFF = "LEAD_MORNING_OFF"
@@ -1087,6 +1088,7 @@ class AssistantActionKind(StrEnum):
     remind_me = "remind_me"
     search = "search"
     folder = "folder"
+    pitch = "pitch"
 
 
 class AssistantSearch(BaseModel):
@@ -1108,80 +1110,6 @@ class AssistantSearch(BaseModel):
         Field(
             description='The role asked for, when one was ("business analyst", "accountant or finance manager"; none for "people who know Snowflake"): those found are ranked for it (1.254.8).',
             max_length=100,
-        ),
-    ] = None
-
-
-class AssistantAction(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    kind: AssistantActionKind
-    label: Annotated[
-        str,
-        Field(
-            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me and search).',
-            max_length=20,
-        ),
-    ]
-    candidateId: Annotated[str, Field(description="Empty for remind_me and search.", max_length=40)]
-    text: Annotated[
-        str,
-        Field(
-            description='The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them ("Data engineers – Snowflake").',
-            max_length=2000,
-        ),
-    ]
-    due: Annotated[date_aliased | None, Field(description="remind, remind_me: the day of the reminder.")] = (
-        None
-    )
-    at: Annotated[
-        str | None,
-        Field(
-            description="remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
-            pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$",
-        ),
-    ] = None
-    stage: Annotated[
-        str | None,
-        Field(
-            description="move: the stage's name, as Bola wrote it (matched to the job's stages).",
-            max_length=80,
-        ),
-    ] = None
-    job: Annotated[
-        str | None,
-        Field(
-            description="move: the job's title, as Bola wrote it; left out when they are on one open job.",
-            max_length=200,
-        ),
-    ] = None
-    search: AssistantSearch | None = None
-    folder: Annotated[
-        str | None,
-        Field(
-            description='search, folder: a folder of theirs the recruiter named ("my Q1 Finance folder"); left out: none named.',
-            max_length=100,
-        ),
-    ] = None
-    done: Annotated[
-        str | None,
-        Field(
-            description='Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager").',
-            max_length=120,
-        ),
-    ] = None
-    onCalendar: Annotated[
-        bool | None,
-        Field(
-            description="remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
-        ),
-    ] = None
-    folderId: Annotated[
-        str | None,
-        Field(
-            description='search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat.',
-            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
         ),
     ] = None
 
@@ -8872,6 +8800,50 @@ class LeadPeopleAsk(BaseModel):
     leadIds: Annotated[list[JobLeadId], Field(max_length=100, min_length=1)]
 
 
+class LeadPitchState(StrEnum):
+    ok = "ok"
+    pitched = "pitched"
+    works_there = "works_there"
+    on_their_job = "on_their_job"
+    placed = "placed"
+    not_looking = "not_looking"
+
+
+class LeadPitch(BaseModel):
+    state: LeadPitchState
+    at: Annotated[AwareDatetime | None, Field(description="When they were pitched.")] = None
+    byName: Annotated[str | None, Field(description="Who pitched them.")] = None
+    forTitle: Annotated[
+        str | None,
+        Field(
+            description="They were pitched to this company lately for another ad of its, this one (none: for this lead)."
+        ),
+    ] = None
+
+
+class LeadPitchDraft(BaseModel):
+    candidateName: Annotated[
+        str, Field(description="Whom it pitches, for whoever sends it (the email does not say).")
+    ]
+    subject: str
+    body: Annotated[
+        str, Field(description='Plain text, beginning "Hi," (the page adds the contact\'s first name).')
+    ]
+    companyId: Annotated[
+        CompanyId | None,
+        Field(
+            description="The company in HyPlug it goes to, the one linked to the lead, else the one of its name (none when not in HyPlug yet)."
+        ),
+    ] = None
+
+
+class LeadPitchInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidateId: CandidateId
+
+
 class LeadPeopleFindJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -13068,6 +13040,7 @@ class TodayKind(StrEnum):
     lead_follow_up = "lead_follow_up"
     possible_match = "possible_match"
     call_again = "call_again"
+    lead_pitch = "lead_pitch"
 
 
 class TodayCategory(StrEnum):
@@ -13365,48 +13338,84 @@ class AssistantQuestion(BaseModel):
     ] = None
 
 
-class AssistantAnswer(BaseModel):
-    id: AssistantAnswerId
-    subjectType: AssistantSubjectType
-    subjectId: str
-    kind: AssistantKind
-    question: Annotated[str | None, Field(...)]
-    status: AssistantAnswerStatus
-    answer: Annotated[
+class AssistantAction(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: AssistantActionKind
+    label: Annotated[
+        str,
+        Field(
+            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me and search).',
+            max_length=20,
+        ),
+    ]
+    candidateId: Annotated[str, Field(description="Empty for remind_me and search.", max_length=40)]
+    text: Annotated[
+        str,
+        Field(
+            description='The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them ("Data engineers – Snowflake"); for pitch, what is known of the ad ("Your client · posted 3 days ago", may be empty).',
+            max_length=2000,
+        ),
+    ]
+    due: Annotated[date_aliased | None, Field(description="remind, remind_me: the day of the reminder.")] = (
+        None
+    )
+    at: Annotated[
         str | None,
         Field(
-            description="The answer. While a chat answer is still queued it may hold its first sentences, growing as the AI writes (1.243.0); the whole answer comes with status done."
+            description="remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
+            pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$",
         ),
-    ]
-    error: Annotated[str | None, Field(...)]
-    model: Annotated[str | None, Field(description="The AI model that answered.")]
-    read: Annotated[
-        str | None,
-        Field(
-            description='What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds.'
-        ),
-    ]
-    people: Annotated[
-        list[AssistantPerson],
-        Field(
-            description='Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers.',
-            max_length=400,
-        ),
-    ]
-    actions: Annotated[
-        list[AssistantAction],
-        Field(
-            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.\n",
-            max_length=5,
-        ),
-    ]
-    dropped: AssistantDropped | None = None
-    feedback: Annotated[
-        AssistantFeedback | None,
-        Field(description="Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none."),
     ] = None
-    createdAt: AwareDatetime
-    answeredAt: Annotated[AwareDatetime | None, Field(...)]
+    stage: Annotated[
+        str | None,
+        Field(
+            description="move: the stage's name, as Bola wrote it (matched to the job's stages).",
+            max_length=80,
+        ),
+    ] = None
+    job: Annotated[
+        str | None,
+        Field(
+            description="move: the job's title, as Bola wrote it; left out when they are on one open job. pitch: the ad's title.",
+            max_length=200,
+        ),
+    ] = None
+    company: Annotated[
+        str | None, Field(description="pitch: the company that is hiring (1.283.0).", max_length=200)
+    ] = None
+    leadId: Annotated[
+        JobLeadId | None, Field(description="pitch: the lead that holds the company's ad (1.283.0).")
+    ] = None
+    search: AssistantSearch | None = None
+    folder: Annotated[
+        str | None,
+        Field(
+            description='search, folder: a folder of theirs the recruiter named ("my Q1 Finance folder"); left out: none named.',
+            max_length=100,
+        ),
+    ] = None
+    done: Annotated[
+        str | None,
+        Field(
+            description='Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager").',
+            max_length=120,
+        ),
+    ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
+        ),
+    ] = None
+    folderId: Annotated[
+        str | None,
+        Field(
+            description='search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat.',
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ] = None
 
 
 class AssistantActionDone(BaseModel):
@@ -13448,10 +13457,6 @@ class AssistantReminderPlaceholder(BaseModel):
             description="A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with."
         ),
     ] = None
-
-
-class AssistantAnswerList(BaseModel):
-    items: list[AssistantAnswer]
 
 
 class AssistantCatchUpMove(BaseModel):
@@ -16120,6 +16125,12 @@ class LeadPerson(BaseModel):
             description="Where their CV has the ad's words, marked [[like this]] (for those who may read documents)."
         ),
     ] = None
+    pitch: Annotated[
+        LeadPitch | None,
+        Field(
+            description="Whether they can be pitched to the lead's company, or why not (1.283.0; for those who may manage leads)."
+        ),
+    ] = None
 
 
 class JobLead(BaseModel):
@@ -17246,6 +17257,54 @@ class AiProviders(BaseModel):
     ]
 
 
+class AssistantAnswer(BaseModel):
+    id: AssistantAnswerId
+    subjectType: AssistantSubjectType
+    subjectId: str
+    kind: AssistantKind
+    question: Annotated[str | None, Field(...)]
+    status: AssistantAnswerStatus
+    answer: Annotated[
+        str | None,
+        Field(
+            description="The answer. While a chat answer is still queued it may hold its first sentences, growing as the AI writes (1.243.0); the whole answer comes with status done."
+        ),
+    ]
+    error: Annotated[str | None, Field(...)]
+    model: Annotated[str | None, Field(description="The AI model that answered.")]
+    read: Annotated[
+        str | None,
+        Field(
+            description='What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds.'
+        ),
+    ]
+    people: Annotated[
+        list[AssistantPerson],
+        Field(
+            description='Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers.',
+            max_length=400,
+        ),
+    ]
+    actions: Annotated[
+        list[AssistantAction],
+        Field(
+            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.\n",
+            max_length=10,
+        ),
+    ]
+    dropped: AssistantDropped | None = None
+    feedback: Annotated[
+        AssistantFeedback | None,
+        Field(description="Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none."),
+    ] = None
+    createdAt: AwareDatetime
+    answeredAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class AssistantAnswerList(BaseModel):
+    items: list[AssistantAnswer]
+
+
 class CandidateExport(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -18010,7 +18069,18 @@ class LeadPeople(BaseModel):
         ),
     ]
     foundAt: Annotated[AwareDatetime | None, Field(description="When its candidates were last found.")] = None
-    people: Annotated[list[LeadPerson], Field(max_length=5)]
+    people: Annotated[
+        list[LeadPerson],
+        Field(
+            description="Those pitched to the company first (1.283.0), then the best 5 others.", max_length=15
+        ),
+    ]
+    openJob: Annotated[
+        JobLeadJob | None,
+        Field(
+            description="The lead's company has this very job open or on hold in HyPlug (the same title, 1.283.0): put its candidates on it rather than pitch them.\n"
+        ),
+    ] = None
 
 
 class LeadRun(BaseModel):

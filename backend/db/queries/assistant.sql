@@ -1,10 +1,11 @@
 -- Queries owned by the assistant module. Run inside a tenant-scoped transaction.
 
+-- actions: what HyPlug itself offers with the answer (whom to pitch, 1.283.0).
 -- name: InsertAnswer :one
-INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai)
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai, actions)
 VALUES (app_current_tenant(), app_current_user(), @subject_type, @subject_id, @kind, sqlc.narg(question), @used_cv, sqlc.narg(read), @people::text[],
         CASE WHEN @kind = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END,
-        @focus::jsonb, sqlc.narg(dropped), sqlc.narg(question_ai))
+        @focus::jsonb, sqlc.narg(dropped), sqlc.narg(question_ai), @actions::jsonb)
 RETURNING *;
 
 -- The user's own answers about one subject, newest first.
@@ -32,11 +33,12 @@ WHERE user_id = app_current_user() AND subject_type = 'chat' AND subject_id = @s
 ORDER BY created_at DESC, id DESC
 LIMIT 5;
 
--- Once: no row when it was answered already (a repeated result). Returns who asked.
+-- Once: no row when it was answered already (a repeated result). Returns who
+-- asked. The AI's offers go before HyPlug's own.
 -- name: SaveAnswer :one
 UPDATE assistant_answer
 SET status = @status, answer = sqlc.narg(answer), error = sqlc.narg(error), model = sqlc.narg(model),
-    input_tokens = @input_tokens, output_tokens = @output_tokens, actions = @actions, answered_at = now()
+    input_tokens = @input_tokens, output_tokens = @output_tokens, actions = @actions::jsonb || actions, answered_at = now()
 WHERE id = @id AND status = 'queued'
 RETURNING user_id;
 

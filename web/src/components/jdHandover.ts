@@ -11,6 +11,13 @@ export function handJd(file: File) {
   for (const tell of waiting) tell();
 }
 
+/**
+ * What waits to be taken, left where it is. Jobs looks at it while it is drawn and takes it once it shows:
+ * React may start drawing a page over before anyone sees it, and what the first try had taken was lost.
+ */
+export const seeJd = () => pending;
+export const seeLead = () => pendingLead;
+
 /** The job description handed over, if any (it is then gone). */
 export function takeJd(): File | null {
   const file = pending;
@@ -32,6 +39,8 @@ export interface LeadDraft {
   companyName: string;
   location: string | null;
   adText: string | null;
+  /** Whom its company was pitched for it (1.283.0): offered to go on the job. */
+  people?: { id: string; name: string }[];
 }
 
 let pendingLead: LeadDraft | null = null;

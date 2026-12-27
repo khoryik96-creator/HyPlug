@@ -7,11 +7,13 @@ import { bubbleAt, nudgeKeys, nudgeLine, nudgesOf, unseenCount, unseenIds } from
 const row = (over: Partial<TodayItem>): TodayItem => ({ ...ROWS[6], ...over } as TodayItem);
 const match = row({ key: "possible_match:job_1", kind: "possible_match", category: "candidates", label: "Possible match", due: undefined, choices: ["later"] });
 const again = row({ key: "call_again:job_1:1", kind: "call_again", category: "candidates", label: "Worth a call", due: undefined, choices: ["done", "later"] });
+const pitch = row({ key: "lead_pitch:lead_7:cand_1", kind: "lead_pitch", category: "clients", label: "Worth a pitch", due: undefined, choices: ["done", "later"] });
 
 describe("what Bola nudges about", () => {
-  it("is follow-ups due today or before, leads' follow-ups, possible candidates and people worth a call again; not a task due later or anything else", () => {
+  it("is follow-ups due today or before, leads' follow-ups, possible candidates, people worth a call again and candidates worth a pitch; not a task due later or anything else", () => {
     const later = row({ key: "task:task_2", due: "2026-12-21" });
-    const n = nudgesOf([...ROWS, later, again, match], "2026-12-13");
+    const n = nudgesOf([...ROWS, later, again, pitch, match], "2026-12-13");
+    expect(n.pitch.map((i) => i.key)).toEqual(["lead_pitch:lead_7:cand_1"]);
     expect(n.again.map((i) => i.key)).toEqual(["call_again:job_1:1"]);
     expect(n.follow.map((i) => i.key)).toEqual(["task:task_1", "lead_follow_up:lead_1"]);
     expect(n.matches.map((i) => i.key)).toEqual(["possible_match:job_1"]);
@@ -22,6 +24,9 @@ describe("what Bola nudges about", () => {
     expect(nudgeLine(nudgesOf([ROWS[6] as TodayItem], "2026-12-13"))).toBe("1 follow-up due");
     expect(nudgeLine(nudgesOf([match, again, { ...again, key: "call_again:job_2:1" }], "2026-12-13")))
       .toBe("possible candidates for 1 job · people worth a call again for 2 jobs");
+    expect(nudgeLine(nudgesOf([pitch], "2026-12-13"))).toBe("1 pitch worth sending");
+    expect(nudgeLine(nudgesOf([again, pitch, { ...pitch, key: "lead_pitch:lead_8:cand_2" }], "2026-12-13")))
+      .toBe("people worth a call again for 1 job · 2 pitches worth sending");
     expect(nudgeLine(nudgesOf([], "2026-12-13"))).toBe("");
   });
 
@@ -29,7 +34,7 @@ describe("what Bola nudges about", () => {
     const n = nudgesOf([...ROWS, match], "2026-12-13");
     expect(unseenCount(n, [])).toBe(3);
     expect(unseenCount(n, ["task:task_1@2026-12-13", "possible_match:job_1"])).toBe(1);
-    expect(unseenIds(nudgesOf([again], "2026-12-13"), [])).toEqual(["call_again:job_1:1"]);
+    expect(unseenIds(nudgesOf([again, pitch], "2026-12-13"), [])).toEqual(["call_again:job_1:1", "lead_pitch:lead_7:cand_1"]);
   });
 
   it("nudges again about a lead's next follow-up, though its row keeps the key", () => {

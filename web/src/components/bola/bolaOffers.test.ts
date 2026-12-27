@@ -69,6 +69,14 @@ describe("offerWords for a candidate's reminder", () => {
   });
 });
 
+describe("offerWords for a pitch (1.283.0)", () => {
+  it("says whom to and for which ad, and where the email is", () => {
+    const a = { kind: "pitch" as const, label: "Candidate 1", candidateId: "can_dana", text: "Shah Alam · your client", job: "Senior Auditor", company: "Northwind Trading", leadId: "lead_1" };
+    expect(offerWords(a, [{ label: "Candidate 1", candidateId: "can_dana", name: "Dana Lim" }]))
+      .toBe("Pitch Dana Lim to Northwind Trading for Senior Auditor (the email is written: open it from Bola in HyPlug)");
+  });
+});
+
 describe("offerWords for the recruiter's own reminder (1.234.0)", () => {
   it("says the day, the time when said, and what about", () => {
     const a = { kind: "remind_me" as const, label: "", candidateId: "", text: "Talk to the team", due: "2026-12-24" };

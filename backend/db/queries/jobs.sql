@@ -379,3 +379,9 @@ SELECT tenant_id::text FROM job_order_watched_tenants() AS tenant_id;
 SELECT id, owner_id, status FROM job_order
 WHERE status IN ('open', 'on_hold') AND (cardinality(@owner_ids::text[]) = 0 OR owner_id = ANY(@owner_ids::text[]))
 ORDER BY updated_at DESC, id DESC LIMIT @row_limit;
+
+-- The jobs some companies have open or on hold (an ad of theirs may be for one of them), the most recently changed first.
+-- name: OpenJobsOfCompanies :many
+SELECT id, title, company_id FROM job_order
+WHERE company_id = ANY(@company_ids::text[]) AND status IN ('open', 'on_hold')
+ORDER BY updated_at DESC, id DESC;

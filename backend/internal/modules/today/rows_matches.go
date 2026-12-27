@@ -3,7 +3,8 @@ package today
 // Who Bola found who could fit one of the user's open or on-hold jobs
 // (1.218.0), and who HyPlug already had and is worth a call again for one of
 // their open jobs (1.278.0): one row per job each, until they are done with
-// it. A later find makes the row anew.
+// it. A later find makes the row anew. And who is worth pitching to a
+// company that is hiring (1.283.0): one row per lead.
 
 import (
 	"fmt"
@@ -65,16 +66,52 @@ func foundRows(in Inputs, kind string, matches []JobMatches, said func(n int) st
 	return out
 }
 
-// fewToCall keeps the rows about people worth a call again to CallAgainJobs
-// jobs (of rows in their order): nobody calls for ten jobs at once, and the
-// next one comes once one is done or put off.
-func fewToCall(items []Item) []Item {
-	jobs := 0
-	return slices.DeleteFunc(items, func(it Item) bool {
-		if it.Kind != KindCallAgain {
-			return false
+// pitchRows: a company that is hiring and the candidate who fits its ad
+// best, the others counted. Write pitch opens the lead on the email to it.
+func pitchRows(in Inputs) []Item {
+	var out []Item
+	for _, p := range in.Pitches {
+		if len(p.People) == 0 {
+			continue
 		}
-		jobs++
-		return jobs > CallAgainJobs
+		best := p.People[0]
+		why := []string{"For " + p.Title}
+		if p.Client {
+			why = append(why, "your client")
+		}
+		if p.PostedDays != nil {
+			why = append(why, "posted "+daysAgo(*p.PostedDays))
+		}
+		if more := len(p.People) - 1; more > 0 {
+			why = append(why, fmt.Sprintf("%d more could fit", more))
+		}
+		out = append(out, Item{
+			Key: KindLeadPitch + ":" + p.LeadID, Kind: KindLeadPitch, Category: CatClients, Label: labels[KindLeadPitch],
+			Title: []Text{plain("Pitch "), strong(best.Name), plain(" to "), strong(p.CompanyName)},
+			Why:   strings.Join(why, " · "), At: p.ToldAt, Fact: p.ToldAt,
+			Action:  Action{Kind: "open", Label: "Write pitch", Href: pitchHref(p.LeadID, best.ID)},
+			Choices: []string{Done, Later}, Refs: Refs{LeadID: p.LeadID, CandidateID: best.ID, CompanyID: p.CompanyID}, People: []string{best.ID}, Of: p.Of,
+		})
+	}
+	return out
+}
+
+// atOnce is how many rows of a kind show at a time: nobody calls for ten
+// jobs, or writes to ten companies, at once.
+var atOnce = map[string]int{KindCallAgain: CallAgainJobs, KindLeadPitch: PitchLeads}
+
+// fewAtOnce keeps the rows of those kinds to the first few (of rows in
+// their order), and those of one company (Of) to the first: the next one
+// comes once one is done or put off.
+func fewAtOnce(items []Item) []Item {
+	shown, of := map[string]int{}, map[string]bool{}
+	return slices.DeleteFunc(items, func(it Item) bool {
+		most, few := atOnce[it.Kind]
+		if few && shown[it.Kind] == most || it.Of != "" && of[it.Of] {
+			return true
+		}
+		shown[it.Kind]++
+		of[it.Of] = true
+		return false
 	})
 }

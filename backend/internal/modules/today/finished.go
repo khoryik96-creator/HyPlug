@@ -157,6 +157,8 @@ func sees(p authz.Principal, kind string) bool {
 		return p.Can(api.PermissionLeadsRead)
 	case KindPossibleMatch, KindCallAgain:
 		return p.Can(api.PermissionCandidatesRead)
+	case KindLeadPitch:
+		return p.Can(api.PermissionLeadsRead) && p.Can(api.PermissionCandidatesRead)
 	}
 	return p.Can(api.PermissionPipelineRead) // a new applicant, candidates with no answer
 }
@@ -179,7 +181,7 @@ func (s *Service) records(ctx context.Context, tx pgx.Tx, p authz.Principal, lis
 			notes.add(f.id(1))
 		case KindAutomation:
 			automations.add(f.id(1))
-		case KindLeadFollowUp:
+		case KindLeadFollowUp, KindLeadPitch:
 			leads.add(f.id(1))
 		}
 	}

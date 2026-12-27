@@ -31,6 +31,7 @@ const (
 	KindLeadFollowUp   = "lead_follow_up"
 	KindPossibleMatch  = "possible_match"
 	KindCallAgain      = "call_again"
+	KindLeadPitch      = "lead_pitch"
 )
 
 // labels are the kinds' tags, on the list and in the Archive (a task's can
@@ -40,6 +41,7 @@ var labels = map[string]string{
 	KindOfferApproval: "To approve", KindClientQuiet: "Client quiet", KindNoFeedback: "No feedback", KindInterviewQuiet: "No feedback",
 	KindMention: "You were mentioned", KindTask: "Task", KindFeedbackDue: "Your feedback", KindAutomation: "To approve",
 	KindLeadFollowUp: "Follow up", KindPossibleMatch: "Possible match", KindCallAgain: "Worth a call",
+	KindLeadPitch: "Worth a pitch",
 }
 
 // The filters.
@@ -58,7 +60,8 @@ const (
 	NotAFit = "not_a_fit"
 )
 
-// Sent is how a lead's follow-up is finished (its Done).
+// Sent is how a lead's follow-up is finished (its Done), and a candidate
+// pitched to its company.
 const Sent = "sent"
 
 // Settings of the list (the defaults the owner approved).
@@ -69,6 +72,7 @@ const (
 	MentionDays    = 7
 	MatchDays      = 7  // who Bola found for the user's jobs in the last 7 days
 	CallAgainJobs  = 3  // people worth a call again: for at most 3 jobs at a time (the next once one is done)
+	PitchLeads     = 3  // candidates worth pitching: to at most 3 companies at a time, for one ad of each (the next once one is done)
 	LinkQuietDays  = 3  // a client opened a link 3 or more days ago and has not answered
 	SubmittedDays  = 7  // at Submitted 7 or more days with no answer
 	InterviewDays  = 2  // an interview 2 or more days ago with no feedback
@@ -113,6 +117,7 @@ type Item struct {
 	Refs                       Refs
 	Draft                      *Draft
 	People                     []string // the candidates it names (a row about several names them in Why), for Bola to take out
+	Of                         string   // the company it is about, when its rows show one at a time (fewAtOnce); "": they need not
 }
 
 // tier is where a kind ranks: lower first. Within a tier, what is due
@@ -124,7 +129,7 @@ var tier = map[string]struct {
 	KindOfferEnds: {1, true}, KindClientAnswer: {2, false}, KindNewApplicant: {3, false}, KindInterview: {4, true},
 	KindOfferApproval: {5, true}, KindClientQuiet: {6, true}, KindNoFeedback: {7, true}, KindInterviewQuiet: {8, true},
 	KindFeedbackDue: {9, true}, KindMention: {10, false}, KindTask: {11, true}, KindAutomation: {12, true},
-	KindLeadFollowUp: {13, true}, KindPossibleMatch: {14, false}, KindCallAgain: {15, false},
+	KindLeadFollowUp: {13, true}, KindPossibleMatch: {14, false}, KindCallAgain: {15, false}, KindLeadPitch: {16, false},
 }
 
 // later rows (an interview after today, a task due after today) come after all the rest.
@@ -134,8 +139,9 @@ const laterRank = 20
 // lapse, the client's answers, new applicants, today's interviews, offers
 // to approve, what has gone quiet, feedback owed, mentions, tasks due,
 // emails to approve, lead follow-ups, who Bola found for a job, who is worth
-// a call again for one), then what is not due today (interviews and tasks on
-// later days, soonest first).
+// a call again for one, who is worth pitching to a company: clients first,
+// as made), then what is not due today (interviews and tasks on later days,
+// soonest first).
 func Rank(items []Item, today time.Time, loc *time.Location) {
 	end := today.AddDate(0, 0, 1)
 	rank := func(it Item) int {
@@ -152,7 +158,7 @@ func Rank(items []Item, today time.Time, loc *time.Location) {
 		if ra != rb {
 			return cmp.Compare(ra, rb)
 		}
-		if a.Kind == b.Kind && !a.At.Equal(b.At) {
+		if a.Kind == b.Kind && a.Kind != KindLeadPitch && !a.At.Equal(b.At) {
 			if ra == laterRank || tier[a.Kind].soonFirst {
 				return a.At.Compare(b.At)
 			}
@@ -272,8 +278,15 @@ func Ago(t, now time.Time, loc *time.Location) string {
 	case d < 12*time.Hour || Day(t, loc).Equal(Day(now, loc)):
 		return plural(int(d/time.Hour), "hour") + " ago"
 	}
-	days := DaysBetween(t, now, loc)
-	if days <= 1 {
+	return daysAgo(max(DaysBetween(t, now, loc), 1))
+}
+
+// daysAgo names a day not long past: "today", "yesterday", "4 days ago".
+func daysAgo(days int) string {
+	switch {
+	case days <= 0:
+		return "today"
+	case days == 1:
 		return "yesterday"
 	}
 	return plural(days, "day") + " ago"
@@ -335,3 +348,10 @@ func jobHref(id string) string       { return "#/jobs/" + id }
 
 // callAgainHref opens the job on who is worth a call again for it.
 func callAgainHref(id string) string { return jobHref(id) + "?show=call-again" }
+
+func leadHref(id string) string { return "#/leads?lead=" + id }
+
+// pitchHref opens the lead on the email pitching the candidate to its company.
+func pitchHref(leadID, candidateID string) string {
+	return leadHref(leadID) + "&pitch=" + candidateID
+}

@@ -149,7 +149,7 @@ func page(list []Finished, cursor string, limit int) ([]Finished, string, error)
 var goneWords = map[string]string{
 	KindClientQuiet: "A job", KindNoFeedback: "A job", KindPossibleMatch: "A job", KindCallAgain: "A job", KindMention: "A note",
 	KindTask:       "A task",
-	KindAutomation: "An automation", KindLeadFollowUp: "A lead",
+	KindAutomation: "An automation", KindLeadFollowUp: "A lead", KindLeadPitch: "A lead",
 }
 
 // describe is a finished thing with its words.
@@ -170,7 +170,11 @@ func describe(f Finished, r Records, loc *time.Location) Entry {
 		}
 	case KindLeadFollowUp:
 		if name, ok := r.Leads[f.id(1)]; ok {
-			e.Title, e.Href = []Text{plain("Follow-up on "), strong(name)}, "#/leads?lead="+f.id(1)
+			e.Title, e.Href = []Text{plain("Follow-up on "), strong(name)}, leadHref(f.id(1))
+		}
+	case KindLeadPitch:
+		if name, ok := r.Leads[f.id(1)]; ok {
+			e.Title, e.Href = pitchWords(f, r, name), leadHref(f.id(1))
 		}
 	default:
 		e.Title, e.Href = candidateWords(f, r, loc)
@@ -313,6 +317,19 @@ func jobWords(f Finished, r Records) ([]Text, string) {
 		waiting = strong(a.CandidateName)
 	}
 	return []Text{waiting, plain(" at Submitted with no answer · " + name)}, jobHref(jobID)
+}
+
+// pitchWords: who was pitched for a lead (Sent), or was not (Done: its row
+// taken off the list).
+func pitchWords(f Finished, r Records, lead string) []Text {
+	name := plain("A candidate")
+	if p, ok := r.People[f.CandidateID]; ok {
+		name = strong(p.Name)
+	}
+	if f.How == Sent {
+		return []Text{name, plain(" pitched for " + lead)}
+	}
+	return []Text{name, plain(" could fit " + lead)}
 }
 
 func mentionWords(n Mention) []Text {

@@ -119,7 +119,7 @@ func (m made) shown(now time.Time, loc *time.Location) []Item {
 		}
 	}
 	Rank(items, Day(now, loc), loc)
-	return fewToCall(items)
+	return fewAtOnce(items)
 }
 
 // row is a built row by its key.

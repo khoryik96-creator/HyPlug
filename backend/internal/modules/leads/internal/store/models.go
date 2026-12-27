@@ -2348,6 +2348,17 @@ type LeadPerson struct {
 	Snippet     *string
 }
 
+type LeadPitch struct {
+	TenantID    string
+	LeadID      string
+	CandidateID string
+	Position    int16
+	ToldTo      *string
+	ToldAt      *time.Time
+	PitchedAt   *time.Time
+	PitchedBy   *string
+}
+
 type LeadRun struct {
 	ID          string
 	TenantID    string

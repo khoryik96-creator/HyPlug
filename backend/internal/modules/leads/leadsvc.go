@@ -33,9 +33,18 @@ type LeadView struct {
 }
 
 // withPages fills in each lead's company's LinkedIn page (1.161.0), so every
-// lead links to its company on LinkedIn, and the job it became (1.188.0).
+// lead links to its company on LinkedIn, and the job it became (1.188.0). A
+// company in HyPlug of the lead's very name is its company, linked or not
+// (1.283.0): a client's lead says so, and its follow-up can go to a contact.
 func (s *Service) withPages(ctx context.Context, tx pgx.Tx, views []*LeadView) error {
 	if err := s.withJobs(ctx, tx, views); err != nil {
+		return err
+	}
+	leads := make([]*store.JobLead, len(views))
+	for i, v := range views {
+		leads[i] = &v.Lead
+	}
+	if err := s.byName(ctx, tx, leads); err != nil {
 		return err
 	}
 	var ids []string
@@ -268,46 +277,52 @@ func day(t *time.Time) any {
 // UpdateLead changes a lead's status, follow-up date, notes or company.
 func (s *Service) UpdateLead(ctx context.Context, p authz.Principal, id string, version int, patch LeadPatch) (LeadView, error) {
 	var out LeadView
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		before, err := view(ctx, q, id)
-		if err != nil {
-			return err
-		}
-		row := before.Lead
-		if int(row.Version) != version {
-			return apperr.StaleVersion("lead")
-		}
-		status, notes, companyID, followUp := row.Status, row.Notes, row.CompanyID, row.FollowUpOn
-		apiconv.Apply(&status, patch.Status)
-		apiconv.Apply(&notes, patch.Notes)
-		apiconv.Apply(&companyID, patch.CompanyID)
-		apiconv.Apply(&followUp, patch.FollowUpOn)
-		// Marked contacted: followed up four days on, unless a day was chosen (1.180.0).
-		followUp = FirstFollowUp(row.Status, status, patch.FollowUpOn.Set, followUp, s.today(time.Now()))
-		notes = trimmed(notes)
-		if patch.CompanyID.Set {
-			if err := s.checkCompany(ctx, tx, companyID); err != nil {
-				return err
-			}
-		}
-		saved, err := q.UpdateLead(ctx, store.UpdateLeadParams{ID: id, ExpectedVersion: int32(version), Status: status, Notes: notes, CompanyID: companyID, FollowUpOn: followUp}) //nolint:gosec // versions are small
-		if database.IsNoRows(err) {
-			return apperr.StaleVersion("lead")
-		}
-		if err != nil {
-			return err
-		}
-		out = LeadView{Lead: saved, Favorite: before.Favorite}
-		if err := s.withPages(ctx, tx, []*LeadView{&out}); err != nil {
-			return err
-		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "job_lead.updated", EntityType: "job_lead", EntityID: id,
-			Changes: audit.Diff(
-				map[string]any{"status": row.Status, "notes": row.Notes, "companyId": row.CompanyID, "followUpOn": day(row.FollowUpOn)},
-				map[string]any{"status": status, "notes": notes, "companyId": companyID, "followUpOn": day(followUp)})})
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) (err error) {
+		out, err = s.updateIn(ctx, tx, id, version, patch)
+		return err
 	})
 	return out, err
+}
+
+// updateIn is UpdateLead in the caller's transaction (a pitch marks its lead contacted).
+func (s *Service) updateIn(ctx context.Context, tx pgx.Tx, id string, version int, patch LeadPatch) (LeadView, error) {
+	q := store.New(tx)
+	before, err := view(ctx, q, id)
+	if err != nil {
+		return LeadView{}, err
+	}
+	row := before.Lead
+	if int(row.Version) != version {
+		return LeadView{}, apperr.StaleVersion("lead")
+	}
+	status, notes, companyID, followUp := row.Status, row.Notes, row.CompanyID, row.FollowUpOn
+	apiconv.Apply(&status, patch.Status)
+	apiconv.Apply(&notes, patch.Notes)
+	apiconv.Apply(&companyID, patch.CompanyID)
+	apiconv.Apply(&followUp, patch.FollowUpOn)
+	// Marked contacted: followed up four days on, unless a day was chosen (1.180.0).
+	followUp = FirstFollowUp(row.Status, status, patch.FollowUpOn.Set, followUp, s.today(time.Now()))
+	notes = trimmed(notes)
+	if patch.CompanyID.Set {
+		if err := s.checkCompany(ctx, tx, companyID); err != nil {
+			return LeadView{}, err
+		}
+	}
+	saved, err := q.UpdateLead(ctx, store.UpdateLeadParams{ID: id, ExpectedVersion: int32(version), Status: status, Notes: notes, CompanyID: companyID, FollowUpOn: followUp}) //nolint:gosec // versions are small
+	if database.IsNoRows(err) {
+		return LeadView{}, apperr.StaleVersion("lead")
+	}
+	if err != nil {
+		return LeadView{}, err
+	}
+	out := LeadView{Lead: saved, Favorite: before.Favorite}
+	if err := s.withPages(ctx, tx, []*LeadView{&out}); err != nil {
+		return LeadView{}, err
+	}
+	return out, audit.Record(ctx, tx, audit.Entry{Action: "job_lead.updated", EntityType: "job_lead", EntityID: id,
+		Changes: audit.Diff(
+			map[string]any{"status": row.Status, "notes": row.Notes, "companyId": row.CompanyID, "followUpOn": day(row.FollowUpOn)},
+			map[string]any{"status": status, "notes": notes, "companyId": companyID, "followUpOn": day(followUp)})})
 }
 
 // SetFavorite adds a lead to the caller's favourites, or takes it out.

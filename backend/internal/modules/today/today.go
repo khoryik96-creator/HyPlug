@@ -108,6 +108,10 @@ type Sources interface {
 	// and is worth a call again, as lately noted and still so (1.278.0), named,
 	// the newest first.
 	CallAgain(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]JobMatches, error)
+	// LeadPitches is the ads of companies that are hiring the user was told
+	// of, each with who can be pitched for it, still to do (1.283.0): clients
+	// first, then the newest.
+	LeadPitches(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]LeadPitch, error)
 	// Applications names applications (missing ones are left out).
 	Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
 	// Jobs names jobs, with their hiring contact (missing ones are left out).
@@ -128,6 +132,16 @@ type JobMatches struct {
 
 // Named is a candidate and their name.
 type Named struct{ ID, Name string }
+
+// LeadPitch is a company that is hiring and who is worth pitching to it, the best first.
+type LeadPitch struct {
+	LeadID, Title, CompanyName, CompanyID string
+	Of                                    string // the company, however its ads write its name: one of its ads shows at a time
+	Client                                bool   // the agency counts it as a client
+	PostedDays                            *int   // how many days ago its ad was posted, when it says
+	ToldAt                                time.Time
+	People                                []Named
+}
 
 // Offer is an offer: one that lapses (Due), or waits for approval (At).
 type Offer struct {
@@ -283,6 +297,17 @@ func (m *Module) FollowedUp(ctx context.Context, tx pgx.Tx, p authz.Principal, l
 	}
 	now := m.service.now()
 	return archive(ctx, tx, Finished{Key: KindLeadFollowUp + ":" + leadID, How: Sent, Fact: now, At: now})
+}
+
+// Pitched keeps a candidate p pitched to a lead's company in their Archive,
+// wherever they did (the lead's page, from its Today row or not), in the
+// caller's transaction.
+func (m *Module) Pitched(ctx context.Context, tx pgx.Tx, p authz.Principal, leadID, candidateID string) error {
+	if !p.Can(api.PermissionTodayRead) {
+		return nil
+	}
+	now := m.service.now()
+	return archive(ctx, tx, Finished{Key: KindLeadPitch + ":" + leadID + ":" + candidateID, How: Sent, Fact: now, At: now, CandidateID: candidateID})
 }
 
 // ItemsIn is the user's Today list as they see it (at most Shown rows, best

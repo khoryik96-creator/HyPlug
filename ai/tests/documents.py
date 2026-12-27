@@ -36,6 +36,28 @@ def scanned_pdf(pdf: bytes, rotate: int = 0, dpi: int = 200) -> bytes:
     return out.getvalue()
 
 
+def veiled_pdf(sheets: int) -> bytes:
+    """One page with see-through sheets over all of it. Read in no time; drawn, each sheet has all
+    those below it drawn again: 10 take 5 seconds at 220 DPI, 50 two minutes."""
+    page = b"/See gs " + b"/Sheet Do " * sheets
+    sheet = b"0.9 g 0 0 595 842 re f"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources <<"
+        b" /ExtGState << /See << /ca 0.5 /BM /Multiply >> >> /XObject << /Sheet 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(page), page),
+        b"<< /Type /XObject /Subtype /Form /BBox [0 0 595 842] /Group << /S /Transparency >>"
+        b" /Length %d >>\nstream\n%s\nendstream" % (len(sheet), sheet),
+    ]
+    out, table = b"%PDF-1.7\n", b"0000000000 65535 f \n"
+    for number, one in enumerate(objects, 1):
+        table += b"%010d 00000 n \n" % len(out)
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, one)
+    end = b"trailer << /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % len(out)
+    return out + b"xref\n0 6\n" + table + end
+
+
 def join_pdfs(*pdfs: bytes) -> bytes:
     writer = PdfWriter()
     for pdf in pdfs:

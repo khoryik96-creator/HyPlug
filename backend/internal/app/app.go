@@ -344,6 +344,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	} else if n > 0 {
 		d.Logger.Info("checks for new possible candidates queued", "companies", n)
 	}
+	// The candidates of each company's fresh leads are found by themselves, so someone is told of those worth pitching (1.283.0).
+	if n, err := findForFreshLeads(ctx, m); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("candidates for fresh leads not all being found", "error", err, "leads", n)
+		}
+	} else if n > 0 {
+		d.Logger.Info("candidates for fresh leads being found", "leads", n)
+	}
 	// A Bring in all under way that lost its job goes on (1.262.0).
 	if n, err := keepBringAllGoing(ctx, d, m); err != nil {
 		if ctx.Err() == nil {

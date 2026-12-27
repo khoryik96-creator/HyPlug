@@ -97,6 +97,22 @@ func TestRequestIDsAndUnknownRoutes(t *testing.T) {
 	assert.Regexp(t, `^req_[0-9a-z]{26}$`, res.Header.Get("X-Request-Id"), "unsafe IDs are replaced")
 }
 
+// With its slash encoded, an address reads as one operation when it is decoded (the permission check
+// does) and as another as it was sent (what serves it does): a claim needs a sign-in, the storage's
+// callback none.
+func TestAnAddressWithAnEncodedSlashIsNone(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	owner := testutil.Current.NewTenant(t, api.RoleOwner).Users[api.RoleOwner].Token
+	for _, path := range []string{"/v1/claims/storage%2Fcallback", "/v1/claims/storage%2fcallback", "/v1/claims%2Fstorage/callback"} {
+		for _, token := range []string{"", owner} {
+			res := a.request(http.MethodGet, path, token, nil)
+			assert.Equal(t, http.StatusNotFound, res.Status, path)
+			assert.Equal(t, api.ErrorCodeROUTENOTFOUND, res.Error().Error.Code, path)
+		}
+	}
+}
+
 // TestEveryTenantTableHasRowLevelSecurity is the guard that stops a new table
 // from accidentally being shared between tenants.
 // A table with row-level security but no policy for a command silently

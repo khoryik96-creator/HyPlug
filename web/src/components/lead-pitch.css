@@ -1,0 +1,10 @@
+/* Pitching a candidate to a lead's company (1.283.0): the message, in a window over the page. */
+dialog.lead-pitch { box-sizing: border-box; width: min(46rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
+.lead-pitch::backdrop { background: rgb(24 17 40 / 40%); }
+.lead-pitch > .row { flex-wrap: nowrap; align-items: start; }
+.lead-pitch h3, .lead-pitch > p { margin: 0; }
+.lead-pitch[open] { display: grid; gap: 0.6rem; align-content: start; }
+.lead-pitch-to select { max-width: 100%; }
+.lead-pitch-copy, .lead-pitch-kept { display: grid; gap: 0.6rem; }
+.lead-pitch-copy > p, .lead-pitch-kept > p { margin: 0; }
+.lead-pitch-copy textarea { resize: vertical; font: inherit; }

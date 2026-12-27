@@ -122,6 +122,14 @@ func proposed(r api.AssistantAnsweredJob, people []string, gone, exporting bool)
 	return json.Marshal(acts)
 }
 
+// offersJSON is what HyPlug itself offers with a question, as saved ("[]": nothing).
+func offersJSON(offers []api.AssistantAction) ([]byte, error) {
+	if len(offers) == 0 {
+		return []byte("[]"), nil
+	}
+	return json.Marshal(offers)
+}
+
 // labelIndex is n-1 for "Candidate n" (any case, spaces around), else -1.
 func labelIndex(label string) int {
 	rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(label)), "candidate ")

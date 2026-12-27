@@ -33,6 +33,8 @@ type Service struct {
 	jobs         Jobs               // the open jobs, for the morning search (UseJobs); nil: none
 	folderForget FolderForget       // takes deleted leads out of folders (ForgetInFoldersWith); nil: none
 	followedUp   FollowedUp         // told of each follow-up sent (WhenFollowedUp); nil: no one
+	pitch        PitchDesk          // what pitching candidates needs of the other modules (PitchWith); nil: nobody is pitched
+	pitched      Pitched            // told of each candidate pitched (WhenPitched); nil: no one
 }
 
 const oneSourcePerAddress = "lead_source_tenant_id_kind_identifier_key"

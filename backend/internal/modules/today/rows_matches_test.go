@@ -61,3 +61,43 @@ func TestACallAgainRowOpensTheJobOnThem(t *testing.T) {
 	assert.Equal(t, strong("1 person worth a call again"), one.Title[0])
 	assert.Equal(t, "c1", one.Refs.CandidateID)
 }
+
+func TestAPitchRowNamesTheBestCandidateAndTheCompany(t *testing.T) {
+	at := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	posted := 2
+	in := Inputs{Pitches: []LeadPitch{
+		{LeadID: "lead_1", Title: "Senior Accountant", CompanyName: "Northwind Trading Sdn Bhd", CompanyID: "co_1", Of: "northwind trading", Client: true, PostedDays: &posted, ToldAt: at,
+			People: []Named{{"c1", "Dana Lim"}, {"c2", "Arif Rahman"}, {"c3", "Mei Tan"}}},
+		{LeadID: "lead_2", Title: "Accountant", CompanyName: "Maju Foods Bhd", ToldAt: at, People: []Named{{"c1", "Dana Lim"}}},
+		{LeadID: "lead_3", Title: "Accountant", CompanyName: "Contoh Berhad", ToldAt: at}, // nobody left to pitch
+	}}
+	rows := pitchRows(in)
+	require.Len(t, rows, 2)
+	r := rows[0]
+	assert.Equal(t, "lead_pitch:lead_1", r.Key)
+	assert.Equal(t, "Worth a pitch", r.Label)
+	assert.Equal(t, CatClients, r.Category)
+	assert.Equal(t, []Text{plain("Pitch "), strong("Dana Lim"), plain(" to "), strong("Northwind Trading Sdn Bhd")}, r.Title)
+	assert.Equal(t, "For Senior Accountant · your client · posted 2 days ago · 2 more could fit", r.Why)
+	assert.Equal(t, Action{Kind: "open", Label: "Write pitch", Href: "#/leads?lead=lead_1&pitch=c1"}, r.Action)
+	assert.Equal(t, []string{Done, Later}, r.Choices)
+	assert.Equal(t, Refs{LeadID: "lead_1", CandidateID: "c1", CompanyID: "co_1"}, r.Refs)
+	assert.Equal(t, []string{"c1"}, r.People, "for Bola to take the name out")
+	assert.Equal(t, at, r.Fact)
+	assert.Equal(t, "northwind trading", r.Of, "one of its ads at a time")
+	assert.Equal(t, "For Accountant", rows[1].Why, "only what is known")
+}
+
+func TestWhatWasDoneAboutAPitchIsSaidInTheArchive(t *testing.T) {
+	r := Records{People: map[string]Named{"cand_1": {ID: "cand_1", Name: "Dana Lim"}}, Leads: map[string]string{"lead_1": "Senior Accountant · Northwind Trading"}}
+	said := func(f Finished) string {
+		f.Kind = KindLeadPitch
+		e := describe(f, r, kl)
+		assert.Equal(t, "#/leads?lead=lead_1", e.Href)
+		assert.False(t, e.Gone)
+		return text(e.Title)
+	}
+	assert.Equal(t, "Dana Lim pitched for Senior Accountant · Northwind Trading", said(Finished{Key: "lead_pitch:lead_1:cand_1", How: Sent, CandidateID: "cand_1"}))
+	assert.Equal(t, "Dana Lim could fit Senior Accountant · Northwind Trading", said(Finished{Key: "lead_pitch:lead_1", How: Done, CandidateID: "cand_1"}), "taken off the list")
+	assert.Equal(t, "A candidate pitched for Senior Accountant · Northwind Trading", said(Finished{Key: "lead_pitch:lead_1:cand_2", How: Sent, CandidateID: "cand_2"}), "deleted since")
+}

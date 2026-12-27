@@ -138,7 +138,8 @@ func TestJobLeadsFromACareersPage(t *testing.T) {
 		res.JSON(&lead)
 		assert.Equal(t, "Maju Sdn Bhd", lead.CompanyName)
 		assert.True(t, lead.SourceId.IsNull())
-		assert.True(t, lead.CompanyLinkedinUrl.IsNull(), "no company linked yet")
+		assert.Equal(t, company.Id, lead.CompanyId.MustGet(), "the company of that very name, before anyone links it (1.283.0)")
+		assert.Equal(t, "https://www.linkedin.com/company/maju-sdn-bhd", lead.CompanyLinkedinUrl.MustGet())
 		res = a.request(http.MethodPatch, "/v1/job-leads/"+lead.Id, token, map[string]any{"version": lead.Version, "status": "contacted", "companyId": company.Id, "notes": "Called HR"})
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 		// Linked: the lead links to its company's LinkedIn page (1.161.0), in the list and on its own.

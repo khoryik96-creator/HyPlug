@@ -21,6 +21,7 @@ type Now struct {
 	RoleSince    string // ... and when it began: 2021 or 2021-03 ("": not said, or none)
 	AddedAt      time.Time
 	Emails       []string // their addresses, lower case
+	OwnerID      string   // the recruiter they belong to ("": nobody)
 }
 
 // NowOf returns what some candidates the user may see do now, in the
@@ -30,7 +31,7 @@ func (m *Module) NowOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string
 	out := make(map[string]Now, len(rows))
 	for _, r := range rows {
 		n := Now{Availability: value(r.Availability), Employer: value(r.CurrentCompany), RoleCompany: value(r.RoleCompany),
-			RoleSince: value(r.RoleSince), AddedAt: r.CreatedAt}
+			RoleSince: value(r.RoleSince), AddedAt: r.CreatedAt, OwnerID: value(r.OwnerID)}
 		for _, e := range []string{value(r.Email), value(r.AltEmail)} {
 			if e != "" {
 				n.Emails = append(n.Emails, strings.ToLower(e))

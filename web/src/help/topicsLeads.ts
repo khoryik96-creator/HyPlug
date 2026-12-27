@@ -1,12 +1,13 @@
 // Help topic on Leads: Job leads, Lead finder and Sources (one of the tool
 // topics, topicsTools.ts). Summarised from docs/features.md.
 import type { HelpTopic } from "./help";
+import { PITCH_HELP } from "./topicsPitch";
 
 export const LEADS_TOPIC: HelpTopic = {
   id: "leads",
   title: "Leads (job ads)",
   summary: "Companies that are hiring: one list of job ads from feeds, careers pages, LinkedIn and ads saved by hand.",
-  words: "leads lead job ads hiring business development bd prospects jobstreet linkedin follow up favourites sources lead finder find leads candidate cv internet search tavily brave serpapi serper ai titles",
+  words: "leads lead job ads hiring business development bd prospects jobstreet linkedin follow up favourites sources lead finder find leads candidate cv internet search tavily brave serpapi serper ai titles pitch pitching pitched",
   needs: ["leads:read"],
   links: [{ label: "Leads", href: "#/leads" }],
   sections: [
@@ -48,5 +49,6 @@ export const LEADS_TOPIC: HelpTopic = {
         "Results stay with the search until you Save them (or Save selected): then they show in Job leads as found for the candidate. Ignore keeps a result out of that candidate's later searches.",
       ],
     },
+    PITCH_HELP, // last, so the parts before keep their numbers
   ],
 };

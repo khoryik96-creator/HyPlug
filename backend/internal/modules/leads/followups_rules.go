@@ -13,10 +13,15 @@ import (
 	"time"
 )
 
-// statusContacted: the company was approached; statusFollowUp: it is being followed up.
+// A lead's status: not looked at yet, to be written to, statusContacted: the
+// company was approached; statusFollowUp: it is being followed up; it became
+// a client.
 const (
+	statusNew       = "new"
+	statusToContact = "to_contact"
 	statusContacted = "contacted"
 	statusFollowUp  = "follow_up"
+	statusClient    = "client"
 )
 
 const (
