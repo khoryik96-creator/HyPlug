@@ -40,6 +40,15 @@ test('a page today\'s reader gives nothing for: the second way\'s answer after a
   assert.equal(r.b.calls.injected.filter(i => i.files.includes('lasting.js')).length, 1, 'its files are put into the page once');
 });
 
+test('a company saved by its number, which LinkedIn sends on to its name: the second way is asked for the page it is now', async () => {
+  for (const [action, page, value] of [['companyId', 'people', said('1001').value], ['companyAbout', 'about', {name: NAME, industry: 'Wholesale'}]]) {
+    const b = browser({fast: true, sample, page: tab => { tab.url = `${NORTHWIND}${page}/`; return {loading: true}; }, second: (tab, {args}) => (args.url === NORTHWIND ? {value, lines: 40} : {refused: 'the address is another page', disagree: true})});
+    await settle(20);
+    const got = plain(await b.send({action, args: {operation_id: op, company_url: 'https://www.linkedin.com/company/12345/'}}));
+    assert.equal(got.result?.company_name || got.result?.name, NAME, got.error);
+  }
+});
+
 test('a page still filling up is never taken: the same answer, and the page no longer growing', async () => {
   const names = ['1001', '1001', '3003', '1001', '1001', '1001'];
   const changing = await asked(number, loading, (tab, a, n) => said(names[Math.min(n, 5)]));

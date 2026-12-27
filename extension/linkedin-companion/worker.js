@@ -159,7 +159,7 @@ function movedCompany(id, tab) {
   return true;
 }
 
-// The company a tab we opened shows now (as LinkedIn names it), for a reader to check the page against.
+// The company a tab we opened shows now (as LinkedIn names it), for both ways of reading to check the page against.
 function companyOfTab(id, fallback) {
   const now = companyKey(owned.get(id) || viewed.get(id) || '');
   return now ? `https://www.linkedin.com/company/${now.as}/` : fallback;
@@ -244,7 +244,7 @@ async function companyId(op, args) {
   const value = await withTab(op, args.company_url + 'people/', async tabId => {
     const read = await inject(tabId, expected => {
       try { return globalThis.SourcerReader.readHRCompany(expected, '', true); } catch (e) { return /^LinkedIn (?:needs|is showing)/.test(e?.message) ? {blocked: e.message.replace(/ The agent will stop\.$/, ' Nothing was read.')} : {failed: true}; }
-    }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.');
+    }, [op.second.args.url = companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.');
     since = read?.loading && (read.no_number || read.changed) ? since || Date.now() : 0;
     return since && Date.now() - since >= DEADLINES.noNumber ? {...read, settled: true} : read;
   }, undefined,

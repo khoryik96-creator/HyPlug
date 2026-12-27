@@ -57,7 +57,7 @@ async function companyAbout(op, args) {
   op.second = {read: 'company_about', args: {url: args.company_url}};
   const value = await withTab(op, args.company_url + 'about/', tabId => injectCompany(tabId, u => {
     try { return globalThis.HiringplugCompany.readAbout(u); } catch { return {failed: true}; }
-  }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.'));
+  }, [op.second.args.url = companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.'));
   const text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const name = text(value.name, 200);
   if (!name) throw safeError('LinkedIn showed no name for this company.');
