@@ -29,7 +29,10 @@ test("keeps candidates in folders: drag, add, share, rename and delete", async (
   const table = page.locator("table.candidates-table");
   await expect(table.getByRole("link", { name: `Folder Alpha ${stamp}` })).toBeVisible();
 
+  // The folders are behind their button until one is wanted; once shown they stay.
   const folders = page.getByRole("navigation", { name: "Folders" });
+  await expect(folders).toBeHidden();
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
   await folders.getByRole("button", { name: "+ New folder" }).click();
   await folders.getByLabel("New folder name").fill(`Shortlist ${stamp}`);
   await folders.getByRole("button", { name: "Create" }).click();
@@ -84,7 +87,7 @@ test("keeps candidates in folders: drag, add, share, rename and delete", async (
   // Rename, then delete: the candidates stay.
   await page.getByRole("button", { name: "Rename folder" }).click();
   await page.getByLabel("Folder name").fill(`Final ${stamp}`);
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: `Final ${stamp}` })).toBeVisible();
   page.once("dialog", (d) => { void d.accept(); });
   await page.getByRole("button", { name: "Delete folder" }).click();
