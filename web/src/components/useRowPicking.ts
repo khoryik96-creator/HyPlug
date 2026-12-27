@@ -9,7 +9,7 @@
 import type React from "react";
 import { useEffect, useRef } from "react";
 
-const ownControl = (target: EventTarget) => (target as HTMLElement).closest("a, button, input, select, label, textarea") !== null;
+const ownControl = (target: EventTarget) => (target as HTMLElement).closest("a, button, summary, input, select, label, textarea, .menu-list") !== null;
 const typing = (target: EventTarget | null) => !!target && (target as HTMLElement).closest("input:not([type=checkbox]), textarea, select, [contenteditable=true]") !== null;
 // What Space presses by itself: a row's tick box, and its actions.
 const pressed = (target: HTMLElement) => target.closest("button, summary, input") !== null;

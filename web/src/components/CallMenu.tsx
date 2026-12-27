@@ -15,8 +15,8 @@ export function CallMenu({ numbers, pages, className, label, ariaLabel }: Calls 
     <Menu className={className} label={label} ariaLabel={ariaLabel}>
       {(close) => (
         <>
-          {known.map((n) => <a key={n} href={`tel:${n.replace(/[^+\d]/g, "")}`} onClick={close}>Ring {n}</a>)}
-          {pages.map((p) => <a key={p.href} href={p.href} onClick={close}>{p.label}</a>)}
+          {known.map((n) => <a key={n} className="menu-link" href={`tel:${n.replace(/[^+\d]/g, "")}`} onClick={close}>Ring {n}</a>)}
+          {pages.map((p) => <a key={p.href} className="menu-link" href={p.href} onClick={close}>{p.label}</a>)}
         </>
       )}
     </Menu>
