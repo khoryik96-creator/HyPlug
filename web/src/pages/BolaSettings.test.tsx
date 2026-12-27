@@ -89,7 +89,7 @@ describe("Settings › Bola", () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me/preferences" ? {} : { items: lessons }))) as never);
     renderWithClient(<BolaSettings permissions={recruiter} />);
     expect(screen.getByRole("radiogroup", { name: "How Bola looks" })).toBeTruthy();
-    await waitFor(() => { expect(screen.getByRole<HTMLInputElement>("radio", { name: "Northern lights" }).checked).toBe(true); });
+    await waitFor(() => { expect(screen.getByRole<HTMLInputElement>("radio", { name: "Silk light" }).checked, "the look everyone starts with").toBe(true); });
     expect(screen.queryByText("What Bola learned")).toBeNull();
     expect(get.mock.calls.map((c) => c[0]), "nor asked for").toEqual(["/v1/me/preferences"]);
     cleanup();
