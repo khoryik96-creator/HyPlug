@@ -85,10 +85,22 @@
     try { const top = L.top(L.look(), url); return top.name ? top : null; } catch { return null; }
   }
   const within = (el, block) => { for (let n = el; n; n = n.parentNode || n.host) if (n === block) return true; return false; };
+  // Every "Save to PDF" shown before a menu of the profile's was open, outside its top part: a document's in a post, or
+  // another person's in a window over the page (1.27.0).
+  const strangers = new Set();
+  const strange = el => [...strangers].some(s => within(el, s) || within(s, el));
+  /** The "Save to PDF" of this profile: its menu's own (innermost) one, or null. */
+  function pdfItem(top) {
+    const items = deepAll(clickable()).filter(isPdfItem);
+    if (top?.blocks && !tried.size && !moresOf(top).some(el => el.getAttribute('aria-expanded') === 'true')) {
+      for (const el of items) if (!top.blocks.some(b => within(el, b.el))) strangers.add(el);
+    }
+    return items.filter(el => !strange(el)).pop() || saidPdf();
+  }
   /** "Save to PDF" by its words alone, in a menu opened a moment ago that LinkedIn drew of plain parts. */
   function saidPdf() {
     if (!tried.size) return null;
-    const all = deepAll('*').filter(isPdfItem);
+    const all = deepAll('*').filter(el => isPdfItem(el) && !strange(el));
     return all.find(el => !all.some(o => o !== el && el.contains(o))) || null;
   }
 
@@ -117,7 +129,7 @@
     const landmark = document.querySelector('main'), main = landmark || document.body, top = topPart(expectedURL);
     if (!main || !top?.blocks && text(main).length < 30) return {loading: true, step: 'profile'};
     const name = (top?.name || text(main.querySelector('h1') || document.querySelector('h1'))).slice(0, 150);
-    const item = deepAll(clickable()).filter(isPdfItem).pop() || saidPdf(); // the menu's own (innermost) one
+    const item = pdfItem(top);
     if (item) { press(item.closest(own('pdf.menuItem')) || item); return {clicked: true, name}; }
     // A More opened a moment ago: its menu is given time to draw before the next is tried.
     if (openedAt && Date.now() - openedAt < 2500) return {loading: true, step: 'menu', name};

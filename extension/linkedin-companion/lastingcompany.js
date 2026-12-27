@@ -150,7 +150,21 @@
     const count = r => new Set(r.entries.map(e => e.label)).size, most = Math.max(0, ...some.map(count)), best = some.filter(r => count(r) === most);
     // A page with an overview has its facts under it: those before it are someone else's.
     const one = most >= 2 && best.length === 1 && (over < 0 || under.length) ? turned(page, best[0]) : null;
-    return one && !headed(page, one, over) ? one : null;
+    return one && !headed(page, one, over) ? (one.above ? one : rowed(one)) : null;
+  }
+  /** Labels in a row of their own and their values in the next ("Industry", "Company size", "Headquarters", then what they are):
+   *  each gets the value in its place. Where those do not fit, the last label keeps none that cannot be told to be its own. */
+  function rowed(run) {
+    const told = e => (e.label === 'website' ? URLISH : SIZE).test(e.values[0] || ''), entries = [...run.entries];
+    for (let from = 0, to = 0; from < entries.length; from = ++to) {
+      while (to + 1 < entries.length && entries[to].alone && !entries[to].values.length) to++;
+      if (to === from) continue;
+      const last = entries[to], placed = entries.slice(from, to + 1).map((e, n) => ({...e, values: last.values.slice(n, n + 1)}));
+      const fit = last.alone && last.values.length === placed.length && placed.every(e => !/^(?:website|company size)$/.test(e.label) || told(e));
+      if (fit) entries.splice(from, placed.length, ...placed);
+      else if (last.alone && !(/^(?:website|company size)$/.test(last.label) && told(last))) entries[to] = {...last, values: []};
+    }
+    return {...run, entries};
   }
   /** Whether these facts stand in a part of their own that a name begins, not the company's ("Bluewater Logistics", then its industry). */
   function headed(page, run, over) {

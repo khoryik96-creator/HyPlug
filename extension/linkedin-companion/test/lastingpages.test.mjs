@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
+import {read as source} from './bundle.mjs';
 import {L, a, classes, on, people, row} from './lastingtab.mjs';
 
 const SEARCH = `${people(['1001'])}&keywords=hr`, asked = {company: 'Northwind Trading', country: '', keywords: 'hr', pinned: {company_id: '1001', geo_id: ''}};
@@ -58,6 +59,11 @@ test('a company\'s facts: under its own Overview, in one line each or as a label
   const facts = ['Wholesale', '201-500 employees', 'Shah Alam, Selangor'];
   assert.deepEqual(await about(row('<h2>Overview</h2>', 'We move goods across Malaysia.', 'Industry: Wholesale', 'Company size: 201-500 employees', 'Headquarters: Shah Alam, Selangor')), facts);
   assert.deepEqual(await about(row('<h2>Overview</h2>', 'We move goods across Malaysia.', 'Industry', 'Wholesale', 'Company size', '201-500 employees', 'Headquarters', 'Shah Alam, Selangor')), facts);
+  // The labels in a row of their own, their values in the next: each in its place, and none in another's.
+  const table = (...values) => about(row('<h2>Overview</h2>', 'We move goods across Malaysia.') + row('Industry', 'Company size', 'Headquarters') + row(...values));
+  assert.deepEqual(await table(...facts), facts);
+  assert.deepEqual(await table('Wholesale', 'Shah Alam, Selangor'), ['', '', ''], 'one is missing: whose the others are is not known');
+  assert.deepEqual(await about(row('<h2>Overview</h2>', 'We move goods across Malaysia.', 'Industry', 'Company size', '201-500 employees', 'Headquarters', 'Shah Alam, Selangor')), ['', '201-500 employees', 'Shah Alam, Selangor'], 'a label left empty');
 });
 
 const profile = async (body, title = 'Dana Lim | LinkedIn') => { const r = await (await on('/in/dana-lim/', title, body)).ask('profile', {url: `${L}/in/dana-lim`}); return r.value?.name || r; };
@@ -110,4 +116,24 @@ test('the profile\'s own More: in its top part only, however it is named; never 
   assert.deepEqual(await more(`<div>${row('Dana Lim', 'HR Manager', '<button aria-label="More actions for Dana Lim"></button>', '<button>Message</button>')}${posts}</div>`), ['Dana Lim', ['More actions for Dana Lim', 'Message'], false, true]);
   assert.deepEqual(await more(`<div>${row('Dana Lim', 'HR Manager', 'Message', 'More')}${posts}</div>`), ['Dana Lim', [], true, true], 'a More of plain parts');
   assert.deepEqual((await more(`<div>${row('Dana Lim', 'HR Manager', '<button>More</button>')}${posts}</div>`))[1], ['More'], 'nothing to connect with, still its own');
+});
+
+test('Save to PDF: this profile\'s own, never a document\'s on the page nor another person\'s in a window over it', async () => {
+  const pressed = async (body, menu = '') => {
+    const {tab} = await on('/in/dana-lim/', 'Dana Lim | LinkedIn', body);
+    await tab.eval(['linkedinfind.js', 'pdf.js'].map(source).join('\n;\n'));
+    return tab.run((url, drawn) => {
+      const clicks = [];
+      document.addEventListener('click', e => { clicks.push(e.target.title || e.target.textContent); if (e.target.textContent === 'More') document.body.insertAdjacentHTML('beforeend', drawn); });
+      for (let n = 0; n < 3; n++) if (globalThis.HiringplugPdf.saveToPdf(url).clicked) break;
+      return clicks;
+    }, `${L}/in/dana-lim`, menu);
+  };
+  const mine = (...more) => row('<h1>Dana Lim</h1>', 'HR Manager', '<button>Message</button>', ...more), its = '<button title="its own">Save to PDF</button>';
+  const deck = row('<h2>Featured</h2>', 'Our hiring guide', '<button title="a document">Save to PDF</button>');
+  assert.deepEqual(await pressed(mine('<button>More</button>') + deck, its), ['More', 'its own']);
+  assert.deepEqual(await pressed(mine('<button>More</button>') + deck, '<button>Report</button>'), ['More'], 'its own menu has none');
+  assert.deepEqual(await pressed(mine() + row(`Compare with ${a('/in/mei-tan', 'Mei Tan')}`, 'HR Partner', '<button title="Mei Tan">Save to PDF</button>')), []);
+  assert.deepEqual(await pressed(mine(its) + deck), ['its own'], 'drawn in its top part');
+  assert.deepEqual(await pressed(mine('<button aria-expanded="true">More</button>') + its), ['its own'], 'its menu was open already');
 });
