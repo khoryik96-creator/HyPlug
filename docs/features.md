@@ -527,10 +527,21 @@ as notes (the first line says "From JobAdder", what kind, who and the day
 written; dated the day they are brought in) and their newest résumés, by
 JobAdder's dates, as CVs while the profile has room for four, behind the CVs
 added here that are newer (other files stay on the archive page, which the
-candidate's CV tab links to; JobAdder's pay is
-not copied); the archive page then says "Brought into
+candidate's CV tab links to). Since 1.284.0 the drop-downs the agency added to
+its JobAdder come along too, for what the profile lacks: **Residential Status**
+becomes the work authorization (Local Citizen: Local; Permanent Resident: PR;
+Expat, no visa required: Spousal / RP-T, its pass kept as "other" with
+JobAdder's words as the note, as JobAdder does not say which; Expat, work visa
+required: Needs pass), **IT Skills** are added to theirs, and **Currency**
+makes the salary JobAdder has of them whole: current and expected salary come
+over with it when HyPlug has no salary of theirs at all. Where JobAdder has no
+Currency for it, it is in ringgit for someone in Malaysia or with no country
+and in Singapore dollars for someone in Singapore; from any other country, or
+when HyPlug cannot hold it as written, it stays on the archive page. Whoever brings them in need not see salaries (it is
+there for those who may). The archive page then says "Brought into
 HyPlug on …" with a link, and the candidate's history says who brought them
-in. A person is brought in once; each later import gives them their new notes
+in. Someone brought in before 1.284.0 gets these once, with the next import.
+A person is brought in once; each later import gives them their new notes
 and CVs (1.280.0: on a full profile a newer CV takes the place of their oldest
 from JobAdder, which goes to the Bin). JobAdder's dates never send an email or start
 an automation, a reminder or an invoice. Audited with ids, counts and field

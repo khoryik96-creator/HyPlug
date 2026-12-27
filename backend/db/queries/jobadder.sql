@@ -107,10 +107,15 @@ SELECT * FROM jobadder_person WHERE id = @id AND erased_at IS NULL;
 SELECT * FROM jobadder_person WHERE id = @id AND erased_at IS NULL FOR UPDATE;
 
 -- name: SetJobadderPersonBrought :exec
-UPDATE jobadder_person SET candidate_id = @candidate_id, brought_by = @brought_by, brought_at = now() WHERE id = @id;
+UPDATE jobadder_person SET candidate_id = @candidate_id, brought_by = @brought_by, brought_at = now(), extras_at = now() WHERE id = @id;
 
 -- name: GetJobadderCompensation :one
 SELECT fields FROM jobadder_person_compensation WHERE person_id = @person_id;
+
+-- Their whole record, with its pay (Bring into HyPlug, as the system: what it
+-- says goes behind the candidate's own candidates.compensation:read).
+-- name: JobadderPersonWhole :one
+SELECT original FROM jobadder_person_compensation WHERE person_id = @person_id;
 
 -- A person's notes, newest first (the reader's notes:read decides).
 -- name: JobadderPersonNotes :many

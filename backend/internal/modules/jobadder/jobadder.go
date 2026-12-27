@@ -23,6 +23,7 @@
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
 //	cv*.go          the CV check (1.206.0): the archive's résumés read before anyone is brought in
 //	waiting*.go     the Waiting list (1.254.0): what a release would make live, what it would leave in the archive, and changing both
+//	domain_extras.go what else a person's record says that HyPlug has a place for: work status, IT skills, salary with its currency
 //	domain_edits.go what someone changed of a waiting record: ApplyEdits is the one place it is put into the record
 //	transfer*.go    Send to HyPlug (1.250.0): MigratorX's export uploaded, then imported, sorted and released on the job queue
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
@@ -59,6 +60,7 @@ type Incoming struct {
 	FirstName, LastName                                                         string
 	KnownName                                                                   string // as far as it is a person's (knownName): what the duplicate check compares
 	Email, Phone, AltPhone, LinkedinURL, CurrentTitle, CurrentCompany, Location *string
+	Extras                                                                      Extras // for what HyPlug lacks of them
 }
 
 // Brought is who they are in HyPlug now.
@@ -96,8 +98,11 @@ type Match struct {
 // HoldMerging has merges of a candidate wait until tx ends, and says whether
 // they are still there (not in the Bin, nor merged away). MergedIn is what
 // each merge into a candidate that can still be undone moved here
-// (MoveCandidateKeeping).
+// (MoveCandidateKeeping). GiveExtras fills what a candidate here lacks from
+// their records and says which fields; held: not yet, a merge into them can
+// still be undone.
 type Candidates interface {
+	GiveExtras(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string, records ...Extras) (filled []string, held bool, err error)
 	MergedIn(ctx context.Context, tx pgx.Tx, candidateID string) ([]json.RawMessage, error)
 	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming, others ...Incoming) (Brought, error)
 	InHyPlug(ctx context.Context, tx pgx.Tx, people []Looking) ([]Match, error)

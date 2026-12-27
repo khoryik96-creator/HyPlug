@@ -11,13 +11,15 @@ package jobadder
 // CV). An undone merge takes what came for the duplicate meanwhile back to
 // them (follow.go). It updates the profile once read, as one uploaded does. What changes in
 // JobAdder's own fields (a phone, a title), or in a note copied before, is not
-// passed on: once they are here, that is HyPlug's own.
+// passed on: once they are here, that is HyPlug's own. Those brought in before
+// their work status, IT skills and salary came along get them once (giveExtras).
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -31,6 +33,7 @@ import (
 // LaterCounts is what a run gave to people already in HyPlug.
 type LaterCounts struct {
 	People  int // given something
+	Filled  int // of them, whose profile was filled in: they came in before that was done (Extras)
 	Notes   int
 	CVs     int
 	CVsLeft int // no room on the profile, or not taken: on their JobAdder page only
@@ -56,7 +59,7 @@ func (im *importer) later(ctx context.Context) error {
 		}
 		if err != nil {
 			if ctx.Err() != nil || !aboutOne(err) {
-				return fmt.Errorf("the new notes and CVs of candidate %s: %w", id, err)
+				return fmt.Errorf("what the archive has of candidate %s: %w", id, err)
 			}
 			logx.From(ctx).Warn("someone in HyPlug was not given what JobAdder sent of them since", "candidate_id", id, "error", err)
 			did = LaterCounts{Failed: 1}
@@ -77,7 +80,7 @@ func aboutOne(err error) bool {
 }
 
 func (c *LaterCounts) add(d LaterCounts) {
-	c.People, c.Notes, c.CVs = c.People+d.People, c.Notes+d.Notes, c.CVs+d.CVs
+	c.People, c.Filled, c.Notes, c.CVs = c.People+d.People, c.Filled+d.Filled, c.Notes+d.Notes, c.CVs+d.CVs
 	c.CVsLeft, c.InBin, c.Failed = c.CVsLeft+d.CVsLeft, c.InBin+d.InBin, c.Failed+d.Failed
 }
 
@@ -124,6 +127,10 @@ func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, und
 	if err != nil {
 		return did, err
 	}
+	filled, err := im.giveExtras(ctx, tx, candidateID, records)
+	if err != nil {
+		return did, err
+	}
 	by, err := im.broughtBy(ctx, tx, records)
 	if err != nil {
 		return did, err
@@ -151,10 +158,52 @@ func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, und
 			return did, err
 		}
 	}
-	if did.Notes+did.CVs > 0 {
+	if filled {
+		did.Filled = 1
+	}
+	if did.Filled+did.Notes+did.CVs > 0 {
 		did.People = 1
 	}
 	return did, nil
+}
+
+// giveExtras gives a candidate, once, what else HyPlug has a place for in the
+// records they were brought in from before that came along (1.284.0), and says
+// whether it filled anything in.
+func (im *importer) giveExtras(ctx context.Context, tx pgx.Tx, candidateID string, records []*record) (bool, error) {
+	q := store.New(tx)
+	var ids []string
+	var all []Extras
+	records = slices.DeleteFunc(slices.Clone(records), func(r *record) bool { return r.ExtrasAt != nil })
+	slices.SortStableFunc(records, func(a, b *record) int { return newestFirst(a.LastActiveAt, b.LastActiveAt) })
+	for _, r := range records {
+		e, err := extrasOf(ctx, q, r.JobadderPerson)
+		if err != nil {
+			return false, err
+		}
+		ids, all = append(ids, r.ID), append(all, e)
+	}
+	if len(ids) == 0 {
+		return false, nil
+	}
+	filled, held, err := im.s.deps.Candidates.GiveExtras(ctx, tx, im.who, candidateID, all...)
+	if err != nil || held { // held: the next import asks again
+		return false, err
+	}
+	return len(filled) > 0, q.SetJobadderExtrasGiven(ctx, ids)
+}
+
+// newestFirst orders two moments, one not known last.
+func newestFirst(a, b *time.Time) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	}
+	return b.Compare(*a)
 }
 
 // broughtBy is the import working for whoever brought them in: their notes

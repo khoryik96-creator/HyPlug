@@ -4,9 +4,11 @@ package jobadder
 // one duplicate check (joined if they are here already: only empty fields
 // filled), with their notes as notes and their résumés as CVs, in one
 // transaction; the archive row then points at the candidate, and so do their
-// other JobAdder records (bring_group.go). Their pay stays on the archive (it
-// is never copied), as do files HyPlug does not take as CVs and files of
-// their notes. Nothing brought in fires an email, an automation, a reminder
+// other JobAdder records (bring_group.go). What else HyPlug has a place for
+// comes along too: their work status, IT skills and salary (domain_extras.go).
+// Pay it cannot hold as written (one per week, say) stays on the
+// archive, as do files HyPlug does not take as CVs and files of their notes.
+// Nothing brought in fires an email, an automation, a reminder
 // or an invoice: its dates are only written into the notes' text.
 
 import (

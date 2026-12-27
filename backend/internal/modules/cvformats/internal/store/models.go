@@ -2207,6 +2207,7 @@ type JobadderPerson struct {
 	LinkedinKey     *string
 	PhoneKey        *string
 	MobileKey       *string
+	ExtrasAt        *time.Time
 }
 
 type JobadderPersonCompensation struct {

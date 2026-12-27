@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.284.0
+
+- Bringing someone in from JobAdder now fills in their work authorization (from Residential Status), their IT skills, and their salary. What the profile already has is never changed.
+- People you brought in before get theirs with the next JobAdder import. A salary with no Currency in JobAdder counts as RM (Malaysia, or no country) or S$ (Singapore); from other countries it stays on their JobAdder page. Check a few of them.
+
 ## 1.283.2
 
 - HyPlug now uses the newest safe versions of the parts it is built on, such as the virus check, the reading of CVs and the connection to its database. Nothing changes on your screens.

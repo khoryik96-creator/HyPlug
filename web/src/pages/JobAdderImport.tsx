@@ -187,7 +187,7 @@ export function runSummary(run: Run): string {
     part("People", "people", [["added", "added"], ["updated", "updated"], ["unchanged", "unchanged"]]),
     part("Notes", "notes", [["added", "added"], ["updated", "updated"]]),
     part("Files", "files", [["added", "added"]]),
-    part("People already in HyPlug", "later", [["notes", "notes added", "note added"], ["cvs", "CVs added", "CV added"],
+    part("People already in HyPlug", "later", [["filled", "profiles filled in", "profile filled in"], ["notes", "notes added", "note added"], ["cvs", "CVs added", "CV added"],
       ["cvsLeft", "CVs only on their JobAdder page (no room, or a kind HyPlug does not take)", "CV only on their JobAdder page (no room, or a kind HyPlug does not take)"], ["inBin", "in HyPlug’s Bin (they get theirs once restored)"],
       ["failed", "not given theirs (the next import tries again)"]]),
     part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], LEFT_OUT, IN_BIN]),

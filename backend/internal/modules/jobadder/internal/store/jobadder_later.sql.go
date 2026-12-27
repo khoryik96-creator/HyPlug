@@ -145,14 +145,16 @@ const jobadderCandidatesWithMore = `-- name: JobadderCandidatesWithMore :many
 SELECT p.candidate_id::text FROM jobadder_person p
 WHERE p.candidate_id IS NOT NULL AND p.erased_at IS NULL AND p.id IN (
   SELECT l.person_id FROM jobadder_note_person l WHERE l.live_at IS NULL
-  UNION ALL SELECT f.person_id FROM jobadder_file f WHERE f.person_id IS NOT NULL AND f.is_resume AND f.placed_at IS NULL)
+  UNION ALL SELECT f.person_id FROM jobadder_file f WHERE f.person_id IS NOT NULL AND f.is_resume AND f.placed_at IS NULL
+  UNION ALL SELECT b.id FROM jobadder_person b WHERE b.candidate_id IS NOT NULL AND b.extras_at IS NULL)
 GROUP BY 1 ORDER BY 1
 `
 
 // What JobAdder sent of people since they were brought into HyPlug: given to
 // the candidates they became by the import that brings it (bring_later.go).
 // The candidates with a note or a résumé in the archive that is not on them
-// yet, asked once: joined whole, not looked up person by person.
+// yet, or brought in before what else HyPlug has a place for came with them
+// (extras_at), asked once: joined whole, not looked up person by person.
 func (q *Queries) JobadderCandidatesWithMore(ctx context.Context) ([]string, error) {
 	rows, err := q.db.Query(ctx, jobadderCandidatesWithMore)
 	if err != nil {
@@ -508,7 +510,7 @@ func (q *Queries) KeepJobadderResumesMade(ctx context.Context, arg KeepJobadderR
 }
 
 const lockJobadderPeopleOfCandidate = `-- name: LockJobadderPeopleOfCandidate :many
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key FROM jobadder_person WHERE candidate_id = $1::text AND erased_at IS NULL ORDER BY id FOR UPDATE
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key, extras_at FROM jobadder_person WHERE candidate_id = $1::text AND erased_at IS NULL ORDER BY id FOR UPDATE
 `
 
 // The JobAdder records a candidate was brought in from, held until the
@@ -548,6 +550,7 @@ func (q *Queries) LockJobadderPeopleOfCandidate(ctx context.Context, candidateID
 			&i.LinkedinKey,
 			&i.PhoneKey,
 			&i.MobileKey,
+			&i.ExtrasAt,
 		); err != nil {
 			return nil, err
 		}
@@ -557,6 +560,15 @@ func (q *Queries) LockJobadderPeopleOfCandidate(ctx context.Context, candidateID
 		return nil, err
 	}
 	return items, nil
+}
+
+const setJobadderExtrasGiven = `-- name: SetJobadderExtrasGiven :exec
+UPDATE jobadder_person SET extras_at = now() WHERE id = ANY($1::text[])
+`
+
+func (q *Queries) SetJobadderExtrasGiven(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, setJobadderExtrasGiven, ids)
+	return err
 }
 
 const setJobadderNotesLive = `-- name: SetJobadderNotesLive :exec
