@@ -47,9 +47,14 @@ class LinkExpiredError(DownloadGoneError):
 MISSING_HEADER = "x-hyplug-file"
 
 
-def download(url: str, max_bytes: int, timeout_seconds: float = 30.0) -> bytes:
+def download(
+    url: str, max_bytes: int, timeout_seconds: float = 30.0, client: httpx.Client | None = None
+) -> bytes:
+    """The file behind the link. client: one kept open between files
+    (speech_worker.py fetches a recording every second); none: opened for this one."""
+    stream = httpx.stream if client is None else client.stream
     try:
-        with httpx.stream("GET", url, timeout=timeout_seconds, follow_redirects=False) as response:
+        with stream("GET", url, timeout=timeout_seconds, follow_redirects=False) as response:
             status = response.status_code
             if status == httpx.codes.NOT_FOUND and response.headers.get(MISSING_HEADER) == "missing":
                 raise FileMissingError(

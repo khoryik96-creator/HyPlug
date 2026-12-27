@@ -152,6 +152,7 @@ def test_the_worker_has_a_dictation_slot_per_reader() -> None:
             "only": DICTATION_KINDS,
             "lease_seconds": dictation_slots.LEASE_SECONDS,
             "ready": None,
+            "left": (),
         }
 
 

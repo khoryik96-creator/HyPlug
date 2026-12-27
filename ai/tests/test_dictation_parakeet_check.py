@@ -4,6 +4,7 @@ whose check was only slow is checked again."""
 
 from __future__ import annotations
 
+import math
 import subprocess
 import threading
 from pathlib import Path
@@ -98,6 +99,9 @@ def test_the_check_runs_in_a_process_of_its_own_without_the_workers_settings(
     assert parakeet.check_in_fresh_process(tmp_path) == BOTH
     assert ran[0]["cmd"][1:] == ["-m", "hiringplug_ai.dictation.parakeet", str(tmp_path)]
     assert not any(k.startswith("HP_") for k in ran[0]["env"])
+    # As the program that only reads calls reads with them.
+    assert parakeet.check_alone(tmp_path, 30) == BOTH
+    assert ran[1]["cmd"][3:] == [str(tmp_path), "alone"]
     # The small one read wrong or stopped the process: the English one is used without it.
     for code, said in ((1, f"{MALAYSIAN}: read the known clip WRONG"), (-4, "")):
         answer[0] = subprocess.CompletedProcess([], code, stdout=right + said, stderr="")
@@ -158,3 +162,50 @@ def test_the_clip_must_be_read_right_twice_by_each(
         lines = capsys.readouterr().out.splitlines()
         assert lines[0].startswith(f"{ENGLISH}: read the known clip right")
         assert lines[1].startswith(f"{MALAYSIAN}: read the known clip {'right' if code == 0 else 'WRONG'}")
+
+
+def test_the_reader_by_itself_is_checked_and_loaded_as_it_reads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # One thread and no memory pools (several processes read with one copy of
+    # it), kept for good; the check reads in that very way.
+    loaded: list[tuple[str, Any]] = []
+
+    class Loaded:
+        def with_timestamps(self) -> Any:
+            return self
+
+        def recognize(self, _audio: Any, sample_rate: int) -> Said:
+            return Said("Ask not what your country can do for you, ask what you can do for your country.")
+
+    def load_model(_kind: str, folder: str, *, sess_options: Any, **_kw: Any) -> Loaded:
+        loaded.append((folder, sess_options))
+        return Loaded()
+
+    monkeypatch.setattr("onnx_asr.load_model", load_model)
+    malaysian = fetch_parakeet.malaysian_folder(tmp_path)
+    small = malaysian / "model"
+    small.mkdir(parents=True)
+    for folder, names in ((tmp_path, fetch_parakeet.FILES), (small, fetch_parakeet.MALAYSIAN_FILES)):
+        for file in names:
+            (folder / file).write_bytes(b"")
+
+    fast = parakeet.alone(tmp_path, checked=lambda _f, _t: BOTH, find=lambda: lambda _a: [])
+    assert not fast.settled
+    fast.warm()
+    assert (fast.usable, fast.settled, fast.threads, fast.idle_seconds) == (True, True, 1, math.inf)
+    monkeypatch.setattr(parakeet, "SpeechFinder", lambda: lambda audio: [(0, len(audio))])
+    assert parakeet.main(["parakeet", str(tmp_path), "alone"]) in (0, 1)
+    assert [folder for folder, _ in loaded] == [str(tmp_path), str(malaysian)] * 2
+    for _, options in loaded:
+        assert options.intra_op_num_threads == options.inter_op_num_threads == 1
+        assert not options.enable_cpu_mem_arena
+        assert not options.enable_mem_pattern
+        assert options.get_session_config_entry("session.disable_quant_qdq") == "1"
+
+    loaded.clear()
+    parakeet._load(tmp_path, 3)
+    ((_, options),) = loaded
+    assert (options.intra_op_num_threads, options.enable_cpu_mem_arena) == (3, True), (
+        "the AI worker's as before"
+    )

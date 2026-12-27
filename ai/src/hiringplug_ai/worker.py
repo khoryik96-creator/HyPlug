@@ -27,7 +27,15 @@ from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
 from .cv_budget import CvBudget
-from .dictation_slots import dictation_slots, fast_reader, let_go_when_idle, speech_engine, warm
+from .dictation_slots import (
+    LEFT_SECONDS,
+    dictation_slots,
+    fast_reader,
+    let_go_when_idle,
+    read_apart,
+    speech_engine,
+    warm,
+)
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
 from .heartbeat import Heartbeat
@@ -44,7 +52,7 @@ from .jobs import (
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
-from .queue import BACKGROUND, UPKEEP, ClaimedJob, FollowUp, LeaseLostError, Queue
+from .queue import BACKGROUND, UPKEEP, ClaimedJob, FollowUp, LeaseLostError, NotYetError, Queue
 
 log = logging.getLogger("hiringplug_ai.worker")
 
@@ -98,6 +106,9 @@ def process(
             # charged the calls all the same (on its own transaction).
             spent = calls.spent_report(job.id, job.kind, job.attempts)
             _tell(queue, job, spent, "the lost attempt's AI use")
+        except NotYetError as why:
+            queue.give_back(job, why.seconds)
+            log.info("job put back for %d s: %s", why.seconds, why)
         except Exception as exc:  # every failure must be recorded on the job
             reason = f"{type(exc).__name__}: {exc}"
             # A file too large, gone, or behind a dead link stays so: no retries
@@ -181,7 +192,8 @@ def main() -> None:
             "whisper.cpp is not built (HP_AI_DICTATION_CPP: %s): the speech check tries faster-whisper only",
             config.dictation_cpp,
         )
-    threading.Thread(target=warm, args=(fast, speech, stop), name="dictation-warm", daemon=True).start()
+    ahead = functools.partial(warm, fast, speech, stop, apart=read_apart(config))
+    threading.Thread(target=ahead, name="dictation-warm", daemon=True).start()
     idle = (fast, speech, stop)
     threading.Thread(target=let_go_when_idle, args=idle, name="dictation-idle", daemon=True).start()
     stop_on_signals(stop)
@@ -348,12 +360,15 @@ def run_slot(
     ready: threading.Event | None = None,
     nice: int = 0,
     lowest: int = BACKGROUND,
+    left: tuple[JobKind, ...] = (),
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
     others all but the kinds those and the lane take. lease_seconds: this slot's
     lease, when not the usual one; nice: how much lower its work runs;
-    lowest: the least urgent work it takes (all of it, unless said)."""
+    lowest: the least urgent work it takes (all of it, unless said); left:
+    another program's kinds, taken when there is nothing else and that one
+    has left them for LEFT_SECONDS."""
     if nice:
         lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
@@ -368,6 +383,8 @@ def run_slot(
             job = (
                 queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others, lowest=lowest)
             )
+            if job is None and left:
+                job = queue.claim_waiting(lease, [k.value for k in left], LEFT_SECONDS)
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
                 continue

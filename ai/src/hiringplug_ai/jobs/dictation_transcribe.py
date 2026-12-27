@@ -6,8 +6,10 @@ words in between too; the rest goes on to Whisper's own line
 the fast reader broke on or made hardly anything of and, when the small model
 for those words is not there, what it is unsure of, with the words it heard,
 which stand when Whisper does not begin on them in time. So several calls at
-once are read as they are spoken. Without the fast reader (off, or not
-installed) Whisper reads every recording here. What was said is never logged."""
+once are read as they are spoken. On a server the fast reader is a program of
+its own (call_reader.py), which runs this too. Without the fast reader (off,
+not installed, or that program away) Whisper reads the recording here. What
+was said is never logged."""
 
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ from ..contracts import (
 )
 from ..dictation.audio import opened
 from ..dictation.engine import TooLate
-from ..dictation.parakeet import Heard, Parakeet
+from ..dictation.parakeet import FastReader, Heard, LeftToWhisper
 from ..queue import AI_QUEUE, FollowUp
 from . import dictation_whisper
 from .dictation_answer import MAX_RECORDING_BYTES, KeptAlive, answer, passed_over, read_answer
@@ -59,7 +61,7 @@ def run(
 
 
 def _read_fast(
-    fast: Parakeet, job: DictationWhisperJob, deps: Deps, now: Callable[[], datetime]
+    fast: FastReader, job: DictationWhisperJob, deps: Deps, now: Callable[[], datetime]
 ) -> list[FollowUp]:
     started = time.monotonic()
 
@@ -69,7 +71,7 @@ def _read_fast(
             raise TooLate
         started = time.monotonic()
 
-    with KeptAlive(deps.keep_alive):
+    with KeptAlive(deps.keep_alive, deps.renew_every):
         data = deps.download(job.downloadUrl, min(deps.max_download_bytes, MAX_RECORDING_BYTES))
         audio, seconds, why = opened(data, job.maxSeconds)
         if why is not None:
@@ -78,6 +80,9 @@ def _read_fast(
             heard = fast.read(audio, began)
         except TooLate:  # waited for its turn past its sender's wait
             return passed_over(job.dictationId)
+        except LeftToWhisper as why:
+            log.info("recording left to Whisper: %s", why, extra={"dictation_id": job.dictationId.root})
+            return [_to_whisper(job)]
         except Exception:  # its own error, never the words heard
             log.exception(
                 "the fast English reader broke: Whisper reads it",
@@ -95,7 +100,10 @@ def _read_fast(
 
 
 def _whisper_reads(deps: Deps) -> bool:
-    """Whether Whisper is there, checked and reading right on this processor."""
+    """Whether Whisper is there, checked and reading right on this processor
+    (in another program: that one sees to it, dictation_whisper.py)."""
+    if deps.whisper_elsewhere:
+        return True
     whisper = deps.dictation()
     return whisper is not None and whisper.usable and whisper.ready.is_set()
 

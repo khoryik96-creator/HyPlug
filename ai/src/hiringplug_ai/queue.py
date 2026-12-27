@@ -53,6 +53,15 @@ class LeaseLostError(RuntimeError):
     """Another worker took this job after our lease expired; our results were discarded."""
 
 
+class NotYetError(RuntimeError):
+    """What a job needs is not ready yet (Whisper's check goes on): it is given
+    back for so many seconds, as if never taken."""
+
+    def __init__(self, why: str, seconds: int) -> None:
+        super().__init__(why)
+        self.seconds = seconds
+
+
 _ENQUEUE = "SELECT job_enqueue(%s, %s, %s, %s::jsonb, %s, p_priority => %s::smallint)"
 
 
@@ -117,6 +126,24 @@ class Queue:
             return None
         return ClaimedJob(*row)
 
+    def claim_waiting(
+        self, lease_seconds: int, kinds: list[str], seconds: int, queue: str = AI_QUEUE
+    ) -> ClaimedJob | None:
+        """Claim the next job of these kinds that was queued at least so many
+        seconds ago: what those it belongs to are not there to take."""
+        row = (
+            self._connection()
+            .execute(
+                "SELECT id, tenant_id, kind, payload, attempts, max_attempts, request_id, priority"
+                " FROM job_claim_waiting(%s, %s, %s, %s, %s)",
+                (queue, self.worker_id, lease_seconds, kinds, seconds),
+            )
+            .fetchone()
+        )
+        if row is None:
+            return None
+        return ClaimedJob(*row)
+
     def claim_except(
         self, lease_seconds: int, kinds: list[str], queue: str = AI_QUEUE, lowest: int = BACKGROUND
     ) -> ClaimedJob | None:
@@ -162,15 +189,32 @@ class Queue:
         if row is None or not row[0]:
             raise LeaseLostError(job.id)
 
-    def give_back(self, job: ClaimedJob) -> bool:
+    def give_back(self, job: ClaimedJob, seconds: int = 0) -> bool:
         """Lets go of a job this worker runs, as if never taken (its attempt
-        given back, another worker may take it at once): the worker is
-        stopping and cannot wait for it. On its own connection, so it may be
-        called from another thread while the slot still runs the job. False
-        when it was no longer ours (done meanwhile, or taken by another)."""
+        given back, another worker may take it at once, or after so many
+        seconds): the worker is stopping and cannot wait for it, or cannot do
+        it yet. On its own connection, so it may be called from another
+        thread while the slot still runs the job. False when it was no longer
+        ours (done meanwhile, or taken by another)."""
         with psycopg.connect(self._conninfo, autocommit=True) as conn:
-            row = conn.execute("SELECT job_later(%s, %s, now())", (job.id, self.worker_id)).fetchone()
+            row = conn.execute(
+                "SELECT job_later(%s, %s, now() + make_interval(secs => %s))",
+                (job.id, self.worker_id, seconds),
+            ).fetchone()
         return bool(row and row[0])
+
+    def release(self, queue: str = AI_QUEUE) -> int:
+        """Gives back at once all that is still in this worker's name: asked
+        before its first claim, when nothing is in its hands, so what an
+        earlier one of its name held as it was killed does not wait for its
+        lease to run out. Each keeps its place, and its attempt counts (it
+        may be what ended the worker). Returns how many wait again."""
+        row = (
+            self._connection()
+            .execute("SELECT job_release_worker(%s, %s)", (queue, self.worker_id))
+            .fetchone()
+        )
+        return int(row[0]) if row else 0
 
     def fail(self, job: ClaimedJob, error: str) -> str:
         """Record a failure. Returns the job's new status: 'pending' (retried later) or 'dead'."""

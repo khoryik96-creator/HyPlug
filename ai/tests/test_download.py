@@ -7,7 +7,9 @@ from __future__ import annotations
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
 
+import httpx
 import pytest
 
 from hiringplug_ai.download import (
@@ -24,7 +26,11 @@ SECRET = "sig=0123456789abcdef"
 
 
 class _Answer(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # a connection stays open for the next request
+    connections: ClassVar[set[object]] = set()
+
     def do_GET(self) -> None:
+        self.connections.add(self.client_address)
         # /files/<status>[/missing]: /missing answers as HyPlug's file server does for a file not there.
         parts = self.path.split("?")[0].split("/")
         status = int(parts[2])
@@ -50,6 +56,17 @@ def server() -> Iterator[str]:
 
 def test_the_file_is_downloaded(server: str) -> None:
     assert download(f"{server}/files/200?{SECRET}", 1000) == b"%PDF-1.4 synthetic"
+
+
+def test_a_client_kept_open_fetches_one_after_another_over_one_connection(server: str) -> None:
+    _Answer.connections.clear()
+    with httpx.Client() as client:
+        for _ in range(3):
+            assert download(f"{server}/files/200?{SECRET}", 1000, 5, client) == b"%PDF-1.4 synthetic"
+        assert len(_Answer.connections) == 1
+        with pytest.raises(DownloadError) as caught:
+            download(f"{server}/files/503?{SECRET}", 1000, 5, client)
+    assert SECRET not in str(caught.value)
 
 
 def test_a_file_the_server_says_is_missing_is_given_up_at_once(server: str) -> None:

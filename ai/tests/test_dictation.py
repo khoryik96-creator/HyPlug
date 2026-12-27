@@ -54,13 +54,15 @@ def engine(seconds: float = 5.0, clock: Clock | None = None, loads: list[FakeMod
         made.append(FakeModel())
         return made[-1]
 
-    return Engine(
+    made_ready = Engine(
         Path("/nowhere"),
         idle_seconds=600,
         clock=clock or Clock(),
         load=load,
         decode=lambda data: np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32),
     )
+    made_ready.warm(load=False)  # as the worker's start does
+    return made_ready
 
 
 def test_a_recording_is_read_with_the_language_and_the_words_to_expect() -> None:

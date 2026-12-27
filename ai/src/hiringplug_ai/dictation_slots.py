@@ -1,6 +1,9 @@
 """Dictation's part of the AI worker (worker.py): its two speech models (made,
 checked and loaded ahead, let go when idle) and the slots that read
-recordings into words."""
+recordings into words. On a server the fast one is not here but in a program
+of its own (HP_AI_SPEECH=apart: speech_worker.py), which reads many
+recordings at once, whatever else the AI worker does; what it hands on,
+Whisper reads here, and what it has not taken for a while (it is away)."""
 
 from __future__ import annotations
 
@@ -25,6 +28,11 @@ log = logging.getLogger("hiringplug_ai.worker")
 # (restarted, or out of memory), the piece is read again within minutes,
 # not after the usual lease, while a recorded call waits on it.
 LEASE_SECONDS = 120
+
+# A recording the program that reads them has left this long (seconds) is read
+# here, by Whisper: longer than that program takes to start again, or to be
+# replaced by an update, and well within its sender's wait.
+LEFT_SECONDS = 45
 
 
 def speech_engine(config: Config, stop: threading.Event) -> whisper.Engine | None:
@@ -51,8 +59,21 @@ def speech_engine(config: Config, stop: threading.Event) -> whisper.Engine | Non
     )
 
 
+def read_apart(config: Config) -> bool:
+    """Whether a program of its own reads recordings with the fast reader."""
+    return (
+        config.speech_apart
+        and config.dictation_parakeet
+        and fast_english.installed(config.dictation_parakeet_dir)
+    )
+
+
 def fast_reader(config: Config) -> fast_english.Parakeet | None:
-    """The fast English reader (parakeet.py); None when it is turned off or not installed."""
+    """The fast English reader (parakeet.py); None when it is turned off, not
+    installed, or in a program of its own."""
+    if read_apart(config):
+        log.info("recordings are read in a program of their own (HP_AI_SPEECH): Whisper reads the rest here")
+        return None
     if not config.dictation_parakeet:
         log.info("the fast English reader is off (HP_AI_DICTATION_PARAKEET): Whisper reads all")
         return None
@@ -64,16 +85,22 @@ def fast_reader(config: Config) -> fast_english.Parakeet | None:
     )
 
 
-def warm(fast: fast_english.Parakeet | None, speech: whisper.Engine | None, stop: threading.Event) -> None:
+def warm(
+    fast: fast_english.Parakeet | None,
+    speech: whisper.Engine | None,
+    stop: threading.Event,
+    *,
+    apart: bool = False,
+) -> None:
     """Checks and loads the speech models, the fast one first: it takes
     seconds, and calls are read by it while Whisper's check goes on. Whisper's
-    model is loaded ahead only when it reads the English ones too. A check of
-    the fast one that did not finish is then made again, until stop is set (a
-    daemon thread)."""
+    model is loaded ahead only when it reads the English ones too (apart: a
+    program of its own does). A check of the fast one that did not finish is
+    then made again, until stop is set (a daemon thread)."""
     if fast is not None:
         fast.warm()
     if speech is not None:
-        speech.warm(load=fast is None or not fast.usable)
+        speech.warm(load=not apart and (fast is None or not fast.usable))
     if fast is not None:
         fast.check_again(stop)
 
@@ -109,12 +136,19 @@ def dictation_slots(
     made and model loaded), so none waits minutes on it holding a job. With
     the fast English reader in use (fast: when it is ready), as many slots
     again are Whisper's own, so what it reads slowly never holds up what is
-    read fast."""
-    kinds: list[tuple[str, tuple[JobKind, ...], threading.Event | None]] = (
-        [("dictation", DICTATION_KINDS, ready)]
-        if fast is None
-        else [("dictation", (JobKind.dictation_transcribe,), fast), ("whisper", WHISPER_KINDS, ready)]
-    )
+    read fast. With recordings read in a program of its own (HP_AI_SPEECH)
+    all are Whisper's: they take what that one hands on, from the start (words
+    it heard stand while Whisper's check goes on: dictation_whisper.py), and a
+    recording it has left for LEFT_SECONDS, where there is a Whisper to read it."""
+    left: tuple[JobKind, ...] = ()
+    kinds: list[tuple[str, tuple[JobKind, ...], threading.Event | None]]
+    if config.speech_apart:
+        kinds = [("whisper", WHISPER_KINDS, None)]
+        left = (JobKind.dictation_transcribe,) if ready is not None else ()
+    elif fast is None:
+        kinds = [("dictation", DICTATION_KINDS, ready)]
+    else:
+        kinds = [("dictation", (JobKind.dictation_transcribe,), fast), ("whisper", WHISPER_KINDS, ready)]
     out = []
     for name, only, when in kinds:
         for i in range(config.dictation_readers):
@@ -122,7 +156,7 @@ def dictation_slots(
             slot = threading.Thread(
                 target=run,
                 args=(q, deps, config, stop),
-                kwargs={"only": only, "lease_seconds": LEASE_SECONDS, "ready": when},
+                kwargs={"only": only, "lease_seconds": LEASE_SECONDS, "ready": when, "left": left},
                 name=f"slot-{name}-{i + 1}",
             )
             out.append((q, slot))
