@@ -24,6 +24,10 @@ number is not the top one here.
 - Bola has a new look: light pulses inside the ball, and a trail to match follows it. Pick yours in Settings › Bola: Northern lights (the one you start with), Silk light, Liquid colour, Pearl, or Classic, the ball from before. Only yours changes, never a colleague's.
 - The one you pick flies once round the page to show its trail. To see it again, throw the ball, or ask Bola “how do I…”.
 
+## 1.275.2
+
+- Behind the scenes: HyPlug's updates no longer fail when GitHub is busy while the fonts for candidates' CVs are fetched. Nothing changes on your screens.
+
 ## 1.275.1
 
 - Possible candidates: the reasons beside a ~ score are right more often. Excel is no longer seen in “excellent”, IT audit in any audit, nor .NET in “net profit”. HTML/CSS, payable/receivable and certified (for certification) are now recognised, and “SAP or Oracle” takes only one of them.
@@ -98,6 +102,7 @@ number is not the top one here.
 
 - Companies and Contacts: Columns (beside Possible duplicates) chooses which columns you see, and pressing a heading such as Name, Role, Status or Category sorts the whole list (press again for Z to A, a third time for newest first). Both are remembered.
 - Rejecting or withdrawing a candidate in a job's pipeline no longer needs a reason: pick one only when you want to.
+
 ## 1.264.0
 
 - When LinkedIn changes a page and the companion can no longer read it, HyPlug finds a fix by itself, tries it with your team's companions and keeps it only if reads work again. Owners and admins are told in the bell, can press Undo, and choose how far it goes in Settings › LinkedIn companion.
