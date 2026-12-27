@@ -23,8 +23,8 @@ const (
 	// Every row of one table compared with every row of the other.
 	comparingAll = `SELECT set_config(name, 'off', true) FROM pg_settings
 		WHERE name IN ('enable_hashjoin', 'enable_mergejoin', 'enable_indexscan', 'enable_indexonlyscan', 'enable_bitmapscan')`
-	// Every row of both tables read, and checked for whether p may see it.
-	readingAll = `SELECT set_config('enable_nestloop', 'off', true)`
+	// Every row of both tables read, and checked for whether p may see it (the checks are counted).
+	readingAll = `SELECT set_config('enable_nestloop', 'off', true), set_config('track_functions', 'all', true)`
 )
 
 // afterABigImport runs fn as p in a company that has just been given 20,050
@@ -98,7 +98,9 @@ func TestReportsEndRightAfterABigImport(t *testing.T) {
 
 // Someone who sees only their own candidates waits for the period they ask for,
 // not for every move the import brought: whether they may see one is looked up
-// move by move, 20 seconds and more for an agency's years (1.286.0).
+// move by move, 20 seconds and more for an agency's years (1.286.0). The moves
+// looked at are counted, not timed: how long one takes depends on what the
+// tests beside this one have put into the database and on how busy it is.
 func TestALimitedReportReadsOnlyItsPeriod(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -106,10 +108,14 @@ func TestALimitedReportReadsOnlyItsPeriod(t *testing.T) {
 	id := tenant.Users[api.RoleRecruiter].ID
 	now := time.Now()
 	own := authz.NewPrincipalWithAccess(tenant.ID, id, "", "", api.RoleRecruiter, nil, authz.Scope{Users: []string{id}, Jobs: true})
-	afterABigImport(t, own, 3650, readingAll, "3s", func(tx pgx.Tx) {
+	afterABigImport(t, own, 3650, readingAll, "60s", func(tx pgx.Tx) {
 		facts, err := a.modules.Pipeline.Facts(t.Context(), tx, now.AddDate(0, 0, -90), now)
 		require.NoError(t, err)
 		assert.InDelta(t, 20050*90/3650/4, len(facts), 2)
+		var looked int
+		require.NoError(t, tx.QueryRow(t.Context(),
+			`SELECT coalesce(sum(calls), 0) FROM pg_stat_xact_user_functions WHERE funcname = 'app_sees_application'`).Scan(&looked))
+		assert.Equal(t, 2*len(facts), looked, "moves looked at, of the 40,100 there are")
 	})
 }
 
