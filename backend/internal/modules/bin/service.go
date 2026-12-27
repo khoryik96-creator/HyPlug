@@ -205,9 +205,8 @@ func (s *Service) Restore(ctx context.Context, p authz.Principal, entryID string
 			}
 			err = d.Files.RestoreDocument(ctx, tx, e.RecordID)
 		case "candidate":
-			err = d.Candidates.Restore(ctx, tx, e.RecordID)
-			if err == nil {
-				err = d.Files.ReadMissed(ctx, tx, p.TenantID, e.RecordID, e.BinnedAt)
+			if err = d.Files.ReadMissed(ctx, tx, p.TenantID, e.RecordID, e.BinnedAt); err == nil { // first: its locks
+				err = d.Candidates.Restore(ctx, tx, e.RecordID)
 			}
 			if err == nil {
 				apps, err = d.Pipeline.ApplicationsOf(ctx, tx, []string{e.RecordID}, nil)

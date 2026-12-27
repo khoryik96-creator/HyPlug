@@ -1,8 +1,10 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,6 +39,7 @@ func TestACVReadWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 	}
 	before, meanwhile := cvNamed(t, id, "before.pdf"), cvNamed(t, id, "meanwhile.pdf")
 	a.readSaying(t, before, "Accountant", "ABC Berhad", "2020-01")
+	adminText(t, `UPDATE document_reading SET updated_at = updated_at - interval '1 hour' WHERE document_id = $1 RETURNING document_id`, before)
 
 	back := a.intoBin(owner, id)
 	a.readSaying(t, meanwhile, "Finance Manager", "XYZ Berhad", "2025-02")
@@ -47,7 +50,44 @@ func TestACVReadWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, id).CurrentTitle))
 }
 
-// So does a duplicate's CV whose merge was settled while the one kept was there.
+// A reading that is being saved as its candidate comes back out of the Bin
+// found nobody there: the restore waits for it, and has the CV read again. It
+// began before they went there, and says so.
+func TestARestoreWaitsForAReadingBeingSaved(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	id := a.createCandidate(owner, map[string]any{"firstName": "Dana", "lastName": "Lim"}).Id
+	require.Equal(t, http.StatusCreated, a.upload("/v1/candidates/"+id+"/documents", owner, "original", "cv.pdf", pdfWith("cv")).Status)
+	doc := cvNamed(t, id, "cv.pdf")
+	a.readSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
+	adminText(t, `UPDATE document_reading SET updated_at = updated_at - interval '1 hour' WHERE document_id = $1 RETURNING document_id`, doc)
+
+	saving, err := testutil.Current.Admin.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = saving.Rollback(ctx) }()
+	_, err = saving.Exec(ctx, `SELECT 1 FROM document WHERE id = $1 FOR UPDATE`, doc)
+	require.NoError(t, err)
+	back := a.intoBin(owner, id)
+	_, err = saving.Exec(ctx, `UPDATE document_reading SET updated_at = now() WHERE document_id = $1`, doc)
+	require.NoError(t, err)
+
+	done := make(chan struct{})
+	go func() { defer close(done); back() }()
+	select {
+	case <-done:
+		assert.Fail(t, "restored beside the reading")
+	case <-time.After(700 * time.Millisecond): // it waits
+	}
+	require.NoError(t, saving.Commit(ctx))
+	<-done
+	a.readAgainSaying(t, doc, "Accountant", "ABC Berhad", "2020-01")
+}
+
+// A duplicate's CV whose merge was settled while the one kept was in the Bin
+// counts for them once they are back too.
 func TestAMergeSettledWhileInTheBinCountsOnceTheyAreBack(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)

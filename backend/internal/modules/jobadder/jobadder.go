@@ -165,11 +165,12 @@ type CVIn struct {
 	// it: it is read with people's own work, not after the rest of the import.
 	Waited bool
 	// Over are the CVs the archive made for them that are older than this one
-	// in JobAdder, the oldest first, for one that came after they were brought
-	// in: it comes in front of them, and on a full profile the oldest goes to
-	// the Bin for it (none: it is left out). Under are their CVs newer there,
-	// and those that came just before it: it never comes in front of one.
+	// in JobAdder, the oldest first: it comes in front of them. Replace: it came
+	// after they were brought in, and on a full profile the oldest of those goes
+	// to the Bin for it (none: it is left out). Under are their CVs newer there,
+	// and those that came just before it: it comes behind them.
 	Over, Under []string
+	Replace     bool
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and

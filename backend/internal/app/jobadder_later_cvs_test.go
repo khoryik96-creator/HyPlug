@@ -180,7 +180,28 @@ func TestBringingSomeoneInKeepsTheFileTheTeamHadInFront(t *testing.T) {
 	_, err = a.importJobAdder(tenant.ID, e, false)
 	require.NoError(t, err)
 	require.Equal(t, candidate, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
-	assert.Regexp(t, "^cv.pdf, ", cvsOf(t, a, owner, candidate))
+	assert.Equal(t, "cv.pdf, Dana August.pdf, Dana June.pdf", cvsOf(t, a, owner, candidate))
+}
+
+// A CV attached in JobAdder again keeps its place here, behind an older one: a
+// new CV is not put behind both, or the oldest of the three would pass for
+// their newest.
+func TestANewCVIsNotPutBehindOneAttachedAgain(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana)
+	resume(e, "1", "10", "Dana again.pdf", "Resume", "2019-05-01")
+	resume(e, "1", "11", "Dana 2020.pdf", "Resume", "2020-05-01")
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	candidate := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+
+	e.CandidateFile("1", "20", "Dana again.pdf", "application/pdf", pdfWith("10"), `{"attachmentId":20,"fileName":"Dana again.pdf","type":"Resume","dateCreated":"2024-05-01T00:00:00Z"}`)
+	resume(e, "1", "21", "Dana 2021.pdf", "Resume", "2021-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Dana 2021.pdf, Dana 2020.pdf, Dana again.pdf", cvsOf(t, a, owner, candidate))
 }
 
 // A CV attached in JobAdder again is as new as the last time: an older one

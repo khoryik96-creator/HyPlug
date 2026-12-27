@@ -150,15 +150,26 @@ func (m *Module) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids 
 }
 
 // ReadMissed has a candidate's CVs that were read while they were in the Bin
-// (since) read again (nothing paid), in the caller's transaction, once they are
-// back: nobody's profile was there to bring up to date.
+// (since) read again (nothing paid), in the transaction that takes them out,
+// before it does: nobody's profile was there to bring up to date. All are
+// locked first, in the order a reading takes its locks (its CV, then the
+// candidate): one being saved ends before, and one saved after finds them back.
 func (m *Module) ReadMissed(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, since time.Time) error {
-	ids, err := store.New(tx).CVsReadSince(ctx, store.CVsReadSinceParams{CandidateID: candidateID, Since: since})
+	q := store.New(tx)
+	if err := q.LockOwnCVs(ctx, candidateID); err != nil {
+		return err
+	}
+	ids, err := q.CVsReadSince(ctx, store.CVsReadSinceParams{CandidateID: candidateID, Since: since.Add(-savingTime)})
 	if err != nil {
 		return err
 	}
 	return m.service.readAgain(ctx, tx, tenantID, ids)
 }
+
+// savingTime is longer than saving a reading takes: both times are when their
+// transaction began, so one saved as its candidate went to the Bin may bear a
+// time before it. Read once more for nothing, a CV changes nothing.
+const savingTime = 10 * time.Minute
 
 func (s *Service) readAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
 	q := store.New(tx)

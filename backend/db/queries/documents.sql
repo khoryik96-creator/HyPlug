@@ -5,20 +5,26 @@ SELECT new_id('doc')::text AS id;
 
 -- A CV from an archive, put among the candidate's by the date it has there
 -- (at; none: behind them all): an old CV never passes for their newest. Its id
--- is made from that date too, as which is the newest is asked by either. Those
--- that are older there (over) are behind it whatever they are dated here (a
--- minute: their ids were made as each was added, a little after their
--- created_at), and those newer there (under) in front of it all the same: by a
--- second, or half way to the first of the older ones that is nearer than that.
+-- is made from that date too, as which is the newest is asked by either. It
+-- comes in front of those that are older there (over; the first of them here is
+-- o) whatever they are dated here: by a minute, as their ids were made as each
+-- was added, a little after their created_at. And behind those newer there
+-- (under; the last of them is u) by a second, or half way to o when that is
+-- nearer; but not behind one that is itself behind o here: it would then leave
+-- o, older than it, for their newest. Those in the Bin hold no place.
 -- name: PlaceArchivedDocument :one
 SELECT new_id_at('doc', m.at)::text AS id, m.at::timestamptz AS created_at
 FROM (SELECT least(now(),
-    coalesce(greatest(sqlc.narg(at)::timestamptz, (SELECT max(d.created_at) + interval '1 minute' FROM document d
-        WHERE d.candidate_id = @candidate_id AND d.id = ANY(@over::text[]) AND d.created_at >= sqlc.narg(at)::timestamptz)),
+    coalesce(CASE WHEN o.at >= sqlc.narg(at)::timestamptz THEN o.at + interval '1 minute' ELSE sqlc.narg(at)::timestamptz END,
       (SELECT min(d.created_at) - interval '1 second' FROM document d WHERE d.candidate_id = @candidate_id), now()),
-    greatest(u.at - interval '1 second', (SELECT max(d.created_at) + (u.at - max(d.created_at)) / 2 FROM document d
-      WHERE d.candidate_id = @candidate_id AND d.id = ANY(@over::text[]) AND d.created_at < u.at))) AS at
-  FROM (SELECT min(d.created_at) AS at FROM document d WHERE d.candidate_id = @candidate_id AND d.id = ANY(@under::text[])) u) m;
+    CASE WHEN o.at < u.at THEN greatest(u.at - interval '1 second', o.at + (u.at - o.at) / 2) ELSE u.at - interval '1 second' END) AS at
+  FROM (SELECT 1) one
+  LEFT JOIN (SELECT d.created_at AS at, d.id FROM document d
+    WHERE d.candidate_id = @candidate_id AND d.id = ANY(@over::text[]) AND d.binned_at IS NULL
+    ORDER BY d.created_at DESC, d.id DESC LIMIT 1) o ON true
+  LEFT JOIN LATERAL (SELECT min(d.created_at) AS at FROM document d
+    WHERE d.candidate_id = @candidate_id AND d.id = ANY(@under::text[]) AND d.binned_at IS NULL
+      AND (o.id IS NULL OR (d.created_at, d.id) > (o.at, o.id))) u ON true) m;
 
 -- name: InsertDocument :one
 -- created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
@@ -468,6 +474,10 @@ SET reader = EXCLUDED.reader,
                       ELSE '[]'::jsonb END,
     text_sha256 = EXCLUDED.text_sha256,
     updated_at = now();
+
+-- A candidate's own CVs, held until the transaction ends.
+-- name: LockOwnCVs :exec
+SELECT 1 FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source NOT IN ('formatted', 'reference') ORDER BY id FOR UPDATE;
 
 -- A candidate's own CVs whose reading was saved since a time.
 -- name: CVsReadSince :many

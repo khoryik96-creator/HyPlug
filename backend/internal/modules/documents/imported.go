@@ -36,11 +36,12 @@ type Imported struct {
 	Waited     bool
 	Place      *Place // one of an archive's; nil: added now
 	// Over are the candidate's CVs from the same archive that are older than
-	// this one there, the oldest first: it comes in front of them all, and on
-	// a full profile in the place of the oldest (makeRoom). Under are their
-	// CVs newer there, also one uploaded here that the archive has too: it
-	// never comes in front of one.
+	// this one there, the oldest first: it comes in front of them all, and with
+	// Replace, on a full profile, in the place of the oldest (makeRoom). Under
+	// are their CVs newer there, also one uploaded here that the archive has
+	// too: it comes behind them (PlaceArchivedDocument).
 	Over, Under []string
+	Replace     bool
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
@@ -66,7 +67,7 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 // own CVs, or its files altogether), the oldest of those it may (Over). With
 // none (""), this one stays out.
 func (s *Service) makeRoom(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, i *Imported) (string, error) {
-	if i == nil || len(i.Over) == 0 {
+	if i == nil || !i.Replace || len(i.Over) == 0 {
 		return "", nil
 	}
 	q := store.New(tx)

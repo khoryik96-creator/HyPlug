@@ -146,7 +146,8 @@ about two records of one candidate once. A new CV takes its place by its date
 in JobAdder, in front of those the archive made that are older there (before
 1.262.0 these were dated the day they were brought in) and never of one that is
 newer there: a file attached in JobAdder again counts by its last date, and so
-does one a person uploaded here that JobAdder has too (1.280.1). On a full profile (four CVs of their own, or eight files) it
+does one a person uploaded here that JobAdder has too (1.280.1). Those keep
+their own place here, so one already behind an older CV holds no new one back. On a full profile (four CVs of their own, or eight files) it
 takes the place of the oldest of them, which goes to the Bin and stays on the
 JobAdder page (`replaced_document` says which); never of one a person added, also when JobAdder has the same
 file (`made_document` tells them apart), nor the main CV. When there is
