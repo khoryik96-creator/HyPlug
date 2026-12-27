@@ -28,10 +28,10 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: the owner approved the design (list left, CV in the middle, Details / Notes / Activity on the right, "Their CV | Formatted" above the CV); build it, screenshots, code review, merge once green
 
-### JobAdder fields fill in the HyPlug profile, then the applications import
+### JobAdder's job applications come over
 - Who: Claude (account A), "JobAdder migration"
-- Branch: claude/jobadder-fields
-- Touches: jobadder module (domain_fields.go, bring*.go), candidates module (archive_bring.go), `web/src/pages/JobAdderImport.tsx`, a migration on `jobadder_person`
+- Branch: claude/jobadder-applications
+- Touches: jobadder module (new domain_applications.go, import_applications.go; import.go, bring*.go), pipeline module (new imported.go), the reports that count applications, a migration on `application`, `web/src/pages/JobAdderImport.tsx`
 - Started: 2026-12-27    Last update: 2026-12-27
 - State: in progress
-- Next: JobAdder's Residential Status, IT Skills and salary with its Currency go onto the profile when someone is brought in (once, with the next import, for those in HyPlug already); then the applications import on its own branch
+- Next: who was on which job and how far in JobAdder, onto HyPlug's job boards: its 13 active steps under their own names, its 7 ended ones as rejected or withdrawn with JobAdder's wording as the reason
