@@ -173,10 +173,10 @@ type Counts = Record<string, number | undefined>;
 /** What a run did, in a line: "People: 3 added, 1 updated · Companies: 2 waiting" (and what it left in the archive, and why). */
 export function runSummary(run: Run): string {
   const s = run.summary as Record<string, unknown>;
-  const part = (label: string, key: string, words: [string, string][]) => {
+  const part = (label: string, key: string, words: [string, string, string?][]) => { // the last: said of one
     const c = s[key] as Counts | undefined;
     if (!c) return "";
-    const said = words.filter(([k]) => (c[k] ?? 0) > 0).map(([k, w]) => `${c[k]} ${w}`);
+    const said = words.filter(([k]) => (c[k] ?? 0) > 0).map(([k, w, one]) => `${c[k]} ${c[k] === 1 && one ? one : w}`);
     return said.length ? `${label}: ${said.join(", ")}` : "";
   };
   if (run.action === "score_contacts") {
@@ -187,8 +187,8 @@ export function runSummary(run: Run): string {
     part("People", "people", [["added", "added"], ["updated", "updated"], ["unchanged", "unchanged"]]),
     part("Notes", "notes", [["added", "added"], ["updated", "updated"]]),
     part("Files", "files", [["added", "added"]]),
-    part("People already in HyPlug", "later", [["notes", "notes added"], ["cvs", "CVs added"],
-      ["cvsLeft", "CVs only on their JobAdder page (no room, or a kind HyPlug does not take)"], ["inBin", "in HyPlug’s Bin (they get theirs once restored)"],
+    part("People already in HyPlug", "later", [["notes", "notes added", "note added"], ["cvs", "CVs added", "CV added"],
+      ["cvsLeft", "CVs only on their JobAdder page (no room, or a kind HyPlug does not take)", "CV only on their JobAdder page (no room, or a kind HyPlug does not take)"], ["inBin", "in HyPlug’s Bin (they get theirs once restored)"],
       ["failed", "not given theirs (the next import tries again)"]]),
     part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], LEFT_OUT, IN_BIN]),
     part("Companies’ details", "companyDetails", [["filled", "filled in"], ["categories", "given a category"], ["files", "files added"], ["filesNotPlaced", "files not taken (empty, too large or with a virus)"]]),

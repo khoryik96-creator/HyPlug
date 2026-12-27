@@ -257,8 +257,9 @@ describe("Settings › JobAdder import", () => {
   it("says what went to people already in HyPlug", () => {
     expect(runSummary(run({ summary: { notes: { added: 9 }, files: { added: 4 }, later: { people: 3, notes: 5, cvs: 2, cvsLeft: 1, inBin: 1, failed: 1 }, companies: { held: 2 } } }))).toBe(
       "Notes: 9 added · Files: 4 added · People already in HyPlug: 5 notes added, 2 CVs added, " +
-      "1 CVs only on their JobAdder page (no room, or a kind HyPlug does not take), 1 in HyPlug’s Bin (they get theirs once restored), " +
+      "1 CV only on their JobAdder page (no room, or a kind HyPlug does not take), 1 in HyPlug’s Bin (they get theirs once restored), " +
       "1 not given theirs (the next import tries again) · Companies: 2 waiting");
+    expect(runSummary(run({ summary: { later: { people: 1, notes: 1, cvs: 1 } } }))).toBe("People already in HyPlug: 1 note added, 1 CV added");
     expect(runSummary(run({ summary: { later: { people: 0, notes: 0, cvs: 0, cvsLeft: 0, inBin: 0, failed: 0 } } }))).toBe("Nothing new.");
   });
 

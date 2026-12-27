@@ -147,10 +147,11 @@ in JobAdder. On a full profile it takes the place of the oldest CV from
 JobAdder that is older than it, which goes to the Bin and stays on the
 JobAdder page; never of one a person added, nor the main CV. When there is
 none, it has no date or HyPlug does not take it, it stays on the JobAdder page
-and is counted. No webhook is told and no paid AI reads them. Their fields
-(name, contact details, title), a note copied before and changed in JobAdder
-since, files that are not CVs and notes' own files are not passed on: once
-here, the candidate's details are HyPlug's own.
+and is counted. A newer CV updates the profile once it is read, as one uploaded
+does. No webhook is told of what the import wrote and no paid AI reads the
+CVs. What changed in JobAdder's own fields (a phone, a title), a note copied
+before and changed there since, files that are not CVs and notes' own files
+are not passed on: once here, the candidate's details are HyPlug's own.
 
 A copied note is history, not new work. It keeps the date JobAdder gave it
 (today's when JobAdder gave none, never a date still to come), so the

@@ -8,8 +8,9 @@ package jobadder
 // into HyPlug copies them; a new CV takes its place among theirs by its date
 // in JobAdder, and on a full profile the place of their oldest CV from
 // JobAdder, which goes to the Bin (never one a person added, nor their main
-// CV). Their name, contact details, jobs and the like are HyPlug's own once
-// they are here and stay as they are, as does a note copied before.
+// CV). It updates the profile once read, as one uploaded does. What changes in
+// JobAdder's own fields (a phone, a title), or in a note copied before, is not
+// passed on: once they are here, that is HyPlug's own.
 
 import (
 	"context"

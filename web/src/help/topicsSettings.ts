@@ -169,7 +169,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         heading: "New JobAdder notes and CVs of people already in HyPlug",
         needs: ["jobadder.transfer:manage"],
         points: [
-          "People you brought into HyPlug already get what is new of them with each import: new notes, dated as written in JobAdder, and new CVs. Their name, contact details and job title, and notes copied before, stay as they are in HyPlug.",
+          "People you brought into HyPlug already get what is new of them with each import: new notes, dated as written in JobAdder, and new CVs. A newer CV updates the profile once it is read, as one you upload does; what your team filled in itself stays. What someone changes in JobAdder's own fields (a phone, a job title), or in a note copied before, is not copied.",
           "A profile keeps four CVs of their own. When it is full, a newer CV from JobAdder takes the place of their oldest one from JobAdder, which goes to the Bin; a CV your team added, or the main CV, is never moved.",
           "Settings › JobAdder import says under Runs what they were given. A CV with no room, or of a kind HyPlug does not take, stays on their JobAdder page. Someone in the Bin gets theirs with the first import after they are restored.",
         ],
