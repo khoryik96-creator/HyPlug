@@ -1,14 +1,16 @@
 // "Add to folder ▾" for the chosen rows: a ticked folder holds all of them
 // (ticking puts them in, unticking takes them out), and a name not yet used
 // makes a new folder with them in it.
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { ErrorMessage } from "../ErrorMessage";
 import { type FolderKind, useFolderChanges, useFolderList, useMemberships, useUsers } from "./useFolders";
 
-export function AddToFolder({ kind, ids, onTakenOut }: {
+export function AddToFolder({ kind, ids, look, onTakenOut }: {
   kind: FolderKind;
   ids: string[];
+  /** The button's own look and words, where the bar has its own (beside a CV). */
+  look?: { className: string; label: ReactNode };
   /** The chosen were taken out of a folder (the open one: they are no longer shown). */
   onTakenOut?: (folderId: string) => void;
 }) {
@@ -38,8 +40,8 @@ export function AddToFolder({ kind, ids, onTakenOut }: {
 
   return (
     <div className="add-to-folder" ref={box} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
-      <button type="button" className="primary" aria-expanded={open} aria-haspopup="true" onClick={() => { setOpen(!open); }}>
-        Add to folder ▾
+      <button type="button" className={look?.className ?? "primary"} aria-expanded={open} aria-haspopup="true" onClick={() => { setOpen(!open); }}>
+        {look?.label ?? "Add to folder ▾"}
       </button>
       {open && (
         <div className="folder-menu" role="group" aria-label="Folders for the chosen">

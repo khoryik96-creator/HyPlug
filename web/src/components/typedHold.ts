@@ -19,7 +19,7 @@ export const TYPED = "What you typed is not saved yet";
 export const TYPED_EVENT = "hyplug-typed";
 
 /** The form a typing event is in, when it is one whose typing is kept. */
-function typedForm(e: Event): HTMLFormElement | null {
+export function typedForm(e: Event): HTMLFormElement | null {
   const field = e.target as HTMLInputElement | null;
   const form = field?.closest("form") ?? null;
   if (!form || field?.type === "search" || form.getAttribute("role") === "search") return null;
@@ -33,7 +33,7 @@ type Saves = readonly Save[] | null;
 
 /** Whether a form still holds typing not saved: there, not saved (its own save still
  *  going is waited for; one refused is kept, as is one that says so in it), not emptied. */
-function stillTyped(form: HTMLFormElement, saves: Saves): boolean {
+export function stillTyped(form: HTMLFormElement, saves: Saves): boolean {
   if (!form.isConnected) return false; // closed, or saved and gone
   if (saves) {
     return saves.some((m) => m.state.status === "pending" || m.state.status === "error")

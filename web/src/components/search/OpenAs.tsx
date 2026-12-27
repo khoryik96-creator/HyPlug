@@ -1,6 +1,8 @@
-// What clicking a candidate in the search results does: open their profile
-// (the usual list), or read their full resume beside the results.
-import { type ReactNode, useState } from "react";
+// The two looks of the Candidates page: the table (a name opens their
+// profile), or the CVs, each read beside the list.
+import { useState } from "react";
+
+import { TwoViews } from "../list/TwoViews";
 
 export type OpenAs = "profile" | "resume";
 
@@ -20,38 +22,16 @@ export function useOpenAs(): [OpenAs, (v: OpenAs) => void] {
   return [mode, choose];
 }
 
-/** "Click opens [Profile] [Full resume]": a two-way switch (`compact`: two small icons, at the end of the folder tabs). */
-export function OpenAsSwitch({ value, onChange, compact = false }: { value: OpenAs; onChange: (v: OpenAs) => void; compact?: boolean }) {
-  if (compact) {
-    const icon = (v: OpenAs, label: string, title: string, glyph: ReactNode) => (
-      <button type="button" className="tool-btn" aria-pressed={value === v} aria-label={label} title={title} onClick={() => { onChange(v); }}>{glyph}</button>
-    );
-    return (
-      <span className="view-switch" role="group" aria-label="Clicking a candidate opens">
-        {icon("profile", "Profile", "Table: clicking a candidate opens their profile", <TableIcon />)}
-        {icon("resume", "Full resume", "Full resume: read each CV beside the list", <PageIcon />)}
-      </span>
-    );
-  }
-  const option = (v: OpenAs, label: string, icon: ReactNode) => (
-    <button type="button" className={value === v ? "on" : undefined} aria-pressed={value === v} onClick={() => { onChange(v); }}>
-      {icon}{label}
-    </button>
-  );
+/** "[Table] [CVs]". */
+export function OpenAsSwitch({ value, onChange }: { value: OpenAs; onChange: (v: OpenAs) => void }) {
   return (
-    <span className="open-as" role="group" aria-label="Clicking a candidate opens">
-      <span aria-hidden="true">Click opens</span>
-      <span className="seg">
-        {option("profile", "Profile", <PersonIcon />)}
-        {option("resume", "Full resume", <PageIcon />)}
-      </span>
-    </span>
+    <TwoViews label="How candidates are shown" value={value} onChange={onChange} options={[
+      { id: "profile", label: "Table", icon: <TableIcon />, title: "Table: every column at a glance; a name opens their profile" },
+      { id: "resume", label: "CVs", icon: <PageIcon />, title: "CVs: press a name and read their CV beside the list" },
+    ]} />
   );
 }
 
-const PersonIcon = () => (
-  <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="5.5" r="2.8" /><path d="M2.5 14c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" /></svg>
-);
 const TableIcon = () => (
   <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
 );

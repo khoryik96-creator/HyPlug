@@ -58,15 +58,15 @@ describe("a search for a role on the Candidates page (Bola's Open in search, 1.2
     ]);
   });
 
-  it("says how each stands to the role over their resume too", async () => {
+  it("says how each stands to the role beside their CV too", async () => {
     window.location.hash = "#/candidates?boolean=business+analyst*&role=business+analyst";
     localStorage.setItem("hiringplug.candidates.openAs", "resume");
     app();
-    const results = await screen.findByRole("list", { name: "Results" });
-    expect([...results.querySelectorAll(".tags")].map((t) => t.lastElementChild?.textContent)).toEqual([
+    const people = await screen.findByRole("list", { name: "Candidates" });
+    expect([...people.querySelectorAll(".cvs-found")].map((t) => t.lastElementChild?.textContent)).toEqual([
       "Role now", "Past role", "Words only", "Far more senior and another job function",
     ]);
-    expect(document.querySelector(".pane-why")?.textContent).toBe("Role nowBusiness Analyst now");
+    expect(document.querySelector(".cvs-why")?.textContent).toBe("Role nowBusiness Analyst now");
   });
 
   it("shows the role as a chip that can be taken off: then newest first", async () => {

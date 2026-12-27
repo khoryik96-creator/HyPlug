@@ -22,7 +22,7 @@
 @keyframes bola-swirl { to { transform: rotate(360deg); } }
 
 /* As large as each person chose (bolaSize.ts, 1.282.0); in the top bar it takes no more height than the bar has. */
-:root { --bola-size: 32px; --bola-size-phone: min(var(--bola-size), 42px); }
+:root { --bola-size: 48px; --bola-size-phone: min(var(--bola-size), 42px); }
 .bola-ball {
   width: var(--bola-size); height: var(--bola-size); min-width: var(--bola-size); min-height: 0; max-height: var(--bola-size); aspect-ratio: 1; cursor: pointer;
   overflow: visible; isolation: isolate; /* the tooltip shows outside; the colours are clipped below */

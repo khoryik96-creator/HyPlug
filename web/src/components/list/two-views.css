@@ -1,0 +1,8 @@
+/* A list's two looks (TwoViews.tsx), chosen side by side; the smaller one
+   above a CV chooses between their own CV and the formatted one. */
+.two-views { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 12px; background: #e6dffa; }
+.two-views button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.two-views button:hover { background: rgba(255, 255, 255, 0.5); }
+.two-views button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(29, 21, 48, 0.18); }
+.two-views svg { width: 16px; height: 16px; flex: none; }
+.two-views.small button { min-height: 32px; padding: 0 11px; }

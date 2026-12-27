@@ -1,0 +1,21 @@
+/* A CV's own pages drawn inside HyPlug (CvPages.tsx): the paper, the marked
+   words, the letters to select (clear, over the picture) and the links. */
+.cv-pages { overflow: auto; scrollbar-gutter: stable; padding: 22px 14px; background: #e9e4f5; outline-offset: -3px; overscroll-behavior: contain; }
+.cv-sheet { position: relative; margin: 0 auto 20px; background: #fff; box-shadow: 0 1px 2px rgba(29, 21, 48, 0.16), 0 12px 30px rgba(29, 21, 48, 0.12); }
+.cv-sheet:last-child { margin-bottom: 0; }
+.cv-paper, .cv-words { position: absolute; inset: 0; }
+.cv-paper canvas { display: block; width: 100%; height: 100%; }
+.cv-mark { position: absolute; border-radius: 2px; background: #ffe17d; mix-blend-mode: multiply; pointer-events: none; }
+.cv-mark.cur { background: #ffb84d; box-shadow: 0 0 0 2px #ffb84d; }
+.cv-link { position: absolute; border-radius: 2px; }
+.cv-link:hover { background: rgba(115, 82, 216, 0.12); }
+/* The library places each run of letters with these (its own names). */
+.cv-words { overflow: clip; line-height: 1; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.cv-words :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.cv-words > :not(.markedContent), .cv-words .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.cv-words .markedContent { display: contents; }
+.cv-end { position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+.cv-words.selecting .cv-end { top: 0; }
+.cv-words ::selection { background: rgba(115, 82, 216, 0.28); }
+.cv-words br::selection { background: transparent; }
+@media print { .cv-pages { overflow: visible; background: none; padding: 0; } }

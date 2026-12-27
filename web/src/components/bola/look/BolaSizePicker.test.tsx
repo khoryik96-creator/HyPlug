@@ -32,14 +32,14 @@ describe("Settings › Bola: how large Bola is", () => {
       expect(ballSize(), "the ball in the bar follows it at once").toBe(Number(step));
     }
     expect(put).not.toHaveBeenCalled();
-    fireEvent.change(slider(), { target: { value: "48" } });
+    fireEvent.change(slider(), { target: { value: "52" } });
     await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("Saved."); });
     expect(put).toHaveBeenCalledTimes(1);
-    expect(sentBody(put)).toEqual({ bolaSize: 48 });
-    expect(slider().value).toBe("48");
+    expect(sentBody(put)).toEqual({ bolaSize: 52 });
+    expect(slider().value).toBe("52");
     cleanup();
     renderWithClient(<BolaSizePicker />);
-    await ready(48);
+    await ready(52);
   });
 
   it("goes back to the size everyone starts with", async () => {
@@ -67,13 +67,13 @@ describe("Settings › Bola: how large Bola is", () => {
   it("ends on the last one asked for, pressed while the one before is still being saved", async () => {
     let first = () => {};
     const put = vi.spyOn(api, "PUT").mockImplementation((async (_: string, { body }: { body: Record<string, unknown> }) => {
-      if (body.bolaSize === 48) await new Promise<void>((done) => { first = done; });
+      if (body.bolaSize === 52) await new Promise<void>((done) => { first = done; });
       kept = { ...kept, ...body };
       return ok({ ...kept });
     }) as never);
     renderWithClient(<BolaSizePicker />);
     await ready();
-    fireEvent.change(slider(), { target: { value: "48" } });
+    fireEvent.change(slider(), { target: { value: "52" } });
     await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
     fireEvent.click(screen.getByRole("button", { name: "Back to normal" }));
     expect(document.activeElement, "the button goes: the keyboard stays at the slider").toBe(slider());

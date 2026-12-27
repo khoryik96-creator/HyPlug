@@ -1,5 +1,5 @@
 // Adding candidates to an open job: the job search a picker uses, and the add
-// itself, one (the candidate's page, the search's resume reader, AI search)
+// itself, one (the candidate's page, beside their CV on the Candidates page, AI search)
 // or many at once (the chosen rows, the possible candidates the AI said fit).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 

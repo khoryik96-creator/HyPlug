@@ -2,7 +2,7 @@
 // (the newest show; type to find another) and they go on its pipeline at its
 // first stage. Those already on it are skipped, and the bar says so.
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { jobsKey } from "../api/keys";
 import { type AddedToJob, addedText, searchOpenJobs, useAddManyToJob } from "./addToJob";
@@ -45,7 +45,10 @@ export function useClickAway(open: boolean, close: () => void) {
   return box;
 }
 
-export function AddManyToJob({ ids }: { ids: string[] }) {
+export function AddManyToJob({ ids, look }: { ids: string[];
+  /** The button's own look and words, where the bar has its own (beside a CV). */
+  look?: { className: string; label: ReactNode };
+}) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<{ job: Picked; result: AddedToJob } | null>(null);
   const close = useCallback(() => { setOpen(false); }, []);
@@ -58,8 +61,8 @@ export function AddManyToJob({ ids }: { ids: string[] }) {
   };
   return (
     <div className="add-to-job" ref={box}>
-      <button type="button" aria-expanded={open} aria-haspopup="true" disabled={add.isPending} onClick={() => { setOpen(!open); add.reset(); }}>
-        {add.isPending ? "Adding…" : `Add ${String(ids.length)} to a job ▾`}
+      <button type="button" className={look?.className} aria-expanded={open} aria-haspopup="true" disabled={add.isPending} onClick={() => { setOpen(!open); add.reset(); }}>
+        {look?.label ?? (add.isPending ? "Adding…" : `Add ${String(ids.length)} to a job ▾`)}
       </button>
       {open && <JobMenu label="Open jobs to add them to" onPick={pick} onClose={close} />}
       {done && (

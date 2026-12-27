@@ -10,7 +10,7 @@ afterEach(() => { showSize(undefined); });
 describe("how large Bola's ball is", () => {
   it("starts a bit larger than the bar's icons, and never leaves its limits", () => {
     expect(ballSize()).toBe(START_SIZE);
-    expect(START_SIZE).toBeGreaterThan(24);
+    expect(START_SIZE).toBe(48); // the owner: 1.5 times the 32 it was
     showSize(500);
     expect(ballSize()).toBe(LARGEST);
     showSize(3);
@@ -21,10 +21,10 @@ describe("how large Bola's ball is", () => {
 
   it("tells the page's CSS and who asked, once for each change", () => {
     const told = vi.fn(), stop = onSize(told);
-    showSize(48);
-    showSize(48);
+    showSize(52);
+    showSize(52);
     expect(told).toHaveBeenCalledTimes(1);
-    expect(document.documentElement.style.getPropertyValue("--bola-size")).toBe("48px");
+    expect(document.documentElement.style.getPropertyValue("--bola-size")).toBe("52px");
     stop();
     showSize(40);
     expect(told).toHaveBeenCalledTimes(1);

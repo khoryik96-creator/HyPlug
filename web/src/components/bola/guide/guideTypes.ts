@@ -47,6 +47,11 @@ export type Tour = {
   unsure?: true;
 };
 
+/** What only the table on Candidates has, asked for beside the CVs: the table is opened first (passed by when it is open). */
+export const tableFirst = (what: string): Step => ({
+  at: { role: "button", name: "Table", near: ".in-cvs" }, press: true, maybe: true, say: `${what} over the table, so I open that. CVs, beside it, brings you back.`,
+});
+
 /** The way to a page from wherever the person is (through the menu, on a phone too), in the middle of a tutorial; say: instead of "… is in the menu at the top." */
 export type Way = { way: `#/${string}`; say: string };
 

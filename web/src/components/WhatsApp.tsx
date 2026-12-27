@@ -36,16 +36,21 @@ export function WhatsAppIcon() {
 }
 
 /** A WhatsApp button for a candidate or contact: opens the message dialog. */
-export function WhatsAppButton({ subject, hasNumber }: { subject: Subject; hasNumber: boolean }) {
+export function WhatsAppButton({ subject, hasNumber, className }: { subject: Subject; hasNumber: boolean;
+  /** Its word beside its icon, in this look (over a CV); else the icon alone. */
+  className?: string;
+}) {
   const canSend = useCan("emails:send");
   const canNote = useCan("notes:create");
   const [open, setOpen] = useState(false);
   if (!canSend || !canNote) return null;
   // Always there, so it can be found: with no number it says what it needs.
+  const tip = hasNumber ? `WhatsApp ${subject.name}` : "Add their phone number, with the country code (+60...), to WhatsApp them";
   return (
     <>
-      <IconButton label="WhatsApp" tip={hasNumber ? `WhatsApp ${subject.name}` : "Add their phone number, with the country code (+60...), to WhatsApp them"}
-        icon={<WhatsAppIcon />} className="whatsapp-button" disabled={!hasNumber} onClick={() => { setOpen(true); }} />
+      {className
+        ? <button type="button" className={className} title={tip} disabled={!hasNumber} onClick={() => { setOpen(true); }}><WhatsAppIcon />WhatsApp</button>
+        : <IconButton label="WhatsApp" tip={tip} icon={<WhatsAppIcon />} className="whatsapp-button" disabled={!hasNumber} onClick={() => { setOpen(true); }} />}
       {open && <WhatsAppDialog subject={subject} onClose={() => { setOpen(false); }} />}
     </>
   );

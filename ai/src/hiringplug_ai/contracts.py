@@ -13910,6 +13910,12 @@ class CandidateSearch(BaseModel):
         str | None,
         Field(description="Name, email, phone, title or company, as the quick search.", max_length=200),
     ] = None
+    qInCvs: Annotated[
+        bool | None,
+        Field(
+            description="With q: also finds those whose CV, or profile, has every word of q (1.284.0). Those q finds as the quick search come first, then the others, each newest first (page with offset), unless a sort or a role orders them. Each hit says where the words are and terms has them, as with a boolean. False unless given; ignored with meaning."
+        ),
+    ] = None
     meaning: Annotated[
         str | None,
         Field(
@@ -14002,7 +14008,7 @@ class CandidateSearch(BaseModel):
     offset: Annotated[
         int | None,
         Field(
-            description="With a sort other than newest, or a role, the nextOffset of the previous page.",
+            description="With a sort other than newest, a role, or qInCvs, the nextOffset of the previous page.",
             ge=0,
             le=1000000,
         ),
@@ -14018,7 +14024,8 @@ class CandidateSearch(BaseModel):
 class CandidateSearchHit(BaseModel):
     candidate: CandidateSummary
     matchedIn: Annotated[
-        list[MatchedInEnum], Field(description="Where the boolean was found (empty without one).")
+        list[MatchedInEnum],
+        Field(description="Where the boolean was found, or q's words with qInCvs (empty without either)."),
     ]
     cvSnippet: Annotated[
         str | None,
@@ -17354,13 +17361,17 @@ class CandidateExport(BaseModel):
 class CandidateSearchPage(BaseModel):
     nextOffset: Annotated[
         int | None,
-        Field(description="With a sort other than newest, or a role, pass as offset for the next page."),
+        Field(
+            description="With a sort other than newest, a role, or qInCvs, pass as offset for the next page."
+        ),
     ] = None
     items: list[CandidateSearchHit]
     nextCursor: Annotated[CandidateId | None, Field(...)]
     terms: Annotated[
         list[str],
-        Field(description="The boolean's words and phrases to highlight (not those left out with NOT)."),
+        Field(
+            description="The boolean's words and phrases to highlight (not those left out with NOT), and with qInCvs those of q."
+        ),
     ]
     meaning: Annotated[
         MeaningOutcome | None, Field(description="With a search by meaning, how it went and how it was read.")
@@ -17992,7 +18003,7 @@ class Preferences(BaseModel):
     bolaSize: Annotated[
         int | None,
         Field(
-            description="How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 32 then.\n",
+            description="How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 48 then.\n",
             ge=24,
             le=56,
         ),

@@ -1,5 +1,5 @@
 // Bola's tutorials on what several lists or records have alike (1.267.0): made once, one for each; tours.ts says how they are written.
-import type { WrittenTour } from "./guideTypes";
+import { tableFirst, type WrittenTour } from "./guideTypes";
 
 /** The lists besides Candidates that make a file of what they show. */
 const exported = (["jobs", "companies", "contacts", "placements"] as const).map((list): WrittenTour => ({
@@ -26,6 +26,7 @@ const columns = ([
   words: [["column", "columns", "sort", "sorting"], [...own, ...ANY_LIST]],
   not: ["job", "jobs", "email", "table", "lead", "leads", "placement", "placements", ...all.flatMap(([, others], k) => (k === i ? [] : [...others]))],
   steps: [
+    ...(list === "candidates" ? [tableFirst("Columns are")] : []),
     { at: { role: "button", name: "Columns" }, say: "Columns: tick what you want to see. Candidates, Contacts and Companies each have it, and remember it." },
     { at: { role: "button", name: headings }, maybe: true, say: "Press a heading to sort by it, and again for the other way round." }],
 }));

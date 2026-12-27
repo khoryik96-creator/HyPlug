@@ -101,6 +101,27 @@ func ParseField(field, input string) (Query, error) {
 	return q, nil
 }
 
+// AllOf looks for every word of a text as typed: nothing in it is an
+// operator ("not", "-" and "*" too are only words and signs). False when it
+// has no words; of a very long text, the first MaxTerms count.
+func AllOf(text string) (Query, bool) {
+	var q Query
+	for _, part := range strings.Fields(text) {
+		words := wordsOf(part)
+		if len(words) == 0 || len(q.Terms) == MaxTerms {
+			continue
+		}
+		t := Term{Words: words} // node.js: its parts together
+		if q.root == nil {
+			q.root = termNode{t}
+		} else {
+			q.root = andNode{q.root, termNode{t}}
+		}
+		q.Terms = append(q.Terms, t)
+	}
+	return q, q.root != nil
+}
+
 // TSQueryOf is the to_tsquery text of an optional boolean search sent in a
 // field (nil when none is).
 func TSQueryOf(field string, input *string) (*string, error) {

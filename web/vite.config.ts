@@ -5,6 +5,7 @@ import { configDefaults } from "vitest/config";
 import { appVersion } from "./appVersion.ts";
 import { companionStore } from "./companionStore.ts";
 import { companionZip } from "./companionZip.ts";
+import { pdfFiles } from "./pdfFiles.ts";
 import { securityHeaders } from "./securityHeaders.ts";
 import { whatsNew } from "./whatsNew.ts";
 
@@ -18,9 +19,11 @@ export default defineConfig({
   // /version.json, which open tabs ask to learn of an update. The LinkedIn companion, zipped
   // for its download button (Settings › LinkedIn companion), and packaged for the Chrome Web
   // Store (uploaded by the owner). What's new in each version (docs/whats-new.md), shown after an update.
+  // The files the CV viewer fetches for a CV that needs them (fonts, character tables, scan readers).
   plugins: [react(), appVersion(new URL("../VERSION", import.meta.url).pathname), whatsNew(new URL("../docs/whats-new.md", import.meta.url).pathname),
     companionZip(new URL("../extension/linkedin-companion/", import.meta.url).pathname),
-    companionStore(new URL("../extension/linkedin-companion/", import.meta.url).pathname, new URL("../extension/store/", import.meta.url).pathname)],
+    companionStore(new URL("../extension/linkedin-companion/", import.meta.url).pathname, new URL("../extension/store/", import.meta.url).pathname),
+    pdfFiles()],
   server: {
     port: 5173,
     proxy: {

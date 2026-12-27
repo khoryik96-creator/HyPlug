@@ -11,7 +11,7 @@ describe("wantsSalary", () => {
     expect(wantsSalary(true, plain, false)).toBe(false);
   });
 
-  it("asks in the full-resume reader, which shows each candidate's pay", () => {
+  it("asks beside the CVs, where each one's pay shows", () => {
     expect(wantsSalary(true, plain, true)).toBe(true);
   });
 

@@ -57,6 +57,21 @@ it("adds one note for two presses in the same moment, and another once the first
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
 });
 
+it("is one line beside a CV, growing once written in, and tells whether it holds words not saved", async () => {
+  mockTeam();
+  vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+  const told = vi.fn();
+  renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} compact canSensitive canSpeak={false} onDraft={told} />);
+  expect([noteBox().rows, noteBox().placeholder]).toEqual([1, "Write a note"]);
+  expect(screen.queryByRole("checkbox", { name: /Sensitive/ }), "only once there is a note").toBeNull();
+  type(noteBox(), "Rang, no answer");
+  expect(noteBox().rows).toBe(3);
+  expect(screen.getByRole("checkbox", { name: /Sensitive/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => { expect(noteBox().value).toBe(""); });
+  expect(told.mock.calls).toEqual([[false], [true], [false]]);
+});
+
 describe("tagging a teammate with @", () => {
   it("offers yourself too, as a reminder (1.129.0)", async () => {
     mockTeam([...team, { id: testMe([]).user.id, name: "Demo", seesSensitive: true }]);
