@@ -304,6 +304,33 @@ func (q *Queries) ApplicationsSnapshot(ctx context.Context, ids []string) (Appli
 	return i, err
 }
 
+const candidatesInProgress = `-- name: CandidatesInProgress :many
+SELECT DISTINCT candidate_id FROM application
+WHERE job_order_id = ANY($1::text[]) AND stage NOT IN ('placed', 'rejected', 'withdrawn')
+`
+
+// The candidates still being put forward on some jobs: not placed, rejected or withdrawn there (the list's
+// "on a job now", 1.288.0).
+func (q *Queries) CandidatesInProgress(ctx context.Context, jobIds []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, candidatesInProgress, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var candidate_id string
+		if err := rows.Scan(&candidate_id); err != nil {
+			return nil, err
+		}
+		items = append(items, candidate_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const categoriesReached = `-- name: CategoriesReached :many
 SELECT application_id, to_stage, to_category, max(changed_at)::timestamptz AS last_at FROM application_stage_change
 WHERE application_id = ANY($1::text[])

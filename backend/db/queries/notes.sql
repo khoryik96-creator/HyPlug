@@ -232,3 +232,8 @@ SELECT DISTINCT ON (subject_id) subject_id, kind, created_at AS at FROM note
 WHERE subject_type = @subject_type AND subject_id = ANY(@subject_ids::text[])
   AND kind IN ('general', 'screening', 'call', 'bd_call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting')
 ORDER BY subject_id, created_at DESC, id DESC;
+
+-- Those of a kind someone was in touch with since then (the lists' "quiet for" filter, 1.288.0): the same kinds of note.
+-- name: InTouchSince :many
+SELECT DISTINCT subject_id FROM note
+WHERE subject_type = @subject_type AND created_at >= @since AND kind IN ('general', 'screening', 'call', 'bd_call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting');

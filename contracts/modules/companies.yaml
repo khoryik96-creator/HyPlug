@@ -125,6 +125,14 @@ paths:
           in: query
           description: "Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt)."
           schema: { type: boolean, default: false }
+        - name: hiringElsewhere
+          in: query
+          description: Only companies with job ads out now (Leads) and no open job with you. Only for roles that may see leads and jobs.
+          schema: { type: boolean, default: false }
+        - name: quietDays
+          in: query
+          description: "Only companies nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note about the company or with its people, nor email to them. Only for roles that may read notes."
+          schema: { type: integer, minimum: 1, maximum: 3650 }
         - name: folder
           in: query
           description: Only the records in this folder (yours, or shared with you).
@@ -188,6 +196,14 @@ paths:
           in: query
           description: "Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt)."
           schema: { type: boolean, default: false }
+        - name: hiringElsewhere
+          in: query
+          description: Only companies with job ads out now (Leads) and no open job with you. Only for roles that may see leads and jobs.
+          schema: { type: boolean, default: false }
+        - name: quietDays
+          in: query
+          description: "Only companies nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note about the company or with its people, nor email to them. Only for roles that may read notes."
+          schema: { type: integer, minimum: 1, maximum: 3650 }
         - name: folder
           in: query
           description: Only the records in this folder (yours, or shared with you).
@@ -313,6 +329,27 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/companies/counts:
+    post:
+      operationId: countCompanies
+      tags: [companies]
+      summary: How many companies some filters find (the numbers on the list's views)
+      x-permission: companies:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyCountsQuery' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListCounts' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /v1/companies/facts:
     post:
@@ -1421,6 +1458,28 @@ components:
         linkedinUrl: { type: string, nullable: true }
         updatedAt: { type: string, format: date-time }
         touchedAt: { type: string, format: date-time, description: "When someone last did something with the company or one of its people." }
+    CompanyFilter:
+      type: object
+      additionalProperties: false
+      description: The list's filters, each as the query parameter of that name.
+      properties:
+        type: { $ref: '#/components/schemas/CompanyType' }
+        category: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
+        stale: { type: boolean }
+        hiringElsewhere: { type: boolean }
+        quietDays: { type: integer, minimum: 1, maximum: 3650 }
+        folder: { type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$' }
+        owners:
+          type: array
+          maxItems: 50
+          description: 'Only those these people own: user ids, "me" (yours) or "none" (nobody''s).'
+          items: { $ref: '#/components/schemas/OwnerChoice' }
+    CompanyCountsQuery:
+      type: object
+      additionalProperties: false
+      required: [filters]
+      properties:
+        filters: { type: array, minItems: 1, maxItems: 60, items: { $ref: '#/components/schemas/CompanyFilter' } }
     CompanyPage:
       type: object
       required: [items, nextCursor]

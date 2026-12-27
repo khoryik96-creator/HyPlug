@@ -325,3 +325,9 @@ func (m *Module) LastMoved(ctx context.Context, tx pgx.Tx, candidateIDs []string
 	}
 	return out, err
 }
+
+// InProgress returns the candidates still being put forward on some jobs:
+// not placed, rejected or withdrawn there, in the caller's transaction.
+func (m *Module) InProgress(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]string, error) {
+	return store.New(tx).CandidatesInProgress(ctx, jobIDs)
+}

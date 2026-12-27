@@ -2973,6 +2973,17 @@ type SalaryView struct {
 	LastAt       time.Time
 }
 
+type SavedView struct {
+	ID        string
+	TenantID  string
+	UserID    string
+	Kind      string
+	Name      string
+	Query     []byte
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Schedule struct {
 	TenantID        string
 	UserID          string

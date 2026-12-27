@@ -4,7 +4,6 @@ package contacts
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -39,18 +38,13 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 	if sort != "" {
 		cursor = nil // a sorted list pages by position
 	}
-	inIDs, err := s.folderItems.IDs(ctx, tx, p, f.Folder)
+	by, err := s.narrowed(ctx, tx, p, f)
 	if err != nil {
 		return page, err
 	}
-	var untouchedSince *time.Time
-	if f.Stale {
-		since := StaleSince(time.Now())
-		untouchedSince = &since
-	}
 	rows, err := store.New(tx).ListContacts(ctx, store.ListContactsParams{
-		Cursor: cursor, CompanyID: f.CompanyID, Query: f.Query, Tsquery: tsquery, Status: f.Status, Role: f.Role, RoleNotSet: f.Role == nil && f.RoleNotSet, InIds: inIDs, UntouchedSince: untouchedSince,
-		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
+		Cursor: cursor, CompanyID: f.CompanyID, Query: f.Query, Tsquery: tsquery, Status: by.Status, Role: by.Role, RoleNotSet: by.RoleNotSet, InIds: by.InIds, NotIds: by.NotIds,
+		CompanyIds: by.CompanyIds, UntouchedSince: by.UntouchedSince, Owners: by.Owners, NoOwner: by.NoOwner,
 		SimilarNames: similar, Sort: sort, RowOffset: int32(offset), RowLimit: int32(limit + 1), //nolint:gosec // offset 0..10,000,000 and limit 1..100 per the contract
 	})
 	if err != nil {

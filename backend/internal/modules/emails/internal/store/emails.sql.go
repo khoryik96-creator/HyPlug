@@ -253,6 +253,34 @@ func (q *Queries) CVsEmailedBetween(ctx context.Context, arg CVsEmailedBetweenPa
 	return items, nil
 }
 
+const candidatesEmailedAbout = `-- name: CandidatesEmailedAbout :many
+WITH sent AS (SELECT id, candidate_id FROM email WHERE status = 'sent' AND coalesce(sent_at, created_at) >= $1::timestamptz)
+SELECT candidate_id::text AS candidate_id FROM sent WHERE candidate_id IS NOT NULL
+UNION SELECT c.candidate_id FROM sent JOIN email_candidate c ON c.email_id = sent.id
+`
+
+// The candidates emails sent since then are about, and the contacts they went to (the lists' "quiet for" filter,
+// 1.288.0); whether an email reached themselves, LastEmailedCandidates and LastEmailedContacts say.
+func (q *Queries) CandidatesEmailedAbout(ctx context.Context, since time.Time) ([]string, error) {
+	rows, err := q.db.Query(ctx, candidatesEmailedAbout, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var candidate_id string
+		if err := rows.Scan(&candidate_id); err != nil {
+			return nil, err
+		}
+		items = append(items, candidate_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimStarterTemplates = `-- name: ClaimStarterTemplates :execrows
 INSERT INTO email_template_starters (tenant_id) VALUES (app_current_tenant()) ON CONFLICT DO NOTHING
 `
@@ -274,6 +302,31 @@ DELETE FROM email_mailbox_state WHERE user_id=app_current_user()
 func (q *Queries) ClearMailboxStates(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, clearMailboxStates)
 	return err
+}
+
+const contactsEmailed = `-- name: ContactsEmailed :many
+SELECT DISTINCT contact_id::text AS contact_id FROM email
+WHERE contact_id IS NOT NULL AND status = 'sent' AND coalesce(sent_at, created_at) >= $1::timestamptz
+`
+
+func (q *Queries) ContactsEmailed(ctx context.Context, since time.Time) ([]string, error) {
+	rows, err := q.db.Query(ctx, contactsEmailed, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var contact_id string
+		if err := rows.Scan(&contact_id); err != nil {
+			return nil, err
+		}
+		items = append(items, contact_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteBanner = `-- name: DeleteBanner :execrows

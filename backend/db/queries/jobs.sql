@@ -388,3 +388,7 @@ ORDER BY updated_at DESC, id DESC LIMIT @row_limit;
 SELECT id, title, company_id FROM job_order
 WHERE company_id = ANY(@company_ids::text[]) AND status IN ('open', 'on_hold')
 ORDER BY updated_at DESC, id DESC;
+
+-- The jobs that are open or on hold, with their company (the lists' filters, 1.288.0).
+-- name: LiveJobs :many
+SELECT id, company_id FROM job_order WHERE status IN ('open', 'on_hold');

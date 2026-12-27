@@ -2048,6 +2048,26 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/candidates/counts:
+    post:
+      operationId: countCandidates
+      tags: [candidates]
+      summary: How many candidates some searches find (the numbers on the list's views)
+      x-permission: candidates:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateCountsQuery'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCounts'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/candidates/find:
     get:
       operationId: findCandidates
@@ -2954,6 +2974,14 @@ paths:
           in: query
           description: "Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt)."
           schema: {type: boolean, default: false}
+        - name: hiringElsewhere
+          in: query
+          description: Only companies with job ads out now (Leads) and no open job with you. Only for roles that may see leads and jobs.
+          schema: {type: boolean, default: false}
+        - name: quietDays
+          in: query
+          description: "Only companies nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note about the company or with its people, nor email to them. Only for roles that may read notes."
+          schema: {type: integer, minimum: 1, maximum: 3650}
         - name: folder
           in: query
           description: Only the records in this folder (yours, or shared with you).
@@ -3013,6 +3041,14 @@ paths:
           in: query
           description: "Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt)."
           schema: {type: boolean, default: false}
+        - name: hiringElsewhere
+          in: query
+          description: Only companies with job ads out now (Leads) and no open job with you. Only for roles that may see leads and jobs.
+          schema: {type: boolean, default: false}
+        - name: quietDays
+          in: query
+          description: "Only companies nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note about the company or with its people, nor email to them. Only for roles that may read notes."
+          schema: {type: integer, minimum: 1, maximum: 3650}
         - name: folder
           in: query
           description: Only the records in this folder (yours, or shared with you).
@@ -3136,6 +3172,26 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/companies/counts:
+    post:
+      operationId: countCompanies
+      tags: [companies]
+      summary: How many companies some filters find (the numbers on the list's views)
+      x-permission: companies:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyCountsQuery'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCounts'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/companies/facts:
     post:
       operationId: companyFacts
@@ -3844,6 +3900,26 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/contacts/counts:
+    post:
+      operationId: countContacts
+      tags: [contacts]
+      summary: How many contacts some filters find (the numbers on the list's views)
+      x-permission: contacts:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContactCountsQuery'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCounts'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/contacts/export:
     get:
       operationId: exportContacts
@@ -3877,6 +3953,14 @@ paths:
           in: query
           description: "Only contacts nobody touched for a year: not edited, written a note on, emailed or named on a job (touchedAt)."
           schema: {type: boolean, default: false}
+        - name: withOpenJobs
+          in: query
+          description: Only contacts whose company has a job with you that is open or on hold. Only for roles that may see jobs.
+          schema: {type: boolean, default: false}
+        - name: quietDays
+          in: query
+          description: "Only contacts nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email. Only for roles that may read notes."
+          schema: {type: integer, minimum: 1, maximum: 3650}
         - name: status
           in: query
           description: Only contacts who still work there (active) or have left.
@@ -3945,6 +4029,14 @@ paths:
           in: query
           description: "Only contacts nobody touched for a year: not edited, written a note on, emailed or named on a job (touchedAt)."
           schema: {type: boolean, default: false}
+        - name: withOpenJobs
+          in: query
+          description: Only contacts whose company has a job with you that is open or on hold. Only for roles that may see jobs.
+          schema: {type: boolean, default: false}
+        - name: quietDays
+          in: query
+          description: "Only contacts nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email. Only for roles that may read notes."
+          schema: {type: integer, minimum: 1, maximum: 3650}
         - name: status
           in: query
           description: Only contacts who still work there (active) or have left.
@@ -13229,6 +13321,77 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/saved-views:
+    get:
+      operationId: listSavedViews
+      tags: ["saved_views"]
+      summary: Your saved views of one list, in the order you made them
+      x-permission: authenticated
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/SavedViewKind'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedViewList'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+    post:
+      operationId: createSavedView
+      tags: ["saved_views"]
+      summary: Save a view of a list (at most 50 of each list; each name once)
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SavedViewCreate'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+  /v1/saved-views/{savedViewId}:
+    parameters:
+      - name: savedViewId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/SavedViewId'}
+    patch:
+      operationId: updateSavedView
+      tags: ["saved_views"]
+      summary: Rename one of your views, or save what it shows anew
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SavedViewUpdate'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedView'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      operationId: deleteSavedView
+      tags: ["saved_views"]
+      summary: Delete one of your views (what it showed stays)
+      x-permission: authenticated
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/scheduling/me:
     get:
       operationId: getMySchedule
@@ -16954,6 +17117,14 @@ components:
           description: 'Only the candidates these people own: user ids, "me" (yours) or "none" (nobody''s). With owner, either one.'
           items: {$ref: '#/components/schemas/OwnerChoice'}
         updatedWithinDays: {type: integer, minimum: 1, maximum: 3650}
+        onJob:
+          type: boolean
+          description: "Only those on a job now: a job that is open or on hold, not placed, rejected or withdrawn there. Only for roles that may see jobs' candidates."
+        quietDays:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          description: "Only those nobody was in touch with for this many days, nor ever: no call, meeting, WhatsApp or plain note, nor email, as the lists' Last contact counts them. Only for roles that may read notes."
         limit: {type: integer, minimum: 1, maximum: 100, default: 25}
         cursor: {$ref: '#/components/schemas/CandidateId'}
         sort: {$ref: '#/components/schemas/CandidateSort'}
@@ -16963,6 +17134,26 @@ components:
           description: >
             Return current and expected salaries (only for roles that may see them). Ask only when they are shown: each page with salaries is counted in the log of who was shown a salary. Without it (false unless given) both are null; expectedSalaryMax and sorting by salary still work, and such a page is counted too, with every candidate on it (being found, or the order, tells about their salaries). An export always has them, for roles that may see them.
 
+    ListCounts:
+      type: object
+      description: >
+        How many of a list each filter asked about finds, in their order (candidates, contacts and companies). Null for one not counted: a search by words, by meaning, for a role or by salary, a folder that is gone, or a filter you may not use.
+
+      required: [counts]
+      properties:
+        counts:
+          type: array
+          items: {type: integer, minimum: 0, nullable: true}
+    CandidateCountsQuery:
+      type: object
+      additionalProperties: false
+      required: [searches]
+      properties:
+        searches:
+          type: array
+          minItems: 1
+          maxItems: 60
+          items: {$ref: '#/components/schemas/CandidateSearch'}
     SalaryCap:
       type: object
       additionalProperties: false
@@ -18294,6 +18485,28 @@ components:
         linkedinUrl: {type: string, nullable: true}
         updatedAt: {type: string, format: date-time}
         touchedAt: {type: string, format: date-time, description: "When someone last did something with the company or one of its people."}
+    CompanyFilter:
+      type: object
+      additionalProperties: false
+      description: The list's filters, each as the query parameter of that name.
+      properties:
+        type: {$ref: '#/components/schemas/CompanyType'}
+        category: {type: string, pattern: '^[a-z0-9_]{1,40}$'}
+        stale: {type: boolean}
+        hiringElsewhere: {type: boolean}
+        quietDays: {type: integer, minimum: 1, maximum: 3650}
+        folder: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$'}
+        owners:
+          type: array
+          maxItems: 50
+          description: 'Only those these people own: user ids, "me" (yours) or "none" (nobody''s).'
+          items: {$ref: '#/components/schemas/OwnerChoice'}
+    CompanyCountsQuery:
+      type: object
+      additionalProperties: false
+      required: [filters]
+      properties:
+        filters: {type: array, minItems: 1, maxItems: 60, items: {$ref: '#/components/schemas/CompanyFilter'}}
     CompanyPage:
       type: object
       required: [items, nextCursor]
@@ -19390,6 +19603,29 @@ components:
           nullable: true
         updatedAt: {type: string, format: date-time}
         touchedAt: {type: string, format: date-time, description: "When someone last did something with the contact (edited, a note, an email to them, a job naming them)."}
+    ContactFilter:
+      type: object
+      additionalProperties: false
+      description: The list's filters, each as the query parameter of that name.
+      properties:
+        role: {$ref: '#/components/schemas/ContactRole'}
+        roleNotSet: {type: boolean}
+        status: {$ref: '#/components/schemas/ContactStatus'}
+        stale: {type: boolean}
+        withOpenJobs: {type: boolean}
+        quietDays: {type: integer, minimum: 1, maximum: 3650}
+        folder: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$'}
+        owners:
+          type: array
+          maxItems: 50
+          description: 'Only those these people own: user ids, "me" (yours) or "none" (nobody''s).'
+          items: {$ref: '#/components/schemas/OwnerChoice'}
+    ContactCountsQuery:
+      type: object
+      additionalProperties: false
+      required: [filters]
+      properties:
+        filters: {type: array, minItems: 1, maxItems: 60, items: {$ref: '#/components/schemas/ContactFilter'}}
     ContactPage:
       type: object
       required: [items, nextCursor]
@@ -28906,6 +29142,49 @@ components:
           description: Applications whose fee could not be worked out, so not counted (at most 500).
           items: {$ref: '#/components/schemas/ForecastGap'}
         stageWeights: {type: array, items: {$ref: '#/components/schemas/StageWeight'}}
+    SavedViewId:
+      type: string
+      pattern: '^view_[0-9a-hjkmnp-tv-z]{26}$'
+    SavedViewKind:
+      type: string
+      description: The list it is a view of.
+      enum: [candidate, contact, company]
+    SavedViewQuery:
+      type: object
+      description: >
+        What the list is narrowed to, as the app keeps it (its words, filters and order; at most 8,000 characters). HyPlug's server only keeps it.
+
+      additionalProperties: true
+      maxProperties: 60
+    SavedView:
+      type: object
+      required: [id, kind, name, query, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/SavedViewId'}
+        kind: {$ref: '#/components/schemas/SavedViewKind'}
+        name: {type: string}
+        query: {$ref: '#/components/schemas/SavedViewQuery'}
+        createdAt: {type: string, format: date-time}
+    SavedViewList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SavedView'}}
+    SavedViewCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, name, query]
+      properties:
+        kind: {$ref: '#/components/schemas/SavedViewKind'}
+        name: {type: string, minLength: 1, maxLength: 60}
+        query: {$ref: '#/components/schemas/SavedViewQuery'}
+    SavedViewUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 60}
+        query: {$ref: '#/components/schemas/SavedViewQuery'}
     BookingLinkId:
       type: string
       pattern: '^bkl_[0-9a-hjkmnp-tv-z]{26}$'
@@ -31474,6 +31753,8 @@ x-modules:
     description: 'Daily exchange rates to the ringgit (MYR) from Bank Negara Malaysia''s open API, fetched by the Go worker once a day. They are the same for every company (one shared table, read-only to companies). The browser converts a salary with them ("≈ RM 15,840" beside an INR figure): no salary is sent to the server for converting.'
   - name: reports
     description: 'How the business is doing over a period: how far candidates get (pipeline conversion), which sources bring candidates who get hired, placements and fees per recruiter, and how long jobs take to fill; each recruiter''s activity (calls with candidates and with clients, client meetings, internal interviews, CVs sent, interviews arranged, placements) against the targets set for them; and the fees expected from the open pipeline, weighted by stage (or typed over), with each recruiter''s candidates behind it. Reports read other modules'' records; they keep only the targets, the forecast''s stage weights and the forecasts typed over the worked-out ones.'
+  - name: saved_views
+    description: 'A person''s own views of the lists of candidates, contacts and companies: a name and what the list is narrowed to (its words, filters and order). No one else sees or changes them.'
   - name: scheduling
     description: Booking links. Each user sets when they take calls (weekly hours in their time zone) and may give the private calendar address Google Calendar or Outlook offers, so their own meetings count as busy. A booking link, inserted into an email to a candidate, opens a public page with the free times; the candidate picks one, and both get a calendar invitation (an .ics invite that Gmail and Outlook add to the calendar), which blocks the time. Interviews the user is on and their other bookings count as busy too. The candidate can move the time with the same link; the user can cancel it.
   - name: settings

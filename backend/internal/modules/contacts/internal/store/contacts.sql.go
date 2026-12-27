@@ -585,6 +585,50 @@ func (q *Queries) ContactsToName(ctx context.Context, arg ContactsToNameParams) 
 	return items, nil
 }
 
+const countContacts = `-- name: CountContacts :one
+SELECT count(*)::int FROM contact
+WHERE ($1::text IS NULL OR status = $1::text)
+  AND ($2::text IS NULL OR role = $2::text)
+  AND (NOT $3::boolean OR role IS NULL)
+  AND ($4::text[] IS NULL OR owner_id = ANY ($4::text[])
+       OR ($5::boolean AND owner_id IS NULL))
+  AND ($6::timestamptz IS NULL OR touched_at < $6::timestamptz)
+  AND ($7::text[] IS NULL OR id = ANY ($7::text[]))
+  AND NOT EXISTS (SELECT 1 FROM unnest($8::text[]) AS x WHERE x = contact.id)
+  AND ($9::text[] IS NULL OR company_id = ANY ($9::text[]))
+`
+
+type CountContactsParams struct {
+	Status         *string
+	Role           *string
+	RoleNotSet     bool
+	Owners         []string
+	NoOwner        bool
+	UntouchedSince *time.Time
+	InIds          []string
+	NotIds         []string
+	CompanyIds     []string
+}
+
+// How many contacts a view of the list finds (1.288.0): ListContacts' own filters, without the words. A filter
+// added there is added here.
+func (q *Queries) CountContacts(ctx context.Context, arg CountContactsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countContacts,
+		arg.Status,
+		arg.Role,
+		arg.RoleNotSet,
+		arg.Owners,
+		arg.NoOwner,
+		arg.UntouchedSince,
+		arg.InIds,
+		arg.NotIds,
+		arg.CompanyIds,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countContactsWithRole = `-- name: CountContactsWithRole :one
 SELECT count(*) FROM contact WHERE role = $1
 `
@@ -1169,29 +1213,31 @@ WHERE ($1::text IS NULL OR contact.id < $1::text)
        OR ($7::boolean AND contact.owner_id IS NULL))
   AND ($8::timestamptz IS NULL OR contact.touched_at < $8::timestamptz) -- stale
   AND ($9::text[] IS NULL OR contact.id = ANY ($9::text[])) -- a folder's
-  AND ($10::text IS NULL
-       OR CASE WHEN $11::boolean
-            THEN app_normalize_text($10::text) <% contact.name_text
-            ELSE contact.search_text LIKE ALL (app_search_patterns($10::text))
-              OR contact.phone_digits LIKE '%' || app_phone_key($10::text) || '%'
+  AND NOT EXISTS (SELECT 1 FROM unnest($10::text[]) AS x WHERE x = contact.id) -- those in touch lately (quiet for)
+  AND ($11::text[] IS NULL OR contact.company_id = ANY ($11::text[])) -- with open jobs
+  AND ($12::text IS NULL
+       OR CASE WHEN $13::boolean
+            THEN app_normalize_text($12::text) <% contact.name_text
+            ELSE contact.search_text LIKE ALL (app_search_patterns($12::text))
+              OR contact.phone_digits LIKE '%' || app_phone_key($12::text) || '%'
           END)
   -- A boolean search (boolsearch's query for to_tsquery).
   -- The expression of contact_search_doc_idx (00115), so the index answers.
-  AND ($12::text IS NULL
-       OR app_search_doc(contact.first_name || ' ' || contact.last_name, contact.title, contact.email) @@ to_tsquery('english', $12::text))
-ORDER BY CASE WHEN $11::boolean THEN word_similarity(app_normalize_text(coalesce($10::text, '')), contact.name_text) END DESC,
-  CASE WHEN $13::text = 'name' THEN contact.name_text END ASC,
-  CASE WHEN $13::text = 'name_desc' THEN contact.name_text END DESC,
-  CASE WHEN $13::text = 'role' THEN contact.role END ASC NULLS LAST,
-  CASE WHEN $13::text = 'role_desc' THEN contact.role END DESC NULLS LAST,
-  CASE WHEN $13::text = 'status' THEN contact.status END ASC,
-  CASE WHEN $13::text = 'status_desc' THEN contact.status END DESC,
-  CASE WHEN $13::text = 'title' THEN nullif(lower(contact.title), '') END ASC NULLS LAST,
-  CASE WHEN $13::text = 'title_desc' THEN nullif(lower(contact.title), '') END DESC NULLS LAST,
-  CASE WHEN $13::text = 'email' THEN nullif(lower(contact.email), '') END ASC NULLS LAST,
-  CASE WHEN $13::text = 'email_desc' THEN nullif(lower(contact.email), '') END DESC NULLS LAST,
+  AND ($14::text IS NULL
+       OR app_search_doc(contact.first_name || ' ' || contact.last_name, contact.title, contact.email) @@ to_tsquery('english', $14::text))
+ORDER BY CASE WHEN $13::boolean THEN word_similarity(app_normalize_text(coalesce($12::text, '')), contact.name_text) END DESC,
+  CASE WHEN $15::text = 'name' THEN contact.name_text END ASC,
+  CASE WHEN $15::text = 'name_desc' THEN contact.name_text END DESC,
+  CASE WHEN $15::text = 'role' THEN contact.role END ASC NULLS LAST,
+  CASE WHEN $15::text = 'role_desc' THEN contact.role END DESC NULLS LAST,
+  CASE WHEN $15::text = 'status' THEN contact.status END ASC,
+  CASE WHEN $15::text = 'status_desc' THEN contact.status END DESC,
+  CASE WHEN $15::text = 'title' THEN nullif(lower(contact.title), '') END ASC NULLS LAST,
+  CASE WHEN $15::text = 'title_desc' THEN nullif(lower(contact.title), '') END DESC NULLS LAST,
+  CASE WHEN $15::text = 'email' THEN nullif(lower(contact.email), '') END ASC NULLS LAST,
+  CASE WHEN $15::text = 'email_desc' THEN nullif(lower(contact.email), '') END DESC NULLS LAST,
   contact.id DESC
-OFFSET $14 LIMIT $15
+OFFSET $16 LIMIT $17
 `
 
 type ListContactsParams struct {
@@ -1204,6 +1250,8 @@ type ListContactsParams struct {
 	NoOwner        bool
 	UntouchedSince *time.Time
 	InIds          []string
+	NotIds         []string
+	CompanyIds     []string
 	Query          *string
 	SimilarNames   bool
 	Tsquery        *string
@@ -1252,6 +1300,8 @@ func (q *Queries) ListContacts(ctx context.Context, arg ListContactsParams) ([]L
 		arg.NoOwner,
 		arg.UntouchedSince,
 		arg.InIds,
+		arg.NotIds,
+		arg.CompanyIds,
 		arg.Query,
 		arg.SimilarNames,
 		arg.Tsquery,

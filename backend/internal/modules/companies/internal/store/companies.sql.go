@@ -588,6 +588,44 @@ func (q *Queries) CompanyWordHits(ctx context.Context, query string) ([]string, 
 	return items, nil
 }
 
+const countCompanies = `-- name: CountCompanies :one
+SELECT count(*)::int FROM company
+WHERE ($1::text IS NULL OR type = $1::text)
+  AND ($2::text IS NULL OR category = $2::text)
+  AND ($3::text[] IS NULL OR owner_id = ANY ($3::text[])
+       OR ($4::boolean AND owner_id IS NULL))
+  AND ($5::timestamptz IS NULL OR touched_at < $5::timestamptz)
+  AND ($6::text[] IS NULL OR id = ANY ($6::text[]))
+  AND NOT EXISTS (SELECT 1 FROM unnest($7::text[]) AS x WHERE x = company.id)
+`
+
+type CountCompaniesParams struct {
+	Type           *string
+	Category       *string
+	Owners         []string
+	NoOwner        bool
+	UntouchedSince *time.Time
+	InIds          []string
+	NotIds         []string
+}
+
+// How many companies a view of the list finds (1.288.0): ListCompanies' own filters, without the words. A filter
+// added there is added here.
+func (q *Queries) CountCompanies(ctx context.Context, arg CountCompaniesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countCompanies,
+		arg.Type,
+		arg.Category,
+		arg.Owners,
+		arg.NoOwner,
+		arg.UntouchedSince,
+		arg.InIds,
+		arg.NotIds,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countCompaniesInCategory = `-- name: CountCompaniesInCategory :one
 SELECT count(*) FROM company WHERE category = $1
 `
@@ -653,6 +691,36 @@ func (q *Queries) DeleteMergedCompany(ctx context.Context, id string) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const everyCompanyName = `-- name: EveryCompanyName :many
+SELECT id, name FROM company
+`
+
+type EveryCompanyNameRow struct {
+	ID   string
+	Name string
+}
+
+// Every company the user may see, by name (which of them hire elsewhere, 1.288.0).
+func (q *Queries) EveryCompanyName(ctx context.Context) ([]EveryCompanyNameRow, error) {
+	rows, err := q.db.Query(ctx, everyCompanyName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EveryCompanyNameRow
+	for rows.Next() {
+		var i EveryCompanyNameRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const fillCompanyOwner = `-- name: FillCompanyOwner :exec
@@ -1445,30 +1513,31 @@ WHERE ($1::text IS NULL OR id < $1::text)
        OR ($3::boolean AND owner_id IS NULL))
   AND ($4::text IS NULL OR type = $4::text)
   AND ($5::text IS NULL OR category = $5::text)
-  AND ($6::text[] IS NULL OR id = ANY ($6::text[])) -- a folder's
-  AND ($7::timestamptz IS NULL OR touched_at < $7::timestamptz) -- stale
+  AND ($6::text[] IS NULL OR id = ANY ($6::text[])) -- a folder's, or those hiring elsewhere
+  AND NOT EXISTS (SELECT 1 FROM unnest($7::text[]) AS x WHERE x = company.id) -- those in touch lately (quiet for)
+  AND ($8::timestamptz IS NULL OR touched_at < $8::timestamptz) -- stale
   -- The page's name is letters, digits, _ and - only (the contract), so it is safe in the pattern.
-  AND ($8::text IS NULL
-       OR linkedin_url ~* ('^https://www\.linkedin\.com/company/' || $8::text || '(/|$)'))
   AND ($9::text IS NULL
-       OR search_text LIKE ALL (app_search_patterns($9::text))
-       OR phone_digits LIKE '%' || app_phone_key($9::text) || '%')
+       OR linkedin_url ~* ('^https://www\.linkedin\.com/company/' || $9::text || '(/|$)'))
+  AND ($10::text IS NULL
+       OR search_text LIKE ALL (app_search_patterns($10::text))
+       OR phone_digits LIKE '%' || app_phone_key($10::text) || '%')
   -- A boolean search (boolsearch's query for to_tsquery).
   -- The expression of company_search_doc_idx (00116), so the index answers.
-  AND ($10::text IS NULL
-       OR app_search_doc(name, website, industry, industry_terms, industry_hint, city, about) @@ to_tsquery('english', $10::text))
-ORDER BY CASE WHEN $11::text = 'name' THEN lower(name) END ASC,
-  CASE WHEN $11::text = 'name_desc' THEN lower(name) END DESC,
-  CASE WHEN $11::text = 'category' THEN category END ASC NULLS LAST,
-  CASE WHEN $11::text = 'category_desc' THEN category END DESC NULLS LAST,
-  CASE WHEN $11::text = 'type' THEN type END ASC,
-  CASE WHEN $11::text = 'type_desc' THEN type END DESC,
-  CASE WHEN $11::text = 'industry' THEN nullif(lower(industry), '') END ASC NULLS LAST,
-  CASE WHEN $11::text = 'industry_desc' THEN nullif(lower(industry), '') END DESC NULLS LAST,
-  CASE WHEN $11::text = 'city' THEN nullif(lower(city), '') END ASC NULLS LAST,
-  CASE WHEN $11::text = 'city_desc' THEN nullif(lower(city), '') END DESC NULLS LAST,
+  AND ($11::text IS NULL
+       OR app_search_doc(name, website, industry, industry_terms, industry_hint, city, about) @@ to_tsquery('english', $11::text))
+ORDER BY CASE WHEN $12::text = 'name' THEN lower(name) END ASC,
+  CASE WHEN $12::text = 'name_desc' THEN lower(name) END DESC,
+  CASE WHEN $12::text = 'category' THEN category END ASC NULLS LAST,
+  CASE WHEN $12::text = 'category_desc' THEN category END DESC NULLS LAST,
+  CASE WHEN $12::text = 'type' THEN type END ASC,
+  CASE WHEN $12::text = 'type_desc' THEN type END DESC,
+  CASE WHEN $12::text = 'industry' THEN nullif(lower(industry), '') END ASC NULLS LAST,
+  CASE WHEN $12::text = 'industry_desc' THEN nullif(lower(industry), '') END DESC NULLS LAST,
+  CASE WHEN $12::text = 'city' THEN nullif(lower(city), '') END ASC NULLS LAST,
+  CASE WHEN $12::text = 'city_desc' THEN nullif(lower(city), '') END DESC NULLS LAST,
   id DESC
-OFFSET $12 LIMIT $13
+OFFSET $13 LIMIT $14
 `
 
 type ListCompaniesParams struct {
@@ -1478,6 +1547,7 @@ type ListCompaniesParams struct {
 	Type            *string
 	Category        *string
 	InIds           []string
+	NotIds          []string
 	UntouchedSince  *time.Time
 	LinkedinCompany *string
 	Query           *string
@@ -1514,6 +1584,7 @@ func (q *Queries) ListCompanies(ctx context.Context, arg ListCompaniesParams) ([
 		arg.Type,
 		arg.Category,
 		arg.InIds,
+		arg.NotIds,
 		arg.UntouchedSince,
 		arg.LinkedinCompany,
 		arg.Query,

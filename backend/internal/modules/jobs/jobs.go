@@ -215,3 +215,14 @@ func (m *Module) OfCompanies(ctx context.Context, tx pgx.Tx, companyIDs []string
 	}
 	return out, err
 }
+
+// Live returns every job open or on hold, by id with its company, in the
+// caller's transaction (the lists' "on a job now" and "with open jobs").
+func (m *Module) Live(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+	rows, err := store.New(tx).LiveJobs(ctx)
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.CompanyID
+	}
+	return out, err
+}

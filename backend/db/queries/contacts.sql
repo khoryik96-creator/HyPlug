@@ -89,6 +89,8 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR contact.id < sqlc.narg(cursor)::text)
        OR (sqlc.arg(no_owner)::boolean AND contact.owner_id IS NULL))
   AND (sqlc.narg(untouched_since)::timestamptz IS NULL OR contact.touched_at < sqlc.narg(untouched_since)::timestamptz) -- stale
   AND (sqlc.narg(in_ids)::text[] IS NULL OR contact.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.narg(not_ids)::text[]) AS x WHERE x = contact.id) -- those in touch lately (quiet for)
+  AND (sqlc.narg(company_ids)::text[] IS NULL OR contact.company_id = ANY (sqlc.narg(company_ids)::text[])) -- with open jobs
   AND (sqlc.narg(query)::text IS NULL
        OR CASE WHEN sqlc.arg(similar_names)::boolean
             THEN app_normalize_text(sqlc.narg(query)::text) <% contact.name_text
@@ -507,3 +509,17 @@ ORDER BY updated_at DESC, id LIMIT @max_rows;
 SELECT id, first_name, last_name, title FROM contact WHERE company_id = @company_id AND binned_at IS NULL
   AND name_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))
 ORDER BY name_text, id LIMIT @max_rows;
+
+-- How many contacts a view of the list finds (1.288.0): ListContacts' own filters, without the words. A filter
+-- added there is added here.
+-- name: CountContacts :one
+SELECT count(*)::int FROM contact
+WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
+  AND (sqlc.narg(role)::text IS NULL OR role = sqlc.narg(role)::text)
+  AND (NOT sqlc.arg(role_not_set)::boolean OR role IS NULL)
+  AND (sqlc.narg(owners)::text[] IS NULL OR owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND owner_id IS NULL))
+  AND (sqlc.narg(untouched_since)::timestamptz IS NULL OR touched_at < sqlc.narg(untouched_since)::timestamptz)
+  AND (sqlc.narg(in_ids)::text[] IS NULL OR id = ANY (sqlc.narg(in_ids)::text[]))
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.narg(not_ids)::text[]) AS x WHERE x = contact.id)
+  AND (sqlc.narg(company_ids)::text[] IS NULL OR company_id = ANY (sqlc.narg(company_ids)::text[]));

@@ -26,7 +26,8 @@ func (h *HTTP) ListCompanies(ctx context.Context, req api.ListCompaniesRequestOb
 	}
 	page, err := h.svc.List(ctx, authz.MustFromContext(ctx), ListFilter{
 		Query: req.Params.Q, Boolean: req.Params.Boolean, Type: c.Convert[string](req.Params.Type), Category: req.Params.Category,
-		LinkedinCompany: req.Params.LinkedinCompany, Folder: req.Params.Folder, Stale: req.Params.Stale != nil && *req.Params.Stale,
+		LinkedinCompany: req.Params.LinkedinCompany, Folder: req.Params.Folder, Stale: isTrue(req.Params.Stale),
+		HiringElsewhere: isTrue(req.Params.HiringElsewhere), QuietDays: req.Params.QuietDays,
 		Owners: ownerfilter.Of(req.Params.Owner, authz.MustFromContext(ctx).UserID),
 		Sort:   deref((*string)(req.Params.Sort)), Offset: orZero(req.Params.Offset),
 	}, req.Params.Cursor, limit)

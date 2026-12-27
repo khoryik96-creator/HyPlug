@@ -51,6 +51,15 @@ func OrNull[T any](p *T) nullable.Nullable[T] {
 	return nullable.NewNullableWithValue(*p)
 }
 
+// EachOrNull is OrNull for every one of a list.
+func EachOrNull[T any](list []*T) []nullable.Nullable[T] {
+	out := make([]nullable.Nullable[T], len(list))
+	for i, p := range list {
+		out[i] = OrNull(p)
+	}
+	return out
+}
+
 // ValueOrNil returns the value of a request field that may be absent or null.
 func ValueOrNil[T any](n nullable.Nullable[T]) *T {
 	v, err := n.Get()

@@ -431,3 +431,9 @@ WHERE a.job_order_id = ANY(@job_order_ids::text[])
   AND (a.stage = 'placed' OR EXISTS (
     SELECT 1 FROM application_stage_change c
     WHERE c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'placed'));
+
+-- The candidates still being put forward on some jobs: not placed, rejected or withdrawn there (the list's
+-- "on a job now", 1.288.0).
+-- name: CandidatesInProgress :many
+SELECT DISTINCT candidate_id FROM application
+WHERE job_order_id = ANY(@job_ids::text[]) AND stage NOT IN ('placed', 'rejected', 'withdrawn');

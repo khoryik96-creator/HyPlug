@@ -26,7 +26,8 @@ func (h *HTTP) ListContacts(ctx context.Context, req api.ListContactsRequestObje
 	params := req.Params
 	page, err := h.svc.List(ctx, authz.MustFromContext(ctx), Filter{
 		Query: params.Q, Boolean: params.Boolean, CompanyID: params.CompanyId, Status: c.Convert[string](params.Status), Role: params.Role,
-		RoleNotSet: params.RoleNotSet != nil && *params.RoleNotSet, Stale: params.Stale != nil && *params.Stale, Similar: params.Similar != nil && *params.Similar, Folder: params.Folder,
+		RoleNotSet: params.RoleNotSet != nil && *params.RoleNotSet, Stale: isTrue(params.Stale), Similar: isTrue(params.Similar), Folder: params.Folder,
+		WithOpenJobs: isTrue(params.WithOpenJobs), QuietDays: params.QuietDays,
 		Owners: ownerfilter.Of(params.Owner, authz.MustFromContext(ctx).UserID),
 		Sort:   deref((*string)(params.Sort)), Offset: orZero(params.Offset),
 	}, params.Cursor, limit)

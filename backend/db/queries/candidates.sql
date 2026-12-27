@@ -206,6 +206,7 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR c.id < sqlc.narg(cursor)::text)
   AND (sqlc.narg(owners)::text[] IS NULL OR c.owner_id = ANY (sqlc.narg(owners)::text[])
        OR (sqlc.arg(no_owner)::boolean AND c.owner_id IS NULL))
   AND (sqlc.narg(in_ids)::text[] IS NULL OR c.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.narg(not_ids)::text[]) AS x WHERE x = c.id) -- those in touch lately (quiet for)
   AND (sqlc.narg(updated_within_days)::int IS NULL OR c.updated_at >= now() - make_interval(days => sqlc.narg(updated_within_days)::int))
 ORDER BY c.id DESC
 LIMIT @row_limit;
@@ -497,6 +498,7 @@ WHERE (CASE WHEN sqlc.narg(words)::text IS NOT NULL -- also looked for in CVs an
   AND (sqlc.narg(owners)::text[] IS NULL OR c.owner_id = ANY (sqlc.narg(owners)::text[])
        OR (sqlc.arg(no_owner)::boolean AND c.owner_id IS NULL))
   AND (sqlc.narg(in_ids)::text[] IS NULL OR c.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.narg(not_ids)::text[]) AS x WHERE x = c.id) -- those in touch lately (quiet for)
   AND (sqlc.narg(updated_within_days)::int IS NULL OR c.updated_at >= now() - make_interval(days => sqlc.narg(updated_within_days)::int))
 AND (NOT EXISTS (SELECT 1 FROM anchor) OR (
   CASE WHEN @sort::text = 'name_desc' THEN ordered.key < (SELECT key FROM anchor)

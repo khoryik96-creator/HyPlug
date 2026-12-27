@@ -87,6 +87,7 @@ func FilterOf(b api.CandidateSearch, p authz.Principal) SearchFilter {
 		Residence: strs(b.Residence), Sources: strs(b.Source), Industries: strs(b.Industry), Skills: strs(b.Skills), Tags: strs(b.Tags),
 		Specializations: strs(b.Specialization), Certifications: strs(b.Certifications),
 		AllSkills: b.SkillsMatch == nil || *b.SkillsMatch == "all", NoticeMaxDays: b.NoticeMaxDays, UpdatedWithinDays: b.UpdatedWithinDays,
+		OnJob: b.OnJob != nil && *b.OnJob, QuietDays: b.QuietDays,
 		Folder: b.FolderId, Order: Order{Offset: deref(b.Offset)}, QueryInCVs: b.QInCvs != nil && *b.QInCvs,
 		IncludeSalary: b.IncludeSalary != nil && *b.IncludeSalary,
 	}

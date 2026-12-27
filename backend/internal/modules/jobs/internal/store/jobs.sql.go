@@ -1428,6 +1428,36 @@ func (q *Queries) ListPublishedAds(ctx context.Context, today pgtype.Date) ([]Jo
 	return items, nil
 }
 
+const liveJobs = `-- name: LiveJobs :many
+SELECT id, company_id FROM job_order WHERE status IN ('open', 'on_hold')
+`
+
+type LiveJobsRow struct {
+	ID        string
+	CompanyID string
+}
+
+// The jobs that are open or on hold, with their company (the lists' filters, 1.288.0).
+func (q *Queries) LiveJobs(ctx context.Context) ([]LiveJobsRow, error) {
+	rows, err := q.db.Query(ctx, liveJobs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LiveJobsRow
+	for rows.Next() {
+		var i LiveJobsRow
+		if err := rows.Scan(&i.ID, &i.CompanyID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const madeFromJdSince = `-- name: MadeFromJdSince :many
 SELECT j.id, j.title, j.created_at, f.file_name
   FROM job_order j

@@ -350,3 +350,14 @@ WHERE e.contact_id = ANY(@contact_ids::text[]) AND e.status = 'sent'
   AND EXISTS (SELECT 1 FROM unnest(e.to_addresses) AS x
     WHERE NOT EXISTS (SELECT 1 FROM unnest(e.bounced_to) AS b WHERE lower(btrim(b)) = lower(btrim(x))))
 GROUP BY e.contact_id;
+
+-- The candidates emails sent since then are about, and the contacts they went to (the lists' "quiet for" filter,
+-- 1.288.0); whether an email reached themselves, LastEmailedCandidates and LastEmailedContacts say.
+-- name: CandidatesEmailedAbout :many
+WITH sent AS (SELECT id, candidate_id FROM email WHERE status = 'sent' AND coalesce(sent_at, created_at) >= @since::timestamptz)
+SELECT candidate_id::text AS candidate_id FROM sent WHERE candidate_id IS NOT NULL
+UNION SELECT c.candidate_id FROM sent JOIN email_candidate c ON c.email_id = sent.id;
+
+-- name: ContactsEmailed :many
+SELECT DISTINCT contact_id::text AS contact_id FROM email
+WHERE contact_id IS NOT NULL AND status = 'sent' AND coalesce(sent_at, created_at) >= @since::timestamptz;
