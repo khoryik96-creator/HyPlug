@@ -27,3 +27,11 @@ How to write an entry (newest at the top, one per task):
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
 - State: built, reviewed and its findings fixed; pull request 269 is open and its checks run
 - Next: merged and put on the server once the owner says yes (asked 27 Dec); nothing else is left to build
+
+### A PDF page that is stuck being drawn holds up nobody (1.281.1)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/pdf-apart (stands on claude/bola-pitches)
+- Touches: the AI worker only: ai/src/hiringplug_ai/pdfium.py, pdf_check.py, extraction/ocr.py and limits.py
+- Started: 27 Dec 2026    Last update: 27 Dec 2026
+- State: built, tested and pushed; CI running
+- Next: merged after the pitches
