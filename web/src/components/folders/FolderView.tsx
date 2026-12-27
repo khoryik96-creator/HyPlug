@@ -8,7 +8,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { AddToFolder } from "./AddToFolder";
 import { FolderHead } from "./FolderHead";
 import { FolderPanel } from "./FolderPanel";
-import { dragRows, type FolderKind, keepOpenFolder, MAX_AT_ONCE, plural, readOpenFolder, useFolderChanges, useFolderList, useMemberships } from "./useFolders";
+import { dragRows, type Folder, type FolderKind, keepOpenFolder, MAX_AT_ONCE, plural, readOpenFolder, useFolderChanges, useFolderList, useMemberships } from "./useFolders";
 
 export interface FolderView {
   /** The person may use folders. */
@@ -20,14 +20,18 @@ export interface FolderView {
   ready: boolean;
   /** Folder id → its name. */
   names: ReadonlyMap<string, string>;
+  /** The folders there are (undefined while they load), for a list that names them its own way. */
+  list: Folder[] | undefined;
+  /** Opens a folder (null: everything). */
+  open: (id: string | null) => void;
   /** Whether to show an "In folders" column (the person has folders). */
   hasFolders: boolean;
   /** Lets a row be dragged onto a folder: the chosen rows when it is one, else that row. */
   drag: (id: string, chosen: ReadonlySet<string>) => ReturnType<typeof dragRows> | undefined;
   panel: (tools?: ReactNode) => ReactNode;
   head: ReactNode;
-  /** The PickBar's folder buttons for the chosen rows. */
-  actions: (chosen: string[]) => ReactNode;
+  /** The PickBar's folder buttons for the chosen rows; look: as the bar beside a CV has them. */
+  actions: (chosen: string[], look?: { className: string; add: ReactNode; take: ReactNode }) => ReactNode;
 }
 
 /**
@@ -68,15 +72,17 @@ export function useFolderView(kind: FolderKind, on: boolean, meId: string, uncho
     filter: folder?.id,
     ready: !on || open === null || list.data !== undefined || list.isError,
     names,
+    list: list.data,
+    open: setOpen,
     drag: (id, chosen) => (on ? dragRows(() => (chosen.has(id) ? [...chosen] : [id])) : undefined),
     panel: (tools) => on && <FolderPanel kind={kind} folders={list.data} open={folder?.id ?? null} onOpen={setOpen} error={list.error} tools={tools} />,
     head: on && folder && <FolderHead key={folder.id} kind={kind} folder={folder} meId={meId} onGone={() => { setOpen(null); }} />,
-    actions: (chosen) => on && (chosen.length > MAX_AT_ONCE ? <span className="warning small">At most {MAX_AT_ONCE} at a time for folders.</span> : (
+    actions: (chosen, look) => on && (chosen.length > MAX_AT_ONCE ? <span className="warning small">At most {MAX_AT_ONCE} at a time for folders.</span> : (
       <>
-        <AddToFolder kind={kind} ids={chosen} onTakenOut={(id) => { if (id === folder?.id) unchoose(); }} />
+        <AddToFolder kind={kind} ids={chosen} look={look && { className: look.className, label: look.add }} onTakenOut={(id) => { if (id === folder?.id) unchoose(); }} />
         {folder && (
-          <button type="button" disabled={change.take.isPending} title={`Takes them out of this folder only: the ${plural(kind)} themselves stay as they are`}
-            onClick={() => { change.take.mutate({ folderId: folder.id, itemIds: chosen }, { onSuccess: unchoose }); }}>Remove from this folder</button>
+          <button type="button" className={look?.className} disabled={change.take.isPending} title={`Takes them out of this folder only: the ${plural(kind)} themselves stay as they are`}
+            onClick={() => { change.take.mutate({ folderId: folder.id, itemIds: chosen }, { onSuccess: unchoose }); }}>{look?.take ?? "Remove from this folder"}</button>
         )}
         <ErrorMessage error={change.take.error} />
       </>

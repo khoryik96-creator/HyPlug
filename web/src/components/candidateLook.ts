@@ -6,11 +6,12 @@ import { PAY_PERIOD } from "../labels";
 export type Availability = Schemas["CandidateAvailability"];
 type WorkAuth = Schemas["WorkAuthorization"];
 
-export const AVAILABILITY: Record<Availability, { label: string; bg: string; edge: string }> = {
-  looking: { label: "Looking out", bg: "#FFF3B0", edge: "#C9A227" },
-  passive: { label: "Passive", bg: "#CDEFC8", edge: "#4E9A47" },
-  placed: { label: "Placed", bg: "#E0D4F7", edge: "#7C5BC4" },
-  not_looking: { label: "Not looking", bg: "#F9CFDF", edge: "#C2456F" },
+/** bg and edge: the banner and its line; ink: the status's words on white. */
+export const AVAILABILITY: Record<Availability, { label: string; bg: string; edge: string; ink: string }> = {
+  looking: { label: "Looking out", bg: "#FFF3B0", edge: "#C9A227", ink: "#6B5200" },
+  passive: { label: "Passive", bg: "#CDEFC8", edge: "#4E9A47", ink: "#1F5C1A" },
+  placed: { label: "Placed", bg: "#E0D4F7", edge: "#7C5BC4", ink: "#4B2F91" },
+  not_looking: { label: "Not looking", bg: "#F9CFDF", edge: "#C2456F", ink: "#8A1F47" },
 };
 /** The colour a card without an availability is drawn from (slate, like a company without a category). */
 export const NO_STATUS_EDGE = "#6B7280";
@@ -22,8 +23,8 @@ export const WORK_STATUS_CHOICES: { key: Availability | ""; label: string; color
 ];
 
 /** A candidate's initials in their status's colours (as their page's banner): pale fill, its edge as a ring, dark letters. */
-export function statusLook(availability: Availability | null | undefined): { label: string; bg: string; edge: string } {
-  return availability ? AVAILABILITY[availability] : { label: "Not set", bg: "#E5E7EB", edge: NO_STATUS_EDGE };
+export function statusLook(availability: Availability | null | undefined): { label: string; bg: string; edge: string; ink: string } {
+  return availability ? AVAILABILITY[availability] : { label: "Not set", bg: "#E5E7EB", edge: NO_STATUS_EDGE, ink: "#374151" };
 }
 
 /** The work authorization choices on the page (each a colour), from the stored status and pass. */
@@ -87,8 +88,15 @@ export function rangeText(r: Range): [string, string] {
   return [amount, `/ ${PAY_PERIOD[r.period]}`];
 }
 
+/** The same where there is little room: "RM 7.8k", "RM 7k–8.5k", "USD 90k / year" (a month is not said). */
+export function shortRange(r: Range): string {
+  const short = (amount: string) => (Number(amount) >= 1000 ? `${String(Math.round(Number(amount) / 100) / 10)}k` : figure(amount));
+  const amount = r.max && Number(r.max) !== Number(r.min) ? `${short(r.min)}–${short(r.max)}` : short(r.min);
+  return `${r.currency === "MYR" ? "RM" : r.currency} ${amount}${r.period === "month" ? "" : ` / ${PAY_PERIOD[r.period]}`}`;
+}
+
 /** "+26% on current", when both figures are in the same currency and period. */
-export function raiseText(c: Compensation | null | undefined): string | null {
+export function raiseText(c: Pick<Compensation, "currentSalary" | "expectedSalary"> | null | undefined): string | null {
   const cur = c?.currentSalary;
   const exp = c?.expectedSalary;
   if (!cur || !exp || cur.currency !== exp.currency || cur.period !== exp.period || Number(cur.amount) <= 0) return null;
@@ -102,14 +110,31 @@ export function jobLine(c: Candidate): string {
   return [c.currentTitle, c.currentCompany].filter(Boolean).join(" · ");
 }
 
+/** Calendar days since a time (here, in local time); null without one. */
+function daysSince(iso: string | null | undefined, now: Date): number | null {
+  const at = new Date(iso ?? "");
+  if (Number.isNaN(at.getTime())) return null;
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.max(0, Math.round((day(now) - day(at)) / 86_400_000));
+}
+
+/** "Looking out for 6 days", "Placed 3 weeks ago": a status and how long it has been so. */
+export function statusFor(availability: Availability | null | undefined, since: string | null | undefined, now: Date = new Date()): string {
+  if (!availability) return "Status not set";
+  const { label } = AVAILABILITY[availability];
+  const days = daysSince(since, now);
+  if (days === null) return label;
+  if (days === 0) return `${label} since today`;
+  const of = (n: number, unit: string) => `${String(n)} ${unit}${n === 1 ? "" : "s"}`;
+  const long = days < 14 ? of(days, "day") : days < 60 ? of(Math.floor(days / 7), "week") : days < 730 ? of(Math.floor(days / 30.4), "month") : of(Math.floor(days / 365), "year");
+  return availability === "placed" ? `${label} ${long} ago` : `${label} for ${long}`;
+}
+
 /** "since 3 Nov 2026 · 5 days": when a status was set and how long ago (whole days). */
 export function sinceText(iso: string | null | undefined, now: Date = new Date(), short = false): string | null {
-  if (!iso) return null;
+  const days = daysSince(iso, now);
+  if (!iso || days === null) return null;
   const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return null;
-  // Calendar days between the dates (here, in local time), as the date shown.
-  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.max(0, Math.round((day(now) - day(at)) / 86_400_000));
   // short (in lists): the year only when it is not this year
   const date = at.toLocaleDateString("en-GB", short && at.getFullYear() === now.getFullYear()
     ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });

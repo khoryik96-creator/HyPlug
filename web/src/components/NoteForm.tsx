@@ -29,7 +29,13 @@ type Subject = Schemas["NoteSubjectType"];
  * owner found it not needed): a note is a note, a recorded one a call, and the
  * calls with their sections are written on their own pages.
  */
-export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean }) {
+export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak, compact = false, onDraft }: {
+  subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean;
+  /** One line that grows once used, beside a CV: no call is recorded there. */
+  compact?: boolean;
+  /** Whether it holds words not saved yet, each time that changes. */
+  onDraft?: (typed: boolean) => void;
+}) {
   const queryClient = useQueryClient();
   // A call's words came into the note (Record call, or the companion's shortcut): it is kept as a call. Not the
   // press itself: a recording refused or that heard nothing leaves a note a note (it would count as a call).
@@ -59,7 +65,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
     spoken.tidy(latest.current, callFrom.current, latest.current.length);
   }, {
     // The companion's shortcut records a call here too, as Record call.
-    offered: canSpeak && !spoken.tidying && canRecordCall(),
+    offered: canSpeak && !compact && !spoken.tidying && canRecordCall(),
     before: () => {
       callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true);
     },
@@ -95,9 +101,13 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   // A second press before the button is drawn off adds nothing: one note, one call (1.253.18).
   const adding = useRef(false);
   useEffect(() => { if (!save.isPending) adding.current = false; });
+  const typed = body.trim() !== "";
+  const told = useRef(onDraft);
+  useEffect(() => { told.current = onDraft; });
+  useEffect(() => { told.current?.(typed); }, [typed]);
   const errors = fieldErrors(save.error);
   return (
-    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => {
+    <form className={compact ? `form-grid note-line${typed ? " typed" : ""}` : "form-grid"} aria-label="Add a note" onSubmit={(e) => {
       e.preventDefault();
       if (adding.current || busy || blocked || !(body.trim() || ended.outcome)) return;
       adding.current = true;
@@ -107,8 +117,8 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
         {recording && <RecordingBar state={rec.state} seconds={rec.seconds} left={rec.left} lost={rec.lost} onEnd={rec.end} onStopWaiting={rec.stopWaiting} />}
         <div className="mention-box">
           <Field label="Note" error={errors.body}>
-            <DictationTextarea required={!ended.outcome} rows={recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
-              placeholder={dates.offered ? "Type @ to tag a teammate, /date for a reminder" : "Type @ to tag a teammate"} {...boxProps}
+            <DictationTextarea required={!ended.outcome} rows={recording ? 7 : compact && !typed ? 1 : 3} value={body} onValue={setBody} readOnly={busy}
+              placeholder={compact ? "Write a note" : dates.offered ? "Type @ to tag a teammate, /date for a reminder" : "Type @ to tag a teammate"} {...boxProps}
               dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
           </Field>
           {tags.list}
@@ -131,13 +141,13 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
         {callSays && <p className="warning small" role="alert">{callSays} <button type="button" className="link" onClick={() => { setCallSays(null); }}>OK</button></p>}
       </div>
       <div className="row full note-actions">
-        <button type="submit" disabled={save.isPending || busy || blocked}>Add note</button>
-        {canSensitive && (
+        <button type="submit" disabled={save.isPending || busy || blocked}>{compact ? "Save" : "Add note"}</button>
+        {canSensitive && (!compact || typed) && (
           <label className="row">
             <input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive (only roles that see salaries)
           </label>
         )}
-        {canSpeak && !busy && canRecordCall() && (
+        {canSpeak && !compact && !busy && canRecordCall() && (
           <RecordCallButton starting={rec.state === "starting"} onStart={(withCallSound) => {
             callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(withCallSound);
           }} />

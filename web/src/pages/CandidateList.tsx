@@ -219,7 +219,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       <WithFolders view={folders} tools={<>
         {canMerge && <a className="dupes-link" href="#/candidates/duplicates">Possible duplicates</a>}
         {openAs === "profile" && <ColumnPicker columns={cols.columns} chosen={cols.chosen} onSave={(c) => { cols.save.mutate(c); }} />}
-        <OpenAsSwitch compact value={openAs} onChange={setOpenAs} />
+        <OpenAsSwitch value={openAs} onChange={setOpenAs} />
         {canExport && <ExportButton what="candidates" run={(format) => downloadExport("/v1/candidates/export", { format, search: searchBody() })} />}
       </>}>
       <div className="list-meta">

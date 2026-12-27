@@ -13,7 +13,7 @@ import { type Contact, justQueued, lastContact } from "./whereNowRules";
 const QUEUED_LOOK_AGAIN = 3000; // ms
 
 /** The last contact with them, from the notes and emails the viewer may read; null when none. */
-export function useLastContact(c: Candidate, permissions: Permission[]): Contact | null {
+export function useLastContact(c: { id: string; email?: string | null; altEmail?: string | null }, permissions: Permission[]): Contact | null {
   const notes = useQuery({
     queryKey: notesKey("candidate", c.id),
     queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType: "candidate", subjectId: c.id } } })),

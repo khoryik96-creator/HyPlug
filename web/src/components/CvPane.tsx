@@ -109,7 +109,8 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
   );
 }
 
-function Original({ doc }: { doc: Document }) {
+/** The file itself, as the browser shows it: a PDF (or a Word file's PDF copy), or a picture. */
+export function Original({ doc }: { doc: Document }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const { id, contentType } = doc;
@@ -141,19 +142,62 @@ function Original({ doc }: { doc: Document }) {
 }
 
 /** A Word file (.docx or .doc), such as every formatted CV. */
-const isWord = (doc: Document) => /wordprocessingml|msword/.test(doc.contentType);
+export const isWord = (doc: Document) => /wordprocessingml|msword/.test(doc.contentType);
 
 /** A picture of a CV (read with OCR): shown as it is. */
-const isImage = (doc: Document | undefined) => Boolean(doc?.contentType.startsWith("image/"));
+export const isImage = (doc: Document | undefined) => Boolean(doc?.contentType.startsWith("image/"));
 /** A picture browsers cannot draw (HEIC, TIFF): offered to download instead. */
 const undrawn = (contentType: string) => contentType.startsWith("image/") && !browserShows(contentType);
 
-/** The CV's text with the search's words marked: how many places, each word to jump to. */
-function Marked({ doc, boolean, onClear }: { doc: Document; boolean: string; onClear: () => void }) {
-  const hl = useQuery({
-    queryKey: ["document-highlights", doc.id, boolean],
-    queryFn: async () => unwrap(await api.GET("/v1/documents/{documentId}/highlights", { params: { path: { documentId: doc.id }, query: { boolean } } })),
+/** What was found of a search's words in a CV: each word to go to its next place, the next place of any, and no more marking. */
+export function MarkingBar({ says, words, order, at, onGo, onStop, children }: {
+  /** How many places there are, and of what. */
+  says: ReactNode;
+  words: readonly { key: string; shown: string; count: number }[];
+  /** The word at each place, in reading order. */
+  order: readonly string[];
+  /** The place last gone to (-1: none yet). */
+  at: number;
+  onGo: (place: number) => void;
+  onStop: () => void;
+  children?: ReactNode;
+}) {
+  // A word's next place after the one shown (round to its first).
+  const jump = (word: string) => {
+    const places = order.flatMap((w, i) => (w === word ? [i] : []));
+    onGo(places.find((i) => i > at) ?? places[0] ?? -1);
+  };
+  return (
+    <div className="marking" role="status">
+      <span>{says}</span>
+      {words.map((w) => (
+        <button key={w.key} type="button" className="kw" title={`Go to the next "${w.shown}"`} onClick={() => { jump(w.key); }}>
+          {w.shown} <i>{String(w.count)}</i>
+        </button>
+      ))}
+      {children}
+      {order.length > 0 && (
+        <button type="button" className="link" onClick={() => { onGo((at + 1) % order.length); }}>
+          {at < 0 ? "Go to the first" : `Next place (${String(at + 1)} of ${String(order.length)})`}
+        </button>
+      )}
+      <button type="button" className="link" onClick={onStop}>Stop marking</button>
+    </div>
+  );
+}
+
+/** Where a CV has the words of a boolean search: its text in parts, those found marked. */
+export function useHighlights(documentId: string | undefined, boolean: string) {
+  return useQuery({
+    queryKey: ["document-highlights", documentId, boolean],
+    enabled: Boolean(documentId) && boolean !== "",
+    queryFn: async () => unwrap(await api.GET("/v1/documents/{documentId}/highlights", { params: { path: { documentId: documentId ?? "" }, query: { boolean } } })),
   });
+}
+
+/** The CV's text with the search's words marked: how many places, each word to jump to. */
+export function Marked({ doc, boolean, onClear }: { doc: Document; boolean: string; onClear: () => void }) {
+  const hl = useHighlights(doc.id, boolean);
   const marks = useRef<HTMLElement[]>([]);
   const [at, setAt] = useState(-1); // the place last jumped to
   const parts = hl.data?.parts ?? [];
@@ -164,30 +208,12 @@ function Marked({ doc, boolean, onClear }: { doc: Document; boolean: string; onC
     setAt(i);
     if (typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "center" });
   };
-  // A word's next place after the one shown (round to its first).
-  const jump = (word: string) => {
-    const places = found.order.flatMap((w, i) => (w === word ? [i] : []));
-    go(places.find((i) => i > at) ?? places[0] ?? -1);
-  };
   return (
     <>
-      <div className="marking" role="status">
-        <span>
-          {hl.data ? (hl.data.matches === 0 ? "None of the words of" : `${String(hl.data.matches)} place${hl.data.matches === 1 ? "" : "s"} for`) : "Marking"}
-          {" "}<code>{boolean}</code>
-        </span>
-        {found.words.map((w) => (
-          <button key={w.key} type="button" className="kw" title={`Go to the next "${w.shown}"`} onClick={() => { jump(w.key); }}>
-            {w.shown} <i>{String(w.count)}</i>
-          </button>
-        ))}
-        {found.order.length > 0 && (
-          <button type="button" className="link" onClick={() => { go((at + 1) % found.order.length); }}>
-            {at < 0 ? "Go to the first" : `Next place (${String(at + 1)} of ${String(found.order.length)})`}
-          </button>
-        )}
-        <button type="button" className="link" onClick={onClear}>Stop marking</button>
-      </div>
+      <MarkingBar words={found.words} order={found.order} at={at} onGo={go} onStop={onClear} says={<>
+        {hl.data ? (hl.data.matches === 0 ? "None of the words of" : `${String(hl.data.matches)} place${hl.data.matches === 1 ? "" : "s"} for`) : "Marking"}
+        {" "}<code>{boolean}</code>
+      </>} />
       <ErrorMessage error={hl.error} />
       <pre className="extracted">
         {hl.data ? parts.map((p, i) => {
