@@ -163,11 +163,16 @@ ORDER BY found_at DESC, candidate_id;
 UPDATE match_alert SET again_at = now()
 WHERE job_id = @job_id AND candidate_id = ANY(@candidate_ids::text[]) AND baseline AND again_at IS NULL;
 
--- Who was marked worth a call again for these jobs, newest first (since then; none: ever).
+-- Who was marked worth a call again for these jobs since then, newest first.
 -- name: CallAgainMarked :many
 SELECT job_id, candidate_id, again_at::timestamptz AS again_at FROM match_alert
-WHERE job_id = ANY(@job_ids::text[]) AND again_at >= coalesce(sqlc.narg(since)::timestamptz, '-infinity')
+WHERE job_id = ANY(@job_ids::text[]) AND again_at >= @since::timestamptz
 ORDER BY again_at DESC, candidate_id;
+
+-- Whom a job's owner was ever told of: as worth a call again, and when, or as a new possible candidate (again_at null).
+-- name: ToldOfForJob :many
+SELECT candidate_id, again_at FROM match_alert
+WHERE job_id = @job_id AND (again_at IS NOT NULL OR NOT baseline);
 
 -- The jobs the hourly check noted a candidate for (1.225.0), newest first.
 -- name: MatchAlertJobsOf :many

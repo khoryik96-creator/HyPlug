@@ -81,6 +81,7 @@ export function PossibleRow({ s, showLevel, inAgain = false, canAdd, canMark, bu
           <a href={`#/candidates/${s.candidateId}`} className="pc-name">{s.candidateName}</a>
           {meta && <span className="pc-meta">{meta}</span>}
         </div>
+        {s.again && <p className="pc-again">{!inAgain && <><span className="pc-again-tag why-strength strong">Worth a call again</span> </>}{callAgainWords(s.again)}</p>}
         {s.scope ? (
           <ul className="pc-points">
             {s.scope.line && <li className="pc-line">{s.scope.line}</li>}
@@ -102,7 +103,6 @@ export function PossibleRow({ s, showLevel, inAgain = false, canAdd, canMark, bu
             {s.snippet && !s.why?.passage && <p className="suggestion-snippet"><Highlighted text={tidySnippet(s.snippet)} /></p>}
           </>
         )}
-        {s.again && <p className="pc-again">{!inAgain && <><span className="pc-again-tag">Worth a call again</span> </>}{callAgainWords(s.again)}</p>}
         {t && (
           <span className="pc-turned-down">
             Rejected by this client for {t.jobTitle} · {monthYear(t.at)}{t.note && <> (“{t.note}”)</>}

@@ -71,6 +71,6 @@
 .pc-unfit > .pc-list { max-height: none; }
 /* Worth a call again (1.278.0): a line saying since when they are where they are, and when anybody was last in touch. */
 .pc-again { margin: 0; font-size: 0.82rem; color: var(--muted); }
-.pc-again-tag { display: inline-block; font-size: 0.78rem; font-weight: 600; background: #dcf5e5; color: #11603c; border-radius: 6px; padding: 0.1rem 0.5rem; margin-right: 0.2rem; }
+.pc-again-tag { display: inline-block; margin-right: 0.3rem; } /* looks as the match's own tag (why-strength) */
 .pc-fold { scroll-margin-top: 7.5rem; } /* clear the top bar and open-records strip when Today opens it */
 @media (max-width: 760px) { .pc-fold { scroll-margin-top: 11rem; } }

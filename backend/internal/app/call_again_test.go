@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -78,14 +79,20 @@ func (d callAgainDesk) placedFromJobAdder(personID, company, status string) {
 		d.tenant.ID, d.job.Id, personID, company, status, d.tenant.Users[api.RoleOwner].ID)
 }
 
-// read has the meaning model read everyone, and the job.
+// readPeople has the meaning model read everyone not read yet.
+func (d callAgainDesk) readPeople() {
+	d.t.Helper()
+	d.exec(`UPDATE meaning_sweep SET due_at = now() - interval '1 day' WHERE tenant_id = $1`, d.tenant.ID) // now, not in an hour
+	d.request(http.MethodGet, "/v1/meaning/status", d.token, nil)
+	readByMeaning(d.t, d.testApp, aiConnFor(d.t), d.tenant.ID)
+}
+
+// read has it read everyone, and the job.
 func (d callAgainDesk) read(understood string) {
 	d.t.Helper()
-	aiConn := aiConnFor(d.t)
-	d.request(http.MethodGet, "/v1/meaning/status", d.token, nil)
-	readByMeaning(d.t, d.testApp, aiConn, d.tenant.ID)
+	d.readPeople()
 	suggestionsFor(d.t, d.testApp, d.token, d.job.Id)
-	_, ok := readSearch(d.t, d.testApp, aiConn, d.tenant.ID, api.MeaningUnderstood{Role: str(understood), Family: str("recruitment")})
+	_, ok := readSearch(d.t, d.testApp, aiConnFor(d.t), d.tenant.ID, api.MeaningUnderstood{Role: str(understood), Family: str("recruitment")})
 	require.True(d.t, ok)
 }
 
@@ -235,6 +242,46 @@ func TestPeopleWorthACallAgainAreFoundBeyondTheListShown(t *testing.T) {
 	d.addToJob(d.token, d.job.Id, hana.Id)
 	assert.Nil(t, suggestionsFor(t, d.testApp, d.token, d.job.Id).CallAgain)
 	assert.Empty(t, d.rows(d.token))
+}
+
+// Whoever the owner was told of as a new possible candidate takes nobody's
+// place among those worth a call again: while a big JobAdder import runs,
+// better matches push the first ones off the list, and all of those were
+// told of already.
+func TestPeopleToldOfAsNewLeaveRoomForThoseWorthACallAgain(t *testing.T) {
+	t.Parallel()
+	d := newCallAgainDesk(t, "Recruitment Manager")
+	d.createCandidate(d.token, map[string]any{"firstName": "Example", "currentTitle": "Accountant"})
+	d.read("recruitment manager")
+	d.watch() // the job's first check
+	for i := range 11 {
+		d.archived(d.someone("Lead"+strconv.Itoa(i), "Example", "Recruitment Lead", "Northwind Trading", "2020"), "0 minutes", true)
+	}
+	d.readPeople()
+	d.watch()
+	matches := func() []string {
+		var out []string
+		for _, it := range d.today(d.token, "").Items {
+			if it.Kind == api.TodayKindPossibleMatch {
+				out = append(out, it.Title[0].Text)
+			}
+		}
+		return out
+	}
+	assert.Equal(t, []string{"11 possible candidates"}, matches(), "brought in after the job's first check")
+	assert.Empty(t, d.rows(d.token), "told of already")
+
+	for range 21 { // better ones come in, and one who was there all along is worth a call by now
+		d.createCandidate(d.token, map[string]any{"firstName": "Better", "currentTitle": "Recruitment Manager"})
+	}
+	d.someone("Hana", "Lee", "Recruitment Lead", "Contoh Berhad", "2020")
+	d.readPeople()
+	d.watch()
+	rows := d.rows(d.token)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "Hana Lee", rows[0].Why)
+	require.NotNil(t, suggestionsFor(t, d.testApp, d.token, d.job.Id).CallAgain)
+	assert.Len(t, *suggestionsFor(t, d.testApp, d.token, d.job.Id).CallAgain, 10, "the job's page shows them with the others")
 }
 
 // Bola reads who is worth a call again for the job asked about: since when

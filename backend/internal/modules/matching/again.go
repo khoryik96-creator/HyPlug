@@ -73,23 +73,33 @@ func longInRole(since string, now time.Time) bool {
 	return !begun.AddDate(sameRoleYears, 0, 0).After(now)
 }
 
+// toldOf is whom a job's owner was ever told of, each once: as worth a call
+// again, and when, or as a new possible candidate (nil).
+type toldOf map[string]*time.Time
+
+// lately reports someone told of in the last days as worth a call again:
+// still on the owner's Today list.
+func (t toldOf) lately(id string, now time.Time) bool {
+	at := t[id]
+	return at != nil && at.After(now.Add(-againFor))
+}
+
 // callAgain marks those of a job's possible candidates who are worth a call
 // again, and finds more of them further down its best matches (exclude: on
 // the job or not for it): those the job's owner was just told of first, so
-// that everyone Today names is there, then the best. told is who the owner
-// was ever told of, and when. The hourly check (anew) finds only those not
-// told of before.
+// that everyone Today names is there, then the best. The hourly check (anew)
+// finds only those not told of before.
 func (s *Service) callAgain(ctx context.Context, tx pgx.Tx, p authz.Principal, j Job, exclude []string, list rankedList, items []Suggestion, anew bool) (
-	more []Suggestion, told map[string]time.Time, err error,
+	more []Suggestion, told toldOf, err error,
 ) {
 	if s.deps.Past == nil || !mayReadPast(p) {
 		return nil, nil, nil
 	}
-	rows, err := store.New(tx).CallAgainMarked(ctx, store.CallAgainMarkedParams{JobIds: []string{j.ID}})
+	rows, err := store.New(tx).ToldOfForJob(ctx, j.ID)
 	if err != nil {
 		return nil, nil, err
 	}
-	told = make(map[string]time.Time, len(rows))
+	told = make(toldOf, len(rows))
 	for _, r := range rows {
 		told[r.CandidateID] = r.AgainAt
 	}
@@ -150,7 +160,7 @@ func mayReadPast(p authz.Principal) bool {
 // further is who else fits a job as well as those alerted about do, beyond
 // the list shown: those just told of first, then the best. Their profiles
 // are added to the list's.
-func (s *Service) further(ctx context.Context, tx pgx.Tx, j Job, exclude []string, list rankedList, items []Suggestion, told map[string]time.Time, anew bool) ([]string, error) {
+func (s *Service) further(ctx context.Context, tx pgx.Tx, j Job, exclude []string, list rankedList, items []Suggestion, told toldOf, anew bool) ([]string, error) {
 	skip := make(map[string]bool, len(exclude)+len(items))
 	for _, id := range exclude {
 		skip[id] = true
@@ -158,7 +168,7 @@ func (s *Service) further(ctx context.Context, tx pgx.Tx, j Job, exclude []strin
 	for _, it := range items {
 		skip[it.CandidateID] = true
 	}
-	lately := s.now().Add(-againFor)
+	now := s.now()
 	var first, best []string
 	for _, id := range list.ids {
 		why, ok := list.why[id]
@@ -166,10 +176,10 @@ func (s *Service) further(ctx context.Context, tx pgx.Tx, j Job, exclude []strin
 			continue
 		}
 		skip[id] = true
-		at, known := told[id]
+		_, known := told[id]
 		switch {
 		case anew && known: // the owner knows
-		case known && at.After(lately):
+		case told.lately(id, now):
 			first = append(first, id)
 		case len(best) < againReach && goodFit(why.Why):
 			best = append(best, id)
@@ -216,9 +226,9 @@ func (s *Service) noteCallAgain(ctx context.Context, tx pgx.Tx, jobID string, kn
 	for _, id := range known {
 		was[id] = true
 	}
-	room, lately := againShown, s.now().Add(-againFor)
-	for _, at := range possible.told {
-		if at.After(lately) {
+	room, now := againShown, s.now()
+	for id := range possible.told {
+		if possible.told.lately(id, now) {
 			room--
 		}
 	}
@@ -255,8 +265,7 @@ func (s *Service) callAgainFor(ctx context.Context, tx pgx.Tx, p authz.Principal
 	if s.deps.Past == nil || !mayReadPast(p) || len(jobIDs) == 0 {
 		return nil, nil
 	}
-	since := s.now().Add(-againFor)
-	rows, err := store.New(tx).CallAgainMarked(ctx, store.CallAgainMarkedParams{JobIds: jobIDs, Since: &since})
+	rows, err := store.New(tx).CallAgainMarked(ctx, store.CallAgainMarkedParams{JobIds: jobIDs, Since: s.now().Add(-againFor)})
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}

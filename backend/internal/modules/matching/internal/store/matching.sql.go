@@ -96,13 +96,13 @@ func (q *Queries) AutoPairsToday(ctx context.Context) (int32, error) {
 
 const callAgainMarked = `-- name: CallAgainMarked :many
 SELECT job_id, candidate_id, again_at::timestamptz AS again_at FROM match_alert
-WHERE job_id = ANY($1::text[]) AND again_at >= coalesce($2::timestamptz, '-infinity')
+WHERE job_id = ANY($1::text[]) AND again_at >= $2::timestamptz
 ORDER BY again_at DESC, candidate_id
 `
 
 type CallAgainMarkedParams struct {
 	JobIds []string
-	Since  *time.Time
+	Since  time.Time
 }
 
 type CallAgainMarkedRow struct {
@@ -111,7 +111,7 @@ type CallAgainMarkedRow struct {
 	AgainAt     time.Time
 }
 
-// Who was marked worth a call again for these jobs, newest first (since then; none: ever).
+// Who was marked worth a call again for these jobs since then, newest first.
 func (q *Queries) CallAgainMarked(ctx context.Context, arg CallAgainMarkedParams) ([]CallAgainMarkedRow, error) {
 	rows, err := q.db.Query(ctx, callAgainMarked, arg.JobIds, arg.Since)
 	if err != nil {
@@ -1512,6 +1512,37 @@ func (q *Queries) TalentSearchRounds(ctx context.Context, firstID *string) ([]Ta
 			&i.JobHash,
 			&i.KeyRequirements,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const toldOfForJob = `-- name: ToldOfForJob :many
+SELECT candidate_id, again_at FROM match_alert
+WHERE job_id = $1 AND (again_at IS NOT NULL OR NOT baseline)
+`
+
+type ToldOfForJobRow struct {
+	CandidateID string
+	AgainAt     *time.Time
+}
+
+// Whom a job's owner was ever told of: as worth a call again, and when, or as a new possible candidate (again_at null).
+func (q *Queries) ToldOfForJob(ctx context.Context, jobID string) ([]ToldOfForJobRow, error) {
+	rows, err := q.db.Query(ctx, toldOfForJob, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ToldOfForJobRow
+	for rows.Next() {
+		var i ToldOfForJobRow
+		if err := rows.Scan(&i.CandidateID, &i.AgainAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

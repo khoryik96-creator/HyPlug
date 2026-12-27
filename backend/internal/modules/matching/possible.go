@@ -58,9 +58,9 @@ type Possible struct {
 	Dismissed []Dismissed
 	Scope     ScopeProgress
 	Learning  Learning
-	Key       []string             // the job's key requirements, as the AI listed them, when people are compared with them
-	Again     []Suggestion         // beyond Items: more who fit and are worth a call again (again.go)
-	told      map[string]time.Time // who the job's owner was told of as worth a call again, ever, and when
+	Key       []string     // the job's key requirements, as the AI listed them, when people are compared with them
+	Again     []Suggestion // beyond Items: more who fit and are worth a call again (again.go)
+	told      toldOf       // whom the job's owner was told of before
 }
 
 // scopeState is a job's AI scope check so far: each candidate's reading,
@@ -239,13 +239,12 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 		} else if no {
 			continue
 		}
-		sug := list.suggestion(j, id, nil)
-		if isChecked {
-			sug = list.suggestion(j, id, &r)
-		} else {
+		read := &r
+		if !isChecked {
+			read = nil
 			unchecked++
 		}
-		out = append(out, sug)
+		out = append(out, list.suggestion(j, id, read))
 	}
 	ids := make([]string, len(out))
 	for i, o := range out {
