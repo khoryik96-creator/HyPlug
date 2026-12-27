@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Candidates page with the CV beside the list (then Contacts and Companies)
+- Who: Claude (account A), "relaxed-hopper"
+- Branch: claude/candidate-cv-view
+- Touches: `web/src/pages/CandidateList.tsx` (split into `web/src/pages/candidates/`), `web/src/components/search/ResumeReader.tsx` and `OpenAs.tsx`, a new CV viewer in `web/src/components/cv/pages/`, `web/package.json` (pdfjs-dist). Later slices: the table look of the three lists, ContactList and CompanyList
+- Started: 2026-12-27    Last update: 2026-12-27
+- State: in progress
+- Next: the owner approved the design (list left, CV in the middle, Details / Notes / Activity on the right, "Their CV | Formatted" above the CV); build it, screenshots, code review, merge once green
+
 ### JobAdder fields fill in the HyPlug profile, then the applications import
 - Who: Claude (account A), "JobAdder migration"
 - Branch: claude/jobadder-fields
