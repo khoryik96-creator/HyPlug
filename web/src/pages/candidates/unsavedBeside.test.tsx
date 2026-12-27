@@ -34,6 +34,8 @@ describe("what is typed beside a CV and not saved", () => {
     openCvs({ permissions: [...may] });
     await change("Older note, and free on Tuesday");
     const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" }); // nobody before the first: not asked
+    expect(ask).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
     fireEvent.click(inList("Mei Tan"));

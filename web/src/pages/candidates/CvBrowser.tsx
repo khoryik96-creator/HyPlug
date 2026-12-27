@@ -74,7 +74,7 @@ export function CvBrowser({ search, permissions, canAddToJob, head, chosenBar, a
   useEffect(() => { if (id && read) onSeen(id); }, [id, read, onSeen]);
   useEffect(() => { if (id) follow(people.current, id); }, [id]);
   const step = (by: 1 | -1) => {
-    if (!mayClose(card.current)) return;
+    if ((by === 1 ? person.ends : person.at <= 0) || !mayClose(card.current)) return; // nowhere to go: nothing to ask
     if (by === 1) person.next(); else person.previous();
   };
   useCvKeys(shown && !pageHidden, step);
