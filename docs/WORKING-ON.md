@@ -20,11 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Recorded calls, step 2: many calls at the same moment
-- Who: Claude (account B), "HyPlug updates"
-- Branch: claude/calls-many-at-once
-- Touches: ai/src/hiringplug_ai (worker.py, dictation, a new speech program), a migration for the job queue, jobqueue and heartbeat in backend/internal/platform, Settings > System's server checks, deploy/ (compose files, update-server.sh)
-- Started: 2026-12-28    Last update: 2026-12-28
-- State: in progress
-- Next: the reader of recorded calls in a container of its own, several pieces at a time; nothing changes on the screens but one more line in Settings > System
-
