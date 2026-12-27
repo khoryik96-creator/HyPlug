@@ -55,8 +55,9 @@ type Detail struct {
 	FilesRestricted        bool
 	Applications           []store.JobadderPersonApplicationsRow
 	ApplicationsRestricted bool
-	InHyPlug               *Match  // who they already are in HyPlug (nil once brought in, or no one)
-	Alike                  []Alike // their other JobAdder records
+	LiveJobs, OnJobs       map[string]bool // of their applications' HyPlug jobs: those still live, and those they are on now
+	InHyPlug               *Match          // who they already are in HyPlug (nil once brought in, or no one)
+	Alike                  []Alike         // their other JobAdder records
 }
 
 // Get is an archive person's page: their fields as extracted, their pay
@@ -116,8 +117,7 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Detail
 			}
 		}
 		if !d.ApplicationsRestricted {
-			d.Applications, err = q.JobadderPersonApplications(ctx, row.JobadderID)
-			return err
+			return s.applicationsOf(ctx, tx, q, row.JobadderID, row.CandidateID, &d)
 		}
 		return nil
 	})

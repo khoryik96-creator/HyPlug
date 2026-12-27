@@ -144,6 +144,9 @@ func printJobAdderPut(w io.Writer, a jobadder.ApplicationCounts) {
 	if a.Held > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d in HyPlug that moved on in JobAdder (held: a run after the release brings that)\n", a.Held)
 	}
+	if a.InBin > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d in HyPlug's Bin that moved on in JobAdder (once restored, the next import brings that)\n", a.InBin)
+	}
 	if a.Failed > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d people could not be put on theirs (the next import tries again)\n", a.Failed)
 	}

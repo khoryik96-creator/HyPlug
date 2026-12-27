@@ -7512,8 +7512,8 @@ class JobadderApplication(BaseModel):
     source: Annotated[str | None, Field(description="Where it came from, as written.")]
     addedAt: Annotated[AwareDatetime | None, Field(...)]
     updatedAt: Annotated[AwareDatetime | None, Field(description="Last changed in JobAdder.")]
-    jobId: Annotated[str | None, Field(description="The job in HyPlug, once it is live.")]
-    onJob: Annotated[bool, Field(description="They were put on that job in HyPlug (or were on it already).")]
+    jobId: Annotated[str | None, Field(description="The job in HyPlug, while it is live there.")]
+    onJob: Annotated[bool, Field(description="They are on that job in HyPlug now.")]
 
 
 class JobadderPerson(BaseModel):

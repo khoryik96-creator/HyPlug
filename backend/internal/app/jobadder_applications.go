@@ -21,8 +21,17 @@ func (j jobadderApplications) Put(ctx context.Context, tx pgx.Tx, in jobadder.Ap
 	return j.p.ImportApplication(ctx, tx, importedApplication(in), from)
 }
 
-func (j jobadderApplications) Move(ctx context.Context, tx pgx.Tx, id string, in jobadder.ApplicationIn) (bool, error) {
+func (j jobadderApplications) Move(ctx context.Context, tx pgx.Tx, id string, in jobadder.ApplicationIn) (moved, binned bool, err error) {
 	return j.p.MoveImported(ctx, tx, id, importedApplication(in))
+}
+
+func (j jobadderApplications) JobsOf(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
+	on, err := j.p.ApplicationsOf(ctx, tx, []string{candidateID}, nil)
+	out := make([]string, len(on))
+	for i, l := range on {
+		out[i] = l.JobID
+	}
+	return out, err
 }
 
 func importedApplication(in jobadder.ApplicationIn) pipeline.ImportedApplication {

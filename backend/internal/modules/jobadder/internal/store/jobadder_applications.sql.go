@@ -21,6 +21,42 @@ func (q *Queries) DeleteJobadderApplicationsOf(ctx context.Context, personIds []
 	return err
 }
 
+const jobadderApplicationsOn = `-- name: JobadderApplicationsOn :many
+SELECT r.id, coalesce(p.candidate_id, '')::text AS candidate_id, coalesce(j.target_id, '')::text AS job_id
+FROM jobadder_record r
+LEFT JOIN jobadder_person p ON p.jobadder_id = r.person_ref
+LEFT JOIN jobadder_record j ON j.entity = 'jobs' AND j.jobadder_id = r.job_ref
+WHERE r.entity = 'applications' AND r.id = ANY($1::text[])
+`
+
+type JobadderApplicationsOnRow struct {
+	ID          string
+	CandidateID string
+	JobID       string
+}
+
+// Whose some kept applications are in HyPlug, and on which job, as they are
+// now (”: none).
+func (q *Queries) JobadderApplicationsOn(ctx context.Context, ids []string) ([]JobadderApplicationsOnRow, error) {
+	rows, err := q.db.Query(ctx, jobadderApplicationsOn, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderApplicationsOnRow
+	for rows.Next() {
+		var i JobadderApplicationsOnRow
+		if err := rows.Scan(&i.ID, &i.CandidateID, &i.JobID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderApplicationsToPut = `-- name: JobadderApplicationsToPut :many
 SELECT r.id, coalesce(r.edited_record, r.record) AS record, j.target_id::text AS job_id
 FROM jobadder_person p

@@ -391,7 +391,7 @@ func countsSummary(c ImportCounts) map[string]any {
 			"noJob": c.Invoices.NoJob, "inBin": c.Invoices.InBin, "held": c.Invoices.Held},
 		"applications": map[string]int{"added": c.Applications.Added, "updated": c.Applications.Updated, "unchanged": c.Applications.Unchanged,
 			"noPerson": c.Applications.NoPerson, "noJob": c.Applications.NoJob, "put": c.Applications.Put, "moved": c.Applications.Moved,
-			"held": c.Applications.Held, "failed": c.Applications.Failed},
+			"held": c.Applications.Held, "inBin": c.Applications.InBin, "failed": c.Applications.Failed},
 	}
 }
 

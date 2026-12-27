@@ -15613,9 +15613,9 @@ export interface components {
              * @description Last changed in JobAdder.
              */
             updatedAt: string | null;
-            /** @description The job in HyPlug, once it is live. */
+            /** @description The job in HyPlug, while it is live there. */
             jobId: string | null;
-            /** @description They were put on that job in HyPlug (or were on it already). */
+            /** @description They are on that job in HyPlug now. */
             onJob: boolean;
         };
         JobadderPerson: {

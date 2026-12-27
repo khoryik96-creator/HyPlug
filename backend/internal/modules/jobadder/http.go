@@ -100,9 +100,13 @@ func (h *HTTP) GetJobadderPerson(ctx context.Context, req api.GetJobadderPersonR
 	}
 	for i, r := range d.Applications {
 		a := ReadApplication([]byte(r.Record))
+		job := r.JobID
+		if job != nil && !d.LiveJobs[*job] {
+			job = nil
+		}
 		out.Applications[i] = api.JobadderApplication{Id: r.ID, JobadderId: r.JobadderID, JobTitle: orNull(a.JobTitle), Company: orNull(a.Company),
 			JobReference: orNull(a.JobReference), Status: orNull(a.Status), Source: orNull(a.Source), AddedAt: orNull(a.AddedAt),
-			UpdatedAt: orNull(a.UpdatedAt), JobId: orNull(r.JobID), OnJob: r.TargetID != nil}
+			UpdatedAt: orNull(a.UpdatedAt), JobId: orNull(job), OnJob: job != nil && d.OnJobs[*job]}
 	}
 	return api.GetJobadderPerson200JSONResponse(out), nil
 }

@@ -88,8 +88,28 @@ func (m *Module) ImportApplication(ctx context.Context, tx pgx.Tx, in ImportedAp
 // MoveImported moves an application on as JobAdder has it now, in the
 // importer's transaction, and says whether it did: never one someone in
 // HyPlug moved, took off the job, or put an interview, an offer, a
-// placement or a client link on, nor to where it stood there before.
-func (m *Module) MoveImported(ctx context.Context, tx pgx.Tx, id string, in ImportedApplication) (bool, error) {
+// placement or a client link on, nor to where it stood there before. Dropped
+// as its candidate was merged into another on that job, it is that one's
+// place there (in's candidate and job). One in the Bin is left as it is
+// (binned), for once it is restored.
+func (m *Module) MoveImported(ctx context.Context, tx pgx.Tx, id string, in ImportedApplication) (moved, binned bool, err error) {
+	q := store.New(tx)
+	err = withBinned(ctx, q, func() error {
+		row, err := q.ImportedApplicationNow(ctx, store.ImportedApplicationNowParams{ID: id, JobOrderID: in.JobID, CandidateID: in.CandidateID})
+		if database.IsNoRows(err) {
+			return nil
+		}
+		id, binned = row.ID, row.Binned
+		return err
+	})
+	if err != nil || binned {
+		return false, binned, err
+	}
+	moved, err = m.moveImported(ctx, tx, id, in)
+	return moved, false, err
+}
+
+func (m *Module) moveImported(ctx context.Context, tx pgx.Tx, id string, in ImportedApplication) (bool, error) {
 	q := store.New(tx)
 	row, err := q.LockApplication(ctx, id)
 	if database.IsNoRows(err) || (err == nil && (row.AsInJobadder == nil || !in.StageAt.After(row.StageChangedAt))) {

@@ -347,7 +347,10 @@ words (**Jobs they were on**, `pipeline:read`).
   recruiter added has none.
 - **As in JobAdder, until someone here moves it** (`application.as_in_jobadder`).
   A later import moves it on as JobAdder has since, unless it has been moved
-  here, or has an interview, an offer, a placement or a client link. Until
+  here, or has an interview, an offer, a placement or a client link. One in
+  HyPlug's Bin just then moves with the next import after it is restored, and
+  of two merged candidates on one job, the place kept moves on as either has
+  there. Until
   then it is history: it is on the board and in the counts per stage, but no
   reminder, Today list or "waiting too long" names it (its days in the stage
   stay plain, never amber or red), a CV read does not

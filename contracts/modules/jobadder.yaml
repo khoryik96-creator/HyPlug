@@ -1225,8 +1225,8 @@ components:
         source: { type: string, nullable: true, description: "Where it came from, as written." }
         addedAt: { type: string, format: date-time, nullable: true }
         updatedAt: { type: string, format: date-time, nullable: true, description: "Last changed in JobAdder." }
-        jobId: { type: string, nullable: true, description: "The job in HyPlug, once it is live." }
-        onJob: { type: boolean, description: "They were put on that job in HyPlug (or were on it already)." }
+        jobId: { type: string, nullable: true, description: "The job in HyPlug, while it is live there." }
+        onJob: { type: boolean, description: "They are on that job in HyPlug now." }
     JobadderPerson:
       type: object
       required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt, fields, record,

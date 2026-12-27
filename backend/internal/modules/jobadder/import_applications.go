@@ -12,6 +12,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
@@ -35,12 +36,15 @@ type ApplicationIn struct {
 // Applications puts a candidate on a job as JobAdder had them (made: false
 // when they are on it already, and left as they are), under the job's steps
 // of those names (JobAdder's own, for a job with none), and moves one on as
-// it has there since, unless someone in HyPlug moved it. In the caller's
+// it has there since, unless someone in HyPlug moved it (binned: it is in the
+// Bin, and left as it is). In the caller's
 // transaction, as the system (the pipeline module). Nothing is queued, sent
 // or scored for them.
 type Applications interface {
 	Put(ctx context.Context, tx pgx.Tx, in ApplicationIn) (id string, made bool, err error)
-	Move(ctx context.Context, tx pgx.Tx, id string, in ApplicationIn) (moved bool, err error)
+	Move(ctx context.Context, tx pgx.Tx, id string, in ApplicationIn) (moved, binned bool, err error)
+	// JobsOf are the jobs a candidate is on now.
+	JobsOf(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error)
 }
 
 // ApplicationCounts is what a run did with applications.
@@ -51,6 +55,7 @@ type ApplicationCounts struct {
 	Put                       int // put on their job in HyPlug, or found there
 	Moved                     int // moved on there, as in JobAdder
 	Held                      int // moved on in JobAdder while records are held: for a run after the release
+	InBin                     int // moved on in JobAdder while in HyPlug's Bin: for a run after they are restored
 	Failed                    int // people whose applications could not be put just now: the next import tries again
 }
 
@@ -86,6 +91,10 @@ func (im *importer) writeApplications(ctx context.Context, tx pgx.Tx, batch []re
 	if err != nil {
 		return err
 	}
+	on, err := applicationsOn(ctx, q, batch)
+	if err != nil {
+		return err
+	}
 	var added, updated, moved []string
 	c := &im.counts.Applications
 	for i, r := range batch {
@@ -105,9 +114,13 @@ func (im *importer) writeApplications(ctx context.Context, tx pgx.Tx, batch []re
 				continue
 			}
 			out.target = r.old.TargetID
-			did, err := im.s.deps.Applications.Move(ctx, tx, *out.target, a.in("", ""))
+			did, binned, err := im.s.deps.Applications.Move(ctx, tx, *out.target, a.in(on[r.old.ID].JobID, on[r.old.ID].CandidateID))
 			if err != nil {
 				return err
+			}
+			if binned { // not kept as it is now: the run after it is restored finds it changed still
+				c.InBin++
+				continue
 			}
 			if did {
 				c.Moved++
@@ -130,6 +143,25 @@ func (im *importer) writeApplications(ctx context.Context, tx pgx.Tx, batch []re
 		}
 	}
 	return im.audited(ctx, tx, "jobadder.applications_imported", map[string][]string{"added": added, "updated": updated, "moved": moved})
+}
+
+// applicationsOn are the HyPlug job and candidate of those kept before.
+func applicationsOn(ctx context.Context, q *store.Queries, batch []rec) (map[string]store.JobadderApplicationsOnRow, error) {
+	ids := []string{}
+	for _, r := range batch {
+		if r.old != nil && r.old.TargetID != nil {
+			ids = append(ids, r.old.ID)
+		}
+	}
+	out := make(map[string]store.JobadderApplicationsOnRow, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := q.JobadderApplicationsOn(ctx, ids)
+	for _, row := range rows {
+		out[row.ID] = row
+	}
+	return out, err
 }
 
 // putApplications puts on their jobs the applications of everyone in HyPlug
@@ -227,4 +259,35 @@ func (s *Service) putApplications(ctx context.Context, tx pgx.Tx, candidateID st
 		return 0, nil
 	}
 	return len(put), s.audit(ctx, tx, "jobadder.applications_put", "candidate", candidateID, map[string]any{"added": made, "thereAlready": found})
+}
+
+// applicationsOf reads an archive person's applications for their page, and
+// which of their jobs are still live, and they still on.
+func (s *Service) applicationsOf(ctx context.Context, tx pgx.Tx, q *store.Queries, jobadderID string, candidateID *string, d *Detail) (err error) {
+	if d.Applications, err = q.JobadderPersonApplications(ctx, jobadderID); err != nil {
+		return err
+	}
+	jobIDs := []string{}
+	for _, r := range d.Applications {
+		if r.JobID != nil {
+			jobIDs = append(jobIDs, *r.JobID)
+		}
+	}
+	if d.LiveJobs, err = s.deps.Jobs.JobsThere(ctx, tx, jobIDs); err != nil {
+		return err
+	}
+	binned, err := s.deps.Bin.InBin(ctx, tx, jobIDs)
+	if err != nil {
+		return err
+	}
+	maps.DeleteFunc(d.LiveJobs, func(id string, _ bool) bool { return binned[id] })
+	d.OnJobs = map[string]bool{}
+	if candidateID == nil {
+		return nil
+	}
+	on, err := s.deps.Applications.JobsOf(ctx, tx, *candidateID)
+	for _, id := range on {
+		d.OnJobs[id] = true
+	}
+	return err
 }

@@ -240,8 +240,8 @@ describe("Settings › JobAdder import", () => {
   });
 
   it("says how many job applications went on their jobs", () => {
-    expect(runSummary(run({ summary: { applications: { added: 5, updated: 2, unchanged: 9, noJob: 3, put: 4, moved: 1, failed: 1 } } }))).toBe(
-      "Job applications: 5 added to the archive, 2 updated there, 4 on their job in HyPlug, 1 moved on, as in JobAdder, 1 person not put on their jobs (the next import tries again)");
+    expect(runSummary(run({ summary: { applications: { added: 5, updated: 2, unchanged: 9, noJob: 3, put: 4, moved: 1, failed: 1, inBin: 2 } } }))).toBe(
+      "Job applications: 5 added to the archive, 2 updated there, 4 on their job in HyPlug, 1 moved on, as in JobAdder, 2 moved on in JobAdder but in HyPlug’s Bin (the import after they are restored brings it), 1 person not put on their jobs (the next import tries again)");
   });
 
   it("tells what an import read that was left out itself from what stays with it", () => {

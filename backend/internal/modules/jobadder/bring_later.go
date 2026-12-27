@@ -64,11 +64,7 @@ func (im *importer) later(ctx context.Context) error {
 // work on the same; one whose own trouble it is (failed) is passed over.
 func (im *importer) forEach(ctx context.Context, ids []string, what string, give func(ctx context.Context, id string) error, failed func()) error {
 	for _, id := range ids {
-		err := give(ctx, id)
-		for try := 1; try < 3 && err != nil && troubleOf(err) == troubleAgain && ctx.Err() == nil; try++ {
-			time.Sleep(time.Duration(try) * 100 * time.Millisecond)
-			err = give(ctx, id)
-		}
+		err := tryAgain(ctx, func() error { return give(ctx, id) })
 		if err == nil {
 			continue
 		}

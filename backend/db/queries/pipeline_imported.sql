@@ -50,3 +50,10 @@ SELECT * FROM stage_template WHERE lower(name) = lower(@name);
 INSERT INTO job_stage_plan (tenant_id, job_order_id, template_id, steps, customized, updated_by)
 VALUES (app_current_tenant(), @job_order_id, sqlc.narg(template_id), @steps, false, app_current_user())
 ON CONFLICT DO NOTHING;
+
+-- An imported application, or its candidate's place on its job once a merge
+-- dropped it for that one; with the Bin's shown (app.show_binned).
+-- name: ImportedApplicationNow :one
+SELECT id, binned FROM application
+WHERE id = @id OR (job_order_id = @job_order_id AND candidate_id = @candidate_id)
+ORDER BY (id = @id) DESC LIMIT 1;

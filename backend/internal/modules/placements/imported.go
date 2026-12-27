@@ -205,14 +205,13 @@ func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []st
 	if len(applicationIDs) == 0 || s.archive == nil {
 		return out, nil
 	}
-	apps, err := s.applications.Briefs(ctx, tx, applicationIDs)
+	apps, err := s.applications.On(ctx, tx, applicationIDs)
 	if err != nil {
 		return nil, err
 	}
-	type place struct{ job, candidate string }
-	of, jobIDs := make(map[place]string, len(apps)), make([]string, 0, len(apps))
+	of, jobIDs := make(map[JobCandidate]string, len(apps)), make([]string, 0, len(apps))
 	for id, a := range apps {
-		of[place{a.JobID, a.CandidateID}] = id
+		of[a] = id
 		jobIDs = append(jobIDs, a.JobID)
 	}
 	rows, err := store.New(tx).ImportedPlacementsStanding(ctx, jobIDs)
@@ -229,7 +228,7 @@ func (s *Service) importedOn(ctx context.Context, tx pgx.Tx, applicationIDs []st
 	}
 	for _, r := range rows {
 		if c := people[*r.JobadderPersonID].CandidateID; c != nil {
-			if id, ok := of[place{*r.JobOrderID, *c}]; ok && out[id].ID == "" {
+			if id, ok := of[JobCandidate{*r.JobOrderID, *c}]; ok && out[id].ID == "" {
 				out[id] = r
 			}
 		}

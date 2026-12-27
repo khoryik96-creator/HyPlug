@@ -110,6 +110,32 @@ func (q *Queries) DateLastStageChange(ctx context.Context, arg DateLastStageChan
 	return err
 }
 
+const importedApplicationNow = `-- name: ImportedApplicationNow :one
+SELECT id, binned FROM application
+WHERE id = $1 OR (job_order_id = $2 AND candidate_id = $3)
+ORDER BY (id = $1) DESC LIMIT 1
+`
+
+type ImportedApplicationNowParams struct {
+	ID          string
+	JobOrderID  string
+	CandidateID string
+}
+
+type ImportedApplicationNowRow struct {
+	ID     string
+	Binned bool
+}
+
+// An imported application, or its candidate's place on its job once a merge
+// dropped it for that one; with the Bin's shown (app.show_binned).
+func (q *Queries) ImportedApplicationNow(ctx context.Context, arg ImportedApplicationNowParams) (ImportedApplicationNowRow, error) {
+	row := q.db.QueryRow(ctx, importedApplicationNow, arg.ID, arg.JobOrderID, arg.CandidateID)
+	var i ImportedApplicationNowRow
+	err := row.Scan(&i.ID, &i.Binned)
+	return i, err
+}
+
 const insertImportedApplication = `-- name: InsertImportedApplication :one
 
 INSERT INTO application (tenant_id, job_order_id, candidate_id, stage, step, category, reason, reason_note, channel, created_by,

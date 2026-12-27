@@ -14,6 +14,7 @@ package jobadder
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -34,7 +35,27 @@ type Outcome struct {
 
 // Bring brings an archive person into HyPlug.
 func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outcome, error) {
-	return s.bring(ctx, p, id, bringing{})
+	return s.bringAgain(ctx, p, id, bringing{})
+}
+
+// bringAgain is bring, tried again when another change at the same moment
+// was in its way (two people brought onto the same new jobs, say).
+func (s *Service) bringAgain(ctx context.Context, p authz.Principal, id string, how bringing) (out Outcome, err error) {
+	err = tryAgain(ctx, func() error {
+		out, err = s.bring(ctx, p, id, how)
+		return err
+	})
+	return out, err
+}
+
+// tryAgain runs do, at most three times while others were at work on the same.
+func tryAgain(ctx context.Context, do func() error) error {
+	err := do()
+	for try := 1; try < 3 && err != nil && troubleOf(err) == troubleAgain && ctx.Err() == nil; try++ {
+		time.Sleep(time.Duration(try) * 100 * time.Millisecond)
+		err = do()
+	}
+	return err
 }
 
 // bringing is how someone is brought in when one press brings in many: done

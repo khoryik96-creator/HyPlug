@@ -228,11 +228,11 @@ func (sl *bringSlice) roomLeft(ctx context.Context) error {
 // one brings the next person in, or keeps why not. again: they failed
 // before, and are tried once more.
 func (sl *bringSlice) one(ctx context.Context, n store.NextJobadderToBringRow, again bool) error {
-	left, err := sl.bring(ctx, n, again)
-	for try := 1; try < 3 && err != nil && troubleOf(err) == troubleAgain && ctx.Err() == nil; try++ {
-		time.Sleep(time.Duration(try) * 100 * time.Millisecond)
+	left := false
+	err := tryAgain(ctx, func() (err error) {
 		left, err = sl.bring(ctx, n, again)
-	}
+		return err
+	})
 	switch {
 	case err == nil && left:
 		return errRunLeft

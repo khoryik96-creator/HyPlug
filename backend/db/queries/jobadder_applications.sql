@@ -37,3 +37,12 @@ ORDER BY r.list_date DESC NULLS LAST, r.id DESC;
 -- name: DeleteJobadderApplicationsOf :exec
 DELETE FROM jobadder_record r
 WHERE r.entity = 'applications' AND r.person_ref IN (SELECT p.jobadder_id FROM jobadder_person p WHERE p.id = ANY(@person_ids::text[]));
+
+-- Whose some kept applications are in HyPlug, and on which job, as they are
+-- now ('': none).
+-- name: JobadderApplicationsOn :many
+SELECT r.id, coalesce(p.candidate_id, '')::text AS candidate_id, coalesce(j.target_id, '')::text AS job_id
+FROM jobadder_record r
+LEFT JOIN jobadder_person p ON p.jobadder_id = r.person_ref
+LEFT JOIN jobadder_record j ON j.entity = 'jobs' AND j.jobadder_id = r.job_ref
+WHERE r.entity = 'applications' AND r.id = ANY(@ids::text[]);
