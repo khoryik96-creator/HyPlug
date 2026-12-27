@@ -20,10 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### The three lists' new look (Candidates, Contacts, Companies)
-- Who: Claude (account A), "relaxed-hopper"
-- Branch: claude/list-details
-- Touches: `web/src/pages/CandidateList.tsx`, `web/src/pages/candidates/`, `web/src/pages/ContactList.tsx`, `CompanyList.tsx`, `web/src/components/list/`, `candidateColumns.tsx`, `listColumns.tsx`, `ContactTable.tsx`; the list endpoints of candidates, contacts and companies; a new module for saved views (one migration)
-- Started: 2026-12-27    Last update: 2026-12-27
-- State: in progress
-- Next: merged: part 1 (the CV beside the list, 1.285.0) and part 2a (the table look, 1.287.0). Part 2b (one-press and saved views, 1.288.0, migration 00377) is pull request 276 from claude/list-views and merges once green. Then part 3 on claude/list-details: Contacts and Companies with their details beside the list; code review, fixes, merge once green
