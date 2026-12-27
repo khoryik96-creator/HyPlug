@@ -929,6 +929,55 @@ func (q *Queries) InsertWhatsAppTemplate(ctx context.Context, arg InsertWhatsApp
 	return i, err
 }
 
+const lastEmailedCandidates = `-- name: LastEmailedCandidates :many
+WITH their AS (
+  SELECT unnest($1::text[]) AS candidate_id, unnest($2::text[]) AS address
+), about AS (
+  SELECT t.candidate_id, t.address, e.id FROM their t JOIN email e ON e.candidate_id = t.candidate_id
+  UNION
+  SELECT t.candidate_id, t.address, c.email_id FROM their t JOIN email_candidate c ON c.candidate_id = t.candidate_id
+)
+SELECT a.candidate_id::text AS candidate_id, max(coalesce(e.sent_at, e.created_at))::timestamptz AS at
+FROM about a JOIN email e ON e.id = a.id
+WHERE e.status = 'sent'
+  AND EXISTS (SELECT 1 FROM unnest(e.to_addresses) AS x WHERE lower(btrim(x)) = a.address)
+  AND NOT EXISTS (SELECT 1 FROM unnest(e.bounced_to) AS x WHERE lower(btrim(x)) = a.address)
+GROUP BY a.candidate_id
+`
+
+type LastEmailedCandidatesParams struct {
+	CandidateIds []string
+	Addresses    []string
+}
+
+type LastEmailedCandidatesRow struct {
+	CandidateID string
+	At          time.Time
+}
+
+// When each of these candidates was last sent an email at one of their own addresses, not returned from there (who is
+// worth a call again for a job, 1.278.0): as the candidate page's Last contact counts them. addresses are theirs, one a
+// row beside the candidate's id, lower case.
+func (q *Queries) LastEmailedCandidates(ctx context.Context, arg LastEmailedCandidatesParams) ([]LastEmailedCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, lastEmailedCandidates, arg.CandidateIds, arg.Addresses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastEmailedCandidatesRow
+	for rows.Next() {
+		var i LastEmailedCandidatesRow
+		if err := rows.Scan(&i.CandidateID, &i.At); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBanners = `-- name: ListBanners :many
 SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at, personal FROM email_banner WHERE deleted_at IS NULL AND NOT personal ORDER BY created_at, id LIMIT 100
 `

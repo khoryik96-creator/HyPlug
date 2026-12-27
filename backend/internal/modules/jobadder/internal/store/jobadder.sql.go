@@ -12,6 +12,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const archivePeopleOfCandidates = `-- name: ArchivePeopleOfCandidates :many
+SELECT candidate_id::text AS candidate_id, id, brought_at::timestamptz AS brought_at FROM jobadder_person
+WHERE candidate_id = ANY($1::text[])
+`
+
+type ArchivePeopleOfCandidatesRow struct {
+	CandidateID string
+	ID          string
+	BroughtAt   time.Time
+}
+
+// Who these candidates are in the archive they were brought in from (made or joined; those never: left out), and when they
+// were: someone it made was not met the day they came in (who is worth a call again for a job, 1.278.0).
+func (q *Queries) ArchivePeopleOfCandidates(ctx context.Context, candidateIds []string) ([]ArchivePeopleOfCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, archivePeopleOfCandidates, candidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArchivePeopleOfCandidatesRow
+	for rows.Next() {
+		var i ArchivePeopleOfCandidatesRow
+		if err := rows.Scan(&i.CandidateID, &i.ID, &i.BroughtAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const archiveTenant = `-- name: ArchiveTenant :one
 SELECT app_current_tenant()::text
 `

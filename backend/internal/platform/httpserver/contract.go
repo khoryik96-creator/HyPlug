@@ -15,6 +15,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authn"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
@@ -25,7 +26,8 @@ const (
 	permissionAuthenticated = "authenticated"
 )
 
-// Authenticator turns a bearer token into the caller's principal.
+// Authenticator turns a bearer token into the caller's principal. A sign-in it
+// refuses wraps authn.ErrInvalidToken; any other error says it could not look.
 type Authenticator func(ctx context.Context, bearerToken string) (authz.Principal, error)
 
 // enforceContract runs before every API handler and applies the contract:
@@ -124,14 +126,20 @@ func authenticateRequest(r *http.Request, authenticate Authenticator) (authz.Pri
 		return authz.Principal{}, apperr.New(api.ErrorCodeUNAUTHENTICATED, "Sign in first: send an Authorization: Bearer token.")
 	}
 	p, err := authenticate(r.Context(), strings.TrimSpace(token))
-	if err != nil {
-		if _, ok := apperr.As(err); ok {
-			return authz.Principal{}, err
-		}
+	if err == nil {
+		return p, nil
+	}
+	if _, ok := apperr.As(err); ok {
+		return authz.Principal{}, err
+	}
+	if errors.Is(err, authn.ErrInvalidToken) {
 		logx.From(r.Context()).Info("authentication failed", "reason", err.Error())
 		return authz.Principal{}, apperr.New(api.ErrorCodeUNAUTHENTICATED, "Your sign-in is invalid or has expired. Sign in again.")
 	}
-	return p, nil
+	// Nobody was refused: the database could not say (it restarts). A 401
+	// would sign out everyone whose page asks in those seconds, and end the
+	// call they are recording. WriteError logs the cause.
+	return authz.Principal{}, apperr.New(api.ErrorCodeSERVICEUNAVAILABLE, "HyPlug is busy. Try again in a moment.").WithCause(err)
 }
 
 // requestValidationError turns the validator's errors into VALIDATION_FAILED

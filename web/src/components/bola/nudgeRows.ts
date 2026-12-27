@@ -1,29 +1,32 @@
 // Bola's nudges (1.233.0): what on the recruiter's own Today list needs them
 // now, from HyPlug's records alone (no AI): follow-ups due (their tasks due
-// today or before, and leads' follow-ups due today) and possible candidates
-// for their jobs nobody has looked at yet.
+// today or before, and leads' follow-ups due today), possible candidates for
+// their jobs nobody has looked at yet, and people HyPlug already had who are
+// worth a call again for one (1.278.0).
 import type { TodayItem } from "../today/todayModel";
 
-export type Nudges = { follow: TodayItem[]; matches: TodayItem[] };
+export type Nudges = { follow: TodayItem[]; matches: TodayItem[]; again: TodayItem[] };
 
 /** The Today kinds nudges come from: Bola asks for these alone, so better-ranked rows never push them past the list's 30. */
-export const NUDGE_KINDS = ["task", "lead_follow_up", "possible_match"] as const;
+export const NUDGE_KINDS = ["task", "lead_follow_up", "possible_match", "call_again"] as const;
 
 /** The Today rows Bola nudges about, best first as the list has them (today: the day, year-month-day). */
 export function nudgesOf(items: readonly TodayItem[], today: string): Nudges {
   return {
     follow: items.filter((it) => (it.kind === "task" && it.due !== undefined && it.due <= today) || it.kind === "lead_follow_up"),
     matches: items.filter((it) => it.kind === "possible_match"),
+    again: items.filter((it) => it.kind === "call_again"),
   };
 }
 
 const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
 
-/** "2 follow-ups due · possible candidates for 1 job"; empty with nothing to say. */
-export function nudgeLine({ follow, matches }: Nudges): string {
+/** "2 follow-ups due · possible candidates for 1 job · people worth a call again for 2 jobs"; empty with nothing to say. */
+export function nudgeLine({ follow, matches, again }: Nudges): string {
   return [
     follow.length > 0 ? `${plural(follow.length, "follow-up", "follow-ups")} due` : "",
     matches.length > 0 ? `possible candidates for ${plural(matches.length, "job", "jobs")}` : "",
+    again.length > 0 ? `people worth a call again for ${plural(again.length, "job", "jobs")}` : "",
   ].filter(Boolean).join(" · ");
 }
 
@@ -34,7 +37,7 @@ export function nudgeLine({ follow, matches }: Nudges): string {
 export const nudgeId = (it: TodayItem) => (it.due ? `${it.key}@${it.due}` : it.key);
 
 /** The nudges' ids. */
-export const nudgeKeys = ({ follow, matches }: Nudges) => [...follow, ...matches].map(nudgeId);
+export const nudgeKeys = ({ follow, matches, again }: Nudges) => [...follow, ...matches, ...again].map(nudgeId);
 
 /** The ids of those the recruiter has not seen in Bola yet, in a steady order (not the list's). */
 export const unseenIds = (n: Nudges, seen: readonly string[]) => nudgeKeys(n).filter((k) => !seen.includes(k)).sort();

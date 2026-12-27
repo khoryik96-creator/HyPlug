@@ -57,7 +57,7 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 }
 
 // notesOn are the records' notes that are on the candidate already, each with
-// the notes it is there (none known for one brought in before 1.276.0).
+// the notes it is there (none known for one brought in before 1.280.0).
 func notesOn(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, records []*record) (map[string][]string, error) {
 	on := map[string][]string{}
 	var ids []string

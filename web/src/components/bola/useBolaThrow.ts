@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { type Box, DRAG_FROM, EDGE, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
+import { BALL, type Box, DRAG_FROM, EDGE, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
 import { BOLA_OWN, clearOf, pageRects } from "./bolaClear";
 import { clearSpot, saveSpot, savedSpot } from "./bolaSide";
 
@@ -8,6 +8,7 @@ const win = (): Box => ({ w: window.innerWidth, h: window.innerHeight });
 const barBottom = () => document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 56;
 const calm = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const JUST_DRAGGED_MS = 500; // a double-click this soon after a drag is part of the drag
+const STEP_MS = 8;
 const LOOK_AGAIN_MS = 200; // the page changed: where the ball may rest is looked at again this soon after
 /** Where the ball is shown for the spot it was let go at: there, or the nearest spot clear of the page's controls and words. */
 const clearSpotFor = (p: Vec) => clearOf(p, pageRects(win()), win(), barBottom() + EDGE);
@@ -21,9 +22,11 @@ const clearSpotFor = (p: Vec) => clearOf(p, pageRects(win()), win(), barBottom()
  * steps aside from the page's controls and words (1.240.0, bolaClear.ts),
  * and back when the page changes and its spot is clear again. `dragged`
  * tells a double-click that was really a drag, and `moving` whether it is
- * being dragged or is flying now. A press on a flying ball catches it.
+ * being dragged or is flying now. A press on a flying ball catches it. `onWay`
+ * is told of each place its middle is on the way, for its trail (1.279.0):
+ * where it sets out, where it bounces, and when (performance.now()).
  */
-export function useBolaThrow(onLand: (at: Vec | null) => void) {
+export function useBolaThrow(onLand: (at: Vec | null) => void, onWay: (middle: Vec, how: "start" | "bounce" | undefined, when: number) => void = () => undefined) {
   const [at, setAt] = useState<Vec | null>(() => { const s = savedSpot(); return s && clampTo(s, win()); });
   const pos = useRef(at);
   const chosen = useRef(at); // where it was let go (kept); `at` may be beside it, clear of the page
@@ -31,9 +34,12 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
   const dragEnd = useRef(-1e9);
   const frame = useRef(0);
   const land = useRef(onLand);
-  useEffect(() => { land.current = onLand; }, [onLand]);
+  const way = useRef(onWay);
+  useEffect(() => { land.current = onLand; way.current = onWay; }, [onLand, onWay]);
   const [moving, setMoving] = useState(false);
   const put = (p: Vec | null) => { pos.current = p; setAt(p); };
+
+  const pass = (p: Vec, how: "start" | "bounce" | undefined, when: number) => { way.current({ x: p.x + BALL / 2, y: p.y + BALL / 2 }, how, when); };
 
   const settle = useCallback((p: Vec) => {
     setMoving(false);
@@ -49,7 +55,12 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
     const tick = (now: number) => {
       const dt = Math.min(Math.max(now - last, 0), 50); // a tab left and come back to does not jump
       last = now;
-      ({ p, v } = step(p, v, dt, win()));
+      // In short steps, so its trail turns where the ball bounced.
+      for (let left = dt; left > 0; left -= STEP_MS) {
+        const before = v;
+        ({ p, v } = step(p, v, Math.min(STEP_MS, left), win()));
+        pass(p, before.x * v.x < 0 || before.y * v.y < 0 ? "bounce" : undefined, now - Math.max(0, left - STEP_MS));
+      }
       put(p);
       if (atRest(v)) { frame.current = 0; settle(p); return; }
       frame.current = requestAnimationFrame(tick);
@@ -68,9 +79,10 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
     let samples: Sample[] = [];
     const move = (m: PointerEvent) => {
       if (!dragging.current && Math.hypot(m.clientX - start.x, m.clientY - start.y) < DRAG_FROM) return;
-      if (!dragging.current) setMoving(true);
+      if (!dragging.current) { setMoving(true); pass({ x: r.left, y: r.top }, "start", performance.now()); }
       dragging.current = true;
-      put(clampTo({ x: m.clientX - grab.x, y: m.clientY - grab.y }, win()));
+      const p = clampTo({ x: m.clientX - grab.x, y: m.clientY - grab.y }, win());
+      put(p); pass(p, undefined, performance.now());
       samples = [...samples.slice(-7), { x: m.clientX, y: m.clientY, t: m.timeStamp }];
     };
     const done = (u: PointerEvent) => {

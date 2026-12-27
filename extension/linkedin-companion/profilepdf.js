@@ -10,7 +10,7 @@
  * HyPlug imports it like a LinkedIn PDF dropped there.
  */
 async function injectPdf(tabId, func, args, message) {
-  return injectReader(tabId, 'pdf.js', () => !!globalThis.HiringplugPdf && !!globalThis.HyplugFind, func, args, message); // worker.js
+  return injectReader(tabId, [...globalThis.hyplugSecondWay.FILES, 'pdf.js'], () => !!globalThis.HiringplugPdf && !!globalThis.HyplugFind, func, args, message); // worker.js
 }
 
 // LinkedIn's PDF of a profile: from LinkedIn (or its file servers) only, or a

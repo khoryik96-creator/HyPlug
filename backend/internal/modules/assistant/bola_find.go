@@ -24,6 +24,7 @@ type Found struct {
 	NeedsText         bool // the job has no description to match on
 	MeaningReading    bool // the job is still being read by meaning: found by its words only, for now
 	Candidates        []FoundCandidate
+	Again             []FoundCandidate  // more who fit and are worth a call again, further down the job's best (1.278.0)
 	Names             map[string]string // candidate id → name: only to take the names out
 }
 
@@ -39,10 +40,23 @@ type FoundCandidate struct {
 	Verdict                        string
 	Reasons, Gaps                  []string
 	TurnedDown                     *time.Time // when this job's client last turned them down
+	Again                          *AgainFound
 }
 
-// findShown is how many possible candidates Bola writes out.
-const findShown = 10
+// AgainFound is why someone is worth a call again (nil: not): never the
+// company they work for.
+type AgainFound struct {
+	Since       string // in the same role since: 2021 or 2021-03 ("": not known)
+	Looking     bool   // marked Looking out
+	LastContact *time.Time
+}
+
+// findShown is how many possible candidates Bola writes out, and againShown
+// how many more of those worth a call again.
+const (
+	findShown  = 10
+	againShown = 5
+)
 
 // findWords ask to find candidates outright ("cari": find, in Malay);
 // fitWords only together with a job named ("what do you recommend today?" is
@@ -50,11 +64,14 @@ const findShown = 10
 var (
 	findWords = []string{"find", "source", "sourcing", "shortlist", "cari"}
 	fitWords  = []string{"match", "matches", "matching", "suggest", "suggestions", "recommend", "fit", "fits", "fitting"}
+	// againWords ask who is worth a call again (1.278.0), as fitWords only
+	// for a job named ("who do I call again today?" is their Today list).
+	againWords = [][]string{{"call", "again"}, {"ready", "to", "move"}, {"old", "candidates"}, {"past", "candidates"}, {"previous", "candidates"}, {"reconnect"}, {"revive"}}
 )
 
 // AsksToFind reports a question asking to find candidates for a job:
 // outright (one of findWords, or "candidates for" / "anyone for"), or with
-// one of fitWords, which asks only when the question names a job.
+// one of fitWords or againWords, which ask only when the question names a job.
 func AsksToFind(question string) (asks, outright bool) {
 	q := words(question)
 	for i, w := range q {
@@ -68,7 +85,7 @@ func AsksToFind(question string) (asks, outright bool) {
 			asks = true
 		}
 	}
-	return asks, false
+	return asks || slices.ContainsFunc(againWords, func(said []string) bool { return containsWords(q, said) }), false
 }
 
 // OpenJobRef is an open job a question may name.
@@ -154,6 +171,21 @@ func foundIDs(f *Found) []string {
 	for _, c := range f.Candidates[:min(len(f.Candidates), findShown)] {
 		out = append(out, c.ID)
 	}
+	for _, c := range f.callAgain() {
+		out = append(out, c.ID)
+	}
+	return out
+}
+
+// callAgain are the others worth a call again it writes out: those of the
+// list after the first findShown, then those further down.
+func (f *Found) callAgain() []FoundCandidate {
+	var out []FoundCandidate
+	for _, c := range slices.Concat(f.Candidates[min(len(f.Candidates), findShown):], f.Again) {
+		if c.Again != nil && len(out) < againShown {
+			out = append(out, c)
+		}
+	}
 	return out
 }
 
@@ -177,10 +209,10 @@ func foundSection(f *Found, labels Labels, text catchUpText, day func(time.Time)
 			"for a job without naming it, ask which job (its title) or suggest opening the job's Possible candidates; otherwise answer it and leave this out.")
 	case f.NeedsText:
 		fmt.Fprintf(&b, "None looked for: %s has no description to match on. Suggest adding one.", f.job())
-	case len(f.Candidates) == 0 && f.MeaningReading:
+	case len(f.Candidates)+len(f.Again) == 0 && f.MeaningReading:
 		fmt.Fprintf(&b, "For %s: none found yet by the job's words in their CVs; HyPlug is still reading the job by meaning, "+
 			"so say to ask again in a minute (or open the job's Possible candidates).", f.job())
-	case len(f.Candidates) == 0:
+	case len(f.Candidates)+len(f.Again) == 0:
 		fmt.Fprintf(&b, "For %s: nobody in the database matches it who is not already on it or marked not for it.", f.job())
 	default:
 		if f.MeaningReading {
@@ -190,55 +222,87 @@ func foundSection(f *Found, labels Labels, text catchUpText, day func(time.Time)
 		fmt.Fprintf(&b, "For %s, best first: found by meaning (the job's title and needs) and by the job's words in their CVs; "+
 			"not those already on it, marked not for it or who withdrew consent. Fit is the AI check's score out of 100, when it was run. "+
 			"The recruiter adds them from the job's Possible candidates.\n", f.job())
-		for _, c := range f.Candidates[:min(len(f.Candidates), findShown)] {
-			b.WriteString("- " + labels.of(c.ID) + ": " + text.row(withDefault(c.Title, "no title"), 120))
-			var why []string
-			if c.Strength != "" {
-				m := c.Strength + " match by meaning"
-				if c.MatchedTitle != "" {
-					m += " (as " + text.row(c.MatchedTitle, 120)
-					if c.TitleWhen != "" {
-						m += ", " + c.TitleWhen
-					}
-					if c.Level != "" {
-						m += ", " + c.Level
-					}
-					m += ")"
-				}
-				why = append(why, m)
-			}
-			switch {
-			case len(c.Words) > 0:
-				why = append(why, "the job's words in their CV: "+text.row(strings.Join(c.Words[:min(len(c.Words), 8)], ", "), 200))
-			case c.ByWords:
-				why = append(why, "their CV has the job's words")
-			}
-			if c.Fit != nil {
-				fit := fmt.Sprintf("AI check: fit %d", *c.Fit)
-				if c.Verdict != "" {
-					fit += " (" + c.Verdict + ")"
-				}
-				why = append(why, fit)
-			}
-			if len(c.Reasons) > 0 {
-				why = append(why, "for: "+text.row(strings.Join(c.Reasons[:min(len(c.Reasons), 3)], "; "), 400))
-			}
-			if len(c.Gaps) > 0 {
-				why = append(why, "gaps: "+text.row(strings.Join(c.Gaps[:min(len(c.Gaps), 3)], "; "), 300))
-			}
-			if c.TurnedDown != nil {
-				why = append(why, "this client turned them down before ("+day(*c.TurnedDown)+")")
-			}
-			if len(why) > 0 {
-				b.WriteString("; " + strings.Join(why, "; "))
-			}
-			b.WriteString("\n")
+		shown, more := f.Candidates[:min(len(f.Candidates), findShown)], f.callAgain()
+		for _, c := range shown {
+			c.write(&b, labels, text, day)
 		}
 		if len(f.Candidates) > findShown {
 			fmt.Fprintf(&b, "(and %d more on the job's Possible candidates)\n", len(f.Candidates)-findShown)
 		}
+		if len(more) > 0 {
+			b.WriteString("Also a fit, further down the job's best matches, and worth a call again:\n")
+			for _, c := range more {
+				c.write(&b, labels, text, day)
+			}
+		}
+		if slices.ContainsFunc(slices.Concat(shown, more), func(c FoundCandidate) bool { return c.Again != nil }) {
+			b.WriteString("Worth a call again: HyPlug already had them, they have been 2 years or more in the same role or are marked Looking out, " +
+				"and nobody was in touch with them for 6 months. Suggest these when asked who to call again, for old candidates or for people ready to move; " +
+				"the job's Possible candidates have a tab of them.\n")
+		}
 	}
 	return &Section{Title: FoundTitle, Text: strings.TrimSpace(b.String())}
+}
+
+// write is a line on them: their label, their title and why.
+func (c FoundCandidate) write(b *strings.Builder, labels Labels, text catchUpText, day func(time.Time) string) {
+	b.WriteString("- " + labels.of(c.ID) + ": " + text.row(withDefault(c.Title, "no title"), 120))
+	var why []string
+	if c.Strength != "" {
+		m := c.Strength + " match by meaning"
+		if c.MatchedTitle != "" {
+			m += " (as " + text.row(c.MatchedTitle, 120)
+			if c.TitleWhen != "" {
+				m += ", " + c.TitleWhen
+			}
+			if c.Level != "" {
+				m += ", " + c.Level
+			}
+			m += ")"
+		}
+		why = append(why, m)
+	}
+	switch {
+	case len(c.Words) > 0:
+		why = append(why, "the job's words in their CV: "+text.row(strings.Join(c.Words[:min(len(c.Words), 8)], ", "), 200))
+	case c.ByWords:
+		why = append(why, "their CV has the job's words")
+	}
+	if c.Fit != nil {
+		fit := fmt.Sprintf("AI check: fit %d", *c.Fit)
+		if c.Verdict != "" {
+			fit += " (" + c.Verdict + ")"
+		}
+		why = append(why, fit)
+	}
+	if len(c.Reasons) > 0 {
+		why = append(why, "for: "+text.row(strings.Join(c.Reasons[:min(len(c.Reasons), 3)], "; "), 400))
+	}
+	if len(c.Gaps) > 0 {
+		why = append(why, "gaps: "+text.row(strings.Join(c.Gaps[:min(len(c.Gaps), 3)], "; "), 300))
+	}
+	if c.TurnedDown != nil {
+		why = append(why, "this client turned them down before ("+day(*c.TurnedDown)+")")
+	}
+	if a := c.Again; a != nil {
+		var said []string
+		if a.Since != "" {
+			said = append(said, "in the same role since "+a.Since)
+		}
+		if a.Looking {
+			said = append(said, "marked Looking out")
+		}
+		if a.LastContact != nil {
+			said = append(said, "last contact "+day(*a.LastContact))
+		} else {
+			said = append(said, "no contact recorded")
+		}
+		why = append(why, "worth a call again ("+strings.Join(said, ", ")+")")
+	}
+	if len(why) > 0 {
+		b.WriteString("; " + strings.Join(why, "; "))
+	}
+	b.WriteString("\n")
 }
 
 func (f *Found) job() string {

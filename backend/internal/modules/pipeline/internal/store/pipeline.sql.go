@@ -976,6 +976,37 @@ func (q *Queries) JobsOfApplications(ctx context.Context, ids []string) ([]JobsO
 	return items, nil
 }
 
+const lastMovedCandidates = `-- name: LastMovedCandidates :many
+SELECT candidate_id, max(stage_changed_at)::timestamptz AS at FROM application
+WHERE candidate_id = ANY($1::text[]) GROUP BY candidate_id
+`
+
+type LastMovedCandidatesRow struct {
+	CandidateID string
+	At          time.Time
+}
+
+// When each of these candidates was last put on a job or moved on one, any job (who is worth a call again, 1.278.0).
+func (q *Queries) LastMovedCandidates(ctx context.Context, candidateIds []string) ([]LastMovedCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, lastMovedCandidates, candidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastMovedCandidatesRow
+	for rows.Next() {
+		var i LastMovedCandidatesRow
+		if err := rows.Scan(&i.CandidateID, &i.At); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCandidateApplications = `-- name: ListCandidateApplications :many
 SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE candidate_id = $1 ORDER BY id DESC
 `

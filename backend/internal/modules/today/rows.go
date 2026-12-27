@@ -24,7 +24,7 @@ type Inputs struct {
 	Tasks                                    []Task
 	Runs                                     []AutomationRun
 	FollowUps                                []FollowUp
-	Matches                                  []JobMatches
+	Matches, CallAgain                       []JobMatches
 	Apps                                     map[string]Application
 	Jobs                                     map[string]Job
 	Contacts                                 map[string]Contact

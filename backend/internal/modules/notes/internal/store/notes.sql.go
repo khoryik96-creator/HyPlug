@@ -506,6 +506,40 @@ func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 	return id, err
 }
 
+const lastContactNotes = `-- name: LastContactNotes :many
+SELECT subject_id AS candidate_id, max(created_at)::timestamptz AS at FROM note
+WHERE subject_type = 'candidate' AND subject_id = ANY($1::text[])
+  AND kind IN ('general', 'screening', 'call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting')
+GROUP BY subject_id
+`
+
+type LastContactNotesRow struct {
+	CandidateID string
+	At          time.Time
+}
+
+// When someone was last in touch with each of these candidates, by their notes (who is worth a call again for a job,
+// 1.278.0): the kinds the candidate page's Last contact counts, one copied from JobAdder by its date there.
+func (q *Queries) LastContactNotes(ctx context.Context, candidateIds []string) ([]LastContactNotesRow, error) {
+	rows, err := q.db.Query(ctx, lastContactNotes, candidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastContactNotesRow
+	for rows.Next() {
+		var i LastContactNotesRow
+		if err := rows.Scan(&i.CandidateID, &i.At); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotes = `-- name: ListNotes :many
 SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
 `

@@ -190,6 +190,13 @@ export const WORK_TOURS: readonly WrittenTour[] = [
       { at: { role: "button", name: "Invite" }, say: "Then press Invite. They get an email to choose a password." }],
   },
   {
+    id: "bola-look", title: "Change how Bola looks", on: "#/settings/bola", needs: ["assistant:use"],
+    words: [["change", "choose", "pick", "switch", "set", "customise", "customize", "different", "another", "new", "edit", "select", "make", "tukar"], ["bola", "bola's", "ball", "orb", "your"],
+      ["look", "looks", "look like", "colour", "colours", "color", "colors", "design", "designs", "style", "theme", "appearance", "trail", "skin", "aurora", "northern lights", "silk light", "liquid colour", "pearl"]],
+    not: ["cv", "cvs", "candidate", "candidates", "template", "templates", "job", "company", "client", "email", "contact"],
+    steps: [{ at: { role: "tick", name: "Northern lights" }, say: "These are my looks. Press the ball you like and its trail comes with it. It is saved at once, for you alone." }],
+  },
+  {
     id: "sign-out", title: "Sign out", words: [["sign out", "log out", "logout", "signout", "log keluar"]],
     steps: [
       { at: { role: "button", name: "Menu", near: ".topbar-tools" }, press: true, maybe: "phone", say: "On a phone, it is in this menu." },

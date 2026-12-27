@@ -116,7 +116,7 @@ func TestACVForAMergedDuplicateLeavesTheOthersProfileAlone(t *testing.T) {
 	assert.Equal(t, before.CurrentTitle, getCandidate(t, a, owner, kept).CurrentTitle)
 }
 
-// A merge made before 1.276.0 kept the records it moved alone, not when: its
+// A merge made before 1.280.0 kept the records it moved alone, not when: its
 // undo takes what came since along too.
 func TestAnOlderMergeUndoneTakesLaterNotesAlong(t *testing.T) {
 	t.Parallel()

@@ -24,7 +24,7 @@ export const PAGE_SAYS: Record<string, string> = {
   industries: "Industries: the industries people and companies can be given.",
   "ai-provider": "AI provider: the AI that HyPlug, and I, use.",
   "ai-usage": "AI usage: what the AI was used for this month, and what is left.",
-  "settings-bola": "Bola: what I have learned from your team, which you can change or remove.",
+  "settings-bola": "Bola: choose how I look, for you alone. Owners also see here what I learned from the team.",
   team: "Team: invite people, and choose each one's role and team.",
   access: "Roles and access: what each role can see and do.",
   privacy: "Data protection: consent, how long records are kept, and requests from candidates.",

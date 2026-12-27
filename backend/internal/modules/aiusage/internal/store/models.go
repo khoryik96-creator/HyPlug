@@ -2466,6 +2466,7 @@ type MatchAlert struct {
 	CandidateID string
 	Baseline    bool
 	FoundAt     time.Time
+	AgainAt     *time.Time
 }
 
 type MatchAutoJob struct {
@@ -3200,6 +3201,7 @@ type UserPreference struct {
 	FavouritesVersion int32
 	WhatsNewSeen      *string
 	CvFormat          []byte
+	BolaLook          *string
 }
 
 type UserTwoStep struct {

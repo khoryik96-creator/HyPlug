@@ -7,6 +7,7 @@ package matching
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"time"
 
@@ -57,7 +58,9 @@ type Possible struct {
 	Dismissed []Dismissed
 	Scope     ScopeProgress
 	Learning  Learning
-	Key       []string // the job's key requirements, as the AI listed them, when people are compared with them
+	Key       []string     // the job's key requirements, as the AI listed them, when people are compared with them
+	Again     []Suggestion // beyond Items: more who fit and are worth a call again (again.go)
+	told      toldOf       // whom the job's owner was told of before
 }
 
 // scopeState is a job's AI scope check so far: each candidate's reading,
@@ -180,7 +183,10 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	if out.Learning, err = s.learning(ctx, tx); err != nil {
 		return out, err
 	}
-	out.Items, err = s.possibleItems(ctx, tx, j, exclude, st, list)
+	if out.Items, err = s.possibleItems(ctx, tx, j, exclude, st, list); err != nil {
+		return out, err
+	}
+	out.Again, out.told, err = s.callAgain(ctx, tx, p, j, exclude, list, out.Items, by == byFixedRules)
 	return out, err
 }
 
@@ -220,13 +226,9 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 	for id, b := range more {
 		list.briefs[id] = b
 	}
-	byWords := map[string]CVHit{}
-	for _, h := range list.hits {
-		byWords[h.CandidateID] = h
-	}
 	unchecked := 0
 	for _, id := range append(checked, list.ids...) {
-		b, ok := list.briefs[id]
+		_, ok := list.briefs[id]
 		r, isChecked := st.results[id]
 		if !ok || skip[id] || (!isChecked && unchecked == maxSuggestions) {
 			continue
@@ -237,39 +239,18 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 		} else if no {
 			continue
 		}
-		hit, ok := byWords[id]
-		if !ok {
-			hit = CVHit{CandidateID: id}
-		}
-		sug := Suggestion{CVHit: hit, ByWords: ok, Name: b.Name, Title: b.Title, UpdatedAt: b.UpdatedAt}
-		if b.Title != nil {
-			if f, why := Guard(j.Title, *b.Title); why != "" {
-				sug.Mismatch, sug.pushed = &why, f
-			}
-		}
-		if m, ok := list.why[id]; ok {
-			w := m.Why
-			sug.Why, sug.Rank = &w, min(1, m.Score)
-		}
-		if isChecked {
-			sug.Scope = &r
-		} else {
+		read := &r
+		if !isChecked {
+			read = nil
 			unchecked++
-			if e, ok := list.expected[id]; ok {
-				e = ShownScore(e)
-				sug.Expected, sug.Reasons, sug.Gaps = &e, list.reasons[id], list.gaps[id]
-			}
 		}
-		out = append(out, sug)
-	}
-	if s.deps.Clients == nil || j.CompanyID == "" || len(out) == 0 {
-		return out, nil
+		out = append(out, list.suggestion(j, id, read))
 	}
 	ids := make([]string, len(out))
 	for i, o := range out {
 		ids[i] = o.CandidateID
 	}
-	turned, err := s.deps.Clients.TurnedDown(ctx, tx, j.CompanyID, ids)
+	turned, err := s.turnedDown(ctx, tx, j, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -279,6 +260,38 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 		}
 	}
 	return out, nil
+}
+
+// suggestion is someone of the list, with what found them (r: the AI's
+// reading of them; nil: not read, so with the score it would likely give).
+func (l rankedList) suggestion(j Job, id string, r *ScopeResult) Suggestion {
+	b := l.briefs[id]
+	out := Suggestion{CVHit: CVHit{CandidateID: id}, Name: b.Name, Title: b.Title, UpdatedAt: b.UpdatedAt, Scope: r}
+	if i := slices.IndexFunc(l.hits, func(h CVHit) bool { return h.CandidateID == id }); i >= 0 {
+		out.CVHit, out.ByWords = l.hits[i], true
+	}
+	if b.Title != nil {
+		if f, why := Guard(j.Title, *b.Title); why != "" {
+			out.Mismatch, out.pushed = &why, f
+		}
+	}
+	if m, ok := l.why[id]; ok {
+		w := m.Why
+		out.Why, out.Rank = &w, min(1, m.Score)
+	}
+	if e, ok := l.expected[id]; ok && r == nil {
+		e = ShownScore(e)
+		out.Expected, out.Reasons, out.Gaps = &e, l.reasons[id], l.gaps[id]
+	}
+	return out
+}
+
+// turnedDown is when this job's client last turned each of these down (never: left out).
+func (s *Service) turnedDown(ctx context.Context, tx pgx.Tx, j Job, ids []string) (map[string]ClientRejection, error) {
+	if s.deps.Clients == nil || j.CompanyID == "" || len(ids) == 0 {
+		return map[string]ClientRejection{}, nil
+	}
+	return s.deps.Clients.TurnedDown(ctx, tx, j.CompanyID, ids)
 }
 
 func (s *Service) dismissedList(ctx context.Context, tx pgx.Tx, rows []store.JobDismissalsRow) ([]Dismissed, error) {

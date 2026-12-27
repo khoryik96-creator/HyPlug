@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { applicationsKey, jobSuggestionsKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { READING_POLLS, readingInterval } from "../search/MeaningSearch";
 import { AddAllFits } from "./AddAllFits";
+import { useCallAgainAsked } from "./callAgain";
 import { KeyRequirements, LearnedNote } from "./Learned";
 import { DismissedRow, PossibleRow } from "./PossibleRow";
 import { ScopeCheckCard } from "./ScopeCheckCard";
@@ -13,12 +14,13 @@ import "./possible.css";
 
 export { Highlighted, matchedWords, tidySnippet } from "./snippets";
 
-type Tab = "strong" | "possible" | "weak" | "unchecked" | "dismissed";
+type Tab = "strong" | "possible" | "weak" | "unchecked" | "again" | "dismissed";
 const TABS: { key: Tab; label: string }[] = [
   { key: "strong", label: "AI says fits" },
   { key: "possible", label: "Partly" },
   { key: "weak", label: "Weak" },
   { key: "unchecked", label: "Not checked yet" },
+  { key: "again", label: "Worth a call again" },
   { key: "dismissed", label: "Not for this job" },
 ];
 
@@ -46,6 +48,8 @@ const SCOPE_POLL_MS = 5000;
  * read come in the order learned from its scores (1.272.0); someone marked
  * not for this job leaves the list until put back; a past rejection by this
  * job's client shows. Added to the job, they are scored like everyone else.
+ * Those of them worth a call again, and more of them further down the job's
+ * best matches, have a tab of their own (1.278.0), which Today opens it at.
  * Folded under the pipeline.
  */
 export function PossibleCandidates({ jobId, permissions }: { jobId: string; permissions: Permission[] }) {
@@ -56,6 +60,16 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
   const canMark = permissions.includes("matching:create");
   const canAdd = permissions.includes("pipeline:update");
   const stillChecking = useRef(0); // the latest answer that had the AI still reading CVs
+  const fold = useRef<HTMLDetailsElement>(null);
+  const goThere = useRef(false); // asked to show those worth a call again, and the list is still to come
+  useCallAgainAsked(useCallback(() => {
+    setPicked("again");
+    setOpen(true);
+    goThere.current = true;
+    if (!fold.current) return;
+    fold.current.open = true;
+    fold.current.scrollIntoView({ block: "start" });
+  }, []));
   const list = useQuery({
     queryKey: jobSuggestionsKey(jobId),
     queryFn: async () => {
@@ -79,6 +93,12 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
       return reading || (justDone ? SCOPE_POLL_MS : false);
     },
   });
+  const loaded = list.data !== undefined;
+  useEffect(() => { // now that it has its height
+    if (!loaded || !goThere.current || !fold.current) return;
+    goThere.current = false;
+    fold.current.scrollIntoView({ block: "start" });
+  }, [loaded]);
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: jobSuggestionsKey(jobId) });
   };
@@ -109,17 +129,18 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
   const dismissed = data?.dismissed ?? [];
   const meaning = data?.meaning;
   const showLevel = Boolean(meaning?.understood?.levelName);
-  const counts: Record<Tab, number> = { strong: 0, possible: 0, weak: 0, unchecked: 0, dismissed: dismissed.length };
   const listed = (found ?? []).filter((s) => !notAFit(s));
   const unfit = (found ?? []).filter(notAFit);
+  const again = [...listed.filter((s) => s.again), ...(data?.callAgain ?? [])];
+  const counts: Record<Tab, number> = { strong: 0, possible: 0, weak: 0, unchecked: 0, again: again.length, dismissed: dismissed.length };
   for (const s of listed) counts[tabOf(s)]++;
   const shown = TABS.filter((t) => counts[t.key] > 0);
   // The tab picked, else the best one there is.
   const tab: Tab = picked && counts[picked] > 0 ? picked : (shown[0]?.key ?? "unchecked");
-  const rows = listed.filter((s) => tabOf(s) === tab);
+  const rows = tab === "again" ? again : listed.filter((s) => tabOf(s) === tab);
   const busy = add.isPending || dismiss.isPending || undo.isPending;
   return (
-    <details className="fold" aria-label="Possible candidates" onToggle={(e) => {
+    <details className="fold pc-fold" aria-label="Possible candidates" ref={fold} onToggle={(e) => {
       const nowOpen = e.currentTarget.open;
       setOpen(nowOpen);
       if (nowOpen && (data?.meaning?.status === "reading" || (data?.scopeCheck.waiting ?? 0) > 0)) void list.refetch();
@@ -150,7 +171,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
                 ))}
               </div>
             )}
-            {found?.length === 0 && dismissed.length === 0 && meaning?.status !== "reading" && <p className="muted">No one matches yet.</p>}
+            {found?.length === 0 && shown.length === 0 && meaning?.status !== "reading" && <p className="muted">No one matches yet.</p>}
             {/* Kept while on another tab: once added, the fits leave the list, and the line says how it went. */}
             {canAdd && <AddAllFits jobId={jobId} candidateIds={tab === "strong" ? rows.map((s) => s.candidateId) : []} onAdded={refresh} />}
             {tab === "unchecked" && rows.some((s) => s.expected != null) && (
@@ -159,6 +180,8 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
                 <KeyRequirements list={data.keyRequirements} />
               </>
             )}
+            {tab === "again" && <p className="muted small pc-learned">People already in HyPlug who fit this job and may be ready to move: 2 years or more in the same
+              role, or marked Looking out, and nobody in touch for 6 months.</p>}
             <ul className="pc-list scroll-box" role={shown.length > 1 ? "tabpanel" : undefined}
               aria-label={shown.length > 1 ? TABS.find((t) => t.key === tab)?.label : undefined}>
               {tab === "dismissed"
@@ -167,7 +190,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
                 ))
                 : rows.map((s) => (
                   <PossibleRow key={s.candidateId} s={s} showLevel={showLevel} busy={busy}
-                    canAdd={canAdd} canMark={canMark}
+                    canAdd={canAdd} canMark={canMark} inAgain={tab === "again"}
                     onAdd={() => { add.mutate(s.candidateId); }}
                     onNotForThis={(reason) => { dismiss.mutate({ candidateId: s.candidateId, reason }); }} />
                 ))}

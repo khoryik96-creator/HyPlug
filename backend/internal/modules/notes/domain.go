@@ -54,6 +54,9 @@ type Draft struct {
 	// dated WrittenAt (nil: now); "" for one written here.
 	ImportedFrom string
 	WrittenAt    *time.Time
+	// forSummary is a whole call's text for its summary (callForSummary);
+	// "" when it was not made yet.
+	forSummary string
 }
 
 // KindTranscript is a whole call as recorded (both sides), kept beside the
@@ -64,17 +67,26 @@ const KindTranscript = "transcript"
 // KindCall is a note about a call; one may hold a call recorded into it.
 const KindCall = "call"
 
-// MaxBody is the longest a note of a kind may be, in characters: a kept
-// call's 100,000 and room for the line saying who made it and when; a call
-// note may hold a call recorded into it (when the AI cannot write it shorter).
-func MaxBody(kind string) int {
-	switch kind {
-	case KindTranscript:
-		return 100200
-	case KindCall:
+// maxWritten is the longest a person may write a note of a kind, in
+// characters: a kept call, and a call note (it may hold a call recorded into
+// it, when the AI cannot write it shorter), 100,000; any other 30,000, for a
+// long call's notes (sorted from its parts, 25 minutes can fill 10,000).
+func maxWritten(kind string) int {
+	if kind == KindTranscript || kind == KindCall {
 		return 100000
 	}
-	return 10000
+	return 30000
+}
+
+// MaxBody is the longest a note of a kind may be as it is kept
+// (note_body_check): what may be written, and 200 more for the line over it
+// saying who made the call and when (heldLine), which a plain call note
+// never has.
+func MaxBody(kind string) int {
+	if kind == KindCall {
+		return maxWritten(kind)
+	}
+	return maxWritten(kind) + 200
 }
 
 // Normalize trims the note and fills in the default kind. canSensitive says
@@ -92,7 +104,7 @@ func Normalize(d Draft, canSensitive bool) (Draft, apperr.FieldErrors) {
 	case n == 0:
 		errs.Add("body", "is required")
 	case n > MaxBody(d.Kind):
-		errs.Add("body", fmt.Sprintf("is too long (at most %d characters)", MaxBody(d.Kind)))
+		errs.Add("body", fmt.Sprintf("is too long (at most %d characters)", maxWritten(d.Kind)))
 	}
 	if d.Sensitive && !canSensitive {
 		errs.Add("sensitive", "you may not write sensitive notes (they need notes.sensitive:read)")

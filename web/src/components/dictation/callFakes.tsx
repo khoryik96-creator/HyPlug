@@ -102,6 +102,18 @@ export function server(words: (string | null)[], outOfOrder = true, sorted: () =
   return { sortAsked };
 }
 
+/**
+ * HyPlug away (restarting in an update) while down says so: what is asked of
+ * it or sent to it (path) is answered by the gateway before it, with a page.
+ */
+export function away(down: (path: string) => boolean) {
+  const badGateway = () => Promise.resolve({ data: undefined, error: "<html>502 Bad Gateway</html>", response: new Response(null, { status: 502 }) });
+  for (const method of ["GET", "POST"] as const) {
+    const answer = vi.mocked(api[method]).getMockImplementation() as unknown as (path: string, o: unknown) => Promise<unknown>;
+    vi.spyOn(api, method).mockImplementation(((path: string, o: unknown) => (down(path) ? badGateway() : answer(path, o))) as never);
+  }
+}
+
 export function Screen({ onSorted = vi.fn(), onBusy, canKeep = true, slow = false }: {
   onSorted?: (s: SortedCall) => void; onBusy?: (why: string | null) => void; canKeep?: boolean; slow?: boolean;
 }) {

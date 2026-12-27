@@ -1,0 +1,32 @@
+package emails
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails/internal/store"
+)
+
+// LastSentTo returns when each of these candidates was last sent an email
+// at one of their own addresses (lower case), not returned from there, as
+// the candidate page's Last contact counts them (none: left out), in the
+// caller's transaction (who is worth a call again, 1.278.0).
+func (m *Module) LastSentTo(ctx context.Context, tx pgx.Tx, addresses map[string][]string) (map[string]time.Time, error) {
+	var ids, theirs []string
+	for id, list := range addresses {
+		for _, a := range list {
+			ids, theirs = append(ids, id), append(theirs, a)
+		}
+	}
+	if len(ids) == 0 {
+		return map[string]time.Time{}, nil
+	}
+	rows, err := store.New(tx).LastEmailedCandidates(ctx, store.LastEmailedCandidatesParams{CandidateIds: ids, Addresses: theirs})
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.CandidateID] = r.At
+	}
+	return out, err
+}

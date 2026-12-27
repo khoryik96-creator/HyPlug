@@ -569,6 +569,11 @@ FROM document
 WHERE candidate_id = ANY(@candidate_ids::text[]) AND binned_at IS NULL AND source IN ('original', 'linkedin', 'jobstreet')
 GROUP BY candidate_id;
 
+-- When each CV these candidates sent came in, and whether an import brought it (who is worth a call again, 1.278.0).
+-- name: CVsAddedAt :many
+SELECT candidate_id, created_at, imported FROM document
+WHERE candidate_id = ANY(@candidate_ids::text[]) AND binned_at IS NULL AND source IN ('original', 'linkedin', 'jobstreet');
+
 -- Tagging a CV (1.228.0): moved between the candidate's own and formatted,
 -- keeping what it was when added the first time it is moved.
 -- name: TagDocumentSource :one

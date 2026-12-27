@@ -46,7 +46,7 @@ type mergeMoved struct {
 	At     time.Time `json:"at"`
 }
 
-// readMoved reads it; before 1.276.0 it was the rows alone.
+// readMoved reads it; before 1.280.0 it was the rows alone.
 func readMoved(raw json.RawMessage) (m mergeMoved, err error) {
 	if err := json.Unmarshal(raw, &m.People); err == nil {
 		return m, nil

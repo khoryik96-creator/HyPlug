@@ -26,6 +26,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
 import { bringIntoView } from "../CallSaveTop";
+import { askUntil, START_MS, throughTrouble } from "./askAgain";
 import { PART_LIMITS, partsOf } from "./callParts";
 import { partsLost } from "./callRecordingParts";
 import { addSpoken, keptAfter, LEFT_OUT, leavesOut, recordingsOf, waitsAfter, without } from "./callWords";
@@ -67,7 +68,6 @@ type Kind = Schemas["DictationNotesKind"];
 
 const ASK_EVERY_MS = 1000;
 const GIVE_UP_MS: Record<Kind, number> = { notes: 2 * 60 * 1000, call: 6 * 60 * 1000, note: 6 * 60 * 1000 }; // a long call takes the AI minutes
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Adds text to a box's text, on a new line when it has some. What was typed
@@ -81,15 +81,14 @@ export function addTo(current: string | undefined, text: string): string {
 }
 
 async function sortedCall(text: string, sections: CallSection[], kind: Kind, gone: () => boolean): Promise<SortedCall | null> {
-  const started = unwrap(await api.POST("/v1/dictations/sorts", { body: { text, sections, kind } }));
-  const until = Date.now() + GIVE_UP_MS[kind];
-  while (Date.now() < until) {
-    await wait(ASK_EVERY_MS);
-    if (gone()) return null;
-    const s = unwrap(await api.GET("/v1/dictations/sorts/{sortId}", { params: { path: { sortId: started.id } } }));
-    if (s.status === "done") return { sections: s.sections, other: s.other ?? "", rough: s.rough === true };
+  const started = await throughTrouble(async () => unwrap(await api.POST("/v1/dictations/sorts", { body: { text, sections, kind } })), gone, START_MS);
+  const ask = async () => unwrap(await api.GET("/v1/dictations/sorts/{sortId}", { params: { path: { sortId: started.id } } }));
+  const sorted = await askUntil(ask, (s) => {
     if (s.status === "failed") throw new Error(s.error ?? "The notes could not be sorted: they stay as spoken.");
-  }
+    return s.status === "done" ? { sections: s.sections, other: s.other ?? "", rough: s.rough === true } : undefined;
+  }, { every: ASK_EVERY_MS, giveUpMs: GIVE_UP_MS[kind], gone });
+  if (sorted === "gone") return null;
+  if (sorted !== "late") return sorted.got;
   throw new Error(kind === "call"
     ? "The AI is not answering: the full call is below; sort it again, or fill the boxes from it."
     : "The AI is not answering: the notes stay here, and are saved with the other notes.");

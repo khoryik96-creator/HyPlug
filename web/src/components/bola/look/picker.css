@@ -1,0 +1,28 @@
+/* Settings › Bola: choosing how it looks (1.279.0). The night of Bola's chat behind the one chosen, large. */
+.bola-looks { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 1.6rem; align-items: center; margin-bottom: 1.1rem; }
+.bola-looks-stage {
+  display: grid; place-items: center; aspect-ratio: 1; border-radius: 20px;
+  background: radial-gradient(circle at 50% 45%, rgb(var(--bola-glow) / 0.34), transparent 62%), radial-gradient(circle at 12% 0%, rgba(139, 108, 255, 0.45), transparent 55%), #1f1640;
+}
+.bola-looks-stage .bola-orb { width: 76%; aspect-ratio: 1; box-shadow: 0 0 46px rgb(var(--bola-glow) / 0.42); }
+.bola-looks-stage .bola-orb::before { filter: blur(26px); }
+.bola-looks h3 { margin-top: 0; }
+.bola-looks-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; margin: 0.9rem 0 0.7rem; }
+.bola-looks-one {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin: 0; padding: 0.75rem 0.3rem 0.6rem; border: 2px solid var(--line-strong); border-radius: 14px;
+  font-size: 0.86rem; font-weight: 600; line-height: 1.2; text-align: center; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
+}
+.bola-looks-one:hover { border-color: #b8a5f3; }
+.bola-looks-one.on { border-color: var(--accent); background: rgba(139, 108, 255, 0.1); }
+.bola-looks-one:has(input:focus-visible) { outline: 3px solid rgba(115, 82, 216, 0.45); outline-offset: 2px; }
+.bola-looks-one input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bola-looks-one .bola-orb { width: 64px; height: 64px; box-shadow: none; }
+.bola-looks-one .bola-orb::before { filter: blur(9px); }
+.bola-looks-what { min-height: 2.9em; margin: 0 0 0.6rem; }
+@media (max-width: 900px) { .bola-looks-list { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } }
+@media (max-width: 640px) {
+  .bola-looks { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .bola-looks-stage { aspect-ratio: auto; padding: 1.1rem 0; }
+  .bola-looks-stage .bola-orb { width: min(52vw, 210px); }
+}
+@media (prefers-reduced-motion: reduce) { .bola-looks-one { transition: none; } }

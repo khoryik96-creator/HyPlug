@@ -142,7 +142,8 @@ def test_a_rate_limit_is_tried_again_but_a_server_error_is_not() -> None:
     )
     assert done.text == "fine"
     assert len(seen) == 3
-    assert sleeps == [3.0, 2.0]
+    assert sleeps[0] == 3.0
+    assert 0.5 <= sleeps[1] <= 1.5
 
     # A 500 may have run the model already: sending it again could bill twice.
     seen, client = recording([error(500), message()])

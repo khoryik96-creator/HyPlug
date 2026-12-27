@@ -8,13 +8,19 @@ import { BolaChat, useBolaChat } from "./BolaChat";
 import { type DropAsk, MANY_NOTE } from "./bolaDrop";
 import { BolaNudgeBubble } from "./BolaNudges";
 import { type BolaSide, saveSide, savedSide } from "./bolaSide";
-import { sideOf } from "./bolaThrow";
+import { BALL, sideOf } from "./bolaThrow";
 import { useBolaThrow } from "./useBolaThrow";
 import { type DropTake, useBolaDrop, useRecordDragging } from "./useBolaDrop";
 import { useBolaNudges } from "./useBolaNudges";
 import { BolaDance } from "./dance/BolaDance";
 import { BolaGuide } from "./guide/BolaGuide";
 import type { Tour } from "./guide/guideTypes";
+import { calm } from "./guide/overPage";
+import { BolaFlyby } from "./look/BolaFlyby";
+import { BolaTrail } from "./look/BolaTrail";
+import { onFlyby, showLook, useShownLook } from "./look/looks";
+import type { Trail } from "./look/trailSky";
+import { useBolaLook } from "./look/useBolaLook";
 import "./bolaLook.css";
 
 /**
@@ -35,6 +41,8 @@ import "./bolaLook.css";
  * for which company (1.256.0). Asked how to do something (1.266.0), the ball
  * flies out over the page and shows it, step by step, the chat folded meanwhile.
  * Asked to dance (1.268.0), it does so in the middle of the page, as a disco ball.
+ * The ball looks the way each person chose in Settings (1.279.0, look/), and
+ * leaves that look's trail when it is thrown or flies.
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -44,11 +52,16 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const ball = useRef<HTMLButtonElement>(null);
   const client = useQueryClient();
   const chat = useBolaChat(allowed && open);
+  const { look } = useBolaLook(allowed);
+  useEffect(() => { showLook(look); }, [look]); // every ball on the page follows it
+  useEffect(() => () => { showLook(undefined); }, []); // the next person to sign in here has their own
+  const shownLook = useShownLook();
+  const trail = useRef<Trail>(null);
   const { at, press, dragged, moving } = useBolaThrow((p) => {
     if (!p) return;
     const s = sideOf(p, { w: window.innerWidth, h: window.innerHeight }); // the chat opens on the ball's side
     setSide(s); saveSide(s);
-  });
+  }, (middle, how, when) => { if (!calm()) trail.current?.to(middle, how, when); });
   // 1.225.0: the records dropped, asked in turn (1.241.0: at most 3 waiting), or why one was refused (last).
   const [queue, setQueue] = useState<DropAsk[]>([]);
   const drops = useRef(0);
@@ -77,10 +90,12 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   // The bubble shows for unseen nudges it has not gone by itself for: a row leaving, the list's order or a throw does not bring it back.
   const [quiet, setQuiet] = useState<string[]>([]);
   const news = nudge.fresh.filter((k) => !quiet.includes(k));
-  // 1.266.0: a tutorial the ball flies through, or its dance (tour null); each its own, so asking again starts over.
-  const [show, setShow] = useState<{ tour: Tour | null; nonce: number } | null>(null);
+  // 1.266.0: a tutorial the ball flies through, or its dance (tour null), or once round the page to show its look
+  // (1.279.0, asked for in Settings); each its own, so asking again starts over.
+  const [show, setShow] = useState<{ tour: Tour | null | "flyby"; nonce: number } | null>(null);
   const shows = useRef(0);
   const flyOut = (tour: Tour | null) => { setMin(true); setShow({ tour, nonce: ++shows.current }); };
+  useEffect(() => onFlyby(() => { setShow({ tour: "flyby", nonce: ++shows.current }); }), []);
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
   const close = () => { setOpen(false); setMin(false); setQueue([]); setFileDrop(null); requestAnimationFrame(() => { ball.current?.focus(); }); };
@@ -90,9 +105,10 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       {!(at && open && !min && !moving) && ((b) => (at ? createPortal(b, document.body) : b))(
         <BolaBall open={open} thinking={thinking} nudging={nudge.unseen > 0 && !reading} ballRef={ball} at={at} dragged={dragged} away={show !== null}
           drop={moving ? undefined : onBall.props} dropOver={onBall.over && !moving} dropReady={dragging && !moving}
-          onPress={(e) => { press(e, e.currentTarget); }}
+          onNear={() => { trail.current?.warm(); }} onPress={(e) => { press(e, e.currentTarget); }}
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
       )}
+      {shownLook && shownLook !== "classic" && createPortal(<BolaTrail look={shownLook} r={BALL / 2} trailRef={trail} />, document.body)}
       {news.length > 0 && !open && !moving && !show && (
         <BolaNudgeBubble key={news.join(" ")} nudges={nudge.nudges} ballRef={ball} ballAt={at}
           onShow={() => { setOpen(true); setMin(false); }} onDismiss={nudge.markSeen}
@@ -105,7 +121,8 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
         document.body,
       )}
       {show && !show.tour && <BolaDance key={show.nonce} onEnd={(watched) => { setShow(null); if (watched) setMin(false); }} />}
-      {show?.tour && <BolaGuide key={show.nonce} tour={show.tour} onEnd={() => { setShow(null); }}
+      {show?.tour === "flyby" && <BolaFlyby key={show.nonce} onEnd={() => { setShow(null); }} />}
+      {show?.tour && show.tour !== "flyby" && <BolaGuide key={show.nonce} tour={show.tour} onEnd={() => { setShow(null); }}
         loading={() => client.isFetching({ predicate: (q) => q.state.data === undefined }) > 0} />}
     </>
   );
