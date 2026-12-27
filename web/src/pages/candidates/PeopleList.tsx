@@ -17,7 +17,7 @@ export function PeopleList({ hits, openId, seen, drafts, chosen, onChoose, onOpe
   /** Those whose CV was read since the page opened. */
   seen: ReadonlySet<string>;
   /** Those with a note typed and not saved yet. */
-  drafts: ReadonlySet<string>;
+  drafts: { has: (id: string) => boolean };
   /** Those chosen; none can be without onChoose. */
   chosen: ReadonlySet<string>;
   onChoose?: (hit: Hit, on: boolean) => void;

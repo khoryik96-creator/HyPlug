@@ -6,19 +6,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Candidate, type Permission, unwrap } from "../api/client";
-import { candidateEmailsKey, notesKey } from "../api/keys";
+import { candidateEmailsKey } from "../api/keys";
 import { timeAgo } from "../labels";
+import { useNotesOf } from "./useNotesOf";
 import { type Contact, justQueued, lastContact } from "./whereNowRules";
 
 const QUEUED_LOOK_AGAIN = 3000; // ms
 
 /** The last contact with them, from the notes and emails the viewer may read; null when none. */
 export function useLastContact(c: { id: string; email?: string | null; altEmail?: string | null }, permissions: Permission[]): Contact | null {
-  const notes = useQuery({
-    queryKey: notesKey("candidate", c.id),
-    queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType: "candidate", subjectId: c.id } } })),
-    enabled: permissions.includes("notes:read"),
-  });
+  const notes = useNotesOf("candidate", c.id, permissions);
   // Only how each email got on (no subject or message, not counted as shown a salary): who it went to, when, by whom.
   // One just written is on its way (sent in the background): looked at again until it is sent. Not for one
   // queued for later (an interview reminder): that would ask every few seconds for days.

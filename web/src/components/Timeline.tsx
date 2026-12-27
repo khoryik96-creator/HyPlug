@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
-import { activityKey, notesKey } from "../api/keys";
+import { activityKey } from "../api/keys";
 import { actorOf, describe } from "./activityText";
 import { JOINABLE, myUserId } from "./AttendeePicker";
 import { DeleteNote } from "./DeleteNote";
@@ -18,6 +18,7 @@ import { startTab } from "./CallTabs";
 import { CallReader, CallRow, ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import { mergeAction, useUndoableMerges } from "./UndoMerge";
 import { useCandidateCalls } from "./useCandidateCalls";
+import { useNotesOf } from "./useNotesOf";
 import "./activity.css";
 
 type Subject = Schemas["NoteSubjectType"];
@@ -74,11 +75,7 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
     reader.current?.querySelector<HTMLButtonElement>("button[aria-label='Edit']")?.focus();
   }, [editing]);
   const doneEditing = () => { backToEdit.current = true; setEditing(null); };
-  const notes = useQuery({
-    queryKey: notesKey(subjectType, subjectId),
-    queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType, subjectId } } })),
-    enabled: permissions.includes("notes:read"),
-  });
+  const notes = useNotesOf(subjectType, subjectId, permissions);
   const activity = useQuery({
     queryKey: activityKey(subjectType, subjectId),
     queryFn: async () => unwrap(await api.GET("/v1/activity", { params: { query: { entityType: subjectType, entityId: subjectId } } })),

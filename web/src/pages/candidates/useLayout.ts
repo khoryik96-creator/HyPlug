@@ -8,14 +8,16 @@ export type Layout = "turns" | "stacked" | "side";
 
 const layoutOf = (width: number): Layout => (width < 760 ? "turns" : width < 1000 ? "stacked" : "side");
 
-export function useLayout(area: RefObject<HTMLElement | null>): Layout {
-  const [layout, setLayout] = useState<Layout>("side");
+/** null: not measured yet (before the first drawing). */
+export function useLayout(area: RefObject<HTMLElement | null>): Layout | null {
+  const [layout, setLayout] = useState<Layout | null>(null);
   useLayoutEffect(() => {
     const el = area.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    if (!el) return undefined;
     // Hidden (another page is shown) it has no width: as it was.
-    const measure = () => { if (el.clientWidth > 0) setLayout(layoutOf(el.clientWidth)); };
+    const measure = () => { setLayout((was) => (el.clientWidth > 0 ? layoutOf(el.clientWidth) : was ?? "side")); };
     measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
     const sizes = new ResizeObserver(measure);
     sizes.observe(el);
     return () => { sizes.disconnect(); };

@@ -4,15 +4,16 @@ import type { ReactNode } from "react";
 
 import "./two-views.css";
 
-export function TwoViews<T extends string>({ label, value, onChange, options }: {
+export function TwoViews<T extends string>({ label, value, onChange, options, small = false }: {
   /** What is chosen, read out: "How candidates are shown". */
   label: string;
   value: T;
   onChange: (v: T) => void;
   options: readonly { id: T; label: string; icon: ReactNode; title: string }[];
+  small?: boolean;
 }) {
   return (
-    <span className="two-views" role="group" aria-label={label}>
+    <span className={small ? "two-views small" : "two-views"} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={o.id === value} title={o.title} onClick={() => { onChange(o.id); }}>{o.icon}{o.label}</button>
       ))}
